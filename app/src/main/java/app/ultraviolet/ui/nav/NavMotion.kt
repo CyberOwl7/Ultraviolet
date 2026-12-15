@@ -1,0 +1,274 @@
+package app.ultraviolet.ui.nav
+
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDeepLink
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
+import app.ultraviolet.ui.common.Motion
+
+/**
+ * How screens come and go (AppNav's NavHost): card slides.
+ * - Ordinary screens: the new screen slides in as a card over the old one, the whole width from the right; the old
+ *   one drifts a quarter of the way left, under a shadow the card casts ([CardFrame]), so it reads as underneath.
+ *   Back reverses it exactly: the top card slides off and the one under it drifts back as the shadow lifts.
+ * - A channel screen comes in as two cards over the screen it was opened from (which stays put under it): the
+ *   player from the top, the chat from the bottom, meeting where they belong ([ChannelSplit], [splitCard]). Leaving,
+ *   they part the same way, the player up and the chat down, uncovering the screen under them.
+ * Nothing fades: a screen is always whole, moving or still. Both ways use the same duration and easing, so the two
+ * screens stay in step and a predictive back gesture (which drives these transitions with the finger, Android 14+)
+ * moves the card as far as the finger. With animations turned off, Compose skips them (see [Motion]).
+ */
+class NavMotion(
+    private val isChannel: (NavDestination) -> Boolean,
+    /** The channel screen shrinks into / grows out of the mini window itself (MiniDock): no slide then. */
+    private val handoff: () -> Boolean = { false },
+    /** How long the shrink into the mini window still takes when the channel screen leaves (MiniDock.handoffDelayMs). */
+    private val handoffDelay: () -> Int = { 0 },
+    private val expanding: () -> Boolean = { false },
+) {
+    private val AnimatedContentTransitionScope<NavBackStackEntry>.toChannel get() = isChannel(targetState.destination)
+    private val AnimatedContentTransitionScope<NavBackStackEntry>.fromChannel get() = isChannel(initialState.destination)
+
+    val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        when {
+            toChannel && expanding() -> EnterTransition.None.also { ChannelSplit.active = false }
+            // The screen itself stays put: its player and chat slide in as cards (splitCard), for as long as the
+            // card's own animation runs (CardFrame), which keeps this transition going.
+            toChannel -> EnterTransition.None.also { ChannelSplit.active = true }
+            else -> cardIn()
+        }
+    }
+
+    val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        when {
+            // The channel cards cover this screen: it stays where it is until they are in place.
+            toChannel -> ExitTransition.KeepUntilTransitionsFinished
+            // A screen opened over the channel screen: the channel screen drifts left whole.
+            else -> underOut().also { if (fromChannel) ChannelSplit.active = false }
+        }
+    }
+
+    val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        when {
+            fromChannel -> EnterTransition.None // it was under the channel cards all along
+            else -> underIn().also { if (toChannel) ChannelSplit.active = false }
+        }
+    }
+
+    val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        when {
+            // Shrinking into the mini window's place (the screen under it is back): once there, it hands over to the
+            // mini window, which fades in on top.
+            fromChannel && handoff() -> fadeOut(tween(Motion.SHORT, delayMillis = handoffDelay() + Motion.SHORT / 2)).also { ChannelSplit.active = false }
+            // Player up, chat down (splitCard); the screen stays until they are off.
+            fromChannel -> ExitTransition.KeepUntilTransitionsFinished.also { ChannelSplit.active = true }
+            else -> cardOut()
+        }
+    }
+
+    /** The new card, from the right edge all the way in. */
+    private fun cardIn(): EnterTransition = slideInHorizontally(Motion.slide()) { w -> w }
+
+    /** The top card leaving to the right (back): the same path as it came in, in the same time. */
+    private fun cardOut(): ExitTransition = slideOutHorizontally(Motion.slide()) { w -> w }
+
+    /** The screen a new card covers: drifts left (the card's shadow darkens it, see [CardFrame]). */
+    private fun underOut(): ExitTransition = slideOutHorizontally(Motion.slide()) { w -> -(w * UNDER_SHIFT).toInt() }
+
+    /** The screen under a leaving card: drifts back from the left. */
+    private fun underIn(): EnterTransition = slideInHorizontally(Motion.slide()) { w -> -(w * UNDER_SHIFT).toInt() }
+
+    private companion object {
+        /** How far the covered screen drifts (a quarter of the width): parallax, so the card reads as on top. */
+        const val UNDER_SHIFT = 0.25f
+    }
+}
+
+/**
+ * A screen as a card while it moves: rounded corners and a shadow, and a dark veil over what it uncovers (to its
+ * left, or above it for a card from the bottom), fading as the card leaves. Still on screen, it is a plain
+ * full-screen page. Read from the screen's own enter/exit transition, so it follows a predictive back gesture too.
+ */
+@Composable
+fun AnimatedVisibilityScope.CardFrame(fromBottom: Boolean = false, content: @Composable () -> Unit) {
+    val shown = transition.animateFloat(transitionSpec = { Motion.slide() }, label = "card") { if (it == EnterExitState.Visible) 1f else 0f }
+    // Ordinary screens keep a recording of themselves (drawn as they are anyway): the screen a channel card covers
+    // is no longer composed, and its last picture is what shows behind the channel while it shrinks into the mini
+    // window, instead of an empty page. The channel card draws it behind itself once it is in place.
+    val graphics = androidx.compose.ui.platform.LocalGraphicsContext.current
+    val recording = if (fromBottom) null else androidx.compose.runtime.remember(graphics) { graphics.createGraphicsLayer() }
+    if (recording != null) {
+        androidx.compose.runtime.DisposableEffect(recording) { onDispose { Backdrop.retire(recording, graphics) } }
+    }
+    val settled = fromBottom && transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+    // The channel screen's parts move as cards of their own (splitCard): the screen itself is not a moving card then.
+    val arrival = remember(shown) { if (fromBottom) SplitArrival { shown.value } else null }
+    val scrim = MaterialTheme.colorScheme.scrim
+    val corner = with(LocalDensity.current) { CARD_CORNER.toPx() }
+    val elevation = with(LocalDensity.current) { CARD_SHADOW.toPx() }
+    Box(
+        Modifier.fillMaxSize()
+            // Drawn outside the card, over the screen it is uncovering: offscreen while the card is in place.
+            .drawBehind {
+                val a = shown.value * SCRIM_ALPHA
+                if (a <= 0f) return@drawBehind
+                when {
+                    // Behind the parts, over the screen they uncover.
+                    fromBottom && ChannelSplit.active -> drawRect(scrim.copy(alpha = a))
+                    fromBottom -> drawRect(scrim.copy(alpha = a), Offset(0f, -size.height), size)
+                    else -> drawRect(scrim.copy(alpha = a), Offset(-size.width, 0f), size)
+                }
+            }
+            .graphicsLayer {
+                val moving = if (fromBottom && ChannelSplit.active) 0f else 1f - shown.value
+                val r = corner * (moving * 4f).coerceAtMost(1f) // round as soon as it moves, square once in place
+                shape = RoundedCornerShape(r)
+                clip = r > 0f
+                shadowElevation = if (moving > 0f) elevation else 0f
+            }
+            .then(
+                when {
+                    recording != null -> Modifier.drawWithContent {
+                        recording.record { this@drawWithContent.drawContent() }
+                        drawLayer(recording)
+                        Backdrop.show(recording)
+                    }
+                    settled -> Modifier.drawBehind { if (Backdrop.wanted()) Backdrop.current?.let { drawLayer(it) } }
+                    else -> Modifier
+                },
+            ),
+    ) {
+        if (arrival != null) CompositionLocalProvider(LocalSplitArrival provides arrival) { content() } else content()
+    }
+}
+
+/**
+ * Whether the channel screen's coming or going right now is the split one (player and chat as two cards, see
+ * [splitCard]); set by [NavMotion] with the transition it picks, read while drawing. Main thread.
+ */
+object ChannelSplit {
+    var active = false
+}
+
+/** How far the channel screen's cards are in: 1 in place, 0 off screen. */
+fun interface SplitArrival {
+    fun progress(): Float
+}
+
+val LocalSplitArrival = staticCompositionLocalOf<SplitArrival?> { null }
+
+/**
+ * One of the channel screen's two cards: [fromTop] (the player) comes down from above the screen, otherwise (the
+ * chat) up from below it, each from just out of sight, so both arrive together; leaving reverses it. Rounded on the
+ * edge that moves, with a shadow, while it moves. No-op outside a channel screen's own transition.
+ */
+@Composable
+fun Modifier.splitCard(fromTop: Boolean): Modifier {
+    val arrival = LocalSplitArrival.current ?: return this
+    val travel = remember { mutableFloatStateOf(0f) }
+    val corner = with(LocalDensity.current) { CARD_CORNER.toPx() }
+    val elevation = with(LocalDensity.current) { CARD_SHADOW.toPx() }
+    return this
+        .onPlaced { c ->
+            val root = c.findRootCoordinates()
+            val top = root.localPositionOf(c, Offset.Zero).y
+            travel.floatValue = if (fromTop) top + c.size.height else root.size.height - top
+        }
+        .graphicsLayer {
+            val moving = if (ChannelSplit.active) (1f - arrival.progress()).coerceIn(0f, 1f) else 0f
+            translationY = travel.floatValue * moving * if (fromTop) -1f else 1f
+            val r = corner * (moving * 4f).coerceAtMost(1f)
+            shape = if (fromTop) RoundedCornerShape(bottomStart = r, bottomEnd = r) else RoundedCornerShape(topStart = r, topEnd = r)
+            clip = r > 0f
+            shadowElevation = if (moving > 0f) elevation else 0f
+        }
+}
+
+/**
+ * The last picture of the screen under the channel card (see [CardFrame]). A recording whose screen is gone is
+ * kept while it is the current one and released once another takes its place. Main thread.
+ */
+object Backdrop {
+    var current: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+        private set
+
+    /** Channel screens asking for it, latest last (one opened from another stacks on it). */
+    private val wishes = ArrayList<() -> Boolean>()
+
+    /** Whether the channel screen shows what's under it right now (it is shrinking into the mini window); read in draw. */
+    fun wanted(): Boolean = wishes.lastOrNull()?.invoke() == true
+
+    /** The channel screen on top asks with [wish] until the returned function is called. */
+    fun want(wish: () -> Boolean): () -> Unit {
+        wishes += wish
+        return { wishes.remove(wish) }
+    }
+    private var orphan: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    private var orphanOwner: androidx.compose.ui.graphics.GraphicsContext? = null
+
+    internal fun show(layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
+        if (current === layer) return
+        current = layer
+        orphan?.takeIf { it !== layer }?.let { o -> orphanOwner?.releaseGraphicsLayer(o) }
+        orphan = null
+        orphanOwner = null
+    }
+
+    internal fun retire(layer: androidx.compose.ui.graphics.layer.GraphicsLayer, owner: androidx.compose.ui.graphics.GraphicsContext) {
+        if (current === layer) {
+            orphan?.takeIf { it !== layer }?.let { o -> orphanOwner?.releaseGraphicsLayer(o) }
+            orphan = layer
+            orphanOwner = owner
+        } else {
+            owner.releaseGraphicsLayer(layer)
+        }
+    }
+}
+
+/** [composable] with the screen drawn as a [CardFrame]. */
+inline fun <reified T : Any> NavGraphBuilder.cardScreen(
+    deepLinks: List<NavDeepLink> = emptyList(),
+    fromBottom: Boolean = false,
+    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable<T>(deepLinks = deepLinks) { entry ->
+        val scope = this
+        CardFrame(fromBottom) { scope.content(entry) }
+    }
+}
+
+private val CARD_CORNER = 28.dp
+private val CARD_SHADOW = 16.dp
+/** How dark the uncovered screen is while the card covers it. */
+private const val SCRIM_ALPHA = 0.32f

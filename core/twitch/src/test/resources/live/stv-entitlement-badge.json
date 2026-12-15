@@ -1,0 +1,39 @@
+{
+ "d": {
+  "type": "entitlement.create",
+  "body": {
+   "id": "00000000000000000000000000",
+   "kind": 10,
+   "object": {
+    "id": "00000000000000000000000000",
+    "kind": "BADGE",
+    "ref_id": "01KYQHQ7FVRR3X4S0F2KG74207",
+    "user": {
+     "id": "01FAKEUSER0000000000000000",
+     "username": "viewer_a",
+     "display_name": "Viewer_A",
+     "avatar_url": "",
+     "style": {
+      "color": -5635841,
+      "paint_id": "01M3QBDYT0V77E2TXGW3SP6AEK",
+      "badge_id": "01KYQHQ7FVRR3X4S0F2KG74207"
+     },
+     "role_ids": [
+      "01G68MMQFR0007J6GNM9E2M0TM"
+     ],
+     "connections": [
+      {
+       "id": "12345678",
+       "platform": "TWITCH",
+       "username": "viewer_a",
+       "display_name": "Viewer_A",
+       "linked_at": 1643025477000,
+       "emote_capacity": 1000,
+       "emote_set_id": "01FAKEUSER0000000000000000"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

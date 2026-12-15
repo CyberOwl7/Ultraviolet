@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Branch claude/web-session: Twitch's own pages with the user's session, ad-free check, background lurk, emote cards, Tenor. -->
+<resources>
+    <!-- Follow / points on Twitch's own page -->
+    <string name="websession_follow_on_page">Follow on Twitch\'s page</string>
+    <string name="websession_unfollow_on_page">Unfollow on Twitch\'s page</string>
+    <string name="websession_claim_on_page">Claim on Twitch\'s page</string>
+    <string name="websession_follow_needs_integrity">Twitch refused: right now it only accepts follows from its own website and apps (it asks for an integrity check only they can pass).\n\n“Follow on Twitch\'s page” opens this channel\'s twitch.tv page in the app, signed in with your twitch.tv login for that page only: tap Twitch\'s own Follow button there. When you close it, the app checks with Twitch and updates its button.</string>
+    <string name="websession_unfollow_needs_integrity">Twitch refused: right now it only accepts unfollows from its own website and apps (it asks for an integrity check only they can pass).\n\n“Unfollow on Twitch\'s page” opens this channel\'s twitch.tv page in the app, signed in with your twitch.tv login for that page only: use Twitch\'s own Following button there. When you close it, the app checks with Twitch and updates its button.</string>
+    <string name="websession_open_in_browser">Browser</string>
+    <string name="websession_page_follow">Signed in as %1$s for this page only. Tap Twitch\'s own Follow button (the heart); when you go back, the app checks your follow with Twitch.</string>
+    <string name="websession_page_unfollow">Signed in as %1$s for this page only. Tap Twitch\'s own Following button to unfollow; when you go back, the app checks with Twitch.</string>
+    <string name="websession_page_points">Signed in as %1$s for this page only. Claim the bonus with the button under Twitch\'s chat (it appears only while a bonus is waiting).</string>
+    <string name="websession_page_privacy">Don\'t log out here: that would end the app\'s twitch.tv login too. Everything this page stores is wiped when you leave.</string>
+    <string name="websession_page_no_login">There\'s no twitch.tv login in the app to sign this page in with (Settings › twitch.tv login), so it shows logged out.</string>
+
+    <!-- Background lurk for watch streaks -->
+    <string name="autolurk_title">Auto-lurk</string>
+    <string name="autolurk_summary">The app plays live channels in the background by itself, up to two at once (Twitch counts at most two channels watched at the same time; one while you watch a stream in the app): muted, lowest quality, with a notification to stop it. First streams not yet watched for your streak (the watch streak list first, the longest running first), each until it counts; then the auto-lurk list by turns, for the time below each. Missed streams are saved by themselves too, and checked again until Twitch says the streak is kept. Twitch doesn\'t document whether viewing in a third-party app counts towards a streak.</string>
+    <string name="autolurk_explain_title">Let the app lurk in the background?</string>
+    <string name="autolurk_explain_text">Android only lets an app start playing on its own, without your tap, when you exclude it from battery optimisation. The next screen asks for exactly that.\n\nWhat it costs: each lurk plays a whole stream in the lowest quality (about 100–250 MB an hour with video, depending on the channel) and keeps the device\'s network awake for as long as it runs, for every picked channel that goes live while you haven\'t watched. Lurks stop after the time you choose, not during quiet hours, not on low battery, and not on mobile data while background downloads are Wi-Fi only.\n\nWhether it keeps your streak is up to Twitch: it doesn\'t say how it counts streaks, nor whether viewing in another app counts. You can undo the exemption any time in Android\'s battery settings.</string>
+    <string name="autolurk_explain_continue">Continue</string>
+    <string name="autolurk_exempt_missing">Not excluded from battery optimisation: you get the reminder with its Lurk button instead.</string>
+    <string name="autolurk_exempt_fix">Allow</string>
+    <string name="autolurk_exempt_ok">Excluded from battery optimisation: the app may start lurking by itself.</string>
+    <string name="autolurk_duration">Lurk for</string>
+    <plurals name="autolurk_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="autolurk_channel_name">Background lurk</string>
+    <string name="autolurk_notify_title">Lurking in %1$s</string>
+    <string name="autolurk_notify_title_two">Lurking in %1$s and %2$s</string>
+    <string name="autolurk_menu_start">Start auto-lurk</string>
+    <string name="autolurk_menu_stop">Stop auto-lurk</string>
+    <string name="autolurk_menu_started">Auto-lurk on: checking your channels now</string>
+    <string name="autolurk_menu_stopped">Auto-lurk off</string>
+    <string name="autolurk_menu_no_channels">Mark channels for watch streaks or auto-lurk first (the flame or headphones in a channel)</string>
+    <string name="autolurk_notify_text">For your watch streak, muted in the lowest quality, until %1$s.</string>
+    <string name="autolurk_notify_text_turns">Auto-lurk by turns, muted in the lowest quality, until %1$s.</string>
+    <string name="autolurk_notify_stop">Stop</string>
+    <string name="autolurk_notify_watch">Watch</string>
+</resources>

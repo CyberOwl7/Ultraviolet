@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 7TV paints and badges in chat (Settings › Chat) -->
+    <string name="badges_seventv">7TV</string>
+    <string name="settings_stv_paints">7TV name paints</string>
+    <string name="settings_stv_paints_summary">Colour gradients and pictures 7TV users picked for their name. Image paints show their first frame.</string>
+    <string name="settings_stv_paints_needs_7tv">Turn on 7TV in the emote settings first</string>
+
+    <!-- Official subscription check: the re-login banner and the player's ad-free note -->
+    <string name="relogin_feature_subscriptions">New: Twitch confirms your channel subscriptions directly, so channels you\'re subscribed to play ad-free more reliably (and show your tier).</string>
+    <string name="ad_free_subscribed_tier">Ad-free: subscribed · Tier %1$d</string>
+    <string name="ad_free_subscribed_prime">Ad-free: subscribed · Prime</string>
+</resources>

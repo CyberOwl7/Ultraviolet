@@ -1,0 +1,57 @@
+{
+ "d": {
+  "type": "cosmetic.create",
+  "body": {
+   "id": "01G8P2G5N8000927RGPZYETBVC",
+   "kind": 10,
+   "object": {
+    "id": "01G8P2G5N8000927RGPZYETBVC",
+    "kind": "PAINT",
+    "data": {
+     "id": "01G8P2G5N8000927RGPZYETBVC",
+     "name": "Solar Flare",
+     "color": null,
+     "gradients": [],
+     "shadows": [
+      {
+       "x_offset": 0.0,
+       "y_offset": 0.0,
+       "radius": 1.0,
+       "color": -861929217
+      },
+      {
+       "x_offset": 0.0,
+       "y_offset": 0.0,
+       "radius": 3.5,
+       "color": -1303705857
+      }
+     ],
+     "text": null,
+     "function": "RADIAL_GRADIENT",
+     "repeat": true,
+     "angle": 0,
+     "shape": "ellipse",
+     "image_url": "",
+     "stops": [
+      {
+       "at": 0.72,
+       "color": -2925313
+      },
+      {
+       "at": 0.87,
+       "color": -7864065
+      },
+      {
+       "at": 0.88,
+       "color": -176543233
+      },
+      {
+       "at": 0.95,
+       "color": -103119105
+      }
+     ]
+    }
+   }
+  }
+ }
+}

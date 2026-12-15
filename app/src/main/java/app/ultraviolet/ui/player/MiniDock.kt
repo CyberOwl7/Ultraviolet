@@ -1,0 +1,88 @@
+package app.ultraviolet.ui.player
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * Where the mini player sits, shared by the mini player and the channel screen, so pulling a channel down shrinks
+ * it straight into the mini window's spot (and tapping the mini window grows the channel back out of it) instead of
+ * sliding off the bottom first and the mini window popping up somewhere else afterwards.
+ */
+@Stable
+class MiniDock(fx: Float = 1f, fy: Float = 1f) {
+    /** The window's place as a fraction of the free room (kept across rotation: same corner). */
+    var fx by mutableFloatStateOf(fx)
+    var fy by mutableFloatStateOf(fy)
+
+    /** Room kept free under it (the start screen's floating tab bar). Set by AppNav for the screen below. */
+    var bottomExtra: Dp = 0.dp
+
+    /** The small pill (lurking, audio only) instead of the video window. */
+    var compact: Boolean = false
+
+    /** The channel screen is shrinking into the window itself: no exit slide, the window takes over once it's there. */
+    var handoff by mutableStateOf(false)
+
+    /** How long the shrink under way still takes (ms): the channel screen fades out after it. */
+    var handoffDelayMs: Int = 0
+
+    /**
+     * The shrink is over: the window takes the video now (before, the shrinking channel screen still shows it; the
+     * video goes to one surface at a time).
+     */
+    var handoffReady by mutableStateOf(false)
+
+    /** The window was tapped: the channel screen starts at the window's place and grows from there. */
+    var expanding by mutableStateOf(false)
+
+    /** The window's bounds in a full-screen box of [width] x [height] px, with the navigation bars' insets. */
+    fun bounds(width: Float, height: Float, density: Density, navLeft: Float, navRight: Float, navBottom: Float): Rect {
+        val room = room(width, height, density, navLeft, navRight, navBottom)
+        val left = room.left + fx * room.freeX
+        val top = room.top + fy * room.freeY
+        return Rect(left, top, left + room.w, top + room.h)
+    }
+
+    /** Puts the window's top-left corner as near [left], [top] as it fits (where the channel screen was let go). */
+    fun moveTo(left: Float, top: Float, width: Float, height: Float, density: Density, navLeft: Float, navRight: Float, navBottom: Float) {
+        val room = room(width, height, density, navLeft, navRight, navBottom)
+        if (room.freeX > 0f) fx = ((left - room.left) / room.freeX).coerceIn(0f, 1f)
+        if (room.freeY > 0f) fy = ((top - room.top) / room.freeY).coerceIn(0f, 1f)
+    }
+
+    private class Room(val left: Float, val top: Float, val w: Float, val h: Float, val freeX: Float, val freeY: Float)
+
+    private fun room(width: Float, height: Float, density: Density, navLeft: Float, navRight: Float, navBottom: Float): Room =
+        with(density) {
+            val pad = PAD.toPx()
+            val w = (if (compact) COMPACT_WIDTH else WIDTH).toPx()
+            val h = if (compact) COMPACT_HEIGHT.toPx() else w * 9f / 16f + BAR.toPx()
+            val left = navLeft + pad
+            val top = pad
+            val freeX = (width - navRight - pad - left - w).coerceAtLeast(0f)
+            val freeY = (height - navBottom - pad - bottomExtra.toPx() - top - h).coerceAtLeast(0f)
+            Room(left, top, w, h, freeX, freeY)
+        }
+
+    companion object {
+        val PAD = 12.dp
+        val WIDTH = 208.dp
+        val COMPACT_WIDTH = 240.dp
+        val COMPACT_HEIGHT = 56.dp
+        /** The name and buttons under the video. */
+        val BAR = 40.dp
+        val CORNER = 18.dp
+        val Saver = listSaver<MiniDock, Float>({ listOf(it.fx, it.fy) }, { MiniDock(it[0], it[1]) })
+    }
+}
+
+val LocalMiniDock = staticCompositionLocalOf { MiniDock() }

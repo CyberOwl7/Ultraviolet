@@ -1,0 +1,23 @@
+package app.ultraviolet.playback
+
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
+import app.ultraviolet.twitch.playback.QualityLimits
+
+/**
+ * Applies [limits] to the player's track selection. Changes take effect at the next segment, without a reload:
+ * the adaptive selection simply stays within the new bounds. A quality picked by hand in the player menu (an
+ * override) still wins. Audio only is not handled here: it restricts the master playlist (VariantRestriction).
+ */
+fun Player.applyQualityLimits(limits: QualityLimits) {
+    val current = trackSelectionParameters
+    val next = current.withLimits(limits)
+    if (next != current) trackSelectionParameters = next
+}
+
+fun TrackSelectionParameters.withLimits(limits: QualityLimits): TrackSelectionParameters = buildUpon()
+    // Twitch's qualities are named by height; the width is whatever the stream's shape gives.
+    .setMaxVideoSize(Int.MAX_VALUE, limits.maxHeight ?: Int.MAX_VALUE)
+    .setMaxVideoBitrate(limits.maxBitrate ?: Int.MAX_VALUE)
+    .setForceHighestSupportedBitrate(limits.highest && limits.maxBitrate == null)
+    .build()

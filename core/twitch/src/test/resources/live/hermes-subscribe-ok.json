@@ -1,0 +1,12 @@
+{
+ "subscribeResponse": {
+  "subscription": {
+   "id": "s1-polls.90075649"
+  },
+  "result": "ok"
+ },
+ "id": "30c9f8c4-97b8-4842-abf5-5909d8d749e0",
+ "parentId": "f1",
+ "type": "subscribeResponse",
+ "timestamp": "2026-11-25T21:51:58.711549065Z"
+}

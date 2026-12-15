@@ -1,0 +1,64 @@
+{
+ "d": {
+  "type": "emote_set.create",
+  "body": {
+   "id": "01KAY8SHD31MDFYZMGC0D7005G",
+   "kind": 3,
+   "object": {
+    "id": "01KAY8SHD31MDFYZMGC0D7005G",
+    "name": "NNYS 2025",
+    "flags": 11,
+    "tags": [],
+    "immutable": true,
+    "privileged": true,
+    "capacity": 5,
+    "owner": {
+     "id": "01FTV674NG00002YSADW2KNHAY",
+     "username": "spanixbot",
+     "display_name": "Spanixbot",
+     "avatar_url": "https://static-cdn.jtvnw.net/jtv_user_pictures/7994f653-a946-45b8-9e17-3d9d9c14f386-profile_image-300x300.png",
+     "style": {
+      "color": -1857617921
+     },
+     "role_ids": [
+      "01F37RCTH00000K96678WEQT02",
+      "01G68MMQFR0007J6GNM9E2M0TM",
+      "01JAMR3H2DDR3Q8D6FZJEM96QS"
+     ],
+     "connections": [
+      {
+       "id": "754201843",
+       "platform": "TWITCH",
+       "username": "spanixbot",
+       "display_name": "Spanixbot",
+       "linked_at": 1643737486000,
+       "emote_capacity": 1000,
+       "emote_set_id": "01F6N07HW8000AR0YATR3MH11M"
+      },
+      {
+       "id": "2413026",
+       "platform": "KICK",
+       "username": "spanixbot",
+       "display_name": "Spanixbot",
+       "linked_at": 1693500630481,
+       "emote_capacity": 1000,
+       "emote_set_id": "01F6N07HW8000AR0YATR3MH11M"
+      },
+      {
+       "id": "1406842253896585427",
+       "platform": "DISCORD",
+       "username": "spanixbot",
+       "display_name": "spanixbot",
+       "linked_at": 1767105492082,
+       "emote_capacity": 1000,
+       "emote_set_id": "01F6N07HW8000AR0YATR3MH11M"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "op": 0,
+ "t": 1795643848738,
+ "s": 18
+}

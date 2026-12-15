@@ -1,0 +1,717 @@
+package app.ultraviolet.ui.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Category as CategoryIcon
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ultraviolet.R
+import app.ultraviolet.session.SessionState
+import app.ultraviolet.twitch.helix.Category
+import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.Thumbnails
+import app.ultraviolet.ui.common.rememberCrossfadeImage
+import app.ultraviolet.ui.follow.FollowActionsViewModel
+import app.ultraviolet.ui.follow.FollowDialogs
+import app.ultraviolet.ui.follow.rememberUnfollowConfirmation
+import app.ultraviolet.ui.mod.ModChannelItem
+import app.ultraviolet.ui.mod.ModerationScreen
+import app.ultraviolet.ui.mod.ModerationViewModel
+import app.ultraviolet.ui.nav.LocalAppActions
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.ceil
+import kotlin.math.floor
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.animation.animateContentSize
+import app.ultraviolet.ui.common.AppDropdownMenu
+import app.ultraviolet.ui.common.AppMenuItem
+
+/**
+ * The start screen: Following, Browse, (for moderators of active channels) Mod and Settings as pages, with a
+ * floating tab bar of icons (bottom or top, Settings) that hides while scrolling down and comes back on scrolling up.
+ * One row at the very top holds the app's name, the page's categories ([HomeSection], e.g. Live / Activity / Offline)
+ * and the actions, so the lists get the rest of the screen. Sideways swipes are split by where they start
+ * ([SwipeZones]): each half swipes the bar on its side (tab bar at the bottom: the bottom half changes pages).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    guest: Boolean,
+    openChannel: (String) -> Unit,
+    openWebLogin: () -> Unit,
+    openModeration: () -> Unit,
+    openModChannel: (ModChannelItem) -> Unit,
+    openStreamManager: () -> Unit,
+    openCategory: (Category) -> Unit,
+    openMultiView: () -> Unit = {},
+    vm: HomeViewModel = hiltViewModel(),
+    following: FollowingPageViewModel = hiltViewModel(),
+    browse: BrowseViewModel = hiltViewModel(),
+    follow: FollowActionsViewModel = hiltViewModel(),
+) {
+    val session by vm.sessionState.collectAsStateWithLifecycle()
+    val account = (session as? SessionState.LoggedIn)?.account
+    val missingScopes = (session as? SessionState.LoggedIn)?.missingScopes.orEmpty()
+    val barAtTop by vm.navBarAtTop.collectAsStateWithLifecycle()
+    val modTab by vm.moderationTab.collectAsStateWithLifecycle()
+    val zones by vm.swipeZones.collectAsStateWithLifecycle()
+    val browseTag by browse.activeTag.collectAsStateWithLifecycle()
+    val multi by follow.multi.collectAsStateWithLifecycle()
+    val followingState by following.state.collectAsStateWithLifecycle()
+    val actions = LocalAppActions.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val autoLurkMenu = rememberAutoLurkMenu()
+    val unfollow = rememberUnfollowConfirmation()
+    var menu by remember { mutableStateOf(false) }
+    var showDownloads by remember { mutableStateOf(false) }
+    if (showDownloads) app.ultraviolet.ui.downloads.DownloadsDialog(onDismiss = { showDownloads = false })
+    var focusSearch by rememberSaveable { mutableIntStateOf(0) }
+    // Browse's search box shows only after the search button (or while it holds text).
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var barVisible by remember { mutableStateOf(true) }
+
+    val pages = buildList {
+        add(HomePage.Following)
+        add(HomePage.Browse)
+        if (!guest && modTab) add(HomePage.Moderation)
+        add(HomePage.Settings)
+    }
+    val pager = rememberPagerState(pageCount = { pages.size })
+    val current = pages.getOrElse(pager.currentPage) { HomePage.Following }
+    // Each page's categories, swiped through on their own.
+    val followingSections = sectionsOf(HomePage.Following, guest)
+    val browseSections = sectionsOf(HomePage.Browse, guest)
+    val followingPager = rememberPagerState(pageCount = { followingSections.size })
+    val browsePager = rememberPagerState(pageCount = { browseSections.size })
+    val modPager = rememberPagerState(pageCount = { 1 })
+    val settingsPager = rememberPagerState(pageCount = { 1 }) // its own: two pagers can't share one state
+    fun sectionPager(page: HomePage): PagerState = when (page) {
+        HomePage.Following -> followingPager
+        HomePage.Browse -> browsePager
+        HomePage.Moderation -> modPager
+        HomePage.Settings -> settingsPager
+    }
+    fun sectionsFor(page: HomePage): List<HomeSection> = when (page) {
+        HomePage.Following -> followingSections
+        HomePage.Browse -> browseSections
+        HomePage.Moderation, HomePage.Settings -> sectionsOf(page, guest)
+    }
+    fun select(page: HomePage) {
+        barVisible = true
+        scope.launch { pager.animateScrollToPage(pages.indexOf(page).coerceAtLeast(0)) }
+    }
+    fun selectSection(page: HomePage, index: Int) {
+        scope.launch { sectionPager(page).animateScrollToPage(index) }
+    }
+    val modVm: ModerationViewModel? = if (HomePage.Moderation in pages) hiltViewModel() else null
+    // A tag tapped on any stream: Browse searches live streams with it (TagSearch.kt).
+    fun searchTag(tag: String) {
+        browse.searchTag(tag)
+        select(HomePage.Browse)
+    }
+    val requestedTag by TagSearchRequests.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(requestedTag) {
+        requestedTag?.let {
+            searchTag(it)
+            TagSearchRequests.consume(it)
+        }
+    }
+
+    LaunchedEffect(followingState.message) {
+        followingState.message?.let {
+            snackbar.showSnackbar(it)
+            following.messageShown()
+        }
+    }
+    LaunchedEffect(pager.currentPage) { barVisible = true }
+    BackHandler(enabled = pager.currentPage != 0) { select(HomePage.Following) }
+    // Back first returns to the page's first category.
+    BackHandler(enabled = sectionPager(current).currentPage != 0) { selectSection(current, 0) }
+    // On Browse, back first leaves a tag search, then closes the search box.
+    BackHandler(enabled = current == HomePage.Browse && browseTag == null && searchOpen) { searchOpen = false; browse.search("") }
+    BackHandler(enabled = current == HomePage.Browse && browseTag != null) { browse.clearTag() }
+
+    fun refreshCurrent() {
+        Thumbnails.refresh()
+        when (current) {
+            HomePage.Following -> following.refresh(force = true)
+            HomePage.Browse -> browse.refresh()
+            HomePage.Moderation -> modVm?.refresh()
+            HomePage.Settings -> Unit
+        }
+    }
+    // Back on this screen after a while (another screen, another app): new previews, and lists if they're old.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        Thumbnails.refreshIfOlderThan()
+        following.refreshIfOlderThan(LIST_MAX_AGE_MS)
+        browse.refreshIfOlderThan(LIST_MAX_AGE_MS)
+    }
+    // Live lists go stale: reload the visible one every two minutes while the screen is shown.
+    LaunchedEffect(current) {
+        while (true) {
+            delay(LIST_MAX_AGE_MS)
+            Thumbnails.refreshIfOlderThan()
+            when (current) {
+                HomePage.Following -> following.refresh()
+                HomePage.Browse -> browse.refresh()
+                HomePage.Moderation, HomePage.Settings -> Unit
+            }
+        }
+    }
+
+    // Hide the tab bar while scrolling down, show it again on the way up.
+    val hideOnScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -SCROLL_SLOP) barVisible = false else if (available.y > SCROLL_SLOP) barVisible = true
+                return Offset.Zero
+            }
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (multi.isNotEmpty()) {
+                // Tap: open the multi-view. Hold: clear its channels (with Undo), instead of removing each one there.
+                // The button has no long press of its own: a press held past the long-press time clears, and the
+                // click that its release then sends is skipped.
+                val fabInteractions = remember { MutableInteractionSource() }
+                var held by remember { mutableStateOf(false) }
+                val haptics = LocalHapticFeedback.current
+                val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
+                val cleared = stringResource(R.string.multi_cleared)
+                val undo = stringResource(R.string.multi_reset_undo)
+                LaunchedEffect(fabInteractions) {
+                    fabInteractions.interactions.collectLatest { interaction ->
+                        if (interaction !is PressInteraction.Press) return@collectLatest
+                        held = false
+                        delay(longPressMs)
+                        held = true
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        scope.launch {
+                            val before = follow.clearMulti()
+                            if (snackbar.showSnackbar(cleared, actionLabel = undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                                follow.restoreMulti(before)
+                            }
+                        }
+                    }
+                }
+                ExtendedFloatingActionButton(
+                    onClick = { if (held) held = false else openMultiView() },
+                    interactionSource = fabInteractions,
+                    icon = { Icon(Icons.Default.GridView, null) },
+                    text = { Text(pluralStringResource(R.plurals.multi_watch_together, multi.size, multi.size)) },
+                    // Above the tab bar when that is at the bottom.
+                    modifier = Modifier.padding(bottom = if (barAtTop) 0.dp else BAR_SPACE - 16.dp),
+                )
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            AnimatedVisibility(
+                missingScopes.isNotEmpty(),
+                enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+                exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
+            ) {
+                Card(
+                    onClick = actions.openRelogin,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Text(app.ultraviolet.ui.login.reloginBannerText(missingScopes), Modifier.padding(12.dp))
+                }
+            }
+            // Sideways swipes: which pager moves depends on where the finger lands (SwipeZones). Both pagers have
+            // their own swiping off; this drives them and settles them on a page when the finger lifts.
+            var areaHeight by remember { mutableFloatStateOf(0f) }
+            var dragged by remember { mutableStateOf<PagerState?>(null) }
+            var dragStart by remember { mutableIntStateOf(0) }
+            var settle by remember { mutableStateOf<Job?>(null) }
+            val flingVelocity = with(LocalDensity.current) { FLING_VELOCITY.toPx() }
+            // The header row's and top tabs' real heights (bigger text makes them taller than their usual room):
+            // the lists start under them, and the top tabs under the header, on any screen and font size.
+            val density = LocalDensity.current
+            var headerSpace by remember { mutableStateOf(HEADER_SPACE) }
+            var topTabsSpace by remember { mutableStateOf(TOP_TABS_SPACE) }
+            val drag = rememberDraggableState { delta -> dragged?.dispatchRawDelta(-delta) }
+            Box(
+                Modifier.weight(1f).fillMaxWidth()
+                    .onSizeChanged { areaHeight = it.height.toFloat() }
+                    .draggable(
+                        drag,
+                        Orientation.Horizontal,
+                        onDragStarted = { at ->
+                            settle?.cancel()
+                            val inner = sectionPager(current)
+                            val target = if (inner.pageCount <= 1 || zones.swipesPages(at.y, areaHeight, tabBarAtTop = barAtTop)) pager else inner
+                            dragged = target
+                            dragStart = target.currentPage
+                        },
+                        onDragStopped = { velocity ->
+                            val target = dragged
+                            dragged = null
+                            if (target != null) {
+                                val page = settlePage(target.currentPage + target.currentPageOffsetFraction, dragStart, velocity, flingVelocity, target.pageCount)
+                                settle = scope.launch { target.animateScrollToPage(page) }
+                            }
+                        },
+                    ),
+            ) {
+                HorizontalPager(
+                    state = pager,
+                    key = { pages.getOrNull(it)?.name ?: it },
+                    userScrollEnabled = false,
+                    modifier = Modifier.fillMaxSize().nestedScroll(hideOnScroll),
+                ) { index ->
+                    val page = pages.getOrNull(index) ?: return@HorizontalPager
+                    val sections = sectionsFor(page)
+                    val inner = sectionPager(page)
+                    // The lists start under the header row (and the tab bar, when that is on top) and scroll under them.
+                    val topInset = headerSpace + if (barAtTop) topTabsSpace else 0.dp
+                    val bottomInset = if (barAtTop) 16.dp else BAR_SPACE
+                    val contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset)
+                    Column(Modifier.fillMaxSize()) {
+                        HorizontalPager(
+                            state = inner,
+                            key = { sections.getOrNull(it)?.name ?: it },
+                            userScrollEnabled = false,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        ) { i ->
+                            val section = sections.getOrNull(i) ?: return@HorizontalPager
+                            when (section) {
+                                HomeSection.Live, HomeSection.Activity, HomeSection.Offline -> FollowingPage(
+                                    vm = following, follow = follow, guest = guest, section = section, contentPadding = contentPadding,
+                                    openChannel = openChannel, onTag = ::searchTag, onUnfollowRequest = { unfollow.channel = it },
+                                )
+                                HomeSection.TopCategories, HomeSection.Recommendations, HomeSection.Networking -> BrowsePage(
+                                    vm = browse, follow = follow, section = section,
+                                    focusSearch = if (i == 0) focusSearch else 0, contentPadding = contentPadding,
+                                    searchOpen = searchOpen, onCloseSearch = { searchOpen = false },
+                                    openChannel = openChannel, openCategory = openCategory, onTag = ::searchTag,
+                                    onUnfollowRequest = { unfollow.channel = it },
+                                )
+                                HomeSection.Mod -> if (modVm != null) Box(Modifier.padding(top = topInset)) {
+                                    ModerationScreen(onBack = { select(HomePage.Following) }, openChannel = openModChannel, vm = modVm, embedded = true)
+                                }
+                                // Settings has its own title bar (with back inside its pages), so no header over it.
+                                HomeSection.Settings -> Box(Modifier.padding(top = if (barAtTop) topTabsSpace else 0.dp)) {
+                                    app.ultraviolet.ui.settings.SettingsScreen(
+                                        onBack = { select(HomePage.Following) }, openWebLogin = openWebLogin,
+                                        embedded = true, bottomPadding = bottomInset,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                // One row at the very top instead of an app bar: the app's name, the page's categories and the app's
+                // actions. It slides away while scrolling down, like the tab bar; Settings has a title bar of its own.
+                val sections = sectionsFor(current)
+                val inner = sectionPager(current)
+                HidingBar(barVisible && current != HomePage.Settings, top = true, Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = HEADER_PAD)) {
+                  BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    // Narrow screens (or big text) with categories: the categories keep the room, the name goes.
+                    val showName = sections.size <= 1 || maxWidth >= NAME_MIN_WIDTH
+                    Row(
+                        Modifier.onSizeChanged { headerSpace = maxOf(HEADER_SPACE, with(density) { it.height.toDp() } + HEADER_PAD * 2) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (showName) {
+                            Text(
+                                stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp).weight(1f, fill = false),
+                            )
+                        }
+                        // The pills drop labels to fit the room they get (PillTabBar).
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            if (sections.size > 1) {
+                                PillTabBar(
+                                    items = sections.map { it.look() },
+                                    selected = inner.currentPage,
+                                    onSelect = { selectSection(current, it) },
+                                    position = { inner.currentPage + inner.currentPageOffsetFraction },
+                                    compact = true,
+                                )
+                            }
+                        }
+                        BarSurface {
+                            Row(Modifier.padding(COMPACT_BAR_PADDING), horizontalArrangement = Arrangement.spacedBy(TAB_SPACING)) {
+                                BarButton(Icons.Default.Search, stringResource(R.string.nav_search)) {
+                                    searchOpen = true
+                                    select(HomePage.Browse); selectSection(HomePage.Browse, 0); focusSearch++
+                                }
+                                if (account != null) {
+                                    // Your own channel in one tap; holding it opens the menu.
+                                    AsyncImage(
+                                        rememberCrossfadeImage(account.profileImageUrl),
+                                        stringResource(R.string.motion_own_channel),
+                                        Modifier.size(COMPACT_ITEM).padding(4.dp).clip(CircleShape)
+                                            .combinedClickable(
+                                                onClickLabel = stringResource(R.string.motion_own_channel),
+                                                onLongClickLabel = stringResource(R.string.menu),
+                                                onLongClick = { menu = true },
+                                                onClick = { openChannel(account.login) },
+                                            ),
+                                    )
+                                }
+                                Box {
+                                    BarButton(Icons.Default.MoreVert, stringResource(R.string.menu)) { menu = true }
+                                    AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        // Lists also refresh by pulling them down.
+                                        AppMenuItem(
+                                            text = { Text(stringResource(R.string.nav_refresh)) },
+                                            leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                                            onClick = { menu = false; refreshCurrent() },
+                                        )
+                                        // Moderating and running a channel need an account.
+                                        if (!guest) {
+                                            AppMenuItem(
+                                                text = { Text(stringResource(R.string.moderation_title)) },
+                                                leadingIcon = { Icon(Icons.Default.Shield, null) },
+                                                onClick = { menu = false; openModeration() },
+                                            )
+                                            AppMenuItem(
+                                                text = { Text(stringResource(R.string.stream_manager_title)) },
+                                                leadingIcon = { Icon(Icons.Default.Videocam, null) },
+                                                onClick = { menu = false; openStreamManager() },
+                                            )
+                                        }
+                                        app.ultraviolet.ui.downloads.DownloadsMenuItem(close = { menu = false }, onOpen = { showDownloads = true })
+                                        if (!guest) app.ultraviolet.ui.whispers.WhispersMenuItem { menu = false }
+                                        // Background lurk without opening a channel (streak channels first).
+                                        if (!guest) AutoLurkMenuItem(autoLurkMenu) { menu = false }
+                                        AppMenuItem(
+                                            text = { Text(stringResource(R.string.multi_title)) },
+                                            leadingIcon = { Icon(Icons.Default.GridView, null) },
+                                            onClick = { menu = false; openMultiView() },
+                                        )
+                                        if (guest) {
+                                            AppMenuItem(
+                                                text = { Text(stringResource(R.string.log_in)) },
+                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Login, null) },
+                                                onClick = { menu = false; vm.logIn() },
+                                            )
+                                        } else {
+                                            AppMenuItem(
+                                                text = { Text(stringResource(R.string.log_out)) },
+                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
+                                                onClick = { menu = false; vm.signOut() },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                  }
+                }
+                // Icons only (their names are read out by accessibility services): compact, Settings last.
+                val tabs: @Composable () -> Unit = {
+                    PillTabBar(
+                        items = pages.map { it.look() },
+                        selected = pages.indexOf(current),
+                        onSelect = { select(pages[it]) },
+                        position = { pager.currentPage + pager.currentPageOffsetFraction },
+                        showLabels = false,
+                    )
+                }
+                // The page tabs on top (Settings › Start screen): just under the header row.
+                if (barAtTop) {
+                    HidingBar(
+                        barVisible, top = true,
+                        Modifier.align(Alignment.TopCenter).padding(top = if (current == HomePage.Settings) HEADER_PAD else headerSpace)
+                            // (0 while slid away: keeps the room it had.)
+                            .onSizeChanged { if (it.height > 0) topTabsSpace = maxOf(TOP_TABS_SPACE, with(density) { it.height.toDp() }) },
+                    ) { tabs() }
+                } else {
+                    HidingBar(barVisible, top = false, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { tabs() }
+                }
+            }
+        }
+    }
+    FollowDialogs(follow, unfollow.channel, onConfirmDismiss = { unfollow.channel = null })
+}
+
+private val BAR_SPACE = 84.dp
+private val HEADER_PAD = 6.dp
+/** The header row: the compact pills' height and its padding. */
+private val HEADER_SPACE = 60.dp
+/** The page tabs when they sit under the header (tab bar on top). */
+private val TOP_TABS_SPACE = 60.dp
+/** Narrower than this, the header row leaves out the app's name when it shows categories. */
+private val NAME_MIN_WIDTH = 380.dp
+/** A swipe this fast (per second) moves on a page however far it got. */
+private val FLING_VELOCITY = 400.dp
+private const val SCROLL_SLOP = 6f
+private const val LIST_MAX_AGE_MS = 120_000L
+
+/** Slides the tab bar out towards its edge and back. */
+@Composable
+private fun HidingBar(visible: Boolean, top: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(Motion.enter()) + slideInVertically(Motion.enter()) { if (top) -it else it },
+        exit = fadeOut(Motion.exit()) + slideOutVertically(Motion.exit()) { if (top) -it else it },
+        modifier = modifier,
+    ) { content() }
+}
+
+/**
+ * A pill with one entry ([items]: icon and label) per page or category. The highlight slides between the entries with
+ * the pager ([position]: the page shown, with the fraction of a swipe in progress), so it follows the finger instead
+ * of jumping.
+ */
+@Composable
+fun PillTabBar(
+    items: List<Pair<ImageVector, Int>>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    position: (() -> Float)? = null,
+    /** False: icons only, always (the names are still read out by accessibility services). */
+    showLabels: Boolean = true,
+    /** Smaller, for the header row. */
+    compact: Boolean = false,
+) {
+    // Where each entry is in the pill, for the highlight to slide between them.
+    val bounds = remember(items) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val highlight = MaterialTheme.colorScheme.primaryContainer
+    // Labels never wrap: on narrow screens or with large fonts only the selected tab keeps its label, and if even
+    // that doesn't fit, the tabs show icons only (the label is still read out by accessibility services).
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val labels = items.map { stringResource(it.second) }
+    BoxWithConstraints(modifier) {
+    val density = LocalDensity.current
+    val labelWidths = remember(labels, labelStyle, density) {
+        labels.map { with(density) { measurer.measure(it, labelStyle, maxLines = 1, softWrap = false).size.width.toDp() } }
+    }
+    val mode = if (showLabels) tabLabelMode(maxWidth, labelWidths, compact) else TabLabels.IconsOnly
+    BarSurface {
+        Row(
+            Modifier.padding(if (compact) COMPACT_BAR_PADDING else BAR_PADDING).drawBehind {
+                val at = (position?.invoke() ?: selected.toFloat()).coerceIn(0f, (items.size - 1).coerceAtLeast(0).toFloat())
+                val from = bounds[floor(at).toInt()] ?: return@drawBehind
+                val to = bounds[ceil(at).toInt()] ?: from
+                val t = at - floor(at)
+                val left = lerp(from.first, to.first, t)
+                val width = lerp(from.second, to.second, t)
+                drawRoundRect(highlight, Offset(left, 0f), Size(width, size.height), CornerRadius(size.height / 2f))
+            },
+            horizontalArrangement = Arrangement.spacedBy(TAB_SPACING),
+        ) {
+            items.forEachIndexed { index, (icon, _) ->
+                val isSelected = index == selected
+                val tint by animateColorAsState(
+                    if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    Motion.move(Motion.SHORT),
+                    label = "tabTint",
+                )
+                val showLabel = mode == TabLabels.All || (mode == TabLabels.SelectedOnly && isSelected)
+                val name = labels[index]
+                Row(
+                    Modifier.onPlaced { bounds[index] = it.positionInParent().x to it.size.width.toFloat() }
+                        .clip(CircleShape)
+                        .clickable { onSelect(index) }
+                        .animateContentSize(Motion.move(Motion.SHORT))
+                        .padding(horizontal = if (compact) COMPACT_TAB_PADDING else TAB_PADDING, vertical = if (compact) 8.dp else 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, if (showLabel) null else name, tint = tint, modifier = Modifier.size(TAB_ICON))
+                    if (showLabel) {
+                        Text(
+                            name, color = tint, style = labelStyle, maxLines = 1, softWrap = false,
+                            overflow = TextOverflow.Clip, modifier = Modifier.padding(start = TAB_GAP),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
+internal enum class TabLabels { All, SelectedOnly, IconsOnly }
+
+/** The floating pill the tab bar and the header's actions sit on. */
+@Composable
+private fun BarSurface(content: @Composable () -> Unit) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
+        content = content,
+    )
+}
+
+/** A round icon button as tall as a tab, so the header's pill matches the tab bar. */
+@Composable
+private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(COMPACT_ITEM).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(TAB_ICON + 4.dp))
+    }
+}
+
+private val TAB_ICON = 20.dp
+private val TAB_PADDING = 14.dp
+private val TAB_GAP = 6.dp
+private val TAB_SPACING = 4.dp
+private val BAR_PADDING = 6.dp
+private val COMPACT_TAB_PADDING = 10.dp
+private val COMPACT_BAR_PADDING = 4.dp
+/** A header button's size: as tall as a compact tab (icon and 8 dp above and below). */
+private val COMPACT_ITEM = TAB_ICON + 16.dp
+
+/** Which labels fit in [available] on one line; [labelWidths] are the labels' single-line widths. */
+internal fun tabLabelMode(available: Dp, labelWidths: List<Dp>, compact: Boolean = false): TabLabels {
+    val tab = TAB_ICON + (if (compact) COMPACT_TAB_PADDING else TAB_PADDING) * 2
+    val base = (if (compact) COMPACT_BAR_PADDING else BAR_PADDING) * 2 + tab * labelWidths.size + TAB_SPACING * (labelWidths.size - 1).coerceAtLeast(0)
+    val all = base + labelWidths.fold(0.dp) { sum, w -> sum + w + TAB_GAP }
+    if (all <= available) return TabLabels.All
+    val widest = labelWidths.maxOrNull() ?: 0.dp // the selected one changes; reserve room for the widest
+    if (base + widest + TAB_GAP <= available) return TabLabels.SelectedOnly
+    return TabLabels.IconsOnly
+}
+
+private fun HomePage.look(): Pair<ImageVector, Int> = when (this) {
+    HomePage.Following -> Icons.Default.Favorite to R.string.tab_following
+    HomePage.Browse -> Icons.Default.Explore to R.string.tab_browse
+    HomePage.Moderation -> Icons.Default.Shield to R.string.tab_mod
+    HomePage.Settings -> Icons.Default.Settings to R.string.settings
+}
+
+private fun HomeSection.look(): Pair<ImageVector, Int> = when (this) {
+    HomeSection.Live -> Icons.Default.LiveTv to R.string.section_live
+    HomeSection.Activity -> Icons.Default.Event to R.string.section_activity
+    HomeSection.Offline -> Icons.Default.History to R.string.section_offline
+    HomeSection.TopCategories -> Icons.Default.CategoryIcon to R.string.section_top_categories
+    HomeSection.Recommendations -> Icons.Default.AutoAwesome to R.string.section_recommendations
+    HomeSection.Networking -> Icons.Default.People to R.string.section_networking
+    HomeSection.Mod -> Icons.Default.Shield to R.string.section_mod
+    HomeSection.Settings -> Icons.Default.Settings to R.string.settings
+}
+
+/** "Tagged: X  ✕" above filtered lists. */
+@Composable
+fun TagFilterBar(tag: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onClear)
+            .padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.nav_tag_filter, tag),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        Icon(Icons.Default.Close, stringResource(R.string.nav_clear), Modifier.padding(8.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}

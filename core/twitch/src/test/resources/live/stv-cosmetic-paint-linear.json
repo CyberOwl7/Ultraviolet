@@ -1,0 +1,51 @@
+{
+ "d": {
+  "type": "cosmetic.create",
+  "body": {
+   "id": "01M3QBDYT0V77E2TXGW3SP6AEK",
+   "kind": 10,
+   "object": {
+    "id": "01M3QBDYT0V77E2TXGW3SP6AEK",
+    "kind": "PAINT",
+    "data": {
+     "id": "01M3QBDYT0V77E2TXGW3SP6AEK",
+     "name": "Haunting",
+     "color": null,
+     "gradients": [],
+     "shadows": [
+      {
+       "x_offset": 0.0,
+       "y_offset": 0.0,
+       "radius": 4.1,
+       "color": -1979705857
+      }
+     ],
+     "text": null,
+     "function": "LINEAR_GRADIENT",
+     "repeat": false,
+     "angle": 0,
+     "shape": "circle",
+     "image_url": "",
+     "stops": [
+      {
+       "at": 0.0,
+       "color": 1330597887
+      },
+      {
+       "at": 0.35,
+       "color": 1262436351
+      },
+      {
+       "at": 0.48,
+       "color": -16776961
+      },
+      {
+       "at": 0.74,
+       "color": -12582657
+      }
+     ]
+    }
+   }
+  }
+ }
+}

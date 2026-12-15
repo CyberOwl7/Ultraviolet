@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mention_alerts_channel">Mentions while away</string>
+    <string name="mention_alerts_title">Mentioned in %1$s</string>
+    <string name="mention_alerts_setting">Mention alerts while away</string>
+    <string name="mention_alerts_setting_summary">A notification when someone @mentions or replies to you in a channel playing while the app is out of sight: in the background, picture-in-picture or auto-lurk</string>
+</resources>

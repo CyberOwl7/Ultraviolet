@@ -1,0 +1,92 @@
+package app.ultraviolet.streaks
+
+/** Why the background lurk plays a stream: to keep its watch streak (until watched), or for watch time by turns. */
+enum class LurkPurpose { Streak, Balance }
+
+/**
+ * A live stream the background lurk could play: [channelId]'s [streamId], started at [startedAtMillis] (0: not
+ * known); [streakNeeded]: not watched (or not confirmed) for the streak yet; on the watch streak list
+ * ([streakListed]) and/or the auto-lurk list ([lurkListed]); [lurkedMs]: how long it was lurked in this stream;
+ * [priority]: creator support with priority (CreatorSupport), lurked by turns ahead of the rest of the list.
+ */
+data class LurkCandidate(
+    val channelId: String,
+    val streamId: String,
+    val startedAtMillis: Long,
+    val streakNeeded: Boolean,
+    val streakListed: Boolean,
+    val lurkListed: Boolean,
+    val lurkedMs: Long = 0L,
+    val priority: Boolean = false,
+)
+
+data class LurkPick(val candidate: LurkCandidate, val purpose: LurkPurpose)
+
+/** A background lurk playing now: [channelId] for [purpose]. */
+data class RunningLurk(val channelId: String, val purpose: LurkPurpose)
+
+/** Where a pick plays: a free lane, or in place of the lurk by turns in [Replace.channelId]. */
+sealed interface LurkSlot {
+    data object Free : LurkSlot
+    data class Replace(val channelId: String) : LurkSlot
+}
+
+/**
+ * Which live streams the background lurk plays next, at most [MAX_CONCURRENT] at once. Streaks first: streams not yet watched for the streak, the
+ * watch streak list's before the auto-lurk list's, and among them the longest running first (the likeliest to end
+ * soon); each only until it counts as watched. Then the auto-lurk list by turns, the stream lurked least so far
+ * first, to spread the watch time. A channel only on the watch streak list isn't lurked once its streak is watched.
+ * A [LurkCandidate.priority] stream goes first among the turns, and may take over from another lurk by turns.
+ * Streams the user stopped a lurk in ([stopped]) are left alone.
+ */
+object LurkPlan {
+    fun pick(candidates: List<LurkCandidate>, stopped: Set<String> = emptySet()): LurkPick? = order(candidates, stopped).firstOrNull()
+
+    /** Every stream [pick] could play, in its order: the next one is tried when one can't be played. */
+    fun order(candidates: List<LurkCandidate>, stopped: Set<String> = emptySet()): List<LurkPick> {
+        val open = candidates.filter { it.streamId !in stopped }
+        val streaks = open.filter { it.streakNeeded }
+            .sortedWith(compareByDescending<LurkCandidate> { it.streakListed }.thenBy { startOrLast(it) })
+            .map { LurkPick(it, LurkPurpose.Streak) }
+        val turns = open.filter { it.lurkListed && !it.streakNeeded }
+            .sortedWith(compareByDescending<LurkCandidate> { it.priority }.thenBy { it.lurkedMs }.thenBy { startOrLast(it) })
+            .map { LurkPick(it, LurkPurpose.Balance) }
+        return streaks + turns
+    }
+
+    /**
+     * Whether [pick] takes over from the lurk running now ([activeChannelId], for [activePurpose], [activePriority]):
+     * a stream whose streak is still to keep cuts a lurk by turns short, and so does a priority stream
+     * ([LurkCandidate.priority]) one that isn't; otherwise the running one plays its time out.
+     */
+    fun replaces(pick: LurkPick, activeChannelId: String, activePurpose: LurkPurpose, activePriority: Boolean = false): Boolean =
+        activePurpose == LurkPurpose.Balance && pick.candidate.channelId != activeChannelId &&
+            (pick.purpose == LurkPurpose.Streak || (pick.candidate.priority && !activePriority))
+
+    /**
+     * Where [pick] can play now, with [running] lurks playing and [free] lanes left (see BackgroundPlayer.free):
+     * a free lane, else a lurk by turns it may cut short ([replaces]; [priorityIds]: running channels with priority). Null: not now (already playing, or every lane
+     * is busy with a streak).
+     */
+    fun slotFor(pick: LurkPick, running: List<RunningLurk>, free: Int, priorityIds: Set<String> = emptySet()): LurkSlot? {
+        if (running.any { it.channelId == pick.candidate.channelId }) return null
+        if (free > 0) return LurkSlot.Free
+        val turn = running.firstOrNull { replaces(pick, it.channelId, it.purpose, it.channelId in priorityIds) } ?: return null
+        return LurkSlot.Replace(turn.channelId)
+    }
+
+    /**
+     * How many channels Twitch credits watch time to at once for one account: two (the limit that drop and channel
+     * point tools work to, e.g. Twitch-Channel-Points-Miner-v2: "you can't watch more than two channels at one
+     * time"). The user's own stream in the app takes one of them.
+     */
+    const val MAX_CONCURRENT = 2
+
+    /** How long a lurk for the streak plays (time the picture actually moved): until it counts as watched, with a margin. */
+    const val STREAK_LURK_MS = WatchStreaks.WATCHED_AFTER_MS + 60_000L
+
+    /** The most wall-clock time a lurk for the streak gets to play [STREAK_LURK_MS] in (buffering, stalls). */
+    const val STREAK_LURK_MAX_MS = 2 * STREAK_LURK_MS
+
+    private fun startOrLast(c: LurkCandidate): Long = if (c.startedAtMillis > 0) c.startedAtMillis else Long.MAX_VALUE
+}

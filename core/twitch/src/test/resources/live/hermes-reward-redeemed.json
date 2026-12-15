@@ -1,0 +1,12 @@
+{
+ "notification": {
+  "subscription": {
+   "id": "s33"
+  },
+  "type": "pubsub",
+  "pubsub": "{\"type\":\"reward-redeemed\",\"data\":{\"timestamp\":\"2026-11-25T21:57:51.764915691Z\",\"redemption\":{\"id\":\"d2d009ac-0bea-4bc2-8bcd-a7cfa7093400\",\"user\":{\"id\":\"782788271\",\"login\":\"tru3_renegad3\",\"display_name\":\"tru3_renegad3\"},\"channel_id\":\"38244180\",\"redeemed_at\":\"2026-11-25T21:57:51.764915691Z\",\"reward\":{\"id\":\"5f64e6a0-352f-4aec-a98b-c092e42b5624\",\"channel_id\":\"38244180\",\"title\":\"Imposto.\",\"prompt\":\"Pague seu imposto para manter a economia desse chat.\",\"cost\":50000,\"bits_cost\":0,\"pricing_type\":\"POINTS\",\"is_user_input_required\":false,\"is_sub_only\":false,\"image\":{\"url_1x\":\"https://static-cdn.jtvnw.net/custom-reward-images/38244180/5f64e6a0-352f-4aec-a98b-c092e42b5624/829b1d86-b808-4954-b451-4ddba252a222/custom-1.png\",\"url_2x\":\"https://static-cdn.jtvnw.net/custom-reward-images/38244180/5f64e6a0-352f-4aec-a98b-c092e42b5624/829b1d86-b808-4954-b451-4ddba252a222/custom-2.png\",\"url_4x\":\"https://static-cdn.jtvnw.net/custom-reward-images/38244180/5f64e6a0-352f-4aec-a98b-c092e42b5624/829b1d86-b808-4954-b451-4ddba252a222/custom-4.png\"},\"default_image\":{\"url_1x\":\"https://static-cdn.jtvnw.net/custom-reward-images/default-1.png\",\"url_2x\":\"https://static-cdn.jtvnw.net/custom-reward-images/default-2.png\",\"url_4x\":\"https://static-cdn.jtvnw.net/custom-reward-images/default-4.png\"},\"background_color\":\"#171330\",\"is_enabled\":true,\"is_paused\":false,\"is_in_stock\":true,\"max_per_stream\":{\"is_enabled\":false,\"max_per_stream\":0},\"should_redemptions_skip_request_queue\":true,\"template_id\":null,\"updated_for_indicator_at\":\"2022-04-04T18:35:48.876665558Z\",\"max_per_user_per_stream\":{\"is_enabled\":false,\"max_per_user_per_stream\":0},\"global_cooldown\":{\"is_enabled\":false,\"global_cooldown_seconds\":0},\"redemptions_redeemed_current_stream\":null,\"cooldown_expires_at\":null},\"status\":\"FULFILLED\",\"cursor\":\"ZDJkMDA5YWMtMGJlYS00YmMyLThiY2QtYTdjZmE3MDkzNDAwX18yMDI2LTExLTI1VDIxOjU3OjUxLjc2NDkxNTY5MVo=\"}}}"
+ },
+ "id": "57ab4fbf-1e3e-5e63-90d8-2c3e42212e48-msg0-topic0s33",
+ "type": "notification",
+ "timestamp": "2026-11-25T21:57:52.261567071Z"
+}

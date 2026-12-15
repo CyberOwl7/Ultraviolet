@@ -1,0 +1,203 @@
+package app.ultraviolet.notify
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.net.toUri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.hilt.work.HiltWorker
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import app.ultraviolet.channels.twitchChannelUrl
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
+import java.util.Calendar
+import app.ultraviolet.MainActivity
+import app.ultraviolet.R
+import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.channels.SavedChannels
+import app.ultraviolet.session.SessionStore
+import app.ultraviolet.session.SessionState
+import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.helix.HelixClient
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import java.util.concurrent.TimeUnit
+
+/**
+ * Checks every 15-120 minutes (Settings; 15 is Android's minimum) which followed or saved channels went live and posts
+ * a notification for each (saved ones also without an account). One batched request per 100 channels, only with a
+ * network and not on low battery; no alarms, wake locks, foreground service or push service, so Android batches it
+ * with other apps' work and Doze delays it further. No server involved, so notifications can be up to one interval
+ * late (more in Doze). Quiet hours and muted channels: see [NotificationPrefs].
+ */
+@HiltWorker
+class LiveCheckWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val session: SessionStore,
+    private val helix: HelixClient,
+    private val settings: SettingsStore,
+    private val directory: ChannelDirectory,
+    private val savedChannels: SavedChannels,
+    private val notificationPrefs: NotificationPrefs,
+    private val liveSeen: app.ultraviolet.channels.LiveSeen,
+    private val mutedChannels: app.ultraviolet.channels.MutedChannels,
+    private val streamAlerts: StreamAlerts,
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        if (!settings.goLiveNotifications.first()) return Result.success()
+        val notify = notificationPrefs.current()
+        // Turned on with the default interval (Settings' switch), or changed while off: follow the chosen one.
+        if (inputData.getInt(KEY_INTERVAL, notify.intervalMinutes) != notify.intervalMinutes) {
+            schedule(applicationContext, true, notify.intervalMinutes)
+        }
+        val now = Calendar.getInstance()
+        val quiet = notify.quietMode != QuietMode.Off &&
+            QuietHours.contains(notify.quietStart, notify.quietEnd, now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE))
+        if (quiet && notify.quietMode == QuietMode.NoChecks) {
+            DebugLog.log("live-check", "Skipped: quiet hours")
+            return Result.success()
+        }
+        val state = session.state.filter { it !is SessionState.Loading }.first()
+        val account = (state as? SessionState.LoggedIn)?.account
+        if (account == null && state != SessionState.Guest) return Result.success()
+        val streams = catching {
+            val followed = account?.let { helix.getAllFollowedStreams(it.userId) }.orEmpty()
+            val saved = directory.liveStreams(savedChannels.current().map { it.id })
+            (followed + saved).distinctBy { it.userId }
+        }.orElse { e ->
+            DebugLog.error("live-check", "Check failed, retrying later", e)
+            return Result.retry()
+        }
+        runCatching { liveSeen.record(streams) } // for pre-loading emotes of channels live in the last 7 days
+        runCatching { app.ultraviolet.widget.LiveWidget.refresh(applicationContext) } // the "Live now" widget, if placed
+        val known = settings.knownLive()
+        val nowLive = streams.map { it.userId }.toSet()
+        settings.setKnownLive(nowLive)
+        if (known == null) { // first check: just remember who is live already
+            alerts(streams, quiet)
+            return Result.success()
+        }
+
+        val hidden = mutedChannels.current() // Mute: no notifications either
+        val newlyLive = streams.filter { it.userId !in known && it.userId !in notify.muted && it.userId !in hidden }
+        DebugLog.log("live-check", "${streams.size} live, ${newlyLive.size} new" + if (quiet) " (quiet hours: not shown)" else "")
+        if (newlyLive.isNotEmpty() && !quiet && canNotify()) {
+            ensureChannel()
+            val nm = NotificationManagerCompat.from(applicationContext)
+            newlyLive.take(MAX_SINGLE).forEach { s ->
+                val text = listOf(s.gameName, s.title).filter { it.isNotBlank() }.joinToString(" · ")
+                @Suppress("MissingPermission")
+                nm.notify(
+                    s.userId.hashCode(),
+                    NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_notification)
+                        .setContentTitle(applicationContext.getString(R.string.notify_is_live, s.userName))
+                        .setContentText(text)
+                        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                        .setContentIntent(openChannel(s.userLogin))
+                        .setAutoCancel(true)
+                        .setGroup(GROUP)
+                        .build(),
+                )
+            }
+            if (newlyLive.size > MAX_SINGLE) {
+                @Suppress("MissingPermission")
+                nm.notify(
+                    SUMMARY_ID,
+                    NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_notification)
+                        .setContentTitle(applicationContext.resources.getQuantityString(R.plurals.notify_many_live, newlyLive.size, newlyLive.size))
+                        .setContentText(newlyLive.joinToString { it.userName })
+                        .setGroup(GROUP)
+                        .setGroupSummary(true)
+                        .setAutoCancel(true)
+                        .build(),
+                )
+            }
+        }
+        // After the go-live ones: an alert replaces the same channel's go-live notification (it says more).
+        alerts(streams, quiet)
+        return Result.success()
+    }
+
+    /** Category and title alerts (StreamAlerts.kt), with their own memory of what matched. */
+    private suspend fun alerts(streams: List<app.ultraviolet.twitch.helix.Stream>, quiet: Boolean) {
+        runCatching { streamAlerts.check(streams, mutedChannels.current(), silent = quiet || !canNotify()) }
+            .onFailure { DebugLog.error("live-check", "Alerts failed", it) }
+    }
+
+    private fun canNotify(): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun ensureChannel() {
+        val nm = applicationContext.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                applicationContext.getString(R.string.notify_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ),
+        )
+    }
+
+    private fun openChannel(login: String): PendingIntent = PendingIntent.getActivity(
+        applicationContext,
+        login.hashCode(),
+        Intent(Intent.ACTION_VIEW, twitchChannelUrl(login).toUri(), applicationContext, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    companion object {
+        private const val CHANNEL_ID = "go_live"
+        private const val GROUP = "go_live"
+        private const val SUMMARY_ID = 1
+        private const val MAX_SINGLE = 5
+        private const val WORK_NAME = "live-check"
+        private const val KEY_INTERVAL = "interval"
+
+        /**
+         * Starts or stops the periodic check. With [intervalMinutes] the schedule is replaced (interval changed);
+         * without, a running schedule is kept and a new one starts with the default, which the first run corrects.
+         */
+        fun schedule(context: Context, enabled: Boolean, intervalMinutes: Int? = null) {
+            val wm = WorkManager.getInstance(context)
+            if (!enabled) {
+                wm.cancelUniqueWork(WORK_NAME)
+                return
+            }
+            val minutes = (intervalMinutes ?: NotifyPrefs.DEFAULT_INTERVAL).coerceAtLeast(15).toLong()
+            val request = PeriodicWorkRequestBuilder<LiveCheckWorker>(minutes, TimeUnit.MINUTES)
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .setRequiresBatteryNotLow(true)
+                        .build(),
+                )
+                .setInputData(workDataOf(KEY_INTERVAL to minutes.toInt()))
+                .build()
+            val policy = if (intervalMinutes != null) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
+            wm.enqueueUniquePeriodicWork(WORK_NAME, policy, request)
+        }
+    }
+}

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Browse quick filters -->
+    <string name="quick_filters_edit">Edit</string>
+    <string name="quick_filters_title">Quick filters</string>
+    <string name="quick_filters_note">Tags one tap away in Browse: live streams with that tag.</string>
+    <string name="quick_filters_add_hint">Tag, e.g. Speedrun</string>
+    <string name="quick_filters_add">Add</string>
+    <string name="quick_filters_remove">Remove %1$s</string>
+    <string name="quick_filters_done">Done</string>
+    <string name="quick_filters_reset">Defaults</string>
+    <string name="tab_mod">Mod</string>
+    <string name="section_live">Live</string>
+    <string name="section_activity">Activity</string>
+    <string name="section_offline">Offline</string>
+    <string name="section_top_categories">Top Categories</string>
+    <string name="section_recommendations">Recommendations</string>
+    <string name="section_networking">Networking</string>
+    <string name="section_mod">Channels</string>
+
+    <string name="activity_hint">Coming up on the channels you follow, from their stream schedules (most recently live channels first). Twitch doesn\'t let apps read stories.</string>
+    <string name="home_activity_empty">Nothing scheduled by your follows in the next 7 days.</string>
+    <string name="activity_vacation">On a break until %1$s</string>
+    <string name="activity_recurring">Recurring</string>
+    <string name="activity_now">Now</string>
+    <string name="offline_seen">Live %1$s</string>
+    <string name="offline_empty">No offline channels.</string>
+    <string name="recommendations_empty">Nothing to recommend right now: none of your follows is live.</string>
+    <string name="network_hint">People you reply to a lot in chat, and channels that raided you or that you raided. Learned on this device from now on.</string>
+    <string name="network_empty">Nobody yet. Reply to someone in chat a few times, or raid or get raided, and they show up here.</string>
+    <string name="network_replies">%1$d replies</string>
+    <string name="network_raided_you">raided you %1$d×</string>
+    <string name="network_you_raided">you raided %1$d×</string>
+
+    <string name="nav_card_avatar">Channel avatar on stream cards</string>
+    <string name="nav_card_avatar_summary">Where the channel\'s picture sits on a stream\'s preview.</string>
+    <string name="nav_avatar_off">Off</string>
+    <string name="nav_avatar_top_start">Top left</string>
+    <string name="nav_avatar_top_end">Top right</string>
+    <string name="nav_avatar_bottom_start">Bottom left</string>
+    <string name="nav_avatar_bottom_end">Bottom right</string>
+    <string name="nav_swipe_zones">Swipe zones</string>
+    <string name="nav_swipe_pages_top">Swiping sideways in the top %1$d%% of the screen changes pages (Following, Browse, Mod); below that it changes the page\'s categories (e.g. Live, Activity, Offline).</string>
+    <string name="nav_swipe_categories_top">Swiping sideways in the top %1$d%% of the screen changes the page\'s categories (e.g. Live, Activity, Offline); below that it changes pages (Following, Browse, Mod).</string>
+    <string name="nav_swipe_invert">Invert swipe zones</string>
+    <string name="nav_swipe_invert_summary">Each zone normally swipes the bar on its side (tab bar at the bottom: the lower zone changes pages). On: the other way round.</string>
+    <string name="nav_mod_any_time">Mod tab for any channel I moderate</string>
+    <string name="nav_mod_any_time_summary">Off: only while one of them was live in the last 30 days.</string>
+</resources>

@@ -1,0 +1,489 @@
+package app.ultraviolet.ui.channel
+
+import android.content.Context
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Stars
+import androidx.compose.material.icons.filled.VolunteerActivism
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import android.content.ClipData
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.text.TextLayoutResult
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.toColorInt
+import app.ultraviolet.emotes.Cheers
+import app.ultraviolet.R
+import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.chat.ChatLog
+import app.ultraviolet.chat.TimestampStyle
+import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.twitch.chat.NoticeCategory
+import app.ultraviolet.twitch.chat.NoticeKinds
+import coil3.compose.AsyncImage
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import app.ultraviolet.ui.common.AppMenuItem
+
+// Rendering of the chat lines that aren't plain messages (cards for subs, raids, announcements, redemptions on your
+// own channel) and the bits that go in front of a message (time, the channel it came from). ChatList places them.
+
+/** Real blur for deleted messages needs Android 12. */
+val canBlur: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+/**
+ * "14:05", "2:05:09 PM", ... as Settings › Chat says, in 12 or 24 hours and with the date order of Settings ›
+ * Appearance › Date and time (the phone's by default); null for no time.
+ */
+fun formatChatTime(context: Context, millis: Long, style: TimestampStyle): String? =
+    chatTimeFormatter(context, style)?.format(Instant.ofEpochMilli(millis))
+
+/** The formatter [formatChatTime] uses (null for no time): the settings are read each call, the formatter is reused. */
+fun chatTimeFormatter(context: Context, style: TimestampStyle): DateTimeFormatter? {
+    if (style == TimestampStyle.None) return null
+    val prefs = app.ultraviolet.settings.AppDateTime
+    val time = prefs.timePattern(prefs.is24Hour(context), seconds = style == TimestampStyle.Seconds)
+    val pattern = if (style == TimestampStyle.WithDate) prefs.shortDatePattern(prefs.prefs.date) + " " + time else time
+    val locale = Locale.getDefault()
+    val zone = ZoneId.systemDefault()
+    return timeFormatters.getOrPut(Triple(pattern, locale, zone)) { DateTimeFormatter.ofPattern(pattern, locale).withZone(zone) }
+}
+
+/** (pattern, locale, zone) -> its formatter: few ever, so kept. */
+private val timeFormatters = ConcurrentHashMap<Triple<String, Locale, ZoneId>, DateTimeFormatter>()
+
+/** The full date and time of a message, for its long-press menu. */
+fun formatFullTime(context: Context, millis: Long): String = app.ultraviolet.settings.AppDateTime.full(context, millis)
+
+fun ChatMessage.sentAtMillis(): Long = ChatLog.sentAt(this)
+
+/**
+ * What goes before a message's badges: its time (when shown) and, in Shared Chat or the multi-view, the channel it
+ * came from (avatar or name). Returns the text and its inline images. Callers report an unknown channel
+ * ([requestUnknownChannel]).
+ */
+fun chatPrefix(
+    m: ChatMessage,
+    time: String?,
+    decor: ChatDecor,
+    fontSize: TextUnit,
+    muted: Color,
+): Pair<AnnotatedString, Map<String, InlineTextContent>>? {
+    val tag = decor.markFor(m)?.let { decor.channels[it] }
+    val marker = if (decor.markAllChannels) app.ultraviolet.chat.SharedMarker.Name else decor.prefs.sharedMarker
+    if (time == null && (tag == null || marker == app.ultraviolet.chat.SharedMarker.None)) return null
+    val inline = HashMap<String, InlineTextContent>()
+    val text = buildAnnotatedString {
+        if (time != null) withStyle(SpanStyle(color = muted, fontSize = (fontSize.value * 0.8f).sp)) { append("$time ") }
+        if (tag != null) when (marker) {
+            app.ultraviolet.chat.SharedMarker.Avatar -> {
+                val key = "c:${tag.id}"
+                appendInlineContent(key, "[${tag.name}]")
+                append(' ')
+                val size = (fontSize.value * 1.3f).sp
+                inline[key] = InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.Center)) {
+                    ChannelMark(tag)
+                }
+            }
+            app.ultraviolet.chat.SharedMarker.Name -> withStyle(
+                SpanStyle(
+                    color = if (tag.color.isSpecified) tag.color else muted,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = (fontSize.value * 0.85f).sp,
+                ),
+            ) { append(tag.name + " · ") }
+            app.ultraviolet.chat.SharedMarker.None -> Unit
+        }
+    }
+    return text to inline
+}
+
+/** Asks for the channel [m] is marked with when nobody looked it up yet (ChatDecor.onUnknownChannel). */
+fun requestUnknownChannel(m: ChatMessage, decor: ChatDecor) {
+    val channelId = decor.markFor(m) ?: return
+    if (decor.channels[channelId] == null) decor.onUnknownChannel?.invoke(channelId)
+}
+
+/** A channel's avatar as a chat mark; its initial on a coloured disc until (or if no) avatar is known. */
+@Composable
+private fun ChannelMark(tag: ChatChannelTag) {
+    Box(
+        Modifier.fillMaxSize().clip(CircleShape).background(if (tag.color.isSpecified) tag.color else MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            (tag.name.ifBlank { tag.login }).take(1).uppercase(),
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        )
+        if (tag.avatarUrl != null) AsyncImage(tag.avatarUrl, tag.name, Modifier.fillMaxSize().clip(CircleShape))
+    }
+}
+
+/** A card for a sub, gift, raid, announcement, watch streak, ...: icon, Twitch's text, the viewer's words, dismiss. */
+@Composable
+fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
+    val info = line.info
+    val accent = eventAccent(line)
+    val tag = info.sourceChannelId?.let { decor.channels[it] } ?: if (decor.markAllChannels || decor.sharedChat) decor.channels[info.channelId] else null
+    // A shoutout opens the channel it's for, like a channel link in chat (the stream when live, its page when not).
+    val links = LocalUriHandler.current
+    val opens = if (info.category == NoticeCategory.SHOUTOUT && info.login.isNotBlank()) {
+        Modifier.clickable { links.openUri(app.ultraviolet.channels.twitchChannelUrl(info.login)) }
+    } else {
+        Modifier
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(accent.copy(alpha = 0.14f))
+            .then(opens)
+            .alpha(if (line.historical) 0.7f else 1f),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(Modifier.width(3.dp).size(width = 3.dp, height = 40.dp).background(accent))
+        Icon(eventIcon(info.category), null, tint = accent, modifier = Modifier.padding(start = 8.dp, top = 8.dp).size(18.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 6.dp)) {
+            if (tag != null) {
+                Text(
+                    stringResource(R.string.chat_shared_from, tag.name),
+                    fontSize = (fontSize.value * 0.8f).sp,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
+            Text(headline(line), fontSize = fontSize, fontWeight = FontWeight.SemiBold)
+            if (line.recipients.isNotEmpty()) {
+                Text(
+                    pluralStringResource(R.plurals.chat_gift_recipients, line.recipients.size, line.recipients.size, line.recipients.joinToString(", ")),
+                    fontSize = (fontSize.value * 0.85f).sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                )
+            }
+            line.userMessage?.let { m ->
+                if (line.deleted) {
+                    Text(
+                        stringResource(R.string.chat_deleted_placeholder),
+                        fontSize = fontSize,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                } else {
+                    // The viewer's words with their Twitch and 7TV/BTTV/FFZ emotes, as in a normal chat line.
+                    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val (text, inline) = remember(m, fontSize, dark, Cheers.version) { buildMessageText(m, fontSize, dark) }
+                    Text(
+                        text,
+                        inlineContent = inline,
+                        fontSize = fontSize,
+                        lineHeight = (fontSize.value * 1.45f).sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+        }
+        if (decor.onDismiss != null) {
+            IconButton(onClick = { decor.onDismiss.invoke(line.key) }, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
+            }
+        }
+    }
+}
+
+/** Twitch's own sentence, plus the numbers that matter when Twitch didn't put them in. */
+@Composable
+private fun headline(line: ChatEventLine): String {
+    val p = line.info.params
+    val name = line.info.displayName.ifBlank { line.info.login }
+    return when (line.info.category) {
+        NoticeCategory.WATCH_STREAK -> p["milestone"]?.toIntOrNull()?.let { n ->
+            if (name.isNotBlank()) pluralStringResource(R.plurals.chat_watch_streak, n, name, n) else line.text
+        } ?: line.text
+        NoticeCategory.RAID -> p["viewers"]?.toIntOrNull()?.let { n ->
+            pluralStringResource(R.plurals.chat_raid, n, p["raider"] ?: name, n)
+        } ?: line.text
+        NoticeCategory.SHOUTOUT -> if (name.isNotBlank()) stringResource(R.string.chat_shoutout, name) else line.text
+        else -> line.text
+    }
+}
+
+@Composable
+private fun eventAccent(line: ChatEventLine): Color {
+    val scheme = MaterialTheme.colorScheme
+    val info = line.info
+    return when (info.category) {
+        NoticeCategory.ANNOUNCEMENT -> NoticeKinds.announcementColor(info.params["color"])?.let { Color(it) } ?: scheme.primary
+        NoticeCategory.SUB, NoticeCategory.RESUB, NoticeCategory.UPGRADE -> Color(0xFF9147FF)
+        NoticeCategory.GIFT, NoticeCategory.COMMUNITY_GIFT, NoticeCategory.PAY_IT_FORWARD -> Color(0xFFFF75E6)
+        NoticeCategory.RAID, NoticeCategory.UNRAID -> Color(0xFFFFB31A)
+        NoticeCategory.BITS_BADGE -> Color(0xFFB98CFF)
+        NoticeCategory.CHARITY -> Color(0xFF00DB84)
+        NoticeCategory.WATCH_STREAK -> Color(0xFFFF7A3D)
+        NoticeCategory.SHOUTOUT -> Color(0xFF9147FF)
+        NoticeCategory.OTHER -> runCatching { Color(info.color.toColorInt()) }.getOrDefault(scheme.tertiary)
+    }
+}
+
+private fun eventIcon(category: NoticeCategory): ImageVector = when (category) {
+    NoticeCategory.ANNOUNCEMENT -> Icons.Default.Campaign
+    NoticeCategory.SUB, NoticeCategory.RESUB, NoticeCategory.UPGRADE -> Icons.Default.Star
+    NoticeCategory.GIFT, NoticeCategory.COMMUNITY_GIFT, NoticeCategory.PAY_IT_FORWARD -> Icons.Default.CardGiftcard
+    NoticeCategory.RAID, NoticeCategory.UNRAID -> Icons.Default.Groups
+    NoticeCategory.BITS_BADGE -> Icons.Default.Diamond
+    NoticeCategory.CHARITY -> Icons.Default.VolunteerActivism
+    NoticeCategory.WATCH_STREAK -> Icons.Default.LocalFireDepartment
+    NoticeCategory.SHOUTOUT -> Icons.Default.Campaign
+    NoticeCategory.OTHER -> Icons.Default.Stars
+}
+
+/** A redemption on your own channel (broadcaster only), stacked ×N when repeated. */
+@Composable
+fun RedemptionRow(line: ChatRedemptionLine, fontSize: TextUnit, decor: ChatDecor) {
+    val accent = MaterialTheme.colorScheme.tertiary
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.14f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Stars, null, tint = accent, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.userName) }
+                    append(" · ")
+                    append(stringResource(R.string.chat_redeemed, line.rewardTitle))
+                    if (line.cost > 0) append(" · " + stringResource(R.string.chat_price_points, compactCount(line.cost)))
+                    if (line.count > 1) withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = accent)) { append("  ×${line.count}") }
+                },
+                fontSize = fontSize,
+            )
+            if (line.input.isNotBlank()) Text(line.input, fontSize = fontSize)
+        }
+        if (decor.onDismiss != null) {
+            IconButton(onClick = { decor.onDismiss.invoke(line.key) }, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
+            }
+        }
+    }
+}
+
+/** The small "Redeemed X" line over a message that redeemed a channel point reward. */
+@Composable
+fun RedemptionHeader(m: ChatMessage, count: Int, decor: ChatDecor, fontSize: TextUnit) {
+    val label = m.rewardId?.let { decor.rewards[it] }
+    val cost = label?.cost?.let { stringResource(R.string.chat_price_points, compactCount(it)) }
+    Text(
+        buildAnnotatedString {
+            append(if (label != null) stringResource(R.string.chat_redeemed, label.title) else stringResource(R.string.chat_redeemed_reward))
+            if (cost != null) append(" · $cost")
+            if (count > 1) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("  ×$count") }
+        },
+        fontSize = (fontSize.value * 0.85f).sp,
+        color = MaterialTheme.colorScheme.tertiary,
+        maxLines = 1,
+    )
+}
+
+/** The small "Highlighted their message · 150 points" line over a message sent with a power-up. */
+@Composable
+fun PowerUpHeader(type: String, m: ChatMessage, decor: ChatDecor, fontSize: TextUnit) {
+    val what = when (type) {
+        "SEND_HIGHLIGHTED_MESSAGE" -> stringResource(R.string.chat_power_up_highlight)
+        "SINGLE_MESSAGE_BYPASS_SUB_MODE" -> stringResource(R.string.chat_power_up_sub_mode)
+        "GIGANTIFY_AN_EMOTE" -> stringResource(R.string.chat_power_up_gigantify)
+        "MESSAGE_EFFECT" -> stringResource(R.string.chat_power_up_effect)
+        "CELEBRATION", "ON_SCREEN_CELEBRATION" -> stringResource(R.string.chat_power_up_celebration)
+        else -> type.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+    }
+    val price = powerUpPrice(type, m.bits, decor.powerUpPrices)
+    // Bought with Bits: Twitch's Bits diamond, never the points star (even when the price isn't known).
+    val bits = type in app.ultraviolet.twitch.publicapi.ChannelPoints.BITS_POWER_UP_TYPES || price?.bits != null
+    val amount = (if (bits) price?.bits else price?.points)?.let { compactCount(it) }
+    val small = (fontSize.value * 0.85f).sp
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("$what · ", fontSize = small, color = MaterialTheme.colorScheme.tertiary, maxLines = 1)
+        Icon(
+            if (bits) Icons.Default.Diamond else Icons.Default.Stars,
+            stringResource(if (bits) R.string.chat_bits else R.string.chat_points),
+            Modifier.size(with(LocalDensity.current) { small.toDp() }),
+            tint = if (bits) BitsColor else MaterialTheme.colorScheme.tertiary,
+        )
+        if (amount != null) Text(" $amount", fontSize = small, color = MaterialTheme.colorScheme.tertiary, maxLines = 1)
+    }
+}
+
+/** Twitch's colour for Bits. */
+private val BitsColor = androidx.compose.ui.graphics.Color(0xFF9147FF)
+
+/**
+ * A message's whole text: time and channel marker (see [chatPrefix]), then [buildChatText] with the badges of
+ * its own channel and the look from Settings › Chat.
+ */
+@Composable
+fun chatLineText(
+    line: ChatLine.Message,
+    badges: Map<String, String>,
+    fontSize: TextUnit,
+    dark: Boolean,
+    nameColor: Color,
+    muted: Color,
+    decor: ChatDecor,
+    revealed: Boolean,
+): Pair<AnnotatedString, Map<String, InlineTextContent>> {
+    val m = line.message
+    val context = LocalContext.current
+    val placeholder = stringResource(R.string.chat_deleted_placeholder)
+    val note = stringResource(R.string.chat_deleted_note)
+    val look = ChatTextLook(
+        badgeScale = decor.prefs.badgeScale,
+        showBadge = decor::showBadge,
+        deleted = decor.prefs.deleted,
+        revealed = revealed,
+        deletedPlaceholder = placeholder,
+        deletedNote = note,
+        canBlur = canBlur,
+        stv = stvLook(rememberChatCosmetics(), m.userId, nameColor, LocalDensity.current.density, decor::showBadge),
+        meStyle = decor.prefs.meStyle,
+    )
+    val ownBadges = decor.badgesFor(m, badges)
+    // Rebuilt only when something it draws changes (7TV state is read above, outside, so changes still show).
+    // Cheers.version: lines drawn before the channel's cheers arrived redraw with the images.
+    val (text, inline) = remember(line, ownBadges, fontSize, dark, nameColor, muted, look, Cheers.version) {
+        buildChatText(line, ownBadges, fontSize, dark, nameColor, muted, look)
+    }
+    requestUnknownChannel(m, decor) // every composition, as before: a failed lookup is retried
+    // Settings are read here (live); the formatter is the same object while they don't change.
+    val timeFormat = chatTimeFormatter(context, decor.prefs.timestamps)
+    return remember(line, text, inline, timeFormat, decor, fontSize, muted) {
+        // The time is off by default: don't work out when the message was sent just to show nothing.
+        val time = timeFormat?.format(Instant.ofEpochMilli(m.sentAtMillis()))
+        val prefix = chatPrefix(m, time, decor, fontSize, muted)
+        if (prefix == null) text to inline else (prefix.first + text) to (inline + prefix.second)
+    }
+}
+
+/** A thin bar in the channel's colour at the start of a multi-view chat line. */
+fun Modifier.channelStripe(decor: ChatDecor, channelId: String?): Modifier {
+    if (!decor.markAllChannels || channelId == null) return this
+    val color = decor.channels[channelId]?.color?.takeIf { it.isSpecified } ?: return this
+    return this.drawBehind { drawRect(color, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }.padding(start = 6.dp)
+}
+
+/**
+ * The text of a message. A deleted one shown blurred is drawn twice in the same place: everything but the deleted
+ * words sharp, the deleted words blurred on top (Android 12+).
+ */
+@Composable
+fun ChatLineBody(
+    text: AnnotatedString,
+    inline: Map<String, InlineTextContent>,
+    fontSize: TextUnit,
+    onTextLayout: (TextLayoutResult) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val lineHeight = (fontSize.value * 1.45f).sp
+    val laidOut: (TextLayoutResult) -> Unit = { placeNamePaints(it); onTextLayout(it) } // 7TV paints: NamePaints.kt
+    val split = if (canBlur) remember(text) { splitForBlur(text) } else null
+    if (split == null) {
+        Text(text, inlineContent = inline, fontSize = fontSize, lineHeight = lineHeight, onTextLayout = laidOut, modifier = modifier)
+        return
+    }
+    Box(modifier) {
+        Text(split.first, inlineContent = inline, fontSize = fontSize, lineHeight = lineHeight, onTextLayout = laidOut)
+        Text(split.second, fontSize = fontSize, lineHeight = lineHeight, modifier = Modifier.blur(5.dp, BlurredEdgeTreatment.Unbounded))
+    }
+}
+
+/** [value] with [text] put in at the cursor (a mention), within [max] characters. */
+fun insertText(value: androidx.compose.ui.text.input.TextFieldValue, text: String, max: Int): androidx.compose.ui.text.input.TextFieldValue {
+    val start = value.selection.min
+    val before = value.text.substring(0, start)
+    val spacer = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+    val merged = (before + spacer + text + value.text.substring(value.selection.max)).take(max)
+    val cursor = (start + spacer.length + text.length).coerceAtMost(merged.length)
+    return androidx.compose.ui.text.input.TextFieldValue(merged, androidx.compose.ui.text.TextRange(cursor))
+}
+
+/** The top of a message's long-press menu: when it was sent, mention, copy the name, and the user card. */
+@Composable
+fun MessageMenuExtras(m: ChatMessage, onDismiss: () -> Unit, decor: ChatDecor, showUserCard: Boolean) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    AppMenuItem(
+        text = { Text(formatFullTime(LocalContext.current, m.sentAtMillis()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline) },
+        onClick = {},
+        enabled = false,
+    )
+    decor.onMention?.let { mention ->
+        AppMenuItem(text = { Text(stringResource(R.string.chat_mention)) }, onClick = { onDismiss(); mention(m) })
+    }
+    AppMenuItem(
+        text = { Text(stringResource(R.string.chat_copy_name)) },
+        onClick = {
+            onDismiss()
+            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.login, m.login))) }
+        },
+    )
+    if (showUserCard) {
+        decor.onUser?.let { open ->
+            AppMenuItem(text = { Text(stringResource(R.string.chat_user_card)) }, onClick = { onDismiss(); open(m) })
+        }
+    }
+}

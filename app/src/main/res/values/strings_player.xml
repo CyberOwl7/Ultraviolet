@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Player (latency, info boxes, mini player, lurk mode), guest mode and saved channels. -->
+<resources>
+    <!-- Guest mode -->
+    <string name="login_continue_as_guest">Continue without login</string>
+    <string name="login_guest_explained">Watch streams and read chat without a Twitch account. Channels you save stay on this device. Chatting, following and moderating need a login.</string>
+    <string name="log_in">Log in</string>
+    <string name="guest_chat_read_only">Reading chat as a guest. Log in (menu on the start screen) to chat.</string>
+
+    <!-- Saved channels -->
+    <string name="channel_save">Save channel</string>
+    <string name="channel_mute">Mute (hide from feeds)</string>
+    <string name="channel_unmute">Unmute (show in feeds)</string>
+    <string name="channel_muted">%1$s muted: hidden from feeds and notifications, still followed</string>
+    <string name="channel_unmuted">%1$s shows in feeds again</string>
+    <string name="channel_unsave">Remove from saved</string>
+    <string name="saved_add">Add channels</string>
+    <string name="saved_add_hint">Channel names or twitch.tv links, separated by spaces, commas or new lines.</string>
+    <string name="saved_empty_guest">Save channels to find them here: tap the bookmark on a channel, or add them by name. They stay on this device.</string>
+    <string name="saved_not_found">Not found on Twitch: %1$s</string>
+    <string name="offline_short">Offline</string>
+    <string name="add">Add</string>
+
+    <!-- Player controls -->
+    <string name="player_menu">Quality and player options</string>
+    <string name="refresh_stream">Refresh stream</string>
+    <string name="low_latency">Low latency</string>
+    <string name="playback_stats">Latency and stats boxes</string>
+    <string name="lurk_mode">Lurk mode</string>
+
+    <!-- Info boxes -->
+    <string name="info_latency">Latency</string>
+    <string name="info_behind">Behind</string>
+    <string name="info_target">target %1$s</string>
+    <string name="info_speed">Speed</string>
+    <string name="info_buffer">Buffer</string>
+    <string name="info_quality">Quality</string>
+    <string name="info_state_steady">normal</string>
+    <string name="info_state_catching_up">catching up</string>
+    <string name="info_state_easing">refilling</string>
+    <string name="info_state_far_behind">far behind</string>
+    <string name="info_jump_to_live">Jump to live</string>
+    <string name="info_channel_not_low_latency">This channel has Twitch\'s low latency turned off, so about 3.5 s is the closest it can play.</string>
+    <string name="info_connection">Connection %1$s</string>
+    <string name="back_to_pip">Back opens picture-in-picture</string>
+    <string name="back_to_pip_summary">Going back out of the app from the mini player keeps the stream in a small window. Off: back just leaves, and the stream does as \"Leaving the app\" says.</string>
+    <string name="info_stats_peek">Stream stats</string>
+    <string name="info_dropped_frames">Dropped frames %1$d</string>
+    <string name="info_drops_connection">Stutter: most likely your connection</string>
+    <string name="info_drops_connection_ratio">Stutter: most likely your connection (downloads take %1$d%% of their play time)</string>
+    <string name="info_drops_twitch">Stutter: most likely Twitch (your downloads are quick, Twitch hands segments out late)</string>
+    <string name="info_drops_twitch_spread">Stutter: most likely Twitch (your downloads are quick, segments arrive up to %1$s late)</string>
+    <string name="info_drops_broadcaster">Stutter: most likely the broadcaster (frames missing in the stream itself)</string>
+    <string name="info_drops_broadcaster_fps">Stutter: most likely the broadcaster (the stream itself has %1$d fps)</string>
+    <string name="info_drops_device">Stutter: this device (it shows frames too late)</string>
+    <string name="info_drops_device_percent">Stutter: this device (it drops %1$d of every 100 frames)</string>
+    <string name="info_stalls">Stalls %1$d</string>
+    <string name="info_data">Data %1$s</string>
+    <string name="info_clock">Device clock corrected by %1$s</string>
+    <string name="info_prefetch_on">Prefetch on</string>
+    <string name="info_prefetch_off">Prefetch off</string>
+
+    <!-- Lurk mode and mini player -->
+    <string name="lurking">Lurking</string>
+    <string name="lurking_in">Lurking in %1$s</string>
+    <string name="lurk_explained">Muted, lowest quality, video hidden</string>
+    <string name="lurk_stop">Stop</string>
+    <string name="mini_player_close">Close player</string>
+
+    <!-- Settings › Playback -->
+    <string name="settings_playback">Playback</string>
+    <string name="low_latency_summary">Twitch\'s low-latency mode: starts 1.5 s behind the broadcaster and comes down to 1 s once the connection has proved it can; moves further out (up to 5 s) when it stalls. Off: 6 s, a bigger cushion for slow connections.</string>
+    <string name="catch_up_speed">Maximum catch-up speed</string>
+    <string name="catch_up_speed_summary">When playback falls behind, it plays faster until it\'s back, without reloading: just a touch when slightly behind, up to this speed when further back. The speed glides; it never jumps. Never faster on a nearly empty buffer.</string>
+    <string name="playback_stats_summary">Latency, how far behind, catch-up speed, buffer and quality, under the video (above chat in landscape). Tap them for details.</string>
+    <string name="mini_player">Mini player</string>
+    <string name="mini_player_summary">Leaving a stream keeps it playing in a small window over the app. Drag it anywhere; tap to go back.</string>
+    <string name="pause_for_other_audio">Pause when other apps play sound</string>
+    <string name="pause_for_other_audio_summary">Off: the stream keeps playing alongside music, videos or other apps (and doesn\'t pause them either). Calls still pause it on Android 12 and newer.</string>
+    <string name="lurk_collapses">Hide the video while lurking</string>
+    <string name="experimental_token">Stream Token</string>
+    <string name="experimental_token_summary">Ask for streams as Twitch\'s website player, from Twitch\'s newer playlist address, and if Twitch refuses the token for your login, once more without it. Applies to the next stream you open.</string>
+    <string name="experimental_av1">Ask for AV1 too</string>
+    <string name="experimental_av1_summary">Twitch doesn\'t serve AV1 at the moment; for testing whether it does.</string>
+    <string name="auto_integrity">Grab integrity tokens automatically</string>
+    <string name="auto_integrity_summary">When Twitch asks for its integrity check (stream token, follow, unfollow, bonus claims, redeems), load a twitch.tv page out of sight (with your twitch.tv login if the request uses it), copy the token Twitch\'s page makes, and ask again with it. Needs a WebView with profiles; the page\'s data is wiped afterwards.</string>
+    <string name="token_proxy">Ask for the token through a proxy</string>
+    <string name="token_proxy_summary">Only the token request goes through this HTTP proxy (e.g. one in a country without ads); the video comes straight from Twitch. Your twitch.tv login is never sent through it, so Turbo and subs don\'t apply.</string>
+    <string name="token_proxy_host">Proxy host</string>
+    <string name="token_proxy_port">Port</string>
+    <string name="token_proxy_user">Username (optional)</string>
+    <string name="token_proxy_password">Password (optional)</string>
+    <string name="token_proxy_not_set">Not used until host and port are saved.</string>
+    <string name="lurk_collapses_summary">Lurk mode mutes the stream and plays the lowest quality. With this on, the video folds away too and chat gets the room.</string>
+    <string name="player_needs_integrity">Twitch won\'t hand this stream to other apps right now: it asks for an integrity check only its own website and apps can pass. Watch it on twitch.tv, or try again later.</string>
+    <string name="player_watch_on_twitch">Watch on twitch.tv</string>
+    <string name="settings_page_scripts">Scripts</string>
+    <string name="settings_page_experimental">Experimental</string>
+    <string name="settings_page_experimental_summary">Tests of what Twitch accepts: integrity tokens</string>
+    <string name="experimental_note">For testing: these may stop working whenever Twitch changes something. Each says what it sends.</string>
+    <string name="minutes_watched">Report minutes watched</string>
+    <string name="minutes_watched_summary">While a stream plays in the app, tell Twitch once a minute that your twitch.tv account watches it, as Twitch\'s website player does, to see whether watch streaks (and watch time) then count without Twitch presence. Only minutes in which the stream actually played are reported (background lurks included); multi-view tiles report nothing. Needs the twitch.tv login.</string>
+    <string name="minutes_watched_no_login">Log in to twitch.tv (Settings, at the top) for this to send anything.</string>
+    <string name="settings_page_scripts_summary">Scriptlet rules for Twitch\'s pages in the app (uBlock Origin style)</string>
+    <string name="scripts_explain">One rule per line, as in uBlock Origin: domain##+js(name, arguments). They run at the start of Twitch\'s pages the app shows itself (Twitch presence, a channel\'s page, the bonus claim page), never on login pages. Built in: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; anything else comes from a resource list below.</string>
+    <string name="scripts_warning">Scripts run on Twitch\'s pages while you\'re signed in there: only add lists you trust.</string>
+    <string name="scripts_rules">Rules</string>
+    <string name="scripts_sources">Resource lists (one URL per line)</string>
+    <string name="scripts_sources_hint">e.g. a uBlock Origin resource file such as vaft-ublock-origin.js; its file name and its "name.js text/javascript" entries become script names</string>
+    <string name="scripts_save">Save</string>
+    <string name="scripts_update">Update lists</string>
+    <plurals name="scripts_active">
+        <item quantity="one">%1$d rule active</item>
+        <item quantity="other">%1$d rules active</item>
+    </plurals>
+    <plurals name="scripts_resources">
+        <item quantity="one">%1$d script from lists</item>
+        <item quantity="other">%1$d scripts from lists</item>
+    </plurals>
+    <string name="scripts_unknown">unknown: %1$s</string>
+    <plurals name="scripts_failed">
+        <item quantity="one">%1$d list not loaded</item>
+        <item quantity="other">%1$d lists not loaded</item>
+    </plurals>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_search_none">No setting matches</string>
+    <string name="settings_version">Ultraviolet %1$s (build %2$s)</string>
+    <string name="datetime_time">Time format</string>
+    <string name="datetime_time_summary">12 or 24 hours in chat, schedules and the stream manager</string>
+    <string name="datetime_date">Date format</string>
+    <string name="datetime_date_summary">Now: %1$s</string>
+    <string name="datetime_system">Device\'s</string>
+    <string name="datetime_24h">24 hours (14:05)</string>
+    <string name="datetime_12h">12 hours (2:05 PM)</string>
+
+    <!-- Settings › Picture-in-picture & background -->
+    <string name="settings_pip_back">Back</string>
+    <string name="player_back">Back on the player</string>
+    <string name="player_back_summary">What back does on the player screen while the stream plays.</string>
+    <string name="player_back_mini">Mini player</string>
+    <string name="player_back_pip">Picture-in-picture</string>
+    <string name="player_back_background">Leave the app, no window</string>
+    <string name="player_back_close">Close the player</string>
+    <string name="settings_pip_leaving">Picture-in-picture</string>
+    <string name="pip_leaving_player">Leaving the app from the player</string>
+    <string name="pip_leaving_player_summary">Home, recent apps or another app while the player screen is open: the stream goes on in a small window. Off: the app just goes away.</string>
+    <string name="pip_leaving_mini">Leaving the app with the mini player</string>
+    <string name="pip_leaving_mini_summary">The same from anywhere else in the app while the mini player plays.</string>
+    <string name="pip_while_lurking">Picture-in-picture while lurking</string>
+    <string name="pip_while_lurking_summary">Off: lurking (muted) leaves the app without a window. Lurking with sound always may use one.</string>
+    <string name="lurk_in_pip">Lurk in picture-in-picture</string>
+    <string name="lurk_in_pip_summary">The small window plays the lowest quality, with sound (lurk with sound), to spare data.</string>
+    <string name="pip_closed">Closing the window</string>
+    <string name="settings_pip_away">Out of sight</string>
+    <string name="away_action">Leaving the app without a window</string>
+    <string name="away_action_summary">What the stream does while the app is out of sight and not in picture-in-picture. Paused or stopped streams play again at live once you\'re back.</string>
+    <string name="screen_off_action">Screen turned off</string>
+    <string name="end_auto_lurk">Stop lurking when back</string>
+    <string name="end_auto_lurk_summary">Lurk the app switched on by itself (on leaving, in the window) ends once you\'re back in the app. Lurk you switched on stays.</string>
+    <string name="away_keep">Keep playing</string>
+    <string name="away_lurk">Lurk (muted)</string>
+    <string name="away_lurk_sound">Lurk with sound</string>
+    <string name="away_pause">Pause</string>
+    <string name="away_stop">Stop (no data)</string>
+    <string name="away_same">As leaving the app</string>
+
+    <!-- Settings › Data saver -->
+    <string name="data_saver_action">On mobile data</string>
+    <string name="data_saver_action_summary">Mobile data and any other metered connection (a hotspot, Wi-Fi marked as metered).</string>
+    <string name="data_saver_off">Nothing more</string>
+    <string name="data_saver_limit_action">Limit the bandwidth</string>
+    <string name="data_saver_stop">Stop streams</string>
+    <string name="data_saver_cut">Cut the connection</string>
+    <string name="data_saver_limit">Video limit</string>
+    <string name="data_saver_limit_summary">The player stays at or under this bitrate (the multi-view shares it between its streams). The quality for mobile data still applies on top.</string>
+    <string name="data_saver_resume">Play again on Wi-Fi</string>
+    <string name="data_saver_resume_summary">A stream stopped on mobile data starts again by itself on an unmetered network. Off: it waits for Try again.</string>
+    <string name="data_saver_cut_summary">Nothing goes out: streams, chat, images, notifications\' checks. Sign-in pages in the app\'s browser are not covered. \"Play anyway\" on the player lifts it until the next Wi-Fi.</string>
+    <string name="data_saver_kbps">%1$d kbit/s</string>
+    <string name="data_saver_mbps">%1$.1f Mbit/s</string>
+    <string name="data_saver_per_hour">%1$s (≤ %2$.2f GB an hour)</string>
+    <string name="data_saver_paused">Stopped on mobile data (Settings › Data saver)</string>
+    <string name="data_saver_paused_short">Stopped: mobile data</string>
+    <string name="data_saver_play_anyway">Play anyway</string>
+    <string name="data_saver_stopped">Stopped on mobile data</string>
+</resources>

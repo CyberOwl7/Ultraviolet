@@ -1,0 +1,111 @@
+package app.ultraviolet.ui.common
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+/**
+ * The app's dropdown menu: a rounded panel in the theme's raised surface with a hairline edge and a soft shadow
+ * (Material's default is a nearly square box), items as rounded rows inside it ([AppMenuItem]).
+ */
+@Composable
+fun AppDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) = DropdownMenu(
+    expanded = expanded,
+    onDismissRequest = onDismissRequest,
+    modifier = modifier.widthIn(min = 180.dp),
+    shape = MaterialTheme.shapes.large,
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    tonalElevation = 0.dp,
+    shadowElevation = 10.dp,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    content = content,
+)
+
+/** One row of an [AppDropdownMenu]: inset from the edges and rounded, so its press highlight is a pill, not a bar. */
+@Composable
+fun AppMenuItem(
+    text: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+) = DropdownMenuItem(
+    text = text,
+    onClick = onClick,
+    modifier = Modifier.padding(horizontal = 6.dp).clip(MaterialTheme.shapes.small).then(modifier),
+    leadingIcon = leadingIcon,
+    trailingIcon = trailingIcon,
+    enabled = enabled,
+)
+
+/** An option of a choice menu: the chosen one ([selected]) tinted, in the accent colour and with a check mark. */
+@Composable
+fun ChoiceMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    AppMenuItem(
+        text = {
+            Text(
+                label,
+                color = if (selected) accent else Color.Unspecified,
+                fontWeight = if (selected) FontWeight.SemiBold else null,
+            )
+        },
+        onClick = onClick,
+        modifier = if (selected) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), MaterialTheme.shapes.small) else Modifier,
+        trailingIcon = if (selected) {
+            { Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) }
+        } else {
+            null
+        },
+    )
+}
+
+/** The current choice of a setting row that opens a menu: a pill with an arrow that turns while it is [open]. */
+@Composable
+fun MenuValue(text: String, open: Boolean, modifier: Modifier = Modifier) {
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "menuArrow")
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Icon(
+            Icons.Default.ExpandMore,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 2.dp).size(18.dp).rotate(turn),
+        )
+    }
+}

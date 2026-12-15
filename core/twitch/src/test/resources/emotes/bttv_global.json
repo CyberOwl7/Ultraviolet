@@ -1,0 +1,44 @@
+[
+ {
+  "id": "54fab7d2633595ca4c713abf",
+  "code": "bttvNice",
+  "imageType": "png",
+  "animated": false,
+  "userId": "5561169bd6b9d206222a8c19",
+  "modifier": false,
+  "width": 42,
+  "height": 28
+ },
+ {
+  "id": "566c9fde65dbbdab32ec053e",
+  "code": "FeelsGoodMan",
+  "imageType": "png",
+  "animated": false,
+  "userId": "5561169bd6b9d206222a8c19",
+  "modifier": false
+ },
+ {
+  "id": "566ca38765dbbdab32ec0560",
+  "code": "SourPls",
+  "imageType": "gif",
+  "animated": true,
+  "userId": "5561169bd6b9d206222a8c19",
+  "modifier": false
+ },
+ {
+  "id": "5e76d399d6581c3724c0f0b8",
+  "code": "cvMask",
+  "imageType": "png",
+  "animated": false,
+  "userId": "54ee2465b822020506c52a52",
+  "modifier": false
+ },
+ {
+  "id": "6468f7acaee1f7f47567708e",
+  "code": "c!",
+  "imageType": "png",
+  "animated": false,
+  "userId": "5561169bd6b9d206222a8c19",
+  "modifier": true
+ }
+]

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Night mode: the players' compressor (player menu, mini player, multi-view tile menu). -->
+    <string name="night_mode">Night mode</string>
+    <string name="night_mode_on">Night mode is on: turn off</string>
+    <string name="night_mode_off">Night mode is off: turn on</string>
+</resources>

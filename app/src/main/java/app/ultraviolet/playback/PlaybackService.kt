@@ -1,0 +1,944 @@
+package app.ultraviolet.playback
+
+import app.ultraviolet.debug.DebugLog
+import android.app.ActivityManager
+import android.os.Bundle
+import androidx.core.net.toUri
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.annotation.OptIn
+import androidx.core.content.getSystemService
+import androidx.core.net.toUri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.CommandButton
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import app.ultraviolet.R
+import app.ultraviolet.settings.NotificationArtwork
+import androidx.media3.session.MediaSessionService
+import app.ultraviolet.MainActivity
+import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.settings.LatencyPrefs
+import app.ultraviolet.settings.LatencySettings
+import app.ultraviolet.settings.PlaybackPrefs
+import app.ultraviolet.settings.PlaybackSettings
+import app.ultraviolet.settings.PlayerUiSettings
+import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.playback.ProgramTimeDrift
+import app.ultraviolet.twitch.playback.PlaylistTail
+import app.ultraviolet.twitch.playback.BufferPolicy
+import app.ultraviolet.twitch.playback.CatchUpState
+import app.ultraviolet.twitch.playback.LowLatencyPlaylist
+import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.twitch.playback.QualityLimits
+import app.ultraviolet.twitch.playback.QualityPreference
+import app.ultraviolet.twitch.playback.ServerClock
+import app.ultraviolet.twitch.playback.StallAction
+import app.ultraviolet.twitch.playback.StallWatchdog
+import app.ultraviolet.twitch.playback.StreamTiming
+import app.ultraviolet.twitch.playback.StreamSwitcher
+import app.ultraviolet.twitch.playback.VariantFilter
+import app.ultraviolet.twitch.playback.VariantRestriction
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import javax.inject.Inject
+
+/**
+ * Owns the app's player. Running it in a media service keeps the stream (or just its audio) going when the app is
+ * in the background or the screen is off, with the usual media notification and lock-screen controls. Screens talk
+ * to it through a MediaController (see rememberPlayer()).
+ *
+ * The session sees one [SwappablePlayer]; behind it plays one ExoPlayer, or for a few seconds two, while the stream
+ * switches seamlessly between its main copy and an ad-free backup copy ([switcher], see StreamSwitcher). All the
+ * service's own handling (errors, stalls, statistics, the startup skip) follows the ExoPlayer that plays: events
+ * of one still loading in the background are ignored.
+ */
+@OptIn(UnstableApi::class)
+@AndroidEntryPoint
+class PlaybackService : MediaSessionService() {
+    @Inject lateinit var adBlocker: AdBlocker
+    @Inject lateinit var http: OkHttpClient
+    @Inject lateinit var nowPlaying: NowPlaying
+    @Inject lateinit var playbackSettings: PlaybackSettings
+    @Inject lateinit var clock: ServerClock
+    @Inject lateinit var network: NetworkMonitor
+    @Inject lateinit var uiSettings: PlayerUiSettings
+    @Inject lateinit var resolver: PlaybackResolver
+    @Inject lateinit var settings: SettingsStore
+    @Inject lateinit var webLogin: WebLoginStore
+    @Inject lateinit var latencySettings: LatencySettings
+    @Inject lateinit var dataSaver: app.ultraviolet.settings.DataSaver
+
+    private var session: MediaSession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var speedControl: LiveSpeedControl
+    /** Reconnects, fresh tokens, getting back to live after breaks (see the class). */
+    private lateinit var resilience: PlaybackResilience
+    /** What the media session sees; [engine]'s player behind it. */
+    private lateinit var host: SwappablePlayer
+    /** The ExoPlayer that plays now (and its speed gate). */
+    private lateinit var engine: PlayerEngine
+    private val player: ExoPlayer get() = engine.player
+    /** Main stream ⇄ backup copy, seamlessly where possible (see SeamlessSwitchOps). */
+    private lateinit var switcher: StreamSwitcher<PlayerEngine>
+    private lateinit var dataSources: DataSource.Factory
+    /** The next item change is a switch between the main stream and its backup copy, not a new stream. */
+    private var adSwitch = false
+    /** Starts from Media3's guess for this kind of network, then learns from the segments (LiveBandwidthMeter). */
+    private val bandwidth by lazy { LiveBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(this).bitrateEstimate) }
+    /** Whether the channel has Twitch's low latency on (its playlists list prefetch segments); null until known. */
+    @Volatile private var streamHasPrefetch: Boolean? = null
+    private var prefs = PlaybackPrefs()
+    private var callPause: CallPause? = null
+    /** Read on the loader thread for every playlist. */
+    @Volatile private var restriction = VariantRestriction.None
+    @Volatile private var prefetch = true
+    /** When playback was paused (elapsedRealtime), while it is. */
+    private var pausedAt: Long? = null
+    private var droppedFrames = 0
+    /** Where stuttering comes from (connection, Twitch, broadcaster, this phone): see FrameDrops. */
+    private val frameDrops = FrameDrops()
+    private var stallsSeen = 0
+    private var bytesLoaded = 0L
+    /** The level lurking muted (restored when it ends); null once the notification's Unmute brought sound back. */
+    private var volumeBeforeLurk: Float? = null
+    /** Whether lurk's muting has been applied for the stream's current choice (lurking with sound doesn't mute). */
+    private var lurkApplied = false
+    /** The level the notification's Mute took down from. */
+    private var volumeBeforeMute: Float? = null
+    /** The next STATE_READY is the start of a stream (or a reload): line playback up with the target once. */
+    private var skipOnReady = true
+    /** The seek being reported is that skip itself (it mustn't arm another one). */
+    private var skipping = false
+    /** The channel of the item that plays: a reload of the same one keeps what the latency governor learned. */
+    private var lastMediaId: String? = null
+    /** What the switch under way is for, for the debug log ("Ad copy switch", "Reload"). */
+    private var switchPurpose = PURPOSE_COPY
+
+    @OptIn(UnstableApi::class)
+    override fun onCreate() {
+        super.onCreate()
+        // Playlists go through the ad filter, then get the quality restriction (master playlists) or Twitch's
+        // low-latency prefetch segments (media playlists); everything is fetched with the app's HTTP client.
+        dataSources = PlaylistFilteringDataSource.Factory(
+            DefaultDataSource.Factory(this, OkHttpDataSource.Factory(http)),
+        ) { url, text -> rewritePlaylist(url, text) }
+        // Far behind: back to the latency target (not Media3's default position, see seekToTarget).
+        speedControl = LiveSpeedControl(clock, drift = programTimes, log = { DebugLog.log("playback", it) }) { scope.launch { seekToTarget() } }
+        speedControl.configure(prefs.latencyMode, prefs.catchUpSpeed)
+        callPause = CallPause(this, enabled = { !prefs.pauseForOtherAudio }, isPlaying = { player.playWhenReady }) { player.playWhenReady = it }
+        engine = buildEngine(active = true)
+        host = SwappablePlayer(engine.player)
+        resilience = PlaybackResilience(
+            currentPlayer = { player },
+            scope = scope,
+            network = network,
+            status = nowPlaying.asConnectionSink(),
+            adBlocker = adBlocker,
+            speedControl = speedControl,
+            mode = { prefs.latencyMode to prefs.catchUpSpeed },
+            freshUrl = ::freshUrl,
+            withLiveConfiguration = ::withLiveConfiguration,
+            beforeReload = { switcher.cancel() },
+            jumpToTarget = ::seekToTarget,
+            seamlessReload = ::reloadSeamlessly,
+        )
+        val lowRam = getSystemService<ActivityManager>()?.isLowRamDevice == true
+        // Without a second player, splicing a backup in another quality beats a reload (see AdBlocker).
+        adBlocker.seamlessSwitching = !lowRam
+        switcher = StreamSwitcher(
+            scope = scope,
+            ops = SeamlessSwitchOps(
+                host = host,
+                current = { engine },
+                build = { buildEngine(active = false) },
+                itemFor = { url, playing -> withLiveConfiguration(playing.withUrl(url)) },
+                currentSpeed = { speedControl.last?.speed ?: 1f },
+                // Live minus the target, in Twitch's clock: a switch never lands closer to live than that.
+                maxProgramMs = { System.currentTimeMillis() - (clock.deviceAheadMs ?: 0) - speedControl.targetMs() },
+                audioAttributes = AUDIO_ATTRIBUTES,
+                audioFocus = { prefs.pauseForOtherAudio },
+                lowRam = lowRam,
+                handedOver = ::onHandedOver,
+                inPlaceSwitch = ::switchInPlace,
+            ),
+            clock = android.os.SystemClock::elapsedRealtime,
+        )
+        scope.launch { followSettings() }
+        scope.launch { followLatencySettings() }
+        // Wi-Fi ⇄ mobile data: the latency governor starts from / moves to what that network held before.
+        scope.launch {
+            network.onlineStates().collect {
+                speedControl.onNetwork(it.metered)
+                bandwidth.onNetwork(it.metered, DefaultBandwidthMeter.getSingletonInstance(this@PlaybackService).bitrateEstimate) { m -> DebugLog.log("playback", m) }
+            }
+        }
+        scope.launch {
+            // An ad break: its segments come without prefetch (a higher floor while it lasts); one waited out on
+            // purpose (Paused) stalls by design, which says nothing about the connection.
+            adBlocker.adBreak.collect { brk ->
+                speedControl.ignoreStalls = brk?.mode == AdBreakMode.Paused
+                speedControl.onAdBreak(brk != null)
+            }
+        }
+        scope.launch { followChoices() }
+        scope.launch { followDataSaver() }
+        scope.launch { followNotificationPicture() }
+        scope.launch {
+            nowPlaying.commands.collect { command ->
+                when (command) {
+                    PlayerCommand.Restart -> {
+                        // A refresh also fetches a fresh URL (a new token, the ad-free check again). While the stream
+                        // plays, a second player loads it and takes over in step (no rebuffer); else a reload.
+                        if (nowPlaying.connection.value is ConnectionStatus.Failed) resilience.retryNow() else resilience.reload(fresh = true)
+                    }
+                    PlayerCommand.JumpToLive -> {
+                        seekToTarget()
+                        player.play()
+                    }
+                    PlayerCommand.Pause -> player.pause()
+                    PlayerCommand.Stop -> {
+                        switcher.cancel()
+                        player.stop()
+                        player.clearMediaItems()
+                        adBlocker.reset()
+                        nowPlaying.cleared()
+                    }
+                }
+            }
+        }
+        // The sleep timer went off: paused (a paused stream resumes at live when played again).
+        scope.launch { SleepTimer.expired.collect { player.pause() } }
+        scope.launch { publishStats() }
+        scope.launch {
+            // Switch between the main stream and the ad-free backup copy (same stream, other playlist): a second
+            // player loads it in the background and takes over in step; the old reload in place if it can't.
+            adBlocker.switches.collect { url -> switcher.switchTo(url) }
+        }
+        scope.launch { watchForStalls() }
+        scope.launch {
+            adBlocker.restarts.collect { immediate ->
+                if (immediate) {
+                    resilience.restart(fresh = false)
+                } else {
+                    // A blocked break ended; normally playback just continues. Restart only if it got stuck.
+                    delay(4_000)
+                    if (player.mediaItemCount > 0 && player.playWhenReady && !player.isPlaying) resilience.restart(fresh = false)
+                }
+            }
+        }
+        resilience.start()
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, host)
+            .setSessionActivity(open)
+            // Lurk, Close and Mute in the media notification (and the lock screen / quick settings media controls).
+            .setMediaButtonPreferences(mediaButtons(lurking = nowPlaying.choices.value.lurking, muted = player.volume == 0f))
+            .setCallback(object : MediaSession.Callback {
+                override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+                    MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                        .setAvailableSessionCommands(
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(LURK_COMMAND).add(CLOSE_COMMAND).add(MUTE_COMMAND).build(),
+                        )
+                        .build()
+
+                override fun onCustomCommand(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    customCommand: SessionCommand,
+                    args: Bundle,
+                ): ListenableFuture<SessionResult> {
+                    when (customCommand.customAction) {
+                        ACTION_LURK -> nowPlaying.setLurking(!nowPlaying.choices.value.lurking)
+                        ACTION_MUTE -> toggleMute()
+                        // The same as the mini player's close: the stream stops and the notification goes away.
+                        ACTION_CLOSE -> nowPlaying.send(PlayerCommand.Stop)
+                        else -> return super.onCustomCommand(session, controller, customCommand, args)
+                    }
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+
+                // Items arrive from our own screens; rebuild the playable URI if it didn't survive the hand-over.
+                // The live target comes from the playback settings (see withLiveConfiguration).
+                override fun onAddMediaItems(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    mediaItems: MutableList<MediaItem>,
+                ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
+                    mediaItems.map { item ->
+                        // Another channel starts at its own safe target, not at what the last one learned.
+                        if (item.mediaId.isNotBlank() && item.mediaId != lastMediaId) speedControl.reset(newSession = true, channel = item.mediaId)
+                        val playable = if (item.localConfiguration != null) item
+                        else item.buildUpon().setUri(item.requestMetadata.mediaUri).setMimeType(MimeTypes.APPLICATION_M3U8).build()
+                        withLiveConfiguration(playable)
+                    }.toMutableList(),
+                )
+            })
+            .build()
+        // The Mute button follows the volume, whoever changed it (player screen, lurk, a switch between copies).
+        host.addListener(object : Player.Listener {
+            override fun onVolumeChanged(volume: Float) = showMediaButtons()
+        })
+    }
+
+    /**
+     * An ExoPlayer for the service: the first one ([active]), or the second one of a seamless switch, which stays
+     * silent (no audio focus) and doesn't steer the catch-up until it takes over. Both share the data sources (the
+     * ad filter), the bandwidth estimate and the speed control's state, each has its own buffers (BufferPolicy.MAIN:
+     * for live, only as deep as the distance to the live edge, and capped in bytes).
+     */
+    private fun buildEngine(active: Boolean): PlayerEngine {
+        val gate = PlayerSpeedGate(speedControl, active)
+        // Downloads that fail for lack of a network are retried until it's back, instead of killing playback.
+        val errorPolicy = ResilientLoadErrorPolicy(onNetworkError = { attempt -> if (gate.active) resilience.onNetworkRetry(attempt) })
+        val buffers = BufferPolicy.MAIN
+        // See BufferPolicy: steady loading, start fast, nothing kept behind the playhead, bounded memory; when to
+        // start and go on after a stall follows the latency governor's target.
+        val loadControl = GovernedLoadControl(buffers) { afterRebuffer -> speedControl.startThresholdMs(buffers, afterRebuffer) }
+        val exo = ExoPlayer.Builder(this)
+            // Sound kept on the picture's clock across splices (ad slots, ad pods): see SyncedAudioSink.
+            .setRenderersFactory(SyncedRenderersFactory(this))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSources).setLoadErrorHandlingPolicy(errorPolicy))
+            .setLivePlaybackSpeedControl(gate)
+            .setBandwidthMeter(bandwidth)
+            .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ active && prefs.pauseForOtherAudio)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setLoadControl(loadControl)
+            .build()
+        exo.addListener(EngineListener(exo))
+        exo.addAnalyticsListener(object : AnalyticsListener {
+            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                if (exo === player) this@PlaybackService.droppedFrames += droppedFrames
+            }
+
+            override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
+                // Both players' downloads count: they share the connection.
+                bytesLoaded += loadEventInfo.bytesLoaded
+                val mediaMs = mediaLoadData.mediaEndTimeMs - mediaLoadData.mediaStartTimeMs
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && mediaLoadData.mediaStartTimeMs != C.TIME_UNSET &&
+                    mediaLoadData.mediaEndTimeMs != C.TIME_UNSET
+                ) {
+                    bandwidth.onSegmentLoaded(loadEventInfo.bytesLoaded, loadEventInfo.loadDurationMs, mediaMs)
+                }
+                if (exo === player) {
+                    resilience.onLoadCompleted()
+                    // How late the live edge's segments arrive (not during a break: those come from elsewhere).
+                    if (adBlocker.adBreak.value == null) {
+                        val lag = arrivalLagMs(eventTime, loadEventInfo, mediaLoadData, clock.deviceAheadMs ?: 0, programTimes)
+                        lag?.let(speedControl::onArrival)
+                        if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && mediaLoadData.mediaStartTimeMs != C.TIME_UNSET &&
+                            mediaLoadData.mediaEndTimeMs != C.TIME_UNSET && mediaMs > 0
+                        ) {
+                            frameDrops.onSegment(loadEventInfo.loadDurationMs, mediaMs, lag)
+                            // Streamed as it was made (prefetch only: elsewhere a slow load is a slow connection).
+                            if (prefetch && streamHasPrefetch == true && loadEventInfo.loadDurationMs * 2 >= mediaMs) speedControl.onEdgeLoad()
+                        }
+                    }
+                }
+            }
+        })
+        return PlayerEngine(exo, gate)
+    }
+
+    /** The service's handling of [exo]'s events, while it is the player that plays. */
+    private inner class EngineListener(private val exo: ExoPlayer) : Player.Listener {
+        private val current: Boolean get() = exo === player
+
+        override fun onPlayerError(error: PlaybackException) {
+            // Behind the live window after a long pause, a lost network, an expired token, a blocked ad
+            // break that left no segments: PlaybackResilience gets it playing again or says why it can't.
+            if (current) resilience.onPlayerError(error)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (!current) return
+            // Something (a retry, a screen) started the stream while the data saver says no: stopped again.
+            if (dataSaverStops && playbackState != Player.STATE_IDLE) {
+                scope.launch { enforceDataSaver() }
+                return
+            }
+            resilience.onPlaybackStateChanged(playbackState)
+            if (playbackState == Player.STATE_READY && skipOnReady) {
+                skipOnReady = false
+                skipToTarget()
+            }
+        }
+
+        // Any seek (jump to live, play after pause, a restart, the stall fix) lands on a segment start again.
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (!current || reason != Player.DISCONTINUITY_REASON_SEEK) return
+            speedControl.onSeek()
+            if (skipping) skipping = false else skipOnReady = true
+        }
+
+        // A live stream resumed after a pause (the PiP window's play button, the notification, headphones, …)
+        // goes back to live rather than playing on from where it stopped, which may have left the window.
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!current) return
+            if (!playWhenReady) {
+                pausedAt = android.os.SystemClock.elapsedRealtime()
+                return
+            }
+            val since = pausedAt?.let { android.os.SystemClock.elapsedRealtime() - it }
+            pausedAt = null
+            if (since != null && since > RESUME_AT_LIVE_AFTER_MS && exo.isCurrentMediaItemLive) {
+                exo.seekToLatency(speedControl.targetPhoneMs())
+            }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (!current || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
+            if (adSwitch) {
+                // Same stream, other copy: keep the catch-up state and statistics, just line up with the target.
+                adSwitch = false
+                skipOnReady = true
+                speedControl.forgetOffset() // the other copy's timeline: measured afresh at the live edge
+            } else {
+                // A reload of the same channel keeps what the latency governor learned about the connection.
+                val id = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
+                resetStats(newSession = id == null || id != lastMediaId, channel = id)
+                lastMediaId = id
+            }
+            followProxy(mediaItem)
+        }
+    }
+
+    /**
+     * A seamless switch is done: [next] plays now, in step with the old one (or [jumpMs] apart). If the old one
+     * wasn't playing ([inStep] false: a pre-roll, a stall), the new one starts like a fresh stream: the startup
+     * skip lines it up with the target. Its state may differ from the old one's, so the resilience hears it.
+     */
+    private fun onHandedOver(next: PlayerEngine, jumpMs: Long, inStep: Boolean) {
+        engine = next
+        skipping = false
+        skipOnReady = false
+        resilience.onPlaybackStateChanged(next.player.playbackState)
+        if (!inStep) {
+            if (next.player.playbackState == Player.STATE_READY) skipToTarget() else skipOnReady = true
+        }
+        followProxy(next.player.currentMediaItem)
+        val what = switchPurpose
+        switchPurpose = PURPOSE_COPY
+        DebugLog.log(
+            "playback",
+            when {
+                !inStep -> "$what: switched while waiting"
+                jumpMs == 0L -> "$what: switched seamlessly"
+                else -> "$what: switched with a $jumpMs ms jump"
+            },
+        )
+    }
+
+    /**
+     * A reload (a fresh stream link, audio only / lurk on or off) done like a switch between copies: a second
+     * player loads [item] in the background and takes over in step, so the picture doesn't freeze and nothing
+     * rebuffers. [fallback]: the plain reload, when that can't be done (low-RAM phone, the player in an error) or
+     * doesn't work out (the new player fails or isn't ready within the switch's timeout).
+     */
+    private fun reloadSeamlessly(item: MediaItem, fallback: () -> Unit) {
+        val url = item.localConfiguration?.uri?.toString() ?: item.requestMetadata.mediaUri?.toString()
+        if (url == null) {
+            fallback()
+            return
+        }
+        switchPurpose = PURPOSE_RELOAD
+        val started = switcher.switchTo(url, force = true) {
+            switchPurpose = PURPOSE_COPY
+            DebugLog.log("playback", "Reloading the stream (no seamless reload possible)")
+            fallback()
+        }
+        if (started) DebugLog.log("playback", "Reloading the stream seamlessly")
+    }
+
+    /** Jumps to the latency target (see seekToLatency): never closer to live than the governor allows. */
+    private fun seekToTarget() {
+        player.seekToLatency(speedControl.targetPhoneMs())
+    }
+
+    /** A stream through a proxy gets a little more room (its playlists take an extra hop). */
+    private fun followProxy(item: MediaItem?) {
+        val url = item?.localConfiguration?.uri?.toString() ?: return
+        speedControl.onProxied(StreamTiming.isProxied(url))
+    }
+
+    /** The old switch: the playing player loads the other copy (the picture holds its last frame meanwhile). */
+    private fun switchInPlace(url: String) {
+        val item = player.currentMediaItem ?: return
+        // The playlists of both copies have been polled through the same HTTP client, so the connections are warm.
+        adSwitch = true
+        player.setMediaItem(withLiveConfiguration(item.withUrl(url)))
+        player.prepare()
+        player.play()
+    }
+
+    /**
+     * Unsticks playback that froze although it should play (TwitchAdSolutions' PlayerBufferingFix): mixing streams
+     * around ad breaks can leave the player waiting forever. StallWatchdog picks the smallest fix (a seek where it
+     * stands when media is buffered, the latency target when nothing arrives, a reload when that didn't hold) and
+     * leaves a slow but loading connection to the latency governor. Not while an ad break is deliberately paused.
+     */
+    private suspend fun watchForStalls() {
+        val watchdog = StallWatchdog()
+        while (true) {
+            delay(StallWatchdog.CHECK_MS)
+            val player = player
+            val shouldPlay = player.playWhenReady && player.mediaItemCount > 0 &&
+                player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED &&
+                adBlocker.adBreak.value?.mode != AdBreakMode.Paused
+            val position = player.currentPosition
+            val buffered = player.bufferedPosition
+            val action = watchdog.check(shouldPlay, player.isPlaying, position, buffered, android.os.SystemClock.elapsedRealtime())
+            if (action == StallAction.None) continue
+            DebugLog.warn("playback", "Playback stuck (${(buffered - position).coerceAtLeast(0)} ms buffered): $action")
+            when (action) {
+                StallAction.Nudge -> player.seekTo(position)
+                StallAction.JumpToLive -> seekToTarget()
+                StallAction.Restart -> resilience.restart(fresh = false)
+                StallAction.None -> Unit
+            }
+            watchdog.reset()
+        }
+    }
+
+    /** What Media3's program times are off by (see ProgramTimeDrift): fed with the main stream's playlists. */
+    private val programTimes = ProgramTimeDrift()
+
+    /** Segments already handed out stay listed when a rewrite would end the playlist before them: see PlaylistTail. */
+    private val playlistTail = PlaylistTail { held ->
+        val count = held.last - held.first + 1
+        val during = if (adBlocker.adBreak.value != null) "during an ad break" else "outside an ad break"
+        DebugLog.log(
+            "playback",
+            "Playlist ended at segment ${held.first - 1}, the player already had up to ${held.last} ($during, " +
+                "low latency ${if (prefetch) "on" else "off"}): $count segment(s) kept listed",
+        )
+    }
+
+    private fun rewritePlaylist(url: String, text: String): String {
+        val filtered = adBlocker.process(url, text)
+        val main = !adBlocker.isBackupCopy(url)
+        return if ("#EXT-X-STREAM-INF" in filtered) {
+            // A new timeline for Media3 (start, reload, switch): its program times start over.
+            if (main) programTimes.reset()
+            VariantFilter.restrict(filtered, restriction, url)
+        } else {
+            // How close to live this stream can be played (segment length, Twitch's prefetch, LL-HLS tags): the
+            // latency governor's floor. During an ad break the break's own playlists don't count.
+            val duringBreak = adBlocker.adBreak.value != null
+            speedControl.observeMediaPlaylist(text, duringBreak)
+            if (!duringBreak) streamHasPrefetch = LowLatencyPlaylist.hasPrefetch(text)
+            // Twitch's declared target duration (6 s) would make the player reload every 6 s: see the function.
+            // Segments put back first, so the target duration covers them.
+            val out = LowLatencyPlaylist.tightenTargetDuration(
+                playlistTail.hold(url, if (prefetch) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
+            )
+            if (main) {
+                val before = programTimes.latestMs
+                val behindBefore = programTimes.behindMs
+                // Not during a break: its playlists are timed by the ad server.
+                programTimes.onPlaylist(out, if (duringBreak) null else System.currentTimeMillis() - (clock.deviceAheadMs ?: 0L))
+                val behind = programTimes.behindMs
+                if (kotlin.math.abs(behind - behindBefore) >= BEHIND_LOG_MS || (behind == 0L) != (behindBefore == 0L)) {
+                    DebugLog.log(
+                        "playback",
+                        if (behind == 0L) "Twitch's timestamps keep real time again" else
+                            "Twitch's timestamps run %.1f s behind real time (e.g. the streamer dropping packets): not counted in the latency".format(java.util.Locale.ROOT, behind / 1000.0),
+                    )
+                }
+                val jump = programTimes.latestMs - before
+                if (kotlin.math.abs(jump) >= DRIFT_LOG_MS) {
+                    DebugLog.log("playback", "Program times jumped %+.1f s (a gap in the stream, e.g. the streamer reconnecting; %+.1f s in all, not counted in the latency)".format(java.util.Locale.ROOT, jump / 1000.0, programTimes.latestMs / 1000.0))
+                }
+            }
+            out
+        }
+    }
+
+    /** A new master playlist URL for [login], by the same rules as when the stream started (StreamSource). */
+    private suspend fun freshUrl(login: String): String {
+        webLogin.awaitLoaded()
+        val resolved = StreamSource.resolve(login, resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
+        adBlocker.setAdFree(login, resolved.adFree)
+        return resolved.playback.masterPlaylistUrl
+    }
+
+    /**
+     * Where in the live window a stream starts: the latency governor's current target behind live (phone clock),
+     * with its floor and cap as the offsets' bounds and the catch-up range as the speeds' (Media3's own speed
+     * control is replaced, so those are for Media3's start position and the record).
+     */
+    private fun withLiveConfiguration(item: MediaItem): MediaItem {
+        val ahead = clock.deviceAheadMs ?: 0
+        return item.buildUpon()
+            .setLiveConfiguration(
+                MediaItem.LiveConfiguration.Builder()
+                    .setTargetOffsetMs(speedControl.targetMs() + ahead)
+                    .setMinOffsetMs(speedControl.floorMs() + ahead)
+                    .setMaxOffsetMs(speedControl.maxTargetMs() + ahead)
+                    .setMinPlaybackSpeed(MIN_LIVE_SPEED)
+                    .setMaxPlaybackSpeed(prefs.catchUpSpeed)
+                    .build(),
+            )
+            .build()
+    }
+
+    /** The same item (channel, metadata) playing the copy at [url]. */
+    private fun MediaItem.withUrl(url: String): MediaItem = buildUpon()
+        .setUri(url)
+        .setRequestMetadata(requestMetadata.buildUpon().setMediaUri(url.toUri()).build())
+        .build()
+
+    private suspend fun followSettings() {
+        var first = true
+        playbackSettings.prefs.collect { new ->
+            val old = prefs
+            prefs = new
+            // The slider's level from last time; later changes come from the slider itself (already applied).
+            if (first && volumeBeforeLurk == null) player.volume = new.volume
+            first = false
+            speedControl.configure(new.latencyMode, new.catchUpSpeed)
+            // Audio focus off: other apps' sound no longer pauses the stream (and the stream no longer pauses them).
+            if (old.pauseForOtherAudio != new.pauseForOtherAudio) player.setAudioAttributes(AUDIO_ATTRIBUTES, new.pauseForOtherAudio)
+            prefetch = new.lowLatency
+            // Prefetch segments and the start position only change with a reload: do it now, not on the next stream.
+            // (A plain reload: the prefetch setting applies to both players' playlists at once.)
+            if (old.lowLatency != new.lowLatency && player.mediaItemCount > 0) resilience.reload(fresh = false, seamless = false)
+        }
+    }
+
+    /** Settings › Player: adapt the latency target to the connection, and the lowest latency allowed. */
+    private suspend fun followLatencySettings() {
+        latencySettings.prefs.collect { p: LatencyPrefs ->
+            speedControl.configureGovernor(p.adapt, p.floor)
+        }
+    }
+
+    /**
+     * Lurk / audio only (the stream's choices) and the default quality for the network in use (Wi-Fi or mobile
+     * data, see PlayerUiSettings). Height caps apply without a reload; audio only needs one (master playlist).
+     * A moment without a network doesn't count as a change of network.
+     */
+    private var lastLimits: QualityLimits? = null
+
+    private suspend fun followChoices() {
+        combine(nowPlaying.choices, network.onlineStates(), uiSettings.prefs, dataSaver.decisions) { choices, net, ui, saver ->
+            Triple(choices, QualityPreference.forNetwork(net.metered, ui.wifiQuality, ui.mobileQuality), saver.maxVideoBitrate)
+        }.collect { (choices, quality, maxBitrate) ->
+            val limits = quality.limits.copy(maxBitrate = maxBitrate)
+            val wanted = when {
+                choices.restriction != VariantRestriction.None -> choices.restriction
+                limits.audioOnly -> VariantRestriction.AudioOnly
+                else -> VariantRestriction.None
+            }
+            val changed = wanted != restriction
+            if (limits != lastLimits) {
+                DebugLog.log("playback", "Quality for this network: $quality" + (maxBitrate?.let { ", data saver cap ${it / 1000} kbit/s" } ?: ""))
+                lastLimits = limits
+            }
+            restriction = wanted
+            // On the player that plays; a second one of a switch under way gets the same when it takes over.
+            player.applyQualityLimits(if (limits.audioOnly) QualityLimits() else limits)
+            // Only on a change of lurk: sound brought back with Unmute while lurking stays.
+            val muteForLurk = choices.lurking && !choices.lurkSound
+            if (muteForLurk != lurkApplied) {
+                lurkApplied = muteForLurk
+                if (muteForLurk) {
+                    volumeBeforeLurk = player.volume
+                    player.volume = 0f
+                } else {
+                    volumeBeforeLurk?.let { player.volume = it }
+                    volumeBeforeLurk = null
+                }
+            }
+            showMediaButtons()
+            // The master playlist has to be loaded again for the player to see the other qualities.
+            if (changed && player.mediaItemCount > 0) resilience.reload(fresh = false)
+        }
+    }
+
+    /** Settings › Data saver wants streams stopped (a metered network). */
+    private var dataSaverStops = false
+    /** The stream was stopped by the data saver and waits for it to step aside. */
+    private var stoppedForData = false
+
+    private suspend fun followDataSaver() {
+        dataSaver.decisions.collect { d ->
+            dataSaverStops = d.stopStreams
+            enforceDataSaver()
+        }
+    }
+
+    /**
+     * Stops a stream that plays (or starts) while the data saver says no; once it steps aside ("Play anyway", an
+     * unmetered network) the stream starts again at live, or waits for Try again if Settings says not to.
+     */
+    private fun enforceDataSaver() {
+        if (dataSaverStops) {
+            if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE && stoppedForData) return
+            if (!stoppedForData) DebugLog.log("playback", "Data saver: stream stopped on a metered network")
+            stoppedForData = true
+            player.stop()
+            nowPlaying.publishConnection(ConnectionStatus.DataSaver)
+        } else if (stoppedForData) {
+            stoppedForData = false
+            val stillMetered = network.current().metered // "Play anyway"
+            if (player.mediaItemCount == 0) {
+                nowPlaying.publishConnection(ConnectionStatus.Ok)
+            } else if (stillMetered || dataSaver.prefs.value.resumeUnmetered) {
+                DebugLog.log("playback", "Data saver: stream starts again")
+                nowPlaying.publishConnection(ConnectionStatus.Reconnecting(1))
+                scope.launch { resilience.reload(fresh = true, seamless = false) }
+            } else {
+                nowPlaying.publishConnection(ConnectionStatus.Failed(getString(R.string.data_saver_stopped)))
+            }
+        }
+    }
+
+    private suspend fun publishStats() {
+        while (scope.isActive) {
+            delay(STATS_MS)
+            val player = player
+            if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) {
+                nowPlaying.publish(null)
+                continue
+            }
+            val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET }
+            val ahead = clock.deviceAheadMs
+            val decision = speedControl.last
+            val format = player.videoFormat
+            val latency = offset?.let(speedControl::latencyMs)
+            val bitrate = format?.bitrate?.takeIf { it > 0 }?.toLong()
+            if (player.isPlaying) speedControl.onThroughput(bandwidth.bitrateEstimate, bitrate)
+            if (speedControl.stalls > stallsSeen) frameDrops.onStall()
+            stallsSeen = speedControl.stalls
+            if (player.isPlaying) {
+                player.videoDecoderCounters?.let { c ->
+                    c.ensureUpdated()
+                    val inStream = c.renderedOutputBufferCount.toLong() + c.droppedBufferCount + c.skippedOutputBufferCount
+                    frameDrops.onCounters(inStream, c.droppedBufferCount.toLong(), player.currentPosition)
+                }
+            }
+            nowPlaying.publish(
+                LiveStats(
+                    latencyMs = latency,
+                    targetMs = decision?.targetMs ?: speedControl.targetMs(),
+                    behindTargetMs = decision?.behindTargetMs ?: latency?.let { it - speedControl.targetMs() },
+                    bufferMs = player.totalBufferedDuration,
+                    // Media3 applies the live speed internally: playbackParameters keeps saying 1.0 meanwhile.
+                    speed = decision?.speed ?: player.playbackParameters.speed,
+                    desiredSpeed = decision?.desiredSpeed ?: 1f,
+                    maxSpeed = prefs.catchUpSpeed,
+                    state = decision?.state ?: CatchUpState.Steady,
+                    lowLatency = prefs.lowLatency,
+                    width = format?.width?.takeIf { it > 0 },
+                    height = format?.height?.takeIf { it > 0 },
+                    frameRate = format?.frameRate?.takeIf { it > 0 },
+                    bitrate = bitrate,
+                    bandwidth = bandwidth.bitrateEstimate.takeIf { it > 0 },
+                    droppedFrames = droppedFrames,
+                    stalls = speedControl.stalls,
+                    bytesLoaded = bytesLoaded,
+                    clockCorrectionMs = ahead,
+                    rawOffsetMs = offset,
+                    programDriftMs = offset?.let(speedControl::driftMs),
+                    timestampErrorMs = speedControl.timestampErrorMs(),
+                    prefetch = prefetch,
+                    channelLowLatency = streamHasPrefetch,
+                    restriction = restriction,
+                    target = speedControl.targetInfo(),
+                    frameDrops = frameDrops.verdict(format?.frameRate?.takeIf { it > 0 }, bandwidth.bitrateEstimate.takeIf { it > 0 }, bitrate),
+                    playing = player.isPlaying,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Media3 starts a live stream at the beginning of a segment, up to a segment (2 s) before the target. Skipping
+     * the difference inside what's already buffered is instant and loads nothing; catching up would take ~20 s.
+     */
+    private fun skipToTarget() {
+        val player = player
+        val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET } ?: return
+        val skip = speedControl.startupSkipMs(offset, player.totalBufferedDuration)
+        if (skip > 0) {
+            skipping = true
+            player.seekTo(player.currentPosition + skip)
+        }
+    }
+
+    /** [newSession]: another channel; a reload of the same one keeps the counters and the governor's state. */
+    private fun resetStats(newSession: Boolean = true, channel: String? = lastMediaId) {
+        skipOnReady = true
+        streamHasPrefetch = null
+        speedControl.reset(newSession, channel)
+        frameDrops.reset()
+        stallsSeen = speedControl.stalls
+        if (newSession) {
+            droppedFrames = 0
+            bytesLoaded = 0
+        }
+    }
+
+    /**
+     * The notification's Mute: down to 0, or back up to the level before (the one lurking or the in-app mute left,
+     * else the slider's saved level). Muting by any other way (the player screen, lurk) shows here too.
+     */
+    private fun toggleMute() {
+        if (player.volume > 0f) {
+            volumeBeforeMute = player.volume
+            player.volume = 0f
+        } else {
+            player.volume = (volumeBeforeLurk ?: volumeBeforeMute ?: prefs.volume).coerceAtLeast(MIN_UNMUTED)
+            volumeBeforeLurk = null
+            volumeBeforeMute = null
+        }
+    }
+
+    /** The notification's buttons as last set: lurking, muted. */
+    private var buttonsShown: Pair<Boolean, Boolean>? = null
+
+    /** The notification's buttons for the stream's lurk choice and the player's volume, if they changed. */
+    private fun showMediaButtons() {
+        val lurking = nowPlaying.choices.value.lurking
+        val muted = player.volume == 0f
+        if (buttonsShown == (lurking to muted)) return
+        session?.setMediaButtonPreferences(mediaButtons(lurking, muted))
+    }
+
+    /**
+     * Lurk (incognito; struck through when off), Close, then Mute (a speaker, struck through while muted). Each icon
+     * shows the state, the name the action.
+     */
+    private fun mediaButtons(lurking: Boolean, muted: Boolean): List<CommandButton> {
+        buttonsShown = lurking to muted
+        return listOf(
+            CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                .setCustomIconResId(if (lurking) R.drawable.ic_media_lurk_on else R.drawable.ic_media_lurk_off)
+                .setDisplayName(getString(if (lurking) R.string.notification_stop_lurking else R.string.notification_lurk))
+                .setSessionCommand(LURK_COMMAND)
+                .setSlots(CommandButton.SLOT_BACK, CommandButton.SLOT_OVERFLOW)
+                .build(),
+            CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                .setCustomIconResId(R.drawable.ic_media_close)
+                .setDisplayName(getString(R.string.notification_close))
+                .setSessionCommand(CLOSE_COMMAND)
+                .setSlots(CommandButton.SLOT_FORWARD, CommandButton.SLOT_OVERFLOW)
+                .build(),
+            CommandButton.Builder(if (muted) CommandButton.ICON_VOLUME_OFF else CommandButton.ICON_VOLUME_UP)
+                .setDisplayName(getString(if (muted) R.string.notification_unmute else R.string.notification_mute))
+                .setSessionCommand(MUTE_COMMAND)
+                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .build(),
+        )
+    }
+
+    /**
+     * The notification's picture (Settings › Player): the session sees it in place of the item's artwork. The video
+     * frame (Twitch's preview) is fetched again every [NotificationPicture.RENEW_MS].
+     */
+    private suspend fun followNotificationPicture() {
+        val renewals = flow {
+            while (true) {
+                emit(System.currentTimeMillis() / NotificationPicture.RENEW_MS)
+                delay(NotificationPicture.RENEW_MS)
+            }
+        }
+        combine(uiSettings.prefs.map { it.notificationArtwork }.distinctUntilChanged(), renewals) { choice, renewal -> choice to renewal }
+            .collect { (choice, renewal) ->
+                host.metadataOverride = { metadata, item -> withPicture(metadata, item, choice, renewal) }
+            }
+    }
+
+    private fun withPicture(metadata: MediaMetadata, item: MediaItem?, choice: NotificationArtwork, renewal: Long): MediaMetadata {
+        // The item's own artwork is the channel's picture (what the screens set).
+        val own = item?.mediaMetadata ?: metadata
+        val url = NotificationPicture.url(
+            choice,
+            login = item?.mediaId,
+            avatar = own.artworkUri?.toString(),
+            gameId = own.extras?.getString(NotificationPicture.EXTRA_GAME_ID),
+            renewal = renewal,
+        )
+        if (url == metadata.artworkUri?.toString() && metadata.artworkData == null) return metadata
+        return metadata.buildUpon().setArtworkData(null, null).setArtworkUri(url?.toUri()).build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    /** Swiping the app away from recents stops the stream. */
+    @OptIn(UnstableApi::class)
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        pauseAllPlayersAndStopSelf()
+    }
+
+    override fun onDestroy() {
+        callPause?.release()
+        scope.cancel()
+        if (::switcher.isInitialized) switcher.cancel()
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        super.onDestroy()
+    }
+
+    private companion object {
+        /** A program-time jump this big is worth a line in the debug log. */
+        const val DRIFT_LOG_MS = 1_000L
+        const val BEHIND_LOG_MS = 2_000L
+
+        val AUDIO_ATTRIBUTES: AudioAttributes =
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+        const val RESUME_AT_LIVE_AFTER_MS = 3_000L
+        const val STATS_MS = 1_000L
+        /** The slowest the catch-up plays (CatchUp.minEaseSpeed), for Media3's live configuration. */
+        const val MIN_LIVE_SPEED = 0.95f
+        const val PURPOSE_COPY = "Stream copies"
+        const val PURPOSE_RELOAD = "Reload"
+        const val ACTION_LURK = "app.ultraviolet.LURK"
+        const val ACTION_CLOSE = "app.ultraviolet.CLOSE"
+        val LURK_COMMAND = SessionCommand(ACTION_LURK, Bundle.EMPTY)
+        val CLOSE_COMMAND = SessionCommand(ACTION_CLOSE, Bundle.EMPTY)
+        const val ACTION_MUTE = "app.ultraviolet.MUTE"
+        val MUTE_COMMAND = SessionCommand(ACTION_MUTE, Bundle.EMPTY)
+        /** The least an unmute brings back (as the player screen's mute button). */
+        const val MIN_UNMUTED = 0.1f
+    }
+}

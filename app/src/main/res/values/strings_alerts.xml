@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_channel_name">Category and title alerts</string>
+    <string name="alerts_playing">%1$s is playing %2$s</string>
+    <string name="alerts_word">%1$s: “%2$s”</string>
+    <string name="alerts_settings">Category and title alerts</string>
+    <string name="alerts_settings_summary">Notify when a followed or saved channel that is live plays one of these categories, or has one of these words in its title or tags. Works for channels whose bell is off too, so you can hear only about what matters. Checked with the go-live check.</string>
+    <string name="alerts_categories">Categories, one per line (e.g. Just Chatting)</string>
+    <string name="alerts_words">Title words, one per line (e.g. drops; * for any letters: drop* also matches dropping)</string>
+</resources>

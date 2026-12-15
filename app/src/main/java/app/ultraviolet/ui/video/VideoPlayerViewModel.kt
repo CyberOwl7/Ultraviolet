@@ -1,0 +1,309 @@
+package app.ultraviolet.ui.video
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.navigation.toRoute
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.playback.VideoPositions
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.playback.ClipPlayback
+import app.ultraviolet.twitch.playback.VideoPlaybackException
+import app.ultraviolet.twitch.playback.VideoPlaybackResolver
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import okhttp3.OkHttpClient
+
+/**
+ * A channel's video (past broadcast, highlight, upload: [kind] "video") or clip ([kind] "clip", [id] its slug), with
+ * what the list already knew about it, so the screen has its title and channel at once.
+ */
+@Serializable
+data class VideoRoute(
+    val kind: String,
+    val id: String,
+    /** The channel's login (its page, chat replay); empty when unknown. */
+    val login: String,
+    val channelName: String,
+    val title: String,
+    /** RFC 3339. */
+    val createdAt: String = "",
+    val views: Int = 0,
+    val avatarUrl: String = "",
+    /** Where to start, in seconds (a video link's `?t=`); 0 for where it was left. */
+    val startSeconds: Int = 0,
+) {
+    val isClip: Boolean get() = kind == KIND_CLIP
+
+    companion object {
+        const val KIND_VIDEO = "video"
+        const val KIND_CLIP = "clip"
+    }
+}
+
+/** Why the video can't play. */
+enum class VideoProblem { NotFound, SubscribersOnly, Integrity, Failed }
+
+data class VideoUiState(
+    val loading: Boolean = true,
+    val problem: VideoProblem? = null,
+    /** A clip's files (it has no HLS qualities: another quality is another file). */
+    val clipQualities: List<ClipPlayback.Quality> = emptyList(),
+    val clipQuality: Int = 0,
+    val speed: Float = 1f,
+)
+
+/**
+ * Plays one channel video or clip in a player of its own (not the live stream's service: none of the live-only
+ * work applies, and the live stream is stopped when a video opens). Videos resume where they were left
+ * ([VideoPositions]); the player goes when the screen does.
+ */
+@OptIn(UnstableApi::class)
+@HiltViewModel
+class VideoPlayerViewModel @Inject constructor(
+    @ApplicationContext context: Context,
+    savedState: SavedStateHandle,
+    private val resolver: VideoPlaybackResolver,
+    private val positions: VideoPositions,
+    http: OkHttpClient,
+    private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
+    roomEmotes: app.ultraviolet.twitch.emotes.RoomEmotes,
+    directory: app.ultraviolet.channels.ChannelDirectory,
+    chatDisplay: app.ultraviolet.chat.ChatDisplaySettings,
+    private val playbackSettings: app.ultraviolet.settings.PlaybackSettings,
+    private val streaks: app.ultraviolet.streaks.WatchStreaks,
+    private val continueWatching: app.ultraviolet.playback.ContinueWatching,
+    private val downloads: app.ultraviolet.downloads.VideoDownloads,
+) : ViewModel() {
+    val route = savedState.toRoute<VideoRoute>()
+
+    val player: ExoPlayer = ExoPlayer.Builder(context)
+        // Downloaded segments come from the phone (downloads/VideoDownloads), the rest from the network.
+        .setMediaSourceFactory(DefaultMediaSourceFactory(downloads.playbackDataSource()))
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        .setHandleAudioBecomingNoisy(true)
+        .setSeekBackIncrementMs(SKIP_MS)
+        .setSeekForwardIncrementMs(SKIP_MS)
+        .build()
+
+    // The same volume as live streams, saved when the slider is let go (VolumeControl).
+    init {
+        viewModelScope.launch { player.volume = playbackSettings.prefs.first().volume }
+    }
+
+    fun saveVolume(volume: Float) {
+        viewModelScope.launch { playbackSettings.setVolume(volume) }
+    }
+
+    private val _state = MutableStateFlow(VideoUiState())
+    val state: StateFlow<VideoUiState> = _state.asStateFlow()
+
+    private var saving: Job? = null
+    /** How long this video has played here, for saving a missed watch streak with it (WatchStreaks.vodWatched). */
+    private var playedMs = 0L
+    /** The missed streak's save this clip is part of (WatchStreaks.saveTargetFor); null: none, or a video. */
+    private var clipSave: String? = null
+    private var clipWatch: Job? = null
+
+    /** What the screen shows about it: the route's, or looked up when it came from a link (only its ID known). */
+    private val _info = MutableStateFlow(route)
+    val info: StateFlow<VideoRoute> = _info.asStateFlow()
+    private val details: Deferred<VideoRoute> = viewModelScope.async { if (route.title.isNotBlank()) route else lookUp() }
+
+    /** A video's chat replay (clips have none here); started once the video plays. */
+    val replay: ChatReplayController? = if (route.isClip) null else ChatReplayController(
+        viewModelScope, gql, roomEmotes, directory, route.id, login = { details.await().login }, position = { player.currentPosition },
+    )
+
+    /** How chat looks (Settings › Chat), for the replay. */
+    val chatPrefs: StateFlow<app.ultraviolet.chat.ChatDisplayPrefs> =
+        chatDisplay.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, app.ultraviolet.chat.ChatDisplayPrefs())
+
+    init {
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                DebugLog.warn("video", "Video ${route.id} stopped: ${error.errorCodeName}")
+                // A sub-only video's segments answer 403 when the playlist was allowed (e.g. a quality it restricts).
+                val forbidden = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode == 403
+                _state.update { it.copy(problem = if (forbidden) VideoProblem.SubscribersOnly else VideoProblem.Failed) }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) savePosition()
+            }
+        })
+        load()
+    }
+
+    /** Finds the video's playlist (or the clip's files) and starts playing, where it was left for a video. */
+    fun load() {
+        _state.update { it.copy(loading = true, problem = null) }
+        viewModelScope.launch {
+            val item = catching {
+                if (route.isClip) {
+                    // Opened to save a missed streak: watched to its end, that saves it (see watchClipForSave).
+                    clipSave = streaks.saveTargetFor(route.id)
+                    val clip = resolver.clip(route.id)
+                    _state.update { it.copy(clipQualities = clip.qualities, clipQuality = 0) }
+                    MediaItem.Builder().setUri(clip.qualities.first().url).setMimeType(MimeTypes.VIDEO_MP4).build()
+                } else {
+                    // Saved on the phone: its own playlist and quality, playable without a network.
+                    downloads.request(route.id)?.toMediaItem()
+                        ?: MediaItem.Builder().setUri(resolver.video(route.id).url).setMimeType(MimeTypes.APPLICATION_M3U8).build()
+                }
+            }.getOrElse { e ->
+                DebugLog.warn("video", "Video ${route.id} not playable: ${e.javaClass.simpleName} ${e.message.orEmpty().take(120)}")
+                val problem = when (e) {
+                    is VideoPlaybackException.NotFound -> VideoProblem.NotFound
+                    is VideoPlaybackException.SubscribersOnly -> VideoProblem.SubscribersOnly
+                    is VideoPlaybackException.IntegrityRequired -> VideoProblem.Integrity
+                    else -> VideoProblem.Failed
+                }
+                _state.update { it.copy(loading = false, problem = problem) }
+                return@launch
+            }
+            // A link's start time, else where it was left.
+            val start = route.startSeconds.takeIf { it > 0 && !route.isClip }?.let { it * 1000L }
+            val resume = if (route.isClip) null else positions.get(route.id)
+            val at = if (player.currentMediaItem != null) player.currentPosition else start ?: resume ?: 0L
+            player.setMediaItem(item, at)
+            player.prepare()
+            player.playWhenReady = true
+            _state.update { it.copy(loading = false) }
+            keepSaving()
+            watchClipForSave()
+            replay?.start()
+        }
+    }
+
+    /** The title, channel and counts of a video or clip opened from a link; the route as it is when they can't be had. */
+    private suspend fun lookUp(): VideoRoute {
+        val d = catching { gql.videoDetails(route.id, clip = route.isClip) }.getOrNull()
+        if (d == null) {
+            DebugLog.warn("video", "No details for ${route.id}")
+            return route
+        }
+        return route.copy(
+            login = d.login.ifBlank { route.login }, channelName = d.displayName, title = d.title,
+            createdAt = d.createdAt, views = d.views, avatarUrl = d.avatarUrl,
+        ).also { _info.value = it }
+    }
+
+    /** Another of the clip's files, from where it is now. */
+    fun setClipQuality(index: Int) {
+        val q = _state.value.clipQualities.getOrNull(index) ?: return
+        val at = player.currentPosition
+        val playing = player.playWhenReady
+        player.setMediaItem(MediaItem.Builder().setUri(q.url).setMimeType(MimeTypes.VIDEO_MP4).build(), at)
+        player.prepare()
+        player.playWhenReady = playing
+        _state.update { it.copy(clipQuality = index) }
+    }
+
+    /** This video's download (downloads/VideoDownloads), for the gear menu; null when there's none. */
+    val download: StateFlow<app.ultraviolet.downloads.VideoDownloads.Item?> =
+        downloads.items.map { list -> list.firstOrNull { it.route.id == route.id } }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Saves this video on the phone in the best quality up to [maxHeight]; [done] gets a problem's text, or null. */
+    fun download(maxHeight: Int, done: (Throwable?) -> Unit) {
+        viewModelScope.launch { done(downloads.start(_info.value, maxHeight)) }
+    }
+
+    fun removeDownload() = downloads.remove(route.id)
+
+    fun setSpeed(speed: Float) {
+        player.setPlaybackSpeed(speed)
+        _state.update { it.copy(speed = speed) }
+    }
+
+    /** Saves where a video is every few seconds while it plays (a crash or a closed app loses little). */
+    private fun keepSaving() {
+        if (route.isClip) return
+        saving?.cancel()
+        saving = viewModelScope.launch {
+            while (isActive) {
+                delay(SAVE_EVERY_MS)
+                if (player.isPlaying) {
+                    savePosition()
+                    val before = playedMs
+                    playedMs += SAVE_EVERY_MS
+                    if (before < app.ultraviolet.streaks.StreakStatus.SAVE_WATCH_MS && playedMs >= app.ultraviolet.streaks.StreakStatus.SAVE_WATCH_MS &&
+                        streaks.vodWatched(route.id)
+                    ) {
+                        DebugLog.log("streaks", "Past broadcast ${route.id} watched long enough to save the missed streak")
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * A clip opened to save a missed streak ([clipSave]): once it has played to its end (time it actually played,
+     * not skipped through), the save counts as watched; one whole clip of the stream is taken to be enough.
+     */
+    private fun watchClipForSave() {
+        val save = clipSave ?: return
+        clipWatch?.cancel()
+        clipWatch = viewModelScope.launch {
+            var played = 0L
+            while (isActive) {
+                delay(CLIP_TICK_MS)
+                // The clip's time that played (faster or slower than the clock at another speed).
+                if (player.isPlaying) played += (CLIP_TICK_MS * player.playbackParameters.speed).toLong()
+                if (player.playbackState != Player.STATE_ENDED) continue
+                if (app.ultraviolet.streaks.StreakStatus.clipWatched(played, player.duration) && streaks.vodWatched(save)) {
+                    DebugLog.log("streaks", "Clip ${route.id} watched to its end: the missed streak's save counts")
+                    return@launch
+                }
+                played = 0L // ended after a skip: counts again from a replay
+            }
+        }
+    }
+
+    private fun savePosition() {
+        if (route.isClip || player.currentMediaItem == null) return
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        val at = player.currentPosition
+        val keep = positions.save(route.id, at, duration)
+        // The start screen's "Continue watching" row, with the title and channel as known by now.
+        continueWatching.update(_info.value, at, duration, keep)
+    }
+
+    override fun onCleared() {
+        savePosition()
+        player.release()
+    }
+
+    private companion object {
+        const val SKIP_MS = 10_000L
+        const val SAVE_EVERY_MS = 10_000L
+        private const val CLIP_TICK_MS = 500L
+    }
+}

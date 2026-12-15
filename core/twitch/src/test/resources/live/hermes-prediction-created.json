@@ -1,0 +1,12 @@
+{
+ "notification": {
+  "subscription": {
+   "id": "s37"
+  },
+  "type": "pubsub",
+  "pubsub": "{\"type\": \"event-created\", \"data\": {\"timestamp\": \"2026-11-25T22:00:01.3810068Z\", \"event\": {\"id\": \"1165f9f2-cfa8-49e4-a6c1-bc9f87e667c1\", \"channel_id\": \"411377640\", \"created_at\": \"2026-11-25T22:00:01.369565249Z\", \"created_by\": {\"type\": \"USER\", \"user_id\": \"173397905\", \"user_display_name\": \"hivise\", \"extension_client_id\": null}, \"ended_at\": null, \"ended_by\": null, \"locked_at\": null, \"locked_by\": null, \"outcomes\": [{\"id\": \"1c4cfcf2-be24-4c50-952c-22e6c87d6429\", \"color\": \"BLUE\", \"title\": \"Yes\", \"total_points\": 0, \"total_users\": 0, \"top_predictors\": [], \"badge\": {\"version\": \"blue-1\", \"set_id\": \"predictions\"}}, {\"id\": \"aac5c97d-5eef-41ff-8169-6ff5d8b411a5\", \"color\": \"PINK\", \"title\": \"No\", \"total_points\": 0, \"total_users\": 0, \"top_predictors\": [], \"badge\": {\"version\": \"pink-2\", \"set_id\": \"predictions\"}}], \"prediction_window_seconds\": 120, \"status\": \"ACTIVE\", \"title\": \"Will Jynxzi Win This?\", \"winning_outcome_id\": null}}}"
+ },
+ "id": "7315b481-9f4e-5b70-a004-d700c3ef976b-msg0-topic0s37",
+ "type": "notification",
+ "timestamp": "2026-11-25T22:00:01.722843083Z"
+}

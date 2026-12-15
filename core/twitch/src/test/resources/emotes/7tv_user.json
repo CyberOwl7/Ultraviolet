@@ -1,0 +1,198 @@
+{
+ "id": "71092938",
+ "platform": "TWITCH",
+ "username": "xqc",
+ "display_name": "xQc",
+ "linked_at": 1630256512000,
+ "emote_capacity": 1000,
+ "emote_set_id": "01FE9DRF000009TR6M9N941CYW",
+ "emote_set": {
+  "id": "01FE9DRF000009TR6M9N941CYW",
+  "name": "xQc's Emotes",
+  "flags": 0,
+  "tags": [],
+  "immutable": false,
+  "privileged": false,
+  "emotes": [
+   {
+    "id": "01G1GXCR380004YN3NKDRR9QHD",
+    "name": "wideVIBE",
+    "flags": 0,
+    "timestamp": 1650908881000,
+    "actor_id": "01FE9DRF000009TR6M9N941CYW",
+    "data": {
+     "id": "01G1GXCR380004YN3NKDRR9QHD",
+     "name": "wideVIBE",
+     "flags": 0,
+     "tags": [
+      "vibe",
+      "wide"
+     ],
+     "lifecycle": 3,
+     "state": [
+      "LISTED"
+     ],
+     "listed": true,
+     "animated": true,
+     "owner": {
+      "id": "01FGX3SDQG00081K7TFDP6E707",
+      "username": "brekszt"
+     },
+     "host": {
+      "url": "//cdn.7tv.app/emote/01G1GXCR380004YN3NKDRR9QHD",
+      "files": [
+       {
+        "name": "1x.webp",
+        "static_name": "1x_static.webp",
+        "width": 96,
+        "height": 32,
+        "frame_count": 236,
+        "size": 342140,
+        "format": "WEBP"
+       },
+       {
+        "name": "2x.webp",
+        "static_name": "2x_static.webp",
+        "width": 192,
+        "height": 64,
+        "frame_count": 236,
+        "size": 886458,
+        "format": "WEBP"
+       },
+       {
+        "name": "3x.webp",
+        "static_name": "3x_static.webp",
+        "width": 288,
+        "height": 96,
+        "frame_count": 236,
+        "size": 1613942,
+        "format": "WEBP"
+       },
+       {
+        "name": "4x.webp",
+        "static_name": "4x_static.webp",
+        "width": 384,
+        "height": 128,
+        "frame_count": 236,
+        "size": 2739426,
+        "format": "WEBP"
+       },
+       {
+        "name": "1x.gif",
+        "static_name": "1x_static.gif",
+        "width": 96,
+        "height": 32,
+        "frame_count": 236,
+        "size": 416696,
+        "format": "GIF"
+       },
+       {
+        "name": "2x.gif",
+        "static_name": "2x_static.gif",
+        "width": 192,
+        "height": 64,
+        "frame_count": 236,
+        "size": 1438598,
+        "format": "GIF"
+       },
+       {
+        "name": "3x.gif",
+        "static_name": "3x_static.gif",
+        "width": 288,
+        "height": 96,
+        "frame_count": 236,
+        "size": 3011837,
+        "format": "GIF"
+       },
+       {
+        "name": "4x.gif",
+        "static_name": "4x_static.gif",
+        "width": 384,
+        "height": 128,
+        "frame_count": 236,
+        "size": 4474748,
+        "format": "GIF"
+       }
+      ]
+     }
+    },
+    "origin_id": null
+   },
+   {
+    "id": "01F00Z3A9G0007E4VV006YKSK9",
+    "name": "OMEGALUL",
+    "flags": 0,
+    "timestamp": 1614940318000,
+    "actor_id": "01G4VHPM6G0000WR66TMYTCKHR",
+    "data": {
+     "id": "01F00Z3A9G0007E4VV006YKSK9",
+     "name": "OMEGALUL",
+     "flags": 0,
+     "tags": [
+      "xdddd"
+     ],
+     "lifecycle": 3,
+     "state": [
+      "PERSONAL",
+      "LISTED"
+     ],
+     "listed": true,
+     "animated": false,
+     "owner": {
+      "id": "01EZPF807G0009D0SFZ9WC07NM",
+      "username": "mauriplss"
+     },
+     "host": {
+      "url": "//cdn.7tv.app/emote/01F00Z3A9G0007E4VV006YKSK9",
+      "files": [
+       {
+        "name": "1x.webp",
+        "static_name": "1x.webp",
+        "width": 32,
+        "height": 32,
+        "frame_count": 1,
+        "size": 1046,
+        "format": "WEBP"
+       },
+       {
+        "name": "2x.webp",
+        "static_name": "2x.webp",
+        "width": 64,
+        "height": 64,
+        "frame_count": 1,
+        "size": 2652,
+        "format": "WEBP"
+       },
+       {
+        "name": "3x.webp",
+        "static_name": "3x.webp",
+        "width": 96,
+        "height": 96,
+        "frame_count": 1,
+        "size": 4586,
+        "format": "WEBP"
+       },
+       {
+        "name": "4x.webp",
+        "static_name": "4x.webp",
+        "width": 128,
+        "height": 128,
+        "frame_count": 1,
+        "size": 7340,
+        "format": "WEBP"
+       }
+      ]
+     }
+    },
+    "origin_id": null
+   }
+  ],
+  "emote_count": 969,
+  "capacity": 1000,
+  "owner": null
+ },
+ "user": {
+  "id": "01FE9DRF000009TR6M9N941CYW",
+  "username": "xqc"
+ }
+}

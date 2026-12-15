@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Twitch presence: Twitch's own channel page next to the app's player (presence/) -->
+    <string name="presence_settings_title">Twitch presence</string>
+    <string name="presence_enable">Twitch presence while watching</string>
+    <string name="presence_enable_summary">Runs Twitch\'s own channel page, muted and at the lowest quality, in a small tile next to the app\'s player, signed in with your twitch.tv web login.</string>
+    <string name="presence_explain">So Twitch\'s own website sees you watching. It costs extra data and battery. Whether Twitch counts it for watch streaks and channel points isn\'t documented: check on your account. It runs only while the app is open (on the channel, in the mini player or picture-in-picture); Android may pause it while the app is in the background. The app only shows the page: it never clicks anything, reads anything from it or sends anything for you.</string>
+    <string name="presence_needs_web_login">Needs the twitch.tv web login.</string>
+    <string name="presence_set_up_login">Set up the web login</string>
+    <string name="presence_channels">Channels</string>
+    <string name="presence_channels_all">All channels</string>
+    <string name="presence_channels_picked">Only channels I pick</string>
+    <string name="presence_picked_hint">Pick a channel in its ⋮ menu on the channel screen: “Twitch presence here”.</string>
+    <string name="presence_picked_empty">No channels picked yet.</string>
+    <string name="presence_remove">Remove %1$s</string>
+    <string name="presence_when">When</string>
+    <string name="presence_when_watching">Whenever a stream plays</string>
+    <string name="presence_when_lurking">Only while lurking</string>
+    <string name="presence_network">Networks</string>
+    <string name="presence_network_wifi">Wi-Fi only</string>
+    <string name="presence_network_any">Wi-Fi and mobile data</string>
+    <string name="presence_limit">Stop after</string>
+    <string name="presence_limit_minutes">%1$d min</string>
+    <string name="presence_limit_none">No limit</string>
+    <string name="presence_site">Twitch\'s page</string>
+    <string name="presence_site_desktop">Desktop site (recommended)</string>
+    <string name="presence_site_mobile">Mobile site</string>
+    <string name="presence_data">Extra data: about %1$d–%2$d MB per hour.</string>
+    <string name="presence_data_limit">Extra data: about %1$d–%2$d MB per hour, at most about %3$d–%4$d MB per channel with this limit.</string>
+    <string name="presence_profile_yes">Kept apart from the app\'s other web pages (a web profile of its own).</string>
+    <string name="presence_profile_no">This device\'s WebView has no separate profiles: the companion pauses while another twitch.tv page in the app is open.</string>
+    <string name="presence_now">Now: %1$s</string>
+    <string name="presence_now_running">running for %1$s</string>
+    <string name="presence_idle_off">off</string>
+    <string name="presence_idle_no_window">waiting for the app</string>
+    <string name="presence_idle_no_web_login">no twitch.tv web login</string>
+    <string name="presence_idle_nothing_playing">nothing playing</string>
+    <string name="presence_idle_not_this_channel">not picked for this channel</string>
+    <string name="presence_idle_not_lurking">waiting for lurk mode</string>
+    <string name="presence_idle_stopped">stopped for this channel</string>
+    <string name="presence_idle_time_up">time limit reached</string>
+    <string name="presence_idle_offline">offline</string>
+    <string name="presence_idle_mobile_data">paused on mobile data</string>
+    <string name="presence_idle_other_page">paused while another twitch.tv page is open</string>
+    <string name="presence_idle_paused">the player is paused</string>
+
+    <!-- The tile and its sheet -->
+    <string name="presence_status_loading">Loading Twitch\'s page</string>
+    <string name="presence_status_playing">Twitch\'s page plays, muted, lowest quality</string>
+    <string name="presence_status_no_video">Twitch\'s page isn\'t loading video. Open it to look: a cookie banner or a “Start watching” button may need a tap.</string>
+    <string name="presence_status_failed">Twitch\'s page didn\'t load (%1$s)</string>
+    <string name="presence_sheet_title">Twitch presence · %1$s</string>
+    <string name="presence_sheet_time">Running %1$d of %2$d min · about %3$d MB</string>
+    <string name="presence_sheet_time_unlimited">Running %1$d min · about %2$d MB</string>
+    <string name="presence_sheet_note">Twitch\'s own page with your twitch.tv login. Tap Follow or the channel points bonus here yourself if you like (don\'t log out here: Twitch would end the app\'s web login too). Android may pause it while the app is in the background.</string>
+    <string name="presence_collapse">Make small</string>
+    <string name="presence_stop">Stop</string>
+    <string name="presence_retry">Retry</string>
+    <string name="presence_time_up">Twitch presence stopped after %1$d min</string>
+    <string name="presence_keep_going">Keep going</string>
+    <string name="presence_dismiss">Dismiss</string>
+    <string name="presence_menu_item">Twitch presence here</string>
+    <string name="presence_open_panel">Show Twitch presence</string>
+</resources>

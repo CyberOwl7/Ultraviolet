@@ -1,0 +1,411 @@
+package app.ultraviolet.ui.channel
+
+import android.content.ClipData
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.ultraviolet.R
+import app.ultraviolet.twitch.chat.ChatMessage
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import app.ultraviolet.ui.common.AppDropdownMenu
+import app.ultraviolet.ui.common.AppMenuItem
+
+/**
+ * What a moderator can do from a chat row (see ui/mod/ChannelModTools.kt). Null for everyone else, who keep the
+ * plain chat: long-press for Reply and Copy.
+ */
+class ChatModHooks(
+    /** False for the broadcaster, mods and yourself: Twitch refuses actions against them, so no swipe or menu. */
+    val canAct: (ChatMessage) -> Boolean,
+    val onUser: (ChatMessage) -> Unit,
+    val onDelete: (ChatMessage) -> Unit,
+    val onTimeout: (ChatMessage) -> Unit,
+    val onBan: (ChatMessage) -> Unit,
+    val onBotWave: (ChatMessage) -> Unit,
+    /** Asks for a reason, then warns the sender. */
+    val onWarn: (ChatMessage) -> Unit = {},
+    /** Asks for how long, then pins the message to the top of chat. */
+    val onPin: (ChatMessage) -> Unit = {},
+)
+
+/**
+ * The chat, newest at the bottom. Follows new messages while you're at the bottom; scroll up and it stays where you
+ * are, with a button to jump back to the latest.
+ *
+ * Moderators ([mod] set) also get: tap a name for the user card, swipe right to delete, swipe left for a
+ * 10-minute timeout, and mod actions in the long-press menu.
+ */
+@Composable
+fun ChatList(
+    lines: List<ChatLine>,
+    badges: Map<String, String>,
+    onReply: (ChatMessage) -> Unit,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 14.sp,
+    mod: ChatModHooks? = null,
+    decor: ChatDecor = ChatDecor(),
+) {
+    // Settings › Chat › Text size, on top of each screen's own size.
+    @Suppress("NAME_SHADOWING")
+    val fontSize = fontSize * decor.prefs.textScale
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var follow by remember { mutableStateOf(true) }
+
+    // The list's own jumps to the newest line aren't the reader scrolling away from it.
+    var jumping by remember { mutableStateOf(false) }
+    // Each jump runs on its own job: a scroll that interrupts it (the reader's finger, the next jump) cancels the
+    // job that scrolled, and that must never be the effect that keeps watching (it stopped for good before, so the
+    // keyboard opening hid the newest lines until another message came in).
+    val jumpHolder = remember { arrayOfNulls<Job>(1) }
+    fun jumpToNewest(lastIndex: Int) {
+        jumpHolder[0]?.cancel()
+        var job: Job? = null
+        job = scope.launch {
+            try {
+                listState.toNewest(lastIndex)
+            } catch (_: CancellationException) {
+                // interrupted: the next change jumps again
+            } finally {
+                // Only the latest jump ends "jumping" (a cancelled older one finishing late must not).
+                if (jumpHolder[0] === job) jumping = false
+            }
+        }
+        jumpHolder[0] = job
+        jumping = true
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow { Triple(listState.isScrollInProgress, listState.canScrollForward, jumping) }.collect { (scrolling, more, auto) ->
+            if (scrolling && !auto) follow = !more
+        }
+    }
+    LaunchedEffect(lines.size, follow) {
+        if (follow && lines.isNotEmpty()) jumpToNewest(lines.lastIndex)
+    }
+    // The list shrinking (the keyboard opening, banners coming) keeps its top line where it was, pushing the newest
+    // lines out at the bottom: while following, bring them back into sight.
+    val latest by rememberUpdatedState(lines)
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.viewportSize.height }.distinctUntilChanged().collect {
+            if (follow && latest.isNotEmpty()) jumpToNewest(latest.lastIndex)
+        }
+    }
+    // And whenever the newest line isn't fully in sight while following (the list settled after the keyboard, a
+    // banner, a line growing as its emotes load): checked after each layout, so it can't be missed.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.canScrollForward && !listState.isScrollInProgress }.distinctUntilChanged().collect { behind ->
+            if (behind && follow && !jumping && latest.isNotEmpty()) jumpToNewest(latest.lastIndex)
+        }
+    }
+
+    Box(modifier) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(lines, key = { it.key }, contentType = { it::class }) { line ->
+                when (line) {
+                    is ChatLine.Message -> MessageRow(line, badges, fontSize, onReply, mod, decor)
+                    is ChatEventLine -> EventRow(line, fontSize, decor)
+                    is ChatRedemptionLine -> RedemptionRow(line, fontSize, decor)
+                    is ChatLine.System -> Text(
+                        line.text,
+                        fontSize = fontSize,
+                        fontStyle = FontStyle.Italic,
+                        color = if (line.important) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(vertical = 2.dp),
+                    )
+                }
+            }
+        }
+        if (!follow) {
+            ExtendedFloatingActionButton(
+                onClick = { follow = true; if (lines.isNotEmpty()) jumpToNewest(lines.lastIndex) },
+                icon = { Icon(Icons.Default.ArrowDownward, null) },
+                text = { Text(stringResource(R.string.chat_paused)) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+            )
+        }
+    }
+}
+
+/** To the newest line, its bottom in sight even when it is taller than the list (a long message, a small list). */
+private suspend fun LazyListState.toNewest(lastIndex: Int) {
+    scrollToItem(lastIndex)
+    if (canScrollForward) scrollBy(TO_END_PX)
+}
+
+/** More than any one chat line is tall: [LazyListState.scrollBy] stops at the end. */
+private const val TO_END_PX = 100_000f
+
+/** Messages from before the channel was opened are a little dimmer than live ones. */
+private const val HISTORICAL_ALPHA = 0.7f
+
+@Composable
+private fun MessageRow(
+    line: ChatLine.Message,
+    badges: Map<String, String>,
+    fontSize: TextUnit,
+    onReply: (ChatMessage) -> Unit,
+    mod: ChatModHooks?,
+    decor: ChatDecor,
+) {
+    val m = line.message
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val nameColor = remember(m.color, m.userId, dark) { readableNameColor(m.color, m.userId, dark) }
+    val muted = MaterialTheme.colorScheme.outline
+
+    var revealed by remember(m.id) { mutableStateOf(false) }
+    val (text, inline) = chatLineText(line, badges, fontSize, dark, nameColor, muted, decor, revealed && line.deleted)
+    // Badges and name come first in the text; a tap up to the end of the name opens the user card.
+    val nameEnd = remember(text, m.displayName) {
+        text.text.indexOf(m.displayName + if (m.action) " " else ": ").takeIf { it >= 0 }?.let { it + m.displayName.length } ?: 0
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var textTop by remember { mutableFloatStateOf(0f) }
+    var menu by remember { mutableStateOf(false) }
+    val canAct = mod != null && !line.deleted && mod.canAct(m)
+
+    val highlight = ChatHighlight.of(m, line.mentionsMe).background()
+    SwipeActions(enabled = canAct, onSwipeRight = { mod?.onDelete(m) }, onSwipeLeft = { mod?.onTimeout(m) }) {
+        Column(
+            Modifier.fillMaxWidth()
+                .pointerInput(m.id, mod != null, decor.onUser, line.deleted, text) {
+                    detectTapGestures(
+                        onTap = { pos ->
+                            val l = layout ?: return@detectTapGestures
+                            val inText = pos - Offset(0f, textTop)
+                            val offset = l.getOffsetForPosition(inText)
+                            val badge = badgeAt(text, l, inText, BADGE_SLOP.toPx())
+                            when {
+                                badge != null && decor.onBadge != null -> decor.onBadge.invoke(badge, m.originChannelId)
+                                offset <= nameEnd -> (mod?.onUser ?: decor.onUser)?.invoke(m)
+                                line.deleted -> revealed = !revealed
+                            }
+                        },
+                        onLongPress = { menu = true },
+                    )
+                }
+                .background(highlight)
+                .channelStripe(decor, m.channelId)
+                .alpha(if (line.historical) HISTORICAL_ALPHA else 1f)
+                .padding(vertical = 2.dp),
+        ) {
+            ChatterHeader(m, fontSize)
+            if (m.rewardId != null) RedemptionHeader(m, line.count, decor, fontSize)
+            else powerUpOf(m.messageType)?.let { PowerUpHeader(it, m, decor, fontSize) }
+            m.reply?.let { r ->
+                Text(
+                    "↪ @${r.parentUserLogin}: ${r.parentText}",
+                    fontSize = (fontSize.value * 0.85f).sp,
+                    color = muted,
+                    maxLines = 1,
+                )
+            }
+            ChatLineBody(text, inline, fontSize, onTextLayout = { layout = it }, modifier = Modifier.onPlaced { textTop = it.positionInParent().y })
+            if (!line.deleted) decor.messageExtra?.invoke(m)
+        }
+        MessageMenu(menu, { menu = false }, m, onReply, mod, canAct, decor)
+    }
+}
+
+@Composable
+private fun MessageMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    m: ChatMessage,
+    onReply: (ChatMessage) -> Unit,
+    mod: ChatModHooks?,
+    canAct: Boolean,
+    decor: ChatDecor = ChatDecor(),
+) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        MessageMenuExtras(m, onDismiss, decor, showUserCard = mod == null)
+        AppMenuItem(text = { Text(stringResource(R.string.chat_reply)) }, onClick = { onDismiss(); onReply(m) })
+        AppMenuItem(
+            text = { Text(stringResource(R.string.chat_copy)) },
+            onClick = {
+                onDismiss()
+                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.displayName, m.text))) }
+            },
+        )
+        if (mod == null) return@AppDropdownMenu
+        HorizontalDivider()
+        AppMenuItem(text = { Text(stringResource(R.string.mod_user_card)) }, onClick = { onDismiss(); mod.onUser(m) })
+        AppMenuItem(text = { Text(stringResource(R.string.mod_pin_ellipsis)) }, onClick = { onDismiss(); mod.onPin(m) })
+        if (!canAct) return@AppDropdownMenu
+        AppMenuItem(text = { Text(stringResource(R.string.mod_warn_ellipsis)) }, onClick = { onDismiss(); mod.onWarn(m) })
+        AppMenuItem(text = { Text(stringResource(R.string.mod_delete_message)) }, onClick = { onDismiss(); mod.onDelete(m) })
+        AppMenuItem(text = { Text(stringResource(R.string.mod_timeout_10m)) }, onClick = { onDismiss(); mod.onTimeout(m) })
+        AppMenuItem(text = { Text(stringResource(R.string.mod_ban_ellipsis)) }, onClick = { onDismiss(); mod.onBan(m) })
+        AppMenuItem(text = { Text(stringResource(R.string.mod_wave_menu)) }, onClick = { onDismiss(); mod.onBotWave(m) })
+    }
+}
+
+/**
+ * Horizontal swipe on a chat row: past [THRESHOLD] of the width it fires (with a haptic tick when crossing), then
+ * the row springs back; the message stays and shows as deleted once Twitch confirms.
+ */
+@Composable
+private fun SwipeActions(enabled: Boolean, onSwipeRight: () -> Unit, onSwipeLeft: () -> Unit, content: @Composable () -> Unit) {
+    if (!enabled) {
+        Box { content() }
+        return
+    }
+    var offset by remember { mutableFloatStateOf(0f) }
+    var width by remember { mutableIntStateOf(1) }
+    val haptics = LocalHapticFeedback.current
+    val limit = width * THRESHOLD
+    val state = rememberDraggableState { delta ->
+        val before = abs(offset) >= limit
+        offset = (offset + delta).coerceIn(-width.toFloat(), width.toFloat())
+        if (before != abs(offset) >= limit) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+    }
+    Box(
+        Modifier.fillMaxWidth()
+            .onSizeChanged { width = it.width.coerceAtLeast(1) }
+            .draggable(
+                state = state,
+                orientation = Orientation.Horizontal,
+                onDragStopped = {
+                    when {
+                        offset >= limit -> onSwipeRight()
+                        offset <= -limit -> onSwipeLeft()
+                    }
+                    animate(offset, 0f) { value, _ -> offset = value }
+                },
+            ),
+    ) {
+        if (offset != 0f) {
+            val right = offset > 0
+            val armed = abs(offset) >= limit
+            Row(
+                Modifier.matchParentSize()
+                    .background(
+                        when {
+                            !armed -> MaterialTheme.colorScheme.surfaceVariant
+                            right -> MaterialTheme.colorScheme.errorContainer
+                            else -> MaterialTheme.colorScheme.tertiaryContainer
+                        },
+                    )
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (right) Arrangement.Start else Arrangement.End,
+            ) {
+                if (right) {
+                    Icon(Icons.Default.Delete, null)
+                    Text(stringResource(R.string.mod_delete_message), Modifier.padding(start = 6.dp))
+                } else {
+                    Text(stringResource(R.string.mod_timeout_10m), Modifier.padding(end = 6.dp))
+                    Icon(Icons.Default.Timer, null)
+                }
+            }
+        }
+        Box(
+            Modifier.offset { IntOffset(offset.roundToInt(), 0) }
+                .background(if (offset != 0f) MaterialTheme.colorScheme.surface else Color.Transparent),
+        ) { content() }
+    }
+}
+
+private const val THRESHOLD = 0.35f
+
+/** How far outside a badge's box a tap still counts as on it (fingers; the nearest badge wins). */
+private val BADGE_SLOP = 4.dp
+
+/**
+ * The badge drawn at [p] (in [l]'s coordinates), by each badge's own box: the badge's line, from the left edge of
+ * its placeholder to the right. Not getOffsetForPosition: that gives the nearest caret position, so a tap on a
+ * badge's right half read as the space after it, in the name, and opened the user card instead. [slop] widens each
+ * box a little; where two overlap, the nearer badge wins.
+ */
+private fun badgeAt(text: AnnotatedString, l: TextLayoutResult, p: Offset, slop: Float): String? {
+    var best: String? = null
+    var bestDistance = Float.MAX_VALUE
+    for (a in text.getStringAnnotations(BADGE_TAG, 0, text.length)) {
+        if (a.start >= l.layoutInput.text.length || a.end > l.layoutInput.text.length) continue
+        val line = l.getLineForOffset(a.start)
+        if (p.y < l.getLineTop(line) - slop || p.y > l.getLineBottom(line) + slop) continue
+        val start = l.getHorizontalPosition(a.start, usePrimaryDirection = true)
+        // A line break right after the badge: its box ends where the line does.
+        val end = if (l.getLineForOffset(a.end) == line) l.getHorizontalPosition(a.end, usePrimaryDirection = true) else l.getLineRight(line)
+        val distance = when {
+            p.x < minOf(start, end) -> minOf(start, end) - p.x
+            p.x > maxOf(start, end) -> p.x - maxOf(start, end)
+            else -> 0f
+        }
+        if (distance <= slop && distance < bestDistance) {
+            best = a.item
+            bestDistance = distance
+        }
+    }
+    return best
+}

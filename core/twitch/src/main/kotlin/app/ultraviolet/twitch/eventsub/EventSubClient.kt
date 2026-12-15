@@ -1,0 +1,359 @@
+package app.ultraviolet.twitch.eventsub
+
+import app.ultraviolet.twitch.TwitchApiException
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.live.LiveConnection
+import app.ultraviolet.twitch.live.Reconnector
+import app.ultraviolet.twitch.live.TextSocket
+import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.str
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+
+/** What a [EventSubClient.subscribe] flow emits. */
+sealed interface EventSubEvent {
+    /** Every subscription of this flow is active on a new connection (also after a reconnect). */
+    data object Subscribed : EventSubEvent
+    data class Notification(val message: EventSubMessage.Notification) : EventSubEvent
+    /** Twitch refused or revoked [spec] (e.g. a missing scope); the rest of the flow keeps working. */
+    data class Failed(val spec: SubscriptionSpec, val reason: String) : EventSubEvent
+}
+
+sealed interface ConnectionStatus {
+    data object Idle : ConnectionStatus
+    data object Connecting : ConnectionStatus
+    data class Connected(val sessionId: String) : ConnectionStatus
+    data class Waiting(val retryInSeconds: Int, val reason: String) : ConnectionStatus
+}
+
+/**
+ * One shared EventSub WebSocket connection for the whole app (Twitch allows few connections per user, and up to
+ * 300 subscriptions on each). Screens call [subscribe]; the connection opens with the first subscriber and closes
+ * after the last one leaves.
+ *
+ * Handles keepalive timeouts (reconnects with backoff, then re-creates every subscription on the new session) and
+ * `session_reconnect` (moves to the new URL without dropping subscriptions; the old socket keeps delivering until the
+ * new one is welcomed).
+ */
+class EventSubClient(
+    private val http: OkHttpClient,
+    private val helix: HelixClient,
+    private val scope: CoroutineScope,
+    private val url: String = "wss://eventsub.wss.twitch.tv/ws",
+    /** For the debug log (plain text, no names). */
+    private val log: (String) -> Unit = {},
+) : LiveConnection {
+    private val mutex = Mutex()
+    private val entries = mutableMapOf<SubscriptionSpec, Entry>()
+    private var connection: Job? = null
+    private var sessionId: String? = null
+    private val failed = mutableSetOf<SubscriptionSpec>()
+    /**
+     * Subscriptions of this app's own lost sessions, deleted once a new session is welcomed. A socket lost with its
+     * network (Wi-Fi ↔ mobile) can't be closed, so Twitch keeps counting it as one of the user's 3 WebSocket
+     * connections for a quarter of an hour or more; a few network switches and new sessions got 429 "number of
+     * websocket transports limit exceeded". Deleting its subscriptions frees that slot at once.
+     */
+    private val stale = mutableListOf<String>()
+    /** When [deleteOrphans] last asked Twitch (0: not yet). */
+    @Volatile private var orphansCheckedAt = 0L
+
+    private val notifications = MutableSharedFlow<EventSubMessage.Notification>(extraBufferCapacity = 1024)
+    private val problems = MutableSharedFlow<EventSubEvent.Failed>(extraBufferCapacity = 64)
+    private val sessions = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    private val _status = MutableStateFlow<ConnectionStatus>(ConnectionStatus.Idle)
+    val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
+    private val reconnect = Reconnector.seconds()
+    @Volatile private var current: TextSocket? = null
+
+    /** The network came back: skip the rest of the backoff and reconnect now (nothing happens while connected). */
+    override fun reconnectNow() {
+        reconnect.wakeNow()
+    }
+
+    /** The network went away: give up the socket at once instead of waiting for the keepalive timeout. */
+    override fun connectionLost() {
+        current?.close("Network lost")
+    }
+
+    private class Entry(val spec: SubscriptionSpec) {
+        var refs = 0
+        var id: String? = null
+    }
+
+    /** Events for [specs] while collected. Cancel collection to unsubscribe. */
+    fun subscribe(specs: List<SubscriptionSpec>): Flow<EventSubEvent> = channelFlow {
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            notifications.collect { n ->
+                if (specs.any { it.matches(n.subscriptionType, n.condition) }) send(EventSubEvent.Notification(n))
+            }
+        }
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            problems.collect { if (it.spec in specs) send(it) }
+        }
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            sessions.collect { if (mutex.withLock { specs.all { entries[it]?.id != null || it in failed } }) send(EventSubEvent.Subscribed) }
+        }
+        val ready = register(specs)
+        if (ready) send(EventSubEvent.Subscribed)
+        try {
+            awaitCancellation()
+        } finally {
+            withContext(NonCancellable) { unregister(specs) }
+        }
+    }
+
+    /** Adds references; creates new subscriptions on the live session. True if all are active already. */
+    private suspend fun register(specs: List<SubscriptionSpec>): Boolean {
+        val toCreate = mutableListOf<Entry>()
+        val session = mutex.withLock {
+            for (spec in specs) {
+                val entry = entries.getOrPut(spec) { Entry(spec) }
+                entry.refs++
+                if (entry.refs == 1) toCreate += entry
+            }
+            if (connection?.isActive != true) {
+                _status.value = ConnectionStatus.Connecting
+                connection = scope.launch { connectionLoop() }
+            }
+            sessionId
+        } ?: return false
+        createAll(session, toCreate)
+        return mutex.withLock { specs.all { entries[it]?.id != null } }
+    }
+
+    private suspend fun unregister(specs: List<SubscriptionSpec>) {
+        val toDelete = mutableListOf<String>()
+        mutex.withLock {
+            for (spec in specs) {
+                val entry = entries[spec] ?: continue
+                entry.refs--
+                if (entry.refs <= 0) {
+                    entries.remove(spec)
+                    failed.remove(spec)
+                    entry.id?.let { toDelete += it }
+                }
+            }
+            if (entries.isEmpty()) {
+                connection?.cancel()
+                connection = null
+                sessionId = null
+                _status.value = ConnectionStatus.Idle
+                // Closing the socket ends its subscriptions, unless the close can't reach Twitch (no network):
+                // deleting them too frees the connection slot either way.
+            }
+        }
+        toDelete.forEach { runCatching { helix.deleteSubscription(it) } }
+    }
+
+    private suspend fun createAll(session: String, list: List<Entry>) {
+        for (entry in list) {
+            catching {
+                val created = helix.createWebSocketSubscription(
+                    entry.spec.type, entry.spec.version, entry.spec.condition, session,
+                )
+                val kept = mutex.withLock {
+                    (sessionId == session && entries[entry.spec] === entry).also {
+                        if (it) {
+                            entry.id = created.id
+                            failed.remove(entry.spec)
+                        }
+                    }
+                }
+                // Created for a session already left (the socket dropped while this request was out), or for an
+                // entry no longer wanted: delete it. Dropped silently, it stayed "enabled" on the dead session for
+                // days and held one of the user's 3 WebSocket connection slots (debug log: three such leftovers,
+                // one subscription each, opened 15 h to 5 days earlier: every new session got 429).
+                if (!kept) runCatching { helix.deleteSubscription(created.id) }
+            }.orElse { e ->
+                val reason = (e as? TwitchApiException)?.message ?: e.toString()
+                if ((e as? TwitchApiException)?.status == 409) continue // already subscribed on this session
+                mutex.withLock { failed += entry.spec }
+                problems.emit(EventSubEvent.Failed(entry.spec, reason))
+            }
+        }
+    }
+
+    // ---- Connection --------------------------------------------------------------------------------------------
+
+    private suspend fun connectionLoop() {
+        var nextUrl = url
+        var fresh = true
+        var draining: Job? = null
+        while (currentCoroutineContext().isActive) {
+            val socket = TextSocket.open(http, nextUrl)
+            current = socket
+            val outcome = try {
+                readSession(socket, fresh, onWelcome = { draining?.cancel(); reconnect.connected() })
+            } catch (e: TimeoutCancellationException) {
+                socket.close()
+                Outcome.Lost("No message from Twitch for too long")
+            } catch (e: CancellationException) {
+                socket.close()
+                draining?.cancel()
+                throw e
+            } catch (e: Exception) {
+                socket.close()
+                Outcome.Lost(e.message ?: e.toString())
+            }
+            when (outcome) {
+                is Outcome.Reconnect -> {
+                    // Keep reading the old socket until the new one says welcome.
+                    val old = socket
+                    draining = scope.launch {
+                        try {
+                            for (text in old.incoming) dispatch(text)
+                        } catch (_: Exception) {
+                        } finally {
+                            old.close()
+                        }
+                    }
+                    nextUrl = outcome.url
+                    fresh = false
+                }
+                is Outcome.Lost -> {
+                    mutex.withLock {
+                        sessionId = null
+                        entries.values.forEach { e ->
+                            e.id?.let { if (stale.size < MAX_STALE) stale += it }
+                            e.id = null
+                        }
+                    }
+                    val wait = reconnect.nextWaitSeconds()
+                    _status.value = ConnectionStatus.Waiting(wait, outcome.reason)
+                    reconnect.pauseSeconds(wait)
+                    _status.value = ConnectionStatus.Connecting
+                    nextUrl = url
+                    fresh = true
+                }
+            }
+        }
+    }
+
+    private sealed interface Outcome {
+        data class Reconnect(val url: String) : Outcome
+        data class Lost(val reason: String) : Outcome
+    }
+
+    private suspend fun readSession(socket: TextSocket, fresh: Boolean, onWelcome: () -> Unit): Outcome {
+        var keepalive = 10
+        while (true) {
+            // Twitch sends something at least every keepalive interval; silence longer than that means a dead socket.
+            val text = withTimeout((keepalive + KEEPALIVE_GRACE_SECONDS) * 1000L) { socket.incoming.receiveCatching() }
+                .getOrNull() ?: return Outcome.Lost(socket.lostReason() ?: "Connection closed")
+            when (val message = runCatching { EventSubMessage.parse(text) }.getOrNull()) {
+                is EventSubMessage.Welcome -> {
+                    keepalive = message.keepaliveTimeoutSeconds
+                    onWelcome()
+                    val toCreate = mutex.withLock {
+                        sessionId = message.sessionId
+                        if (fresh) entries.values.toList() else emptyList()
+                    }
+                    _status.value = ConnectionStatus.Connected(message.sessionId)
+                    // Twitch closes a session that gets no subscription within 10 seconds, so create them right away
+                    // (after freeing the slots of this app's own lost sessions, which takes a moment).
+                    scope.launch {
+                        // Both wait a few seconds at most (the new session must subscribe within 10 s).
+                        withTimeoutOrNull(CLEANUP_WAIT_MS) {
+                            kotlinx.coroutines.coroutineScope {
+                                launch { deleteStale() }
+                                launch { deleteOrphans(message.sessionId) }
+                            }
+                        }
+                        createAll(message.sessionId, toCreate)
+                        sessions.emit(Unit)
+                    }
+                }
+                is EventSubMessage.Reconnect -> return Outcome.Reconnect(message.reconnectUrl)
+                is EventSubMessage.Notification -> notifications.emit(message)
+                is EventSubMessage.Revocation -> {
+                    val spec = mutex.withLock {
+                        entries.keys.firstOrNull { it.matches(message.subscriptionType, message.condition) }
+                            ?.also { entries[it]?.id = null; failed += it }
+                    }
+                    if (spec != null) problems.emit(EventSubEvent.Failed(spec, "Revoked: ${message.status}"))
+                }
+                EventSubMessage.Keepalive, is EventSubMessage.Unknown, null -> Unit
+            }
+        }
+    }
+
+    /**
+     * Deletes [stale] subscriptions, all at once (best effort: Twitch may have removed them already). Waits at most
+     * [STALE_WAIT_MS] (the new session must subscribe within 10 s); slower deletions finish in the background.
+     */
+    /**
+     * Deletes this app's subscriptions left on other WebSocket sessions opened over [ORPHAN_AGE_MS] ago: no phone or
+     * tablet keeps one socket that long, but Twitch counts such a session against the user's 3 connections until
+     * its subscriptions go. Checked at most every [ORPHAN_CHECK_EVERY_MS]. A live session on another device is newer
+     * than that, so it's left alone.
+     */
+    private suspend fun deleteOrphans(current: String) {
+        val now = System.currentTimeMillis()
+        if (now - orphansCheckedAt < ORPHAN_CHECK_EVERY_MS) return
+        orphansCheckedAt = now
+        val subs = runCatching { helix.getEventSubSubscriptions(status = "enabled") }.getOrNull() ?: return
+        val old = subs.filter { s ->
+            val opened = s.transport.str("connected_at")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+            s.transport.str("method") == "websocket" && s.transport.str("session_id") != current &&
+                opened != null && opened < now - ORPHAN_AGE_MS
+        }
+        if (old.isEmpty()) return
+        val sessions = old.mapNotNull { it.transport.str("session_id") }.distinct().size
+        log("Deleting ${old.size} leftover EventSub subscription(s) on $sessions connection(s) opened over ${ORPHAN_AGE_MS / 3_600_000} h ago (they held Twitch's connection slots)")
+        val jobs = old.map { s -> scope.launch { runCatching { helix.deleteSubscription(s.id) } } }
+        jobs.joinAll()
+    }
+
+    private suspend fun deleteStale() {
+        val ids = mutex.withLock { stale.toList().also { stale.clear() } }
+        if (ids.isEmpty()) return
+        val jobs = ids.map { id -> scope.launch { runCatching { helix.deleteSubscription(id) } } }
+        withTimeoutOrNull(STALE_WAIT_MS) { jobs.joinAll() }
+    }
+
+    private suspend fun dispatch(text: String) {
+        val message = runCatching { EventSubMessage.parse(text) }.getOrNull()
+        if (message is EventSubMessage.Notification) notifications.emit(message)
+    }
+
+    /** The EventSub wording for why [this] socket ended. */
+    private fun TextSocket.lostReason(): String? = when (val e = end) {
+        is TextSocket.End.Closed -> "Closed by Twitch (${e.code}${if (e.text.isNotEmpty()) ", ${e.text}" else ""})"
+        is TextSocket.End.Failed -> e.error.message ?: e.error.toString()
+        else -> closeReason
+    }
+
+    private companion object {
+        const val KEEPALIVE_GRACE_SECONDS = 5
+        /** At most this many [stale] ids kept (Twitch allows 300 subscriptions per connection). */
+        const val MAX_STALE = 300
+        const val STALE_WAIT_MS = 3_000L
+        /** How long the leftover clean-up may hold up a new session's subscriptions. */
+        const val CLEANUP_WAIT_MS = 4_000L
+        const val ORPHAN_AGE_MS = 12 * 3_600_000L
+        const val ORPHAN_CHECK_EVERY_MS = 3_600_000L
+    }
+}

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_updates">Updates</string>
+    <string name="settings_page_updates_summary">Install new versions from GitHub in the app</string>
+    <string name="update_installed">Installed: %1$s (build %2$s)</string>
+    <string name="update_debug_build">Debug builds don\'t update themselves: a release would install as a separate app.</string>
+    <string name="update_checking">Looking for updates…</string>
+    <string name="update_up_to_date">You have the newest version.</string>
+    <string name="update_available">Ultraviolet %1$s is available</string>
+    <string name="update_install">Update</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_check_now">Check for updates</string>
+    <string name="update_downloading">Downloading %1$s…</string>
+    <string name="update_installing">Waiting for Android\'s installer. The app closes and restarts when it\'s done.</string>
+    <string name="update_close">Close</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_allow_install">Android doesn\'t let Ultraviolet install updates yet. Allow it under "Install unknown apps".</string>
+    <string name="update_allow_install_open">Allow</string>
+    <string name="update_auto_check">Check automatically</string>
+    <string name="update_auto_check_summary">Once a day, with a notification when a new version is out. The app also looks when it opens. Updates are only installed when you tap Update.</string>
+    <string name="update_betas">Include betas</string>
+    <string name="update_betas_summary">Also offer beta and release candidate versions.</string>
+    <string name="update_token">GitHub token</string>
+    <string name="update_token_summary">Optional. Only needed if GitHub limits the checks or the repository is private.</string>
+    <string name="update_token_set">Saved, encrypted on this phone. Never included in backups.</string>
+    <string name="update_token_add">Add</string>
+    <string name="update_token_change">Change</string>
+    <string name="update_token_save">Save</string>
+    <string name="update_token_remove">Remove</string>
+    <string name="update_token_help">Updates work without a token. A token raises GitHub\'s limit for checks from your network, and is needed only if the repository is private. To make one: github.com › Settings › Developer settings › Fine-grained tokens, repository CyberOwl7/Ultraviolet, permission "Contents: Read-only". It is only sent to api.github.com.</string>
+    <string name="update_fail_needs_token">GitHub didn\'t find the releases. If the repository is private, add a GitHub token below.</string>
+    <string name="update_fail_bad_token">GitHub refused the token. It may have expired: add a new one below.</string>
+    <string name="update_fail_rate_limited">GitHub is limiting requests from your network right now. Try again in an hour, or add a token below.</string>
+    <string name="update_fail_network">Couldn\'t reach GitHub. Check the connection and try again.</string>
+    <string name="update_fail_corrupt">The download was damaged (its checksum didn\'t match). Try again.</string>
+    <string name="update_fail_install">Android didn\'t install the update. If you built this copy yourself, it is signed with another key: install the release from GitHub once by hand.</string>
+    <string name="update_fail_cancelled">The update was cancelled.</string>
+    <string name="update_channel_name">App updates</string>
+    <string name="update_notify_title">Ultraviolet %1$s is available</string>
+    <string name="update_notify_text">Tap to see what\'s new and update.</string>
+    <string name="update_confirm_title">Ready to update Ultraviolet</string>
+    <string name="update_confirm_text">Tap to confirm the install.</string>
+</resources>

@@ -1,0 +1,89 @@
+package app.ultraviolet.twitch
+
+import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.chat.ChatRepository
+import app.ultraviolet.twitch.eventsub.EventSubClient
+import app.ultraviolet.twitch.helix.HelixClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Runs the real EventSub flow against a local WebSocket + Helix server. */
+class EventSubClientTest {
+    private val server = MockWebServer()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val created = CopyOnWriteArrayList<String>()
+    private val allSubscribed = CountDownLatch(5)
+    @Volatile private var serverSocket: WebSocket? = null
+
+    @After fun tearDown() {
+        scope.cancel()
+        server.close()
+    }
+
+    @Test
+    fun `subscribes after welcome and delivers chat messages`() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.url.encodedPath == "/ws" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        serverSocket = webSocket
+                        webSocket.send(Fixtures.welcome("s-1"))
+                    }
+                }).build()
+                // Leaving deletes the subscriptions (EventSubClient frees the connection slot).
+                request.url.encodedPath == "/helix/eventsub/subscriptions" && request.method == "DELETE" ->
+                    MockResponse.Builder().code(204).build()
+                // The leftover check on a new session: none here.
+                request.url.encodedPath == "/helix/eventsub/subscriptions" && request.method == "GET" ->
+                    MockResponse.Builder().code(200).body("""{"data":[],"pagination":{}}""").build()
+                request.url.encodedPath == "/helix/eventsub/subscriptions" -> {
+                    val body = request.body!!.utf8()
+                    val type = Regex("\"type\":\"([^\"]+)\"").find(body)!!.groupValues[1]
+                    created += body
+                    allSubscribed.countDown()
+                    MockResponse.Builder().code(202).body(Fixtures.subscriptionCreated(type)).build()
+                }
+                else -> MockResponse.Builder().code(404).build()
+            }
+        }
+        server.start()
+        val http = OkHttpClient()
+        val helix = HelixClient(http, "client", Fixtures.FakeTokens(), server.url("/helix").toString())
+        val eventSub = EventSubClient(http, helix, scope, server.url("/ws").toString().replace("http", "ws"))
+        val chat = ChatRepository(eventSub, helix)
+
+        val received = scope.async {
+            chat.events("1971641", "2914196").filterIsInstance<ChatEvent.Message>().first()
+        }
+        assertTrue("subscriptions not created", allSubscribed.await(10, TimeUnit.SECONDS))
+        assertTrue(created.all { it.contains("\"session_id\":\"s-1\"") && it.contains("\"broadcaster_user_id\":\"1971641\"") })
+
+        serverSocket!!.send(Fixtures.chatMessageFrame(channelId = "999")) // another channel: must be ignored
+        serverSocket!!.send(Fixtures.chatMessageFrame())
+        val message = withTimeout(10_000) { received.await() }.message
+        assertEquals("1971641", message.channelId)
+        assertEquals("Hi chat Kappa @someone", message.text)
+    }
+}

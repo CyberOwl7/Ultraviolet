@@ -1,0 +1,64 @@
+{
+ "name": "lookup_user",
+ "data": {
+  "name": "viewer_b",
+  "providerId": "23456789",
+  "channel": "twitch:207813352",
+  "pro": true,
+  "subscribed": false,
+  "emotes": [
+   {
+    "id": "66fd9ac91ccc7373296d2a30",
+    "code": "BlastOff",
+    "imageType": "gif",
+    "animated": true,
+    "user": {
+     "id": "fakebttvuser0000000000",
+     "name": "viewer_b",
+     "displayName": "Viewer_B",
+     "providerId": "23456789"
+    },
+    "channel": "viewer_b",
+    "urlTemplate": "https://cdn.betterttv.net/emote/66fd9ac91ccc7373296d2a30/{{image}}",
+    "url": "https://cdn.betterttv.net/emote/66fd9ac91ccc7373296d2a30/1x"
+   },
+   {
+    "id": "6740dbe127fb8c1cb9121d23",
+    "code": "hasCinema",
+    "imageType": "png",
+    "animated": false,
+    "user": {
+     "id": "fakebttvuser0000000000",
+     "name": "viewer_b",
+     "displayName": "Viewer_B",
+     "providerId": "23456789"
+    },
+    "channel": "viewer_b",
+    "urlTemplate": "https://cdn.betterttv.net/emote/6740dbe127fb8c1cb9121d23/{{image}}",
+    "url": "https://cdn.betterttv.net/emote/6740dbe127fb8c1cb9121d23/1x"
+   },
+   {
+    "id": "5ef3f35679645a0dec352295",
+    "code": "Ffff",
+    "imageType": "gif",
+    "animated": true,
+    "user": {
+     "id": "5ef3f2aef58ddc0de9887f2c",
+     "name": "moshii_moshii",
+     "displayName": "Moshii_Moshii",
+     "providerId": "167700398"
+    },
+    "channel": "moshii_moshii",
+    "urlTemplate": "https://cdn.betterttv.net/emote/5ef3f35679645a0dec352295/{{image}}",
+    "url": "https://cdn.betterttv.net/emote/5ef3f35679645a0dec352295/1x"
+   }
+  ],
+  "glow": false,
+  "usernameEffect": null,
+  "usernameHoverEffect": null,
+  "usernameFont": null,
+  "badge": {
+   "url": "https://cdn.betterttv.net/badges/pro/fdb72e33-ba01-405f-a792-5c746204788b.webp"
+  }
+ }
+}

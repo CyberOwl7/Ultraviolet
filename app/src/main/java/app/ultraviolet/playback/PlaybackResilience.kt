@@ -1,0 +1,341 @@
+package app.ultraviolet.playback
+
+import app.ultraviolet.debug.DebugLog
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.playback.AccessTokenInfo
+import app.ultraviolet.twitch.playback.LatencyMode
+import app.ultraviolet.twitch.playback.LiveRecovery
+import app.ultraviolet.twitch.playback.RecoveryPlan
+import app.ultraviolet.twitch.playback.RetryBackoff
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the one stream going through bad networks, expired tokens and ad breaks (owned by PlaybackService, runs on
+ * the main thread):
+ * - **Network lost:** the player plays on from its buffer while downloads are retried with a growing pause
+ *   (ResilientLoadErrorPolicy); "No connection" / "Reconnecting…" is published for the player overlay. Back online,
+ *   a player that did give up is restarted.
+ * - **Errors:** an expired or refused token (HTTP 403/410, or past the token's `expires`) gets a fresh stream URL
+ *   ([freshUrl], the same rules as when the stream started); other errors are retried with a pause, a fresh URL
+ *   from the second attempt; after [MAX_ATTEMPTS] the overlay offers "Try again" instead of a dead player.
+ * - **Behind live** after an ad break, a switch between the main stream and the backup copy, or a long stall:
+ *   LiveRecovery decides between the catch-up speed, a skip inside the buffer and a jump to live, so latency
+ *   doesn't stay up for minutes. Skips and jumps land at the latency governor's target, never closer to live.
+ * - **Reloads** of a stream that plays (a refresh, audio only on or off) go through [seamlessReload] when given: a
+ *   second player takes over in step instead of the picture freezing for a rebuffer.
+ */
+/** The connection state a player's [PlaybackResilience] reports to. */
+interface ConnectionSink {
+    val current: ConnectionStatus
+    fun publish(status: ConnectionStatus)
+}
+
+/** The main player's: [NowPlaying.connection], which the channel screen and mini player show. */
+fun NowPlaying.asConnectionSink(): ConnectionSink = object : ConnectionSink {
+    override val current: ConnectionStatus get() = connection.value
+    override fun publish(status: ConnectionStatus) = publishConnection(status)
+}
+
+@OptIn(UnstableApi::class)
+class PlaybackResilience(
+    /** The player playing now (it changes with a seamless switch between copies of the stream). */
+    private val currentPlayer: () -> Player,
+    private val scope: CoroutineScope,
+    private val network: NetworkMonitor,
+    /** Where "No connection" / "Reconnecting…" / "Try again" go: the main player's NowPlaying, or a multi-view tile. */
+    private val status: ConnectionSink,
+    private val adBlocker: AdBlocker,
+    private val speedControl: LiveSpeedControl,
+    /** The current latency mode and catch-up speed. */
+    private val mode: () -> Pair<LatencyMode, Float>,
+    /** A new master playlist URL for the channel [login] (null if it can't be had right now). */
+    private val freshUrl: suspend (login: String) -> String?,
+    /** Adds the live target to an item before it's set (PlaybackService.withLiveConfiguration). */
+    private val withLiveConfiguration: (MediaItem) -> MediaItem,
+    /** About to load the stream anew: a switch between copies under way no longer applies. */
+    private val beforeReload: () -> Unit = {},
+    /** Jumps to the live edge minus the latency target (PlaybackService.seekToTarget). */
+    private val jumpToTarget: () -> Unit = { currentPlayer().seekToDefaultPosition() },
+    /**
+     * Loads [item] in a second player that takes over in step (PlaybackService.reloadSeamlessly); runs the
+     * fallback (the plain reload) when it can't. Null: always the plain reload.
+     */
+    private val seamlessReload: ((item: MediaItem, fallback: () -> Unit) -> Unit)? = null,
+) {
+    private val player: Player get() = currentPlayer()
+    private val backoff = RetryBackoff(firstMs = 2_000, maxMs = 15_000)
+    private var attempts = 0
+    private var bufferingSince: Long? = null
+    /** When playback last became ready; the retry count starts over only once it has played for [STABLE_MS]. */
+    private var readySince: Long? = null
+
+    fun start() {
+        scope.launch { followNetwork() }
+        scope.launch {
+            adBlocker.breakEnded.collect {
+                // Let the playlists of the stream after the break arrive (or the switch back settle) first.
+                delay(AFTER_BREAK_CHECK_MS)
+                recoverLatencyOncePlaying()
+            }
+        }
+    }
+
+    /** Called (from any thread) by the load error policy for every failed download caused by the network. */
+    fun onNetworkRetry(attempt: Int) {
+        // The first failure of a run only; the retries after it would flood the log.
+        if (attempt == 1) DebugLog.warn(TAG, "Download failed for lack of a network; retrying with backoff")
+        scope.launch {
+            if (player.mediaItemCount == 0) return@launch
+            status.publish(if (network.current().online) ConnectionStatus.Reconnecting(attempt) else ConnectionStatus.Offline)
+        }
+    }
+
+    /** A download worked: whatever was wrong with the connection is over. */
+    fun onLoadCompleted() {
+        if (status.current !is ConnectionStatus.Failed && status.current != ConnectionStatus.Ok) {
+            status.publish(ConnectionStatus.Ok)
+        }
+    }
+
+    fun onPlaybackStateChanged(state: Int) {
+        val now = SystemClock.elapsedRealtime()
+        when (state) {
+            Player.STATE_BUFFERING -> if (bufferingSince == null && player.playWhenReady) bufferingSince = now
+            Player.STATE_READY -> {
+                // Not attempts = 0 here: an error that recurs a few seconds after each restart would otherwise
+                // retry forever at "attempt 1" instead of reaching Try again.
+                if (readySince == null) readySince = now
+                if (status.current != ConnectionStatus.Ok) status.publish(ConnectionStatus.Ok)
+                val stalledFor = bufferingSince?.let { now - it }
+                bufferingSince = null
+                // A long wait (network gone, a slow switch) usually leaves playback far behind live.
+                if (stalledFor != null && stalledFor > LONG_STALL_MS) {
+                    DebugLog.log(TAG, "Playing again after a ${stalledFor / 1000} s stall")
+                    scope.launch { recoverLatencyOncePlaying() }
+                }
+            }
+            else -> { bufferingSince = null; if (state == Player.STATE_IDLE) readySince = null }
+        }
+    }
+
+    /**
+     * The player stopped with [error]. Returns false when it should be left alone (no stream). Every path ends in
+     * playback again or in [ConnectionStatus.Failed] with a way to try again.
+     */
+    fun onPlayerError(error: PlaybackException): Boolean {
+        if (player.mediaItemCount == 0) return false
+        val code = httpCode(error)
+        val tokenRefused = code == 403 || code == 410 || currentTokenExpired()
+        val now = SystemClock.elapsedRealtime()
+        if (readySince?.let { now - it >= STABLE_MS } == true) attempts = 0
+        readySince = null
+        attempts++
+        DebugLog.error(TAG, "Player error ${error.errorCodeName} (HTTP ${code ?: "-"}, ${error.cause?.javaClass?.simpleName}, attempt $attempts)")
+        // A failure inside the player (not the network): where it came from, for the report (retrace with the R8 mapping).
+        if (code == null) error.cause?.let { c ->
+            DebugLog.error(TAG, "Cause: $c at ${c.stackTrace.take(6).joinToString(" < ")}")
+        }
+        when {
+            error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> scope.launch { restart(fresh = false) }
+            !network.current().online -> {
+                DebugLog.log(TAG, "Offline: waiting for the network before restarting")
+                // Nothing to do until the network is back (followNetwork restarts it then).
+                status.publish(ConnectionStatus.Offline)
+            }
+            tokenRefused && attempts <= MAX_ATTEMPTS -> {
+                // At once the first time; if a fresh URL didn't help (or couldn't be had), with a pause.
+                DebugLog.log(TAG, "Stream token refused or expired: fetching a fresh stream URL")
+                status.publish(ConnectionStatus.Reconnecting(attempts))
+                scope.launch {
+                    if (attempts > 1) delay(backoff.delayMs(attempts - 1))
+                    restart(fresh = true)
+                }
+            }
+            adBlocker.adBreak.value != null || attempts <= MAX_ATTEMPTS -> {
+                status.publish(ConnectionStatus.Reconnecting(attempts))
+                scope.launch {
+                    delay(backoff.delayMs(attempts))
+                    restart(fresh = attempts >= 2)
+                }
+            }
+            else -> {
+                DebugLog.warn(TAG, "Giving up after $attempts attempts: offering Try again")
+                status.publish(ConnectionStatus.Failed(error.localizedMessage ?: error.errorCodeName))
+            }
+        }
+        return true
+    }
+
+    /** The stream is loaded anew from outside (a multi-view tile's Try again): past failures no longer count. */
+    fun forgetFailures() {
+        attempts = 0
+        readySince = null
+    }
+
+    /** "Try again" / refresh: a fresh URL, at live. */
+    fun retryNow() {
+        attempts = 0
+        status.publish(ConnectionStatus.Reconnecting(1))
+        scope.launch { restart(fresh = true) }
+    }
+
+    /**
+     * Loads the stream again from its master playlist, at the latency target. With [fresh] (or when the URL's token
+     * has run out) the URL is fetched anew first; if that fails, the old one is tried anyway. [seamless]: while it
+     * plays, a second player takes over in step (see [seamlessReload]); otherwise, or when that can't be done, the
+     * player loads it again itself (a short rebuffer).
+     */
+    suspend fun reload(fresh: Boolean, seamless: Boolean = true) {
+        val item = player.currentMediaItem ?: return
+        val updated = if (fresh || tokenExpired(item)) withFreshUrl(item) else item
+        beforeReload()
+        val swap = seamlessReload
+        if (seamless && swap != null) swap(updated) { loadAgain(updated) } else loadAgain(updated)
+    }
+
+    private fun loadAgain(item: MediaItem) {
+        player.setMediaItem(withLiveConfiguration(item))
+        player.prepare()
+        player.play()
+    }
+
+    /**
+     * After an error: like [reload] without the seamless path (the player is stuck), keeping the item when nothing
+     * about it changes. The item is set anew so it starts at the current latency target, not the one it started with.
+     */
+    suspend fun restart(fresh: Boolean) {
+        if (player.mediaItemCount == 0) return
+        val item = player.currentMediaItem
+        if (item != null && (fresh || tokenExpired(item))) {
+            reload(fresh = true, seamless = false)
+            return
+        }
+        if (item == null) {
+            player.stop()
+            player.seekToDefaultPosition()
+            player.prepare()
+            player.play()
+            return
+        }
+        beforeReload()
+        loadAgain(item)
+    }
+
+    /**
+     * [recoverLatency] once the stream plays again (a switch or reload may still be loading), and the speed control
+     * has measured the new position for a moment; gives up after a while (the next break / stall checks again).
+     */
+    private suspend fun recoverLatencyOncePlaying() {
+        var waited = 0L
+        while (!(player.playbackState == Player.STATE_READY && player.isPlaying)) {
+            if (waited >= PLAYING_WAIT_MS || player.mediaItemCount == 0) return
+            delay(POLL_MS)
+            waited += POLL_MS
+        }
+        delay(SETTLE_MS)
+        recoverLatency()
+    }
+
+    /** Gets back to the target if a break / stall left playback far behind it (see LiveRecovery). */
+    fun recoverLatency() {
+        if (player.mediaItemCount == 0 || !player.playWhenReady || !player.isCurrentMediaItemLive) return
+        if (player.playbackState != Player.STATE_READY) return
+        if (adBlocker.adBreak.value?.mode == AdBreakMode.Paused) return // waiting on purpose
+        val (latencyMode, maxSpeed) = mode()
+        val behind = speedControl.last?.behindTargetMs ?: return
+        val plan = LiveRecovery.plan(latencyMode, behind, player.totalBufferedDuration, maxSpeed, speedControl.keepBufferedMs())
+        when (plan) {
+            RecoveryPlan.None -> Unit
+            is RecoveryPlan.SkipInBuffer -> {
+                DebugLog.log(TAG, "Behind the target by $behind ms: skipping ${plan.ms} ms inside the buffer")
+                player.seekTo(player.currentPosition + plan.ms)
+            }
+            RecoveryPlan.JumpToLive -> {
+                DebugLog.log(TAG, "Behind the target by $behind ms: jumping to the target")
+                jumpToTarget()
+            }
+        }
+    }
+
+    private suspend fun followNetwork() {
+        var wasOnline = network.current().online
+        network.state.collect { state ->
+            if (!state.online) {
+                if (player.mediaItemCount > 0 && player.playWhenReady) {
+                    if (wasOnline) DebugLog.warn(TAG, "Network lost: playing from the buffer")
+                    status.publish(ConnectionStatus.Offline)
+                }
+            } else if (!wasOnline && player.mediaItemCount > 0 && status.current != ConnectionStatus.DataSaver) {
+                DebugLog.log(TAG, "Network back (${if (state.metered) "metered" else "unmetered"})")
+                // Back online. A player still retrying picks up by itself within seconds; one that gave up (or
+                // never started) is restarted, with a fresh URL if its token ran out meanwhile.
+                if (player.playerError != null || player.playbackState == Player.STATE_IDLE) {
+                    attempts = 0
+                    status.publish(ConnectionStatus.Reconnecting(1))
+                    restart(fresh = false)
+                } else if (status.current == ConnectionStatus.Offline) {
+                    status.publish(ConnectionStatus.Reconnecting(1))
+                }
+            }
+            wasOnline = state.online
+        }
+    }
+
+    private suspend fun withFreshUrl(item: MediaItem): MediaItem {
+        val login = item.mediaId.takeIf { it.isNotBlank() } ?: return item
+        val url = catching {
+            freshUrl(login)
+        }.orElse { e ->
+            DebugLog.warn(TAG, "Couldn't get a fresh stream URL (${e.javaClass.simpleName}); trying the old one")
+            null
+        } ?: return item
+        DebugLog.log(TAG, "Fresh stream URL fetched")
+        adBlocker.streamReloaded()
+        return item.buildUpon()
+            .setUri(url)
+            .setRequestMetadata(item.requestMetadata.buildUpon().setMediaUri(url.toUri()).build())
+            .build()
+    }
+
+    private fun currentTokenExpired(): Boolean = player.currentMediaItem?.let(::tokenExpired) == true
+
+    private fun tokenExpired(item: MediaItem): Boolean {
+        val uri = item.localConfiguration?.uri?.toString() ?: item.requestMetadata.mediaUri?.toString() ?: return false
+        return AccessTokenInfo.fromUsherUrl(uri).isExpired(System.currentTimeMillis(), TOKEN_MARGIN_MS)
+    }
+
+    private fun httpCode(error: PlaybackException): Int? {
+        var cause: Throwable? = error.cause
+        var depth = 0
+        while (cause != null && depth++ < 8) {
+            if (cause is HttpDataSource.InvalidResponseCodeException) return cause.responseCode
+            cause = cause.cause
+        }
+        return null
+    }
+
+    private companion object {
+        const val TAG = "playback"
+        const val MAX_ATTEMPTS = 5
+        const val LONG_STALL_MS = 3_000L
+        /** Playing this long without an error counts as recovered: the retry count starts over. */
+        const val STABLE_MS = 30_000L
+        const val SETTLE_MS = 1_000L
+        const val POLL_MS = 250L
+        const val PLAYING_WAIT_MS = 10_000L
+        const val AFTER_BREAK_CHECK_MS = 1_500L
+        /** Fetch a new token a minute before the old one runs out. */
+        const val TOKEN_MARGIN_MS = 60_000L
+    }
+}

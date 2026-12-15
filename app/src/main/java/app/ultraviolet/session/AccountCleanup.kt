@@ -1,0 +1,72 @@
+package app.ultraviolet.session
+
+import android.content.Context
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.di.AppScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import app.ultraviolet.follows.Follows
+import app.ultraviolet.mod.db.ModDao
+import app.ultraviolet.notify.LiveCheckWorker
+import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.ui.home.HomePrefs
+import app.ultraviolet.ui.weblogin.WebLoginCleanup
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Logging out, completely: the Twitch login (revoked at Twitch), the twitch.tv web login and every cookie or bit of
+ * storage the login web view kept, a login still waiting for approval, go-live checks, the cached follows and
+ * moderated channels, and the Moderation tab's cached answer. Kept: channels saved on the phone (they belong to the
+ * phone, not the account, and work without one) and the moderation notes/history in the mod database.
+ */
+@Singleton
+class AccountCleanup @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val session: SessionStore,
+    private val webLogin: WebLoginStore,
+    private val pending: PendingLoginStore,
+    private val settings: SettingsStore,
+    private val follows: Follows,
+    private val homePrefs: HomePrefs,
+    private val modDao: ModDao,
+    private val streaks: app.ultraviolet.streaks.WatchStreaks,
+    private val dismissedBanners: app.ultraviolet.ui.chat.DismissedBanners,
+    private val presence: app.ultraviolet.presence.PresenceController,
+    private val lurks: app.ultraviolet.streaks.BackgroundLurk,
+    private val backgroundPlayer: app.ultraviolet.streaks.BackgroundPlayer,
+    @AppScope private val scope: CoroutineScope,
+) {
+    /** Runs in the app's scope: the start screen (and its view model) goes away halfway, when the session ends. */
+    fun signOut(): Job = scope.launch { clearAll() }
+
+    private suspend fun clearAll() {
+        val userId = session.account?.userId
+        settings.setGoLiveNotifications(false)
+        LiveCheckWorker.schedule(context, false)
+        // Background lurks and a streak save play as this account: they end with it (auto-lurk's lists go below).
+        lurks.stopAll(remember = false)
+        if (backgroundPlayer.saving) {
+            runCatching { context.stopService(android.content.Intent(context, app.ultraviolet.streaks.StreakSaveService::class.java)) }
+        }
+        webLogin.clear()
+        withContext(Dispatchers.Main) {
+            presence.signOut() // the Twitch presence page and its web session
+            WebLoginCleanup.clearWebView()
+        }
+        pending.clear()
+        follows.clear()
+        homePrefs.clearModTabCache()
+        if (userId != null) runCatching { modDao.replaceModeratedChannels(userId, emptyList()) }
+        // Chat extras: watch streaks and reminders, dismissed banners. (Channel points and the block list are only
+        // held by open screens and go with them; the chat display settings stay.)
+        streaks.clearAccountData()
+        dismissedBanners.clear()
+        session.signOut()
+        DebugLog.log("auth", "Logged out")
+    }
+}

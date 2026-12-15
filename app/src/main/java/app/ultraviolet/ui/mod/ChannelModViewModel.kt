@@ -1,0 +1,585 @@
+package app.ultraviolet.ui.mod
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import app.ultraviolet.R
+import app.ultraviolet.mod.ChannelModFeed
+import app.ultraviolet.mod.ModActions
+import app.ultraviolet.mod.ModFeeds
+import app.ultraviolet.mod.ModHistory
+import app.ultraviolet.mod.ModResult
+import app.ultraviolet.mod.ModRoles
+import app.ultraviolet.mod.db.ModNote
+import app.ultraviolet.mod.db.StoredMessage
+import app.ultraviolet.session.SessionStore
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.twitch.chat.ChatRepository
+import app.ultraviolet.twitch.helix.ChatSettings
+import app.ultraviolet.twitch.helix.ChatSettingsUpdate
+import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.User
+import app.ultraviolet.twitch.helix.getFollow
+import app.ultraviolet.twitch.moderation.BotWave
+import app.ultraviolet.twitch.moderation.BulkBan
+import app.ultraviolet.twitch.moderation.Lockdown
+import app.ultraviolet.twitch.moderation.ModError
+import app.ultraviolet.twitch.moderation.ModEvent
+import app.ultraviolet.twitch.moderation.SpikeDetector
+import app.ultraviolet.twitch.moderation.SpikeLevel
+import app.ultraviolet.twitch.moderation.SpikeStats
+import app.ultraviolet.twitch.moderation.after
+import app.ultraviolet.twitch.orElse
+import app.ultraviolet.ui.ChannelRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import app.ultraviolet.twitch.live.TopicSignal
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import app.ultraviolet.twitch.helix.PinnedChatMessage
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import app.ultraviolet.ui.common.epochMillis
+
+/** A snackbar line, optionally with an Undo. */
+data class ModSnack(val text: ModText, val undo: (() -> Unit)? = null)
+
+/** The user card (tap a name in chat). */
+data class UserCardState(
+    val userId: String,
+    val login: String,
+    val displayName: String,
+    /** The message the card was opened from, so it can be deleted from here. */
+    val message: ChatMessage?,
+    /** The target is the broadcaster or a moderator: Twitch would refuse actions against them. */
+    val protected: Boolean,
+    val user: User? = null,
+    val follow: FollowInfo = FollowInfo.Loading,
+    /** Live now, or when they last went live (null: loading or unknown). */
+    val lastLive: app.ultraviolet.twitch.publicapi.ViewerGql.LastLive? = null,
+    /** Their ban or timeout right now (own channel only: Twitch tells only the broadcaster); null: none or unknown. */
+    val ban: app.ultraviolet.twitch.helix.BannedUser? = null,
+)
+
+sealed interface FollowInfo {
+    data object Loading : FollowInfo
+    data object NotFollowing : FollowInfo
+    data class Since(val followedAt: String) : FollowInfo
+    data object Unknown : FollowInfo
+}
+
+/** The bot-wave dialog: who sent the same message, who is ticked, and the progress once banning started. */
+data class BotWaveState(
+    val text: String,
+    val matches: List<BotWave.Match>,
+    val selected: Set<String>,
+    val progress: BulkBan.Progress? = null,
+    val result: BulkBan.Result? = null,
+)
+
+/** The mod bar above the chat input. */
+data class ModBarState(
+    val settings: ChatSettings? = null,
+    val shield: Boolean? = null,
+    val autoModCount: Int = 0,
+    val spike: SpikeStats? = null,
+    /** The chat modes before the lockdown, while one is on (so it can be lifted exactly). */
+    val lockdownBefore: ChatSettings? = null,
+    val busy: Boolean = false,
+)
+
+/**
+ * The channel screen's moderation side, kept apart from ChannelViewModel: whether the user moderates this
+ * channel, the user card, swipe/menu actions with undo, the bot-wave ban, the mod bar (chat modes, shield mode,
+ * raid detector, lockdown) and the local history of chat. Reads the same [ChannelRoute] and listens to the same
+ * chat; EventSubClient ref-counts the subscriptions, so Twitch sees them once.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class ChannelModViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    private val helix: HelixClient,
+    private val chat: ChatRepository,
+    private val session: SessionStore,
+    private val roles: ModRoles,
+    private val actions: ModActions,
+    private val feeds: ModFeeds,
+    private val history: ModHistory,
+    private val bulkBan: BulkBan,
+    private val liveStream: app.ultraviolet.live.LiveStreamEvents,
+    private val directory: app.ultraviolet.channels.ChannelDirectory,
+    private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
+) : ViewModel() {
+    private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
+
+    private val _channelId = MutableStateFlow<String?>(null)
+    /** The channel's ID, once known. */
+    val channelId: StateFlow<String?> = _channelId.asStateFlow()
+    private val _isMod = MutableStateFlow(false)
+    /** True once it's known that the user is the broadcaster or a moderator here; all mod UI depends on it. */
+    val isMod: StateFlow<Boolean> = _isMod.asStateFlow()
+
+    private val _bar = MutableStateFlow(ModBarState())
+    val bar: StateFlow<ModBarState> = _bar.asStateFlow()
+
+    private val _card = MutableStateFlow<UserCardState?>(null)
+    val card: StateFlow<UserCardState?> = _card.asStateFlow()
+
+    /** The card user's messages from local history, newest first. */
+    val cardMessages: StateFlow<List<StoredMessage>> = cardFlow { ch, u -> history.recentMessages(ch, u, CARD_MESSAGES) }
+    val cardMessageCount: StateFlow<Int> = cardFlow(0) { ch, u -> history.messageCount(ch, u) }
+    val cardNotes: StateFlow<List<ModNote>> = cardFlow { ch, u -> history.notes(ch, u) }
+
+    private val _pinned = MutableStateFlow<PinnedChatMessage?>(null)
+    /** The message pinned in this chat (Helix; refreshed on Hermes pin events, polled when those are off: [followPins]). */
+    val pinned: StateFlow<PinnedChatMessage?> = _pinned.asStateFlow()
+
+    private val _botWave = MutableStateFlow<BotWaveState?>(null)
+    val botWave: StateFlow<BotWaveState?> = _botWave.asStateFlow()
+    private var botWaveJob: Job? = null
+
+    private val snacks = Channel<ModSnack>(Channel.BUFFERED)
+    val snackbar: Flow<ModSnack> = snacks.receiveAsFlow()
+
+    /** The channel's moderation feed (AutoMod queue for the in-chat sheet). */
+    val feed: StateFlow<ChannelModFeed> = _channelId
+        .flatMapLatest { id -> if (id == null) flowOf(ChannelModFeed()) else feeds.state(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChannelModFeed())
+
+    // ---- Chat traffic (bot wave, spike detector, history) --------------------------------------------------------
+    private val lock = Any()
+    private val recent = ArrayDeque<BotWave.Sample>()
+    private val detector = SpikeDetector()
+    private val pendingHistory = ArrayList<ChatMessage>()
+    private val checkedFirstTime = HashSet<String>()
+    private val sessionStart = System.currentTimeMillis()
+    private var historyUsable = false
+    private var lastAgeLookup = 0L
+
+    init {
+        viewModelScope.launch { start() }
+    }
+
+    private suspend fun start() {
+        val me = session.account ?: return
+        val channel = catching {
+            directory.user(login) // shared with the rest of the channel screen
+        }.orElse { _ ->
+            null
+        } ?: return
+        if (!roles.canModerate(channel.id)) return
+        _channelId.value = channel.id
+        _isMod.value = true
+        historyUsable = history.coverageMillis(channel.id) >= HISTORY_NEEDED_MS
+
+        viewModelScope.launch { feeds.follow(channel.id) }
+        viewModelScope.launch {
+            feeds.state(channel.id).collect { f ->
+                _bar.update { b -> b.copy(autoModCount = f.autoMod.size, shield = f.shieldActive ?: b.shield) }
+            }
+        }
+        viewModelScope.launch {
+            feeds.events(channel.id).collect { e ->
+                if (e is ModEvent.Action) _bar.update { b -> b.copy(settings = b.settings?.after(e)) }
+            }
+        }
+        viewModelScope.launch {
+            (actions.chatSettings(channel.id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(settings = r.value) } }
+            (actions.shieldMode(channel.id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(shield = r.value.isActive) } }
+        }
+        viewModelScope.launch(Dispatchers.Default) {
+            chat.events(channel.id, me.userId).collect { onChat(it, me.userId) }
+        }
+        viewModelScope.launch { followPins(channel.id) }
+        viewModelScope.launch(Dispatchers.Default) {
+            while (true) {
+                delay(HISTORY_FLUSH_MS)
+                flushHistory(channel.id)
+            }
+        }
+        viewModelScope.launch(Dispatchers.Default) {
+            while (true) {
+                delay(SPIKE_TICK_MS)
+                val now = System.currentTimeMillis()
+                val stats = synchronized(lock) { detector.stats(now) }
+                _bar.update { it.copy(spike = stats) }
+                if (stats.level != SpikeLevel.CALM && now - lastAgeLookup > AGE_LOOKUP_MS) {
+                    lastAgeLookup = now
+                    lookUpAccountAges(now)
+                }
+            }
+        }
+    }
+
+    private fun onChat(event: ChatEvent, myId: String) {
+        val now = System.currentTimeMillis()
+        when (event) {
+            is ChatEvent.Message -> {
+                val m = event.message
+                synchronized(lock) {
+                    detector.onMessage(now, m.userId, m.text)
+                    recent.addLast(
+                        BotWave.Sample(m.id, m.userId, m.login, m.displayName, m.text, now, exemptFromWave(m) || m.userId == myId),
+                    )
+                    while (recent.isNotEmpty() && now - recent.first().atMillis > RECENT_MS) recent.removeFirst()
+                    pendingHistory += m
+                }
+            }
+            is ChatEvent.Notice -> if (event.kind == "raid") synchronized(lock) { detector.onRaid(now, event.text) }
+            is ChatEvent.MessageDeleted -> history.markDeleted(event.messageId)
+            is ChatEvent.UserCleared -> _channelId.value?.let { history.markUserCleared(it, event.userId) }
+            else -> Unit
+        }
+    }
+
+    private suspend fun flushHistory(channelId: String) {
+        val batch = synchronized(lock) { pendingHistory.toList().also { pendingHistory.clear() } }
+        if (batch.isEmpty()) return
+        history.record(batch)
+        if (!historyUsable) return
+        val fresh = batch.map { it.userId }.distinct().filter { checkedFirstTime.add(it) }
+        if (fresh.isEmpty()) return
+        val known = runCatching { history.knownChatters(channelId, fresh, sessionStart) }.getOrNull() ?: return
+        synchronized(lock) { fresh.forEach { detector.markFirstTime(it, it !in known) } }
+    }
+
+    /** During a spike: how old the accounts of the people chatting right now are (100 per Helix call). */
+    private suspend fun lookUpAccountAges(now: Long) {
+        val ids = synchronized(lock) {
+            recent.filter { now - it.atMillis <= SPIKE_WINDOW_MS && detector.needsAccountAge(it.userId) }
+                .map { it.userId }.distinct().take(100)
+        }
+        if (ids.isEmpty()) return
+        val users = runCatching { helix.getUsers(ids = ids) }.getOrNull() ?: return
+        synchronized(lock) {
+            users.forEach { u ->
+                epochMillis(u.createdAt)?.let { detector.setAccountCreated(u.id, it) }
+            }
+        }
+    }
+
+    // ---- Actions -------------------------------------------------------------------------------------------------
+
+    private fun channel(): String? = _channelId.value
+
+    /** Runs [block] with the channel in the view model's scope; nothing without a channel. */
+    private fun act(block: suspend CoroutineScope.(ch: String) -> Unit) {
+        val ch = channel() ?: return
+        viewModelScope.launch { block(ch) }
+    }
+
+    private suspend fun failed(error: ModError, @StringRes prefix: Int) = snacks.send(ModSnack(ModText.Error(error, prefix)))
+
+    /** Deletes one message right away (Twitch can't restore it, so there is no undo). */
+    fun delete(m: ChatMessage) {
+        act { ch ->
+            report(actions.deleteMessage(ch, m.id), ModText.Res(R.string.mod_deleted, listOf(m.displayName)), R.string.mod_delete_failed)
+        }
+    }
+
+    /** Times [userId] out at once; Undo lifts the timeout (an unban ends timeouts too). */
+    fun timeout(userId: String, name: String, seconds: Int, reason: String? = null) {
+        act { ch ->
+            report(
+                actions.timeout(ch, userId, seconds, reason),
+                ModText.Res(R.string.mod_timed_out, listOf(name, ModText.Duration(seconds))),
+                R.string.mod_timeout_failed,
+                undo = { unban(userId, name, R.string.mod_timeout_lifted) },
+            )
+        }
+    }
+
+    fun ban(userId: String, name: String, reason: String?) {
+        act { ch ->
+            report(
+                actions.ban(ch, userId, reason),
+                ModText.Res(R.string.mod_banned, listOf(name)),
+                R.string.mod_ban_failed,
+                undo = { unban(userId, name) },
+            )
+        }
+    }
+
+    fun unban(userId: String, name: String, done: Int = R.string.mod_unbanned) {
+        act { ch -> report(actions.unban(ch, userId), ModText.Res(done, listOf(name)), R.string.mod_unban_failed) }
+    }
+
+    fun warn(userId: String, name: String, reason: String) {
+        act { ch -> report(actions.warn(ch, userId, reason), ModText.Res(R.string.mod_warned, listOf(name)), R.string.mod_warn_failed) }
+    }
+
+    // ---- Pinned messages ------------------------------------------------------------------------------------------
+
+    /**
+     * One Helix read on open, then a read after every pin change Twitch's realtime topic reports
+     * (`pinned-chat-updates-v1`, see LiveStreamEvents). Polled every [PIN_POLL_MS] only while that topic isn't
+     * delivering (Settings › Live events off, socket down); a timed pin is read again once its time is up.
+     */
+    private suspend fun followPins(channelId: String) {
+        val live = MutableStateFlow(false)
+        coroutineScope {
+            launch {
+                liveStream.pins(channelId).collect { s ->
+                    when (s) {
+                        is TopicSignal.Live -> {
+                            // Live again after a gap: a change may have been missed meanwhile.
+                            if (s.on && !live.value) refreshPinned()
+                            live.value = s.on
+                        }
+                        is TopicSignal.Message -> {
+                            delay(PIN_EVENT_SETTLE_MS) // let Helix catch up with the change
+                            refreshPinned()
+                        }
+                    }
+                }
+            }
+            refreshPinned()
+            while (true) {
+                delay(PIN_POLL_MS)
+                val expired = epochMillis(_pinned.value?.endsAt)
+                    ?.let { it <= System.currentTimeMillis() } == true
+                if (!live.value || expired) refreshPinned()
+            }
+        }
+    }
+
+    private suspend fun refreshPinned() {
+        val ch = channel() ?: return
+        (actions.pinned(ch) as? ModResult.Ok)?.let { _pinned.value = it.value }
+    }
+
+    /** Pins [m] for [seconds] (null: until the stream ends); replaces what a moderator pinned before. */
+    fun pin(m: ChatMessage, seconds: Int?) {
+        act { ch ->
+            report(actions.pin(ch, m.id, seconds), ModText.Res(R.string.mod_pinned, listOf(m.displayName)), R.string.mod_pin_failed)
+            refreshPinned()
+        }
+    }
+
+    fun unpin() {
+        val current = _pinned.value ?: return
+        act { ch ->
+            val result = actions.unpin(ch, current.messageId)
+            report(result, ModText.Res(R.string.mod_unpinned, emptyList()), R.string.mod_unpin_failed)
+            if (result is ModResult.Ok) _pinned.value = null
+            refreshPinned()
+        }
+    }
+
+    /** Keeps the pinned message up for [seconds] more from now (null: until the stream ends). */
+    fun extendPin(seconds: Int?) {
+        val current = _pinned.value ?: return
+        act { ch ->
+            report(actions.updatePin(ch, current.messageId, seconds), ModText.Res(R.string.mod_pin_updated, emptyList()), R.string.mod_pin_failed)
+            refreshPinned()
+        }
+    }
+
+    private suspend fun report(result: ModResult<*>, ok: ModText, failed: Int, undo: (() -> Unit)? = null) {
+        snacks.send(
+            when (result) {
+                is ModResult.Ok -> ModSnack(ok, undo)
+                is ModResult.Failed -> ModSnack(ModText.Error(result.error, failed))
+            },
+        )
+    }
+
+    // ---- User card -----------------------------------------------------------------------------------------------
+
+    fun openUserCard(m: ChatMessage) = openUserCard(m.userId, m.login, m.displayName, m, isProtected(m))
+
+    fun openUserCard(userId: String, login: String, displayName: String, message: ChatMessage? = null, protected: Boolean = false) {
+        val ch = channel() ?: return
+        _card.value = UserCardState(userId, login, displayName, message, protected)
+        viewModelScope.launch {
+            val user = runCatching { helix.getUsers(ids = listOf(userId)).firstOrNull() }.getOrNull()
+            _card.update { if (it?.userId == userId) it.copy(user = user) else it }
+        }
+        viewModelScope.launch {
+            val follow = runCatching { helix.getFollow(ch, userId) }
+                .fold({ f -> f?.let { FollowInfo.Since(it.followedAt) } ?: FollowInfo.NotFollowing }, { FollowInfo.Unknown })
+            _card.update { if (it?.userId == userId) it.copy(follow = follow) else it }
+        }
+        if (session.account?.userId == ch) viewModelScope.launch {
+            val ban = (actions.banOf(ch, userId) as? app.ultraviolet.mod.ModResult.Ok)?.value
+            _card.update { if (it?.userId == userId) it.copy(ban = ban) else it }
+        }
+        viewModelScope.launch {
+            val lastLive = runCatching { gql.lastLive(userId) }.getOrNull()
+            _card.update { if (it?.userId == userId) it.copy(lastLive = lastLive) else it }
+        }
+    }
+
+    fun closeUserCard() {
+        _card.value = null
+    }
+
+    fun addNote(text: String) {
+        val ch = channel() ?: return
+        val c = _card.value ?: return
+        if (text.isBlank()) return
+        viewModelScope.launch { history.addNote(ch, c.userId, c.login, text) }
+    }
+
+    fun deleteNote(id: Long) {
+        viewModelScope.launch { history.deleteNote(id) }
+    }
+
+    private fun <T> cardFlow(initial: T, source: (channelId: String, userId: String) -> Flow<T>): StateFlow<T> =
+        _card.map { it?.userId }
+            .flatMapLatest { userId ->
+                val ch = _channelId.value
+                if (userId == null || ch == null) flowOf(initial) else source(ch, userId)
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
+
+    private fun <T> cardFlow(source: (String, String) -> Flow<List<T>>): StateFlow<List<T>> = cardFlow(emptyList(), source)
+
+    // ---- Bot wave ------------------------------------------------------------------------------------------------
+
+    /** Everyone who sent [m]'s message in the last minute (and since), all ticked. */
+    fun openBotWave(m: ChatMessage) {
+        val samples = synchronized(lock) { recent.toList() }
+        val target = samples.firstOrNull { it.messageId == m.id }
+            ?: BotWave.Sample(m.id, m.userId, m.login, m.displayName, m.text, System.currentTimeMillis(), exemptFromWave(m))
+        val matches = BotWave.find(samples, target, BOT_WAVE_WINDOW_MS)
+        _botWave.value = BotWaveState(m.text, matches, matches.map { it.userId }.toSet())
+    }
+
+    fun toggleBotWave(userId: String) = _botWave.update { s ->
+        if (s == null || s.progress != null) s else s.copy(selected = if (userId in s.selected) s.selected - userId else s.selected + userId)
+    }
+
+    /** Bans the ticked users one by one (BulkBan keeps within Twitch's rate limits). */
+    fun runBotWave(reason: String?) {
+        val ch = channel() ?: return
+        val me = session.account ?: return
+        val s = _botWave.value ?: return
+        if (s.progress != null || s.selected.isEmpty()) return
+        val ids = s.matches.map { it.userId }.filter { it in s.selected }
+        _botWave.value = s.copy(progress = BulkBan.Progress(0, ids.size, 0, false))
+        botWaveJob = viewModelScope.launch {
+            val result = bulkBan.run(ch, me.userId, ids, reason?.takeIf { it.isNotBlank() }) { p ->
+                _botWave.update { it?.copy(progress = p) }
+            }
+            ids.forEach { history.markUserCleared(ch, it) }
+            _botWave.update { it?.copy(result = result) }
+        }
+    }
+
+    /** Closes the dialog; stops banning if it's still going (those already banned stay banned). */
+    fun closeBotWave() {
+        botWaveJob?.cancel()
+        botWaveJob = null
+        _botWave.value = null
+    }
+
+    // ---- Mod bar -------------------------------------------------------------------------------------------------
+
+    fun setChatModes(update: ChatSettingsUpdate) {
+        act { ch ->
+            _bar.update { it.copy(busy = true) }
+            when (val r = actions.updateChatSettings(ch, update)) {
+                is ModResult.Ok -> _bar.update { it.copy(settings = r.value, busy = false) }
+                is ModResult.Failed -> {
+                    _bar.update { it.copy(busy = false) }
+                    failed(r.error, R.string.mod_modes_failed)
+                }
+            }
+        }
+    }
+
+    fun setShield(on: Boolean) {
+        act { ch ->
+            when (val r = actions.setShieldMode(ch, on)) {
+                is ModResult.Ok -> _bar.update { it.copy(shield = r.value.isActive) }
+                is ModResult.Failed -> failed(r.error, R.string.mod_shield_failed)
+            }
+        }
+    }
+
+    /** Followers-only (10 min) plus emote-only in one tap; [liftLockdown] restores exactly what was there. */
+    fun lockdown() {
+        val before = _bar.value.settings ?: ChatSettings()
+        act { ch ->
+            when (val r = actions.updateChatSettings(ch, Lockdown.apply())) {
+                is ModResult.Ok -> {
+                    _bar.update { it.copy(settings = r.value, lockdownBefore = before) }
+                    snacks.send(ModSnack(ModText.Res(R.string.mod_lockdown_on)) { liftLockdown() })
+                }
+                is ModResult.Failed -> failed(r.error, R.string.mod_modes_failed)
+            }
+        }
+    }
+
+    fun liftLockdown() {
+        val before = _bar.value.lockdownBefore ?: return
+        act { ch ->
+            when (val r = actions.updateChatSettings(ch, Lockdown.restore(before))) {
+                is ModResult.Ok -> {
+                    _bar.update { it.copy(settings = r.value, lockdownBefore = null) }
+                    snacks.send(ModSnack(ModText.Res(R.string.mod_lockdown_off)))
+                }
+                is ModResult.Failed -> failed(r.error, R.string.mod_modes_failed)
+            }
+        }
+    }
+
+    // ---- AutoMod (in-chat queue sheet) -----------------------------------------------------------------------------
+
+    fun resolveAutoMod(item: ModEvent.AutoModHeld, allow: Boolean) {
+        viewModelScope.launch {
+            when (val r = actions.resolveAutoMod(item.messageId, allow)) {
+                is ModResult.Ok -> feeds.removeAutoMod(item.channelId, item.messageId)
+                is ModResult.Failed -> {
+                    if (r.error is ModError.Gone) feeds.removeAutoMod(item.channelId, item.messageId)
+                    failed(r.error, R.string.mod_automod_failed)
+                }
+            }
+        }
+    }
+
+    /** Broadcaster and mods can't be acted on (Twitch refuses); swipes and menu entries are hidden for them. */
+    fun canActOn(m: ChatMessage): Boolean = _isMod.value && !isProtected(m) && m.userId != session.account?.userId
+
+    companion object {
+        const val PIN_POLL_MS = 20_000L
+        const val PIN_EVENT_SETTLE_MS = 700L
+        private val PROTECTED_BADGES = setOf("broadcaster", "moderator", "lead_moderator", "staff", "admin", "global_mod")
+
+        fun isProtected(m: ChatMessage): Boolean = m.badges.any { it.setId in PROTECTED_BADGES }
+
+        /** Never suggested for a bot-wave ban: those who can't be banned, and VIPs (trusted by the channel). */
+        private fun exemptFromWave(m: ChatMessage): Boolean = isProtected(m) || m.badges.any { it.setId == "vip" }
+
+        const val SWIPE_TIMEOUT_SECONDS = 600
+        private const val CARD_MESSAGES = 50
+        private const val RECENT_MS = 3 * 60_000L
+        private const val BOT_WAVE_WINDOW_MS = 60_000L
+        private const val SPIKE_WINDOW_MS = 10_000L
+        private const val SPIKE_TICK_MS = 1_000L
+        private const val AGE_LOOKUP_MS = 5_000L
+        private const val HISTORY_FLUSH_MS = 2_000L
+        /** Local history must reach back a day before "never chatted here" says anything. */
+        private const val HISTORY_NEEDED_MS = 24 * 3600 * 1000L
+    }
+}

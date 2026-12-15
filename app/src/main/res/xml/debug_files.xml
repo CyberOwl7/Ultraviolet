@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the debug report folder is shared (DebugReport.share). -->
+<paths>
+    <cache-path name="debug" path="debug/" />
+</paths>

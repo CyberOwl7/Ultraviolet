@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of third-party emotes and the emote picker. -->
+<resources>
+    <string name="emotes_load_failed">Couldn\'t load %1$s emotes. Retrying later.</string>
+    <string name="emotes_button">Emotes</string>
+    <string name="emotes_search">Search emotes</string>
+    <string name="emotes_none">No emotes here</string>
+    <string name="emotes_no_match">No emotes match</string>
+    <string name="emotes_section">Third-party emotes</string>
+    <string name="emotes_section_summary">Emotes from these services show up in chat, the emote picker and suggestions.</string>
+    <string name="emotes_7tv" translatable="false">7TV</string>
+    <string name="emotes_bttv" translatable="false">BetterTTV</string>
+    <string name="emotes_ffz" translatable="false">FrankerFaceZ</string>
+
+    <!-- Picker groups -->
+    <string name="emotes_group_favorites">Favorites</string>
+    <string name="emotes_group_recent">Recently used</string>
+    <string name="emotes_group_most_used">Most used</string>
+    <string name="emotes_group_channel">This channel</string>
+    <string name="emotes_group_channel_provider">%1$s · this channel</string>
+    <string name="emotes_group_other_channel">Another channel</string>
+    <string name="emotes_group_twitch_special">Twitch extras</string>
+    <string name="emotes_group_twitch_global">Twitch</string>
+    <string name="emotes_group_global_provider">%1$s · global</string>
+
+    <!-- Emote info sheet -->
+    <string name="emote_info_details">Emote info</string>
+    <string name="emote_info_favorite">Add to favorites</string>
+    <string name="emote_info_unfavorite">Remove from favorites</string>
+    <string name="emote_info_copy">Copy name</string>
+    <string name="emote_info_open_page">Open on %1$s</string>
+    <string name="emote_info_open_channel">Open channel</string>
+    <string name="emote_info_owner">From %1$s</string>
+    <string name="emote_info_channel">Added by %1$s</string>
+    <string name="emote_info_creator">Made by %1$s</string>
+    <string name="emote_info_usable">You can use it in this chat</string>
+    <string name="emote_info_not_usable">You can\'t use it in this chat</string>
+    <string name="emote_info_usable_unknown">Log in to see whether you can use it</string>
+    <string name="emote_info_zero_width">Overlay</string>
+    <string name="emote_kind_sub_tier">Sub emote, tier %1$d</string>
+    <string name="emote_kind_sub">Sub emote</string>
+    <string name="emote_kind_bits">Bits reward emote</string>
+    <string name="emote_kind_follower">Follower emote</string>
+    <string name="emote_kind_channel">Channel emote</string>
+    <string name="emote_kind_global">Global emote</string>
+    <string name="emote_kind_hypetrain">Hype Train emote</string>
+    <string name="emote_kind_rewards">Reward emote</string>
+    <string name="emote_kind_limited">Limited-time emote</string>
+    <string name="emote_kind_prime">Prime Gaming emote</string>
+    <string name="emote_kind_turbo">Turbo emote</string>
+    <string name="emote_kind_channel_points">Channel points emote</string>
+    <string name="emote_kind_two_factor">Two-factor emote</string>
+
+    <!-- Settings -->
+    <string name="emotes_precache">Pre-load emotes of followed channels</string>
+    <string name="emotes_precache_summary">In the background, a few channels at a time: the emotes of followed and saved channels that were live in the last 7 days, so their chat shows them at once. Never while you watch.</string>
+    <string name="background_wifi_only">Background downloads on Wi-Fi only</string>
+    <string name="background_wifi_only_summary">Pre-loading waits for Wi-Fi (an unmetered network).</string>
+    <string name="emotes_gif_previews">Preview GIF links in chat</string>
+    <string name="emotes_gif_previews_summary">A small preview under messages with links to GIFs (Giphy, Tenor, .gif files); tap it to open the link. Loading a preview lets that site see your IP address.</string>
+    <string name="emotes_recent_count">Recently used emotes</string>
+    <string name="emotes_recent_count_summary">How many the emote picker shows</string>
+    <string name="suggest_plain_words">Suggest without @ or :</string>
+    <string name="suggest_plain_words_summary">Emotes and people who chatted show up for any word you type. Off: only after “:” (emotes) or “@” (people).</string>
+    <string name="suggest_avatars">Avatars in people suggestions</string>
+    <string name="suggest_avatars_summary">People suggestions show their avatar; they always have a coloured frame, emotes don\'t.</string>
+</resources>

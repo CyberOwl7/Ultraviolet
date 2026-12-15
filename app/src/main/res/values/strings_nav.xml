@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Start screen (Following / Browse / Moderation), follows, channel page, login, go-live timing, debug. -->
+<resources>
+    <!-- Start screen -->
+    <string name="nav_search">Search</string>
+    <string name="nav_refresh">Refresh</string>
+    <string name="nav_clear">Clear</string>
+    <string name="nav_close">Close</string>
+    <string name="nav_relogin_banner">This version needs more Twitch permissions. Tap to log in again: you stay logged in until it\'s done.</string>
+    <string name="nav_nobody_live">Nobody you follow or saved is live right now.</string>
+    <string name="nav_following_empty">Channels you follow on Twitch and channels you save on this device (the bookmark on a channel) are listed here, live ones first.</string>
+    <string name="nav_followed_short">Followed</string>
+    <string name="nav_saved_short">Saved on device</string>
+    <string name="nav_tag_filter">Tagged \"%1$s\"</string>
+    <string name="nav_search_hint">Search channels and categories</string>
+    <string name="nav_search_guest">Searching needs a login. Press Enter to open a channel by its name.</string>
+    <string name="nav_browse_guest">Categories, search and recommendations need a login.</string>
+    <string name="nav_recommended">Recommended</string>
+    <string name="nav_recommended_from">Live in the categories your follows stream in now: %1$s</string>
+    <string name="nav_top_categories">Top categories</string>
+    <string name="nav_top_streams">Top live streams</string>
+    <string name="nav_load_more">Load more</string>
+    <string name="nav_channel_menu">More for %1$s</string>
+
+    <!-- Follows -->
+    <string name="nav_follow">Follow</string>
+    <string name="nav_unfollow">Unfollow</string>
+    <string name="nav_following_button">Following</string>
+    <string name="nav_follow_checking">Follow (checking…)</string>
+    <string name="nav_followed">Following %1$s</string>
+    <string name="nav_unfollowed">Unfollowed %1$s</string>
+    <string name="nav_unfollow_title">Unfollow %1$s?</string>
+    <string name="nav_unfollow_text">You\'ll stop seeing them in Following and won\'t get their go-live notifications.</string>
+    <string name="nav_follow_problem_title">Couldn\'t change the follow</string>
+    <string name="nav_follow_needs_web_login">Twitch\'s official API can\'t follow or unfollow channels. Ultraviolet can do it through twitch.tv with your twitch.tv login (top of Settings), or you can do it on twitch.tv or save the channel on this device.</string>
+    <string name="nav_follow_web_login_rejected">Twitch didn\'t accept your twitch.tv login (expired or logged out). Log in to twitch.tv again in Settings, or do it on twitch.tv.</string>
+    <string name="nav_follow_failed">Twitch said: %1$s</string>
+    <string name="nav_open_on_twitch">Open on twitch.tv</string>
+    <string name="nav_save_instead">Save on device</string>
+
+    <!-- Channel page -->
+    <string name="nav_open_in_browser">Open in browser</string>
+    <string name="nav_site_mobile">Mobile</string>
+    <string name="nav_site_desktop">Desktop</string>
+    <string name="nav_page_home">Channel</string>
+    <string name="nav_page_about">About</string>
+    <string name="nav_page_schedule">Schedule</string>
+    <string name="nav_page_videos">Videos</string>
+    <string name="nav_page_clips">Clips</string>
+    <string name="nav_channel_page_note">Not logged in here; video in the page is blocked (watch in the app). Nothing is kept when you leave.</string>
+    <string name="nav_notify_channel_on">Go-live notifications on for this channel</string>
+    <string name="nav_notify_channel_off">Go-live notifications off for this channel</string>
+
+    <!-- Login -->
+    <string name="nav_login_in_app_explained">You sign in on twitch.tv\'s own page inside the app and tap Authorize. Ultraviolet never sees your password.</string>
+    <string name="nav_login_use_browser">Use browser instead</string>
+    <string name="nav_login_in_app_instead">Approve inside the app instead</string>
+    <string name="nav_login_in_app_title">Log in with Twitch</string>
+    <string name="nav_login_in_app_steps">Sign in to twitch.tv below if asked, then tap Activate / Authorize. The app finishes by itself. Google and Apple sign-in don\'t work inside apps: use your Twitch username and password, or the browser.</string>
+    <string name="nav_login_no_google">Google and Apple don\'t allow signing in inside apps. Use your Twitch username and password here, or \"Use browser instead\".</string>
+    <string name="nav_login_keep_web">Also use this twitch.tv login for ad-free subs/Turbo and follows</string>
+    <string name="nav_login_keep_web_explained">Optional. Keeps twitch.tv\'s own login (full access to your account), encrypted on this device, and sends it only to gql.twitch.tv: for streams without ads on channels you subscribe to (or with Turbo) and for following from the app. Change it any time in Settings.</string>
+    <string name="nav_login_expired">The Twitch login for %1$s expired or was revoked (logins end after 30 days without use, or when the app is disconnected on twitch.tv). Log in again to carry on.</string>
+    <string name="nav_advanced">Advanced…</string>
+
+    <!-- Settings: go-live timing -->
+    <string name="nav_notify_interval">Check every</string>
+    <string name="nav_notify_interval_summary">Longer means less battery and data, and later notifications. 15 minutes is Android\'s minimum; Android may wait longer in battery saver, on low battery or when the device sleeps (Doze).</string>
+    <string name="nav_minutes">%1$d min</string>
+    <string name="nav_hours">%1$d h</string>
+    <string name="nav_quiet_hours">Quiet hours</string>
+    <string name="nav_quiet_hours_summary">\"No notifications\" still checks, so nobody is announced late. \"No checks\" saves the most battery; channels still live afterwards are announced then.</string>
+    <string name="nav_quiet_off">Off</string>
+    <string name="nav_quiet_silent">No notifications</string>
+    <string name="nav_quiet_no_checks">No checks</string>
+    <string name="nav_quiet_from">From</string>
+    <string name="nav_quiet_to">to</string>
+    <string name="nav_hidden_channels">Muted streamers</string>
+    <string name="nav_hidden_summary">Hidden from every feed and notification, still followed on Twitch.</string>
+    <string name="nav_hidden_none">None. Use Mute in a channel\'s ⋮ menu to hide a followed streamer from feeds and notifications without unfollowing.</string>
+    <string name="nav_unhide">Unmute %1$s</string>
+    <string name="nav_muted_channels">No go-live notifications for</string>
+    <string name="nav_muted_none">None. Tap the bell on a channel to mute its go-live notifications.</string>
+    <string name="nav_unmute">Notify again for %1$s</string>
+
+    <!-- Settings: start screen -->
+    <string name="nav_settings_start">Start screen</string>
+    <string name="nav_bar_position">Tab bar</string>
+    <string name="nav_bar_position_summary">The floating Following / Browse / Mod bar. It hides while you scroll down; swipe sideways (see Swipe zones) to change pages.</string>
+    <string name="nav_bar_bottom">Bottom</string>
+    <string name="nav_bar_top">Top</string>
+
+    <!-- Settings: debug -->
+    <string name="nav_debug">Debug</string>
+    <string name="nav_debug_summary">Recent app events and errors, device and settings, to share when reporting a problem.</string>
+    <string name="nav_debug_explained">What the app noted recently (logins, background checks, network changes, errors), the device, settings and playback stats. Tokens, addresses, e-mails and account names are left out. It stays on this device until you share or copy it.</string>
+    <string name="nav_debug_share">Share report</string>
+    <string name="nav_debug_copy">Copy</string>
+    <string name="nav_debug_copied">Debug report copied</string>
+    <string name="nav_debug_clear">Clear log</string>
+    <!-- Settings pages -->
+    <string name="settings_page_playback">Playback</string>
+    <string name="settings_page_playback_summary">Latency, ad blocking, mini player, proxy</string>
+    <string name="settings_page_player">Player controls</string>
+    <string name="settings_page_player_summary">Gestures and swipes on the video</string>
+    <string name="settings_page_pip">Picture-in-picture &amp; background</string>
+    <string name="settings_page_pip_summary">Back on the player, leaving the app, auto lurk</string>
+    <string name="settings_page_data_saver">Data saver</string>
+    <string name="settings_page_data_saver_summary">Limit or cut the app on mobile data</string>
+    <string name="settings_page_chat">Chat</string>
+    <string name="settings_page_chat_summary">Look, emotes, history</string>
+    <string name="settings_page_watch_streak">Watch streak</string>
+    <string name="settings_page_watch_streak_summary">Status on Following, reminders, saving missed streaks</string>
+    <string name="settings_page_notifications">Notifications and live events</string>
+    <string name="settings_page_notifications_summary">Go-live alerts, quiet hours, raids and stream updates</string>
+    <string name="settings_page_support">Supporting streamers</string>
+    <string name="settings_page_support_summary">Support mode, Twitch presence</string>
+    <string name="settings_page_appearance">Appearance and start screen</string>
+    <string name="settings_page_appearance_summary">Theme, colours, tab bar, swipe zones</string>
+</resources>

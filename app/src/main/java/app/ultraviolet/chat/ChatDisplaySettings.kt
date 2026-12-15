@@ -1,0 +1,179 @@
+package app.ultraviolet.chat
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.chatDisplay by preferencesDataStore("chat_display")
+
+/** When each chat line shows the time it was sent. */
+enum class TimestampStyle { None, Minutes, Seconds, WithDate }
+
+/** How a deleted message or one of a timed-out user looks (tap shows / hides it again). */
+enum class DeletedStyle { Greyed, StrikeThrough, Blurred, Hidden }
+
+/** How a message from another channel of a Shared Chat session is marked. */
+enum class SharedMarker { Avatar, Name, None }
+
+/** How a /me (action) message's text looks: Twitch shows it in italics; older Twitch used the chatter's color. */
+enum class MeStyle { Italic, Colored, Both }
+
+/** Kinds of chat badges that can be hidden as a group (see [BadgeKinds]). */
+enum class BadgeCategory { Roles, Subscriber, Bits, Predictions, Twitch, Other, SevenTv }
+
+data class ChatDisplayPrefs(
+    val timestamps: TimestampStyle = TimestampStyle.None,
+    val deleted: DeletedStyle = DeletedStyle.Greyed,
+    val sharedMarker: SharedMarker = SharedMarker.Avatar,
+    val meStyle: MeStyle = MeStyle.Italic,
+    /** Badge groups not shown. */
+    val hiddenBadgeCategories: Set<BadgeCategory> = emptySet(),
+    /** Single badge sets not shown (set IDs, e.g. "glhf-pledge"). */
+    val hiddenBadgeSets: Set<String> = emptySet(),
+    /** Badge size relative to the text (1 = as before). */
+    val badgeScale: Float = 1f,
+    /** Chat text size relative to the app's (1 = as before); the badges and emotes follow it. */
+    val textScale: Float = 1f,
+    /** Repeated channel point redemptions of one viewer in one row with ×N. */
+    val stackRedemptions: Boolean = true,
+    /** Subs, gifts, raids, announcements and the like as cards in chat (off: one plain line each). */
+    val eventCards: Boolean = true,
+    /** The keyboard stays open after sending a message, ready for the next (off: it closes). */
+    val keepKeyboardAfterSend: Boolean = true,
+    /** Claim the channel points bonus chest automatically while watching (needs the twitch.tv login). Off by default. */
+    val autoClaim: Boolean = false,
+    /**
+     * Accessibility: when Twitch refuses the app's claim (integrity check), press the bonus button on Twitch's own
+     * signed-in chat page, in the background, instead of asking the user to do it. Off by default.
+     */
+    val claimOnPage: Boolean = false,
+    /** The rewards list's "no confirmation" switch skips the dialog up to this many points. */
+    val quickRedeemMax: Int = ChatDisplaySettings.DEFAULT_QUICK_REDEEM_MAX,
+    /** That switch, kept until the user turns it off. */
+    val quickRedeem: Boolean = false,
+    /** 7TV name paints on usernames (only while 7TV is on in Settings › Emotes). */
+    val stvPaints: Boolean = true,
+    /** Minutes chat stays connected with the app in the background (BackgroundChat), or BackgroundChatPolicy.ALWAYS. */
+    val backgroundMinutes: Int = BackgroundChatPolicy.DEFAULT_MINUTES,
+)
+
+@Singleton
+class ChatDisplaySettings @Inject constructor(@ApplicationContext private val context: Context) {
+    private val timestampsKey = stringPreferencesKey("timestamps")
+    private val deletedKey = stringPreferencesKey("deleted")
+    private val sharedKey = stringPreferencesKey("shared_marker")
+    private val hiddenCategoriesKey = stringSetPreferencesKey("hidden_badge_categories")
+    private val hiddenSetsKey = stringSetPreferencesKey("hidden_badge_sets")
+    private val badgeScaleKey = floatPreferencesKey("badge_scale")
+    private val textScaleKey = floatPreferencesKey("text_scale")
+    private val stackKey = booleanPreferencesKey("stack_redemptions")
+    private val cardsKey = booleanPreferencesKey("event_cards")
+    private val keepKeyboardKey = booleanPreferencesKey("keep_keyboard_after_send")
+    private val meStyleKey = stringPreferencesKey("me_style")
+    private val autoClaimKey = booleanPreferencesKey("auto_claim")
+    private val claimOnPageKey = booleanPreferencesKey("claim_on_page")
+    private val quickRedeemKey = intPreferencesKey("quick_redeem_max")
+    private val quickRedeemOnKey = booleanPreferencesKey("quick_redeem_on")
+    private val stvPaintsKey = booleanPreferencesKey("stv_paints")
+    private val backgroundKey = intPreferencesKey("background_minutes")
+
+    val prefs: Flow<ChatDisplayPrefs> = context.chatDisplay.data.map { p ->
+        val d = ChatDisplayPrefs()
+        ChatDisplayPrefs(
+            timestamps = enumOr(p[timestampsKey], d.timestamps),
+            deleted = enumOr(p[deletedKey], d.deleted),
+            sharedMarker = enumOr(p[sharedKey], d.sharedMarker),
+            meStyle = enumOr(p[meStyleKey], d.meStyle),
+            hiddenBadgeCategories = p[hiddenCategoriesKey].orEmpty().mapNotNull { n -> BadgeCategory.entries.firstOrNull { it.name == n } }.toSet(),
+            hiddenBadgeSets = p[hiddenSetsKey].orEmpty(),
+            badgeScale = (p[badgeScaleKey] ?: d.badgeScale).coerceIn(MIN_BADGE_SCALE, MAX_BADGE_SCALE),
+            textScale = (p[textScaleKey] ?: d.textScale).coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
+            stackRedemptions = p[stackKey] ?: d.stackRedemptions,
+            eventCards = p[cardsKey] ?: d.eventCards,
+            keepKeyboardAfterSend = p[keepKeyboardKey] ?: d.keepKeyboardAfterSend,
+            autoClaim = p[autoClaimKey] ?: d.autoClaim,
+            claimOnPage = p[claimOnPageKey] ?: d.claimOnPage,
+            quickRedeemMax = (p[quickRedeemKey] ?: d.quickRedeemMax).coerceAtLeast(0),
+            quickRedeem = p[quickRedeemOnKey] ?: d.quickRedeem,
+            stvPaints = p[stvPaintsKey] ?: d.stvPaints,
+            backgroundMinutes = backgroundMinutes(p[backgroundKey]),
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setTimestamps(style: TimestampStyle) = context.chatDisplay.edit { it[timestampsKey] = style.name }
+    suspend fun setDeleted(style: DeletedStyle) = context.chatDisplay.edit { it[deletedKey] = style.name }
+    suspend fun setSharedMarker(marker: SharedMarker) = context.chatDisplay.edit { it[sharedKey] = marker.name }
+    suspend fun setTextScale(scale: Float) = context.chatDisplay.edit { it[textScaleKey] = scale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE) }
+    suspend fun setBadgeScale(scale: Float) = context.chatDisplay.edit { it[badgeScaleKey] = scale.coerceIn(MIN_BADGE_SCALE, MAX_BADGE_SCALE) }
+    suspend fun setStackRedemptions(on: Boolean) = context.chatDisplay.edit { it[stackKey] = on }
+    suspend fun setEventCards(on: Boolean) = context.chatDisplay.edit { it[cardsKey] = on }
+    suspend fun setKeepKeyboardAfterSend(on: Boolean) = context.chatDisplay.edit { it[keepKeyboardKey] = on }
+    suspend fun setMeStyle(style: MeStyle) = context.chatDisplay.edit { it[meStyleKey] = style.name }
+    suspend fun setAutoClaim(on: Boolean) = context.chatDisplay.edit { it[autoClaimKey] = on }
+    suspend fun setClaimOnPage(on: Boolean) = context.chatDisplay.edit { it[claimOnPageKey] = on }
+    suspend fun setQuickRedeemMax(points: Int) = context.chatDisplay.edit { it[quickRedeemKey] = points.coerceAtLeast(0) }
+    suspend fun setQuickRedeem(on: Boolean) = context.chatDisplay.edit { it[quickRedeemOnKey] = on }
+    suspend fun setStvPaints(on: Boolean) = context.chatDisplay.edit { it[stvPaintsKey] = on }
+    suspend fun setBackgroundMinutes(minutes: Int) = context.chatDisplay.edit { it[backgroundKey] = backgroundMinutes(minutes) }
+
+    suspend fun setBadgeCategoryHidden(category: BadgeCategory, hidden: Boolean) = context.chatDisplay.edit { p ->
+        val now = p[hiddenCategoriesKey].orEmpty()
+        p[hiddenCategoriesKey] = if (hidden) now + category.name else now - category.name
+    }
+
+    suspend fun setBadgeSetHidden(setId: String, hidden: Boolean) = context.chatDisplay.edit { p ->
+        val now = p[hiddenSetsKey].orEmpty()
+        p[hiddenSetsKey] = if (hidden) now + setId else now - setId
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
+
+    companion object {
+        const val MIN_BADGE_SCALE = 0.7f
+        const val MAX_BADGE_SCALE = 1.6f
+        const val MIN_TEXT_SCALE = 0.7f
+        const val MAX_TEXT_SCALE = 2f
+        const val DEFAULT_QUICK_REDEEM_MAX = 500
+
+        /** A stored choice, kept to what Settings offers: ALWAYS, or at least the default 5 minutes. */
+        fun backgroundMinutes(stored: Int?): Int = when {
+            stored == null -> BackgroundChatPolicy.DEFAULT_MINUTES
+            stored == BackgroundChatPolicy.ALWAYS -> stored
+            else -> stored.coerceIn(BackgroundChatPolicy.DEFAULT_MINUTES, 24 * 60)
+        }
+    }
+}
+
+/** Which [BadgeCategory] a Twitch badge set belongs to. */
+object BadgeKinds {
+    private val roles = setOf("broadcaster", "moderator", "lead_moderator", "vip", "founder", "artist-badge", "partner")
+    private val twitch = setOf("staff", "admin", "global_mod", "turbo", "premium", "no_audio", "no_video")
+
+    /** The badge "set" a 7TV badge counts as (one set for all of them; see ChatCosmetics). */
+    const val SEVEN_TV_SET = "7tv"
+
+    fun categoryOf(setId: String): BadgeCategory = when {
+        setId == SEVEN_TV_SET -> BadgeCategory.SevenTv
+        setId in roles -> BadgeCategory.Roles
+        setId == "subscriber" || setId == "sub-gifter" || setId == "sub-gift-leader" -> BadgeCategory.Subscriber
+        setId == "bits" || setId == "bits-leader" || setId == "bits-charity" -> BadgeCategory.Bits
+        setId == "predictions" -> BadgeCategory.Predictions
+        setId in twitch -> BadgeCategory.Twitch
+        else -> BadgeCategory.Other
+    }
+
+    fun visible(setId: String, prefs: ChatDisplayPrefs): Boolean =
+        setId !in prefs.hiddenBadgeSets && categoryOf(setId) !in prefs.hiddenBadgeCategories
+}
