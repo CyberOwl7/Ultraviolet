@@ -288,11 +288,11 @@ class MultiChatViewModel @Inject constructor(
     private companion object {
         const val FLUSH_MS = 150L
         const val RERESOLVE_DELAY_MS = 300L
-        const val MAX_LINES = 600
+        const val MAX_LINES = 1_000
         const val TRIM_STEP = 100
         /** Earlier messages asked for per room, and kept at most for all rooms together. */
-        const val HISTORY_LIMIT = 50
-        const val HISTORY_SHOWN = 150
+        const val HISTORY_LIMIT = 100
+        const val HISTORY_SHOWN = 300
         const val EMOTE_WAIT_MS = 3_000L
         const val HISTORY_NOTE = "h:multi"
     }

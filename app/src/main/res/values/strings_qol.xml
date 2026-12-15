@@ -11,9 +11,9 @@
     <!-- Chat history -->
     <string name="settings_chat_history">Chat history</string>
     <string name="chat_history_keep">Keep chat on this device</string>
-    <string name="chat_history_keep_summary">A channel opens with its last messages from when you were last there. Up to 3,000 messages per channel for 7 days, never sent anywhere. Also what a user card lists as someone’s messages.</string>
-    <string name="chat_history_recent">Load earlier messages</string>
-    <string name="chat_history_recent_summary">Asks recent-messages.robotty.de, a chat logger also used by Chatterino, for the messages from before you joined. It learns which channel you open and your IP address, never your login.</string>
+    <string name="chat_history_keep_summary">A channel opens with its last messages from when you were last there. Up to 10,000 messages per channel, for as long as set below, never sent anywhere. Also what a user card lists as someone’s messages.</string>
+    <string name="chat_history_recent">Messages from before you joined</string>
+    <string name="chat_history_recent_summary">Asks recent-messages.robotty.de, a chat logger also used by Chatterino, for up to 800 messages of the last 24 hours from before you joined. It learns which channel you open and your IP address, never your login.</string>
     <plurals name="chat_history_clear">
         <item quantity="one">Delete %1$d kept message</item>
         <item quantity="other">Delete %1$d kept messages</item>

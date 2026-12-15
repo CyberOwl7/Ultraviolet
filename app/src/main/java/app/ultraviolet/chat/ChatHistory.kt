@@ -2,6 +2,7 @@ package app.ultraviolet.chat
 
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.chat.ChatLogArchive
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.RecentMessages
 import app.ultraviolet.twitch.orElse
@@ -9,29 +10,62 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import javax.inject.Inject
 
 /** Chat from before the channel was opened: [messages] oldest first, each with whether it was deleted since. */
 data class PastChat(val messages: List<Pair<ChatMessage, Boolean>>, val sources: Set<Source>, val failed: Boolean) {
-    enum class Source { Phone, Service }
+    /** [Service]: recent-messages; [Archive]: a chat log service (logs.ivr.fi or another). */
+    enum class Source { Phone, Service, Archive }
+}
+
+/**
+ * One page of "Load earlier messages": [messages] oldest first (deletions applied), from [source]. [done]: nothing
+ * older to be had; [failed]: the log service couldn't be reached (tapping again tries again).
+ */
+data class EarlierChat(
+    val messages: List<Pair<ChatMessage, Boolean>>,
+    val source: PastChat.Source?,
+    val done: Boolean,
+    val failed: Boolean = false,
+)
+
+/** Where "Load earlier messages" goes on from, one per open chat: the phone's log first, then the log service. */
+class EarlierCursor {
+    internal var phoneDone = false
+    /** The service's days with logs, newest first; null until asked. */
+    internal var days: List<LocalDate>? = null
+    internal var dayIndex = 0
+    internal var offset = 0
+    internal var archiveDone = false
+    /** Whether the service was asked where chat older than the oldest shown starts on that day. */
+    internal var sought = false
+    val done: Boolean get() = phoneDone && archiveDone
 }
 
 /**
  * Puts together a channel's past chat from the app's own log ([ChatLog]) and the third-party logger
- * ([RecentMessages]), as the settings allow: merged by message ID, in time order, deletions applied.
+ * ([RecentMessages]), as the settings allow: merged by message ID, in time order, deletions applied. Older chat,
+ * page by page, comes from the phone's log and then a chat log service ([ChatLogArchive]).
  */
 class ChatHistory @Inject constructor(
     private val log: ChatLog,
     private val recent: RecentMessages,
+    private val archive: ChatLogArchive,
     private val settings: ChatHistorySettings,
 ) {
-    suspend fun load(channelId: String, login: String, limit: Int = LIMIT): PastChat = coroutineScope {
+    /** The chat to show above a channel's live chat as it opens: [limit] messages, or as many as the settings say. */
+    suspend fun load(channelId: String, login: String, limit: Int? = null): PastChat = coroutineScope {
         val prefs = settings.prefs.first()
+        @Suppress("NAME_SHADOWING")
+        val limit = limit ?: prefs.onOpen
         val local = async { if (prefs.keepLocal) log.recent(channelId, limit) else emptyList() }
         val remote = async {
             if (!prefs.loadRecent) return@async null
             catching {
-                withTimeoutOrNull(REMOTE_TIMEOUT_MS) { recent.fetch(login, limit) }
+                withTimeoutOrNull(REMOTE_TIMEOUT_MS) { recent.fetch(login, limit.coerceAtMost(RECENT_MAX)) }
             }.orElse { _ ->
                 null
             }
@@ -49,12 +83,79 @@ class ChatHistory @Inject constructor(
         )
     }
 
+    /**
+     * The next page of chat from before [before] (epoch millis, the oldest message shown): the phone's log while it
+     * has some, then the chat log service, day by day. Moves [cursor] on.
+     */
+    suspend fun earlier(channelId: String, login: String, before: Long, cursor: EarlierCursor): EarlierChat {
+        val prefs = settings.prefs.first()
+        if (!cursor.phoneDone) {
+            val rows = if (prefs.keepLocal) log.before(channelId, before, PAGE) else emptyList()
+            if (rows.size < PAGE) cursor.phoneDone = true
+            if (rows.isNotEmpty()) return EarlierChat(rows, PastChat.Source.Phone, done = cursor.phoneDone && !prefs.loadArchive)
+        }
+        if (!prefs.loadArchive) {
+            cursor.archiveDone = true
+            return EarlierChat(emptyList(), null, done = true)
+        }
+        if (cursor.archiveDone) return EarlierChat(emptyList(), null, done = true)
+        return catching {
+            withTimeoutOrNull(ARCHIVE_TIMEOUT_MS) { fromArchive(prefs.archiveUrl, login, before, cursor) }
+                ?: EarlierChat(emptyList(), null, done = false, failed = true)
+        }.orElse { _ -> EarlierChat(emptyList(), null, done = false, failed = true) }
+    }
+
+    private suspend fun fromArchive(url: String, login: String, before: Long, cursor: EarlierCursor): EarlierChat {
+        val days = cursor.days ?: archive.days(url, login).also { cursor.days = it }
+        val beforeDay = Instant.ofEpochMilli(before).atZone(ZoneOffset.UTC).toLocalDate()
+        var requests = 0
+        while (requests < MAX_REQUESTS) {
+            val day = days.getOrNull(cursor.dayIndex)
+            if (day == null) {
+                cursor.archiveDone = true
+                return EarlierChat(emptyList(), null, done = cursor.done)
+            }
+            if (day > beforeDay) {
+                cursor.dayIndex++
+                cursor.offset = 0
+                continue
+            }
+            if (day == beforeDay && cursor.offset == 0 && !cursor.sought) {
+                // A busy day: skip the lines newer than what is shown (the phone and recent-messages had them).
+                cursor.sought = true
+                cursor.offset = archive.seekBefore(url, login, day, before, PAGE)
+            }
+            requests++
+            val page = archive.page(url, login, day, PAGE, cursor.offset)
+            // A full page: the day may have more; otherwise (fewer, or the service ignored the limit) on to the day before.
+            if (page.lineCount == PAGE) {
+                cursor.offset += PAGE
+            } else {
+                cursor.dayIndex++
+                cursor.offset = 0
+            }
+            val older = merge(emptyList(), page.events).filter { ChatLog.sentAt(it.first) < before }
+            if (older.isNotEmpty()) {
+                if (cursor.dayIndex >= days.size) cursor.archiveDone = true
+                return EarlierChat(older.takeLast(PAGE), PastChat.Source.Archive, done = cursor.done)
+            }
+        }
+        // Only newer lines so far (a busy day): the next tap goes on from here.
+        return EarlierChat(emptyList(), null, done = false)
+    }
+
     /** Whether new chat should be kept on the phone. */
     suspend fun keepsLocal(): Boolean = settings.prefs.first().keepLocal
 
     companion object {
-        const val LIMIT = 150
+        /** Messages per "Load earlier messages". */
+        const val PAGE = 200
+        /** recent-messages keeps no more than this per channel. */
+        private const val RECENT_MAX = 800
         private const val REMOTE_TIMEOUT_MS = 6_000L
+        private const val ARCHIVE_TIMEOUT_MS = 15_000L
+        /** Requests to the log service per tap at most (days without older chat are skipped). */
+        private const val MAX_REQUESTS = 4
 
         /**
          * The phone's messages and the service's events as one list, oldest first. The same message from both

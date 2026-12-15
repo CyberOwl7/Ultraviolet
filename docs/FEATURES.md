@@ -143,13 +143,22 @@ queue only contain what happened while the app had the channel open.
 
 ### Chat history
 
-Twitch keeps no chat history for apps. Two sources fill the gap, merged by message ID and in time order, both on
+Twitch keeps no chat history for apps. Three sources fill the gap, merged by message ID and in time order, all on
 by default and switchable in Settings › Chat history:
-- **On the phone** (`chat/ChatLog.kt`, Room, `chat_log.db`): the messages the app showed, at most 3,000 per channel,
-  60,000 in all and 7 days, with the sender so the user card can list someone's messages. Never sent anywhere.
+- **On the phone** (`chat/ChatLog.kt`, Room, `chat_log.db`): the messages the app showed, at most 10,000 per channel,
+  150,000 in all, for 7, 30 (default) or 90 days, with the sender so the user card can list someone's messages.
+  Never sent anywhere.
 - **recent-messages.robotty.de** (`core/twitch/.../chat/RecentMessages.kt`): a third-party logger (also used by
-  Chatterino) that keeps the last few hundred lines of channels people use it for. It learns which channel is
-  opened and the phone's IP address, never the login.
+  Chatterino) that keeps up to 800 lines of the last 24 hours of channels people use it for. It learns which channel
+  is opened and the phone's IP address, never the login.
+- **A chat log service** (`core/twitch/.../chat/ChatLogArchive.kt`): any justlog / rustlog instance, logs.ivr.fi by
+  default (the address can be changed). Asked only by *Load earlier messages*, once the phone's log has nothing older:
+  its `/list` of days for the channel, then `/channel/<login>/<y>/<m>/<d>?raw&reverse&limit=200&offset=…`, day by day.
+  Only channels that service logs have anything there.
+
+A channel opens with 150, 300, 500 (default) or 800 earlier messages. *Load earlier messages* at the top of a
+channel's chat (`ChatHistory.earlier`, `EarlierCursor`) adds 200 older ones per tap; the chat then keeps those on top
+of its usual 2,000 lines (up to 8,000 more).
 
 ### Chat
 
