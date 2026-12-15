@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- First-run intro (ui/onboarding) -->
+    <string name="intro_skip">Skip</string>
+    <string name="intro_next">Next</string>
+    <string name="intro_start">Get started</string>
+    <string name="intro_welcome_title">Welcome to Ultraviolet</string>
+    <string name="intro_welcome_text">A Twitch app for people who watch a lot: quick, low-latency playback, a full chat with third-party emotes, and tools that keep working in the background. Here\'s a quick tour.</string>
+    <string name="intro_home_title">Your start screen</string>
+    <string name="intro_home_text">Following, Browse and Moderation are pages: swipe sideways or use the floating tab bar. Swipe in the other half of the screen to switch a page\'s lists, like Live, Activity and Offline. Pinch a list for bigger or smaller cards, and pull it down to refresh.</string>
+    <string name="intro_watch_title">Watching</string>
+    <string name="intro_watch_text">Tap a stream to watch. Pull the video down to keep it playing in a mini player while you look around, and leave the app for picture-in-picture. Hold a stream card to add it to multi-view and watch up to four streams together.</string>
+    <string name="intro_chat_title">Chat</string>
+    <string name="intro_chat_text">7TV, BTTV and FFZ emotes work out of the box. Long-press a message to reply, tap a name for the user card, and tap an emote for its details. Channels open with their recent chat.</string>
+    <string name="intro_more_title">Make it yours</string>
+    <string name="intro_more_text">Turn on go-live notifications, keep watch streaks going with auto-lurk, and block ads in Settings. Settings has a search box, so you can find any option by name. Tips will show up at the end of your lists now and then.</string>
+    <string name="intro_again">Show the intro again</string>
+    <string name="intro_again_summary">The short tour shown on the first start</string>
+
+    <!-- Tips at the end of the start screen's lists -->
+    <string name="tip_label">Tip</string>
+    <string name="tip_next">Next tip</string>
+    <string name="tip_hide">Hide tips</string>
+    <string name="tips_hidden">Tips hidden. Turn them back on in Settings › Appearance.</string>
+    <string name="tips_setting">Tips</string>
+    <string name="tips_setting_summary">A tip at the end of the Following and Browse lists</string>
+    <string name="tip_mini_player">Pull the video down to keep the stream playing in a mini player while you browse.</string>
+    <string name="tip_multi_view">Hold a stream card and pick Add to multi-view to watch up to four streams at once.</string>
+    <string name="tip_pinch">Pinch any list to show bigger or smaller cards. The size is remembered.</string>
+    <string name="tip_tags">Tap a tag on a stream card to find more live streams with that tag.</string>
+    <string name="tip_gestures">Double-tap the video to show or hide chat, and triple-tap it to make a clip. Settings › Player changes these gestures.</string>
+    <string name="tip_reply">Long-press a chat message to reply to it.</string>
+    <string name="tip_emote_suggestions">Type : and the start of an emote name in chat for suggestions, 7TV, BTTV and FFZ emotes included.</string>
+    <string name="tip_fold_info">Swipe up on the stream info to fold it away and give chat more room.</string>
+    <string name="tip_support_mode">With ad blocking on, the heart on a channel\'s player puts it in Support mode: its ads play as usual.</string>
+    <string name="tip_mute_bell">The bell on a channel screen mutes that channel\'s go-live notifications.</string>
+    <string name="tip_settings_search">Looking for an option? Settings has a search box at the top.</string>
+    <string name="tip_swipe_zones">Swipes in one half of the start screen change pages, in the other half the lists. Settings › Appearance moves the split.</string>
+    <string name="tip_auto_lurk">Auto-lurk, in the start screen\'s ⋮ menu, keeps your watch streaks going in the background.</string>
+    <string name="tip_quick_tile">Add the Auto-lurk tile to Quick Settings to start and stop it without opening the app.</string>
+    <string name="tip_own_channel">Tap your account picture at the top to open your own channel. Hold it for the menu.</string>
+    <string name="tip_backup">Settings › Backup &amp; restore saves your settings and lists to a file, for a new phone or a fresh install.</string>
+    <string name="tip_refresh">Pull a list down to refresh it.</string>
+    <string name="tip_earlier_chat">Load earlier messages, at the top of a channel\'s chat, reaches back further than what you saw yourself.</string>
+</resources>

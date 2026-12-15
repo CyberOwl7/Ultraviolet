@@ -395,6 +395,7 @@ private fun MainNav(guest: Boolean) {
             app.ultraviolet.presence.PresenceLayer(player, entry?.destination, inPip) // Twitch presence (opt-in): hidden page behind NavHost, panel, notes
             if (!inPip) app.ultraviolet.ui.whispers.WhispersHost() // whispers window (home menu, user card, notification)
             if (!inPip) app.ultraviolet.ui.drops.DropsHost() // drops window (home menu, bar under the chat, notification)
+            if (!inPip) app.ultraviolet.ui.onboarding.IntroHost() // first-run intro (and again from Settings)
         }
     }
 }
