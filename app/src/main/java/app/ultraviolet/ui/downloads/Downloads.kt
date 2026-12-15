@@ -2,6 +2,7 @@ package app.ultraviolet.ui.downloads
 
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.annotation.OptIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
 import app.ultraviolet.R
 import app.ultraviolet.downloads.VideoDownloads
 import app.ultraviolet.ui.common.AppMenuItem
@@ -166,6 +168,7 @@ fun DownloadsDialog(onDismiss: () -> Unit, vm: DownloadsViewModel = hiltViewMode
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun stateText(d: VideoDownloads.Item): String = when {
     d.done -> stringResource(R.string.downloads_done)
