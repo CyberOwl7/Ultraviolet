@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +29,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material3.Badge
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -119,6 +125,7 @@ private fun ColumnScope.ConversationList(vm: WhispersViewModel) {
             },
         ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.whispers_start)) }
     }
+    HistoryStatusRow(vm)
     if (conversations.isEmpty()) {
         Text(
             stringResource(R.string.whispers_empty),
@@ -173,15 +180,38 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String) 
         }
     }
     val lines = c?.lines.orEmpty()
+    val older by vm.whispers.older.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
-    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.animateScrollToItem(lines.size - 1) }
+    // The first and last line shown: a new last line scrolls to the bottom, older lines put above keep the view still.
+    val seen = remember(userId) { arrayOfNulls<Whispers.Line>(2) }
+    LaunchedEffect(lines) {
+        val (prevFirst, prevLast) = seen
+        seen[0] = lines.firstOrNull(); seen[1] = lines.lastOrNull()
+        if (lines.isEmpty()) return@LaunchedEffect
+        if (lines.last() != prevLast) list.animateScrollToItem(lines.size) // after the older-history row
+        else if (prevFirst != null && lines.first() != prevFirst) {
+            val added = lines.indexOf(prevFirst)
+            if (added > 0) list.scrollToItem(list.firstVisibleItemIndex + added, list.firstVisibleItemScrollOffset)
+        }
+    }
+    val timeFormat = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
     LazyColumn(
         Modifier.weight(1f).fillMaxWidth(),
         state = list,
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        items(lines) { line ->
+        item { OlderRow(older[userId], onLoad = { vm.whispers.loadOlder(userId) }) }
+        itemsIndexed(lines) { i, line ->
+            if (i == 0 || line.atMs - lines[i - 1].atMs > TIME_GAP_MS) {
+                Text(
+                    timeFormat.format(java.util.Date(line.atMs)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+            }
             Box(Modifier.fillMaxWidth(), contentAlignment = if (line.fromMe) Alignment.CenterEnd else Alignment.CenterStart) {
                 Text(
                     line.text,
@@ -221,6 +251,48 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String) 
         ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.whispers_send)) }
     }
 }
+
+/** Where the conversation list stands with Twitch's history: reading, or why it can't be read. */
+@Composable
+private fun HistoryStatusRow(vm: WhispersViewModel) {
+    val status by vm.whispers.historyStatus.collectAsStateWithLifecycle()
+    when (val s = status) {
+        Whispers.HistoryStatus.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+        Whispers.HistoryStatus.NeedsWebLogin -> StatusText(stringResource(R.string.whispers_history_web_login), retry = null)
+        is Whispers.HistoryStatus.OtherAccount -> StatusText(stringResource(R.string.whispers_history_other_account), retry = null)
+        is Whispers.HistoryStatus.Failed ->
+            StatusText(stringResource(R.string.whispers_history_failed, s.reason), retry = { vm.whispers.refreshHistory(force = true) })
+        else -> Unit
+    }
+}
+
+@Composable
+private fun StatusText(text: String, retry: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (retry != null) TextButton(onClick = retry) { Text(stringResource(R.string.whispers_history_retry)) }
+    }
+}
+
+/** Above a conversation: a button for its older whispers on Twitch, while there are more. */
+@Composable
+private fun OlderRow(older: Whispers.Older?, onLoad: () -> Unit) {
+    if (older?.cursor == null) return
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (older.loading) CircularProgressIndicator(Modifier.padding(8.dp).size(24.dp), strokeWidth = 2.dp)
+        else TextButton(onClick = onLoad) { Text(stringResource(R.string.whispers_load_older)) }
+        older.error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+private const val TIME_GAP_MS = 60 * 60_000L
 
 @Composable
 private fun TopRow(title: String, onBack: (() -> Unit)?, onClose: () -> Unit) {
