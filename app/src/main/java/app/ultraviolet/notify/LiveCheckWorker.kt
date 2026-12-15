@@ -45,7 +45,8 @@ import java.util.concurrent.TimeUnit
  * a notification for each (saved ones also without an account). One batched request per 100 channels, only with a
  * network and not on low battery; no alarms, wake locks, foreground service or push service, so Android batches it
  * with other apps' work and Doze delays it further. No server involved, so notifications can be up to one interval
- * late (more in Doze). Quiet hours and muted channels: see [NotificationPrefs].
+ * late (more in Doze). Quiet hours, muted and favorite channels and the other rules: see [NotificationPrefs] and
+ * [GoLiveFilter].
  */
 @HiltWorker
 class LiveCheckWorker @AssistedInject constructor(
@@ -98,17 +99,26 @@ class LiveCheckWorker @AssistedInject constructor(
         }
 
         val hidden = mutedChannels.current() // Mute: no notifications either
-        val newlyLive = streams.filter { it.userId !in known && it.userId !in notify.muted && it.userId !in hidden }
-        DebugLog.log("live-check", "${streams.size} live, ${newlyLive.size} new" + if (quiet) " (quiet hours: not shown)" else "")
-        if (newlyLive.isNotEmpty() && !quiet && canNotify()) {
+        val newlyLive = streams.filter { it.userId !in known }
+        val nowMillis = System.currentTimeMillis()
+        val pick = GoLiveFilter.pick(newlyLive, notify, hidden, quiet, notificationPrefs.lastNotified(), nowMillis)
+        val shown = pick.show
+        DebugLog.log(
+            "live-check",
+            "${streams.size} live, ${newlyLive.size} new, ${shown.size} to show" + if (quiet) " (quiet hours)" else "",
+        )
+        if (shown.isNotEmpty() && canNotify()) {
             ensureChannel()
+            if (pick.favorites.isNotEmpty()) ensureFavoritesChannel(applicationContext)
+            runCatching { notificationPrefs.recordNotified(shown.map { it.userId }, nowMillis) }
             val nm = NotificationManagerCompat.from(applicationContext)
-            newlyLive.take(MAX_SINGLE).forEach { s ->
+            // Favorites first, so they are among the single ones when many go live at once.
+            shown.sortedByDescending { it.userId in pick.favorites }.take(MAX_SINGLE).forEach { s ->
                 val text = listOf(s.gameName, s.title).filter { it.isNotBlank() }.joinToString(" · ")
                 @Suppress("MissingPermission")
                 nm.notify(
                     s.userId.hashCode(),
-                    NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+                    NotificationCompat.Builder(applicationContext, if (s.userId in pick.favorites) FAVORITES_CHANNEL_ID else CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_notification)
                         .setContentTitle(applicationContext.getString(R.string.notify_is_live, s.userName))
                         .setContentText(text)
@@ -119,14 +129,14 @@ class LiveCheckWorker @AssistedInject constructor(
                         .build(),
                 )
             }
-            if (newlyLive.size > MAX_SINGLE) {
+            if (shown.size > MAX_SINGLE) {
                 @Suppress("MissingPermission")
                 nm.notify(
                     SUMMARY_ID,
                     NotificationCompat.Builder(applicationContext, CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_notification)
-                        .setContentTitle(applicationContext.resources.getQuantityString(R.plurals.notify_many_live, newlyLive.size, newlyLive.size))
-                        .setContentText(newlyLive.joinToString { it.userName })
+                        .setContentTitle(applicationContext.resources.getQuantityString(R.plurals.notify_many_live, shown.size, shown.size))
+                        .setContentText(shown.joinToString { it.userName })
                         .setGroup(GROUP)
                         .setGroupSummary(true)
                         .setAutoCancel(true)
@@ -170,11 +180,23 @@ class LiveCheckWorker @AssistedInject constructor(
 
     companion object {
         private const val CHANNEL_ID = "go_live"
+        const val FAVORITES_CHANNEL_ID = "go_live_favorites"
         private const val GROUP = "go_live"
         private const val SUMMARY_ID = 1
         private const val MAX_SINGLE = 5
         private const val WORK_NAME = "live-check"
         private const val KEY_INTERVAL = "interval"
+
+        /** Favorite channels going live: heads-up by default; its sound can be set apart in Android's settings. */
+        fun ensureFavoritesChannel(context: Context) {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(
+                    FAVORITES_CHANNEL_ID,
+                    context.getString(R.string.notify_favorites_channel_name),
+                    NotificationManager.IMPORTANCE_HIGH,
+                ),
+            )
+        }
 
         /**
          * Starts or stops the periodic check. With [intervalMinutes] the schedule is replaced (interval changed);

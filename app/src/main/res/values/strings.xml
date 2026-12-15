@@ -53,7 +53,7 @@
     <string name="save">Save</string>
     <string name="web_login_section">twitch.tv login</string>
     <string name="web_login_summary">If you have Turbo or subscribe to a channel, log in to twitch.tv here: the player then asks for streams as you, the way Twitch\'s own player does, and Twitch leaves the ads out. This gives Ultraviolet full access to your Twitch account (like being logged in on twitch.tv); it is stored encrypted on this device and only ever sent to Twitch, never to a proxy.</string>
-    <string name="web_login_features">Needed for ad-free playback with Turbo or subs, redeeming channel point rewards, claiming bonus points automatically, following when Twitch asks for it, and Twitch presence.</string>
+    <string name="web_login_features">Needed for ad-free playback with Turbo or subs, redeeming channel point rewards, claiming bonus points automatically, following when Twitch asks for it, Twitch presence, and your whisper history.</string>
     <string name="web_login_button">Log in to twitch.tv</string>
     <string name="web_login_paste">Paste a token</string>
     <string name="web_login_paste_help">On a computer: open twitch.tv logged in, press F12, go to Application (Chrome) or Storage (Firefox) › Cookies › https://www.twitch.tv and copy the value of auth-token. Anyone with this value can use your account: paste it only here.</string>

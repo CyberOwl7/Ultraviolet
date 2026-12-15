@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var appearanceSettings: AppearanceSettings
     @Inject lateinit var playerUi: app.ultraviolet.settings.PlayerUiSettings
     @Inject lateinit var whispers: app.ultraviolet.whispers.Whispers
+    @Inject lateinit var drops: app.ultraviolet.drops.Drops
     @Inject lateinit var updates: app.ultraviolet.update.AppUpdates
     @Volatile private var backToPip = true
     private val pip by lazy { PipController(this) }
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) intent = sendWebPagesToBrowser(takeVideoLinks(intent))
         if (savedInstanceState == null) whispers.handle(intent) // a whisper notification tapped
+        if (savedInstanceState == null) drops.handle(intent) // a drops notification tapped
         if (savedInstanceState == null) showUpdate(intent)
         // Read once before the first frame, so a chosen light/dark or colour theme doesn't flash the default.
         val initial = kotlinx.coroutines.runBlocking { appearanceSettings.prefs.first() }
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(sendWebPagesToBrowser(takeVideoLinks(intent)))
         whispers.handle(intent)
+        drops.handle(intent)
         showUpdate(intent)
     }
 

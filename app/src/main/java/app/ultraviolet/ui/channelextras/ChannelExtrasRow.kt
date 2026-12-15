@@ -21,6 +21,9 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.FilledTonalButton
@@ -119,6 +122,13 @@ class ChannelExtrasViewModel @Inject constructor(
     fun setMuted(user: User, muted: Boolean) {
         viewModelScope.launch { notificationPrefs.setMuted(user.id, user.login, muted) }
     }
+
+    /** Favorite channels for go-live notifications (Settings › Notifications › Advanced). */
+    val favorites: StateFlow<Set<String>> = notificationPrefs.prefs.map { it.favorites.keys }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    fun setFavorite(user: User, favorite: Boolean) {
+        viewModelScope.launch { notificationPrefs.setFavorite(user.id, user.login, favorite) }
+    }
 }
 
 /**
@@ -145,6 +155,7 @@ fun ChannelExtrasRow(
     val following by vm.following.collectAsStateWithLifecycle()
     val notificationsOn by vm.notificationsOn.collectAsStateWithLifecycle()
     val muted by vm.muted.collectAsStateWithLifecycle()
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
     val hidden by vm.hidden.collectAsStateWithLifecycle()
     val actions = LocalAppActions.current
     val context = LocalContext.current
@@ -172,7 +183,11 @@ fun ChannelExtrasRow(
             val isMuted = user.id in muted
             IconButton(onClick = { vm.setMuted(user, !isMuted) }) {
                 Icon(
-                    if (isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications,
+                    when {
+                        isMuted -> Icons.Default.NotificationsOff
+                        user.id in favorites -> Icons.Default.NotificationsActive // a notification favorite
+                        else -> Icons.Default.Notifications
+                    },
                     stringResource(if (isMuted) R.string.nav_notify_channel_off else R.string.nav_notify_channel_on),
                     tint = if (isMuted) offTint else MaterialTheme.colorScheme.primary,
                 )
@@ -211,6 +226,18 @@ fun ChannelExtrasRow(
                     )
                 }
                 app.ultraviolet.presence.PresenceMenuItem(user.login, onDone = { menu = false }) // only for picked channels
+                if (notificationsOn) {
+                    val isFavorite = user.id in favorites
+                    AppMenuItem(
+                        text = { Text(stringResource(if (isFavorite) R.string.notify_favorite_remove_menu else R.string.notify_favorite_add_menu)) },
+                        leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null) },
+                        onClick = {
+                            menu = false
+                            vm.setFavorite(user, !isFavorite)
+                            Toast.makeText(context, resources.getString(if (isFavorite) R.string.notify_favorite_removed else R.string.notify_favorite_added, user.displayName), Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                }
                 val isHidden = user.id in hidden
                 AppMenuItem(
                     text = { Text(stringResource(if (isHidden) R.string.channel_unmute else R.string.channel_mute)) },

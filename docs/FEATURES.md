@@ -112,7 +112,10 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   one Twitch request per 100 channels, only with a network and not on low battery, no alarms, wake locks, foreground
   service, Firebase or Play Services. Without a push server they arrive up to one interval late, and later in battery
   saver or Doze. Quiet hours either keep checking without notifying, or skip the checks (least battery; channels still
-  live afterwards are announced then). The bell on a channel screen mutes that channel.
+  live afterwards are announced then). The bell on a channel screen mutes that channel. *Advanced*: all channels or
+  favorites only (channel ⋮ › Favorite for notifications; favorites get their own heads-up notification type and
+  may break through "No notifications" quiet hours), categories that don't notify, and a 1/3/6 h cooldown so a
+  restarted stream isn't announced twice (`notify/GoLiveFilter.kt`).
 - **Settings › Debug:** a report to share (Android share sheet, as a text file) or copy: app and device, settings that
   aren't secret, playback stats, the last crash and the recent app log. Tokens, URL query strings, e-mail and IP
   addresses are taken out (`debug/Redactor.kt`). Code anywhere can add to the log with
@@ -220,6 +223,17 @@ of its usual 2,000 lines (up to 8,000 more).
   for an integrity check (only its own apps pass), the app stops claiming and says so, with **Claim on Twitch's
   page**: the channel's popout chat on twitch.tv, signed in for that page only (as for following), where you claim
   the bonus with Twitch's own button.
+- **Drops** (`drops/Drops.kt`, `gql/DropsGql.kt`, `live/DropEvents.kt`; home menu › **Drops**, needs the twitch.tv
+  login): Twitch's inventory as its website reads it (`Inventory`, `ViewerDropsDashboard`), with a progress bar per
+  drop, campaigns not started yet (**Streams** opens the game's category), rewards received and a list of what
+  happened lately (claimed, ready, claim on Twitch's page). While a stream plays the viewer's drops topic on Hermes
+  (`user-drop-events.<id>`: `drop-progress`, `drop-claim`) moves the bars live, and an earned drop is claimed at once
+  (`DropsPage_ClaimDropRewards`; *Claim automatically*, on) or waits for **Claim**. Each claimed or ready drop adds a
+  card to that stream's chat and a notification (both switchable in the window; quiet hours apply); the inventory is
+  read again every 15 minutes while playing. A bar under the chat shows the drop the stream earns now
+  (`DropCurrentSessionContext`, every 5 minutes, plus the live events) with Claim once earned, or how many drops wait.
+  Progress comes from the minute-watched reports (*Report minutes watched*, on by default) or Twitch presence; the
+  app doesn't pick channels for drops. If Twitch asks for an integrity check, the claim is left to its inventory page.
 - **Watch streak list** (`streaks/`): for channels you pick with the flame above a channel's chat, a check every ~15 minutes
   (WorkManager) notifies once per stream when it's live and you haven't watched 10 minutes of it here. The Lurk
   button (Settings › Watch streak) opens it in lurk mode. How Twitch counts a streak, and whether it counts this

@@ -23,6 +23,11 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.eventsub.EventSubClient
 import app.ultraviolet.twitch.eventsub.EventSubEvent
+import app.ultraviolet.twitch.gql.GqlWhispers
+import app.ultraviolet.twitch.gql.HistoryPage
+import app.ultraviolet.twitch.gql.HistoryThread
+import app.ultraviolet.twitch.gql.HistoryWhisper
+import app.ultraviolet.twitch.gql.WhisperHistoryResult
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.WhisperEvents
 import app.ultraviolet.twitch.helix.sendWhisper
@@ -47,21 +52,51 @@ import javax.inject.Singleton
 
 /**
  * The user's whispers: received ones from EventSub (`user.whisper.message`, while the app is open or something plays,
- * i.e. while its process runs anyway) and sent ones through Helix. Twitch has no API for whisper history, so the
- * conversations are kept on the phone only ([FILE], per account), the newest [MAX_CONVERSATIONS] with their last
- * [MAX_MESSAGES] lines. A whisper for a conversation that isn't open on screen posts a notification.
+ * i.e. while its process runs anyway) and sent ones through Helix. The official API has no whisper history, so the
+ * history twitch.tv shows in its inbox is read from Twitch's website API ([GqlWhispers], needs the twitch.tv web
+ * login) when the whispers window opens, and merged in. The conversations are kept on the phone too ([FILE], per
+ * account), the newest [MAX_CONVERSATIONS] with their last [MAX_MESSAGES] lines (older pages loaded on request stay
+ * in memory only). A whisper for a conversation that isn't open on screen posts a notification.
  */
 @Singleton
 class Whispers @Inject constructor(
     @ApplicationContext private val context: Context,
     private val session: SessionStore,
     private val helix: HelixClient,
+    private val history: GqlWhispers,
     private val eventSub: EventSubClient,
     private val nowPlaying: NowPlaying,
     @AppScope private val scope: CoroutineScope,
 ) {
     @Serializable
-    data class Line(val fromMe: Boolean, val text: String, val atMs: Long)
+    data class Line(
+        val fromMe: Boolean,
+        val text: String,
+        val atMs: Long,
+        /** Twitch's ID for a whisper read from its history; null for one seen live or sent from here. */
+        val id: String? = null,
+    )
+
+    /** How reading Twitch's whisper history went. */
+    sealed interface HistoryStatus {
+        data object Idle : HistoryStatus
+        data object Loading : HistoryStatus
+        data object Loaded : HistoryStatus
+        /** No twitch.tv web login: the history can't be read. */
+        data object NeedsWebLogin : HistoryStatus
+        /** The web login is for another account than the app's login. */
+        data class OtherAccount(val login: String?) : HistoryStatus
+        data class Failed(val reason: String) : HistoryStatus
+    }
+
+    /** A conversation's older history: where the next older page starts, and whether one is being read. */
+    data class Older(
+        val cursor: String? = null,
+        val loading: Boolean = false,
+        val error: String? = null,
+        /** An older page has been read: a later read of the newest page leaves [cursor] alone. */
+        val pagedBack: Boolean = false,
+    )
 
     @Serializable
     data class Conversation(
@@ -97,7 +132,22 @@ class Whispers @Inject constructor(
     /** The whispers window: null closed, "" the list, else a conversation's user ID. */
     val ui: StateFlow<String?> = _ui.asStateFlow()
 
-    fun openList() { _ui.value = "" }
+    private val _historyStatus = MutableStateFlow<HistoryStatus>(HistoryStatus.Idle)
+    /** Reading the conversation list from Twitch's history, for the whispers window. */
+    val historyStatus: StateFlow<HistoryStatus> = _historyStatus.asStateFlow()
+
+    private val _older = MutableStateFlow<Map<String, Older>>(emptyMap())
+    /** Per conversation (user ID) read from Twitch's history: its older page, if there is one. */
+    val older: StateFlow<Map<String, Older>> = _older.asStateFlow()
+
+    /** When the conversation list was last read from Twitch, and the conversations read in full since then. */
+    private var historyAtMs = 0L
+    private val conversationsRead = mutableSetOf<String>()
+
+    fun openList() {
+        _ui.value = ""
+        refreshHistory()
+    }
     fun close() { _ui.value = null }
 
     /** Opens the conversation with this user (a new one if there is none yet). */
@@ -106,7 +156,109 @@ class Whispers @Inject constructor(
             if (list.any { it.userId == userId }) list else listOf(Conversation(userId, login, displayName)) + list
         }
         _ui.value = userId
+        readConversation(userId)
     }
+
+    /** Reads the conversation list (with each one's newest whispers) from Twitch, at most once a minute. */
+    fun refreshHistory(force: Boolean = false) {
+        val me = session.account?.userId ?: return
+        val now = System.currentTimeMillis()
+        if (_historyStatus.value == HistoryStatus.Loading || (!force && now - historyAtMs < HISTORY_EVERY_MS)) return
+        historyAtMs = now
+        _historyStatus.value = HistoryStatus.Loading
+        scope.launch {
+            val result = history.threads(count = HISTORY_THREADS, perThread = HISTORY_PER_THREAD)
+            _historyStatus.value = status(me, result) {
+                withContext(Dispatchers.Main) { mergeThreads(it) }
+                HistoryStatus.Loaded
+            }
+            if (_historyStatus.value !is HistoryStatus.Loaded) historyAtMs = 0L
+        }
+    }
+
+    /** Reads the newest page of one conversation from Twitch, once per app run. */
+    private fun readConversation(userId: String) {
+        val me = session.account?.userId ?: return
+        if (!conversationsRead.add(userId)) return
+        scope.launch {
+            val result = history.messages(me, userId, cursor = null, count = HISTORY_PAGE)
+            if (result is WhisperHistoryResult.Ok && result.viewerId == me) {
+                withContext(Dispatchers.Main) { mergePage(userId, result.value, olderPage = false) }
+            } else {
+                conversationsRead.remove(userId)
+            }
+        }
+    }
+
+    /** Reads the next older page of the conversation with [userId] (see [older]). */
+    fun loadOlder(userId: String) {
+        val me = session.account?.userId ?: return
+        val state = _older.value[userId] ?: return
+        val cursor = state.cursor ?: return
+        if (state.loading) return
+        _older.update { it + (userId to state.copy(loading = true, error = null)) }
+        scope.launch {
+            val result = history.messages(me, userId, cursor = cursor, count = HISTORY_PAGE)
+            withContext(Dispatchers.Main) {
+                when (val s = status(me, result) { HistoryStatus.Loaded }) {
+                    HistoryStatus.Loaded -> mergePage(userId, (result as WhisperHistoryResult.Ok).value, olderPage = true)
+                    else -> _older.update { it + (userId to state.copy(loading = false, error = describe(s))) }
+                }
+            }
+        }
+    }
+
+    private inline fun <T> status(me: String, result: WhisperHistoryResult<T>, ok: (T) -> HistoryStatus): HistoryStatus = when (result) {
+        is WhisperHistoryResult.Ok -> if (result.viewerId == me) ok(result.value) else HistoryStatus.OtherAccount(null)
+        WhisperHistoryResult.NoWebLogin, WhisperHistoryResult.WebLoginRejected -> HistoryStatus.NeedsWebLogin
+        WhisperHistoryResult.NeedsIntegrity -> HistoryStatus.Failed(context.getString(R.string.whispers_history_integrity))
+        is WhisperHistoryResult.Failed -> {
+            DebugLog.warn("whispers", "Whisper history not read (${result.reason})")
+            HistoryStatus.Failed(result.reason)
+        }
+    }
+
+    private fun describe(s: HistoryStatus): String = when (s) {
+        HistoryStatus.NeedsWebLogin -> context.getString(R.string.whispers_history_web_login)
+        is HistoryStatus.OtherAccount -> context.getString(R.string.whispers_history_other_account)
+        is HistoryStatus.Failed -> s.reason
+        else -> ""
+    }
+
+    private fun mergeThreads(threads: List<HistoryThread>) {
+        _conversations.update { list ->
+            val byId = list.associateBy { it.userId }.toMutableMap()
+            for (t in threads) {
+                val old = byId[t.otherId]
+                byId[t.otherId] = (old ?: Conversation(t.otherId, t.otherLogin, t.otherName)).let {
+                    it.copy(
+                        login = t.otherLogin.ifBlank { it.login },
+                        displayName = t.otherName.ifBlank { it.displayName },
+                        lines = mergeLines(it.lines, t.whispers.map { w -> w.toLine(t.otherId) }),
+                    )
+                }
+            }
+            byId.values.sortedByDescending { if (it.lines.isEmpty()) Long.MAX_VALUE else it.lastAtMs }.take(MAX_CONVERSATIONS)
+        }
+        // Only the first read of a conversation sets where its older page starts.
+        _older.update { known -> known + threads.filter { it.otherId !in known }.associate { it.otherId to Older(it.olderCursor) } }
+        save()
+    }
+
+    private fun mergePage(userId: String, page: HistoryPage, olderPage: Boolean) {
+        if (_conversations.value.none { it.userId == userId }) return
+        _conversations.update { list ->
+            list.map { if (it.userId == userId) it.copy(lines = mergeLines(it.lines, page.whispers.map { w -> w.toLine(userId) })) else it }
+        }
+        // The newest page leaves the cursor alone once older pages have been read (paging goes on from there).
+        _older.update { known ->
+            if (!olderPage && known[userId]?.pagedBack == true) known
+            else known + (userId to Older(page.olderCursor, pagedBack = olderPage))
+        }
+        save()
+    }
+
+    private fun HistoryWhisper.toLine(otherId: String) = Line(fromMe = fromId != otherId, text = text, atMs = sentAtMs, id = id)
 
     /** From UltravioletApp.onCreate. */
     fun start() {
@@ -170,7 +322,7 @@ class Whispers @Inject constructor(
                 it.copy(
                     login = login?.ifBlank { null } ?: it.login,
                     displayName = name?.ifBlank { null } ?: it.displayName,
-                    lines = (it.lines + line).takeLast(MAX_MESSAGES),
+                    lines = it.lines + line,
                     unread = if (unread) it.unread + 1 else it.unread,
                 )
             }
@@ -232,6 +384,10 @@ class Whispers @Inject constructor(
             runCatching { json.decodeFromString(Stored.serializer(), file.readText()) }.getOrNull()
         }
         _conversations.value = stored?.takeIf { account != null && it.ownerId == account }?.conversations.orEmpty()
+        _older.value = emptyMap()
+        conversationsRead.clear()
+        historyAtMs = 0L
+        _historyStatus.value = HistoryStatus.Idle
         if (account == null) return
         loaded = true
         pendingOpen?.let { id ->
@@ -243,7 +399,7 @@ class Whispers @Inject constructor(
 
     private fun save() {
         val owner = ownerId ?: return
-        val snapshot = Stored(owner, _conversations.value)
+        val snapshot = Stored(owner, _conversations.value.map { it.copy(lines = it.lines.takeLast(MAX_MESSAGES)) })
         // One write at a time, in order (two at once could interleave in the file and lose every conversation),
         // through a temporary file, so a kill halfway leaves the last whole save.
         scope.launch(writes) {
@@ -263,7 +419,28 @@ class Whispers @Inject constructor(
         private const val NOTIFICATION_TAG = "whisper"
         const val ACTION_OPEN = "app.ultraviolet.OPEN_WHISPER"
         const val EXTRA_USER_ID = "user_id"
-        private const val MAX_CONVERSATIONS = 50
-        private const val MAX_MESSAGES = 200
+        private const val MAX_CONVERSATIONS = 100
+        private const val MAX_MESSAGES = 500
+        private const val HISTORY_THREADS = 50
+        private const val HISTORY_PER_THREAD = 20
+        private const val HISTORY_PAGE = 100
+        private const val HISTORY_EVERY_MS = 60_000L
+
+        /**
+         * [local] with the whispers [fromTwitch] read from Twitch's history, in time order. A line already there by
+         * Twitch's ID is kept once; a line seen live or sent from here (no ID) is dropped when Twitch has the same
+         * text from the same side within [SAME_WHISPER_MS] (the clocks differ a little).
+         */
+        internal fun mergeLines(local: List<Line>, fromTwitch: List<Line>): List<Line> {
+            if (fromTwitch.isEmpty()) return local
+            val ids = fromTwitch.mapNotNull { it.id }.toSet()
+            val kept = local.filter { l ->
+                if (l.id != null) l.id !in ids
+                else fromTwitch.none { t -> t.fromMe == l.fromMe && t.text == l.text && kotlin.math.abs(t.atMs - l.atMs) <= SAME_WHISPER_MS }
+            }
+            return (kept + fromTwitch).sortedBy { it.atMs }
+        }
+
+        private const val SAME_WHISPER_MS = 5 * 60_000L
     }
 }
