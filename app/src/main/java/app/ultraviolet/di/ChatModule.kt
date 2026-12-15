@@ -1,5 +1,6 @@
 package app.ultraviolet.di
 
+import app.ultraviolet.twitch.chat.ChatLogArchive
 import app.ultraviolet.twitch.chat.RecentMessages
 import dagger.Module
 import dagger.Provides
@@ -14,4 +15,7 @@ import javax.inject.Singleton
 object ChatModule {
     @Provides @Singleton
     fun recentMessages(http: OkHttpClient) = RecentMessages(http)
+
+    @Provides @Singleton
+    fun chatLogArchive(http: OkHttpClient) = ChatLogArchive(http)
 }

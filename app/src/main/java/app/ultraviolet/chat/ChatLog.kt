@@ -16,6 +16,7 @@ import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -42,6 +43,9 @@ interface ChatLogDao {
 
     @Query("SELECT * FROM (SELECT * FROM chat_log WHERE channelId = :channelId ORDER BY sentAt DESC LIMIT :limit) ORDER BY sentAt")
     suspend fun recent(channelId: String, limit: Int): List<LoggedMessage>
+
+    @Query("SELECT * FROM (SELECT * FROM chat_log WHERE channelId = :channelId AND sentAt < :before ORDER BY sentAt DESC LIMIT :limit) ORDER BY sentAt")
+    suspend fun before(channelId: String, before: Long, limit: Int): List<LoggedMessage>
 
     @Query("SELECT * FROM chat_log WHERE channelId = :channelId AND userId = :userId ORDER BY sentAt DESC LIMIT :limit")
     suspend fun byUser(channelId: String, userId: String, limit: Int): List<LoggedMessage>
@@ -79,13 +83,14 @@ abstract class ChatLogDatabase : RoomDatabase() {
 /**
  * The app's own record of the chat it showed, so a channel opens with its last messages instead of an empty chat
  * (Twitch keeps no chat history for apps). On the phone only; at most [PER_CHANNEL] messages per channel,
- * [MAX_TOTAL] in all and [RETENTION_DAYS] days. Separate from the moderation history (ModHistory), which keeps
+ * [MAX_TOTAL] in all, for as many days as Settings › Chat history says (30 by default). Separate from the moderation history (ModHistory), which keeps
  * text only for the user card, in channels the user moderates.
  */
 @Singleton
 class ChatLog @Inject constructor(
     @ApplicationContext context: Context,
     @AppScope private val scope: CoroutineScope,
+    private val settings: ChatHistorySettings,
 ) {
     private val dao by lazy {
         Room.databaseBuilder(context, ChatLogDatabase::class.java, "chat_log.db")
@@ -119,6 +124,12 @@ class ChatLog @Inject constructor(
             runCatching { json.decodeFromString(StoredChat.serializer(), row.json).toMessage() to row.deleted }.getOrNull()
         }
 
+    /** The [limit] messages kept for [channelId] from before [before] (epoch millis), oldest first. */
+    suspend fun before(channelId: String, before: Long, limit: Int): List<Pair<ChatMessage, Boolean>> =
+        runCatching { dao.before(channelId, before, limit) }.getOrDefault(emptyList()).mapNotNull { row ->
+            runCatching { json.decodeFromString(StoredChat.serializer(), row.json).toMessage() to row.deleted }.getOrNull()
+        }
+
     /** [userId]'s last [limit] messages kept for [channelId], newest first, with whether each was deleted. */
     suspend fun byUser(channelId: String, userId: String, limit: Int): List<Pair<ChatMessage, Boolean>> =
         runCatching { dao.byUser(channelId, userId, limit) }.getOrDefault(emptyList()).mapNotNull { row ->
@@ -135,17 +146,18 @@ class ChatLog @Inject constructor(
         val now = System.currentTimeMillis()
         if (now - lastPrune < PRUNE_EVERY_MS) return
         lastPrune = now
+        val days = runCatching { settings.prefs.first().keepDays }.getOrDefault(ChatHistoryPrefs.DEFAULT_KEEP_DAYS)
         runCatching {
-            dao.deleteOlderThan(now - RETENTION_DAYS * DAY_MS)
+            dao.deleteOlderThan(now - days * DAY_MS)
             channels.forEach { dao.trimChannel(it, PER_CHANNEL) }
             dao.trimTo(MAX_TOTAL)
         }
     }
 
     companion object {
-        const val PER_CHANNEL = 3_000
-        const val MAX_TOTAL = 60_000
-        const val RETENTION_DAYS = 7L
+        const val PER_CHANNEL = 10_000
+        /** Around 50 MB at worst (a message is a few hundred bytes of JSON). */
+        const val MAX_TOTAL = 150_000
         private const val DAY_MS = 24 * 3600 * 1000L
         private const val PRUNE_EVERY_MS = 5 * 60 * 1000L
         private val json = Json { ignoreUnknownKeys = true }

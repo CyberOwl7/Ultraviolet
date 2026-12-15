@@ -117,6 +117,7 @@ fun ChannelScreen(
     val decor = rememberChatDecor(chatVm, vm)
     val state by vm.state.collectAsStateWithLifecycle()
     val badges by vm.badges.collectAsStateWithLifecycle()
+    val earlier by vm.earlier.collectAsStateWithLifecycle()
     val adBreak by vm.adBreak.collectAsStateWithLifecycle()
     val blockAds by vm.blockAds.collectAsStateWithLifecycle()
     val supportMode by vm.supportMode.collectAsStateWithLifecycle()
@@ -327,7 +328,7 @@ fun ChannelScreen(
             top = { Box(Modifier.foldedAway(typing)) { top() } },
             banners = { Box(Modifier.foldedAway(typing)) { chatBanners() } },
         ) {
-            ChatList(vm.lines, badges, vm::replyTo, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor)
+            ChatList(vm.lines, badges, vm::replyTo, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor, earlier = earlier, onLoadEarlier = vm::loadEarlier)
             PinnedMessageBanner(modVm, Modifier.align(Alignment.TopCenter).foldedAway(typing))
             ModSnackbarHost(modVm, Modifier.align(Alignment.BottomCenter))
         }

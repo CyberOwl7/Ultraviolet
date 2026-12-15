@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
@@ -24,12 +25,15 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,11 +112,17 @@ fun ChatList(
     fontSize: TextUnit = 14.sp,
     mod: ChatModHooks? = null,
     decor: ChatDecor = ChatDecor(),
+    /** Shows a "Load earlier messages" row above the oldest line (null: none). */
+    earlier: EarlierState? = null,
+    onLoadEarlier: () -> Unit = {},
 ) {
     // Settings › Chat › Text size, on top of each screen's own size.
     @Suppress("NAME_SHADOWING")
     val fontSize = fontSize * decor.prefs.textScale
     val listState = rememberLazyListState()
+    // The "Load earlier messages" row comes before the first line.
+    val header = if (earlier != null && lines.isNotEmpty()) 1 else 0
+    val headerNow by rememberUpdatedState(header)
     val scope = rememberCoroutineScope()
     var follow by remember { mutableStateOf(true) }
 
@@ -145,22 +155,34 @@ fun ChatList(
         }
     }
     LaunchedEffect(lines.size, follow) {
-        if (follow && lines.isNotEmpty()) jumpToNewest(lines.lastIndex)
+        if (follow && lines.isNotEmpty()) jumpToNewest(lines.lastIndex + header)
     }
     // The list shrinking (the keyboard opening, banners coming) keeps its top line where it was, pushing the newest
     // lines out at the bottom: while following, bring them back into sight.
     val latest by rememberUpdatedState(lines)
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.viewportSize.height }.distinctUntilChanged().collect {
-            if (follow && latest.isNotEmpty()) jumpToNewest(latest.lastIndex)
+            if (follow && latest.isNotEmpty()) jumpToNewest(latest.lastIndex + headerNow)
         }
     }
     // And whenever the newest line isn't fully in sight while following (the list settled after the keyboard, a
     // banner, a line growing as its emotes load): checked after each layout, so it can't be missed.
     LaunchedEffect(listState) {
         snapshotFlow { listState.canScrollForward && !listState.isScrollInProgress }.distinctUntilChanged().collect { behind ->
-            if (behind && follow && !jumping && latest.isNotEmpty()) jumpToNewest(latest.lastIndex)
+            if (behind && follow && !jumping && latest.isNotEmpty()) jumpToNewest(latest.lastIndex + headerNow)
         }
+    }
+
+    // Older lines put in above while the reader is at the top (by "Load earlier messages"): keep the line they were
+    // reading in place, with the newest of the loaded ones just above it, instead of jumping to the oldest loaded.
+    val firstKey = lines.firstOrNull()?.key
+    val previousFirst = remember { arrayOfNulls<String>(1) }
+    LaunchedEffect(firstKey) {
+        val before = previousFirst[0]
+        previousFirst[0] = firstKey
+        if (before == null || headerNow == 0 || follow || listState.firstVisibleItemIndex != 0) return@LaunchedEffect
+        val at = latest.indexOfFirst { it.key == before }
+        if (at > 0) listState.scrollToItem(at + headerNow - 1)
     }
 
     Box(modifier) {
@@ -169,6 +191,9 @@ fun ChatList(
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            if (earlier != null && header == 1) {
+                item(key = EARLIER_KEY, contentType = EARLIER_KEY) { EarlierRow(earlier, fontSize, onLoadEarlier) }
+            }
             items(lines, key = { it.key }, contentType = { it::class }) { line ->
                 when (line) {
                     is ChatLine.Message -> MessageRow(line, badges, fontSize, onReply, mod, decor)
@@ -186,7 +211,7 @@ fun ChatList(
         }
         if (!follow) {
             ExtendedFloatingActionButton(
-                onClick = { follow = true; if (lines.isNotEmpty()) jumpToNewest(lines.lastIndex) },
+                onClick = { follow = true; if (lines.isNotEmpty()) jumpToNewest(lines.lastIndex + header) },
                 icon = { Icon(Icons.Default.ArrowDownward, null) },
                 text = { Text(stringResource(R.string.chat_paused)) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
@@ -194,6 +219,31 @@ fun ChatList(
         }
     }
 }
+
+/** The row at the top of chat that loads older messages, or says why it can't. */
+@Composable
+private fun EarlierRow(state: EarlierState, fontSize: TextUnit, onLoad: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+        when (state) {
+            EarlierState.Loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            EarlierState.Done -> Text(
+                stringResource(R.string.chat_earlier_none),
+                fontSize = fontSize,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.outline,
+            )
+            EarlierState.Idle, EarlierState.Failed -> TextButton(onClick = onLoad) {
+                Icon(Icons.Default.History, null, Modifier.size(18.dp))
+                Text(
+                    stringResource(if (state == EarlierState.Failed) R.string.chat_earlier_retry else R.string.chat_earlier_load),
+                    Modifier.padding(start = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+private const val EARLIER_KEY = "earlier"
 
 /** To the newest line, its bottom in sight even when it is taller than the list (a long message, a small list). */
 private suspend fun LazyListState.toNewest(lastIndex: Int) {
