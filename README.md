@@ -83,7 +83,7 @@ FrankerFaceZ emotes, a full moderation toolkit, background auto-lurk, offline do
   text size, message times and many look-and-feel options.
 - **Live events for every viewer:** polls, predictions, hype trains, pinned messages and raid banners over chat,
   channel point redemptions in chat, and a live viewer count.
-- **Shared Chat**, **clip previews**, **GIF previews**, **whispers**, and **mention alerts** while you're away.
+- **Shared Chat**, **clip previews**, **GIF previews**, **whispers** (with your earlier ones from twitch.tv), and **mention alerts** while you're away.
 - **Chat identity:** pick your global badge, channel badge and name colour.
 
 ### Watch streaks, channel points and auto-lurk

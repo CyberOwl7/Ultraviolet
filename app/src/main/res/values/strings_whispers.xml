@@ -6,7 +6,13 @@
     <string name="whispers_new">Whisper someone (Twitch name)</string>
     <string name="whispers_start">Start</string>
     <string name="whispers_no_such_user">No Twitch user by that name</string>
-    <string name="whispers_empty">Whispers you send or get while the app is open or playing show here. Twitch keeps no history the app can read, so older ones aren\'t here.</string>
+    <string name="whispers_empty">Whispers you send or get show here, with your earlier ones from twitch.tv when you\'re logged in to twitch.tv in Settings.</string>
+    <string name="whispers_history_web_login">To see whispers from before, as twitch.tv shows them, log in to twitch.tv in Settings.</string>
+    <string name="whispers_history_other_account">Your twitch.tv login in Settings is another account, so whispers from before aren\'t shown.</string>
+    <string name="whispers_history_failed">Couldn\'t read your whispers from twitch.tv: %1$s</string>
+    <string name="whispers_history_integrity">Twitch\'s security check refused it. Try again in a moment.</string>
+    <string name="whispers_history_retry">Retry</string>
+    <string name="whispers_load_older">Load older whispers</string>
     <string name="whispers_you">You:</string>
     <string name="whispers_hint">Whisper</string>
     <string name="whispers_send">Send</string>
