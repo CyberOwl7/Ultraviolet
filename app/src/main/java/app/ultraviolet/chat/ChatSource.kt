@@ -47,6 +47,8 @@ class ChatSource @Inject constructor(
     private val liveExtras: app.ultraviolet.live.LiveChannelEvents,
     /** "You kept your watch streak" cards (Twitch's streak bonus on the user's points topic). */
     private val streakEarned: app.ultraviolet.streaks.StreakEarned,
+    /** "Drop claimed / ready" cards (Twitch drops earned while this stream played). */
+    private val drops: app.ultraviolet.drops.Drops,
     private val helix: app.ultraviolet.twitch.helix.HelixClient,
 ) {
     /** Live chat of [channelId] / [login]. Collect to stay connected; cancel to leave. */
@@ -85,8 +87,8 @@ class ChatSource @Inject constructor(
             }
             .let { chat ->
                 // EventSub lacks Twitch's first-time / returning chatter flags: read them from IRC alongside.
-                if (me != null) merge(chat, liveExtras.chatEvents(channelId), streakEarned.chatEvents(channelId), chatterFlags(login))
-                else merge(chat, liveExtras.chatEvents(channelId), streakEarned.chatEvents(channelId))
+                if (me != null) merge(chat, liveExtras.chatEvents(channelId), streakEarned.chatEvents(channelId), drops.chatEvents(channelId), chatterFlags(login))
+                else merge(chat, liveExtras.chatEvents(channelId), streakEarned.chatEvents(channelId), drops.chatEvents(channelId))
             }
             .onStart { network.acquire() }
             .onCompletion { network.release() }

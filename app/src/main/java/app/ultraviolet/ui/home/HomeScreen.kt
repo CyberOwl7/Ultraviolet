@@ -482,6 +482,7 @@ fun HomeScreen(
                                         }
                                         app.ultraviolet.ui.downloads.DownloadsMenuItem(close = { menu = false }, onOpen = { showDownloads = true })
                                         if (!guest) app.ultraviolet.ui.whispers.WhispersMenuItem { menu = false }
+                                        app.ultraviolet.ui.drops.DropsMenuItem { menu = false }
                                         // Background lurk without opening a channel (streak channels first).
                                         if (!guest) AutoLurkMenuItem(autoLurkMenu) { menu = false }
                                         AppMenuItem(
