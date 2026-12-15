@@ -49,6 +49,9 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   schedule, videos, clips) inside the app, as the mobile (m.twitch.tv) or desktop site (www.twitch.tv with a desktop
   browser identity). Not logged in; cookies and storage are wiped when it opens and closes; video in the page is
   blocked (it would cost data and play over the app's player); links to other sites open in the browser.
+- **Intro and tips:** a fresh install opens with a five-page intro (start screen, watching, chat, settings; Skip ends
+  it, Settings › Appearance shows it again). A tip sits at the end of the Following and Browse lists, a new one each
+  app start, with Next tip and Hide tips (Settings › Appearance › Tips). `ui/onboarding/`, `onboarding/`.
 - **Motion:** screens slide and fade into each other (a short shared-axis move; a channel rises from below and sinks
   back into the mini player, which then grows out of its corner), list items move to their new places, previews,
   avatars and box art fade in, banners and the stream info grow and shrink instead of jumping. 150-250 ms; with

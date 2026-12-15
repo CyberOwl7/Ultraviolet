@@ -85,8 +85,10 @@ class MainActivity : ComponentActivity() {
                     AppNav(session)
                     // About a week in, once: support the creator by lurking their channel (CreatorSupport).
                     val asking = app.ultraviolet.ui.settings.CreatorSupportPrompt()
+                    // The first-run intro (ui/onboarding) goes first too.
+                    val intro by app.ultraviolet.ui.onboarding.Intro.showing.collectAsStateWithLifecycle()
                     // A newer release on GitHub: offered once a day at most (AppUpdates), after that question.
-                    app.ultraviolet.ui.settings.UpdatePrompt(hold = asking)
+                    app.ultraviolet.ui.settings.UpdatePrompt(hold = asking || intro)
                 }
             }
         }

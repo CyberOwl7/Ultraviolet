@@ -159,6 +159,8 @@ fun FollowingPage(
                     // Adding channels saved on the phone: at the end of the list, out of the way.
                     if (feed != null) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "add") { AddChannelsButton(onAdd = { adding = true }, Modifier.animateItem()) }
+                        // A tip, last of all (ui/onboarding); nothing when tips are off.
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { app.ultraviolet.ui.onboarding.TipCard(guest, Modifier.animateItem()) }
                     }
                 }
             }

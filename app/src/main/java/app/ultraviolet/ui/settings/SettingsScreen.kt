@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ultraviolet.ui.onboarding.onboardingSettings
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.CommunityNote
@@ -329,6 +330,7 @@ fun SettingsScreen(
                     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                     dateTimeSettings() // date and time formats (DateTimeSection.kt)
                     startScreenSettings()
+                    onboardingSettings() // tips, intro again (ui/onboarding)
                 }
                 SettingsPage.Backup -> backupSettings() // BackupSection.kt
                 SettingsPage.Scripts -> scriptsSettings() // scriptlet rules for Twitch's pages (ScriptsSection.kt)

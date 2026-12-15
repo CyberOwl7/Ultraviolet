@@ -225,6 +225,8 @@ fun BrowsePage(
                         item(span = { GridItemSpan(maxLineSpan) }, key = "topTitle") { SectionTitle(stringResource(R.string.nav_top_streams), null, Modifier.animateItem()) }
                         if (streams.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "topEmpty") { Hint(stringResource(R.string.nothing_here)) }
                         card(streams, "s:")
+                        // A tip, last of all (ui/onboarding); nothing when tips are off.
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { app.ultraviolet.ui.onboarding.TipCard(!vm.loggedIn, Modifier.animateItem()) }
                     }
                 }
             }
