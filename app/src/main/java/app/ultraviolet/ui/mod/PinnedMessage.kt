@@ -81,7 +81,7 @@ fun PinDurationDialog(title: String, onDismiss: () -> Unit, onPick: (Int?) -> Un
 }
 
 /**
- * The pinned message over the top of chat, for moderators: who wrote it, the text (tap to show all of it), how
+ * The pinned message above the chat, for moderators: who wrote it, the text (tap to show all of it), how
  * long it stays, and a menu to unpin it or keep it longer.
  */
 @Composable
