@@ -288,6 +288,7 @@ fun SettingsScreen(
                         }
                     }
                     notificationTimerSettings(notifications) // interval, quiet hours, muted channels (NavLoginSettings.kt)
+                    notificationRuleSettings(notifications) // favorites, skipped categories, cooldown (NotificationRulesSection.kt)
                     streamAlertSettings(notifications) // category and title alerts (StreamAlertsSection.kt)
                     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                     liveEventsSettings()

@@ -1,6 +1,7 @@
 package app.ultraviolet.notify
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -28,6 +29,15 @@ enum class QuietMode {
     NoChecks,
 }
 
+/** Which channels' go-live notifications are shown. */
+enum class NotifyScope {
+    /** Every followed or saved channel whose bell is on. */
+    All,
+
+    /** Only channels starred as favorites (channel screen ⋮ › Favorite for notifications). */
+    Favorites,
+}
+
 data class NotifyPrefs(
     /** Minutes between checks; WorkManager's minimum for periodic work is 15. */
     val intervalMinutes: Int = DEFAULT_INTERVAL,
@@ -37,8 +47,21 @@ data class NotifyPrefs(
     val quietEnd: Int = 7 * 60,
     /** Channels that never notify: id -> login. */
     val muted: Map<String, String> = emptyMap(),
+    val scope: NotifyScope = NotifyScope.All,
+    /** Favorite channels: id -> login. Their own Android channel (heads-up by default); see [scope]. */
+    val favorites: Map<String, String> = emptyMap(),
+    /** Favorites are still announced in quiet hours' "No notifications" mode. */
+    val favoritesBreakQuiet: Boolean = false,
+    /** Categories that hold back a go-live notification, one per line (e.g. Just Chatting). */
+    val skipCategories: String = "",
+    /** Minutes after a channel's go-live notification in which it isn't announced again (stream restarts); 0 = off. */
+    val cooldownMinutes: Int = 0,
 ) {
+    val skipCategoryList: List<String>
+        get() = skipCategories.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
     companion object {
+        val COOLDOWNS = listOf(0, 60, 180, 360)
         val INTERVALS = listOf(15, 30, 60, 120)
         /** Half-hourly: half the wake-ups of the 15-minute minimum, still timely enough for most. */
         const val DEFAULT_INTERVAL = 30
@@ -65,6 +88,12 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
     private val quietStartKey = intPreferencesKey("quiet_start")
     private val quietEndKey = intPreferencesKey("quiet_end")
     private val mutedKey = stringSetPreferencesKey("muted") // "id:login"
+    private val scopeKey = stringPreferencesKey("scope")
+    private val favoritesKey = stringSetPreferencesKey("favorites") // "id:login"
+    private val favoritesBreakQuietKey = booleanPreferencesKey("favorites_break_quiet")
+    private val skipCategoriesKey = stringPreferencesKey("skip_categories")
+    private val cooldownKey = intPreferencesKey("cooldown_minutes")
+    private val notifiedKey = stringSetPreferencesKey("notified") // "id:epochMillis" of the last go-live notification
 
     val prefs: Flow<NotifyPrefs> = context.notificationPrefs.data.map { p ->
         val d = NotifyPrefs()
@@ -74,6 +103,11 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
             quietStart = (p[quietStartKey] ?: d.quietStart).coerceIn(0, 24 * 60 - 1),
             quietEnd = (p[quietEndKey] ?: d.quietEnd).coerceIn(0, 24 * 60 - 1),
             muted = p[mutedKey].orEmpty().associate { it.substringBefore(':') to it.substringAfter(':') },
+            scope = p[scopeKey]?.let { m -> NotifyScope.entries.firstOrNull { it.name == m } } ?: d.scope,
+            favorites = p[favoritesKey].orEmpty().associate { it.substringBefore(':') to it.substringAfter(':') },
+            favoritesBreakQuiet = p[favoritesBreakQuietKey] ?: d.favoritesBreakQuiet,
+            skipCategories = p[skipCategoriesKey] ?: d.skipCategories,
+            cooldownMinutes = (p[cooldownKey] ?: d.cooldownMinutes).let { if (it in NotifyPrefs.COOLDOWNS) it else d.cooldownMinutes },
         )
     }.distinctUntilChanged()
 
@@ -87,5 +121,28 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
     suspend fun setMuted(channelId: String, login: String, muted: Boolean) = context.notificationPrefs.edit { p ->
         val others = p[mutedKey].orEmpty().filterNot { it.substringBefore(':') == channelId }.toSet()
         p[mutedKey] = if (muted) others + "$channelId:$login" else others
+    }
+
+    suspend fun setScope(scope: NotifyScope) = context.notificationPrefs.edit { it[scopeKey] = scope.name }
+    suspend fun setFavoritesBreakQuiet(on: Boolean) = context.notificationPrefs.edit { it[favoritesBreakQuietKey] = on }
+    suspend fun setSkipCategories(text: String) = context.notificationPrefs.edit { it[skipCategoriesKey] = text }
+    suspend fun setCooldown(minutes: Int) = context.notificationPrefs.edit { it[cooldownKey] = minutes }
+
+    suspend fun setFavorite(channelId: String, login: String, favorite: Boolean) = context.notificationPrefs.edit { p ->
+        val others = p[favoritesKey].orEmpty().filterNot { it.substringBefore(':') == channelId }.toSet()
+        p[favoritesKey] = if (favorite) others + "$channelId:$login" else others
+    }
+
+    /** When each channel was last announced going live (epoch millis), for [NotifyPrefs.cooldownMinutes]. */
+    suspend fun lastNotified(): Map<String, Long> = context.notificationPrefs.data.first()[notifiedKey].orEmpty()
+        .mapNotNull { e -> e.substringAfter(':').toLongOrNull()?.let { e.substringBefore(':') to it } }.toMap()
+
+    /** Records [channelIds] as announced at [nowMillis]; entries older than a day are dropped. */
+    suspend fun recordNotified(channelIds: Collection<String>, nowMillis: Long) = context.notificationPrefs.edit { p ->
+        val keep = p[notifiedKey].orEmpty().filter { e ->
+            e.substringBefore(':') !in channelIds &&
+                (e.substringAfter(':').toLongOrNull() ?: 0L) > nowMillis - 24 * 60 * 60 * 1000L
+        }
+        p[notifiedKey] = (keep + channelIds.map { "$it:$nowMillis" }).toSet()
     }
 }
