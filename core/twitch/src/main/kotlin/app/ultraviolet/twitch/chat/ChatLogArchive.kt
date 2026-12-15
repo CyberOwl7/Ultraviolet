@@ -58,23 +58,48 @@ class ChatLogArchive(private val http: OkHttpClient) {
     /**
      * The first offset (lines back from the end of [day]) whose line is older than [before], by doubling then
      * halving: about two dozen one-line requests for a day of 100,000 lines. The day's line count when none is.
+     * With [tolerance] above 1 the search stops once the answer is known to within that many lines and gives the
+     * earliest offset it could be (a page of at least [tolerance] lines from there reaches the older chat).
+     *
+     * [seek] keeps what was learned: a search cut short (a slow service, a timeout) goes on from there when called
+     * again with the same one.
      */
-    suspend fun seekBefore(baseUrl: String, login: String, day: LocalDate, before: Long, step: Int): Int {
+    suspend fun seekBefore(
+        baseUrl: String,
+        login: String,
+        day: LocalDate,
+        before: Long,
+        step: Int,
+        tolerance: Int = 1,
+        seek: Seek = Seek(),
+    ): Int {
+        seek.result?.let { return it }
         fun older(t: Long?) = t == null || t < before
-        if (older(sentAt(baseUrl, login, day, 0))) return 0
-        var newer = 0
-        var probe = step
-        while (!older(sentAt(baseUrl, login, day, probe))) {
-            newer = probe
-            if (probe >= MAX_SEEK) return probe
-            probe *= 2
+        if (seek.probe == 0) {
+            if (older(sentAt(baseUrl, login, day, 0))) return 0.also { seek.result = it }
+            seek.probe = step
         }
-        var olderAt = probe
-        while (olderAt - newer > 1) {
-            val mid = (newer + olderAt) ushr 1
-            if (older(sentAt(baseUrl, login, day, mid))) olderAt = mid else newer = mid
+        if (seek.olderAt < 0) {
+            while (!older(sentAt(baseUrl, login, day, seek.probe))) {
+                seek.newer = seek.probe
+                if (seek.probe >= MAX_SEEK) return seek.probe.also { seek.result = it }
+                seek.probe *= 2
+            }
+            seek.olderAt = seek.probe
         }
-        return olderAt
+        while (seek.olderAt - seek.newer > tolerance.coerceAtLeast(1)) {
+            val mid = (seek.newer + seek.olderAt) ushr 1
+            if (older(sentAt(baseUrl, login, day, mid))) seek.olderAt = mid else seek.newer = mid
+        }
+        return (seek.newer + 1).also { seek.result = it }
+    }
+
+    /** Progress of a [seekBefore]: [newer] is known to be newer than the time, [olderAt] (once found) older. */
+    class Seek {
+        internal var probe = 0
+        internal var newer = 0
+        internal var olderAt = -1
+        internal var result: Int? = null
     }
 
     private suspend fun rawLines(baseUrl: String, login: String, day: LocalDate, limit: Int, offset: Int): List<String> {
