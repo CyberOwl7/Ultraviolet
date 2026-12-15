@@ -146,6 +146,7 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
             }
         }
         app.ultraviolet.ui.live.LiveEventBanners()
+        app.ultraviolet.ui.drops.DropProgressBar() // the drop this stream earns (twitch.tv login)
         PointsRow(
             // Claiming presses Twitch's button on its page in the background; the page only opens if that fails.
             points, onReminder = chatVm::setStreakReminder, onLurkList = chatVm::setLurkListed, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
