@@ -1,0 +1,43 @@
+package app.ultraviolet.drops
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.dropsStore by preferencesDataStore("drops")
+
+/** How drops are handled (the Drops window's switches). */
+data class DropsSettings(
+    /** Claim an earned drop as soon as Twitch says it's ready. */
+    val autoClaim: Boolean = true,
+    /** A phone notification when a drop is ready or claimed (quiet hours apply). */
+    val notify: Boolean = true,
+    /** A line in the chat of the channel it was earned in. */
+    val chatNotices: Boolean = true,
+)
+
+@Singleton
+class DropsPrefs @Inject constructor(@ApplicationContext private val context: Context) {
+    private val autoClaimKey = booleanPreferencesKey("auto_claim")
+    private val notifyKey = booleanPreferencesKey("notify")
+    private val chatKey = booleanPreferencesKey("chat_notices")
+
+    val settings: Flow<DropsSettings> = context.dropsStore.data.map { p ->
+        val d = DropsSettings()
+        DropsSettings(p[autoClaimKey] ?: d.autoClaim, p[notifyKey] ?: d.notify, p[chatKey] ?: d.chatNotices)
+    }.distinctUntilChanged()
+
+    suspend fun current(): DropsSettings = settings.first()
+
+    suspend fun setAutoClaim(on: Boolean) = context.dropsStore.edit { it[autoClaimKey] = on }
+    suspend fun setNotify(on: Boolean) = context.dropsStore.edit { it[notifyKey] = on }
+    suspend fun setChatNotices(on: Boolean) = context.dropsStore.edit { it[chatKey] = on }
+}

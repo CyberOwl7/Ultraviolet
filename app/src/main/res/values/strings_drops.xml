@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drops_title">Drops</string>
+    <string name="drops_refresh">Refresh drops</string>
+    <string name="drops_close">Close</string>
+    <string name="drops_channel">Drops</string>
+    <string name="drops_unavailable">Twitch\'s drops could not be read. Try again later.</string>
+    <string name="drops_need_web_login">Drops need the twitch.tv login: Twitch keeps drop progress with that account.</string>
+    <string name="drops_web_login">Log in to twitch.tv</string>
+    <string name="drops_not_reporting">Watching in the app doesn\'t count toward drops while \"Report minutes watched\" is off (below), unless Twitch presence runs.</string>
+    <string name="drops_note_claimed">Drop claimed: %1$s</string>
+    <string name="drops_note_ready">Drop ready to claim: %1$s</string>
+    <string name="drops_note_claim_on_twitch">Drop earned: %1$s. Twitch asks to claim it on its page (tap)</string>
+    <string name="drops_section_notes">Recent</string>
+    <string name="drops_clear">Clear</string>
+    <string name="drops_section_ready">Ready to claim</string>
+    <string name="drops_claim_all">Claim all</string>
+    <string name="drops_claim">Claim</string>
+    <string name="drops_claimed">Claimed</string>
+    <string name="drops_ready">Ready</string>
+    <string name="drops_section_progress">In progress</string>
+    <string name="drops_none_in_progress">No drops in progress. Watch a stream of a game with a drops campaign (below) to start one.</string>
+    <string name="drops_section_available">Other campaigns</string>
+    <string name="drops_section_earned">Received</string>
+    <string name="drops_section_settings">Settings</string>
+    <string name="drops_find_streams">Streams</string>
+    <string name="drops_ends">ends %1$s</string>
+    <string name="drops_not_linked">Account not linked: rewards need it (tap to link)</string>
+    <string name="drops_waits_for_earlier">Starts after the drop before it</string>
+    <string name="drops_minutes_done">%1$d min watched</string>
+    <string name="drops_minutes_short">%1$d/%2$d min</string>
+    <string name="drops_this_channel">Drop progress</string>
+    <string name="drops_auto_claim">Claim automatically</string>
+    <string name="drops_auto_claim_summary">Claim a drop as soon as it\'s earned</string>
+    <string name="drops_notify">Notifications</string>
+    <string name="drops_notify_summary">Tell me when a drop is claimed or ready (quiet hours apply)</string>
+    <string name="drops_chat">In chat</string>
+    <string name="drops_chat_summary">A line in the chat of the stream the drop was earned in</string>
+    <string name="drops_reporting_summary">Tell Twitch the minutes you watch here; drops progress only with it (or Twitch presence)</string>
+    <string name="drops_open_twitch">Open Twitch\'s inventory page</string>
+    <plurals name="drops_minutes">
+        <item quantity="one">%1$d of %2$d minute</item>
+        <item quantity="other">%1$d of %2$d minutes</item>
+    </plurals>
+    <plurals name="drops_minutes_left">
+        <item quantity="one">%1$d minute left</item>
+        <item quantity="other">%1$d minutes left</item>
+    </plurals>
+    <plurals name="drops_waiting">
+        <item quantity="one">%1$d drop ready to claim</item>
+        <item quantity="other">%1$d drops ready to claim</item>
+    </plurals>
+</resources>
