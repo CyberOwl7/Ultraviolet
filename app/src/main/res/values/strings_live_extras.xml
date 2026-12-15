@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Raids out of the channel being watched (Hermes) -->
+    <string name="live_extras_raiding_in">Raiding %1$s in %2$s</string>
+    <string name="live_extras_raiding">Raiding %1$s</string>
+    <string name="live_extras_raided">Raided %1$s</string>
+    <plurals name="live_extras_raid_viewers">
+        <item quantity="one">%1$s viewer going along</item>
+        <item quantity="other">%1$s viewers going along</item>
+    </plurals>
+    <string name="live_extras_go_now">Go now</string>
+
+    <!-- Stream went offline / came up while the channel is open -->
+    <string name="live_extras_stream_ended">%1$s\'s stream ended</string>
+    <string name="live_extras_channel_page">Channel page</string>
+    <string name="live_extras_stay_in_chat">Stay in chat</string>
+    <string name="live_extras_stream_up">%1$s is live</string>
+    <string name="live_extras_play">Play</string>
+
+    <!-- Channel points -->
+    <string name="live_extras_bonus_ready">Bonus ready</string>
+
+    <!-- Clip previews in chat -->
+    <string name="live_extras_clip_by">Clipped by %1$s</string>
+    <string name="live_extras_clip_views">%1$s views</string>
+    <string name="live_extras_clip_open">Open clip %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_follow_raids">Follow raids automatically</string>
+    <string name="settings_follow_raids_summary">When the channel you\'re watching raids another, open that channel by itself (the stream goes to the mini player or stops, as when you open any channel). Off: a banner offers \"Go now\"</string>
+    <string name="settings_clip_previews">Clip previews</string>
+    <string name="settings_clip_previews_summary">A small card with thumbnail, title and length under messages that link a Twitch clip (looked up on Twitch only while this is on)</string>
+
+    <!-- User card -->
+    <string name="live_extras_gifted_here">Gifted %1$s subs here</string>
+</resources>

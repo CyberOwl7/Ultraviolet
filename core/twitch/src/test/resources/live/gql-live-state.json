@@ -1,0 +1,419 @@
+{
+ "data": {
+  "u0": {
+   "id": "1333550860",
+   "viewablePoll": null
+  },
+  "c0": {
+   "id": "1333550860",
+   "activePredictionEvents": [],
+   "lockedPredictionEvents": [
+    {
+     "id": "949fb899-171c-427d-bef3-1b5582403cee",
+     "title": "⬥ Who will win the map?",
+     "status": "LOCKED",
+     "createdAt": "2026-11-25T21:18:37.358466144Z",
+     "predictionWindowSeconds": 700,
+     "lockedAt": "2026-11-25T21:30:17.43654087Z",
+     "winningOutcome": null,
+     "outcomes": [
+      {
+       "id": "3ea26596-c72f-43e4-9129-3e7c88ca6d7b",
+       "title": "Buff Enjoyers",
+       "color": "BLUE",
+       "totalPoints": 1884694,
+       "totalUsers": 200
+      },
+      {
+       "id": "5ed7aac8-1a75-40ed-9023-36f91cb1cfba",
+       "title": "Kastalia",
+       "color": "PINK",
+       "totalPoints": 219773,
+       "totalUsers": 94
+      }
+     ]
+    }
+   ],
+   "pinnedChatMessages": {
+    "edges": [
+     {
+      "node": {
+       "id": "a05a4ea3-5fe8-4933-b52f-dd28e513a53e",
+       "type": "MOD",
+       "startsAt": "2026-11-25T21:38:15Z",
+       "endsAt": null,
+       "updatedAt": "2026-11-25T21:38:20Z",
+       "pinnedBy": {
+        "id": "90578418",
+        "displayName": "C0RSAKA"
+       },
+       "pinnedMessage": {
+        "id": "26f06294-dcbf-4ce6-8ee4-dca406054355",
+        "sentAt": "2026-11-25T21:35:40.116391655Z",
+        "sender": {
+         "id": "129262772",
+         "login": "lotudev",
+         "displayName": "LotuDev",
+         "chatColor": "#FF7F50"
+        },
+        "content": {
+         "text": "New merch in the store, by @milkboxfrog. Code BLACKFRIDAY for 10% off",
+         "fragments": [
+          {
+           "text": "New merch in the store, by ",
+           "content": null
+          },
+          {
+           "text": "@milkboxfrog",
+           "content": {
+            "__typename": "User"
+           }
+          },
+          {
+           "text": ". Code BLACKFRIDAY for 10% off",
+           "content": null
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   },
+   "hypeTrain": {
+    "execution": null
+   }
+  },
+  "u1": {
+   "id": "26194208",
+   "viewablePoll": null
+  },
+  "c1": {
+   "id": "26194208",
+   "activePredictionEvents": [],
+   "lockedPredictionEvents": [],
+   "pinnedChatMessages": {
+    "edges": [
+     {
+      "node": {
+       "id": "fbe86b89-67b2-4cae-b8b9-7df02e599c72",
+       "type": "MOD",
+       "startsAt": "2026-11-25T18:22:24Z",
+       "endsAt": null,
+       "updatedAt": "2026-11-25T18:22:26Z",
+       "pinnedBy": {
+        "id": "674582863",
+        "displayName": "Diamond__Duck"
+       },
+       "pinnedMessage": {
+        "id": "fbe86b89-67b2-4cae-b8b9-7df02e599c72",
+        "sentAt": "2026-11-25T18:22:24.287325757Z",
+        "sender": {
+         "id": "674582863",
+         "login": "diamond__duck",
+         "displayName": "Diamond__Duck",
+         "chatColor": "#8A2BE2"
+        },
+        "content": {
+         "text": "$1.5M wager leaderboard: mitchjones.vip + $62K daily giveaway: discord.gg/MitchJones & 2k: x.com/MitchJonez/status/2125654102038261861",
+         "fragments": [
+          {
+           "text": "$1.5M wager leaderboard: ",
+           "content": null
+          },
+          {
+           "text": "mitchjones.vip",
+           "content": null
+          },
+          {
+           "text": " + $62K daily giveaway: ",
+           "content": null
+          },
+          {
+           "text": "discord.gg/MitchJones",
+           "content": null
+          },
+          {
+           "text": " & 2k: ",
+           "content": null
+          },
+          {
+           "text": "x.com/MitchJonez/status/2125654102038261861",
+           "content": null
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   },
+   "hypeTrain": {
+    "execution": null
+   }
+  },
+  "u2": {
+   "id": "182714869",
+   "viewablePoll": null
+  },
+  "c2": {
+   "id": "182714869",
+   "activePredictionEvents": [],
+   "lockedPredictionEvents": [],
+   "pinnedChatMessages": {
+    "edges": [
+     {
+      "node": {
+       "id": "79bbe4dd-aec7-499c-8308-f2757cffd4cd",
+       "type": "MOD",
+       "startsAt": "2026-11-25T21:01:26Z",
+       "endsAt": null,
+       "updatedAt": "2026-11-25T21:01:29Z",
+       "pinnedBy": {
+        "id": "186486209",
+        "displayName": "URKOPEREZ16"
+       },
+       "pinnedMessage": {
+        "id": "79bbe4dd-aec7-499c-8308-f2757cffd4cd",
+        "sentAt": "2026-11-25T21:01:26.561073456Z",
+        "sender": {
+         "id": "186486209",
+         "login": "urkoperez16",
+         "displayName": "URKOPEREZ16",
+         "chatColor": "#008000"
+        },
+        "content": {
+         "text": "🟣+30s 🟢+90s | DESCUENTO EN REGALADAS | SORTEO y EMBLEMA para SUBS | https://peereira7.com | LUME X KIDD KEO https://lumefest.es/fiesta/inauguracion",
+         "fragments": [
+          {
+           "text": "🟣+30s 🟢+90s | DESCUENTO EN REGALADAS | SORTEO y EMBLEMA para SUBS | ",
+           "content": null
+          },
+          {
+           "text": "https://peereira7.com",
+           "content": null
+          },
+          {
+           "text": " | LUME X KIDD KEO ",
+           "content": null
+          },
+          {
+           "text": "https://lumefest.es/fiesta/inauguracion",
+           "content": null
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   },
+   "hypeTrain": {
+    "execution": null
+   }
+  },
+  "u3": {
+   "id": "28579002",
+   "viewablePoll": null
+  },
+  "c3": {
+   "id": "28579002",
+   "activePredictionEvents": [],
+   "lockedPredictionEvents": [],
+   "pinnedChatMessages": {
+    "edges": [
+     {
+      "node": {
+       "id": "48443f14-94f8-4fab-b864-110b67d0773b",
+       "type": "MOD",
+       "startsAt": "2026-11-25T20:19:56Z",
+       "endsAt": null,
+       "updatedAt": "2026-11-25T20:20:01Z",
+       "pinnedBy": {
+        "id": "241174607",
+        "displayName": "luizastellars"
+       },
+       "pinnedMessage": {
+        "id": "72a7d4c9-fa41-48fa-a862-b3c22647e71a",
+        "sentAt": "2026-11-25T20:19:52.291007024Z",
+        "sender": {
+         "id": "241174607",
+         "login": "luizastellars",
+         "displayName": "luizastellars",
+         "chatColor": "#FF009B"
+        },
+        "content": {
+         "text": "Votem no cellbit para criador de conteudo do ano no TGA! 🏆 https://cellbit.live/votar",
+         "fragments": [
+          {
+           "text": "Votem no cellbit para criador de conteudo do ano no TGA! 🏆 ",
+           "content": null
+          },
+          {
+           "text": "https://cellbit.live/votar",
+           "content": null
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   },
+   "hypeTrain": {
+    "execution": null
+   }
+  },
+  "u4": {
+   "id": "37402112",
+   "viewablePoll": null
+  },
+  "c4": {
+   "id": "37402112",
+   "activePredictionEvents": [],
+   "lockedPredictionEvents": [],
+   "pinnedChatMessages": {
+    "edges": []
+   },
+   "hypeTrain": {
+    "execution": null
+   }
+  },
+  "u5": {
+   "id": "39154778",
+   "viewablePoll": null
+  },
+  "c5": {
+   "id": "39154778",
+   "activePredictionEvents": [],
+   "lockedPredictionEvents": [],
+   "pinnedChatMessages": {
+    "edges": [
+     {
+      "node": {
+       "id": "82a7b3d4-5fb1-403d-b2a8-2000efcf0e57",
+       "type": "MOD",
+       "startsAt": "2026-11-25T12:19:57Z",
+       "endsAt": null,
+       "updatedAt": "2026-11-25T12:19:58Z",
+       "pinnedBy": {
+        "id": "273088846",
+        "displayName": "alexagree"
+       },
+       "pinnedMessage": {
+        "id": "c9ea602b-b413-4946-849a-4697db3d49cb",
+        "sentAt": "2026-11-25T12:19:56.027107342Z",
+        "sender": {
+         "id": "100135110",
+         "login": "streamelements",
+         "displayName": "StreamElements",
+         "chatColor": "#5B99FF"
+        },
+        "content": {
+         "text": "РЕСТОК КОВРОВ: https://recrentshop.ru/",
+         "fragments": [
+          {
+           "text": "РЕСТОК КОВРОВ: ",
+           "content": null
+          },
+          {
+           "text": "https://recrentshop.ru/",
+           "content": null
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   },
+   "hypeTrain": {
+    "execution": null
+   }
+  },
+  "u6": {
+   "id": "69214305",
+   "viewablePoll": null
+  },
+  "c6": {
+   "id": "69214305",
+   "activePredictionEvents": [],
+   "lockedPredictionEvents": [],
+   "pinnedChatMessages": {
+    "edges": [
+     {
+      "node": {
+       "id": "35c85f9e-58e4-4eb8-a689-b67cb37517b6",
+       "type": "MOD",
+       "startsAt": "2026-11-25T14:20:38Z",
+       "endsAt": null,
+       "updatedAt": "2026-11-25T14:24:02Z",
+       "pinnedBy": {
+        "id": "69214305",
+        "displayName": "Kanonxo"
+       },
+       "pinnedMessage": {
+        "id": "4aed35bb-c087-443b-98b5-efbe2a74a61c",
+        "sentAt": "2026-11-25T14:20:37.021888746Z",
+        "sender": {
+         "id": "69214305",
+         "login": "kanonxo",
+         "displayName": "Kanonxo",
+         "chatColor": "#00FF7F"
+        },
+        "content": {
+         "text": "FOLLOW ME ON INSTAGRAM: https://instagram.com/kanonbei (@kanonbei)",
+         "fragments": [
+          {
+           "text": "FOLLOW ME ON INSTAGRAM: ",
+           "content": null
+          },
+          {
+           "text": "https://instagram.com/kanonbei",
+           "content": null
+          },
+          {
+           "text": " (",
+           "content": null
+          },
+          {
+           "text": "@kanonbei",
+           "content": {
+            "__typename": "User"
+           }
+          },
+          {
+           "text": ")",
+           "content": null
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   },
+   "hypeTrain": {
+    "execution": {
+     "id": "cbbdfbf8-0aec-4041-a028-13f44f75fbfa",
+     "startedAt": "2026-11-25T21:59:13.669666263Z",
+     "expiresAt": "2026-11-25T22:04:13.669666263Z",
+     "endedAt": null,
+     "endReason": null,
+     "progress": {
+      "goal": 1600,
+      "progression": 1300,
+      "total": 1300,
+      "level": {
+       "value": 1
+      }
+     }
+    }
+   }
+  }
+ },
+ "extensions": {
+  "durationMilliseconds": 68,
+  "requestID": "01M8ABJV1YKN5044W180CDG72Y"
+ }
+}

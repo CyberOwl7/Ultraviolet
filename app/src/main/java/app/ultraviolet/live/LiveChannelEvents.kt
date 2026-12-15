@@ -1,0 +1,182 @@
+package app.ultraviolet.live
+
+import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.emotes.LiveEmotes
+import app.ultraviolet.session.SessionStore
+import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.live.HermesClient
+import app.ultraviolet.twitch.live.HermesEvent
+import app.ultraviolet.twitch.live.LiveEvent
+import app.ultraviolet.twitch.live.LiveEventParser
+import app.ultraviolet.twitch.live.LiveSnapshot
+import app.ultraviolet.twitch.live.LiveStateGql
+import app.ultraviolet.twitch.live.LiveTopics
+import app.ultraviolet.twitch.live.TopicSignal
+import app.ultraviolet.twitch.live.watch
+import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.stream.StreamEvent
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.update
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * What viewers see live in a channel besides chat, from Twitch's Hermes socket ([HermesClient]): polls,
+ * predictions, hype trains, pinned messages and channel point redemptions, plus the viewer's own points events for
+ * whoever wants them ([userPoints]). Everything here fails softly: a refused topic just shows nothing (and leaves a
+ * line in Settings › Debug under "live").
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@Singleton
+class LiveChannelEvents @Inject constructor(
+    private val hermes: HermesClient,
+    private val state: LiveStateGql,
+    private val prefs: LiveEventsPrefs,
+    private val session: SessionStore,
+    private val webLogin: WebLoginStore,
+    private val directory: ChannelDirectory,
+    private val liveEmotes: LiveEmotes,
+) {
+    private val _rewardLabels = MutableStateFlow<Map<String, RewardLabel>>(emptyMap())
+    /** Reward ID -> name and cost, learned from redemptions seen (so messages sent with a reward can be labelled). */
+    val rewardLabels: StateFlow<Map<String, RewardLabel>> = _rewardLabels.asStateFlow()
+
+    /** Poll, prediction, hype train and pin events of [channelId] while collected (nothing when switched off). */
+    fun banners(channelId: String): Flow<LiveEvent> = prefs.enabled.flatMapLatest { on ->
+        if (!on || channelId.isBlank()) {
+            emptyFlow()
+        } else {
+            val topics = listOf(LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.pins(channelId))
+            merge(*topics.map { hermes.topic(it).parsed() }.toTypedArray())
+        }
+    }
+
+    /** What is running in [channelId] right now (website GraphQL), or null when Twitch didn't answer. */
+    suspend fun snapshot(channelId: String): LiveSnapshot? = catching {
+        state.snapshot(channelId)
+    }.orElse { e ->
+        DebugLog.warn(TAG, "Current poll/prediction/pin not available: ${e.javaClass.simpleName}")
+        null
+    }
+
+    /**
+     * Chat extras for [channelId]'s chat (channel screen and multi-view): channel point redemptions as
+     * [ChatEvent.ChannelActivity] lines for viewers, and 7TV's live emote changes (applied to RoomEmotes; nothing
+     * is emitted for them). Redemptions with text are left out: they arrive as chat messages already (with their
+     * reward ID). On the user's own channel EventSub brings redemptions, so Hermes isn't asked for them.
+     */
+    fun chatEvents(channelId: String): Flow<ChatEvent> = merge(redemptions(channelId), liveEmotes.follow(channelId))
+
+    private fun redemptions(channelId: String): Flow<ChatEvent> = prefs.enabled.flatMapLatest { on ->
+        if (!on || channelId.isBlank()) return@flatMapLatest emptyFlow()
+        hermes.topic(LiveTopics.redemptions(channelId)).parsed().mapNotNull { e ->
+            val r = e as? LiveEvent.Redeemed ?: return@mapNotNull null
+            if (r.powerUp) return@mapNotNull null // power-ups aren't points rewards; their chat messages show them
+            remember(r.redemption.reward.id, r.redemption.reward.title, r.redemption.reward.cost)
+            if (r.inputRequired || session.account?.userId == channelId) null
+            else ChatEvent.ChannelActivity(StreamEvent.RedemptionAdded(r.redemption, r.redemption.redeemedAt))
+        }
+    }
+
+    /**
+     * Live changes to [channelId]'s rewards while collected (the rewards sheet): redemptions by anyone (a reward rests
+     * or sells out) and [LiveEvent.RewardUpdated] (the streamer paused it, it rested, came back in stock). Shares the
+     * Hermes topic with [chatEvents]; nothing when live events are off.
+     */
+    fun rewardChanges(channelId: String): Flow<LiveEvent> = prefs.enabled.flatMapLatest { on ->
+        if (!on || channelId.isBlank()) return@flatMapLatest emptyFlow()
+        hermes.topic(LiveTopics.redemptions(channelId)).parsed().filter { it is LiveEvent.RewardUpdated || (it is LiveEvent.Redeemed && !it.powerUp) }
+    }
+
+    /**
+     * The viewer's own channel points events ([LiveEvent.PointsEarned], [LiveEvent.ClaimAvailable]) in every channel,
+     * while collected. Needs the twitch.tv web login (Hermes refuses the topic anonymously: SUB007); without one,
+     * or if Twitch refuses, the flow just stays quiet. For the channel points features (claiming on
+     * `claim-available` instead of polling).
+     */
+    fun userPoints(): Flow<LiveEvent> = userPointsFeed().mapNotNull { (it as? PointsSignal.Event)?.event }
+
+    /**
+     * [userPoints] plus whether the topic is being delivered right now ([PointsSignal.Live]), so the channel points
+     * row polls only while it isn't (no web login, live events off, socket down, topic refused).
+     */
+    fun userPointsFeed(): Flow<PointsSignal> = combine(webLogin.login, prefs.enabled, ::Pair).flatMapLatest { (login, on) ->
+        if (login == null || !on) {
+            flowOf(PointsSignal.Live(false))
+        } else {
+            flow<PointsSignal> {
+                emit(PointsSignal.Live(false))
+                val userId = runCatching { directory.user(login)?.id }.getOrNull()
+                if (userId == null) {
+                    DebugLog.warn(TAG, "Points events: couldn't look up the web login's user ID")
+                    return@flow
+                }
+                val topic = LiveTopics.userPoints(userId)
+                emitAll(
+                    hermes.watch(topic, auth = true).mapNotNull { s ->
+                        when (s) {
+                            is TopicSignal.Live -> PointsSignal.Live(s.on)
+                            is TopicSignal.Message -> parse(topic, s.type, s.payload)?.let { PointsSignal.Event(it) }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    private fun parse(topic: String, type: String, payload: kotlinx.serialization.json.JsonObject): LiveEvent? =
+        LiveEventParser.parse(topic, type, payload).also {
+            if (it == null && type !in IGNORED) DebugLog.log(TAG, "Unhandled ${HermesClient.topicKind(topic)} message: ${type.take(40)}")
+        }
+
+    private fun Flow<HermesEvent>.parsed(): Flow<LiveEvent> = mapNotNull { e ->
+        if (e !is HermesEvent.Message) return@mapNotNull null
+        LiveEventParser.parse(e.topic, e.type, e.payload).also {
+            if (it == null && e.type !in IGNORED) DebugLog.log(TAG, "Unhandled ${HermesClient.topicKind(e.topic)} message: ${e.type.take(40)}")
+        }
+    }
+
+    private fun remember(rewardId: String, title: String, cost: Long) {
+        if (rewardId.isEmpty() || title.isEmpty()) return
+        val label = RewardLabel(title, cost.takeIf { it > 0 })
+        _rewardLabels.update { if (it[rewardId] == label) it else (it - rewardId + (rewardId to label)).entries.toList().takeLast(MAX_TITLES).associate { e -> e.toPair() } }
+    }
+
+    private companion object {
+        const val TAG = "live"
+        const val MAX_TITLES = 300
+
+        /** Message types known and not used (so they don't fill the debug log). */
+        val IGNORED = setOf(
+            "custom-reward-updated", "custom-reward-created", "custom-reward-deleted", "redemption-status-update",
+            "hype-train-conductor-update", "hype-train-approaching", "hype-train-cooldown-expiration",
+            "community-goal-updated", "community-goal-contribution", "points-spent", "reward-redeemed", "automatic-reward-redeemed",
+        )
+    }
+}
+
+/** What [LiveChannelEvents.userPointsFeed] emits. */
+sealed interface PointsSignal {
+    /** The viewer's points topic is (true) or isn't (false) being delivered right now. */
+    data class Live(val on: Boolean) : PointsSignal
+    data class Event(val event: LiveEvent) : PointsSignal
+}
+
+/** A channel point reward as chat labels it: its name and, when known, its cost in points. */
+data class RewardLabel(val title: String, val cost: Long? = null)

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_save_in">Download in %1$s</string>
+    <string name="downloads_started">Downloading: see the notification, or Downloads in the home menu</string>
+    <string name="downloads_failed">Download failed</string>
+    <string name="downloads_delete">Delete download</string>
+    <string name="downloads_done">Downloaded</string>
+    <string name="downloads_queued">Waiting</string>
+    <string name="downloads_progress">%1$d%%</string>
+    <string name="downloads_total">%1$s on the phone</string>
+    <string name="downloads_close">Close</string>
+    <string name="downloads_empty">Past broadcasts you download (the gear in the video player) show here and play without a connection.</string>
+</resources>

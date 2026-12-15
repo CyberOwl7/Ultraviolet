@@ -1,0 +1,524 @@
+package app.ultraviolet.ui.channel
+
+import androidx.activity.compose.BackHandler
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.unit.TextUnit
+import coil3.compose.AsyncImage
+import androidx.compose.ui.graphics.Color
+import app.ultraviolet.ui.nav.splitCard
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
+import app.ultraviolet.R
+import app.ultraviolet.settings.PlayerBackAction
+import app.ultraviolet.settings.pipAllowed
+import app.ultraviolet.ui.player.LocalPlayer
+import app.ultraviolet.ui.player.rememberPlayerUiViewModel
+import app.ultraviolet.ui.channelextras.ChannelExtrasRow
+import app.ultraviolet.twitch.helix.Stream
+import app.ultraviolet.ui.common.LocalPip
+import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.rememberCrossfadeImage
+import app.ultraviolet.ui.nav.LocalAppActions
+import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.rememberIsInPip
+import app.ultraviolet.ui.common.uptime
+import app.ultraviolet.ui.mod.ChannelModBar
+import app.ultraviolet.ui.mod.ChannelModDialogs
+import app.ultraviolet.ui.mod.ChannelModViewModel
+import app.ultraviolet.ui.mod.ModSnackbarHost
+import app.ultraviolet.ui.mod.PinnedMessageBanner
+import app.ultraviolet.ui.mod.rememberChatModHooks
+import app.ultraviolet.ui.chat.ChannelChatDialogs
+import app.ultraviolet.ui.chat.ChannelChatViewModel
+import app.ultraviolet.ui.chat.ChatBanners
+import app.ultraviolet.ui.chat.ModCardHistoryText
+import app.ultraviolet.ui.chat.ModCardViewerActions
+import app.ultraviolet.ui.chat.rememberChatDecor
+import app.ultraviolet.ui.common.FullscreenSystemBars
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChannelScreen(
+    onBack: () -> Unit,
+    guest: Boolean = false,
+    openMultiView: () -> Unit = {},
+    vm: ChannelViewModel = hiltViewModel(),
+    modVm: ChannelModViewModel = hiltViewModel(),
+    chatVm: ChannelChatViewModel = hiltViewModel(),
+) {
+    val modHooks = rememberChatModHooks(modVm)
+    val decor = rememberChatDecor(chatVm, vm)
+    val state by vm.state.collectAsStateWithLifecycle()
+    val badges by vm.badges.collectAsStateWithLifecycle()
+    val adBreak by vm.adBreak.collectAsStateWithLifecycle()
+    val blockAds by vm.blockAds.collectAsStateWithLifecycle()
+    val supportMode by vm.supportMode.collectAsStateWithLifecycle()
+    val prefs by vm.playbackPrefs.collectAsStateWithLifecycle()
+    val choices by vm.choices.collectAsStateWithLifecycle()
+    val stats by vm.stats.collectAsStateWithLifecycle()
+    val saved by vm.saved.collectAsStateWithLifecycle()
+    // The player menu's Rewind… (Rewind.kt).
+    var rewind by remember { mutableStateOf(false) }
+    if (rewind) state.user?.let { u -> RewindDialog(u, state.stream, onDismiss = { rewind = false }) }
+    val player = LocalPlayer.current
+    val pip = LocalPip.current
+    val activity = LocalActivity.current
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val inPip = rememberIsInPip()
+    val title = state.user?.displayName ?: state.login
+
+    DisposableEffect(vm) {
+        vm.onShown()
+        onDispose { vm.onHidden() }
+    }
+    // Opening a channel replaces whatever the mini player was playing, even before (or if) this one plays.
+    LaunchedEffect(player) {
+        val other = player?.currentMediaItem?.mediaId
+        if (player != null && other != null && other != state.login) {
+            player.stop()
+            player.clearMediaItems()
+            vm.playbackEnded()
+        }
+    }
+    // Start the stream once both the URL and the player are there.
+    LaunchedEffect(player, state.video) {
+        val video = state.video
+        if (player != null && video is VideoState.Ready) {
+            if (player.currentMediaItem?.mediaId != state.login || player.playbackState == Player.STATE_IDLE) {
+                player.setMediaItem(mediaItem(state.login, video.url, title, state.stream, state.user?.profileImageUrl))
+                player.prepare()
+            }
+            player.play()
+            vm.playbackStarted()
+        }
+    }
+    // Leaving the channel: the stream goes on in the mini player (if that's on and it plays), else it stops.
+    // PiP and keeping the screen on are handled app-wide (AppNav), as the mini player needs them too.
+    val keepInMiniPlayer by rememberUpdatedState(prefs.miniPlayer && state.video is VideoState.Ready)
+    // Pulled down (or the chevron): the user asked for the mini player, whatever the setting says.
+    val minimizing = remember { mutableStateOf(false) }
+    val playable by rememberUpdatedState(state.video is VideoState.Ready)
+    // Back set to "close the player" (Settings › Picture-in-picture & background): the stream stops with the screen.
+    val closing = remember { mutableStateOf(false) }
+    DisposableEffect(player) {
+        onDispose {
+            val keep = !closing.value && (keepInMiniPlayer || (minimizing.value && playable))
+            // Only this channel's own stream: another channel screen may already have started its own.
+            if (!keep && player?.currentMediaItem?.mediaId == state.login) {
+                player?.stop()
+                player?.clearMediaItems()
+                vm.playbackEnded()
+            }
+        }
+    }
+    FullscreenSystemBars(activity, landscape)
+    val toggleFullscreen = {
+        activity?.requestedOrientation =
+            if (landscape) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+    }
+
+    val minimize = rememberMinimizeState()
+    // Called once the screen has shrunk into the mini window's spot (by a swipe, or the chevron below).
+    val onMinimize = {
+        minimizing.value = true
+        onBack()
+    }
+    val canMinimize = !inPip && state.video is VideoState.Ready && !minimize.leaving
+    // While it shrinks, the screen it covers shows behind it (its last picture, see NavMotion's Backdrop).
+    DisposableEffect(minimize) {
+        val stop = app.ultraviolet.ui.nav.Backdrop.want { minimize.progress > 0f }
+        onDispose { stop() }
+    }
+    // Back while the stream plays, as Settings › Picture-in-picture & background says. With the mini player: the same
+    // shrink into it, instead of the screen sliding off first.
+    val uiPrefs by rememberPlayerUiViewModel().prefs.collectAsStateWithLifecycle()
+    val backPlaying = !inPip && state.video is VideoState.Ready
+    val pipAllowed = pip?.supported == true && uiPrefs.pipAllowed(choices.lurking, choices.lurkSound)
+    BackHandler(enabled = canMinimize && keepInMiniPlayer && !landscape && uiPrefs.playerBack == PlayerBackAction.MiniPlayer) {
+        minimize.collapse(onMinimize)
+    }
+    BackHandler(enabled = backPlaying && (uiPrefs.playerBack == PlayerBackAction.Pip || uiPrefs.playerBack == PlayerBackAction.Background)) {
+        // PiP isn't offered while lurking muted (unless Settings says so): out of the app without a window then.
+        if (uiPrefs.playerBack == PlayerBackAction.Pip && pipAllowed) pip?.enter()
+        else if (pip != null) pip.leaveWithoutPip() else activity?.moveTaskToBack(true)
+    }
+    BackHandler(enabled = backPlaying && uiPrefs.playerBack == PlayerBackAction.Close) {
+        closing.value = true
+        onBack()
+    }
+    // Stream info: folded/unfolded by swipes on it and on the player, remembered (StreamInfoSwipes). In landscape the
+    // title shows and hides with the player controls; the stats above the chat fold the same way as in portrait.
+    val portraitInfo = rememberStreamInfoState(landscape = false)
+    val landscapeInfo = rememberStreamInfoState(landscape = true)
+    val landscapeStats = landscape && prefs.chatInLandscape && prefs.showStats && state.video is VideoState.Ready
+    // Lurking with the video folded away: a slim bar in its place, chat gets the room (in landscape too).
+    val lurkCollapsed = choices.lurking && prefs.lurkCollapses && !inPip
+    val videoSwipes = uiPrefs.videoSwipes
+    val swipes = rememberPlayerSwipes(
+        info = if (!landscape) portraitInfo else if (landscapeStats) landscapeInfo else null,
+        minimize = minimize,
+        canMinimize = canMinimize,
+        onMinimize = onMinimize,
+    )
+    val actions = LocalAppActions.current
+    val playerBoxContent = @Composable { modifier: Modifier ->
+        PlayerBox(
+            player = player,
+            video = state.video,
+            title = title,
+            landscape = landscape,
+            inPip = inPip,
+            chatVisible = prefs.chatInLandscape,
+            onBack = onBack,
+            onRetry = vm::retry,
+            onPip = pip?.takeIf { pipAllowed && state.video is VideoState.Ready }?.let { { it.enter() } },
+            onToggleFullscreen = toggleFullscreen,
+            onToggleChat = { vm.setChatInLandscape(!prefs.chatInLandscape) },
+            adBreak = adBreak,
+            showSupportToggle = blockAds && state.user != null,
+            supportMode = supportMode,
+            onSupportMode = vm::setSupportMode,
+            menu = PlayerMenu(
+                audioOnly = choices.audioOnly,
+                lowLatency = prefs.lowLatency,
+                showStats = prefs.showStats,
+                lurking = choices.lurking,
+                onAudioOnly = vm::setAudioOnly,
+                onLowLatency = { vm.setLowLatency(it) },
+                onShowStats = { vm.setShowStats(it) },
+                onLurk = vm::setLurking,
+                onMultiView = { vm.addToMultiView(openMultiView) },
+                onRewind = state.user?.let { { rewind = true } },
+            ),
+            onRefresh = vm::refreshPlayback,
+            onVolumeChosen = { vm.saveVolume(it) },
+            onMinimize = if (canMinimize) ({ minimize.collapse(onMinimize) }) else null,
+            viewers = state.stream?.let { compactCount(it.viewerCount) },
+            modifier = modifier.playerSwipes(swipes, enabled = !inPip && videoSwipes, systemEdge = if (landscape) SYSTEM_EDGE else 0.dp),
+            infoOverlay = if (landscape) {
+                { controlsVisible ->
+                    StreamInfoOverlay(
+                        state.stream, title, state.user?.profileImageUrl, controlsVisible,
+                        insets = WindowInsets.displayCutout.only(if (prefs.chatInLandscape) WindowInsetsSides.Start else WindowInsetsSides.Horizontal),
+                    ) {
+                        // Tags, follow, go-live bell and the channel menu, as under the title in portrait.
+                        ChannelExtrasRow(state.user, state.stream, vm::onFollowChanged, overVideo = true)
+                    }
+                }
+            } else {
+                null
+            },
+        )
+    }
+    // The player moves between the layouts below (portrait, landscape, PiP) instead of being created anew in
+    // each: its video surface survives entering and leaving PiP and rotating, so there's no black flash.
+    val latestPlayerBox by rememberUpdatedState(playerBoxContent)
+    val playerBox = remember { movableContentOf { modifier: Modifier -> latestPlayerBox(modifier) } }
+    val infoBoxes = @Composable {
+        if (prefs.showStats && state.video is VideoState.Ready) LiveInfoBoxes(stats, onJumpToLive = vm::jumpToLive)
+    }
+    val inputBounds = remember { ChatInputBounds() }
+    val focusManager = LocalFocusManager.current
+    // The message box, hidden by holding the badge button; a swipe up on the chat (or its handle) shows it again.
+    var inputHidden by rememberSaveable { mutableStateOf(false) }
+    val showInput = rememberSwipeUpToShowInput(enabled = inputHidden && !guest) { inputHidden = false }
+    val chatInput = @Composable {
+        if (guest) GuestChatNotice() else ChatInput(vm, state.replyTo?.let { "@${it.login}" }, inputBounds, inputHidden, { inputHidden = it })
+    }
+    // Title, extras row and info boxes, foldable by a swipe up (portrait and lurk layouts).
+    val streamInfo = @Composable {
+        CollapsibleStreamInfo(
+            portraitInfo,
+            peek = { StreamInfoPeek(state.stream?.title?.ifBlank { null } ?: title, onExpand = { portraitInfo.animateTo(true) }) },
+        ) {
+            Column(Modifier.fillMaxWidth().animateContentSize(Motion.move())) {
+                StreamInfo(
+                    state.stream, title, saved, state.user?.profileImageUrl,
+                    onToggleSaved = vm::toggleSaved.takeIf { state.user != null },
+                    loading = state.user == null && !state.notFound,
+                    onProfile = { actions.openProfile(state.login) }.takeIf { state.user != null },
+                )
+                // The row appears once the channel is known: its room is kept meanwhile, so nothing jumps.
+                Box(Modifier.fillMaxWidth().heightIn(min = EXTRAS_ROW).background(MaterialTheme.colorScheme.surfaceContainer)) {
+                    ChannelExtrasRow(state.user, state.stream, vm::onFollowChanged) // tags, follow, go-live bell, channel page (ui/channelextras)
+                }
+                infoBoxes()
+            }
+        }
+    }
+    // Chat banners (Shared Chat, polls, ...) grow and shrink instead of pushing the chat in one jump.
+    val chatBanners = @Composable {
+        Column(Modifier.fillMaxWidth().animateContentSize(Motion.move())) { app.ultraviolet.ui.live.LiveStreamBanners(vm); ChatBanners(chatVm, vm) }
+    }
+    // The chat, its mod bar and input: the same in every layout but for what sits above it and the text size.
+    // Typing: the keyboard takes the lower half, so the stream info, chat banners and pinned message fold away (kept,
+    // not dropped, so nothing they run restarts) and the chat's newest lines stay in sight above the box. The video
+    // stays as it is: the chat only ever gives up its own room.
+    val typing = WindowInsets.isImeVisible && inputBounds.focused
+    val chatPane: @Composable ColumnScope.(top: @Composable () -> Unit, fontSize: TextUnit) -> Unit = { top, fontSize ->
+        ChatStack(
+            top = { Box(Modifier.foldedAway(typing)) { top() } },
+            banners = { Box(Modifier.foldedAway(typing)) { chatBanners() } },
+        ) {
+            ChatList(vm.lines, badges, vm::replyTo, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor)
+            PinnedMessageBanner(modVm, Modifier.align(Alignment.TopCenter).foldedAway(typing))
+            ModSnackbarHost(modVm, Modifier.align(Alignment.BottomCenter))
+        }
+        ChannelModBar(modVm)
+        chatInput()
+    }
+
+    // Two cards: the player (with the status bar strip above it) and the chat (with the system bars and keyboard
+    // below it), each opaque, so nothing under the screen shows through the chat while it slides in or out or
+    // shrinks into the mini window. Opening and leaving, they move apart and together (NavMotion's splitCard).
+    val surface = MaterialTheme.colorScheme.surface
+    BoxWithConstraints(
+        Modifier.fillMaxSize().minimizeTransform(minimize)
+            .clearChatFocusOnTouchOutside(inputBounds, focusManager),
+    ) {
+        // Small or oddly shaped windows (split screen, foldables, big font): the video never takes more than
+        // its share, so the chat and its box keep room; in landscape the chat panel narrows the same way.
+        val videoMax = maxHeight * VIDEO_MAX_FRACTION
+        val chatWidth = minOf(LANDSCAPE_CHAT_WIDTH, maxWidth * LANDSCAPE_CHAT_MAX_FRACTION)
+        when {
+            inPip -> playerBox(Modifier.fillMaxSize())
+            lurkCollapsed -> Column(Modifier.fillMaxSize()) {
+                Box(Modifier.splitCard(fromTop = true).fillMaxWidth().background(surface).statusBarsPadding()) {
+                    LurkBar(title, onStop = { vm.setLurking(false) })
+                }
+                Column(Modifier.splitCard(fromTop = false).weight(1f).fillMaxWidth().background(surface).navigationBarsPadding().imePadding()) {
+                    chatPane(streamInfo, 14.sp)
+                }
+            }
+            landscape -> Row(Modifier.fillMaxSize()) {
+                playerBox(Modifier.splitCard(fromTop = true).weight(1f).fillMaxHeight())
+                if (prefs.chatInLandscape) {
+                    Surface(Modifier.splitCard(fromTop = false).width(chatWidth).fillMaxHeight()) {
+                        Column(Modifier.navigationBarsPadding().imePadding().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End))) {
+                            chatPane({
+                                if (landscapeStats) {
+                                    CollapsibleStreamInfo(
+                                        landscapeInfo,
+                                        peek = { StreamInfoPeek(stringResource(R.string.info_stats_peek), onExpand = { landscapeInfo.animateTo(true) }) },
+                                    ) { infoBoxes() }
+                                }
+                            }, 13.sp)
+                        }
+                    }
+                }
+            }
+            else -> Column(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.splitCard(fromTop = true).fillMaxWidth().background(Color.Black).statusBarsPadding(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    playerBox(Modifier.heightIn(max = videoMax).aspectRatio(16f / 9f))
+                }
+                Column(Modifier.splitCard(fromTop = false).weight(1f).fillMaxWidth().background(surface).navigationBarsPadding().imePadding()) {
+                    chatPane(streamInfo, 14.sp)
+                }
+            }
+        }
+    }
+    // Sheets and dialogs are windows of their own, drawn over the picture-in-picture window too: none in PiP. What
+    // was open (kept by the view models) comes back when the screen does.
+    if (!inPip) {
+        // Moderators: user card and bot-wave dialog (see ui/mod), with the actions everyone has on the card.
+        ChannelModDialogs(
+            modVm,
+            cardExtras = { card -> ModCardViewerActions(card, chatVm, vm, onDone = modVm::closeUserCard) },
+            cardMessage = { m -> ModCardHistoryText(m, vm.lines, vm.emotes.rooms, badges, decor) },
+        )
+        // Everyone: user card, badge info, rewards (see ui/chat).
+        ChannelChatDialogs(chatVm, vm, vm.lines)
+        // Tap an emote in chat: its details (see emotes/EmoteInfoSheet.kt).
+        app.ultraviolet.emotes.EmoteInfoHost(vm.emotes)
+    }
+    // Raids, live viewer count, stream ended (Hermes, see ui/live/StreamLiveUi.kt).
+    app.ultraviolet.ui.live.ChannelLiveEffects(vm)
+}
+
+@Composable
+private fun StreamInfo(
+    stream: Stream?,
+    name: String,
+    saved: Boolean,
+    avatarUrl: String?,
+    onToggleSaved: (() -> Unit)?,
+    loading: Boolean = false,
+    /** The channel's page (tapping the picture). */
+    onProfile: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            rememberCrossfadeImage(avatarUrl), onProfile?.let { stringResource(R.string.profile_open) },
+            Modifier.padding(end = 10.dp).size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .then(if (onProfile != null) Modifier.clickable(onClick = onProfile) else Modifier),
+        )
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(stream?.title?.ifBlank { null } ?: name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (stream != null) {
+                GameAndStats(
+                    stream.gameName,
+                    listOf("${compactCount(stream.viewerCount)} viewers", uptime(stream.startedAt)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (loading) {
+                // The second line's room while the channel loads, so the block doesn't grow when it arrives.
+                Text("", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (onToggleSaved != null) {
+            IconButton(onClick = onToggleSaved) {
+                Icon(
+                    if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                    stringResource(if (saved) R.string.channel_unsave else R.string.channel_save),
+                    tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** The most of the screen's height the video takes in portrait (the rest is the stream info and chat). */
+private const val VIDEO_MAX_FRACTION = 0.45f
+private val LANDSCAPE_CHAT_WIDTH = 340.dp
+/** The most of the width the landscape chat panel takes. */
+private const val LANDSCAPE_CHAT_MAX_FRACTION = 0.42f
+
+/** Height of the extras row (ui/channelextras), kept while it waits for the channel. */
+private val EXTRAS_ROW = 44.dp
+
+/**
+ * Stream info, chat banners and the chat list share what is left once the mod bar and the chat box below have their
+ * room: being in one weighted column, they are measured after those, so a long pinned message, a poll and a hype
+ * train at once, or the keyboard taking half the screen, can never squeeze the chat box away. The banners take at
+ * most [BANNERS_MAX_FRACTION] of the space under the stream info and scroll beyond that; the chat list gets the rest.
+ */
+@Composable
+private fun ColumnScope.ChatStack(top: @Composable () -> Unit, banners: @Composable () -> Unit, chat: @Composable BoxScope.() -> Unit) {
+    Column(Modifier.weight(1f).fillMaxWidth()) {
+        top()
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val bannersMax = maxHeight * BANNERS_MAX_FRACTION
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().heightIn(max = bannersMax).verticalScroll(rememberScrollState())) { banners() }
+                Box(Modifier.weight(1f).fillMaxWidth(), content = chat)
+            }
+        }
+    }
+}
+
+private const val BANNERS_MAX_FRACTION = 0.5f
+
+/**
+ * [folded]: takes no room and shows nothing (nor takes touches), but stays composed, so its state and what it runs
+ * carry on; unfolded it is back as it was.
+ */
+private fun Modifier.foldedAway(folded: Boolean): Modifier =
+    if (!folded) this else this.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+        layout(placeable.width, 0) {} // measured, never placed
+    }
+
+/** Guests can read chat but not write: in place of the input box. */
+@Composable
+private fun GuestChatNotice() {
+    Text(
+        stringResource(R.string.guest_chat_read_only),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
+    )
+}
+
+private fun mediaItem(login: String, url: String, name: String, stream: Stream?, avatar: String?): MediaItem =
+    MediaItem.Builder()
+        .setMediaId(login)
+        .setUri(url)
+        .setMimeType(MimeTypes.APPLICATION_M3U8)
+        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(url.toUri()).build())
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(name)
+                .setArtist(stream?.title)
+                .setArtworkUri(avatar?.toUri())
+                // For the notification's category picture (NotificationPicture).
+                .setExtras(android.os.Bundle().apply { stream?.gameId?.let { putString(app.ultraviolet.playback.NotificationPicture.EXTRA_GAME_ID, it) } })
+                .build(),
+        )
+        .build()
+
+/** The top of the window in landscape where a downward pull is the system's (status bar, notifications): playerSwipes. */
+private val SYSTEM_EDGE = 40.dp

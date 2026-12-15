@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Motion, foldable stream info, own channel from the avatar, tag search (branch claude/ui-motion). -->
+<resources>
+    <!-- Start screen: the account picture in the top bar -->
+    <string name="motion_own_channel">Your channel</string>
+
+    <!-- Channel screen: stream info folded away by a swipe up -->
+    <string name="motion_info_show">Show stream info</string>
+
+    <!-- Browse: live streams with a tag -->
+    <string name="motion_tag_all">Live with this tag, most viewers first.</string>
+    <plurals name="motion_tag_top">
+        <item quantity="one">The most watched live stream with this tag.</item>
+        <item quantity="other">The %1$d most watched live streams with this tag.</item>
+    </plurals>
+    <string name="motion_tag_from_search">Twitch\'s tag directory didn\'t answer: live channels found by searching for the tag.</string>
+    <string name="motion_tag_from_loaded">Twitch didn\'t answer: only streams already loaded in the app are shown.</string>
+    <string name="motion_tag_none">Nobody is live with the tag \"%1$s\" right now.</string>
+</resources>

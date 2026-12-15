@@ -1,0 +1,65 @@
+package app.ultraviolet.twitch
+
+import app.ultraviolet.twitch.helix.HelixClient
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class HelixClientTest {
+    private val server = MockWebServer()
+    private val tokens = Fixtures.FakeTokens()
+    private lateinit var helix: HelixClient
+
+    @Before fun setUp() {
+        server.start()
+        helix = HelixClient(OkHttpClient(), "client", tokens, server.url("/helix").toString())
+    }
+
+    @After fun tearDown() = server.close()
+
+    @Test
+    fun `refreshes the token once after a 401 and retries`() = runTest {
+        server.enqueue(MockResponse.Builder().code(401).body("""{"error":"Unauthorized","status":401,"message":"Invalid OAuth token"}""").build())
+        server.enqueue(MockResponse.Builder().code(200).body(
+            """{"data":[{"id":"1","login":"me","display_name":"Me","extra":"ignored"}]}""",
+        ).build())
+
+        val users = helix.getUsers()
+        assertEquals("Me", users.single().displayName)
+        assertEquals(1, tokens.refreshCalls)
+        assertEquals("Bearer token-1", server.takeRequest().headers["Authorization"])
+        val retry = server.takeRequest()
+        assertEquals("Bearer token-2", retry.headers["Authorization"])
+        assertEquals("client", retry.headers["Client-Id"])
+    }
+
+    @Test
+    fun `follows pages of followed streams`() = runTest {
+        server.enqueue(MockResponse.Builder().body(
+            """{"data":[{"id":"a","user_id":"1","user_login":"one","user_name":"One","viewer_count":5}],"pagination":{"cursor":"c1"}}""",
+        ).build())
+        server.enqueue(MockResponse.Builder().body(
+            """{"data":[{"id":"b","user_id":"2","user_login":"two","user_name":"Two"}],"pagination":{}}""",
+        ).build())
+
+        val streams = helix.getAllFollowedStreams("me")
+        assertEquals(listOf("one", "two"), streams.map { it.userLogin })
+        server.takeRequest()
+        assertTrue(server.takeRequest().url.toString().contains("after=c1"))
+    }
+
+    @Test
+    fun `sends a chat message as JSON`() = runTest {
+        server.enqueue(MockResponse.Builder().body("""{"data":[{"message_id":"x","is_sent":true}]}""").build())
+        val sent = helix.sendChatMessage("chan", "me", "hello", replyParentMessageId = "p")
+        assertTrue(sent.isSent)
+        val body = server.takeRequest().body!!.utf8()
+        assertTrue(body, body.contains("\"broadcaster_id\":\"chan\"") && body.contains("\"reply_parent_message_id\":\"p\""))
+    }
+}

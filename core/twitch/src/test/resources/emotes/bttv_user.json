@@ -1,0 +1,60 @@
+{
+ "id": "555943515393e61c772ee968",
+ "bots": [
+  "snusbot"
+ ],
+ "avatar": "https://static-cdn.jtvnw.net/jtv_user_pictures/forsen-profile_image-48b43e1e4f54b5c8-300x300.png",
+ "channelEmotes": [
+  {
+   "id": "5f3eb452b2efd65d77e867ed",
+   "code": "forsenBlunder",
+   "imageType": "png",
+   "animated": false,
+   "userId": "555943515393e61c772ee968"
+  },
+  {
+   "id": "61fed4db06fd6a9f5be380bb",
+   "code": "forsenCoomer",
+   "imageType": "gif",
+   "animated": true,
+   "userId": "555943515393e61c772ee968",
+   "width": 28,
+   "height": 27
+  },
+  {
+   "id": "652a9deda1072c9ec8e3ef7b",
+   "code": "eShrug",
+   "imageType": "png",
+   "animated": false,
+   "userId": "555943515393e61c772ee968",
+   "width": 77,
+   "height": 28
+  }
+ ],
+ "sharedEmotes": [
+  {
+   "id": "54fa92ee01e468494b85b553",
+   "code": "RebeccaBlack",
+   "imageType": "png",
+   "animated": false,
+   "user": {
+    "id": "5561169bd6b9d206222a8c19",
+    "name": "nightdev",
+    "displayName": "NightDev",
+    "providerId": "29045896"
+   }
+  },
+  {
+   "id": "5590b223b344e2c42a9e28e3",
+   "code": "EZ",
+   "imageType": "png",
+   "animated": false,
+   "user": {
+    "id": "558f7862b344e2c42a9e2822",
+    "name": "helloboat",
+    "displayName": "helloboat",
+    "providerId": "39819556"
+   }
+  }
+ ]
+}

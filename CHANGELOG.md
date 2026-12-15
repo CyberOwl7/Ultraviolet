@@ -1,0 +1,1052 @@
+# Changelog
+
+All notable changes to Ultraviolet. Newest first.
+
+**Branches don't edit this file.** Each branch writes its changes to its own fragment, `changelog.d/<branch>.md`
+(`node scripts/changelog.js new`); see `changelog.d/README.md`. The fragments are folded in here on `main` when a
+version is released (`node scripts/changelog.js release`).
+
+## [Unreleased]
+
+## [1.8.26] – 2026-12-14
+
+### Added
+- The mini player says when an ad break is blocked, with the seconds left, instead of just freezing.
+- Moderation: in your own channel, the "Blocked terms & bans" sheet also lists your VIPs and moderators, with a
+  button to take the role away.
+- **Creator support** (Settings › Creator support): let the app lurk its creator's Twitch channel (ShorkSeven) in the
+  background while it is live, muted and in the lowest quality like auto-lurk, optionally with priority (ahead of the
+  auto-lurk list; streaks still to keep come first). Works with auto-lurk on or off. The channel is followed by its
+  Twitch ID, so a name change doesn't lose it. About a week after the app is first opened it asks once whether to
+  turn this on; it's off until you say yes.
+
+### Changed
+- The "unknown command" reply lists every command the app knows (/me, and /raid, /vip, /mod in your own channel).
+
+### Fixed
+- Downloads resume after Twitch's playlist token ran out (after a restart, a lost connection, or started again
+  after failing): the playlist address is asked for afresh each time.
+- Night mode starts fresh after a seek instead of holding a loud passage's low volume into a quiet one.
+- Tapping a whisper notification when the app wasn't running opens that conversation, not only the list.
+- Mention alerts while away now also notify while the stream is in picture-in-picture, where chat is out of sight.
+- Category and title alerts match title words as whole words, like chat filters: "art" no longer matches
+  "Starting soon". `*` stands for any letters (`drop*` matches "drops" and "dropping"); `/.../` is a regular expression.
+
+### Developer
+- Downloads: the download index (a database) is read off the main thread; the list polled it there every second.
+
+## [1.8.25] – 2026-12-14
+
+### Added
+- Night mode for the player's sound (player menu › Night mode, the moon in the mini player, a multi-view tile's
+  menu): a compressor that tames loud moments and lifts quiet speech, so a stream stays clear at a low volume
+  without blasting. Silence and room hiss aren't lifted. One switch for every player, kept across launches; in the
+  multi-view each stream is compressed on its own and still goes to the ear picked for it.
+
+### Fixed
+- The "Live now" widget no longer risks updating itself in an endless loop when the app has no other background
+  work scheduled (a known Android quirk with WorkManager and widgets).
+- Multi-view: "Try again" on a tile that gave up after repeated errors gets the full set of retries again instead of
+  failing at the next hiccup; a tile whose stream ended is no longer restarted when the network or the data saver
+  comes back.
+- Whispers are saved one write at a time, so two whispers at once can't corrupt the saved conversations.
+- A failed or not yet started download no longer stands in for the video: it plays from Twitch as before.
+- A chat filter line of only `*` no longer hides all of chat; text typed into chat filters or category alerts is
+  saved even when Settings is closed right after typing.
+
+## [1.8.24] – 2026-12-14
+
+### Added
+- Category and title alerts (Settings › Notifications, with go-live notifications on): get notified when a followed or saved channel that is live plays a chosen category, or has a chosen word in its title or tags (e.g. "drops", "subathon"). Works for channels whose go-live bell is off, so you can hear only about what matters.
+- Continue watching: past broadcasts and videos you started and didn't finish show in a row on top of the Following › Live list, with how far along each is and the time left. Tap to resume where you left off; ✕ takes one off the row.
+- Landscape: the stream info over the video now has Follow / Following, the go-live bell and the channel menu (channel page, chat search, mute, open in browser) next to the tags, as in portrait.
+- Mention alerts while away (Settings › Chat, off by default): a notification when someone @mentions or replies to you in a channel that plays while the app is out of sight (in the background, the mini player or auto-lurk). One notification per channel with its last few mentions; tap to open the channel.
+- Offline downloads: save a past broadcast or video on the phone from the gear menu in the video player (360p to 1080p), then watch it without a connection. Home ⋮ › Downloads lists them with progress and size, and deletes them. Downloads run in the background with a progress notification and resume after a restart.
+- Quick Settings tile for auto-lurk: add "Auto-lurk" to the notification shade's tiles to start or stop it without opening the app. It shows whether auto-lurk is on and how many channels it is lurking.
+- Whispers: read and send Twitch whispers in the app. Open them from the home screen's ⋮ menu (with the unread count) or the Whisper chip on a user card; a whisper that arrives while the app is open or playing posts a notification. Twitch offers no whisper history, so conversations are kept on the phone from now on. No new login needed.
+
+### Changed
+- Faster app start and smoother scrolling in chat and lists after an update: the app now ships a baseline profile, so Android compiles the start screen, channel screen, chat and player code ahead of time instead of interpreting it at first.
+- Streams start faster after the app was closed: the connection speed measured on Wi-Fi and on mobile data (up to 12 hours ago) and the latency level learned in the last 30 minutes are kept across launches, so the first stream starts at the right quality instead of guessing.
+
+### Developer
+- `app/src/main/baseline-prof.txt` (hand-written rules) and `androidx.profileinstaller`, which installs it on sideloaded (Obtainium) installs.
+- Removed 29 unused imports and one unused string (`saved_offline`).
+
+## [1.8.23] – 2026-12-13
+
+### Added
+- **Your own chat highlights and filters** (Settings › Chat › Highlights and filters): highlight messages with your words or from chatters you pick (they look like mentions of you), and hide messages with words or from chatters (bots, spoilers) without blocking anyone on Twitch. Whole words, `*` wildcards and `/regular expressions/`. Works in the multi-view chat and on chat history too.
+- **Search chat** (channel screen ⋮ › Search chat): searches the channel's chat kept on the phone (up to 3,000 messages), newest first; all words must match, and `from:name` keeps one chatter's messages.
+- **Moderation: blocked terms and the banned list.** The mod bar's "Blocked terms & bans" opens both: add or remove blocked terms (moderators too), and in your own channel see who is banned or timed out, by whom and why, and unban them.
+- **The user card says when someone is banned or timed out** (until when, by whom) in your own channel.
+- **`/raid`, `/unraid`, `/vip`, `/unvip`, `/mod` and `/unmod`** in your own channel's chat box. VIPs and moderators need two new permissions, asked for at the next login (no "log in again" banner; the command says so if they're missing).
+- **Pure black** (Settings › Appearance, under the dark-surfaces switch): true black behind screens and chat for OLED screens, instead of the tinted near-black.
+- **Chat text size** (Settings › Chat): 80 % to 180 %, on the channel screen, the multi-view chat and replays.
+- **Rewind** (player ⚙ › Rewind…): plays the stream's past broadcast, being recorded as it goes, from 1, 5, 15 or 30 minutes back or from the start, in the video player. The live stream pauses meanwhile and picks up at live when played again. Needs a channel that saves past broadcasts.
+- **Settings backup and restore** (Settings › Backup & restore): save your settings and lists (saved channels, multi-view, streak and auto-lurk lists, muted channels, chat filters, emote favourites…) to one file, and put them back from it on a reinstall or a new phone. Logins and passwords aren't in it.
+- **Sleep timer** in the player's ⚙ menu and a multi-view tile's menu: 15 minutes to 2 hours, then the stream pauses (the multi-view stops). The menu shows the minutes left and turns it off. Background lurks for watch streaks aren't affected.
+- **"Live now" home-screen widget:** up to six live channels you follow or saved, most viewers first; tap one to watch, ⟳ to refresh. It updates every 30 minutes and with each go-live check.
+- **Launcher shortcuts:** long-press the app icon for the channels you watched last.
+
+### Changed
+- **Multi-view tiles are as sturdy as the single stream:** no network, an expired stream link or a broken stream are worked through the same way (with "No connection" / "Reconnecting…" on the tile and Try again once it gives up), Twitch's timestamp jumps after a streamer reconnects are corrected for, and the latency target learns from how late the video arrives. Each tile shows its latency in a corner.
+
+### Fixed
+- **Settings says when the twitch.tv login has expired.** When Twitch refuses it as expired while starting a stream, the twitch.tv login card shows it and offers Log in again.
+- **Logging out stops background lurks and a running streak save**, which went on playing as the old account.
+- **The mini player hears raids and the stream ending.** With Settings › Live events › Follow raids on, a raid opens the raided channel; a stream that ends plays out and the mini player closes, as on the channel screen.
+- **Multi-view tiles follow raids and stream ends too:** a raided tile switches to the raided channel (with Follow raids on), an ended stream stops instead of retrying, and it loads again when the channel comes back live.
+
+## [1.8.22] – 2026-12-12
+
+### Changed
+- Less network and battery use: the ad-break backup's token is only kept fresh while a stream actually plays (not while
+  it's paused, stopped or offline), the multi-view refreshes titles and viewer counts only while it's on screen, a
+  multi-view tile whose stream keeps failing retries less and less often (up to every 30 s), and the multi-view
+  notification is only updated when what it shows changes.
+
+## [1.8.21] – 2026-12-12
+
+### Added
+- Multi-view keeps playing when you leave the app or the screen turns off, with every stream it was playing and
+  each one's ear. A "Multi-view playing" notification names the streams heard, brings the app back, and has Stop.
+  It follows Settings › Picture-in-picture & background like a single stream: Keep playing (the default) leaves the
+  heard streams as they are and drops the muted ones to the lowest quality; Lurk, Lurk with sound, Pause and Stop
+  work as they do for one stream.
+
+### Changed
+- Multi-view: opening a channel from a stream pauses the multi-view as before, and it picks up again at live when
+  you come back.
+
+## [1.8.20] – 2026-12-12
+
+### Changed
+- Ad breaks play through more smoothly: the ad-free backup copy is kept ready all the time (its token renewed in
+  the background), and the first playlist of a break waits a moment for it instead of running dry, so the stream
+  no longer pauses briefly when a break starts.
+- No more dark overlay over the stream during an ad break. When nothing could replace the ads and the picture
+  stands still, a small note at the top says how long until the stream is back (the "watch the ads" button comes
+  with the controls). The "backup stream" label only shows with the controls.
+
+## [1.8.19] – 2026-12-11
+
+### Developer
+- **Cleanup of the recent multi-view and rewards work.** "Split ears" saves the multi-view in one write instead of one
+  per stream (now a tested pure function in `MultiStreams`); a redemption's reward state is applied by one helper that
+  reuses `epochMillis`; the saved-redemptions store reads its preferences once when trimming. No change in behaviour.
+
+## [1.8.18] – 2026-12-11
+
+### Fixed
+- Channel point rewards: a reward on cooldown no longer turns into "Sold out for this stream" a moment after its
+  countdown starts (Twitch reports a resting reward as out of stock). The countdown now runs to its end, and "sold
+  out" shows only when its limit per stream is really used up.
+
+## [1.8.17] – 2026-12-11
+
+### Added
+- Multi-view: hear several streams at once. The speaker icon on a stream adds it to what you hear or mutes it
+  (tapping the stream itself still plays only that one).
+- Multi-view: put a stream in one ear. A stream's ⋮ menu has Both ears / Left ear only / Right ear only (the
+  stream's two channels mixed into that ear), and with two or more heard, "Split heard streams left / right"; an
+  L or R badge on the stream shows where it plays. Kept with the multi-view across launches.
+
+### Changed
+- Channel point rewards: cooldowns, sold-out and paused rewards now update in the list as they happen (another
+  viewer redeeming a reward starts its countdown right away), not only when the list is read again.
+- Your own redemptions count toward a reward's per-viewer limit wherever you made them (Twitch's page, another
+  device), and are remembered after closing the app, so a used-up reward stays marked until the stream ends.
+
+### Fixed
+- With the keyboard up, the chat now always shows the newest message. Before, it could stay hidden under the message
+  box until another message arrived (in busy chats, the chat stopped keeping up with the keyboard after the first
+  message).
+- Opening a twitch.tv link from another app (or a notification) while Ultraviolet is open no longer restarts the
+  app and ends the stream that was playing: the channel opens on top of what's there.
+- Rewards: a redemption counted from Twitch's live events before the rewards sheet was first opened no longer
+  wipes what the app remembered about this stream's redemptions and refusals (own limits, rests).
+
+## [1.8.15] – 2026-12-11
+
+### Changed
+- Channel point rewards show up front when they can't be redeemed, greyed out with the reason, instead of only after
+  a tap ends in Twitch's error: paused, sold out for this stream, **your own limit for this stream used**, resting
+  (with a countdown), not enough points, or (offline) probably only while live. Rewards you redeem rest at once for
+  their cooldown, Twitch's refusals are remembered for the stream (also after leaving and reopening the channel), and
+  the open sheet re-reads Twitch's list every 20 seconds, so rests started by other viewers show too.
+- Typing in chat: the stream info, chat banners and pinned message fold away while the keyboard is up, so more of
+  the chat is in sight; the video stays as it is.
+
+### Fixed
+- Opening a Twitch link from another app (a clip on Reddit) no longer opens a second copy of Ultraviolet inside that app; it goes to the one you have open.
+- Picture-in-picture with a sheet or dialog open (rewards, a user card, an emote's details, clip): the sheet no longer covers the PiP window. It comes back when you return to the app.
+- The newest chat messages slid out of sight under the message box when the keyboard opened (until the next
+  message came in). The chat now stays on its newest line whenever it shrinks while you're following it.
+
+## [1.8.13] – 2026-12-10
+
+### Added
+- Home screen menu (⋮ next to your profile picture): **Start auto-lurk** / **Stop auto-lurk**, so the background lurk
+  starts right away without opening a channel.
+
+### Changed
+- Auto-lurk plays up to **two channels at once** (Twitch credits at most two channels watched at the same time; one
+  while you watch a stream in the app), watch streak channels first. Lurks have players of their own, so they keep
+  going while you use the app, and a streak lurk now ends once the picture has actually played long enough (buffering
+  doesn't count).
+- Lurked minutes are reported to Twitch like the app's own player (Settings › Watch streak › Report minutes watched).
+
+### Fixed
+- Watch streaks: a stream that started and ended between two checks (Android delays background checks while the phone
+  sleeps) was never noticed, so its streak was never saved. It is now found from its past broadcast.
+- A missed streak whose background save couldn't start right then (the lurk busy, low battery…) was given up on after
+  one try. It is now tried on every check until 3 hours before Twitch's window closes, and a save that didn't play
+  through is tried again.
+- After a save, the app asks Twitch again and saves once more (up to 3 times) while the streak is still suspended,
+  until Twitch says it's kept.
+
+## [1.8.12] – 2026-12-09
+
+### Fixed
+- Watch streaks: a stream still to keep now takes over from an auto-lurk by turns; a stream that can't be played no longer holds up the others; no background lurks in quiet hours (as the auto-lurk dialog says); auto-lurk-list channels are only checked while auto-lurk is on.
+- Watch streaks: a stream watched in the app that Twitch didn't count is now found and saved by the background check; a failed Twitch read no longer erases its earlier answer; clips of a later, unseen stream aren't used to save a missed one; a clip watched at another speed counts.
+- Watch streaks: the missed-stream and saving notifications say "clip" when there is no past broadcast; a reminder is no longer lost when a check is cut short.
+- Player menu: "Add to multi-view" lines up with the other items.
+- Watch streaks: a background lurk or save no longer gets stuck when the player won't connect; a stream that can't be played no longer cuts the running lurk short; a stream taken over in the app is no longer stopped by the background check; clips made after the app last saw a missed stream live are tried too; a failed quick re-check no longer delays the next one; the saving notification keeps the running save's channel and kind.
+
+## [1.8.11] – 2026-12-09
+
+### Added
+- An auto-lurk list, separate from the watch streak list: the headphones above a channel's chat put it on the
+  auto-lurk list, the flame (was the bell) on the watch streak list. Both lists are in Settings › Watch streak.
+- Missed streams without a past broadcast are saved by watching one clip of that stream to its end, which Twitch
+  counts too: in the background, and with Save on the Following page. Only clips made during that stream are used.
+
+### Changed
+- Following page: the watch streak no longer sits on the stream's picture, where it could collide with the viewer count or the channel picture. It now shows below the picture, beside the tags on a wide card and under them on a narrow one.
+- Auto-lurk plays streams by priority: first those still to watch for the streak (the watch streak list first,
+  the longest running first), each until it counts, then the auto-lurk list by turns, the one lurked least first.
+  A lurk for a streak cuts a turn short, and the next lurk starts as soon as one ends. Stopping a lurk from its
+  notification leaves that stream alone. Quiet hours no longer stop the background lurk, only reminders.
+- With auto-lurk on, missed streams are saved in the background by themselves (also for the auto-lurk list).
+- Dropdown menus are rounded panels in the app's theme with rounded rows; choice menus mark the current option with
+  a tinted row and a check icon, and settings show their current choice as a pill with an arrow.
+
+### Fixed
+- Watch streaks: once a stream is over, Twitch is asked whether the streak is intact, suspended (missed, still
+  savable) or gone. Channels watched elsewhere show as kept and channels whose streak is already lost no longer ask
+  to be saved; the missed-stream notification and the background save skip both.
+
+## [1.8.10] – 2026-12-09
+
+### Added
+- Watch streaks on the Following page: live channels show "Streak kept" (green, only once Twitch confirmed it), "Streak not confirmed" (amber: watched here, Twitch hasn't said so) or "Streak at risk" (red), with the count when known. With the twitch.tv login the app reads your streak count from Twitch, so it also finds streaks it didn't know.
+- Missed a stream? Twitch keeps a streak of 3 or more if you watch 5 minutes of the missed stream's past broadcast within 24 hours. Such streaks are listed on top of Following with a Save button that opens that broadcast; channels picked for reminders also get a notification. Optional: "Save missed streaks by themselves" plays it muted in the background (needs the battery exemption, as auto-lurk).
+- Hold the badge button next to the chat box to hide the message box; swipe up on the chat (or tap its handle) to bring it back.
+
+### Changed
+- Everything about watch streaks (reminders, the kept notification, auto-lurk, saving missed streaks, the minutes-watched experiment) is now on its own page: Settings › Watch streak.
+
+### Fixed
+- Saving missed watch streaks: when the background save can't play the past broadcast, you now get the notification instead of nothing; it keeps the phone awake while it plays, waits while you use the app or auto-lurk plays, and a stream that is only restarting isn't reported as missed.
+- Watch streak status: a streak count that fell (or Twitch saying "no streak") no longer counts as kept or as a streak to save, a count read late no longer hides a missed stream, and Save no longer opens another stream's past broadcast.
+- Watch streak reminders with more than 20 picked channels live at once: the extra ones were taken for offline.
+- The missed-stream notification uses the channel's name and the app's time format, with the date when it isn't today.
+- Clip and video links opened from other apps (a clip shared on Reddit) open in the app's player; before, the app just opened. clips.twitch.tv links can open in the app too (allow them under App info › Open by default).
+- Saving missed watch streaks: a background save that failed right away could go untold; you now always get the notification.
+- Following no longer shows a stream as missed during the first half hour after it ended, while it may only be restarting (as the notification already waited).
+
+## [1.8.9] – 2026-12-07
+
+### Changed
+- Swiping down on the player minimises it even when the stream info or stats are swiped away; bring them back by tapping or swiping down on the line left under the player.
+
+### Fixed
+- Landscape: pulling the status bar and notifications down from the top edge no longer starts minimising the stream.
+- Stream stats in narrow boxes (landscape, beside chat): words no longer break mid-word ("catchin / g up") and values aren't cut off ("1080…"); the texts get a little smaller instead, the same in every box.
+
+## [1.8.8] – 2026-12-05
+
+### Added
+- Multi-view: ad breaks are filled with an ad-free backup copy of the stream, as a single stream's are (with Settings › Block ads and Keep playing during ads on). The tile keeps playing, with a small "Ad break skipped · backup stream" note; only when no copy is free of ads does it show the ad-break notice. The search starts as soon as Twitch announces a break.
+- Multi-view streams use your twitch.tv login like a single stream does, so channels you're subscribed to (or all, with Turbo) play without ads there too.
+
+## [1.8.7] – 2026-12-05
+
+### Fixed
+- Stream stats: when a box's second line wraps, a number stays with its unit ("target / 2.5 s" rather than "target 2.5 / s").
+
+## [1.8.6] – 2026-12-04
+
+### Added
+- Multi-view chat shows the earlier messages of every channel when it opens (all together, in time order), and clip previews under messages with a clip link, as a single stream's chat does.
+- Multi-view: while an ad break is being skipped in a tile, it says so ("Ad break blocked", and roughly when the stream is back) instead of staying black.
+- Shoutouts show in chat (and the multi-view's chat), as on Twitch: a "Shoutout to …" card when the streamer or a moderator gives one. Tap it to open that channel (the stream when live, its page when not). Needs Settings › Live events on.
+
+### Changed
+- Power-ups that unlock or modify an emote: the emotes, and the ways to modify one, are now spread in even columns across the whole dialog, without the gap on the right. Modifier names can take two lines.
+- Full screen without chat (landscape or a tablet) is remembered: minimising the player and opening the stream again, starting another stream, or reopening the app keeps chat hidden until you show it again with the chat button.
+
+### Fixed
+- Stream stats: with large text, the line under a box ("target 3.5 s", "Catching up", the speed it's heading for, the bitrate) was cut off. When those lines can't fit at your text size, every box now keeps room for two lines, so they show in full and the stats area stays the same height as they change.
+
+## [1.8.5] – 2026-12-04
+
+### Changed
+- Chat spaces messages as Twitch's website does: repeated spaces show as one, and the invisible characters bots add to get past Twitch's duplicate-message check no longer leave a double gap. Copying a message still gives its text exactly as sent.
+
+## [1.8.4] – 2026-12-04
+
+### Fixed
+- Latency no longer reads far too high (e.g. 30 s while the stream plays 1–2 s behind) after a streamer drops packets or reconnects and Twitch's timestamps fall behind real time; the player also stops chasing that phantom latency (endless catch-up, jumps to live, stalls).
+- Stream stats: after a streamer's connection drops and comes back, Twitch's own timestamps for the stream can be tens of seconds off, and the latency then read 30 s or more while the stream was really a few seconds behind. The player also sped up to catch up with that and ran its buffer dry. It now measures the latency from the video still arriving live instead.
+
+## [1.8.3] – 2026-12-03
+
+### Changed
+- The chat box starts each message with a capital letter (your keyboard's Shift is on for the first letter). Tap Shift off first for a message that starts with a lowercase emote name.
+- The video player's volume works like the live player's: the slider is always shown next to the speaker, and both show the level as a percentage. Videos start at the same volume as live streams, and changing it in either one keeps it for both.
+
+### Fixed
+- A channel's custom power-ups (bought with Bits) showed under Rewards for 0 points; they're now with the other Bits power-ups, opening Twitch's page to buy them.
+- The streamer's @ suggestion in the chat box had no avatar unless they had chatted; it now has one like everyone else's.
+- On a channel you moderate, opening someone's channel page from their user card left the card open: a back swipe from that page then flashed the card and didn't go back to the stream. Open channel, Mention and Reply now close the card, as they do on everyone's card.
+
+## [1.8.0] – 2026-12-03
+
+### Added
+- **Settings shows the version and build ID** at the bottom of the main Settings page, e.g. `Ultraviolet
+  1.8.0-beta.1 (build 3fa9c1e)`, so every build on the phone can be told apart. Revert: revert the "Settings shows
+  version and build ID" commit (follow-up PR to #131).
+
+### Changed
+- **Less idle work, one copy of the login link rules.**
+  - Chat no longer wakes every 120–150 ms when nothing arrives: the chat views and multi-view chat sleep until a
+    message comes, then batch as before.
+  - A viewer's card stops redrawing on every chat update.
+  - Dates and times reuse their formatters instead of building one per list item.
+  - Both login web views (device-code and twitch.tv login) share one set of rules for which links stay, are
+    blocked or open in the browser.
+  - The three stream grids share one layout.
+  - `release.js` runs its git/gh checks through shared helpers.
+  Revert: revert this branch's merge commit.
+- **Code cleanup (no feature changes).** A single shared helper now formats durations and countdowns, and another
+  reads Twitch timestamps; both replace several private copies. The duplicated full-screen system-bars code, the
+  Home insets and the `changelog.js` version read are each down to one place. Faster paths:
+  - stream playlist and playback-token responses are read off the main thread;
+  - Settings search no longer recompiles its regexes on each keystroke;
+  - chat name colours are remembered per row;
+  - the latency regexes are skipped when their tags are absent.
+  Video and clip times now always use ASCII digits, as the stream-manager countdowns already did. Revert: revert
+  this branch's merge commit.
+
+### Fixed
+- **Multi-view "Not sent" lines name the reason** when Twitch gives only a code (they said nothing before); both chat
+  views word drop reasons the same way. Revert: revert this branch's merge commit.
+
+### Developer
+- **Build scripts checked.** README now describes what `build`/`rebuild` really do before building (GitHub's latest
+  `main`; another branch only when it has work GitHub lacks) and lists the `-Refresh` switch; the runner no longer
+  reads the redundant `UV_NO_INSTALL` variable (`Publish release` passes `-NoInstall`). Revert: revert this branch's
+  merge commit.
+- PRs that change `scripts/` now get a *Scripts check* workflow: `scripts/run.ps1` must parse and the node script
+  tests must pass. HANDOFF and a `build.gradle.kts` comment point at the current script docs. Revert: delete
+  `.github/workflows/scripts-check.yml` (same commit as above).
+- **One script runner for every platform.** `scripts/run.ps1` (`build`, `test`, `rebuild`, `send-apk`, `publish`,
+  `make-key`, `setup`) replaces `build.ps1`/`build.sh`, `rebuild.*`, `send-apk.*`, `publish-release.*` and
+  `make-release-key.*`; each task has a `.cmd` (Windows double-click) and a same-named `.sh` (Linux/macOS, needs
+  `pwsh`) in `scripts/`. New: `Test Ultraviolet`; `Rebuild Ultraviolet (all)` now also runs the tests; `Send APK to
+  phone` also offers a build when the source changed since the newest APK. Revert: revert this branch's merge commit.
+
+## [1.7.0] – 2026-12-03
+
+### Added
+- Channel pages in the app: banner, picture, followers, join date, last live (or live now), Watch live / Open chat, Follow, the go-live bell and Share, with About (bio, links, schedule, panels), Suggestions (live channels Twitch suggests on that page), Videos and Clips tabs. Offline channels open it from the lists, search (tapped, or typed and Enter), the activity list, user cards ("Open channel"), channel links in chat and the streamer's picture on the stream screen; live channels still open straight to the stream. Channel menus have one "Channel page" item for it, in place of the twitch.tv page (mobile and desktop site) items; "Open in browser" stays.
+- Video player: past broadcasts, highlights, uploads and clips play in the app, with play/pause, skipping 10 s (buttons or a double tap), a seek bar to scrub, volume, full screen, picture-in-picture, quality and speed (0.25× to 2×). Videos resume where you left off; sub-only videos play with your twitch.tv login if you're subscribed. Opening a video ends the live stream that was playing.
+- Chat replay for channel videos: the chat as it was at that point in the video, under the video (beside it in full screen, with a button to hide it), with the channel's badges and 7TV/BTTV/FFZ emotes. It follows seeking and skipping.
+- Clip and video links in chat open in the app's player (a video link's `?t=` start time included), and so does tapping a clip's preview card.
+
+### Developer
+- **Windows: four double-click scripts.** `Build Ultraviolet.cmd` asks Release or Debug (Enter = Release; a missing
+  release key is created after a warning) and offers to send the APK over Wi-Fi when no phone is on USB;
+  `Rebuild Ultraviolet (all).cmd` also stops the Kotlin daemon and re-checks dependency downloads; `Send APK to
+  phone.cmd` offers to build an APK first; `Publish release.cmd` now builds the release on this PC, suggests the next
+  version, checks the GitHub CLI, `main`, the JDK/SDK and the key first, and finishes an unfinished release when run
+  again. Removed: the separate debug/release build files, `Run tests.cmd`, `Make new release key.cmd` and the
+  GitHub-builds-it `Publish release` (use `node scripts/release.js <version>`). Revert: revert this branch's merge
+  commit.
+
+## [1.7.0-beta.10] – 2026-12-02
+
+### Added
+- Chat identity: a button left of the chat input (showing your current badge) opens a sheet to pick your global badge, a custom badge for the channel you're in, and your name colour (Twitch's 15 colours, or any colour with Turbo or Prime), with a preview. Needs the twitch.tv login.
+- Twitch's own power-ups for points work in the app: Highlight my message, Send a message in sub-only mode, Unlock a random sub emote, Choose an emote to unlock (emote picker) and Modify a single emote (emote and modifier picker). Bits power-ups still open Twitch's page.
+
+## [1.7.0-beta.7] – 2026-12-02
+
+### Added
+- /me works in chat and multi-chat (also for mods), and /me messages from others show without the colon. Settings › Chat › "/me messages" picks italic, colored or both.
+
+### Fixed
+- Stream stats: the latency no longer reads several seconds (or tens of seconds, after connection trouble) too high, and "jump to live" goes back to live instead of stopping well short or landing too close (which caused stalls right after jumping). The app now measures latency from the live edge when Twitch's timestamps throw the player off.
+
+## [1.7.0-beta.4] – 2026-12-02
+
+### Fixed
+- Chat: no more "connection refused" fallback caused by leftover Twitch chat subscriptions from days ago. The app clears them when it connects and no longer leaves new ones behind when a connection drops mid-setup.
+
+## [1.7.0-beta.3] – 2026-12-01
+
+### Added
+- User cards show when the person was last live ("Last live 28 Nov 2026 (3 days ago)"), or "Live now", under the follow info. Nothing shows for people who have never streamed.
+
+### Fixed
+- Tapping a chat badge opens its info reliably; a tap on a badge's right half used to open the user card instead.
+- Chat: after switching between Wi-Fi and mobile data, the app frees its old Twitch chat connection right away, so the next chat isn't refused for "too many connections" (which made it fall back to the plain chat connection).
+- Chat links with an "@" in them (youtube.com/@name, tiktok.com/@name) are tappable all the way, instead of stopping at the "@".
+
+## [1.7.0-beta.1] – 2026-12-01
+
+### Changed
+- The app says "device" instead of "phone" (e.g. "Saved on device", "Keep chat on this device"), since it runs on tablets too.
+
+### Fixed
+- Chat no longer drops and reloads every few seconds when Twitch refuses the app's chat connection (seen with the same account watching on another device at the same time): the chat is read the way it is when signed out instead, and sending works as usual.
+- A viewer's card in a channel you don't moderate says follow info is only visible to the channel's mods, instead of "Not following" (Twitch no longer shares follows with other viewers).
+
+## [0.2.0-beta.46] – 2026-11-30
+
+### Added
+- **Adaptive latency target:** with Low latency the player now starts 1.5 s behind the broadcaster and only comes
+  down to 1 s after a couple of minutes without trouble. A stall, video that arrives later than the target leaves
+  room for, a connection slower than the quality, or a buffer that runs almost dry moves the target further out
+  (up to 5 s; Normal latency 6-10 s) and gives the player real buffer at the new target, so it doesn't stall again
+  right away; it comes back closer slowly, and more slowly still if a lower target failed before.
+- Streams that can't do low latency get a matching target by themselves: channels without Twitch's low latency,
+  ad breaks (no prefetch around ads), streams through a proxy and multi-view tiles.
+- Settings › Player: **Adapt to connection** (on by default) and **Lowest latency** (Auto, 1 s, 2 s, 3 s).
+- The info boxes show the current target with an arrow when it was raised, and a line saying why and when
+  ("Target 2.5 s · raised after a stall, 40 s ago"). Every change of the target is in the debug log (`playback`).
+- Rewards list: a "Redeem without asking" switch that redeems rewards up to a points limit with one tap (default 500, change it with the pencil). It's off again each time the list opens.
+- Rewards list: Twitch's power-ups have their own tab (points power-ups such as Highlight my message, plus Bits power-ups), used on Twitch's page; your Bits balance shows next to your points.
+- Your current watch streak shows under the chat as Twitch has it (twitch.tv login), not only after you shared it in chat.
+- Multi-view: a reset button clears every stream and the layout with one tap, with Undo for a few seconds.
+- **First version of the app.** Log in with Twitch (approve a code on twitch.tv), see which channels you follow
+  are live, browse the top streams, or open any channel by name.
+- **Watch streams** in a native player: choose the quality or audio only, picture-in-picture, keep listening in
+  the background with lock-screen controls, landscape view with chat beside the video.
+- **Live chat** with badges, Twitch emotes (animated too), your mentions highlighted, replies, deleted messages
+  greyed out, and sub/raid/announcement notices. Send messages, and reply by long-pressing a message.
+- **Ad blocking** (Settings › Block ads, off by default): Twitch's stitched-in ads are taken out of the stream.
+  During an ad break the app keeps playing an ad-free backup copy of the stream when Twitch offers one (Settings ›
+  Keep playing during ads); otherwise the player pauses with a countdown. Pre-rolls end sooner, and playback that
+  freezes around ad breaks is unstuck automatically.
+- **Ad-free with your Twitch account** (Settings): log in to twitch.tv in the app (or paste a token) so Turbo
+  and channel subscriptions remove ads in the player.
+- **Third-party proxy** (Settings, off by default): fetch streams through a proxy server of your choice, after a
+  warning about what that means for privacy and safety. Falls back to Twitch directly if the proxy fails.
+- **Support mode:** tap the heart on a channel's player to let that channel's ads play even with ad blocking on.
+  Manage the list in Settings.
+- **Settings** screen (menu › Settings).
+- **Go-live notifications** (Settings): checked about every 15 minutes.
+- twitch.tv links can open in the app (allow it in App info › Open by default).
+- Cheers in chat show as Twitch shows them: the animated cheer image for the tier (Cheer, Uni and the channel's own cheers), then the amount in the tier's colour, instead of bold "Cheer100" text.
+- Settings › Playback › "Experimental stream token": asks for streams as Twitch's website player, from usher's v2 playlist, and asks again without the login when Twitch refuses the token for it (as Xtra does). Off by default. Under it: "Ask for AV1 too" and "Ask for the token through a proxy" (an HTTP proxy, optional login; the video and your twitch.tv login never go through it).
+- The debug report and build output show a build ID next to the version (e.g. `0.2.0-beta.14 (build 3fa9c1e)`), so a build on the phone can be matched to its commit.
+- **7TV paints and badges in chat:** chatters' 7TV badges appear after their Twitch badges (tap one for its name), and 7TV name paints color their usernames with the paint's gradient, picture, and glow. Both also appear in the user card. Settings › Chat has a new "7TV name paints" switch and a "7TV" badge group. Image paints show their first frame. Names fill in as people chat, because 7TV only announces users whose 7TV extension is active.
+- **BTTV personal emotes:** emotes that BTTV Pro users added for themselves now show in their own messages, like 7TV personal emotes.
+- **Official subscription check:** whether you're subscribed to a channel (for ad-free viewing) is now asked from Twitch's official API first, with the website check as the fallback and for Turbo. The player's "Ad-free: subscribed" note now shows your tier.
+- **User card for everyone:** tap any name in chat for their picture, account age, how long they've followed the
+  channel (when Twitch's website says), and every message of theirs the app has seen in this channel. From there:
+  mention, reply to their last message, copy the name, open their channel, block or unblock, or report on
+  twitch.tv. Moderators get the same actions on their card. Twitch has no API for anyone's full chat history, so
+  the list is what your phone kept and what recent-messages had.
+- **Shared Chat:** a banner shows which channels share the chat, and each message from another channel is marked
+  with that channel's picture (or name, or not at all, in Settings › Chat), with the badges it has over there.
+  Deletions and timeouts in the other channels apply too. Works without a login as well.
+- **Event cards:** subs, resubs, gifted subs (a community gift lists who got them), raids (with the viewer count),
+  coloured announcements, Bits badges, charity donations and watch streak milestones show as cards in chat that
+  you can dismiss.
+- **Redemptions:** channel point rewards that come with a message are highlighted with the reward's name (with the
+  twitch.tv login), and the same reward redeemed again by the same viewer stacks into one row with ×N. On your own
+  channel every redemption shows, stacked the same way.
+- **Polls and predictions** on your own channel show above chat while they run, each dismissible.
+- **Channel points:** your balance above chat, and, if you turn it on in Settings › Chat (off by default), the bonus
+  chest is claimed for you while you watch. Needs the twitch.tv login; Twitch may refuse to let apps claim.
+- **Watch streaks:** your streak in a channel shows once Twitch mentions it in chat. Tap the bell above a channel's
+  chat to get a reminder when it's live and you haven't watched this stream yet, optionally with a Lurk button
+  (muted, lowest quality; still uses data and battery while it plays).
+- **Tap a badge** to see what it is, and hide that badge or whole groups of badges (roles, subscriber, Bits,
+  predictions, Twitch, others) in Settings › Chat, where badges can also be made bigger or smaller.
+- **Deleted messages** can be greyed out (as before), struck through, blurred or hidden; tap one to see it, tap again
+  to hide it.
+- **Message times:** none (default), hours and minutes, with seconds, or with the date, in your phone's 12/24-hour
+  format; long-press a message for its full date and time, Mention and Copy name.
+- **Chat in multi-view:** the chat button opens the chats of all streams together, each message marked with its
+  channel's colour (the same as its stream's frame), or one channel at a time. Hide channels you don't want to
+  read, and write to any of them (the one you're hearing by default).
+- Links in chat are tappable: a twitch.tv channel opens in the app; other Twitch pages (clips, videos) open in the browser; other websites open in the browser or the app that handles them.
+- **Emote picker groups:** Favorites, Recently used, Most used, this channel (its Twitch emotes, then its 7TV, BTTV
+  and FFZ ones), your emotes from other channels grouped by channel (with the channel's name and picture), Twitch
+  extras and global, and the global 7TV/BTTV/FFZ emotes. A row of chips on top jumps between the groups; search
+  still covers everything. Hold an emote to add it to Favorites or see its details.
+- **Emote details:** tap an emote in chat for a sheet with the large (animated) image, the service, what kind it is
+  (e.g. sub emote tier 2, Bits reward, follower, global), the channel it belongs to or who made it, whether you can
+  use it in this chat, and buttons to favorite it, copy its name or open its page. Long-press on a message still
+  opens the message menu.
+- **Emotes of followed channels ahead of time:** in the background, the app downloads the emotes of followed and
+  saved channels that were live in the last 7 days, a few channels at a time, and checks them for changes about
+  once a day, downloading only what's new. It never runs while you're using the app or a stream plays.
+  Settings › Pre-load emotes of followed channels.
+- **Background downloads on Wi-Fi only** (Settings, on by default): background downloads wait for Wi-Fi.
+- **GIF link previews** (Settings, off by default): a small preview under messages with links to GIFs (Giphy, Tenor
+  or any `.gif`); tap it to open the link.
+- Settings › Chat: "Keep keyboard open after sending a message" (on by default). Turn it off to have the keyboard close once a message is sent (channel chat and multi-view chat).
+- **Polls, predictions, hype trains and pinned messages for everyone:** in any channel, they now show as banners
+  over the chat, the way twitch.tv shows them: a running poll or prediction (also one that started before you
+  opened the channel), its result for a while after it ends (✓ on the winner, "points refunded" when canceled), the
+  hype train's level, progress and time left, and the message a moderator pinned. Each can be dismissed.
+- **Channel point redemptions for viewers:** rewards redeemed without a message now appear in chat too, stacking
+  (×N) when the same viewer redeems the same reward again, also in the multi-view chat. Messages sent with a reward
+  show the reward's name even without the twitch.tv login.
+- **7TV live:** emotes a channel adds, removes or renames on 7TV work in chat (and the picker) at once, without
+  reopening the channel; switching the channel's active set too.
+- **7TV personal emotes:** 7TV subscribers' personal emotes show in their own messages.
+- **Settings › Live events:** turns the polls/predictions/hype train/pin banners and redemption rows off. They use
+  the connection Twitch's website uses, which isn't an official API.
+- **Raid banner:** when the channel you're watching raids another, a banner over the chat says "Raiding X in 0:42"
+  with how many viewers are going along, then "Raided X", with **Go now**. **Settings › Live events › Follow raids
+  automatically** (off by default) opens the raided channel by itself when the raid goes (the stream goes to the mini
+  player or stops, as when you open any channel; not in the multi-view).
+- **Live viewer count:** the viewer count in the stream info and next to LIVE on the player updates about every
+  30 seconds as Twitch counts, instead of once a minute.
+- **Stream ended:** when a stream ends while you watch, the player plays out what it has and then stops (instead of
+  retrying for a while), and a banner offers the channel page or to stay in chat. When a channel you have open
+  (offline, or after it ended) goes live, a banner offers **Play**.
+- **Clip previews in chat:** messages with a Twitch clip link get a small card with thumbnail, title, length, channel,
+  who clipped it and views; tap opens the clip. **Settings › Chat › Clip previews** (on by default; nothing is looked
+  up when off).
+- **"Bonus ready"** in the channel points row exactly while a bonus chest is waiting (with the twitch.tv login): the
+  automatic claim, if on, now claims it the moment Twitch offers it, and tapping the chip opens **Claim on Twitch's
+  page**. The balance updates as points come in.
+- **Gifted subs on the user card:** "Gifted N subs here" when chat showed that person's gift total.
+- Chat box: typing @ suggests names of people seen chatting in the channel (since you opened it, plus the earlier messages loaded above the chat), latest first; tap one to complete the mention.
+- **Moderation toolkit** in channels you moderate (or your own). It only shows where Twitch says you are the
+  broadcaster or a moderator.
+- **User card:** tap a name in chat to see the account's age, how long they've followed, what they said in this
+  channel recently (kept on your phone for 14 days), and your own private notes about them. From there: timeout for
+  1 min / 10 min / 1 h / 24 h or a custom time, ban with a reason, unban, warn, delete the message.
+- **Swipe a chat message** right to delete it, or left for a 10-minute timeout. Timeouts and bans come with
+  **Undo** in the message at the bottom; bans always ask first.
+- **Long-press a message** for Reply and Copy (everyone), plus Delete, Timeout, Ban and the user card for
+  moderators.
+- **Ban a bot wave:** long-press a spam message › "Ban everyone who sent this…" lists every account that sent the
+  same text in the last minute (even with invisible characters or counters added), all ticked. Untick anyone to
+  spare, confirm, and the app bans them one by one, pausing when Twitch asks it to slow down.
+- **Mod bar** above the chat box: slow mode, followers-only (with durations), subscribers-only, emote-only, unique
+  chat and shield mode, always showing the channel's current state, plus the AutoMod queue.
+- **Raid and bot detector:** messages per second against the channel's usual pace, with the share of first-time
+  chatters, brand-new accounts and copy-pasted text. A sudden suspicious burst or an incoming raid shows a warning
+  with a one-tap **Lock down** (followers-only for 10 minutes plus emote-only), which you can lift again in one tap.
+- **Moderator chat commands:** `/ban`, `/timeout`, `/unban` (`/untimeout`), `/warn`, `/slow`, `/slowoff`,
+  `/followers`, `/followersoff`, `/subscribers`, `/subscribersoff`, `/emoteonly`, `/emoteonlyoff`, `/uniquechat`,
+  `/uniquechatoff`, `/shield`, `/shieldoff`, `/clear`, `/announce` (and `/announceblue` etc.), with the same defaults
+  as twitch.tv. Start a message with `//` to send text that begins with a slash.
+- **Moderation screen** (menu › Moderation): the channels you moderate, live ones first. Each has tabs for the
+  AutoMod queue (allow or deny), unban requests (approve or deny with a note), the mod log and messages from
+  suspicious users (possible ban evaders, restricted users).
+- **Lurk button on the player** (next to picture-in-picture): the same incognito icon as the media notification's,
+  struck through when not lurking.
+- **Data saver** (Settings › Data saver): on mobile data or any metered connection, either limit the video to a
+  bitrate you pick (250 kbit/s to 5 Mbit/s, shared between multi-view streams), stop streams (chat and the rest keep
+  working), or cut the app's connection completely. Stopped streams say so on the player with **Play anyway**
+  (until the next Wi-Fi) and start again by themselves on Wi-Fi unless turned off.
+- **Font, text size and screen size** (Settings › Appearance): System, Sans serif, Serif, Monospace or Handwriting;
+  text 80-200% and screen (everything) 70-150% of the phone's own sizes.
+- **Picture-in-picture & background** (Settings): what back does on the player (mini player, picture-in-picture,
+  leave the app without a window, close the player); picture-in-picture on leaving the app, separately from the
+  player and from the mini player; picture-in-picture while lurking; lurk with sound in the PiP window; what the
+  stream does on leaving the app without a window, when the screen turns off and when the PiP window is closed (keep
+  playing, lurk muted, lurk with sound, pause, or stop so nothing loads; paused and stopped streams play again at
+  live once you're back); and whether lurk the app switched on by itself ends when you're back.
+- **Integrity token (Experimental)** (Settings › Experimental, with the twitch.tv login; off unless turned on): copies the integrity token
+  Twitch's own page makes while a signed-in Twitch page is open and sends it with the app's follow, unfollow, bonus
+  claim and redeem, to see whether Twitch then accepts them in the app.
+- **Automatic integrity token for the stream token** (Settings › Experimental; on by default): when Twitch refuses the stream token until its integrity check is passed, the app
+  loads the channel's twitch.tv page out of sight, copies the integrity token Twitch's page makes and asks again with
+  it, keeping your twitch.tv login where it can. Needs a phone whose WebView supports profiles.
+- **Report minutes watched** (Settings › Playback, on by default, needs the twitch.tv login): while a stream
+  plays in the app, Twitch is told once a minute that your account watches it, as its website player does, to test
+  whether watch streaks count without Twitch presence.
+- **Lurk and Close in the media notification** (and the lock screen's media controls): Lurk mutes the stream (and
+  folds the video if set so), Stop lurking brings the sound back, Close stops the stream.
+- **Notification picture** (Settings › Player): a frame of the video (Twitch's preview, renewed every 5 minutes, the
+  default), the channel's picture, the category's box art, or none.
+- **Settings search** at the top of Settings: type any part of a setting's name or description to jump to its page.
+- **Scripts** (Settings › Scripts): uBlock Origin style rules such as `twitch.tv##+js(no-fetch-if, edge.ads.twitch.tv)`
+  for Twitch's pages inside the app (presence, channel page, bonus page). Built in: no-fetch-if, no-xhr-if,
+  set-constant, abort-on-property-read; add resource lists by URL (e.g. vaft-ublock-origin.js) for the rest.
+- **Date and time format** (Settings › Appearance): 12 or 24 hours and the date order, instead of the phone's.
+- **Back opens picture-in-picture** (Settings › Player): turn it off to just leave the app with back.
+- **Recently used emotes**: choose how many the picker shows (30 by default).
+- **Suggest without @ or :** (Settings › Chat, on by default): people who chatted are suggested for any word, like
+  emotes; people suggestions have their avatar (can be turned off) and a coloured frame.
+- Landscape: the stream stats above the chat fold away with a swipe up (and come back with a swipe down), as in portrait.
+- Shared Chat marks every message with its channel's avatar, this channel's too (an initial until the avatar loads).
+- Claiming the bonus chest presses Twitch's own button on its page in the background, without opening it; the page
+  only opens when that doesn't work.
+- **Mute** a followed streamer (⋮ on a stream card or the channel screen): they disappear from every feed (Following,
+  Browse, categories, tag results) and every notification (go-live, watch streak reminders) but stay followed on
+  Twitch. Settings › Start screen › Muted streamers lists them to unmute.
+- **Browse quick filters**: tag chips under the search box (English, FirstPlaythrough, Speedrun, Blind, Chill,
+  Competitive) show live streams with that tag in one tap; "Edit" adds your own tags, removes any, or brings the
+  defaults back.
+- The stream stats say where stutter most likely comes from: your connection, Twitch, the broadcaster's stream or
+  this phone, with the number behind it.
+- A note under the chat when the streamer has watch streaks turned off; turning on the streak reminder there says
+  so instead.
+- Chat labels messages sent with a power-up ("Highlighted their message · 150 points", "Gigantified an emote ·
+  50 Bits") and shows the cost on redemptions ("Redeemed Hydrate · 500 points").
+- Pinch the stream lists (Following, Browse, a category) or the emote picker to show more or fewer columns and rows: spread two fingers for bigger cards, pinch for smaller ones. The size is remembered; the stream lists share one size.
+- Redeem channel point rewards: tap the points balance under the chat to see the channel's rewards (cost, prompt, paused / sold out / cooldown / points missing) and redeem one, with a text when it asks for one; if Twitch wants its integrity check, Redeem on Twitch's page opens the signed-in popout chat.
+- The viewer pinned message banner shows two lines and expands on a tap.
+- Gesture settings (Settings › Player): the tap window (how long a tap waits for a second or third one), the long press time, how far apart the taps may land, a short vibration when a gesture runs, and swipes on the video on or off.
+- "Claim on Twitch's page for me" (Settings › Chat, with auto-claim on), an accessibility option: when Twitch refuses the app's bonus claim for its integrity check, the app opens Twitch's own chat out of sight, signed in (own web profile, wiped right after), and presses the bonus button; the chat page opened from the bonus chip presses it too.
+- A quiet line at the top of Settings: "Requests or issues? Visit the community and developer on Twitch or Discord!"
+
+- **Pause when other apps play sound** (Settings › Player, on by default): turn it off and the stream keeps playing alongside music, videos or other apps (and no longer pauses them). Calls still pause it on Android 12 and newer, and it plays on after the call.
+- **First-time and returning chatters** stand out in chat as on twitch.tv: first-time chats (and intros) get a purple background and a "First-time chat" label, returning chatters a "Returning chatter" label. With a login the flags are read from Twitch's IRC beside EventSub, which lacks them. Power-up messages and cheers are highlighted too.
+- **Log in inside the app:** "Log in with Twitch" now opens twitch.tv's own pages in the app with the code already
+  filled in: sign in if asked, tap Authorize, done. No code to type, no switching to the browser. "Use browser
+  instead" is still there as a fallback. Google and Apple sign-in don't work inside apps (Google and Apple block it);
+  use your Twitch username and password there, or the browser.
+- **Optional: keep the twitch.tv login while logging in** (a checkbox, off unless you tick it) for ad-free streams
+  with subs/Turbo and for following from the app. It is stored encrypted and only sent to gql.twitch.tv; the login
+  page's cookies are wiped afterwards either way.
+- **New start screen:** Following, Browse and, if you moderate an active channel, Moderation as pages you can swipe
+  between, with a floating tab bar (bottom, or top in Settings › Start screen) that hides while you scroll down.
+  - **Following** lists the channels you follow on Twitch and the ones saved on the phone together: live ones first,
+    then the offline ones.
+  - **Browse:** search for channels and categories, top categories (tap one for its live streams), top live streams,
+    and "Recommended": live channels in the categories your follows are streaming in right now (Twitch's API has no
+    recommendations of its own).
+  - **Moderation** appears when you moderate a channel that streamed in the past 14 days, or streamed yourself in
+    that time (checked once a day). The Moderation screen stays in the menu as well.
+- **Stream tags** on stream cards (three and "+N") and all of them under the title on the channel screen. Tapping a
+  tag on a card filters the loaded lists by it (Twitch's API can't search streams by tag).
+- **Channel pages in the app:** twitch.tv's page of a channel (about, schedule, videos, clips) as the mobile or the
+  desktop site, from the ⋮ on the channel screen and on stream cards. Not logged in, nothing kept, video in the page
+  blocked to save data; links to other sites open in the browser.
+- **Follow and unfollow** from the channel screen and the stream card menus, with the follow state shown. Twitch's
+  official API can't do this, so it goes through twitch.tv with your twitch.tv login. Right now Twitch refuses
+  follows from anything but its own website and apps (it asks for an integrity check); the app then says so and
+  offers to open the channel on twitch.tv or save it on the phone instead.
+- **Go-live notification timing:** check every 15, 30, 60 or 120 minutes, quiet hours (no notifications, or no checks
+  at all), and a bell on each channel to mute its notifications.
+- **Settings › Debug:** recent app events and errors, device, settings and playback stats in a report you can share
+  or copy when reporting a problem. Tokens, addresses, e-mails and account names are left out.
+- **Quality for Wi-Fi and mobile data:** Settings › Player has a default quality for each (Auto, Source, 1080p,
+  720p, 480p, 360p, 160p or audio only; 480p on mobile data by default). It applies when a stream starts and when
+  the phone changes network, without reloading the stream (except to or from audio only). Multi-view keeps to the
+  mobile-data limit too. A quality picked in the player still wins.
+- **Video size:** Fit (the whole picture, the default), Fill (zoomed to fill, edges cut off) or Stretch, in
+  Settings › Player and remembered. In fullscreen, pinch to zoom and drag to look around.
+- **Gestures on the video,** set in Settings › Player: tap shows the controls, double tap shows or hides chat
+  (fullscreen in portrait), triple tap makes a clip, long press does nothing until you pick something. Also
+  available: fullscreen, play/pause, mute, fit/fill, jump to live, picture-in-picture. A single tap only waits for
+  a second one when a double tap has something to do.
+- **Clips from the player:** a clip of the last 30 seconds, with its link to copy, share or edit on Twitch. Needs
+  the Twitch login; logins from before clips were possible are asked to log in again.
+- **Camera cutout:** in landscape the video stays clear of the notch or camera hole by default; Settings › Player
+  can let it use the whole screen. The player's buttons always stay clear of it.
+- **Ad-free with your subscription:** with the twitch.tv login in Settings, a channel you're subscribed to (or any
+  channel with Turbo) plays straight from Twitch, ad-free, without the proxy and without ad blocking, and the
+  player says "Ad-free: subscribed".
+- **Continue without login:** use the app without a Twitch account. Watch streams, read chat (read-only), browse
+  the top streams and keep a list of channels on your phone. Chatting, Twitch follows, moderation and the stream
+  manager still need a login; "Log in" in the menu goes back to the login screen.
+- **Saved channels:** a bookmark on every channel saves it on the phone (with or without a login). The new
+  **Saved** tab lists them, live ones first; add several at once by name or twitch.tv link. Go-live notifications
+  include saved channels too.
+- **Mini player:** leaving a stream keeps it playing in a small window over the rest of the app. Drag it anywhere,
+  tap it to go back to the channel (chat included), or close it. Can be turned off in Settings › Playback.
+- **Info boxes** under the video (above chat in landscape): latency to the broadcaster, how far behind the target,
+  the catch-up speed, the buffer and the quality. Tap them for connection speed, dropped frames, stalls, data used
+  and the phone-clock correction. A "Jump to live" button appears when playback is far behind.
+- **Catching up without reloading:** when playback falls behind, it plays slightly faster (1.05×–1.25×, set in
+  Settings › Playback) until it's back, and slightly slower when the buffer is nearly empty, so short network dips
+  don't stall it. After repeated stalls it settles a little further from live for a while.
+- **Low latency** (on by default): Twitch's low-latency mode, with the player tuned for it. It aims for 1 s behind
+  the broadcaster, moves out a quarter second per stall but never past 2 s, and comes back down when the
+  connection is steady. A stream starts right at that point instead of up to a segment further back. Channels
+  with low latency turned off by the broadcaster play at about 3.5 s, and the info boxes say so. Toggle it in the player menu or in Settings.
+- **Refresh** button on the player: reloads the stream in place and goes back to live.
+- **Lurk mode** (player menu): mutes the stream, plays the lowest video quality and folds the video away so chat
+  gets the room (the folding can be turned off). In the mini player it's a small pill.
+- **Multi-view:** watch up to four streams at once (Menu › Multi-view, hold a stream card › Add to multi-view, or
+  the player menu). Layouts: grid, one large with the others beside or under it, or stacked. Tap a stream to hear
+  it, hold it to make it the large one, move it, open its channel with chat, or remove it. Your picks and layout
+  are kept.
+- **Swipe down to minimize:** pull the video down (or tap the chevron) to leave the channel with the stream going
+  on in the mini player.
+- **Volume slider** in the player next to the mute button; the level is remembered.
+- **Chat history:** a channel opens with its recent chat: the messages you saw there last time (kept on the phone,
+  up to 1,000 per channel for 7 days) and the ones from before you joined, from recent-messages.robotty.de (the
+  chat logger Chatterino uses). Earlier messages are slightly dimmed, with deletions and timeouts applied. Both can
+  be turned off in Settings › Chat history, which also deletes what's kept.
+- **Pinned messages (moderators):** long-press a message › Pin to chat for 1, 5, 10 or 30 minutes or until the
+  stream ends. The pinned message shows at the top of chat with the time left, Unpin and Keep pinned longer.
+- **Warn** in the message long-press menu (it was only on the user card).
+- **Emotes and badges load ahead:** a channel's 7TV, BTTV, FFZ and Twitch emotes and its chat badges are downloaded
+  as soon as the channel opens, so they appear at once instead of popping in (at most 250 on mobile data).
+- Share your watch streak in chat from the app, with an optional message: a "Share streak" button appears under the points when Twitch offers it.
+- Hold "Watch N together" to clear the multi-view's channels at once (with Undo), instead of removing each one in the multi-view.
+- **Stream manager** (menu › Stream manager) for running your own channel from your phone while you stream from
+  your PC:
+  - **Overview:** live or offline, viewers, uptime, when the next ad runs and how many snoozes are left; snooze
+    the next ad, run an ad break (asks first), add a stream marker, create a clip (with a link to edit it).
+  - **Stream info:** change the title, category (with search), tags and language, and save combinations as
+    presets you can fill in with one tap.
+  - **Polls and predictions:** start them, follow the votes live, end a poll, close a prediction, pay out the
+    winning outcome or cancel and refund (each asks first).
+  - **Rewards:** a live queue of channel point redemptions to mark done or refund, and creating, editing,
+    pausing and deleting rewards. Twitch only lets an app handle redemptions of rewards made in that app; rewards
+    made on twitch.tv are shown with a note and can be copied into the app.
+  - **Raid:** pick a live channel you follow or search one, start the raid (asks first) and cancel it during
+    Twitch's countdown.
+  - **Activity:** follows, subs, resubs, gift subs, cheers, incoming raids, redemptions, polls, predictions, ad
+    breaks and going live/offline, as they happen.
+- **OBS remote** (Stream manager › OBS) for OBS 28 or newer over its built-in WebSocket server: switch scenes,
+  start and stop streaming and recording (stopping asks first), mute and unmute audio sources, and watch stream
+  health (bitrate, dropped/skipped/missed frames, FPS, CPU) every 2 seconds. Reconnects by itself when the
+  connection drops. The password is stored encrypted on the phone and never sent over the network. Optionally
+  asks before switching scenes while live.
+- **7TV, BetterTTV and FrankerFaceZ emotes in chat:** the channel's and the global ones show as images, animated
+  ones move, wide ones stay wide, and overlay (zero-width) emotes like 7TV's RainTime are drawn on top of the emote
+  before them. When two services have an emote with the same name, the channel's wins over the global one, and 7TV
+  over BTTV over FFZ (like Chatterino).
+- **Emote picker:** the smiley button in the message box opens your Twitch emotes, the channel's 7TV/BTTV/FFZ emotes
+  and the global ones, with a search. Tap one to add it to your message.
+- **Emote suggestions while typing:** type two letters of an emote name (or `:` and one letter) and matching emotes
+  show up above the message box; tap one to complete the word.
+- Settings › Third-party emotes: turn 7TV, BetterTTV or FrankerFaceZ off (all on by default).
+- **Twitch presence while watching** (Settings, off by default): while a stream plays in the app's player, Twitch's
+  own channel page runs next to it in a small tile, signed in with your twitch.tv web login, muted and at its lowest
+  quality, so Twitch's website sees you watching. Tap the tile for the whole page (Follow or the points bonus with
+  Twitch's own buttons), the running time, estimated data and Stop. For all channels or picked ones, always or only
+  while lurking, Wi-Fi only or also mobile data, stopping after 15/30/60/120 minutes or never. About 90–225 MB extra
+  per hour. Whether Twitch counts it for watch streaks and channel points isn't documented; check on your account.
+- The debug report has a "Twitch presence" section (settings and state, no names).
+- **Fold the stream info away:** on the channel screen, swipe up on the title/tags area (or on the video) and the
+  chat gets the room; a one-line strip with the title stays, so you can pull it (or tap it) back down. It follows
+  your finger and remembers how you left it while the app runs.
+- **Stream info in landscape:** title, category, viewers, uptime and tags now lie over the top of the video. Swipe
+  down on the video to show them, up to hide them. Swiping down while they're shown still sends the stream to the
+  mini player, as before.
+- **Search by tag:** tap a tag on any stream (cards, a category, the channel screen) to see the live streams with
+  that tag, most watched first, on the Browse page. ✕ or back leaves the tag search.
+- **Your channel in one tap:** tap your account picture at the top of the start screen. Holding it opens the menu.
+- When Twitch refuses a stream with its integrity check, the player says so and offers "Watch on twitch.tv" next to Try again.
+
+- Chat stays connected for 5 minutes after you leave the app (a quiet notification shows meanwhile, with Disconnect). Settings › Chat › "Keep chat connected in the background": 5, 10, 15, 30 or 60 minutes, or always.
+- Multi-view chat also stays connected in the background for that long, instead of disconnecting at once.
+- Chat keeps running while the stream plays on in the mini player or its picture-in-picture window, so everything since is there, nothing missed, when you open the channel again (it used to rejoin from scratch).
+
+- Stream cards show the channel's avatar on the preview, bottom left by default (Settings › Start screen: any corner, or off).
+- Each start-screen page has its own categories in a bar on top: Following has Live, Activity (upcoming scheduled streams of your follows) and Offline (most recently live first, with when they were last live); Browse has Top Categories, Recommendations and Networking (people you reply to a lot in chat, and channels that raided you or that you raided, learned on the phone from now on).
+- Settings › Start screen › "Mod tab for any channel I moderate".
+
+- Themes: Settings › Appearance picks light, dark or the system's, a black background in dark mode (on by default, as before), and the colour: wallpaper colours (Android 12+), Ultraviolet purple, or Slimstream's themes: Change with the seasons (with your hemisphere), Winter, Spring, Summer, Autumn, Forest, Ocean, Lavender, Berry, Midnight, Red, Orange, Yellow, Green, Blue, Purple, Pink, Camino, Gray and E-ink.
+- Watch streaks: when Twitch pays your streak bonus (with the twitch.tv login, while a stream plays), a card in that chat says you kept it, and the row under the chat shows "Watch streak kept" (with the length, once you've shared it in chat). Settings › Chat › "Notify me when I keep a watch streak" adds a notification (quiet hours apply).
+- **Follow on Twitch's page:** when Twitch refuses the app's follow or unfollow (it asks for an integrity check only
+  its own apps pass), the dialog offers the channel's twitch.tv page inside the app, signed in with your twitch.tv
+  login for that page only. Tap Twitch's own Follow button there; when you come back, the app checks with Twitch and
+  updates its button (and the channel's follower emotes). Everything the page stored is wiped when you leave.
+- **Claim on Twitch's page:** when the automatic channel points claim is refused, a button under the chat opens the
+  channel's chat on twitch.tv the same way, to claim the bonus with Twitch's own button.
+- **Auto-lurk for watch streaks** (Settings › Chat, off): after you allow it to run in the background (Android's
+  battery optimisation exemption, explained first), the app can play a picked channel that went live and you
+  haven't watched by itself, muted in the lowest quality, for 15 to 60 minutes, with a notification to stop it. Not
+  during quiet hours, on low battery or battery saver, on mobile data when background downloads are Wi-Fi only, or
+  while you use the app. Twitch doesn't say whether viewing in another app counts towards a streak.
+- **Emote info for any Twitch emote:** the info sheet now shows the owner, kind and tier of Twitch emotes that aren't
+  yours, the channel's or global ones (e.g. another channel's sub emote), and of every Twitch emote when not logged
+  in.
+- `Rebuild Ultraviolet (all).cmd` and `scripts/rebuild.sh`: full rebuild from scratch (deletes all build outputs, then builds debug and release APKs).
+
+### Changed
+- After a stall the player waits for more buffer than at the start before playing on, doesn't speed up again for
+  a few seconds, and slows down slightly when the buffer keeps falling, before it runs dry.
+- Jump to live, the recovery after ad breaks and stalls, resuming after a pause and the switch to an ad-free copy
+  never go closer to live than the current target (they used to land at the target the stream started with).
+- Refreshing the stream (a fresh link) and turning audio only or lurk mode on or off no longer rebuffer or flash
+  black: a second player loads the stream in the background and takes over in step, as for ad breaks (the old
+  reload when that can't be done).
+- A reload of the same channel keeps what the player learned about the connection, the stall count and the data
+  counter.
+- Offline channels: rewards without a cooldown or a limit per stream can be redeemed; the ones with them are marked "Probably only while live", and once Twitch refuses one with "not live" it waits for the stream.
+- Multi-view: while you type in the chat, the top bar goes and the streams shrink so the chat and its text box stay above the keyboard.
+- Home: the app bar is gone; search, your channel and the menu sit in a small floating pill at the top that slides away while you scroll, like the tab bar. With the tab bar at the top, both share one row. Refresh moved into the menu (pulling a list down still refreshes it).
+- Settings is split into pages: Playback, Player controls, Chat, Notifications and live events, Supporting streamers, and Appearance and start screen. The twitch.tv login card and the debug screen stay on the main list.
+- When Twitch can't be reached, login and the stream lists explain why (no network for the app, DNS blocking
+  Twitch, Private DNS) and what to do, instead of "Unable to resolve host".
+- Streams are asked for in H.265 as well as H.264, so channels with Twitch's Enhanced Broadcasting can play in H.265.
+- The player menu tells apart a quality offered in both H.264 and H.265 ("1080p60 · H.265"), and ad blocking only swaps in a backup copy in the codec already playing.
+- The build scripts (`Build Ultraviolet (debug|release).cmd`, `scripts/build.sh`) first get the latest commit of the current branch from GitHub, then build it. Offline, with local commits or with uncommitted changes in the way they warn and build the local copy; nothing is stashed or reset.
+- **New permission (log in again):** the app now asks for `user:read:subscriptions`. Existing logins see the "log in again" banner on the start screen, which says what the permission is for. Until then, everything works as before.
+- **Chat reconnects better:** a note above chat says when it's reconnecting and when it's back, it reconnects as soon
+  as the phone's network returns (or moves between Wi-Fi and mobile data), and the messages missed meanwhile are
+  filled in from recent-messages.robotty.de.
+- Without a login, every chat the app reads (channel and multi-view) shares one connection to Twitch.
+- The phone keeps up to 3,000 messages per channel (was 1,000) for the user card.
+- The send button lights up when there is a message to send.
+- All your Twitch emotes are in the picker and suggestions: every page and every kind (Bits rewards, Hype Train,
+  limited-time, reward emotes and so on), and the channel's follower emotes once you follow it.
+- The picker and suggestions only offer emotes you can actually use in the channel: no other channels' follower
+  emotes or 7TV/BTTV/FFZ emotes.
+- Suggestions while typing put the emotes you use most first.
+- A channel opened again shows its 7TV/BTTV/FFZ emotes at once (their lists are kept on the phone); the emotes its
+  chat uses most load first.
+- **Automatic integrity token for everything Twitch guards:** "Grab integrity tokens automatically" (Settings ›
+  Experimental, on by default) is no longer only for the Experimental stream token and has its own row there. When Twitch asks for its integrity
+  check, Ultraviolet grabs a token from a twitch.tv page loaded out of sight and tries once more, for the stream token
+  in either token style and for follow, unfollow, bonus chest claims and channel point redeems.
+- **Seamless switch around ad breaks:** when an ad break can't be filled in place and the stream switches to an
+  ad-free copy (and back afterwards), a second player now loads that copy in the background and takes over at the
+  same moment of the stream: no rebuffer, no frozen picture. If it can't get ready in time (or on low-memory
+  phones) the switch happens the old way, holding the last frame.
+- **Ad blocking:** the ad-free copy that fills an ad break now follows the stream's quality when that changes
+  during the break; if the copy playing in place of the stream gets ads itself, another ad-free copy is looked for
+  and switched to.
+- Landscape player: the shading behind the top buttons and the stream info is one smooth gradient, with no darker band starting under the buttons.
+- Landscape player: the stream info fades in and out with the controls instead of sliding.
+- Landscape: the stream info (avatar, title, game, viewers, uptime, tags) now shows and hides with the player controls instead of staying on screen.
+- **Dismissed banners stay dismissed** for two days, also after restarting the app (they used to come back after a
+  restart). Logging out forgets them.
+- **Channel points:** with the twitch.tv login, balance and bonus come from Twitch's realtime connection instead of
+  being read every 5 minutes; the 5-minute read stays as the fallback while that connection isn't there.
+- **Moderators' pinned message** updates the moment it changes (Twitch's realtime pin events, then one read)
+  instead of every 20 seconds; the 20-second read stays as the fallback when Settings › Live events is off or the
+  connection is down.
+- **Ad blocking:** when the broadcaster starts an ad break, the app starts getting the ad-free backup copy right
+  away, before the ads reach the stream, and the countdown knows the break's length from the start.
+- **Login screen:** says to come back to the app after approving, and what to do if the button opens Twitch's app.
+- Long-pressing a chat message now opens a menu (Reply, Copy, …) instead of starting a reply right away.
+- **Media notification**: the Lurk button shows an incognito icon (struck through when not lurking) instead of a
+  speaker, and a separate **Mute** button sits next to it: its speaker is struck through while the sound is off,
+  whether muted there, in the player or by lurking.
+- **Watch streak** shows only what Twitch says: it's read when the stream starts and re-checked 3 times in the first
+  10 minutes (then every 5), instead of showing a 1-stream streak after 10 minutes of watching.
+- **Settings › Experimental**: a page of its own for the test features (the integrity grab; Integrity token), moved
+  there from the main list.
+- **Stream Token** (was "Experimental stream token", with AV1 and the token proxy) and **Report minutes watched** are
+  in Settings › Playback and on by default.
+- **Screens move as cards**: a screen slides in over the last one with rounded corners and a shadow, and slides back
+  out the same way (no more fading or stopping halfway), also under the back gesture. A stream opens as two cards,
+  the player sliding down from the top and the chat up from the bottom, and parts the same way when closed.
+- **Start screen gets more room**: the page's categories (e.g. Live / Activity / Offline) sit in one row at the very
+  top next to the app's name and the actions. The bottom bar shows icons only, with **Settings as its last page**
+  (the gear). Browse's search box appears only after tapping search. "Add channels" moved to the end of the live
+  list.
+- **Minimizing follows the finger**: pulling the video down shrinks it under your finger wherever you drag it, and
+  the mini player stays where you let go instead of jumping back to its old corner.
+- **No picture-in-picture while lurking**: leaving the app keeps the stream going without a floating window, and the
+  player's PiP button is hidden while lurking (Settings › Picture-in-picture & background can allow it).
+- "Back opens picture-in-picture" moved from Settings › Player to the new Picture-in-picture & background page.
+- Minimizing a stream (pulling the video down, the chevron, or Back with the mini player on) now shrinks the channel screen straight into the mini window's own place and size, wherever it was dragged to, and the mini window takes over there; before, the screen slid towards the bottom edge first, then the mini window popped up somewhere else. Tapping the mini window grows the channel back out of it.
+- The twitch.tv login is now first in Settings, as a card listing what it's needed for (ad-free with Turbo/subs, redeeming, auto-claim, follows, presence). Turning on auto-claim without it opens the login.
+- Settings has a large title that folds into the bar as you scroll; the twitch.tv login page shows a loading bar and Back goes back within the page; the mini window has a hairline edge.
+- Multi-view tiles now wait after a stall for the buffer the latency governor's raised target is meant to give (same load control as the main player), so a tile doesn't stall again right away.
+- The latency target now remembers where it settled on Wi-Fi and on mobile data (for 30 minutes, per latency mode): the next channel starts there instead of re-learning from a step above the floor, so a good connection gets low latency right away and a weak one doesn't stall again to find its level.
+- Switching between Wi-Fi and mobile data while watching moves the target straight to what that network held before (one step up if it isn't known yet) and drops the old network's measurements, so a handover doesn't cause a stall.
+- Streams start sooner: pressing a stream card already looks up its stream, the stream is looked up alongside the channel instead of after it, the player reuses the master playlist that was just downloaded, and the connections to Twitch's playlist and video servers are opened in advance.
+- The first quality of a stream comes from what the current kind of network (Wi-Fi / mobile data) managed earlier, and switching between Wi-Fi and mobile data mid-stream moves the quality estimate to the new network, so a handover doesn't stall on the old network's quality.
+- A failed channel lookup is retried a few times before giving up, and no longer leaves a stream that already plays marked as failed.
+- Ad blocking keeps the full quality: the backup search prefers a copy in the stream's own quality (only then a lower one, the highest found), and a backup in another quality (a 1080p copy for a 1440p stream) now plays outright in its own player instead of being spliced into the stream's ad slots. While it plays, the stream's own session goes on out of sight in its lowest quality, where pre-roll ads are fetched so Twitch moves that session on.
+- **Stream previews are fresh:** pulling to refresh, the refresh button or coming back to the list after a few
+  minutes loads new thumbnails (they could stay hours old before).
+- **Go-live checks use less battery:** every 30 minutes by default (was 15), and not on low battery.
+- **Twitch's token paste** (Settings › Ad-free with your Twitch account) moved behind "Advanced…": logging in on
+  twitch.tv is the main way.
+- **Log in again for new permissions** in one tap from the start screen, without logging out first.
+- **Logging out** also wipes the login web view's cookies, a login still waiting for approval and the cached follows
+  and moderated channels.
+- **Losing the network no longer stops the stream:** it plays on from what's buffered, shows "No connection" or
+  "Reconnecting…", and picks up again by itself when the network is back; if it really can't, there's a "Try
+  again" button instead of a frozen picture.
+- **After an ad break, a reconnect or a long stall the stream gets back to live quickly:** it skips ahead within
+  what's already loaded, or jumps to live when that's far, instead of catching up for minutes.
+- **Smoother switches to and from the ad-free backup stream:** the picture stays on the last frame instead of
+  going black, and the catch-up state carries over.
+- **Bigger, steadier buffer** when there's more to load (normal latency, after a pause or a break): the player
+  keeps loading steadily instead of filling up and then running almost dry. Low latency still keeps only about a
+  second, which is the point of it. Played video is freed right away and memory use is capped.
+- The **refresh** button fetches a fresh stream link, and an expired link is renewed by itself.
+- The video keeps its aspect ratio everywhere (it was stretched in landscape with chat beside it).
+- Picture-in-picture now uses the stream's real aspect ratio, grows out of where the video is on screen, and works
+  from the mini player too.
+- The quality button became the player menu (qualities, audio only, low latency, info boxes, lurk mode).
+- Latency figures correct for a phone clock that runs fast or slow (measured against Twitch's servers).
+- Playback: player errors that aren't HTTP failures log their cause and top stack frames, so reports show where they came from.
+- **Stepless catch-up:** playback now speeds up in proportion to how far behind live it is (just a touch when
+  slightly behind, up to your maximum when further back) and slows down in proportion as the buffer runs low,
+  gliding between speeds instead of jumping. Settings › Playback has a slider for the maximum (off to 1.5×).
+- The **Speed** info box shows the real playback speed (it always said 1.00×), where it is heading while it
+  changes, and a gauge of how much of the catch-up range is in use.
+- **Fewer ad-break interruptions:** the "ad break" overlay no longer flickers on while the backup stream fills the
+  break; the backup is found faster (kept from earlier breaks, prepared when the stream starts) and kept up to
+  date every half second during a break; low latency stays on right after a break; and the stream no longer
+  switches to the backup copy outright just because it runs a moment behind.
+- Resuming a paused stream (from the PiP window, the notification or headphones) goes back to live. Closing the
+  PiP window and returning to the app plays again at live; expanding PiP from the mini player opens the channel.
+- **Look:** deeper dark mode surfaces, rounder cards and sheets, firmer titles, a LIVE pill with viewers and soft
+  gradients on the player instead of dimming the picture, the streamer's avatar under the video, a pill-shaped
+  chat box.
+- The streak Share button (and "Claim on Twitch's page") sits on the left under the points line instead of the far right.
+- Logging in now also asks for permission to see cheers (Bits) for the stream manager's activity feed, so you'll
+  be asked to log in again once.
+- The signed-in page's cookie handling (`WebSessionCookies`) can also use a WebView profile of its own where the
+  phone supports it, with its own crash marker swept at start (used by the presence page).
+- **Smoother app:** screens slide and fade into each other, a channel rises in from below and sinks back into the
+  mini player (which now grows out of its corner instead of popping up), list items glide to their new places when
+  lists refresh, previews and pictures fade in, the tab bar's highlight follows your swipe, and banners grow instead
+  of pushing things around. All short; with Android's "Remove animations" setting everything appears at once.
+- The channel screen keeps room for the title, tags and Follow button while the channel loads, so nothing jumps.
+- Sideways swipes on the start screen are split and follow the bars: with the tab bar at the bottom, the bottom half changes pages and the top half the categories (their bar is on top); with the tab bar on top, the top half changes pages. Settings › Start screen › Swipe zones moves the line (20–80 %), and "Invert swipe zones" turns that around (the old "Categories in the top zone" switch is reset).
+- Landscape: the stream info bar over the video (title, category, viewers, tags) is bright and readable instead of dimmed by the controls' shade.
+- The Moderation tab is now called Mod, and shows only when a channel you moderate was live in the last 30 days (your own channel no longer counts).
+- Screens slide in as cards: the new one covers the old from the side (back reverses it); a channel slides up from the bottom.
+- The player's volume slider is slimmer.
+- The stream no longer pauses when another app plays sound, by default (Settings › Playback; calls still pause it).
+- Faster, gentler recovery from a frozen player: playback that stops with video buffered is nudged after 2 s without skipping anything; a jump to live only when nothing arrives for 5 s; a slow but loading connection is left to load.
+- With a twitch.tv login, the stream note now says why Twitch didn't take it: an expired login (log in again) or an integrity check, instead of one generic line.
+- Twitch presence no longer shows a tile over the app: its page runs hidden behind the app's screens. A channel's ⋮ menu › "Show Twitch presence" opens its panel (page, time, data, Stop); a note says when the page fails, with Retry.
+- **Tenor links animate:** with GIF previews on, a Tenor page link shows the animated GIF instead of a still.
+- **Ad-free detection** with the twitch.tv login also asks Twitch whether you're subscribed to the channel or have
+  Turbo, the way twitch.tv does for its Subscribe button; it fills in when the stream's token doesn't say.
+
+### Fixed
+- Back (button or gesture) while typing in the chat box closes the keyboard and clears the box's focus instead of leaving the stream.
+- The watch streak count updates as soon as Twitch pays the streak bonus, instead of only after leaving and reopening the stream (or up to 5 minutes later).
+- Announcement cards (and other chat event cards without Twitch text) now start with a capital letter ("Announcement", not "announcement").
+- Stream cards two per row: tags that don't fit go into the "+N" chip instead of showing as empty or cut-off pills.
+- A half-written chat message is kept while the stream goes on in picture-in-picture or the mini player, and is back in the chat box when you return. Leaving the stream or switching channels drops it.
+- Touching anywhere outside the chat box (player, chat) now drops its focus, so the cursor stops blinking.
+- In Shared Chat, a message's 7TV/BTTV/FFZ emotes are those of the channel it was sent in, not the one you're
+  watching.
+- Twitch emotes downloaded ahead of time and the ones in the picker are now the same images chat shows, instead of
+  a second copy in another format.
+- Emote picker: Recently used and Most used fill their last row instead of leaving a gap (shown count rounds up to whole rows).
+- Emote info in landscape on phones opens all the way, with the emote beside its details, so everything shows without swiping up.
+- A long game name under the stream title no longer pushes the viewer count and stream time off the end; the game name is cut short instead (portrait and landscape).
+- Ad segments without a title in a stream that titles its own segments are now recognised as ads, and an ad marker
+  without an end no longer cuts the rest of the stream.
+- Adapt to connection: a channel whose own stream struggles no longer leaves a higher latency on the next channels you open. What one channel needed is kept for that channel; others only start from it when it showed up on at least two channels.
+- **Reply in the multi-view chat:** long-press › Reply now answers the message, in the channel it was written in,
+  with "Replying to @name in Channel" over the input (it did nothing before).
+- **Login on phones with Twitch's app installed** (seen on a Samsung Galaxy S26 Ultra): "Open Twitch to approve"
+  opened Twitch's own app, or nothing, instead of the browser, so the code could never be approved. The approval
+  page now always opens in the phone's browser.
+- **Login lost while approving:** if the phone closed the app in the background (Samsung does this readily), the
+  approval was thrown away. The app now keeps the code and carries on waiting when it's reopened. A dropped
+  connection while waiting no longer ends the login either.
+- **twitch.tv/activate and other non-channel links** that reach the app go on to the browser instead of opening a
+  channel with that name. Without a browser, the login screen says to go to twitch.tv/activate on another device
+  instead of crashing.
+- The chat no longer shows the screen underneath through it while the channel screen opens, closes or shrinks
+  into the mini player.
+- **Multi-view keeps its layout** when the chat is open or the keyboard is up: Grid, Focus and Stack now shrink as a
+  whole (tiles stay 16:9, centred) instead of squashing the tiles or pushing Focus's small streams out of sight.
+  Focus always shows one large stream with a strip of small ones, also with two streams.
+- Multi-view chat box: a long channel name no longer squeezes the text field to a sliver (its hint wrapped a letter a
+  line and typed text went out of sight); long names and the reply line end in "…".
+- Multi-view in landscape keeps the tiles' names and the chat box clear of the camera cutout.
+- Twitch presence's hidden page can no longer show through the app (drawn nearly transparent, offscreen).
+- Minimizing a stream shows the screen under it while it shrinks, instead of an empty page: the screen under it is
+  back for real as soon as the shrink starts (no picture of it that could come back blank).
+- Small or oddly shaped screens (split screen, foldables, large text): the video takes at most under half the height
+  in portrait and the landscape chat at most about 40% of the width, so the chat box stays on screen; the start
+  screen's top row leaves out the app's name when narrow, and the lists and the top tab bar start under the top row
+  however tall large text makes it.
+- Power-ups bought with Bits show the Bits diamond in chat, never the points star.
+- Rewards: Bits power-ups (Gigantify an emote, message effects, on-screen celebrations, custom power-ups) no longer
+  show up among the channel point rewards or as point redemptions in chat; the Power-ups tab lists them under "For
+  Bits" with their Bits price when Twitch gives it.
+- Power-ups the streamer left at Twitch's default cost showed 0 points; they show the real cost now.
+- "Redeem without asking" stays on once turned on, instead of switching off each time the rewards open.
+- Browse › Top categories: every row is centred on the screen, the last, shorter one too, with centred names.
+- Watch streak reminders no longer take 10 minutes of watching in the app as proof the streak was kept: with the
+  twitch.tv login, the streak count is read again 30 minutes after a stream counted as watched, and if it hasn't gone
+  up since before the stream, you're reminded once more. A stream restarted within 30 minutes counts as the same
+  stream (as Twitch counts it): no second reminder for it.
+- twitch.tv login inside the app: the old cookies were wiped while the login page was already loading, which also removed the session and anti-bot cookies Twitch sets on the way, so logging in failed. The page now loads only after the wipe, the login cookie is looked for every second (Twitch's page can set it without a page change), cross-site cookies from passport.twitch.tv are accepted, and the page no longer reveals it runs in an app (user agent, X-Requested-With). The same hardening applies to the in-app account login.
+- A tall pinned message (or several banners at once, or the keyboard) could push the chat box off the screen: the chat box and mod bar now always keep their room, and banners take at most half of the chat area and scroll beyond that.
+- Latency shown several seconds (or more) too high after the streamer's connection dropped and came back, with the catch-up chasing a target it could never reach (and the target raised for late "arrivals"): the player timed the stream from the first program time it saw plus segment durations, which keeps the outage in. Latency, catch-up and segment arrival times now use Twitch's own program time of each segment; the debug log notes such a jump.
+- The login page's client hints (Sec-CH-UA) no longer say "Android WebView" while the user agent says Chrome, a mismatch Twitch's bot check can answer with a blank page; the login web views now log page loads, load errors and script errors to the debug report.
+- Crash opening the emote picker when a channel's 7TV set has the same emote twice (or 7TV sets overlap).
+- The in-app twitch.tv login no longer calls WebView's deprecated, restricted X-Requested-With allow-list (the header is no longer sent anyway); lint now passes with no issues.
+- Popping and sound out of step with the picture during ad blocking (worst on 1440p streams): another quality's segments spliced into the stream's ad slots are another encoder's, with other timestamps and sound. Besides no longer splicing those, the sound now stays on the picture's clock across any splice: overlaps (sound that starts before the last ended) are dropped, gaps filled with silence, and the sound fades in over a few milliseconds there. Media3 itself only re-aligns jumps over 200 ms, so smaller ones used to leave the sound up to 0.2 s off until the next big jump.
+- Pops and crackles in the sound while the player catches up to live (or eases off): each change of the catch-up speed made Media3 drain and restart its speed processor (Sonic), breaking the waveform, and the speed changes up to twice a second. The speed now goes to Android's own audio output (AudioTrack playback parameters), which changes it inside the stream without dropping anything. Applies to the main player and the multi-view tiles.
+- twitch.tv login page staying blank: the page no longer waits forever for the old cookies to be wiped (it loads after 2 s at the latest); a page that draws nothing for 8 s is reloaded once with WebView's own identity instead of Chrome's (kept for the rest of the app's run), and if it stays blank a card offers Reload and the other ways in. Links to Google/Apple sign-in, other sites and other apps no longer leave the twitch.tv login web view (as in the app login's).
+- **Expired or revoked logins** (after 30 days unused, or disconnected on twitch.tv) no longer just drop you on the
+  login screen: it says what happened and logs you in again with one tap.
+- **New permissions are noticed** from what Twitch reports for the login, not only from what was asked at login.
+- **Crash when scrolling the emote picker quickly** while a channel's emotes were still loading: a 7TV emote listed twice (one emote under two names, or the channel's set loaded twice) made the picker show the same emote twice, which crashed it. Each emote now appears once per group.
+- **Start screen tab bar on narrow screens or with large text:** tab names no longer wrap onto a second line ("Moderatio/n"). When they don't all fit, only the selected tab shows its name, and if even that doesn't fit, the tabs show icons only.
+- Entering and leaving picture-in-picture no longer flashes black: the video surface is kept rather than rebuilt,
+  on the channel screen and from the mini player, and the PiP window grows out of the picture itself.
+- In low latency, Auto quality no longer slides down to the lowest quality: segments that arrive at the speed
+  they're broadcast aren't taken for a slow connection any more.
+- Streams were 9-11 s behind live: Twitch announces 6-second segments in its playlists (they're 2 s), so the
+  player only looked for new ones every 6 s. It now reloads them every 2 s.
+- **Audio only** now really loads only the audio. Before, the picture was hidden but the player kept downloading
+  the best video quality.
+- Playback: a player error that comes back a few seconds after every restart no longer retries forever at "attempt 1"; the retry count starts over only after 30 s of steady playback, so it reaches Try again.
+- Twitch presence: its hidden page no longer shows through behind the chat while watching a stream.
+- Running `scripts\build.ps1` again in the same PowerShell window after a pull now gets the latest commits again (it skipped the pull).
+- Raids: following a raid (automatically or with "Go now") opens the raided channel again; it used to stay on the channel that raided. Back from there skips the raiding channel and goes to where you were before it. Opening another channel from a channel screen works again too.
+- Report minutes watched works with ad-blocking DNS (AdGuard and the like): when the phone's DNS blocks Twitch's analytics address, the report looks it up over HTTPS (Cloudflare, then Google) instead.
+- Channel points row: a problem and its "Claim on Twitch's page" button get their own line instead of being squeezed into a column of letters; the streak text stays on one line.
+- Multi-view: the "Multi-view" title is left out where it doesn't fit (portrait) instead of wrapping one letter per line.
+- Watch streak text matches Twitch: a streak starting from 0 shows as "1-stream streak" once the stream counts (10 minutes in) instead of only after reopening it, and a broken streak no longer keeps showing its old number.
+- Watch streaks: a new streak ("1-stream streak") shows while you watch, within about a minute of Twitch counting the stream, instead of only after leaving and reopening the channel.
+- Watch streaks: in channels with watch streaks turned off, the app no longer says you kept your streak (chat card, notification, "Watch streak kept" in the points line) when Twitch sends a streak bonus event there anyway.
+- Sharing a watch streak with a message puts the message in the streak notice, as on Twitch's website, instead of posting it as a separate chat message.
+- Watch streak shares in chat (yours and others') show as streak cards with the flame, as intended; over the usual chat connection they showed as a plain notice with a star.
+- Subscribed channels play directly from Twitch instead of through the proxy when Twitch confirms the subscription, even though its playback token says "not subscribed" (it now does for subscribers too, without serving them ads).
+- Browse › Top categories: the box art grid spreads across the full width, lined up with the title (in portrait the spare space all sat on the right).
+- **Emotes in the user card:** the messages listed on someone's user card now show emotes (Twitch, 7TV, BTTV and
+  FFZ, animated) and badges like the chat does, also for moderators' cards.
+- Twitch presence no longer gets stuck behind Twitch's cookie banner or its mature-content / content warning: the hidden page clicks through them (refusing optional cookies where offered).
+- The app no longer closes when the web page behind automatic channel-point claims crashes (it can on low memory, and on GrapheneOS's Vanadium as on any WebView).
+- Logging in inside the app no longer shows a blank twitch.tv page: the page was laid out with no height (Android's WebView, also Vanadium's on GrapheneOS). Same fix for the channel page and Twitch presence.
+- A stream Twitch refused with "failed integrity check" no longer shows as "No channel called …", and isn't asked for again when it can't work.
+- In picture-in-picture, the "Chat stays connected" notification no longer names a disconnect time that doesn't apply: chat stays connected while the window is open, and the time starts once it closes. Its Disconnect button now works there too.
+- Emotes (Twitch, 7TV, BTTV, FFZ) now show as images in the viewer's message on event cards: subs, resubs, announcements, watch streaks and the rest, instead of as plain words.
+- Playback no longer fails over and over ("Player error … IndexOutOfBoundsException", Try again not helping) when an ad break starts on a low-latency stream: segments the player had already been given stay in the playlist while the break's ads are left out (multi-view tiles too).
+
+### Developer
+- Kotlin + Jetpack Compose, Hilt, Media3; Twitch code in the plain-Kotlin `core/twitch` module with unit tests.
+- One-click scripts for building, testing, installing, signing and publishing (see README › Scripts), and GitHub
+  workflows for releases (tag push) and on-demand preview builds.
+- `RoomEmotes` (core): per-room third-party emote indexes, `resolve(event)` uses `sourceChannelId ?: channelId`.
+  `EmoteCatalog`, `EmoteUsage`, `GifLinks`, `HelixClient.getChannelEmotes/getGlobalEmotes`, conditional
+  re-checks (`EmoteSource.fetchIfChanged`), `EmoteSetStore` for sets on disk.
+- `background/BackgroundDownloads.kt`: the Wi-Fi-only setting, WorkManager constraints and "in active use" check
+  for any background download work. `channels/LiveSeen.kt`: when followed/saved channels were last live.
+- Room database (`moderation.db`, schema in `app/schemas/`) for chat history of moderated channels (14 days, at
+  most 200,000 messages), private mod notes and the cached list of moderated channels.
+- Helix moderation endpoints as extension functions (`helix/HelixModeration.kt`), moderation EventSub types
+  (`channel.moderate` v2, `automod.message.hold`/`update` v2, unban requests, suspicious users, shield mode) with
+  typed models, and tests for request shapes, event parsing, command parsing, the spike detector and bulk bans.
+- `core/twitch`: stream-manager Helix endpoints (`helix/HelixStreamManager.kt`), typed EventSub events for the
+  own channel (`stream/StreamEvents.kt`), stream info presets (`stream/StreamPreset.kt`) and an obs-websocket v5
+  client (`obs/`), with tests against a local mock server.
+- Network security config: plain `ws://` is allowed for the OBS connection (address typed in by the user), while
+  all Twitch domains stay HTTPS-only.
+- `core/twitch/.../emotes/`: providers for 7TV (v3), BTTV (cached v3) and FFZ (v1) in one `Emote` model,
+  `EmoteRepository` (in-memory cache, 30 min, keeps old emotes when a refresh fails), `EmoteIndex` (precedence and
+  word matching into the new `Fragment.ThirdPartyEmote`), and `HelixClient.getUserEmotes`. Tests use trimmed real
+  API responses in `core/twitch/src/test/resources/emotes/`.
+

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_refresh">Refresh</string>
+    <string name="profile_share">Share</string>
+    <string name="profile_partner">Twitch Partner</string>
+    <string name="profile_followers">%1$s followers</string>
+    <string name="profile_joined">Joined %1$s</string>
+    <string name="profile_live_now">Live · %1$s viewers</string>
+    <string name="profile_watch_live">Watch live</string>
+    <string name="profile_open_chat">Open chat</string>
+    <string name="profile_tab_about">About</string>
+    <string name="profile_tab_suggestions">Suggestions</string>
+    <string name="profile_suggestions_none">Twitch has no live channels to suggest here right now.</string>
+    <string name="profile_viewers">%1$s viewers</string>
+    <string name="profile_tab_videos">Videos</string>
+    <string name="profile_tab_clips">Clips</string>
+    <string name="profile_about_title">About %1$s</string>
+    <string name="profile_no_bio">No bio yet.</string>
+    <string name="profile_team">Team: %1$s</string>
+    <string name="profile_schedule">Schedule</string>
+    <string name="profile_schedule_tz">Times in your time zone</string>
+    <string name="profile_schedule_none">No upcoming streams published.</string>
+    <string name="profile_schedule_cancelled">Cancelled</string>
+    <string name="profile_vacation">On a break until %1$s</string>
+    <string name="profile_videos_all">All</string>
+    <string name="profile_videos_broadcasts">Past broadcasts</string>
+    <string name="profile_videos_highlights">Highlights</string>
+    <string name="profile_videos_uploads">Uploads</string>
+    <string name="profile_videos_none">No videos here.</string>
+    <string name="profile_clips_week">Last 7 days</string>
+    <string name="profile_clips_month">Last 30 days</string>
+    <string name="profile_clips_all">All time</string>
+    <string name="profile_clips_none">No clips here.</string>
+    <string name="profile_views">%1$s views</string>
+    <string name="profile_clip_by">Clipped by %1$s</string>
+    <string name="profile_load_failed">Couldn\'t load this.</string>
+    <string name="profile_not_found">There\'s no channel called %1$s.</string>
+    <string name="profile_failed">Couldn\'t load this channel.</string>
+    <string name="profile_retry">Try again</string>
+    <string name="profile_open">Channel page</string>
+</resources>

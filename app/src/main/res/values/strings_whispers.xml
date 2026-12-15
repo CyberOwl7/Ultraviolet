@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whispers_title">Whispers</string>
+    <string name="whispers_channel">Whispers</string>
+    <string name="whispers_from">Whisper from %1$s</string>
+    <string name="whispers_new">Whisper someone (Twitch name)</string>
+    <string name="whispers_start">Start</string>
+    <string name="whispers_no_such_user">No Twitch user by that name</string>
+    <string name="whispers_empty">Whispers you send or get while the app is open or playing show here. Twitch keeps no history the app can read, so older ones aren\'t here.</string>
+    <string name="whispers_you">You:</string>
+    <string name="whispers_hint">Whisper</string>
+    <string name="whispers_send">Send</string>
+    <string name="whispers_delete">Delete conversation</string>
+    <string name="whispers_back">Back</string>
+    <string name="whispers_close">Close</string>
+    <string name="whispers_not_logged_in">Log in to whisper</string>
+    <string name="whispers_send_failed">The whisper wasn\'t sent</string>
+    <string name="whispers_card_action">Whisper</string>
+</resources>

@@ -1,0 +1,53 @@
+package app.ultraviolet.debug
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.IOException
+
+class DebugLogTest {
+    @Before fun setUp() {
+        DebugLog.logcat = false
+        DebugLog.clear()
+    }
+
+    @After fun tearDown() = DebugLog.clear()
+
+    @Test
+    fun `keeps only the newest entries`() {
+        repeat(DebugLog.CAPACITY + 7) { DebugLog.log("t", "event $it") }
+        val entries = DebugLog.entries()
+        assertEquals(DebugLog.CAPACITY, entries.size)
+        assertEquals("event 7", entries.first().message)
+        assertEquals("event ${DebugLog.CAPACITY + 6}", entries.last().message)
+    }
+
+    @Test
+    fun `redacts what is logged`() {
+        DebugLog.error("auth", "Request with Authorization: OAuth abcdefghij0123456789abcdefghij failed")
+        val message = DebugLog.entries().single().message
+        assertFalse(message, "abcdefghij0123456789abcdefghij" in message)
+        assertEquals(DebugLog.Level.Error, DebugLog.entries().single().level)
+    }
+
+    @Test
+    fun `errors are described with their cause`() {
+        DebugLog.error("net", "Network error", IOException("timeout", IllegalStateException("socket closed")))
+        val message = DebugLog.entries().single().message
+        assertTrue(message, message.contains("IOException: timeout") && message.contains("IllegalStateException: socket closed"))
+    }
+
+    @Test
+    fun `formats a line with time, level and tag`() {
+        DebugLog.clock = { 0L }
+        try {
+            DebugLog.warn("chat", "Reconnecting")
+            assertTrue(DebugLog.entries().single().format().matches(Regex("\\d\\d:\\d\\d:\\d\\d\\.\\d{3} W \\[chat] Reconnecting")))
+        } finally {
+            DebugLog.clock = System::currentTimeMillis
+        }
+    }
+}

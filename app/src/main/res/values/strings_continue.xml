@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="continue_watching">Continue watching</string>
+    <string name="continue_watching_untitled">Past broadcast</string>
+    <string name="continue_watching_remove">Remove from Continue watching</string>
+    <string name="continue_watching_left_hours">%1$dh %2$dm left</string>
+    <string name="continue_watching_left_minutes">%1$dm left</string>
+</resources>

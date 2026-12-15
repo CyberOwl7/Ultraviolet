@@ -1,0 +1,296 @@
+package app.ultraviolet.ui.stream
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import app.ultraviolet.R
+import app.ultraviolet.twitch.obs.ObsAuth
+import app.ultraviolet.twitch.obs.ObsClient
+import app.ultraviolet.twitch.obs.ObsConfig
+import app.ultraviolet.twitch.obs.StreamHealth
+import app.ultraviolet.ui.theme.LiveRed
+
+/** Something in OBS that needs a "Sure?" first. */
+private enum class ObsConfirm { StopStream, StopRecord, ForgetSettings }
+
+/** The OBS remote: connection settings, stream/record controls, health, scenes and audio mutes. */
+@Composable
+internal fun ObsTab(vm: ObsViewModel) {
+    val state = vm.state.collected()
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf<ObsConfirm?>(null) }
+    var sceneToConfirm by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Stream health is polled every 2 s, but only while this tab is on screen.
+    LifecycleStartEffect(vm) {
+        vm.setHealthVisible(true)
+        onStopOrDispose { vm.setHealthVisible(false) }
+    }
+
+    if (!state.configLoaded) return
+    val config = state.config
+    if (config == null || editing) {
+        ObsSettingsForm(
+            initial = config,
+            onSave = { host, port, password ->
+                vm.saveAndConnect(host, port, password)
+                editing = false
+            },
+            onCancel = if (config != null) ({ editing = false }) else null,
+        )
+        return
+    }
+
+    val streaming = state.stream?.active == true
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            SectionCard(stringResource(R.string.obs_connection)) {
+                Text(state.connection.describe())
+                LabeledValue(stringResource(R.string.obs_host), "${config.host}:${config.port}")
+                if (!ObsAuth.isLocalHost(config.host)) Text(stringResource(R.string.obs_not_local_warning), color = MaterialTheme.colorScheme.error)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.connection is ObsClient.State.Disconnected ||
+                        state.connection is ObsClient.State.Failed ||
+                        state.connection is ObsClient.State.Waiting
+                    ) {
+                        Button(onClick = vm::reconnect) { Text(stringResource(R.string.obs_connect)) }
+                    } else {
+                        OutlinedButton(onClick = vm::disconnect) { Text(stringResource(R.string.obs_disconnect)) }
+                    }
+                    TextButton(onClick = { editing = true }) { Text(stringResource(R.string.obs_edit_settings)) }
+                    TextButton(onClick = { confirm = ObsConfirm.ForgetSettings }) { Text(stringResource(R.string.obs_forget)) }
+                }
+            }
+        }
+        if (!state.connected) {
+            item { Hint(stringResource(R.string.obs_setup_help)) }
+            return@LazyColumn
+        }
+
+        item {
+            SectionCard(stringResource(R.string.obs_output)) {
+                val stream = state.stream
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.obs_streaming), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    when {
+                        stream?.reconnecting == true -> Text(stringResource(R.string.obs_reconnecting), color = MaterialTheme.colorScheme.error)
+                        streaming -> Text(stringResource(R.string.obs_live_timecode, stream.timecode.substringBefore('.')), color = LiveRed)
+                        else -> Text(stringResource(R.string.obs_off_air))
+                    }
+                }
+                if (streaming) {
+                    Button(
+                        onClick = { confirm = ObsConfirm.StopStream },
+                        enabled = "stream" !in state.busy,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    ) { Text(stringResource(R.string.obs_stop_stream)) }
+                } else {
+                    Button(onClick = vm::startStream, enabled = "stream" !in state.busy) { Text(stringResource(R.string.obs_start_stream)) }
+                }
+
+                val record = state.record
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.obs_recording), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    when {
+                        record?.paused == true -> Text(stringResource(R.string.obs_paused))
+                        record?.active == true -> Text(stringResource(R.string.obs_live_timecode, record.timecode.substringBefore('.')), color = LiveRed)
+                        else -> Text(stringResource(R.string.obs_off_air))
+                    }
+                }
+                if (record?.active == true) {
+                    OutlinedButton(onClick = { confirm = ObsConfirm.StopRecord }, enabled = "record" !in state.busy) {
+                        Text(stringResource(R.string.obs_stop_record))
+                    }
+                } else {
+                    OutlinedButton(onClick = vm::startRecord, enabled = "record" !in state.busy) { Text(stringResource(R.string.obs_start_record)) }
+                }
+            }
+        }
+
+        item {
+            SectionCard(stringResource(R.string.obs_health)) {
+                val h = state.health
+                if (h == null) Hint(stringResource(R.string.obs_health_waiting)) else HealthView(h, streaming)
+            }
+        }
+
+        item {
+            SectionCard(stringResource(R.string.obs_scenes)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.scenes.forEach { scene ->
+                        val current = scene.name == state.currentScene
+                        val onClick = {
+                            if (streaming && state.confirmScenesWhileLive) sceneToConfirm = scene.name else vm.switchScene(scene.name)
+                        }
+                        if (current) {
+                            Button(onClick = {}) { Text(scene.name) }
+                        } else {
+                            OutlinedButton(onClick = onClick, enabled = "scene:${scene.name}" !in state.busy) { Text(scene.name) }
+                        }
+                    }
+                }
+                SwitchRow(stringResource(R.string.obs_confirm_scenes), state.confirmScenesWhileLive) { vm.setConfirmScenesWhileLive(it) }
+            }
+        }
+
+        item {
+            SectionCard(stringResource(R.string.obs_audio)) {
+                if (state.inputs.isEmpty()) Hint(stringResource(R.string.obs_audio_none))
+                state.inputs.forEach { input ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(input.name, Modifier.weight(1f))
+                        IconButton(onClick = { vm.toggleMute(input.name) }, enabled = "input:${input.name}" !in state.busy) {
+                            if (input.muted) {
+                                Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(R.string.obs_unmute_input, input.name), tint = MaterialTheme.colorScheme.error)
+                            } else {
+                                Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.obs_mute_input, input.name))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    when (confirm) {
+        null -> Unit
+        ObsConfirm.StopStream -> ConfirmDialog(
+            stringResource(R.string.obs_stop_stream),
+            stringResource(R.string.obs_stop_stream_text),
+            stringResource(R.string.obs_stop_stream),
+            onConfirm = vm::stopStream,
+            onDismiss = { confirm = null },
+        )
+        ObsConfirm.StopRecord -> ConfirmDialog(
+            stringResource(R.string.obs_stop_record),
+            stringResource(R.string.obs_stop_record_text),
+            stringResource(R.string.obs_stop_record),
+            onConfirm = vm::stopRecord,
+            onDismiss = { confirm = null },
+        )
+        ObsConfirm.ForgetSettings -> ConfirmDialog(
+            stringResource(R.string.obs_forget),
+            stringResource(R.string.obs_forget_text),
+            stringResource(R.string.obs_forget),
+            onConfirm = vm::forget,
+            onDismiss = { confirm = null },
+        )
+    }
+    sceneToConfirm?.let { scene ->
+        ConfirmDialog(
+            stringResource(R.string.obs_switch_scene_title),
+            stringResource(R.string.obs_switch_scene_text, scene),
+            stringResource(R.string.obs_switch_scene),
+            onConfirm = { vm.switchScene(scene) },
+            onDismiss = { sceneToConfirm = null },
+        )
+    }
+}
+
+@Composable
+private fun HealthView(h: StreamHealth, streaming: Boolean) {
+    val locale = LocalLocale.current.platformLocale
+    fun pct(v: Double) = String.format(locale, "%.1f %%", v)
+    if (streaming) {
+        LabeledValue(stringResource(R.string.obs_bitrate), h.bitrateKbps?.let { stringResource(R.string.obs_kbps, it) } ?: "–")
+        LabeledValue(stringResource(R.string.obs_dropped), "${pct(h.droppedFramesPercent)} (${h.droppedFrames})")
+        if (h.congestion > 0) LabeledValue(stringResource(R.string.obs_congestion), pct(h.congestion * 100))
+    }
+    LabeledValue(stringResource(R.string.obs_skipped), "${pct(h.skippedFramesPercent)} (${h.skippedFrames})")
+    LabeledValue(stringResource(R.string.obs_render_lag), "${pct(h.renderLagPercent)} (${h.renderLagFrames})")
+    LabeledValue(stringResource(R.string.obs_fps), String.format(locale, "%.1f", h.fps))
+    LabeledValue(stringResource(R.string.obs_cpu), pct(h.cpuPercent))
+}
+
+/** Host, port and password. Accepts a pasted "ws://host:port" too. */
+@Composable
+private fun ObsSettingsForm(initial: ObsConfig?, onSave: (String, Int, String) -> Unit, onCancel: (() -> Unit)?) {
+    var host by rememberSaveable { mutableStateOf(initial?.host.orEmpty()) }
+    var port by rememberSaveable { mutableStateOf((initial?.port ?: ObsConfig.DEFAULT_PORT).toString()) }
+    val password = rememberTextFieldState(initial?.password.orEmpty())
+    var showPassword by remember { mutableStateOf(false) }
+
+    val cleanHost = host.trim().removePrefix("ws://").removePrefix("wss://").trimEnd('/')
+    // "192.168.1.5:4455" (but not a bare IPv6 address) carries its own port.
+    val hostOnly = if (cleanHost.count { it == ':' } == 1) cleanHost.substringBefore(':') else cleanHost
+    val portFromHost = if (cleanHost.count { it == ':' } == 1) cleanHost.substringAfter(':').toIntOrNull() else null
+    val portValue = portFromHost ?: port.toIntOrNull()?.takeIf { it in 1..65535 }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            SectionCard(stringResource(R.string.obs_settings)) {
+                Text(stringResource(R.string.obs_setup_help))
+                OutlinedTextField(
+                    value = host,
+                    onValueChange = { host = it.trim() },
+                    label = { Text(stringResource(R.string.obs_host)) },
+                    placeholder = { Text("192.168.1.20") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (hostOnly.isNotEmpty() && !ObsAuth.isLocalHost(hostOnly)) {
+                    Text(stringResource(R.string.obs_not_local_warning), color = MaterialTheme.colorScheme.error)
+                }
+                NumberField(port, { port = it }, stringResource(R.string.obs_port), Modifier.fillMaxWidth())
+                OutlinedSecureTextField(
+                    state = password,
+                    label = { Text(stringResource(R.string.obs_password)) },
+                    textObfuscationMode = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                stringResource(if (showPassword) R.string.obs_hide_password else R.string.obs_show_password),
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Hint(stringResource(R.string.obs_password_hint))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onSave(hostOnly, portValue ?: ObsConfig.DEFAULT_PORT, password.text.toString()) }, enabled = hostOnly.isNotEmpty() && portValue != null) {
+                        Text(stringResource(R.string.obs_save_connect))
+                    }
+                    onCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.cancel)) } }
+                }
+            }
+        }
+    }
+}

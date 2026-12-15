@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the moderation area (ui/mod, mod tools in the channel screen). -->
+<resources>
+    <string name="moderation_title">Moderation</string>
+
+    <!-- Chat rows (everyone) -->
+    <string name="chat_reply">Reply</string>
+    <string name="chat_copy">Copy</string>
+
+    <!-- Chat rows and user card (moderators) -->
+    <string name="mod_user_card">User card</string>
+    <string name="mod_delete_message">Delete</string>
+    <string name="mod_timeout_10m">Timeout 10 min</string>
+    <string name="mod_ban_ellipsis">Ban…</string>
+    <string name="mod_wave_menu">Ban everyone who sent this…</string>
+    <string name="mod_undo">Undo</string>
+    <string name="mod_done">Done</string>
+    <string name="mod_stop">Stop</string>
+    <string name="mod_dismiss">Dismiss</string>
+    <string name="mod_refresh">Refresh</string>
+    <string name="mod_ban">Ban</string>
+    <string name="mod_unban">Unban</string>
+    <string name="mod_warn">Warn</string>
+    <string name="mod_timeout">Time out</string>
+    <string name="mod_allow">Allow</string>
+    <string name="mod_deny">Deny</string>
+    <string name="mod_timeout_custom">Custom…</string>
+    <string name="mod_timeout_custom_title">Time out %1$s</string>
+    <string name="mod_timeout_duration">Duration</string>
+    <string name="mod_timeout_duration_help">Minutes, or e.g. 30s, 2h, 3d, 1w (up to 2 weeks)</string>
+    <string name="mod_reason_optional">Reason (optional, the user sees it)</string>
+    <string name="mod_reason_required">Reason (required, the user sees it)</string>
+    <string name="mod_ban_confirm_title">Ban %1$s?</string>
+    <string name="mod_ban_confirm_text">They can\'t chat here until a moderator unbans them.</string>
+    <string name="mod_warn_title">Warn %1$s</string>
+    <string name="mod_warn_text">They can\'t chat until they acknowledge the warning.</string>
+
+    <string name="mod_card_loading">Loading…</string>
+    <string name="mod_card_account_age">Account created %1$s ago</string>
+    <string name="mod_card_following">Following for %1$s</string>
+    <string name="mod_card_not_following">Not following</string>
+    <string name="mod_card_follow_unknown">Follow age unknown</string>
+    <string name="card_live_now">Live now</string>
+    <string name="card_last_live">Last live %1$s (%2$s ago)</string>
+    <string name="viewer_card_follow_mods_only">Follow info is only visible to the channel\'s mods</string>
+    <plurals name="mod_card_message_count">
+        <item quantity="one">%1$d message here seen by this device (last 14 days)</item>
+        <item quantity="other">%1$d messages here seen by this device (last 14 days)</item>
+    </plurals>
+    <string name="mod_card_protected">Broadcaster or moderator: Twitch won\'t let you act on them.</string>
+    <string name="mod_card_notes">Private notes</string>
+    <string name="mod_card_note_hint">Add a note only you can see</string>
+    <string name="mod_card_add_note">Add</string>
+    <string name="mod_card_delete_note">Delete note</string>
+    <string name="mod_card_recent">Recent messages</string>
+    <string name="mod_card_no_history">None saved on this device yet. Messages are kept while you have a channel you moderate open.</string>
+
+    <!-- Results (snackbars and command replies) -->
+    <string name="mod_deleted">Deleted a message from %1$s</string>
+    <string name="mod_timed_out">%1$s timed out for %2$s</string>
+    <string name="mod_timeout_lifted">%1$s\'s timeout lifted</string>
+    <string name="mod_banned">%1$s banned</string>
+    <string name="mod_unbanned">%1$s unbanned</string>
+    <string name="mod_warned">%1$s warned</string>
+    <string name="mod_chat_cleared">Chat cleared</string>
+    <string name="mod_chat_settings_changed">Chat settings changed</string>
+    <string name="mod_shield_on">Shield mode on</string>
+    <string name="mod_shield_off">Shield mode off</string>
+    <string name="mod_announced">Announcement sent</string>
+    <string name="mod_cmd_own_channel">Only the broadcaster can do that, in their own channel.</string>
+    <string name="mod_raid_started">Raiding %1$s: Twitch counts down 90 seconds (/unraid stops it)</string>
+    <string name="mod_raid_cancelled">Raid cancelled</string>
+    <string name="mod_vip_added">%1$s is a VIP now</string>
+    <string name="mod_vip_removed">%1$s isn\'t a VIP any more</string>
+    <string name="mod_mod_added">%1$s is a moderator now</string>
+    <string name="mod_mod_removed">%1$s isn\'t a moderator any more</string>
+    <string name="mod_card_banned_by">Banned (by %1$s)</string>
+    <string name="mod_card_timed_out_until">Timed out until %1$s (by %2$s)</string>
+    <string name="mod_lists">Blocked terms &amp; bans</string>
+    <string name="mod_blocked_terms">Blocked terms</string>
+    <string name="mod_banned_list">Banned</string>
+    <string name="mod_blocked_term_add">Add a term (* at the start or end matches more)</string>
+    <string name="mod_blocked_terms_empty">No blocked terms.</string>
+    <string name="mod_banned_empty">Nobody is banned or timed out.</string>
+    <string name="mod_banned_own_only">Twitch shows the banned list only to the broadcaster.</string>
+    <string name="mod_load_more">Load more</string>
+    <string name="mod_timeout_until">until %1$s</string>
+    <string name="mod_lockdown_on">Lockdown on: followers-only (10 min) and emote-only</string>
+    <string name="mod_lockdown_off">Lockdown lifted: chat modes are back as they were</string>
+    <string name="mod_delete_failed">Couldn\'t delete</string>
+    <string name="mod_timeout_failed">Couldn\'t time out</string>
+    <string name="mod_ban_failed">Couldn\'t ban</string>
+    <string name="mod_unban_failed">Couldn\'t unban</string>
+    <string name="mod_warn_failed">Couldn\'t warn</string>
+    <string name="mod_modes_failed">Couldn\'t change chat modes</string>
+    <string name="mod_shield_failed">Couldn\'t change shield mode</string>
+    <string name="mod_automod_failed">Couldn\'t resolve the held message</string>
+    <string name="mod_unban_request_failed">Couldn\'t resolve the unban request</string>
+    <string name="mod_unban_request_approved">Unban request of %1$s approved</string>
+    <string name="mod_unban_request_denied">Unban request of %1$s denied</string>
+
+    <!-- Twitch errors, in words a moderator can act on -->
+    <string name="mod_error_with_context">%1$s: %2$s</string>
+    <string name="mod_error_permission">you aren\'t allowed to do that here (not a moderator any more, or the login lacks a permission: log out and in again)</string>
+    <string name="mod_error_protected">Twitch doesn\'t allow that for this user (a moderator, the broadcaster or Twitch staff)</string>
+    <string name="mod_error_already_banned">already banned</string>
+    <string name="mod_error_not_banned">not banned or timed out</string>
+    <string name="mod_error_busy">another moderator is changing this user right now; try again</string>
+    <string name="mod_error_rate_limited">too many actions at once; Twitch asks to wait a few seconds</string>
+    <string name="mod_error_gone">the message is gone or too old (Twitch only allows this within 6 hours), or the item expired</string>
+    <string name="mod_error_text_rejected">Twitch refused the text (it breaks its rules)</string>
+    <string name="mod_error_network">no connection (%1$s)</string>
+    <string name="mod_error_other">Twitch said: %1$s</string>
+
+    <!-- Chat commands -->
+    <string name="mod_cmd_unknown">Unknown command %1$s. Commands: /me; moderators: /ban, /timeout, /unban, /warn, /slow, /followers, /subscribers, /emoteonly, /uniquechat, /shield, /clear, /announce; your own channel: /raid, /unraid, /vip, /unvip, /mod, /unmod. Start with // to send a message that begins with a slash.</string>
+    <string name="mod_cmd_usage">Usage: %1$s</string>
+    <string name="mod_cmd_not_mod">Commands only work in channels you moderate.</string>
+    <string name="mod_cmd_no_such_user">There\'s no Twitch user called %1$s.</string>
+    <string name="mod_cmd_lookup_failed">Couldn\'t look up %1$s: %2$s</string>
+
+    <!-- Mod bar -->
+    <string name="mod_queue_chip">AutoMod %1$d</string>
+    <string name="mod_mode_slow">Slow</string>
+    <string name="mod_mode_slow_on">Slow %1$d s</string>
+    <string name="mod_seconds_short">%1$d s</string>
+    <string name="mod_mode_followers">Followers</string>
+    <string name="mod_mode_followers_on">Followers %1$s</string>
+    <string name="mod_followers_any">Any follower</string>
+    <string name="mod_mode_subs">Subs</string>
+    <string name="mod_mode_emotes">Emotes</string>
+    <string name="mod_mode_unique">Unique</string>
+    <string name="mod_shield">Shield</string>
+    <string name="mod_rate">%1$s msg/s</string>
+    <string name="mod_lockdown">Lock down</string>
+    <string name="mod_lift_lockdown">Lift lockdown</string>
+    <string name="mod_spike_suspicious">Possible bot raid</string>
+    <string name="mod_spike_raid">Raid arriving: %1$s</string>
+    <string name="mod_spike_rate">%1$s msg/s, usually %2$s</string>
+    <string name="mod_spike_first_time">first-time chatters: %1$d%%</string>
+    <string name="mod_spike_new_accounts">accounts under a week old: %1$d%%</string>
+    <string name="mod_spike_copies">copy-pasted: %1$d%%</string>
+
+    <!-- Bot wave -->
+    <string name="mod_wave_title">Ban everyone who sent this?</string>
+    <plurals name="mod_wave_found">
+        <item quantity="one">%1$d account sent this in the last minute:</item>
+        <item quantity="other">%1$d accounts sent this in the last minute:</item>
+    </plurals>
+    <string name="mod_wave_nobody">Nobody you can ban sent this in the last minute (moderators, VIPs and the broadcaster are left out).</string>
+    <plurals name="mod_wave_ban">
+        <item quantity="one">Ban %1$d</item>
+        <item quantity="other">Ban %1$d</item>
+    </plurals>
+    <string name="mod_wave_progress">Banning… %1$d of %2$d</string>
+    <string name="mod_wave_rate_limited">Twitch asked to slow down, waiting… %1$d of %2$d</string>
+    <plurals name="mod_wave_done">
+        <item quantity="one">%1$d account banned.</item>
+        <item quantity="other">%1$d accounts banned.</item>
+    </plurals>
+    <string name="mod_wave_failed_one">%1$s: %2$s</string>
+
+    <!-- Moderation screen -->
+    <string name="mod_no_channels">You don\'t moderate any other channel. Channels where you are a moderator appear here.</string>
+    <string name="mod_list_failed">Couldn\'t refresh: %1$s</string>
+    <string name="mod_channel_live">Live · %1$s viewers · %2$s</string>
+    <string name="mod_channel_own">Your channel</string>
+    <string name="mod_channel_offline">Offline</string>
+    <string name="mod_open_chat">Open chat</string>
+    <string name="mod_tab_automod">AutoMod queue</string>
+    <string name="mod_tab_unban_requests">Unban requests</string>
+    <string name="mod_tab_log">Mod log</string>
+    <string name="mod_tab_suspicious">Suspicious users</string>
+    <string name="mod_feed_connecting">Connecting to Twitch…</string>
+    <string name="mod_feed_problems">Twitch refused some events: %1$s</string>
+    <string name="mod_automod_empty">Nothing held. Messages AutoMod holds while this is open show up here (Twitch has no list of older ones).</string>
+    <string name="mod_automod_reason_automod">AutoMod: %1$s, level %2$d</string>
+    <string name="mod_automod_reason_term">Blocked term</string>
+    <string name="mod_automod_reason_link">Blocked link</string>
+    <string name="mod_unban_requests_empty">No pending unban requests.</string>
+    <string name="mod_unban_request_approve_title">Unban %1$s?</string>
+    <string name="mod_unban_request_deny_title">Deny the request of %1$s?</string>
+    <string name="mod_unban_request_note_text">You can add a note; they see it with the decision.</string>
+    <string name="mod_log_empty">Moderator actions taken while this app is open show up here (Twitch has no history of older ones).</string>
+    <string name="mod_suspicious_empty">Messages from users Twitch flags as suspicious (possible ban evaders, restricted users) show up here.</string>
+    <string name="mod_suspicious_restricted">restricted</string>
+    <string name="mod_suspicious_monitored">monitored</string>
+    <string name="mod_suspicious_evader_likely">likely ban evader</string>
+    <string name="mod_suspicious_evader_possible">possible ban evader</string>
+    <plurals name="mod_suspicious_shared_bans">
+        <item quantity="one">banned in %1$d shared channel</item>
+        <item quantity="other">banned in %1$d shared channels</item>
+    </plurals>
+
+    <!-- Mod log lines: %1$s is the moderator -->
+    <string name="mod_log_ban">%1$s banned %2$s</string>
+    <string name="mod_log_timeout">%1$s timed out %2$s</string>
+    <string name="mod_log_timeout_for">%1$s timed out %2$s for %3$s</string>
+    <string name="mod_log_unban">%1$s unbanned %2$s</string>
+    <string name="mod_log_untimeout">%1$s lifted the timeout of %2$s</string>
+    <string name="mod_log_delete">%1$s deleted a message from %2$s: “%3$s”</string>
+    <string name="mod_log_warn">%1$s warned %2$s</string>
+    <string name="mod_log_clear">%1$s cleared the chat</string>
+    <string name="mod_log_slow">%1$s turned on slow mode (%2$d s)</string>
+    <string name="mod_log_slowoff">%1$s turned off slow mode</string>
+    <string name="mod_log_followers">%1$s turned on followers-only (%2$s)</string>
+    <string name="mod_log_followersoff">%1$s turned off followers-only</string>
+    <string name="mod_log_subscribers">%1$s turned on subscribers-only</string>
+    <string name="mod_log_subscribersoff">%1$s turned off subscribers-only</string>
+    <string name="mod_log_emoteonly">%1$s turned on emote-only</string>
+    <string name="mod_log_emoteonlyoff">%1$s turned off emote-only</string>
+    <string name="mod_log_uniquechat">%1$s turned on unique chat</string>
+    <string name="mod_log_uniquechatoff">%1$s turned off unique chat</string>
+    <string name="mod_log_vip">%1$s made %2$s a VIP</string>
+    <string name="mod_log_unvip">%1$s removed %2$s as VIP</string>
+    <string name="mod_log_mod">%1$s made %2$s a moderator</string>
+    <string name="mod_log_unmod">%1$s removed %2$s as moderator</string>
+    <string name="mod_log_raid">%1$s started a raid to %2$s</string>
+    <string name="mod_log_unraid">%1$s cancelled the raid</string>
+    <string name="mod_log_blocked_add">%1$s blocked: %2$s</string>
+    <string name="mod_log_blocked_remove">%1$s unblocked: %2$s</string>
+    <string name="mod_log_permitted_add">%1$s permitted: %2$s</string>
+    <string name="mod_log_permitted_remove">%1$s removed permitted: %2$s</string>
+    <string name="mod_log_unban_request_approved">%1$s approved the unban request of %2$s</string>
+    <string name="mod_log_unban_request_denied">%1$s denied the unban request of %2$s</string>
+    <string name="mod_log_other">%1$s: %2$s</string>
+    <string name="mod_log_with_reason">%1$s (%2$s)</string>
+    <string name="mod_log_shared">%1$s · in %2$s\'s chat</string>
+
+    <!-- Durations -->
+    <plurals name="mod_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="mod_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="mod_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="mod_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="mod_weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <plurals name="mod_months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <plurals name="mod_years">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
+    <string name="mod_vips_list">VIPs</string>
+    <string name="mod_mods_list">Mods</string>
+    <string name="mod_vips_empty">No VIPs. Make someone a VIP with /vip name.</string>
+    <string name="mod_mods_empty">No moderators. Make someone a moderator with /mod name.</string>
+    <string name="mod_vip_remove">Remove VIP</string>
+    <string name="mod_mod_remove">Unmod</string>
+</resources>

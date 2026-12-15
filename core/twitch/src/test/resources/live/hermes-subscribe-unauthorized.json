@@ -1,0 +1,14 @@
+{
+ "subscribeResponse": {
+  "subscription": {
+   "id": "s7-community-points-user-v1.90075649"
+  },
+  "result": "error",
+  "error": "unauthorized",
+  "errorCode": "SUB007"
+ },
+ "id": "5c74e423-7739-412d-ba5f-3b7eb18c7b4d",
+ "parentId": "f7",
+ "type": "subscribeResponse",
+ "timestamp": "2026-11-25T21:52:00.5103725Z"
+}

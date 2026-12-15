@@ -1,0 +1,46 @@
+# Baseline profile: code ART compiles ahead of time after install (profileinstaller), so the first launches and the
+# busiest screens don't start in the interpreter. Hand-written: the app's start, the start screen, the channel screen
+# (player, chat, emotes) and the Twitch client under them. Libraries (Compose, Media3, OkHttp, Coil) ship their own.
+# Generated profiles (a Macrobenchmark module run on a phone) could replace these broad rules later.
+
+# Start: application, activity, navigation, DI, session.
+HSPLapp/ultraviolet/UltravioletApp;->**(**)**
+HSPLapp/ultraviolet/MainActivity;->**(**)**
+HSPLapp/ultraviolet/ui/nav/**;->**(**)**
+HSPLapp/ultraviolet/ui/AppNav*;->**(**)**
+HSPLapp/ultraviolet/di/**;->**(**)**
+HSPLapp/ultraviolet/session/**;->**(**)**
+HSPLapp/ultraviolet/settings/**;->**(**)**
+HSPLapp/ultraviolet/ui/theme/**;->**(**)**
+HSPLapp/ultraviolet/ui/common/**;->**(**)**
+
+# Start screen: following, browse, stream cards.
+HSPLapp/ultraviolet/ui/home/**;->**(**)**
+HSPLapp/ultraviolet/channels/**;->**(**)**
+HSPLapp/ultraviolet/follows/**;->**(**)**
+
+# Channel screen: player, chat list and its rows, emotes.
+HSPLapp/ultraviolet/ui/channel/**;->**(**)**
+HSPLapp/ultraviolet/ui/chat/**;->**(**)**
+HSPLapp/ultraviolet/ui/player/**;->**(**)**
+HSPLapp/ultraviolet/playback/**;->**(**)**
+HSPLapp/ultraviolet/chat/**;->**(**)**
+HSPLapp/ultraviolet/emotes/**;->**(**)**
+HSPLapp/ultraviolet/live/**;->**(**)**
+
+# The Twitch client (core/twitch): requests, chat parsing, playback resolving.
+HSPLapp/ultraviolet/twitch/*;->**(**)**
+HSPLapp/ultraviolet/twitch/helix/**;->**(**)**
+HSPLapp/ultraviolet/twitch/chat/**;->**(**)**
+HSPLapp/ultraviolet/twitch/emotes/**;->**(**)**
+HSPLapp/ultraviolet/twitch/eventsub/**;->**(**)**
+HSPLapp/ultraviolet/twitch/gql/**;->**(**)**
+HSPLapp/ultraviolet/twitch/playback/**;->**(**)**
+HSPLapp/ultraviolet/twitch/publicapi/**;->**(**)**
+HSPLapp/ultraviolet/twitch/live/**;->**(**)**
+
+# Classes loaded at start (class init in the boot image's way).
+Lapp/ultraviolet/UltravioletApp;
+Lapp/ultraviolet/MainActivity;
+Lapp/ultraviolet/ui/home/**;
+Lapp/ultraviolet/ui/channel/**;

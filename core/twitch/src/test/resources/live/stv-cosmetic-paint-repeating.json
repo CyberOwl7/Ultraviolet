@@ -1,0 +1,51 @@
+{
+ "d": {
+  "type": "cosmetic.create",
+  "body": {
+   "id": "01GPF2WSER00027RY0HK5QCJAC",
+   "kind": 10,
+   "object": {
+    "id": "01GPF2WSER00027RY0HK5QCJAC",
+    "kind": "PAINT",
+    "data": {
+     "id": "01GPF2WSER00027RY0HK5QCJAC",
+     "name": "Beta Tester",
+     "color": null,
+     "gradients": [],
+     "shadows": [
+      {
+       "x_offset": 0.0,
+       "y_offset": 0.0,
+       "radius": 0.1,
+       "color": -1246382593
+      }
+     ],
+     "text": null,
+     "function": "LINEAR_GRADIENT",
+     "repeat": true,
+     "angle": 135,
+     "shape": "circle",
+     "image_url": "",
+     "stops": [
+      {
+       "at": 0.0,
+       "color": -525135617
+      },
+      {
+       "at": 0.15,
+       "color": -7012097
+      },
+      {
+       "at": 0.15,
+       "color": 2021161215
+      },
+      {
+       "at": 0.3,
+       "color": -1246382593
+      }
+     ]
+    }
+   }
+  }
+ }
+}

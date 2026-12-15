@@ -1,0 +1,306 @@
+package app.ultraviolet.emotes
+
+import android.content.Context
+import android.content.res.Configuration
+import app.ultraviolet.R
+import app.ultraviolet.channels.twitchChannelUrl
+import app.ultraviolet.session.SessionStore
+import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.twitch.emotes.Emote
+import app.ultraviolet.twitch.emotes.EmoteCatalog
+import app.ultraviolet.twitch.emotes.EmoteIndex
+import app.ultraviolet.twitch.emotes.EmoteProvider
+import app.ultraviolet.twitch.emotes.EmoteRepository
+import app.ultraviolet.twitch.emotes.EmoteUsage
+import app.ultraviolet.twitch.emotes.RoomEmotes
+import app.ultraviolet.twitch.emotes.emotesIn
+import app.ultraviolet.twitch.emotes.getChannelEmotes
+import app.ultraviolet.twitch.emotes.getGlobalEmotes
+import app.ultraviolet.twitch.emotes.getUserEmotes
+import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.User
+import app.ultraviolet.twitch.orElse
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+
+/**
+ * The emotes of one channel screen: the 7TV/BTTV/FFZ [index] of the watched channel, the user's Twitch emotes for
+ * it ([twitch]), what of all that can be used here ([catalog], for the picker and autocomplete), and the resolution
+ * of chat messages, each against the emotes of the room it was sent in ([RoomEmotes]).
+ *
+ * Kept out of ChannelViewModel (which other branches edit too): the view model only calls [start] once the
+ * channel's user ID is known and runs each incoming event through [resolve]. A new instance per view model.
+ *
+ * Opening a channel, in this order: the images its chat used most last time are downloaded (and the static ones
+ * decoded) at once; its emote sets come from disk if known, then from the network; its own emotes download ahead of
+ * the global ones.
+ */
+class ChatEmotes @Inject constructor(
+    private val repository: EmoteRepository,
+    /** Per-room emote indexes, shared app-wide; also for chats that mix channels (shared chat, multi-view chat). */
+    val rooms: RoomEmotes,
+    private val helix: HelixClient,
+    private val session: SessionStore,
+    private val settings: SettingsStore,
+    @ApplicationContext private val context: Context,
+    private val prefetcher: EmotePrefetcher,
+    private val usageStore: EmoteUsageStore,
+    private val owners: EmoteOwners,
+    /** Picker and suggestion settings (Settings › Emotes). */
+    val prefs: EmotePrefs,
+    private val scheduler: EmoteCacheScheduler,
+    private val cards: EmoteCards,
+) {
+    private val _index = MutableStateFlow(EmoteIndex.Empty)
+    /** The channel's and global third-party emotes of the providers turned on in Settings. */
+    val index: StateFlow<EmoteIndex> = _index.asStateFlow()
+
+    private val _twitch = MutableStateFlow<List<Emote>?>(null)
+    /** The Twitch emotes the user has (all of them, as Twitch lists them for this channel); null while loading. */
+    val twitch: StateFlow<List<Emote>?> = _twitch.asStateFlow()
+
+    private val _catalog = MutableStateFlow<EmoteCatalog?>(null)
+    /** What can be used in this channel; null until the channel is known. */
+    val catalog: StateFlow<EmoteCatalog?> = _catalog.asStateFlow()
+
+    /** Favorites, recently and most used. */
+    val usage: StateFlow<EmoteUsage> = usageStore.usage
+
+    /** Channels owning Twitch emotes (picker headers), by user ID. */
+    val ownerUsers: StateFlow<Map<String, User>> = owners.known
+
+    /** The watched channel's ID, once [start] ran. */
+    @Volatile var channelId: String? = null
+        private set
+
+    private val reported = HashSet<EmoteProvider>()
+    private var scope: CoroutineScope? = null
+    private val twitchLock = Mutex()
+    private val roomTwitch = ConcurrentHashMap<String, List<Emote>>()
+    @Volatile private var twitchGlobals: List<Emote>? = null
+    @Volatile private var chatScale = 2
+    @Volatile private var dark = true
+
+    /**
+     * Loads the emotes for [channelId] off the main thread (7TV's channel responses can be megabytes of JSON),
+     * reloads when the providers change in Settings and every [REFRESH_MS] (the repository only re-fetches what is
+     * stale). A provider that fails is mentioned once through [onProblem], called on [scope]'s dispatcher.
+     */
+    fun start(scope: CoroutineScope, channelId: String, onProblem: (String) -> Unit) {
+        this.channelId = channelId
+        this.scope = scope
+        chatScale = prefetcher.chatScale()
+        dark = dark()
+        scheduler.ensureStarted()
+        scope.launch { prefs.gifPreviews.collect { GifPreviews.enabled = it } }
+        scope.launch(Dispatchers.Default) {
+            // What this chat used most last time: downloaded before anything else.
+            prefetcher.enqueue(usageStore.hot(channelId), EmotePrefetcher.Priority.Now)
+        }
+        scope.launch(Dispatchers.Default) {
+            combine(_index, _twitch) { index, twitch -> EmoteCatalog(channelId, twitch.orEmpty(), index) }
+                .collect { _catalog.value = it }
+        }
+        // 7TV changed this channel's set live (LiveEmotes): the picker and autocomplete follow.
+        scope.launch { rooms.changed.collect { id -> if (id == channelId) rooms.loadedIndex(id)?.let { _index.value = it } } }
+        scope.launch(Dispatchers.Default) {
+            settings.emoteProviders.collectLatest { enabled ->
+                rooms.setEnabled(enabled)
+                // Known from disk: shown at once, while the network copy is checked.
+                repository.cachedIndex(channelId, enabled)?.let { publish(channelId, it) }
+                while (true) {
+                    val index = repository.index(channelId, enabled)
+                    publish(channelId, index)
+                    prefetchChannel(index)
+                    for (provider in index.failed.filter { reported.add(it) }) {
+                        val text = context.getString(R.string.emotes_load_failed, provider.label)
+                        scope.launch { onProblem(text) } // on the scope's own (main) thread, like the caller's other code
+                    }
+                    delay(REFRESH_MS)
+                    refreshTwitch()
+                }
+            }
+        }
+        refreshTwitch()
+    }
+
+    private fun publish(channelId: String, index: EmoteIndex) {
+        rooms.put(channelId, index) // before _index: whoever waits for _index can resolve through rooms right away
+        _index.value = index
+    }
+
+    private suspend fun prefetchChannel(index: EmoteIndex) {
+        val channel = index.sets.filter { it.channel }.flatMap { it.emotes }
+        val hot = usageStore.hot(channelId ?: return).toHashSet()
+        // The static ones this chat uses most are decoded too, so the first lines draw without a flash.
+        val hotStatic = channel.filter { !it.animated }.map { EmotePrefetcher.chatUrl(it, chatScale, dark) }.filter { it in hot }
+        prefetcher.enqueue(hotStatic.take(DECODE_LIMIT), EmotePrefetcher.Priority.Now, decode = true)
+        prefetcher.prefetch(channelEmotes = channel, globalEmotes = index.sets.filter { !it.channel }.flatMap { it.emotes }, dark = dark)
+    }
+
+    /**
+     * Loads the user's Twitch emotes for this channel again: after following it (its follower emotes become usable),
+     * subscribing, or every 30 minutes.
+     */
+    fun refreshTwitch() {
+        val scope = scope ?: return
+        val channelId = channelId ?: return
+        scope.launch(Dispatchers.Default) {
+            val me = session.account?.userId
+            val list = if (me == null) emptyList() else catching {
+                helix.getUserEmotes(me, channelId)
+            }.orElse { e ->
+                // e.g. a login from before user:read:emotes was requested; keep what we had (or none)
+                _twitch.value ?: emptyList()
+            }
+            _twitch.value = list
+            // This channel's first, then the rest (other channels' and Twitch's global ones).
+            prefetcher.prefetch(channelEmotes = emptyList(), twitch = list.filter { it.ownerId == channelId }, dark = dark)
+            prefetcher.enqueue(list.filter { it.ownerId != channelId }.map { EmotePrefetcher.chatUrl(it, chatScale, dark) }, EmotePrefetcher.Priority.Later)
+            owners.load(list.mapNotNull { it.ownerId })
+        }
+    }
+
+    private fun dark(): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    /**
+     * [event] with 7TV/BTTV/FFZ emote names turned into emote fragments, each message against the emotes of the
+     * channel it was sent in (shared chat). Also counts the emotes this chat uses. Thread-safe.
+     */
+    fun resolve(event: ChatEvent): ChatEvent {
+        val resolved = rooms.resolve(event, fallbackRoom = channelId)
+        when (resolved) {
+            is ChatEvent.Message -> count(resolved.message)
+            is ChatEvent.Notice -> resolved.userMessage?.let(::count)
+            else -> Unit
+        }
+        return resolved
+    }
+
+    private fun count(message: ChatMessage) {
+        val room = RoomEmotes.roomOf(message, channelId) ?: return
+        val urls = message.fragments.mapNotNull { EmotePrefetcher.chatUrl(it, chatScale, dark) }
+        usageStore.seenInChat(room, urls)
+    }
+
+    /** The user sent [text]: counts its emotes for Recently / Most used. */
+    fun recordSent(text: String) {
+        val usable = _catalog.value?.usable ?: return
+        usageStore.recordSent(emotesIn(text, usable))
+    }
+
+    fun toggleFavorite(emote: Emote) = usageStore.toggleFavorite(emote)
+
+    /** Everything the info sheet shows about [tap]'s emote. */
+    suspend fun describe(tap: EmoteTap): EmoteDetails {
+        val room = tap.roomId ?: channelId
+        val catalog = _catalog.value
+        val tapped = tap.emote
+        if (tapped.provider == EmoteProvider.Twitch) {
+            val found = findTwitch(tapped.id, room)
+            // Not among the user's, the room's or the global ones: Twitch's own emote card (web-session branch).
+            if (found == null || (found.ownerId == null && found.type.isEmpty())) {
+                cards.card(tapped.id)?.let { card ->
+                    val emote = EmoteCards.apply(tapped, card)
+                    val owner = EmoteCards.owner(card)
+                    return EmoteDetails(
+                        emote = emote,
+                        scope = when {
+                            owner != null -> EmoteDetails.Scope.Channel
+                            emote.type == "globals" || emote.type == "smilies" -> EmoteDetails.Scope.Global
+                            else -> EmoteDetails.Scope.Unknown
+                        },
+                        owner = owner,
+                        usableHere = if (session.account == null || catalog == null) null else catalog.twitch.any { it.id == emote.id },
+                        pageUrl = owner?.let { twitchChannelUrl(it.login) },
+                    )
+                }
+            }
+            val known = found ?: tapped
+            val where = when {
+                known.ownerId != null -> EmoteDetails.Scope.Channel
+                known.type.isNotEmpty() -> EmoteDetails.Scope.Global
+                else -> EmoteDetails.Scope.Unknown
+            }
+            val owner = known.ownerId?.let { owners.get(it) }
+            return EmoteDetails(
+                emote = known.copy(animated = tapped.animated || known.animated, urls = tapped.urls),
+                scope = where,
+                owner = owner,
+                usableHere = if (session.account == null || catalog == null) null else catalog.twitch.any { it.id == known.id },
+                pageUrl = owner?.let { twitchChannelUrl(it.login) },
+            )
+        }
+        val index = if (room == null) _index.value else rooms.load(room)
+        val where = when {
+            index.sets.any { s -> s.channel && s.emotes.any { it.key == tapped.key } } -> EmoteDetails.Scope.Channel
+            index.sets.any { s -> !s.channel && s.emotes.any { it.key == tapped.key } } -> EmoteDetails.Scope.Global
+            else -> EmoteDetails.Scope.Unknown
+        }
+        return EmoteDetails(
+            emote = tapped,
+            scope = where,
+            owner = if (where == EmoteDetails.Scope.Channel && room != null) owners.get(room) else null,
+            usableHere = catalog?.isUsable(tapped) ?: (_index.value[tapped.name]?.key == tapped.key),
+            pageUrl = EmoteDetails.pageUrl(tapped),
+        )
+    }
+
+    /** A Twitch emote by ID among the user's, the room's own and Twitch's global ones (the last two loaded once). */
+    private suspend fun findTwitch(id: String, room: String?): Emote? {
+        _twitch.value?.firstOrNull { it.id == id }?.let { return it }
+        if (session.account == null) return null
+        return twitchLock.withLock {
+            val roomEmotes = room?.let { r ->
+                roomTwitch[r] ?: runCatching { helix.getChannelEmotes(r) }.getOrNull()?.also { roomTwitch[r] = it }
+            }
+            roomEmotes?.firstOrNull { it.id == id }?.let { return@withLock it }
+            val globals = twitchGlobals ?: runCatching { helix.getGlobalEmotes() }.getOrNull()?.also { twitchGlobals = it }
+            globals?.firstOrNull { it.id == id }
+        }
+    }
+
+    private companion object {
+        const val REFRESH_MS = 30 * 60_000L
+        /** Static emotes decoded into memory when a channel opens. */
+        const val DECODE_LIMIT = 30
+    }
+}
+
+/** What the emote info sheet shows. [usableHere] is null when it can't be known (not logged in). */
+data class EmoteDetails(
+    val emote: Emote,
+    val scope: Scope,
+    /** Twitch emotes: the channel that owns it; third-party channel emotes: the channel that added it. */
+    val owner: User?,
+    val usableHere: Boolean?,
+    val pageUrl: String?,
+) {
+    enum class Scope { Channel, Global, Unknown }
+
+    companion object {
+        /** The emote's page on its service's site. */
+        fun pageUrl(emote: Emote): String? = when (emote.provider) {
+            EmoteProvider.SevenTv -> "https://7tv.app/emotes/${emote.id}"
+            EmoteProvider.Bttv -> "https://betterttv.com/emotes/${emote.id}"
+            EmoteProvider.Ffz -> "https://www.frankerfacez.com/emoticon/${emote.id}"
+            EmoteProvider.Twitch -> null
+        }
+    }
+}

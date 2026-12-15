@@ -1,0 +1,14 @@
+{
+ "d": {
+  "heartbeat_interval": 48399,
+  "session_id": "01M8ABD9FB66N0WY6GD85M64D0",
+  "subscription_limit": 500,
+  "instance": {
+   "name": "event-api-3",
+   "population": 119339
+  }
+ },
+ "op": 1,
+ "t": 1795643844075,
+ "s": 0
+}

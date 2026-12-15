@@ -1,0 +1,181 @@
+{
+ "default_sets": [
+  3,
+  1539687
+ ],
+ "sets": {
+  "3": {
+   "id": 3,
+   "_type": 1,
+   "icon": null,
+   "title": "Global Emotes",
+   "css": null,
+   "emoticons": [
+    {
+     "id": 9,
+     "name": "ZrehplaR",
+     "height": 30,
+     "width": 33,
+     "public": false,
+     "hidden": true,
+     "modifier": false,
+     "modifier_flags": 0,
+     "offset": null,
+     "margins": null,
+     "css": null,
+     "owner": {
+      "_id": 2,
+      "name": "dansalvato",
+      "display_name": "dansalvato"
+     },
+     "artist": null,
+     "urls": {
+      "1": "https://cdn.frankerfacez.com/emote/9/1",
+      "2": "https://cdn.frankerfacez.com/emote/9/2",
+      "4": "https://cdn.frankerfacez.com/emote/9/4"
+     },
+     "status": 1,
+     "usage_count": 1,
+     "created_at": "2015-02-07T05:33:23.123Z",
+     "last_updated": "2015-05-30T18:32:47.401Z"
+    },
+    {
+     "id": 25927,
+     "name": "CatBag",
+     "height": 29,
+     "width": 32,
+     "public": false,
+     "hidden": false,
+     "modifier": false,
+     "modifier_flags": 0,
+     "offset": null,
+     "margins": null,
+     "css": null,
+     "owner": {
+      "_id": 3,
+      "name": "wolsk",
+      "display_name": "Wolsk"
+     },
+     "artist": null,
+     "urls": {
+      "1": "https://cdn.frankerfacez.com/emote/25927/1",
+      "2": "https://cdn.frankerfacez.com/emote/25927/2",
+      "4": "https://cdn.frankerfacez.com/emote/25927/4"
+     },
+     "status": 1,
+     "usage_count": 3,
+     "created_at": "2015-05-31T01:11:55.508Z",
+     "last_updated": "2015-05-31T01:12:56.720Z"
+    },
+    {
+     "id": 28136,
+     "name": "LilZ",
+     "height": 23,
+     "width": 32,
+     "public": false,
+     "hidden": false,
+     "modifier": false,
+     "modifier_flags": 0,
+     "offset": null,
+     "margins": null,
+     "css": null,
+     "owner": {
+      "_id": 1,
+      "name": "sirstendec",
+      "display_name": "SirStendec"
+     },
+     "artist": null,
+     "urls": {
+      "1": "https://cdn.frankerfacez.com/emote/28136/1",
+      "2": "https://cdn.frankerfacez.com/emote/28136/2",
+      "4": "https://cdn.frankerfacez.com/emote/28136/4"
+     },
+     "status": 1,
+     "usage_count": 2,
+     "created_at": "2015-06-03T00:35:49.257Z",
+     "last_updated": "2015-06-03T00:35:56.435Z"
+    }
+   ]
+  },
+  "1532818": {
+   "id": 1532818,
+   "_type": 1,
+   "icon": null,
+   "title": "Subwoofer Emote Effects",
+   "css": null,
+   "emoticons": [
+    {
+     "id": 720507,
+     "name": "ffzHyper",
+     "height": 32,
+     "width": 32,
+     "public": false,
+     "hidden": false,
+     "modifier": true,
+     "modifier_flags": 12289,
+     "offset": null,
+     "margins": null,
+     "css": null,
+     "owner": {
+      "_id": 1,
+      "name": "sirstendec",
+      "display_name": "SirStendec"
+     },
+     "artist": null,
+     "urls": {
+      "1": "https://cdn.frankerfacez.com/emote/720507/1",
+      "2": "https://cdn.frankerfacez.com/emote/720507/2",
+      "4": "https://cdn.frankerfacez.com/emote/720507/4"
+     },
+     "status": 1,
+     "usage_count": 1,
+     "created_at": "2023-03-04T20:17:47.814Z",
+     "last_updated": "2023-03-04T20:17:47.814Z"
+    }
+   ]
+  },
+  "1539687": {
+   "id": 1539687,
+   "_type": 2,
+   "icon": null,
+   "title": "Emote Effects",
+   "css": null,
+   "emoticons": [
+    {
+     "id": 723890,
+     "name": "ffzW",
+     "height": 32,
+     "width": 32,
+     "public": false,
+     "hidden": false,
+     "modifier": true,
+     "modifier_flags": 9,
+     "offset": null,
+     "margins": null,
+     "css": null,
+     "owner": {
+      "_id": 1,
+      "name": "sirstendec",
+      "display_name": "SirStendec"
+     },
+     "artist": null,
+     "urls": {
+      "1": "https://cdn.frankerfacez.com/emote/723890/1",
+      "2": "https://cdn.frankerfacez.com/emote/723890/2",
+      "4": "https://cdn.frankerfacez.com/emote/723890/4"
+     },
+     "status": 1,
+     "usage_count": 1,
+     "created_at": "2023-03-27T22:17:16.460Z",
+     "last_updated": "2023-03-27T22:17:16.460Z"
+    }
+   ]
+  }
+ },
+ "users": {
+  "1532818": [
+   "wid3__",
+   "deboratestefierro_megaugu"
+  ]
+ }
+}

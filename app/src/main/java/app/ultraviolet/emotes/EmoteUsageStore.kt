@@ -1,0 +1,167 @@
+package app.ultraviolet.emotes
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.di.AppScope
+import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.emotes.Emote
+import app.ultraviolet.twitch.emotes.EmoteUsage
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.emoteUsageStore by preferencesDataStore("emote_usage")
+
+/**
+ * What the user does with emotes, kept on the phone: favorites, recently and most used (the emotes in messages
+ * they sent), and per channel which emotes its chat uses most (so they are downloaded first when it opens).
+ *
+ * Everything changes in memory at once and is written in batches: at most every [WRITE_DELAY_MS] for the user's
+ * own usage, every [ROOMS_WRITE_DELAY_MS] for the chat statistics, which change with every message.
+ */
+@Singleton
+class EmoteUsageStore @Inject constructor(
+    @ApplicationContext private val context: Context,
+    @AppScope private val scope: CoroutineScope,
+) {
+    private val usageKey = stringPreferencesKey("usage")
+    private val roomsKey = stringPreferencesKey("rooms")
+
+    private val _usage = MutableStateFlow(EmoteUsage())
+    /** Favorites, recently used and use counts (keys are Emote.key). Empty until loaded from disk. */
+    val usage: StateFlow<EmoteUsage> = _usage.asStateFlow()
+
+    private val loadLock = Mutex()
+    @Volatile private var loaded = false
+
+    /** Room (channel ID) -> chat image URL -> times seen in that chat. Guarded by itself. */
+    private val rooms = LinkedHashMap<String, HashMap<String, Int>>(32, 0.75f, true)
+
+    private val usageDirty = Channel<Unit>(Channel.CONFLATED)
+    private val roomsDirty = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        scope.launch { load() }
+        scope.launch {
+            for (signal in usageDirty) {
+                delay(WRITE_DELAY_MS)
+                val snapshot = _usage.value
+                context.emoteUsageStore.edit { it[usageKey] = TwitchJson.encodeToString(StoredUsage.serializer(), StoredUsage.of(snapshot)) }
+            }
+        }
+        scope.launch {
+            for (signal in roomsDirty) {
+                delay(ROOMS_WRITE_DELAY_MS)
+                val snapshot = synchronized(rooms) { trimmedRooms() }
+                context.emoteUsageStore.edit { it[roomsKey] = TwitchJson.encodeToString(StoredRooms.serializer(), snapshot) }
+            }
+        }
+    }
+
+    /** Waits until the stored usage is in memory (it loads at start-up; this is for code that runs very early). */
+    suspend fun load() {
+        if (loaded) return
+        loadLock.withLock {
+            if (loaded) return
+            val prefs = runCatching { context.emoteUsageStore.data.first() }.getOrNull()
+            val usage = prefs?.get(usageKey)?.let { runCatching { TwitchJson.decodeFromString(StoredUsage.serializer(), it) }.getOrNull() }
+            val stored = prefs?.get(roomsKey)?.let { runCatching { TwitchJson.decodeFromString(StoredRooms.serializer(), it) }.getOrNull() }
+            // Anything recorded before loading finished is merged on top.
+            if (usage != null) _usage.update { now -> usage.toUsage().merge(now) }
+            if (stored != null) synchronized(rooms) {
+                for ((room, counts) in stored.rooms) {
+                    val live = rooms[room]
+                    rooms[room] = HashMap(counts).apply { live?.forEach { (url, n) -> merge(url, n, Int::plus) } }
+                }
+            }
+            loaded = true
+        }
+    }
+
+    /** The emotes in a message the user sent. */
+    fun recordSent(emotes: List<Emote>) {
+        if (emotes.isEmpty()) return
+        _usage.update { it.used(emotes.map { e -> e.key }, maxRecent = EmotePrefs.MAX_RECENT) }
+        usageDirty.trySend(Unit)
+    }
+
+    fun toggleFavorite(emote: Emote) {
+        _usage.update { it.toggleFavorite(emote.key) }
+        usageDirty.trySend(Unit)
+    }
+
+    /** Emote images ([urls], as chat loads them) seen in the chat of [roomId]. Cheap: called for every message. */
+    fun seenInChat(roomId: String, urls: List<String>) {
+        if (urls.isEmpty() || roomId.isEmpty()) return
+        synchronized(rooms) {
+            val counts = rooms.getOrPut(roomId) { HashMap() }
+            for (url in urls) counts.merge(url, 1, Int::plus)
+        }
+        roomsDirty.trySend(Unit)
+    }
+
+    /** The emote images [roomId]'s chat uses most, most used first. */
+    suspend fun hot(roomId: String, limit: Int = HOT_PER_ROOM): List<String> {
+        load()
+        return synchronized(rooms) {
+            rooms[roomId]?.entries?.sortedByDescending { it.value }?.take(limit)?.map { it.key }.orEmpty()
+        }
+    }
+
+    /** Keeps the [MAX_ROOMS] most recently seen rooms and each one's [KEEP_PER_ROOM] most used images. */
+    private fun trimmedRooms(): StoredRooms {
+        while (rooms.size > MAX_ROOMS) rooms.remove(rooms.keys.first())
+        for ((room, counts) in rooms.entries.toList()) {
+            if (counts.size > KEEP_PER_ROOM) {
+                val keep = counts.entries.sortedByDescending { it.value }.take(KEEP_PER_ROOM)
+                // Halve the counts when trimming, so what the chat uses now can overtake old favorites.
+                rooms[room] = HashMap(keep.associate { it.key to (it.value + 1) / 2 })
+            }
+        }
+        return StoredRooms(rooms.mapValues { HashMap(it.value) })
+    }
+
+    @Serializable
+    private data class StoredUsage(val favorites: List<String> = emptyList(), val recent: List<String> = emptyList(), val counts: Map<String, Int> = emptyMap()) {
+        fun toUsage() = EmoteUsage(favorites, recent, counts)
+
+        companion object {
+            fun of(u: EmoteUsage) = StoredUsage(u.favorites, u.recent, u.counts)
+        }
+    }
+
+    @Serializable
+    private data class StoredRooms(val rooms: Map<String, Map<String, Int>> = emptyMap())
+
+    private fun EmoteUsage.merge(newer: EmoteUsage): EmoteUsage {
+        if (newer == EmoteUsage()) return this
+        val counts = HashMap(this.counts).apply { newer.counts.forEach { (k, n) -> merge(k, n, Int::plus) } }
+        return EmoteUsage(
+            favorites = (favorites + newer.favorites).distinct(),
+            recent = (newer.recent + recent).distinct(),
+            counts = counts,
+        )
+    }
+
+    private companion object {
+        const val WRITE_DELAY_MS = 5_000L
+        const val ROOMS_WRITE_DELAY_MS = 60_000L
+        const val MAX_ROOMS = 30
+        const val KEEP_PER_ROOM = 40
+        const val HOT_PER_ROOM = 40
+    }
+}

@@ -1,0 +1,68 @@
+package app.ultraviolet
+
+import android.app.Application
+import android.os.Build
+import app.ultraviolet.debug.DebugLog
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import dagger.hilt.android.HiltAndroidApp
+import okhttp3.OkHttpClient
+import javax.inject.Inject
+
+@HiltAndroidApp
+class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoader.Factory {
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var http: OkHttpClient
+    /** Created here so it listens for watch streak bonuses whenever a stream plays (see StreakEarned). */
+    @Inject lateinit var streakEarned: app.ultraviolet.streaks.StreakEarned
+    /** Created here so the user's scriptlet rules are ready before the first Twitch page opens (see UserScripts). */
+    @Inject lateinit var userScripts: app.ultraviolet.web.UserScripts
+    /** Created here so its experimental minute-watched reports follow the player from the start (off by default). */
+    @Inject lateinit var watchReporter: app.ultraviolet.streaks.WatchReporter
+    /** Created here so the chosen date and time formats apply from the first screen (see DateTimeSettings). */
+    @Inject lateinit var dateTime: app.ultraviolet.settings.DateTimeSettings
+    /** Created here so the launcher's long-press shortcuts follow the channels watched (widget/ChannelShortcuts). */
+    @Inject lateinit var channelShortcuts: app.ultraviolet.widget.ChannelShortcuts
+    /** Started here: listens for whispers while the app is open or plays (whispers/Whispers). */
+    @Inject lateinit var whispers: app.ultraviolet.whispers.Whispers
+    /** Started here: notifies of @mentions in chats playing while the app is out of sight (chat/MentionAlerts). */
+    @Inject lateinit var mentionAlerts: app.ultraviolet.chat.MentionAlerts
+
+    override fun onCreate() {
+        // A restore picked in Settings › Backup & restore: its DataStores go in place before any is opened.
+        val restored = runCatching {
+            app.ultraviolet.backup.SettingsBackup.applyStaged(java.io.File(filesDir, "restore"), java.io.File(filesDir, "datastore"))
+        }.getOrDefault(0)
+        super.onCreate()
+        if (restored > 0) DebugLog.log("backup", "Restored $restored settings stores from a backup")
+        // Settings › Debug: keep the last crash, log network changes (see debug/DebugLog).
+        DebugLog.installCrashSaver(this)
+        DebugLog.watchNetwork(this)
+        // Bandwidth and latency learned in earlier launches: the first stream starts where the network left off.
+        app.ultraviolet.playback.PlaybackMemoryStore.install(this)
+        // Night mode (the players' compressor) is one switch kept across launches.
+        app.ultraviolet.playback.NightMode.install(this)
+        app.ultraviolet.ui.common.ForegroundActivity.register(this)
+        // A signed-in Twitch page open when the process ended may have left the twitch.tv session cookie behind.
+        app.ultraviolet.websession.WebSessionCookies.sweepAfterCrash(this)
+        whispers.start()
+        mentionAlerts.start()
+    }
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
+    /** Images (thumbnails, avatars, badges, emotes) share the app's HTTP client; animated emotes play. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { http }))
+            if (Build.VERSION.SDK_INT >= 28) add(AnimatedImageDecoder.Factory()) else add(GifDecoder.Factory())
+        }
+        .build()
+}

@@ -1,0 +1,145 @@
+package app.ultraviolet.mod
+
+import app.ultraviolet.session.SessionStore
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.helix.ChatSettings
+import app.ultraviolet.twitch.helix.ChatSettingsUpdate
+import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.ShieldModeStatus
+import app.ultraviolet.twitch.helix.UnbanRequest
+import app.ultraviolet.twitch.helix.banUser
+import app.ultraviolet.twitch.helix.deleteChatMessages
+import app.ultraviolet.twitch.helix.getChatSettings
+import app.ultraviolet.twitch.helix.getShieldMode
+import app.ultraviolet.twitch.helix.getUnbanRequests
+import app.ultraviolet.twitch.helix.manageHeldAutoModMessage
+import app.ultraviolet.twitch.helix.resolveUnbanRequest
+import app.ultraviolet.twitch.helix.sendAnnouncement
+import app.ultraviolet.twitch.helix.setShieldMode
+import app.ultraviolet.twitch.helix.unbanUser
+import app.ultraviolet.twitch.helix.updateChatSettings
+import app.ultraviolet.twitch.helix.warnUser
+import app.ultraviolet.twitch.helix.addBlockedTerm
+import app.ultraviolet.twitch.helix.cancelRaid
+import app.ultraviolet.twitch.helix.getAllBlockedTerms
+import app.ultraviolet.twitch.helix.getAllModerators
+import app.ultraviolet.twitch.helix.getAllVips
+import app.ultraviolet.twitch.helix.getBannedUsers
+import app.ultraviolet.twitch.helix.removeBlockedTerm
+import app.ultraviolet.twitch.helix.setModerator
+import app.ultraviolet.twitch.helix.setVip
+import app.ultraviolet.twitch.helix.startRaid
+import app.ultraviolet.twitch.helix.PinnedChatMessage
+import app.ultraviolet.twitch.helix.getPinnedChatMessage
+import app.ultraviolet.twitch.helix.pinChatMessage
+import app.ultraviolet.twitch.helix.unpinChatMessage
+import app.ultraviolet.twitch.helix.updatePinnedChatMessage
+import app.ultraviolet.twitch.moderation.ModError
+import app.ultraviolet.twitch.orElse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** The outcome of a moderation call: the value, or a [ModError] the UI can explain. */
+sealed interface ModResult<out T> {
+    data class Ok<T>(val value: T) : ModResult<T>
+    data class Failed(val error: ModError) : ModResult<Nothing>
+}
+
+/**
+ * Every moderation action, as the logged-in user. Never throws (except cancellation): failures come back as
+ * [ModResult.Failed] so screens can show one clear message. Bans, timeouts and deletes also update the local
+ * history, so the user card shows what was removed.
+ */
+@Singleton
+class ModActions @Inject constructor(
+    private val helix: HelixClient,
+    private val session: SessionStore,
+    private val history: ModHistory,
+) {
+    private suspend fun <T> call(block: suspend (moderatorId: String) -> T): ModResult<T> {
+        val me = session.account ?: return ModResult.Failed(ModError.NoPermission("Not logged in"))
+        return catching {
+            ModResult.Ok(withContext(Dispatchers.IO) { block(me.userId) })
+        }.orElse { e ->
+            ModResult.Failed(ModError.from(e))
+        }
+    }
+
+    suspend fun timeout(channelId: String, userId: String, seconds: Int, reason: String? = null) = call {
+        helix.banUser(channelId, it, userId, seconds, reason).also { history.markUserCleared(channelId, userId) }
+    }
+
+    suspend fun ban(channelId: String, userId: String, reason: String? = null) = call {
+        helix.banUser(channelId, it, userId, null, reason).also { history.markUserCleared(channelId, userId) }
+    }
+
+    /** Ends a ban or timeout (also the "undo" of a timeout). */
+    suspend fun unban(channelId: String, userId: String) = call { helix.unbanUser(channelId, it, userId) }
+
+    /** [userId]'s current ban or timeout in the user's own channel (Twitch shows it to the broadcaster only); null: none. */
+    suspend fun banOf(channelId: String, userId: String) = call {
+        helix.getBannedUsers(channelId, listOf(userId)).data.firstOrNull { b -> b.userId == userId }
+    }
+
+    /** The first page of bans and timeouts in the user's own channel (newest first); [after]: the next page. */
+    suspend fun banned(channelId: String, after: String? = null) = call { helix.getBannedUsers(channelId, after = after) }
+
+    suspend fun blockedTerms(channelId: String) = call { helix.getAllBlockedTerms(channelId, it) }
+    suspend fun addBlockedTerm(channelId: String, text: String) = call { helix.addBlockedTerm(channelId, it, text) }
+    suspend fun removeBlockedTerm(channelId: String, id: String) = call { helix.removeBlockedTerm(channelId, it, id) }
+
+    /** VIP or moderator status in the user's own channel ([add] false removes it). */
+    suspend fun setVip(channelId: String, userId: String, add: Boolean) = call { helix.setVip(channelId, userId, add) }
+    suspend fun setModerator(channelId: String, userId: String, add: Boolean) = call { helix.setModerator(channelId, userId, add) }
+
+    /** The VIPs and the moderators of the user's own channel. */
+    suspend fun vips(channelId: String) = call { helix.getAllVips(channelId) }
+    suspend fun moderators(channelId: String) = call { helix.getAllModerators(channelId) }
+
+    /** A raid from the user's own channel to [targetId]; [cancelRaid] stops the countdown. */
+    suspend fun raid(channelId: String, targetId: String) = call { helix.startRaid(channelId, targetId) }
+    suspend fun cancelRaid(channelId: String) = call { helix.cancelRaid(channelId) }
+
+    suspend fun warn(channelId: String, userId: String, reason: String) = call { helix.warnUser(channelId, it, userId, reason) }
+
+    suspend fun deleteMessage(channelId: String, messageId: String) = call {
+        helix.deleteChatMessages(channelId, it, messageId).also { history.markDeleted(messageId) }
+    }
+
+    suspend fun clearChat(channelId: String) = call { helix.deleteChatMessages(channelId, it, null) }
+
+    suspend fun chatSettings(channelId: String): ModResult<ChatSettings> = call { helix.getChatSettings(channelId, it) }
+
+    suspend fun updateChatSettings(channelId: String, update: ChatSettingsUpdate): ModResult<ChatSettings> =
+        call { helix.updateChatSettings(channelId, it, update) }
+
+    suspend fun shieldMode(channelId: String): ModResult<ShieldModeStatus> = call { helix.getShieldMode(channelId, it) }
+
+    suspend fun setShieldMode(channelId: String, active: Boolean): ModResult<ShieldModeStatus> =
+        call { helix.setShieldMode(channelId, it, active) }
+
+    suspend fun announce(channelId: String, message: String, color: String) =
+        call { helix.sendAnnouncement(channelId, it, message, color) }
+
+    suspend fun resolveAutoMod(messageId: String, allow: Boolean) = call { helix.manageHeldAutoModMessage(it, messageId, allow) }
+
+    /** The message pinned in [channelId]'s chat, or null. */
+    suspend fun pinned(channelId: String): ModResult<PinnedChatMessage?> = call { helix.getPinnedChatMessage(channelId, it) }
+
+    /** Pins [messageId] for [seconds] (30-1800), or until the stream ends when null. */
+    suspend fun pin(channelId: String, messageId: String, seconds: Int?) = call { helix.pinChatMessage(channelId, it, messageId, seconds) }
+
+    suspend fun unpin(channelId: String, messageId: String) = call { helix.unpinChatMessage(channelId, it, messageId) }
+
+    /** How much longer [messageId] stays pinned, from now (null: until the stream ends). */
+    suspend fun updatePin(channelId: String, messageId: String, seconds: Int?) =
+        call { helix.updatePinnedChatMessage(channelId, it, messageId, seconds) }
+
+    suspend fun pendingUnbanRequests(channelId: String): ModResult<List<UnbanRequest>> =
+        call { helix.getUnbanRequests(channelId, it, "pending").data }
+
+    suspend fun resolveUnbanRequest(channelId: String, requestId: String, approve: Boolean, note: String?) =
+        call { helix.resolveUnbanRequest(channelId, it, requestId, approve, note) }
+}

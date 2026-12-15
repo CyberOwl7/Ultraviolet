@@ -1,0 +1,603 @@
+# Ultraviolet
+
+An Android app for watching, chatting on and (soon) moderating and running Twitch channels.
+Android 8.0 or newer. Distributed through GitHub Releases, for installing and updating with
+[Obtainium](https://github.com/ImranR98/Obtainium).
+
+Not affiliated with or endorsed by Twitch.
+
+## What works now (0.1.0-beta.1)
+
+- **Login inside the app** with Twitch's device-code flow: "Log in with Twitch" opens twitch.tv's activation page in
+  the app with the code already filled in; sign in there if asked and tap Authorize, and the app finishes by itself.
+  Optionally (a checkbox, off by default) the same sign-in is kept as the twitch.tv web login (see "Ad-free with your
+  Twitch account" below); the login page's cookies and storage are wiped afterwards either way. **Use browser
+  instead** shows the code to approve in the phone's browser (it always opens in a browser, even when Twitch's own
+  app is installed). Google and Apple sign-in don't work inside apps: use the Twitch username and password, or the
+  browser. The app keeps waiting if the phone closes it in the meantime. The login is stored encrypted with a key
+  from the Android Keystore, refreshed and validated (hourly) automatically; an expired or revoked login brings you
+  to the login screen with a note, and when a newer version needs permissions the login doesn't have (checked
+  against what Twitch reports for it), the start screen offers to log in again in one tap.
+- **Continue without login:** watch, read chat (read-only) and browse without a Twitch account, with channels saved
+  on the phone instead of follows. Uses Twitch's public web API and anonymous chat; see "Without a login" below.
+- **Saved channels** (with or without a login): bookmark a channel to keep it in the **Saved** tab, live ones
+  first; add several by name or twitch.tv link. Go-live notifications include them.
+- **Start screen:** **Following**, **Browse** and **Moderation** pages; swipe between them or use the floating tab bar
+  (bottom by default, top in *Settings › Start screen*), which hides while you scroll down. The tab bar's highlight
+  slides along with the swipe. Tap your account picture (top bar) to open your own channel; hold it for the menu.
+  - *Following:* channels you follow on Twitch (`GET /channels/followed`, all pages, cached 30 min) and channels saved
+    on the phone, merged: live ones first (by viewers, with uptime), then the offline ones by name.
+  - *Browse:* search channels and categories, top categories (tap for that category's live streams), top live streams,
+    and *Recommended*: live channels you don't follow in the categories your live follows are streaming in (Helix has
+    no recommendations endpoint, so this is what "recommended" means here). Guests get the top streams and open by name.
+  - *Moderation* (the moderation screen) appears when you moderate a channel that was live in the past 14 days (live
+    now, or a past broadcast in that time) or streamed yourself in that time; checked at most once a day. Channels
+    with past broadcasts turned off only count while live. Menu › Moderation always works.
+  - Hold a stream card (or its ⋮) for *Add to multi-view*; with streams picked, a "Watch N together" button opens
+    the multi-view (also in the menu).
+  - Pinch the lists (and the emote picker) to show more or fewer columns; the size is remembered.
+  - Pull to refresh or the refresh button; lists reload every 2 minutes while shown. Stream previews are cached per
+    refresh (Twitch's preview URL never changes, and the image cache would otherwise keep showing an old one), so a
+    refresh, or coming back after 5 minutes, loads fresh previews without reloading the lists.
+- **Tags:** stream cards show three of a stream's tags and "+N"; the channel screen shows all under the title (and
+  in the landscape info overlay). Tapping a tag anywhere (cards on every page, a category, the channel screen) opens
+  Browse searching **live streams with that tag** ("Tagged X ✕" under the search field; back or ✕ leaves it).
+  Helix can't filter streams by tag, so this asks Twitch's own tag directory (`twitch/gql/GqlTagStreams.kt`:
+  gql.twitch.tv `streams(options: { freeformTags })`, the website's public client ID, no login, the 30 most watched;
+  further pages need Twitch's integrity token, so there are none). If that fails, Helix `GET /search/channels?
+  live_only=true` with the tag as the query, keeping channels that carry the tag (logged in); else the streams
+  already loaded. The page says which source answered (`ui/home/TagSearch.kt`).
+- **Channel pages:** the ⋮ on the channel screen and on stream cards opens the channel's twitch.tv page (about,
+  schedule, videos, clips) inside the app, as the mobile (m.twitch.tv) or desktop site (www.twitch.tv with a desktop
+  browser identity). Not logged in; cookies and storage are wiped when it opens and closes; video in the page is
+  blocked (it would cost data and play over the app's player); links to other sites open in the browser.
+- **Motion:** screens slide and fade into each other (a short shared-axis move; a channel rises from below and sinks
+  back into the mini player, which then grows out of its corner), list items move to their new places, previews,
+  avatars and box art fade in, banners and the stream info grow and shrink instead of jumping. 150-250 ms; with
+  Android's *Remove animations* (or an animator scale of 0) everything jumps to its end (`ui/common/Motion.kt`,
+  `ui/nav/NavMotion.kt`).
+- **Follow / unfollow:** a Follow button on the channel screen and in stream card menus; unfollowing asks first. The
+  follow state comes from Helix (`GET /channels/followed?broadcaster_id=`). Helix has had no follow/unfollow endpoint
+  since 2023, so changes go through Twitch's website API (gql.twitch.tv) with the twitch.tv web login
+  (`twitch/gql/GqlFollows.kt`). **As of 2026-11-25 Twitch answers those requests with "failed integrity check"**: it
+  only accepts follows from its own website and apps, which compute an integrity token a third-party app can't. The
+  app keeps trying (it may work for some accounts) and, when refused, offers **Follow on Twitch's page**: the
+  channel's twitch.tv page in the app, signed in with your twitch.tv web login *for that page only*, where you tap
+  Twitch's own Follow button (the app clicks nothing and reads nothing in the page). The `auth-token` cookie is put
+  into the WebView's cookie store after wiping it and wiped again when the page closes (a marker file makes the
+  next app start wipe it if the app died meanwhile; `websession/WebSessionPages.kt`). Back in the app, the follow
+  is checked again with Helix and the button, lists and the channel's follower emotes follow. Also offered: the
+  browser, or saving the channel on the phone.
+- **Watching:** native video player (Media3 ExoPlayer) with quality choice, audio-only, picture-in-picture (in the
+  video's own aspect ratio), background audio with lock-screen controls, a volume slider, and a landscape layout
+  with chat beside the video. A **mini player** keeps the stream going over the rest of the app after leaving its
+  channel; pull the video down to send it there. **Stream info** (title, category, tags, follow, stats) folds away
+  with a swipe up, between player and chat or on the video, leaving a one-line strip (portrait) to pull or tap back
+  down; in landscape it lies over the top of the video and a swipe down / up on the video shows / hides it. Swiping
+  down on the video while the info is shown still goes to the mini player. Remembered per orientation while the
+  app runs (`ui/channel/StreamInfoSwipes.kt`, `StreamInfoPanel.kt`). A paused stream resumes at live. The video keeps its own aspect
+  ratio everywhere (or fills / stretches, Settings › Player), with pinch-to-zoom in fullscreen; in landscape it
+  stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
+  triple tap = clip by default), and **clips** can be made, copied and shared from the player. A **default
+  quality for Wi-Fi and for mobile data** applies when a stream starts and when the network changes.
+- **Bad connections:** losing the network doesn't stop the stream: it plays on from its buffer, says "No
+  connection" / "Reconnecting…", and continues when the network is back; an expired stream link is renewed by
+  itself. After an ad break or a reconnect it skips or jumps back to live instead of catching up for minutes (see
+  "Latency").
+- **Multi-view:** up to four streams at once in a grid, one large with the others beside it, or stacked; tap one to
+  hear it, hold it to rearrange. Each has its own player (ads cut, low latency, catch-up); the others play in at
+  most 720p. The chat button adds the chats of all of them, together (each message in its stream's frame colour)
+  or one at a time, with a box that writes to the stream you're hearing or any other.
+- **Low latency and catching up:** 1-1.5 s behind the broadcaster in Twitch's low-latency mode when the connection
+  holds it, further out (and with more buffer) as soon as it stalls or the video arrives late, so it doesn't stall
+  again; back closer only after minutes without trouble ("Adapt to connection" and "Lowest latency" in Settings ›
+  Player). When playback falls behind it speeds up in proportion (stepless, up to a maximum of 1-1.5× set in
+  Settings) until it's back, without a reload. **Info boxes** under the
+  video (above chat in landscape) show latency, how far behind, catch-up speed, buffer and quality. A refresh
+  button and a low-latency switch are in the player; see "Latency" below.
+- **Lurk mode:** muted, lowest quality, video folded away so chat gets the room; in the mini player a small pill.
+- **Chat:** live chat over Twitch EventSub with badges, Twitch emotes (animated too), mentions highlighted, replies,
+  and subs, gifts, raids, announcements and watch streaks as dismissible cards. Send messages and replies
+  (long-press a message). Tap a name for the user card, a badge for what it is. Shared Chat, channel points,
+  reconnecting and the look of chat: see "Chat" below.
+- **Chat history:** a channel opens with its recent chat, from the app's own log on the phone and from
+  recent-messages.robotty.de (see "Chat history" below).
+- **7TV, BTTV and FFZ emotes** in chat (animated, wide and zero-width ones too), an emote picker grouped into
+  Favorites, Recently used, Most used, this channel, other channels and global, with search, and emote name
+  suggestions while typing (or after `:`). Tap an emote in chat for its details. Only emotes you can use in the
+  channel are offered; see "Emotes" below. Each service can be turned off in Settings.
+- **Ad blocking (optional) with Support mode:** Settings › Block ads takes Twitch's stitched-in ads out of the
+  stream. During an ad break the app switches to an ad-free backup copy of the stream when Twitch offers one
+  (often lower quality); otherwise the player pauses behind a countdown. Tap the heart on a channel's player to put it in
+  Support mode: its ads play as usual.
+- **Go-live notifications:** optional. The app checks every 15, 30 (default), 60 or 120 minutes with WorkManager:
+  one Twitch request per 100 channels, only with a network and not on low battery, no alarms, wake locks, foreground
+  service, Firebase or Play Services. Without a push server they arrive up to one interval late, and later in battery
+  saver or Doze. Quiet hours either keep checking without notifying, or skip the checks (least battery; channels still
+  live afterwards are announced then). The bell on a channel screen mutes that channel.
+- **Settings › Debug:** a report to share (Android share sheet, as a text file) or copy: app and device, settings that
+  aren't secret, playback stats, the last crash and the recent app log. Tokens, URL query strings, e-mail and IP
+  addresses are taken out (`debug/Redactor.kt`). Code anywhere can add to the log with
+  `DebugLog.log(tag, message)` / `warn` / `error(tag, message, throwable)` (`debug/DebugLog.kt`, 500 entries in
+  memory).
+- **Links:** twitch.tv/<channel> links open in the app once allowed in *App info › Open by default*. Twitch pages
+  that aren't channels (login, twitch.tv/activate, settings, …) go on to the browser.
+
+See `docs/handoff/` for the current state.
+
+### Moderating
+
+In channels where you are a moderator (or your own), the channel screen grows mod tools: tap a name for the user
+card (account and follow age, the person's recent messages and your private notes, timeouts, ban, unban, warn),
+swipe a message right to delete it or left for a 10-minute timeout (with Undo), long-press for more (warn, ban,
+pin to chat, and "Ban everyone who sent this" for bot waves). A pinned message shows over the top of chat with
+Unpin and Keep pinned longer; EventSub has no event for pins, so the app reads the pin (Helix) when the channel opens and again whenever Hermes' `pinned-chat-updates-v1` says it changed, and every 20 s only while that topic isn't delivering (viewers get theirs from Hermes, see Chat). A mod bar above the chat box switches chat modes and shield mode, and
+warns about raids and bot floods with a one-tap lockdown. Moderator commands (`/ban`, `/timeout`, `/slow`, ...)
+work in the chat box. *Menu › Moderation* lists the channels you moderate, with the AutoMod queue, unban requests,
+mod log and suspicious users for each.
+
+Twitch has no API for a user's chat history, so the app keeps the messages it sees in channels you moderate on the
+phone (14 days, at most 200,000 messages) for the user card; notes stay on the phone too. The mod log and AutoMod
+queue only contain what happened while the app had the channel open.
+
+### Chat history
+
+Twitch keeps no chat history for apps. Two sources fill the gap, merged by message ID and in time order, both on
+by default and switchable in Settings › Chat history:
+- **On the phone** (`chat/ChatLog.kt`, Room, `chat_log.db`): the messages the app showed, at most 3,000 per channel,
+  60,000 in all and 7 days, with the sender so the user card can list someone's messages. Never sent anywhere.
+- **recent-messages.robotty.de** (`core/twitch/.../chat/RecentMessages.kt`): a third-party logger (also used by
+  Chatterino) that keeps the last few hundred lines of channels people use it for. It learns which channel is
+  opened and the phone's IP address, never the login.
+
+### Chat
+
+- **User card** (tap a name; `ui/chat/`): account age, follow age, their messages here (the phone's log, this
+  session and recent-messages; Twitch has no history API) drawn like chat, with badges and Twitch / 7TV / BTTV / FFZ
+  emotes (animated) from the channel each was sent in (`ui/chat/CardHistory.kt`; the moderator's card too), mention, reply to the last message, copy the name, open
+  their channel, block/unblock (Helix, scope `user:manage:blocked_users`), report (opens twitch.tv: Twitch has no
+  report API). How long someone has followed comes from Twitch's website API (`publicapi/ViewerGql.kt`): Helix
+  only tells moderators. Moderators keep their own card with these actions added.
+- **Shared Chat:** messages from the other channels carry their source channel, message ID and badges
+  (EventSub `source_*`, IRC `source-room-id`/`source-id`/`source-badges`); they are marked with that channel and
+  use its badges; deletions naming the source message apply. The banner's channel list comes from Helix
+  `GET /shared_chat/session` and EventSub `channel.shared_chat.begin/update/end`; without a login, from the
+  channels messages come from.
+- **Events:** `channel.chat.notification` (and IRC USERNOTICE for guests and history) become cards; watch streak
+  milestones are IRC `viewermilestone` (Twitch shows them when a viewer shares one). On your own channel, polls,
+  predictions and every redemption come from EventSub (broadcaster scopes).
+- **Live events for every viewer** (Settings › Live events, on; `live/`, `twitch/live/`): polls, predictions, hype
+  trains and the pinned message show as dismissible banners over the chat of any channel, with the result for a
+  while after a poll or prediction ends; redemptions without text join the chat as rows that stack (×N), also in
+  the multi-view chat, and reward names seen there label messages sent with a reward. Twitch's API offers none of
+  this to viewers, so it comes the way twitch.tv gets it: its **Hermes** socket (`wss://hermes.twitch.tv/v1`, the
+  old PubSub topics `polls`, `predictions-channel-v1`, `hype-train-events-v1`, `pinned-chat-updates-v1`,
+  `community-points-channel-v1`; all accepted anonymously when tried), one connection for the app while chat is
+  open, plus the website's GraphQL for what is already running when you join. Unofficial: if Twitch refuses a
+  topic, that banner just doesn't appear (Settings › Debug, tag `live`, says why). With the twitch.tv login the
+  socket also signs in, which the user's own points topic (`community-points-user-v1`: points earned, bonus ready)
+  requires; the channel points row uses it (`LiveChannelEvents.userPointsFeed()`, see Channel points).
+- **Raids, viewers, stream up/down** (`ui/live/ChannelLiveViewModel.kt`, `StreamLiveUi.kt`, `live/LiveStreamEvents.kt`;
+  Hermes `raid.<id>` and `video-playback-by-id.<id>`, both anonymous): a banner "Raiding X in 0:42 · N viewers going
+  along", then "Raided X" with Go now (only raids *out of* the channel; incoming raids stay chat cards); Settings ›
+  Live events › **Follow raids automatically** (off) opens the target when the raid goes, through the normal
+  channel navigation (mini player or stop, as for any channel; not on your own channel, not in the multi-view, not
+  more than a minute late). The viewer count (`viewcount`, ~every 30 s) updates the stream info and the LIVE pill.
+  `stream-down`: the player plays out its buffer (until it stalls, at most 30 s), then stops instead of retrying,
+  and a banner offers the channel page or to stay in chat; `stream-up` on an open channel that isn't playing offers
+  Play. `commercial` (the broadcaster's ad break, with its length) goes to the ad blocker (see playback). All of it
+  only while the channel screen is open (not in the mini player).
+- **Clip previews** (Settings › Chat, on; `chat/ClipCards.kt`, `ui/live/ClipPreviews.kt`, core `gql/ClipCards.kt`):
+  links to `clips.twitch.tv/<slug>` or `twitch.tv/<channel>/clip/<slug>` get a card under the message (thumbnail,
+  title, length, channel, who clipped it, views; tap opens it in the browser). Details from Helix `GET /clips?id=`
+  with a login, otherwise (and if Helix fails) from the website's GraphQL `clip(slug:)`; cached app-wide (300). Off:
+  nothing is looked up. Hermes' `chat_rich_embed` (on `stream-chat-room-v1`) also describes clip links but has no
+  length, arrives only for live messages and only for one channel per topic, so links are recognised instead.
+- **Gifted subs** on the user card: the gifter's running total in this channel from gift notices in chat
+  (`cumulative_total`, shown when the gifter shares it); `channel-sub-gifts-v1` only carries each purchase.
+- **Dismissed banners** (Shared Chat, polls, predictions, hype trains, pins) stay dismissed for two days, also after
+  a restart (`ui/chat/DismissedBanners.kt`); logging out forgets them.
+- **Multi-view chat:** long-press › Reply answers in the message's own channel, with the reply shown over the input.
+- **Redeeming rewards** (twitch.tv login; `ui/chat/RewardsSheet.kt`): tap the points balance under the chat for the
+  channel's rewards, cheapest first, with what each asks, and whether it can be redeemed now (paused, sold out for
+  this stream, resting with a countdown, points missing). Redeeming uses the website's `RedeemCustomReward` mutation
+  (`ViewerGql.redeem`; rewards that ask for a text take it in a dialog and then show up in chat as your message);
+  Twitch's refusals are shown in words (not enough points, stream offline, limit reached, …). If Twitch wants its
+  integrity check for it, **Redeem on Twitch's page** opens the signed-in popout chat (as for claiming).
+- **Channel points** (balance, optional auto-claim, reward names): Twitch's website API with the twitch.tv login
+  (`ChannelPointsContext`, `ClaimCommunityPoints`). With the authenticated Hermes socket the balance and the
+  bonus come live (`community-points-user-v1`: `points-earned`, `claim-available`; `live/PointsLive.kt`): **Bonus
+  ready** shows exactly while one waits, the auto-claim (if on) tries at once, and tapping the chip opens Claim on
+  Twitch's page. Without that topic (no twitch.tv login, live events off, socket down) the points are read every 5
+  minutes while that channel plays, as before; once the topic is back they are read once to catch up. If Twitch asks
+  for an integrity check (only its own apps pass), the app stops claiming and says so, with **Claim on Twitch's
+  page**: the channel's popout chat on twitch.tv, signed in for that page only (as for following), where you claim
+  the bonus with Twitch's own button.
+- **Watch streak list** (`streaks/`): for channels you pick with the flame above a channel's chat, a check every ~15 minutes
+  (WorkManager) notifies once per stream when it's live and you haven't watched 10 minutes of it here. The Lurk
+  button (Settings › Watch streak) opens it in lurk mode. How Twitch counts a streak, and whether it counts this
+  app's player, isn't documented.
+- **Watch streaks on Following** (Settings › Watch streak, on; `streaks/StreakStatus.kt`): live cards show
+  "kept" (green: Twitch's bonus came or its streak count rose during this stream), "not confirmed" (amber: watched
+  here, Twitch silent) or "at risk" (red). With the twitch.tv login the count is read from Twitch (up to 24
+  channels, each at most every 10 minutes), which also finds streaks the app didn't know. A stream the app saw live
+  and you missed is listed on top with **Save**: Twitch keeps a streak of 3 or more if you watch 5 minutes of the
+  missed stream's past broadcast within 24 hours; Save opens it (Helix `GET /videos`, matched by `stream_id`) and
+  the player notes 6 minutes of play. Opt-in **Save missed streaks by themselves** plays it muted in the background
+  instead (`streaks/StreakSaver.kt`, same battery exemption as auto-lurk; always while auto-lurk is on; without a
+  past broadcast, one clip of that stream played to its end: Helix clips made between the stream's start and the
+  app first seeing the channel offline, without a `video_id`, so never another stream's; Save does the same in the
+  clip player), else the check notifies once.
+- **Auto-lurk** (Settings › Watch streak, off; `streaks/BackgroundLurk.kt`, order in `streaks/LurkPlan.kt`): the
+  **auto-lurk list** is picked with the headphones above a channel's chat. Order: streams not yet watched for the
+  streak (watch streak list first, then the auto-lurk list; longest running first), each for 11 minutes; then the
+  auto-lurk list by turns, the stream lurked least first, for the chosen time each; a channel only on the watch
+  streak list isn't lurked once its streak is watched. A lurk for a streak cuts a turn short; when one ends by
+  itself the check runs again at once. Stop in its notification leaves that stream alone. Android 12+ only lets an app
+  start playback (a media foreground service) from the background with a documented exemption; the one that fits is
+  the user excluding the app from battery optimisation. Turning this on explains the cost (a whole stream in the
+  lowest quality, ~100-250 MB an hour) and then asks Android for that exemption
+  (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). With it, the streak check may start lurk mode by itself (muted, lowest
+  quality, a notification with Stop and Watch) for one channel at a time, turns lasting 15/20/30/60 minutes, and
+  marks the stream watched after 10 minutes as the channel screen does. Quiet hours hold back only the reminders.
+  Never on low battery or battery saver, on mobile data while background downloads are Wi-Fi only, or while the
+  app is in use or something plays; then the usual reminder comes. Opening the app takes the lurk over (it isn't
+  stopped at the end then). **Google Play** only allows that permission for a few kinds of apps, so a Play build
+  would have to drop it and send people to Android's battery settings list instead; the GitHub build keeps it.
+- **Creator support** (Settings › Creator support, off; `streaks/CreatorSupport.kt`): the creator's channel
+  (`CREATOR_ID`, its Twitch user ID, so a rename is tracked) joins the background lurk like an auto-lurk
+  list channel, even with auto-lurk off (then it's the only channel lurked); its missed streams aren't saved. With
+  priority it goes first among the turns and may cut another turn short, never a streak still to keep. Asked once,
+  about 7 days after the app's first open (`CreatorSupportPrompt` in `MainActivity`); any answer ends the asking.
+- **Reconnecting** (`chat/ChatSource.kt`): EventSub's keepalive and `session_reconnect`, IRC PING/PONG with an idle
+  check, backoff, an immediate reconnect when Android reports the network back (or a switch between Wi-Fi and
+  mobile), then the gap is filled from recent-messages (deduplicated by message ID).
+- **Settings › Chat:** message times, deleted messages (greyed / struck through / blurred on Android 12+, masked
+  before / hidden; tap to reveal), Shared Chat marks, event cards, stacking redemptions, badge groups, hidden badges
+  and badge size, channel point claiming. Watch streak settings have their own page (Settings › Watch streak).
+
+### Emotes
+
+- **What you can use:** all your Twitch emotes (`GET /chat/emotes/user`, every type: subscriptions, Bits rewards,
+  follower, Hype Train, rewards, limited-time, Prime/Turbo, globals, …), asked for the channel you're in, which is
+  how its follower emotes are included once you follow it. Other channels' follower emotes and other channels'
+  7TV/BTTV/FFZ emotes are never offered (`EmoteCatalog`). Twitch emotes in messages are always shown as Twitch sends
+  them.
+- **Picker:** Favorites (hold an emote, or from its info sheet), Recently used and Most used (counted from the
+  messages you send, kept on the phone), this channel (its Twitch emotes, then its 7TV/BTTV/FFZ), other channels'
+  Twitch emotes with each channel's name and picture, Twitch extras and global, 7TV/BTTV/FFZ global. A row on top
+  jumps to a group; search covers all.
+- **Emote info:** tap an emote in chat: large image, service, kind (e.g. sub emote tier 2, follower, global),
+  the owning channel (Twitch) or its creator (7TV/BTTV/FFZ), whether you can use it in this chat, and actions
+  (favorite, copy name, open its page). Long-press on the message still opens the message menu. Helix can't look
+  up an emote by ID, so for a Twitch emote that isn't one of yours, the channel's or a global one (and for
+  everything when not logged in) the app asks what twitch.tv's own emote card asks: `emote(id:)` on Twitch's
+  website API, anonymously (owner, type, tier; `twitch/gql/EmoteCardGql.kt`, cached for the app's run).
+- **Shared chat:** a message's 7TV/BTTV/FFZ emotes are those of the channel it was sent in (`RoomEmotes`), so a
+  word never turns into another channel's emote.
+- **7TV live:** while a chat is open, 7TV's EventAPI (`wss://events.7tv.io/v3`, one connection;
+  `emotes/LiveEmotes.kt`) adds, removes and renames the channel's 7TV emotes the moment they change there (also a
+  switch to another active set), for new messages and the picker. **Personal emotes:** 7TV subscribers' own emote
+  sets, which 7TV announces for the people chatting in a channel, are matched in that person's messages only.
+  Follows the 7TV switch in Settings. **BTTV personal emotes** (BTTV Pro) come the same way from BTTV's documented
+  WebSocket (`wss://sockets.betterttv.net/ws`: `join_channel`, then `lookup_user` with the chatter's `emotes`;
+  `emotes/BttvPersonalEmotes.kt`), following the BTTV switch.
+- **7TV paints and badges:** the same 7TV connection (`cosmetic.*` + `entitlement.*` in each open room's channel
+  context, multi-view rooms too) says which chatters have a 7TV badge or name paint (`emotes/ChatCosmetics.kt`,
+  bounded: the last 3,000 users, forgotten when no chat is open). The badge comes after the Twitch badges (its own
+  "7TV" group in Settings › Chat › Badges; tapping it shows its tooltip); the paint is drawn over the name as 7TV's
+  extension draws it with CSS (`ui/channel/NamePaints.kt`): linear gradients at their angle, radial ones out to the
+  farthest corner (circle or ellipse), `repeating-` ones tiled, image paints stretched over the name (their first
+  frame: animated ones stand still), and the first drop shadow (one is all a text span can take, like 7TV's
+  "reduced" shadow setting). Also in the user card's header. 7TV only announces people whose 7TV extension is
+  active in that chat, so names fill in as they chat. Settings › Chat: "7TV name paints" (on; needs 7TV on).
+- **Loading:** a channel's emote lists are kept on the phone and show at once when it opens again; the images its
+  chat used most last time download first, then its own emotes, then global ones.
+- **Pre-loading (Settings, on):** in the background, every ~6 hours, the Twitch and 7TV/BTTV/FFZ emotes of followed
+  and saved channels that were live in the last 7 days are downloaded, a few channels per run (each at most once a
+  day, at most 300 images per channel and 1,200 per run). BTTV and FFZ lists are re-checked with conditional
+  requests (304 when unchanged); 7TV offers none, so its list is downloaded and compared. Images already on the
+  phone are never downloaded again. It never runs while the app is open or a stream plays.
+- **Background downloads on Wi-Fi only** (Settings, on): all such background downloads wait for an unmetered
+  network (`background/BackgroundDownloads.kt`, for any later background work too).
+- **GIFs:** animated emotes play everywhere (animated WebP from Android 9, GIF versions before). **Preview GIF
+  links** (Settings, off): a small preview under messages linking a `.gif`, a Giphy or a Tenor page (Tenor's animated
+  GIF from the `og:image` in the page's head, at most 64 KB of it read; Tenor's oEmbed still if that fails); tap to
+  open. Nothing is loaded while it's off.
+
+### About playback and ads
+
+Twitch has no official API for playing streams in your own player. Ultraviolet asks Twitch's web-player endpoint
+for the stream, as Streamlink and other third-party players do (`core/twitch/.../playback/PlaybackResolver.kt`).
+Twitch can change or block that at any time. The player is anonymous to Twitch unless you add your twitch.tv
+login (below); only then do Turbo and subscriber ad-free viewing apply.
+
+**Ad blocking** is off by default. Turned on (Settings › Block ads), every HLS media playlist passes through
+`AdFilter` (`core/twitch/.../playback/AdFilter.kt`) before the player reads it. The filter removes the segments
+Twitch marks as ads (an `#EXTINF` title other than `live`, or a `twitch-stitched-ad` date range), the way
+Streamlink's `--twitch-disable-ads` does. Blocking ads is against Twitch's terms of service.
+
+With **Keep playing during ads** (on by default), the app then asks Twitch for the same stream as other players
+(embed, popout, the Android app; see `PlaybackResolver.BACKUP_PLAYERS`) until one comes without the ad break, and
+fills each ad slot with that copy's segment of the same moment, or plays that copy outright until the break is
+over. The player shows "Ad break skipped". Switching the whole stream to that copy and back is seamless: a second
+player loads the other copy in the background and takes over the picture, sound and media session once it has
+reached the same moment of the stream (`StreamSwitcher` / `GaplessSwitch` in core, `SwappablePlayer` and
+`SeamlessSwitchOps` in the app); if it can't (an error, 12 s without getting ready, a low-RAM phone) the player
+reloads in place as before, holding its last frame. Should the backup copy get ads too, another player's copy is
+taken. When no copy is ad-free, the stream pauses with a countdown until the ads end. When the broadcaster starts a break while the channel screen is open, Hermes says so (`commercial`, with its length) before the ads reach the playlist: the backup copy is fetched right then (`AdBlocker.breakAnnounced`), and the countdown uses that length when the playlist gives no end. Pre-roll ad segments are fetched (not shown) so Twitch moves on to the stream. No third-party proxy
+servers are used. The techniques come from TwitchAdSolutions' `vaft` script; see
+[docs/ad-blocking.md](docs/ad-blocking.md) for details, what was adopted and what wasn't.
+
+**Ad-free with your Twitch account** (Settings, or the checkbox while logging in): log in to twitch.tv inside the
+app (or, under *Advanced*, paste the `auth-token` cookie from a computer). Streams are then requested as you, the way Twitch's own player does, so Turbo and
+channel subscriptions leave the ads out. That token has full access to the account: it is stored encrypted and
+only sent to Twitch (`gql.twitch.tv`, and `id.twitch.tv` to check it). If Twitch refuses it for playback (it may
+ask for an integrity check only its website can pass), the app plays anonymously and says so in chat.
+Whether a stream is ad-free for you is read from the playback token Twitch hands out (its `subscriber`, `turbo`,
+`hide_ads` / `show_ads` fields, `AccessTokenInfo`): then the stream is played directly, the proxy is skipped, no
+backup stream is prepared for ad breaks, and the player shows "Ad-free: subscribed" (or Turbo). At the same time
+the app asks Twitch's website API what twitch.tv asks for its Subscribe button and Turbo badge
+(`user.self.subscriptionBenefit`, `currentUser.hasTurbo`; `twitch/gql/ViewerBenefits.kt`, cached per channel for
+30 minutes): it only decides when the token says nothing about subscription or Turbo, never against an explicit
+token, and never holds the stream up more than 2.5 s. When the app's own login (the same account) has the
+`user:read:subscriptions` permission, Twitch's official API answers the subscription part first (Helix
+`GET /subscriptions/user`: 200 = subscribed with its tier, 404 = not; `playback/SubscriptionLookups.kt`), and the
+website's answer is the fallback and still the only source for Turbo (Helix has no Turbo read). Logins from before
+this permission see the "log in again" banner on the start screen, which says what it's for. The player's note
+then shows the tier ("Ad-free: subscribed · Tier 2"). The ad filter still looks at the playlists, so if Twitch
+sends ads after all they are handled as usual (`playback/StreamSource.kt`).
+
+**Third-party proxy** (Settings, off by default, behind a warning): an `https://` URL with `$channel`, e.g. in the
+format Xtra uses. The master playlist is fetched from it instead of from Twitch, so a proxy in a country without
+ads gives an ad-free stream; the video itself still comes from Twitch's servers. The proxy only gets the channel
+name, never the login, and if it fails the stream plays directly from Twitch. The risks shown before turning it
+on: the operator sees what you watch and your IP address; a dishonest proxy could hand you other video, ads or
+tracking links; proxies go down and can make high qualities buffer; and it's against Twitch's terms. No proxy is
+built in. If both are set, Twitch is asked first with your login: when that stream is ad-free (subscription,
+Turbo) the proxy isn't used; otherwise the proxy comes first.
+
+**Support mode** (the heart on the player, managed in Settings) turns blocking off for chosen channels, so their
+ads play normally. Whether Twitch credits ads watched in a third-party player to the streamer isn't documented:
+the app plays the ads Twitch serves, but it doesn't send the ad-tracking calls Twitch's own player may make. Subs
+and Bits are the reliable way to support a streamer.
+
+### Latency
+
+Twitch's media playlists end with `#EXT-X-TWITCH-PREFETCH` lines: the segments being made right now. With **Low
+latency** on, they are handed to the player as ordinary segments (`LowLatencyPlaylist`, as Streamlink's
+`--twitch-low-latency` does), except around ads and discontinuities. Latency is "now minus the segment's
+`PROGRAM-DATE-TIME`"; since a phone clock can be seconds off, the app measures it against Twitch's servers
+(`ServerClock`: the master playlist's `SERVER-TIME` and the `Date` of uncached Twitch responses) and takes the
+difference out. Twitch's media playlists also declare `#EXT-X-TARGETDURATION:6` for 2 s segments, and HLS players reload a live
+playlist only once per target duration: the player would hear of new segments up to 6 s late and sit 9-11 s
+behind. The app sets it to the real segment length (`LowLatencyPlaylist.tightenTargetDuration`), so playlists are
+reloaded every 2 s (with Low latency off too).
+
+**Low latency** is Twitch's low-latency mode: the stream is requested with `fast_bread=true` (as Twitch's player
+does), which is what makes the prefetch segments appear, and the player is tuned for them. Measured at source
+quality, a prefetch segment's video arrives about 0.3-0.5 s after it happens. Without Low latency the target is 6 s.
+
+**The latency target adapts** (`LatencyGovernor`, Settings › Player › Adapt to connection, on by default). Below
+about a second the buffer is too thin for a phone's connection, so:
+- **Floor** (never below): what the stream allows, from its timing rather than a fixed number: half a segment with
+  Twitch's prefetch (1 s for its 2 s segments), 1.75 segments without (3.5 s: a channel with low latency off; the
+  info boxes say why), three parts or the server's hold-back for standard low-latency HLS. During an ad break the
+  floor is that of complete segments (prefetch is off around ads); a stream through a proxy and a multi-view tile
+  get 0.5 s more. Settings › Player › Lowest latency (Auto / 1 / 2 / 3 s) can raise it.
+- **Start** half a second above the floor (1.5 s), and come down 0.25 s at a time after 2 minutes without trouble.
+- **Raise** after a stall (+0.5 s; +1 s for a second stall within a minute), when a segment loaded at the live edge
+  arrives later than the target leaves room for (to that delay + 0.4 s), when the measured connection is slower
+  than the quality's bitrate, or when the buffer runs almost dry twice in a minute; at most 5 s (Normal: 6 s,
+  +1 s steps, up to 10 s). A lowered target that fails within 2 minutes makes the next step down wait twice as
+  long (up to 16 minutes).
+- The raised target becomes **real buffer**: after a stall the player waits until it has what the target leaves
+  buffered (the target minus the measured delivery delay) before it plays on, instead of half a second; closer to
+  live than the target it plays slightly slower (down to 0.95×) until it's there; and it doesn't speed up again for
+  10 s after a stall.
+- Catching up, skips and jumps to live, the seamless switch and a refresh never land closer to live than the
+  target. The Behind box shows "target 2.5 s ↑" and a line below says why ("raised after a stall, 40 s ago"); the
+  debug log (tag `playback`) records every change. Off, the target stays at the floor (1 s with prefetch).
+
+`CatchUp` is stepless: from more than 0.2 s behind the target (1.5 s without Low latency) until within 0.06 s, it
+plays faster in proportion to the distance, reaching the maximum catch-up speed 1.5 s behind (6 s); never faster on
+a buffer under 0.35 s (or half the target's headroom, when that is more); slower in proportion as the buffer
+empties, or keeps falling over a segment's time (down to 0.95×); and it drops to 1× the moment it reaches the
+target. The speed glides in 0.01
+steps, at most every half second, so the audio time-stretcher isn't re-tuned constantly. Media3 applies this speed
+internally and keeps reporting 1.0, so the Speed box reads it from the speed control. A
+stream starts at the beginning of a segment, up to 2 s too far back, so once it is ready the player skips the
+difference inside what it already buffered (instant, nothing reloaded). More than a minute behind, it jumps to live.
+Media3's own speed control is replaced (`LiveSpeedControl`).
+
+**After an ad break, a reconnect or a long stall** playback is often far behind its target. Catching up 10 s at
+1.15× takes over a minute, so `LiveRecovery` decides: within what the maximum catch-up speed makes up in about
+15 s (Low) / 30 s (Normal), the speed does it; further behind, the player skips ahead inside what it has already
+loaded (instant, no reload), or jumps to the target behind the live edge when that isn't enough (one short
+rebuffer).
+
+**Buffer** (`BufferPolicy`, `GovernedLoadControl`): for a live stream the buffer can't hold more than the distance
+to live, so with Low latency it is about a second whatever is configured; there, buffer and latency are the same
+choice, which is why the governor raises the target rather than a buffer size. When there is more to load (Normal
+latency, after a pause or a break) the player keeps loading steadily up to 30 s instead of filling up and then
+waiting until it's almost empty. It starts with half the target buffered (at most 1 s) and, after a stall, waits
+for what the target leaves buffered (at most 2.5 s). Nothing behind the playhead is kept, and memory is capped at
+48 MB.
+
+**Starting a stream fast** (`StreamPrefetch`): pressing a stream card already starts looking up its stream (access
+token and master playlist), before the tap is complete; every channel opening goes through the same lookup and the
+channel screen takes that answer (used once, within 30 s). The stream is looked up alongside the channel, not after
+it (ad blocking's per-channel exception is matched by name until the channel's ID is known). The master playlist
+just downloaded is handed to the player (`PrimedPlaylists`), so it isn't downloaded twice, and the connections to
+the playlist and segment servers are opened meanwhile (one small playlist, a HEAD request), so the first playlist
+and segment skip DNS/TCP/TLS. The first quality comes from what this kind of network managed earlier in this run
+(`BandwidthMemory`, Wi-Fi / mobile data, 30 minutes) rather than Media3's guess; a switch between Wi-Fi and mobile
+data mid-stream moves the estimate to the new network's (unknown mobile data: at most 2.5 Mbit/s until segments
+measure more), so a handover doesn't stall on the old network's quality.
+
+**Seamless reloads:** a refresh (fresh stream link) and switching audio only or lurk mode on or off use the same
+second-player hand-over as the ad-break switch (see docs/ad-blocking.md): the new player loads in the background
+and takes over in step, so nothing rebuffers or flashes black. If that can't be done (low-RAM phone, the player
+in an error) or doesn't work out within 12 s, the stream is reloaded as before. Turning Low latency on or off still
+reloads plainly.
+
+**Connection problems** (`PlaybackResilience`): downloads that fail for lack of a network are retried with a
+growing pause (1-5 s) for as long as it takes, while the player plays what it has; the player shows "No
+connection" or "Reconnecting…". Twitch's stream link carries a token that expires: a 403 / 410, or a link past
+the token's `expires`, gets a fresh link by the same rules as at the start (login, proxy). Other errors are
+retried a few times, then the player offers "Try again".
+
+Low-latency segments download only as fast as they're broadcast, which Media3's bandwidth meter takes for a slow
+connection (Auto quality would step down to the lowest). The app's meter (`LiveBandwidth`) counts a segment that
+took about real time as "at least this fast" and only lowers the estimate for downloads slower than real time.
+
+**Audio only** and **lurk mode** restrict the master playlist (`VariantFilter`) to the audio rendition or the
+lowest video quality: turning video off in the player alone would keep it downloading the first (best) quality.
+Whether Twitch counts a viewer from a third-party player at all isn't documented; lurk mode loads the stream like
+any other viewer would, just in the smallest video quality.
+
+### Twitch presence (opt-in)
+
+Settings › **Twitch presence while watching** (off by default). While a stream plays in the app's own player (ad
+blocking, low latency, gestures and PiP unchanged), Twitch's own channel page runs alongside it, hidden,
+signed in with your twitch.tv web login, muted and at its lowest quality, so Twitch's own website sees you watching.
+It's a page like a browser tab: the app only changes how it looks and sounds (the video element muted, the player's
+own stored quality preference at 160p, CSS that shows just the video while it's hidden). It never clicks,
+reads or sends anything on the page's behalf; whatever Twitch counts is reported by Twitch's own code. **Whether
+Twitch counts it for watch streaks and channel points isn't documented** – check on your account.
+
+- **Where it shows:** nowhere: the page sits in a small tile behind the app's own screens, never seen but still
+  drawn (Android pauses web views that are gone or invisible). A channel's ⋮ menu › "Show Twitch presence" opens
+  a panel with the whole page (tap Follow or the points bonus there yourself), the running time, estimated data
+  and Stop. In the background (no PiP) Android may pause it, and the app doesn't fight that.
+- **When:** for all channels or only picked ones (a channel's ⋮ menu › "Twitch presence here"); whenever a stream
+  plays or only while lurking (incl. the watch-streak reminder's Lurk); Wi-Fi only or also mobile data; stop after
+  15/30/60/120 minutes or never. It stops when playback stops (after 30 s paused), the channel changes, you log out,
+  the timer ends or the network rule says so. One at a time; not in multi-view or the background auto-lurk (no
+  screen to show it on).
+- **Data and battery:** about 0.2–0.5 Mbit/s (≈ 90–225 MB per hour) on top of the app's stream, plus the page's
+  CPU. Desktop site by default (where Twitch shows points and streaks); the mobile site is a setting.
+- **Your login:** the `auth-token` cookie from the app's encrypted web login goes into the page's cookie store only
+  while it runs and is wiped (cookies and site storage) when it stops; a crash marker makes the next start wipe it
+  too. Where the phone's WebView supports profiles (androidx.webkit), the page has a profile of its own, apart from
+  the login and channel-page web views; otherwise it shares Android's one cookie store and steps aside while another
+  twitch.tv page in the app is open. If the page doesn't load or no video arrives, a note over the app says so, with Retry.
+
+### Without a login
+
+"Continue without login" on the login screen works without a Twitch Client ID too. Channel data comes from
+Twitch's GraphQL endpoint with the web site's public client ID (`core/twitch/.../publicapi/TwitchPublic.kt`), the
+same unofficial route as playback; chat is read over Twitch's IRC WebSocket as an anonymous `justinfan` user
+(`chat/AnonymousChat.kt`). Both can break when Twitch changes them. Saved channels are stored on the phone only.
+
+## Stream manager and OBS remote
+
+For running your own channel from the phone while you stream from a PC (streaming *from* the phone isn't
+supported). Menu › **Stream manager**: overview (live state, viewers, next ad, snooze/run ad, marker, clip),
+stream info with presets, polls and predictions, channel point redemptions and rewards, raids, and a live
+activity feed. Twitch only lets an app fulfil or refund redemptions of rewards created in that same app, so
+rewards made on twitch.tv are shown read-only (they can be copied into the app).
+
+**OBS remote** (the OBS tab) needs OBS Studio 28 or newer, which has obs-websocket built in:
+
+1. In OBS: **Tools › WebSocket Server Settings**, tick **Enable WebSocket server**, keep **Enable Authentication**
+   on, and note the port (default 4455). **Show Connect Info** shows the PC's IP and the password.
+2. In the app: Stream manager › OBS, enter that IP, port and password.
+3. The phone must reach the PC: same Wi-Fi, or a VPN such as Tailscale. Don't forward the port to the internet:
+   obs-websocket has no encryption (`ws://`), so the app warns when the address doesn't look local. The password
+   itself is never sent (challenge-response) and is stored encrypted on the phone.
+
+Because the OBS address is typed in at runtime, the app's network security config allows cleartext connections
+in general but pins every Twitch domain to HTTPS-only (`app/src/main/res/xml/network_security_config.xml`).
+
+## Setting up a Twitch Client ID (once)
+
+1. Go to [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) › **Register Your Application**.
+2. Name: anything. OAuth Redirect URL: `http://localhost` (not used, but required). Category: *Application
+   Integration*. **Client Type: Public.**
+3. Copy the **Client ID** into `gradle.properties` (`twitch.clientId=...`, committed): every build uses it, on any
+   PC and on GitHub, with nothing to set up. It isn't a secret (a Public client's ID ships in every APK).
+4. To use another ID for one PC or build, set the `TWITCH_CLIENT_ID` environment variable or put
+   `twitch.clientId=...` in `local.properties` (not committed); either wins over the committed one, the environment
+   first. For GitHub builds, an Actions variable or secret `TWITCH_CLIENT_ID` does the same.
+
+## Scripts
+
+One runner, `scripts/run.ps1` (Windows PowerShell 5.1 or PowerShell 7; Linux/macOS need
+[PowerShell 7, `pwsh`](https://aka.ms/install-powershell)), and one entry point per task in `scripts/`: a `.cmd` to
+double-click on Windows and a `.sh` with the same name for Linux/macOS.
+
+| Entry point (`.cmd` / `.sh`) | Runner command | Does |
+|---|---|---|
+| `Build Ultraviolet` | `build [release\|debug] [-NoInstall] [-Refresh]` | Asks `Release or Debug? [R/d]` (Enter = release; an argument skips the question), builds the APK into `apk/`, installs it over USB if a phone is connected, else offers to send it over Wi-Fi. The first release build offers to create the release key. |
+| `Rebuild Ultraviolet (all)` | `rebuild` | For when builds act up: stops Gradle, deletes all build outputs and caches, builds debug (re-checking every dependency download), runs the tests, builds release (skipped with exit code 2 if there is no release key). Installs nothing. |
+| `Test Ultraviolet` | `test [-Refresh]` | Unit tests (`./gradlew test`) and `node --test scripts/build-id.test.cjs`. |
+| `Publish release` | `publish [version]`, `publish <version> -ActionsBuild` | See *Releases*. |
+| `Send APK to phone` | `send-apk` | Serves the newest APK over Wi-Fi (open the printed link on the phone); builds first if there is none or the source changed since. |
+| — | `make-key [-IfMissing]` | Creates the release signing key (an existing one is only replaced after asking, and kept as a backup). |
+| — | `setup` | Only the JDK and Android SDK checks/installs. |
+| Cloud build of any branch | — | Actions › *Build APK* › Run workflow |
+
+Prerequisites: on Windows nothing (the runner installs Temurin JDK 21 with winget, the Android command-line tools and
+SDK packages); on Linux/macOS `pwsh`, a JDK 17+ and an Android SDK (`ANDROID_HOME` or the default location; the SDK
+packages are installed). `Send APK to phone`, `Publish release` and the build ID need [Node.js](https://nodejs.org)
+(LTS); publishing needs `git` and the GitHub CLI (`gh`, offered via winget on Windows).
+Secrets (names only; none are stored in the repository): the release key `~/.android/ultraviolet-release.jks` with
+its password in `ultraviolet-release.password.txt` next to it, or `UV_KEYSTORE_PASSWORD` (`UV_KEY_ALIAS` overrides
+the alias); for GitHub Actions the repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
+`KEY_PASSWORD`. Optional: `TWITCH_CLIENT_ID` (overrides the committed Client ID). `CI=1` makes the runner ask nothing.
+
+`build` and `rebuild` first get GitHub's latest `main` (skipped without git or on a detached HEAD). On another
+branch they switch to `main` when that loses nothing (nothing uncommitted, every commit on GitHub), and warn if the
+branch isn't merged yet; otherwise they build that branch, fast-forwarded to GitHub's copy; `Publish release` likewise
+leaves a merged branch for `main`. If the fetch or fast-forward fails (offline, local commits, uncommitted changes),
+they warn and build your local copy. Built APKs land in `apk/`. Debug builds have their own app ID
+(`app.ultraviolet.debug`), so they install next to a release build.
+
+Plain Gradle works too: `./gradlew test`, `./gradlew :app:assembleDebug`, `./gradlew :app:installDebug`.
+
+## Releases
+
+1. Once: the signing key. The first release build (or `Publish release`) offers to create it in
+   `~/.android/ultraviolet-release.jks` (`%USERPROFILE%\.android` on Windows), with a random password saved next to
+   it; `scripts/run.ps1 make-key` does it on its own. If you already have the key, copy it there instead. For builds by GitHub Actions,
+   add the four secrets it names (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) in the
+   repository's Actions settings. **Back up the `.jks` file and its password**: without them, installed apps can't be
+   updated.
+2. Each release: double-click `Publish release.cmd` (or run `scripts/Publish release.sh`). It checks the GitHub CLI
+   first (offers `winget install GitHub.cli` on Windows, and `gh auth login`), brings `main` up to date (a merged branch is left for `main`), suggests the next
+   version (a patch bump of the higher of `version.properties` and the newest tag; Enter takes it, or type a version
+   or `beta` / `rc` / `release` / `minor` / `major`; an existing tag is refused), sets up the JDK/SDK and the release
+   key, shows what it will do and asks to go ahead. Then it sets the version, folds `changelog.d/` into
+   `CHANGELOG.md`, commits and tags `vX.Y.Z`, runs the tests and builds the APK signed with your release key; only if
+   they pass does it push and publish the GitHub Release with the APK. If they fail, the release commit and tag are
+   undone and nothing is pushed. If the push or upload fails, run it again: it finishes that release instead of
+   making a new one. The tag carries `[local-build]`, so the *Release* workflow skips it.
+   `-beta.N` / `-rc.N` versions become pre-releases.
+   `Publish release <version|beta|rc|release|patch|minor|major> -ActionsBuild` (or `node scripts/release.js
+   <version>`) only tags and pushes, and the *Release* workflow builds the signed APK and publishes it.
+3. In Obtainium: *Add app* › `https://github.com/CyberOwl7/Ultraviolet` (turn on *Include prereleases* to get betas).
+   The repository is private, so Obtainium needs a GitHub token with read access to it (*Settings › GitHub*).
+4. Or let the app update itself: *Settings › Updates* looks for a newer release when the app opens and once a day,
+   and installs it after a tap (`update/AppUpdates.kt`: SHA-256 checked against GitHub's asset digest, then Android's
+   `PackageInstaller`). No token needed for the public repository (an optional one raises GitHub's rate limit). Only
+   release builds signed with the release key update this way: Android refuses an APK signed with another key, so
+   keep that key safe (losing it means every user has to reinstall).
+
+Versions: `MAJOR.MINOR.PATCH`, with `-beta.N` and `-rc.N` test builds, kept in `version.properties` only
+(`node scripts/version.js` shows or sets it). The Android versionCode is derived from it and always grows.
+Every build also embeds a build ID (`scripts/build-id.cjs`: git short sha, plus `-dirty.<hash>` for uncommitted
+changes; needs `node`, else `nogit`; `ULTRAVIOLET_BUILD_ID` overrides it), shown as `0.2.0-beta.14 (build 3fa9c1e)`
+in the debug report and the build output. Test it with `node --test scripts/build-id.test.cjs`.
+
+## Project layout
+
+- `core/twitch` – plain Kotlin, no Android: Twitch login (device code), Helix API, the shared EventSub WebSocket,
+  chat parsing, playback resolver. Unit-tested against a local mock server (`./gradlew :core:twitch:test`).
+- `app` – the Android app: Jetpack Compose UI, Hilt, Media3 playback service, session store, WorkManager check.
+
+## Working on this repository
+
+- Changes for users go in `changelog.d/<branch>.md`, not `CHANGELOG.md` (see `changelog.d/README.md`).
+- Session notes go in `docs/handoff/` (see `docs/handoff/README.md`); the overview is `docs/HANDOFF.md`.
+- Merge `main` into your branch right before opening a pull request.

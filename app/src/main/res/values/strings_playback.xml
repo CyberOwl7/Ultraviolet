@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Connection state over the video -->
+    <string name="playback_reconnecting">Reconnecting…</string>
+    <string name="playback_offline_buffer">No connection · playing what\'s buffered</string>
+    <string name="playback_offline_waiting">No connection · waiting for the network</string>
+    <string name="playback_failed">Couldn\'t load the stream</string>
+
+    <!-- Ad-free with the twitch.tv login -->
+    <string name="ad_free_subscribed">Ad-free: subscribed</string>
+    <string name="ad_free_turbo">Ad-free: Turbo</string>
+    <string name="ad_free_account">Ad-free for your account</string>
+
+    <!-- Clips -->
+    <string name="clip_creating">Making a clip…</string>
+    <string name="clip_creating_text">Of the last 30 seconds.</string>
+    <string name="clip_created">Clip made</string>
+    <string name="clip_created_text">Twitch takes a few seconds to process it before the link works. To change its title or length, edit it on Twitch.</string>
+    <string name="clip_edit">Edit on Twitch</string>
+    <string name="clip_copy">Copy link</string>
+    <string name="clip_share">Share</string>
+    <string name="clip_failed">No clip</string>
+
+    <!-- Settings › Player -->
+    <string name="settings_player">Player</string>
+    <string name="quality_wifi">Quality on Wi-Fi</string>
+    <string name="quality_mobile">Quality on mobile data</string>
+    <string name="quality_network_summary">Used when a stream starts and when the device changes network; switching doesn\'t reload the stream (except to or from audio only). A quality picked in the player wins.</string>
+    <string name="quality_pref_auto">Auto</string>
+    <string name="quality_pref_source">Source (best)</string>
+    <string name="quality_pref_1080">1080p</string>
+    <string name="quality_pref_720">720p</string>
+    <string name="quality_pref_480">480p</string>
+    <string name="quality_pref_360">360p</string>
+    <string name="quality_pref_160">160p</string>
+    <string name="quality_pref_audio">Audio only</string>
+    <string name="resize_mode">Video size</string>
+    <string name="resize_fit">Fit (whole picture)</string>
+    <string name="resize_fill">Fill (zoom, edges cut off)</string>
+    <string name="resize_stretch">Stretch</string>
+    <string name="resize_summary">In fullscreen you can also pinch to zoom and drag to look around.</string>
+    <string name="cutout_mode">Around the camera cutout</string>
+    <string name="cutout_avoid">Keep the video clear of it</string>
+    <string name="cutout_extend">Use the whole screen</string>
+    <string name="cutout_summary">In landscape. The player\'s buttons always stay clear of it.</string>
+    <string name="gestures_title">Gestures on the video</string>
+    <string name="gestures_summary">Taps wait only as long as needed: with no double-tap action a single tap acts at once; with one it waits for a second tap (the tap window below).</string>
+    <string name="gesture_tap_window">Tap window</string>
+    <string name="gesture_tap_window_summary">How long a tap waits for the next one of a double or triple tap. Shorter makes a single tap act sooner; longer suits slower taps.</string>
+    <string name="gesture_long_press_time">Long press time</string>
+    <string name="gesture_delay_default">Android default</string>
+    <string name="gesture_delay_ms">%1$d ms</string>
+    <string name="gesture_tap_area">Tap area</string>
+    <string name="gesture_tap_area_summary">How far apart the taps of a double or triple tap may land.</string>
+    <string name="tap_area_small">Small</string>
+    <string name="tap_area_normal">Normal</string>
+    <string name="tap_area_large">Large</string>
+    <string name="gesture_haptics">Vibrate on gestures</string>
+    <string name="gesture_haptics_summary">A short buzz when a tap or press on the video runs its action.</string>
+    <string name="video_swipes">Swipes on the video</string>
+    <string name="video_swipes_summary">Swipe down to minimize, up for the stream info. Off: the chevron still minimizes.</string>
+    <string name="gesture_single">Tap</string>
+    <string name="gesture_double">Double tap</string>
+    <string name="gesture_triple">Triple tap</string>
+    <string name="gesture_long">Long press</string>
+    <string name="action_none">Nothing</string>
+    <string name="action_controls">Show / hide controls</string>
+    <string name="action_chat">Show / hide chat</string>
+    <string name="action_fullscreen">Fullscreen</string>
+    <string name="action_play_pause">Play / pause</string>
+    <string name="action_mute">Mute / unmute</string>
+    <string name="action_zoom">Fit / fill</string>
+    <string name="action_live">Jump to live</string>
+    <string name="action_pip">Picture-in-picture</string>
+    <string name="action_clip">Make a clip</string>
+</resources>

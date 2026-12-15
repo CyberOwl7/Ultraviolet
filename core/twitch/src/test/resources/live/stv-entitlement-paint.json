@@ -1,0 +1,40 @@
+{
+ "d": {
+  "type": "entitlement.create",
+  "body": {
+   "id": "00000000000000000000000000",
+   "kind": 10,
+   "object": {
+    "id": "00000000000000000000000000",
+    "kind": "PAINT",
+    "ref_id": "01GPF2WSER00027RY0HK5QCJAC",
+    "user": {
+     "id": "01FEEQYBHR00067H4WQG00MT57",
+     "username": "marc_mrc1",
+     "display_name": "marc_mrc1",
+     "avatar_url": "https://static-cdn.jtvnw.net/jtv_user_pictures/1f73499f-80f7-4b0d-9b8f-8b7caf96485e-profile_image-300x300.png",
+     "style": {
+      "paint_id": "01GPF2WSER00027RY0HK5QCJAC"
+     },
+     "role_ids": [
+      "01G68MMQFR0007J6GNM9E2M0TM"
+     ],
+     "connections": [
+      {
+       "id": "462136083",
+       "platform": "TWITCH",
+       "username": "marc_mrc1",
+       "display_name": "marc_mrc1",
+       "linked_at": 1630434963000,
+       "emote_capacity": 1000,
+       "emote_set_id": "01FEEQYBHR00067H4WQG00MT57"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "op": 0,
+ "t": 1795643847107,
+ "s": 11
+}

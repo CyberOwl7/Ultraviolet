@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Live events for viewers (Hermes): banners over the chat -->
+    <string name="live_poll_ended">Poll ended: %1$s</string>
+    <string name="live_prediction_resolved">Prediction result: %1$s</string>
+    <string name="live_prediction_canceled">Prediction canceled, points refunded: %1$s</string>
+    <string name="live_hype_level">Hype Train · level %1$d</string>
+    <string name="live_hype_ended">Hype Train ended at level %1$d</string>
+    <string name="live_hype_progress">%1$s of %2$s to the next level</string>
+    <string name="live_pinned">Pinned</string>
+    <string name="live_pinned_by">Pinned by %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_live_events">Live events</string>
+    <string name="settings_live_hermes">Polls, predictions, hype trains and pins</string>
+    <string name="settings_live_hermes_summary">Shows them over the chat of any channel, plus channel point redemptions in chat, through the connection Twitch\'s website uses (unofficial; Twitch may change it)</string>
+
+    <!-- Multi-view chat replies -->
+    <string name="multi_reply_to">Replying to @%1$s in %2$s</string>
+</resources>

@@ -1,0 +1,40 @@
+{
+ "d": {
+  "type": "cosmetic.create",
+  "body": {
+   "id": "01M7NKZ2TJB5RS1N4CZHJSXCKT",
+   "kind": 10,
+   "object": {
+    "id": "01M7NKZ2TJB5RS1N4CZHJSXCKT",
+    "kind": "PAINT",
+    "data": {
+     "id": "01M7NKZ2TJB5RS1N4CZHJSXCKT",
+     "name": "Miami Ocean",
+     "color": null,
+     "gradients": [],
+     "shadows": [
+      {
+       "x_offset": 1.0,
+       "y_offset": 1.0,
+       "radius": 0.0,
+       "color": 587221759
+      },
+      {
+       "x_offset": 0.0,
+       "y_offset": 0.0,
+       "radius": 3.0,
+       "color": 1375763967
+      }
+     ],
+     "text": null,
+     "function": "URL",
+     "repeat": false,
+     "angle": 0,
+     "shape": "circle",
+     "image_url": "https://cdn.7tv.app/paint/01M7NKZ2TJB5RS1N4CZHJSXCKT/layer/01M7QNYY06AQTH5RMBW5X9KJY2/1x.webp",
+     "stops": []
+    }
+   }
+  }
+ }
+}

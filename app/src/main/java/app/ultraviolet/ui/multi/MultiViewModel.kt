@@ -1,0 +1,684 @@
+package app.ultraviolet.ui.multi
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.multi.MultiLayout
+import app.ultraviolet.multi.MultiStreams
+import app.ultraviolet.multi.MultiViewService
+import app.ultraviolet.multi.MultiViewSetup
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.settings.AwayAction
+import app.ultraviolet.settings.PlayerUiPrefs
+import app.ultraviolet.settings.awayAction
+import app.ultraviolet.playback.LiveBandwidthMeter
+import app.ultraviolet.playback.GovernedLoadControl
+import app.ultraviolet.playback.LiveSpeedControl
+import app.ultraviolet.playback.NowPlaying
+import app.ultraviolet.playback.PlayerCommand
+import app.ultraviolet.playback.PlaylistFilteringDataSource
+import app.ultraviolet.playback.SyncedRenderersFactory
+import app.ultraviolet.playback.Ear
+import app.ultraviolet.playback.EarRouting
+import app.ultraviolet.settings.PlaybackPrefs
+import app.ultraviolet.settings.PlaybackSettings
+import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.playback.applyQualityLimits
+import app.ultraviolet.playback.AdBlocker
+import app.ultraviolet.playback.StreamSource
+import app.ultraviolet.playback.ConnectionSink
+import app.ultraviolet.playback.ConnectionStatus
+import app.ultraviolet.playback.PlaybackResilience
+import app.ultraviolet.playback.ResilientLoadErrorPolicy
+import app.ultraviolet.playback.arrivalLagMs
+import app.ultraviolet.twitch.playback.ProgramTimeDrift
+import app.ultraviolet.playback.AdBreakMode
+import app.ultraviolet.twitch.playback.BackupStreams
+import app.ultraviolet.twitch.playback.BufferPolicy
+import app.ultraviolet.twitch.playback.QualityLimits
+import app.ultraviolet.twitch.playback.QualityPreference
+import app.ultraviolet.twitch.playback.LowLatencyPlaylist
+import app.ultraviolet.twitch.playback.PlaylistTail
+import app.ultraviolet.twitch.playback.PlaybackException as TwitchPlaybackException
+import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.twitch.playback.ServerClock
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import javax.inject.Inject
+
+/** One stream of the multi-view as the screen shows it. */
+data class TileUi(
+    val login: String,
+    val displayName: String = login,
+    val avatarUrl: String? = null,
+    val title: String? = null,
+    val viewers: Int? = null,
+    val status: TileStatus = TileStatus.Loading,
+    /**
+     * An ad break is cut out (blocking on) and no ad-free backup copy fills it: the tile has nothing to show until it
+     * ends. [adEndsAtMillis]: when, if Twitch said.
+     */
+    val adBreak: Boolean = false,
+    val adEndsAtMillis: Long? = null,
+    /** An ad break is filled by a backup copy of the stream (its quality, when known): the tile plays on. */
+    val onBackup: Boolean = false,
+    val backupQuality: String? = null,
+    /** "No connection" / "Reconnecting…" while the tile's PlaybackResilience works on it. */
+    val connection: ConnectionStatus = ConnectionStatus.Ok,
+    /** How far behind the broadcaster it plays (the latency the single stream's info boxes show), when known. */
+    val latencyMs: Long? = null,
+)
+
+enum class TileStatus { Loading, Playing, Offline, Failed }
+
+/**
+ * Several streams at once. Each gets its own player in this view model (not the playback service: the multi-view
+ * plays only while it's on screen), with the same playlist handling as the main player: ads cut out (no backup
+ * stream: that is for the single stream), low-latency prefetch, the stepless catch-up. One or several are heard,
+ * each in both ears or one ([Ear]); the others play muted. While more than one plays, all but the large one get at
+ * most 720p to spare the connection and the decoders.
+ */
+@OptIn(UnstableApi::class)
+@HiltViewModel
+class MultiViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val store: MultiStreams,
+    private val resolver: PlaybackResolver,
+    private val directory: ChannelDirectory,
+    private val http: OkHttpClient,
+    private val clock: ServerClock,
+    private val settings: SettingsStore,
+    private val playbackSettings: PlaybackSettings,
+    private val nowPlaying: NowPlaying,
+    private val session: app.ultraviolet.session.SessionStore,
+    private val helix: app.ultraviolet.twitch.helix.HelixClient,
+    private val saved: app.ultraviolet.channels.SavedChannels,
+    private val network: app.ultraviolet.playback.NetworkMonitor,
+    private val uiSettings: app.ultraviolet.settings.PlayerUiSettings,
+    private val dataSaver: app.ultraviolet.settings.DataSaver,
+    /** The twitch.tv login: a subscriber's or Turbo user's streams come without ads (StreamSource), as when single. */
+    private val webLogin: app.ultraviolet.session.WebLoginStore,
+    /** Ad breaks the broadcaster starts (Hermes), so a tile gets its backup copy ready before the ads arrive. */
+    private val streamEvents: app.ultraviolet.live.LiveStreamEvents,
+    private val liveExtras: app.ultraviolet.live.LiveExtrasPrefs,
+) : ViewModel() {
+    private val _suggestions = MutableStateFlow<List<app.ultraviolet.twitch.helix.Stream>?>(null)
+    /** Live channels to add: followed ones when logged in, saved ones as a guest (null while loading). */
+    val suggestions: StateFlow<List<app.ultraviolet.twitch.helix.Stream>?> = _suggestions.asStateFlow()
+
+    fun loadSuggestions() = viewModelScope.launch {
+        val me = session.account
+        val live = runCatching {
+            if (me != null) helix.getAllFollowedStreams(me.userId)
+            else directory.liveStreams(saved.current().map { it.id })
+        }.getOrDefault(emptyList())
+        _suggestions.value = live.sortedByDescending { it.viewerCount }
+    }
+
+    val setup: StateFlow<MultiViewSetup> = store.setup.stateIn(viewModelScope, SharingStarted.Eagerly, MultiViewSetup())
+
+    private val _tiles = MutableStateFlow<List<TileUi>>(emptyList())
+    val tiles: StateFlow<List<TileUi>> = _tiles.asStateFlow()
+
+    /**
+     * [ads]: the tile's own AdBlocker (with its own BackupStreams): as the single stream's, it fills ad breaks with
+     * an ad-free copy of the stream, in place or by playing that copy outright until the break is over.
+     */
+    private class Tile(
+        val login: String,
+        val player: ExoPlayer,
+        val speed: LiveSpeedControl,
+        val ads: AdBlocker,
+        val routing: EarRouting,
+        /** Its own scope for [resilience] (network, ad break ends), cancelled with the tile. */
+        val scope: CoroutineScope,
+        val resilience: PlaybackResilience,
+        var job: Job? = null,
+    ) {
+        fun release() {
+            job?.cancel()
+            scope.cancel()
+            player.release()
+            ads.close()
+        }
+
+        /** The stream went offline and the tile stopped: no retries until it is loaded again. */
+        @Volatile var ended = false
+    }
+    private val players = LinkedHashMap<String, Tile>()
+    /** Read on the players' loader threads too (see rewrite). */
+    @Volatile private var prefs = PlaybackPrefs()
+    @Volatile private var blockAds = false
+    /** Settings › Keep playing during ads: fill breaks with a backup copy. */
+    @Volatile private var keepPlaying = true
+    /** False while the tiles are paused or stopped (left the app per Settings, covered by another screen, Stop). */
+    private var started = true
+    /**
+     * What the streams do while the multi-view is out of sight (Settings › Picture-in-picture & background, as for
+     * a single stream); null while it's on screen.
+     */
+    private var away: AwayAction? = null
+        set(value) {
+            field = value
+            inSight.value = value == null
+        }
+    /** The multi-view is on screen ([away] null): only then are the tiles' titles and viewer counts refreshed. */
+    private val inSight = MutableStateFlow(true)
+    private val uiPrefs = uiSettings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiPrefs())
+    /** The quality limit for the network in use (Wi-Fi / mobile data setting); small tiles get 720p on top. */
+    private var networkLimits = QualityLimits()
+    /** The data saver has the tiles stopped (metered network). */
+    private var stoppedForData = false
+
+    init {
+        store.playing.value = true
+        // Holds the process while the streams play out of sight (app left, screen off).
+        MultiViewService.start(context)
+        viewModelScope.launch { store.stopRequests.collect { stopFromNotification() } }
+        viewModelScope.launch { app.ultraviolet.playback.SleepTimer.expired.collect { stopFromNotification() } }
+        // The single stream (channel screen / mini player) would play on top: one sound at a time.
+        nowPlaying.send(PlayerCommand.Stop)
+        viewModelScope.launch {
+            prefs = playbackSettings.prefs.first()
+            combine(settings.blockAds, settings.keepPlayingDuringAds) { block, keep -> block to keep }.collect { (block, keep) ->
+                blockAds = block
+                keepPlaying = keep
+                players.values.forEach { it.ads.setPolicy(it.login, block, keep) }
+            }
+        }
+        viewModelScope.launch {
+            playbackSettings.prefs.collect { p ->
+                prefs = p
+                players.values.forEach { it.speed.configure(p.latencyMode, p.catchUpSpeed) }
+            }
+        }
+        viewModelScope.launch { setup.collect(::sync) }
+        // Each tile's latency (as the single stream's info boxes): only while the multi-view is on screen.
+        viewModelScope.launch {
+            while (true) {
+                inSight.first { it }
+                players.values.forEach { t ->
+                    val d = t.speed.last
+                    val latency = d?.behindTargetMs?.let { d.targetMs + it }?.takeIf { t.player.isPlaying }
+                    setTile(t.login) { if (it.latencyMs == latency) it else it.copy(latencyMs = latency) }
+                }
+                delay(STATS_MS)
+            }
+        }
+        viewModelScope.launch {
+            combine(network.onlineStates(), uiSettings.prefs, dataSaver.decisions) { net, ui, saver ->
+                QualityPreference.forNetwork(net.metered, ui.wifiQuality, ui.mobileQuality).limits
+                    // Audio only doesn't make sense for a wall of videos: the lowest video instead.
+                    .let { if (it.audioOnly) QualityLimits(maxHeight = AUDIO_ONLY_TILE_HEIGHT) else it }
+                    .copy(maxBitrate = saver.maxVideoBitrate)
+            }.collect {
+                networkLimits = it
+                applyAudioAndQuality(setup.value)
+            }
+        }
+        // Settings › Data saver stops streams on metered networks: every tile stops loading, and starts again after.
+        viewModelScope.launch {
+            dataSaver.decisions.collect { d ->
+                stoppedForData = d.stopStreams
+                players.values.forEach { t ->
+                    // The tile's resilience leaves a stream stopped for data alone (no restart when back online).
+                    setTile(t.login) { tile ->
+                        when {
+                            d.stopStreams -> tile.copy(connection = ConnectionStatus.DataSaver)
+                            tile.connection == ConnectionStatus.DataSaver -> tile.copy(connection = ConnectionStatus.Ok)
+                            else -> tile
+                        }
+                    }
+                    if (d.stopStreams) t.player.stop()
+                    else if (started && t.player.playbackState == Player.STATE_IDLE && t.player.mediaItemCount > 0) { t.player.prepare(); t.player.play() }
+                }
+            }
+        }
+    }
+
+    /** The player of [login]'s tile, while it has one. */
+    fun player(login: String): Player? = players[login]?.player
+
+    fun add(login: String) = viewModelScope.launch { store.add(login) }
+    fun remove(login: String) = viewModelScope.launch { store.remove(login) }
+    fun move(login: String, to: Int) = viewModelScope.launch { store.move(login, to) }
+    fun setLayout(layout: MultiLayout) = viewModelScope.launch { store.setLayout(layout) }
+    /** Only [login] heard. */
+    fun listenTo(login: String) = viewModelScope.launch { store.setAudio(login) }
+    /** [login] heard along with the others, or muted. */
+    fun setHeard(login: String, on: Boolean) = viewModelScope.launch { store.setHeard(login, on) }
+    fun setEar(login: String, ear: Ear) = viewModelScope.launch { store.setEar(login, ear) }
+
+    /** Two or more heard: the first to the left ear, the second to the right (more alternate); again: both ears. */
+    fun splitEars() = viewModelScope.launch { store.splitEars() }
+    fun clear() = viewModelScope.launch { store.clear() }
+
+    private val _undoReset = MutableStateFlow<MultiViewSetup?>(null)
+    /** What the reset button removed, while it can still be undone (a few seconds), else null. */
+    val undoReset: StateFlow<MultiViewSetup?> = _undoReset.asStateFlow()
+    private var undoJob: Job? = null
+
+    /** One tap: every stream goes and the layout is back to the default; [undoResetNow] brings it back for a moment. */
+    fun reset() {
+        undoJob?.cancel()
+        undoJob = viewModelScope.launch {
+            val before = store.reset()
+            if (before.logins.isEmpty()) return@launch
+            _undoReset.value = before
+            kotlinx.coroutines.delay(UNDO_RESET_MS)
+            _undoReset.value = null
+        }
+    }
+
+    fun undoResetNow() {
+        val before = _undoReset.value ?: return
+        undoJob?.cancel()
+        _undoReset.value = null
+        viewModelScope.launch { store.restore(before) }
+    }
+
+    fun retry(login: String) {
+        val tile = players[login] ?: return
+        tile.job?.cancel()
+        tile.job = start(tile)
+    }
+
+    private fun start(tile: Tile): Job = viewModelScope.launch {
+        launch { followInfo(tile.login) }
+        launch { followAds(tile) }
+        load(tile)
+    }
+
+    /** The tile's ad breaks: what it shows, and the copy its player plays (the backup's, then the stream's again). */
+    private suspend fun followAds(tile: Tile) = coroutineScope {
+        launch {
+            tile.ads.adBreak.collect { b ->
+                val cut = b != null && b.blocked && b.mode == AdBreakMode.Paused
+                val filled = b != null && b.mode == AdBreakMode.Replaced
+                setTile(tile.login) {
+                    it.copy(adBreak = cut, adEndsAtMillis = b?.endsAtMillis?.takeIf { cut }, onBackup = filled, backupQuality = b?.backupQuality?.takeIf { filled })
+                }
+            }
+        }
+        launch { tile.ads.switches.collect { url -> switchTo(tile, url) } }
+        launch {
+            tile.ads.restarts.collect { immediate ->
+                // As the single stream: start over from live when the policy changed mid-break, or when a cut break
+                // ended and the player stayed stuck.
+                if (!immediate) {
+                    delay(4_000)
+                    if (tile.player.isPlaying || !tile.player.playWhenReady) return@collect
+                }
+                tile.player.seekToDefaultPosition()
+                tile.player.prepare()
+                if (started) tile.player.play()
+            }
+        }
+    }
+
+    /** Plays another copy of the stream (a backup during a break, the stream itself after it) from its live edge. */
+    private fun switchTo(tile: Tile, url: String) {
+        tile.speed.forgetOffset() // the other copy's timeline: measured afresh at the live edge
+        tile.player.setMediaItem(mediaItem(tile, url))
+        tile.player.prepare()
+        if (started) tile.player.play()
+    }
+
+    private fun mediaItem(tile: Tile, url: String): MediaItem = MediaItem.Builder()
+        .setMediaId(tile.login)
+        .setUri(url)
+        .setMimeType(MimeTypes.APPLICATION_M3U8)
+        .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(tile.speed.targetMs()).build())
+        .build()
+
+    /**
+     * The app went out of sight ([screenOff]: the screen turned off) with the multi-view open: the streams do as
+     * Settings › Picture-in-picture & background says. Keep playing (the default): the heard ones go on as they
+     * are and the muted ones drop to the lowest quality (nobody sees them); Lurk: all muted, lowest quality; Lurk
+     * with sound: lowest quality, heard as before; Pause / Stop: as before this setting, until back.
+     */
+    fun onLeft(screenOff: Boolean) {
+        val action = uiPrefs.value.awayAction(screenOff)
+        away = action
+        when (action) {
+            AwayAction.Pause, AwayAction.Stop -> halt(stop = action == AwayAction.Stop)
+            else -> applyAudioAndQuality(setup.value)
+        }
+        DebugLog.log("multi", "Multi-view away (${if (screenOff) "screen off" else "left the app"}): $action")
+    }
+
+    /** Another screen of the app on top (a channel opened from a tile): its stream plays, these pause. */
+    fun onCovered() {
+        away = AwayAction.Pause
+        halt(stop = false)
+    }
+
+    /** Back on screen: as it was; paused or stopped streams start again at live. */
+    fun onBack() {
+        if (away == null && started) return
+        away = null
+        if (!started) {
+            started = true
+            MultiViewService.start(context)
+            players.values.forEach {
+                if (it.player.mediaItemCount == 0) return@forEach
+                it.player.seekToDefaultPosition()
+                if (it.player.playbackState == Player.STATE_IDLE && !stoppedForData) it.player.prepare()
+                it.player.play()
+            }
+        }
+        applyAudioAndQuality(setup.value)
+    }
+
+    /** The notification's Stop: nothing plays (or loads) until the multi-view is on screen again. */
+    private fun stopFromNotification() {
+        if (away == null) away = AwayAction.Stop // on screen under the notification shade: back = the next start
+        halt(stop = true)
+    }
+
+    private fun halt(stop: Boolean) {
+        started = false
+        players.values.forEach { if (stop) it.player.stop() else it.player.pause() }
+        MultiViewService.stop(context)
+    }
+
+    private fun sync(s: MultiViewSetup) {
+        // Gone from the list: release.
+        (players.keys - s.logins.toSet()).forEach { login ->
+            players.remove(login)?.release()
+        }
+        // New: a player each, then find the stream.
+        s.logins.filter { it !in players }.forEach { login ->
+            val tile = newTile(login)
+            players[login] = tile
+            tile.job = start(tile)
+        }
+        _tiles.update { old -> s.logins.map { login -> old.firstOrNull { it.login == login } ?: TileUi(login) } }
+        applyAudioAndQuality(s)
+    }
+
+    private fun applyAudioAndQuality(s: MultiViewSetup) {
+        val heard = if (away == AwayAction.Lurk) emptySet() else s.heard
+        val big = if (s.layout == MultiLayout.Focus) s.logins.firstOrNull() else s.logins.getOrNull(s.audio)
+        val several = s.logins.size > 1
+        // Out of sight: no picture to show, so the lowest quality, except for the streams heard while keeping on.
+        val lowest = away != null
+        players.values.forEach { t ->
+            t.player.volume = if (t.login in heard) prefs.volume else 0f
+            t.routing.ear = s.ear(t.login)
+            val limit = several && t.login != big
+            // The data saver's cap is for the whole connection: shared between the tiles.
+            val shared = networkLimits.maxBitrate?.let { networkLimits.copy(maxBitrate = it / s.logins.size.coerceAtLeast(1)) } ?: networkLimits
+            val cap = when {
+                lowest && (t.login !in heard || away != AwayAction.KeepPlaying) -> AUDIO_ONLY_TILE_HEIGHT
+                limit -> SMALL_TILE_HEIGHT
+                else -> null
+            }
+            t.player.applyQualityLimits(shared.cappedAt(cap))
+            if (stoppedForData && t.player.playbackState != Player.STATE_IDLE) t.player.stop()
+        }
+    }
+
+    /** Name, avatar, title and viewers of [login], kept up to date while its tile is there. */
+    private suspend fun followInfo(login: String) {
+        val user = runCatching { directory.user(login) }.getOrNull() ?: return
+        setTile(login) { it.copy(displayName = user.displayName, avatarUrl = user.profileImageUrl.ifBlank { null }) }
+        // Twitch announces ad breaks the broadcaster runs: the tile's backup search starts then (as the single
+        // stream's does, ChannelLiveViewModel), not only once the ads reach the playlist.
+        coroutineScope {
+            launch {
+                var ending: Job? = null
+                streamEvents.playback(user.id).collect { e ->
+                    when (e) {
+                        is app.ultraviolet.twitch.live.PlaybackEvent.Commercial -> players[login]?.ads?.breakAnnounced(login, e.lengthSeconds)
+                        // As the single stream (ChannelLiveEffects): what's buffered plays out, then the tile stops.
+                        is app.ultraviolet.twitch.live.PlaybackEvent.StreamDown -> {
+                            if (ending?.isActive != true) ending = launch { endTile(login) }
+                        }
+                        is app.ultraviolet.twitch.live.PlaybackEvent.StreamUp -> {
+                            ending?.cancel()
+                            if (players[login]?.ended == true || _tiles.value.firstOrNull { it.login == login }?.status == TileStatus.Offline) {
+                                DebugLog.log("multi", "Tile's stream came up again: loading it")
+                                viewModelScope.launch { retry(login) }
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+            // A raid out of this channel (Settings › Live events › Follow raids): the raided channel takes its tile.
+            launch {
+                streamEvents.raids(user.id).collect { e ->
+                    val raid = e.raid
+                    if (e !is app.ultraviolet.twitch.live.RaidEvent.Go) return@collect
+                    if (raid.sourceId.isNotEmpty() && raid.sourceId != user.id) return@collect
+                    if (raid.targetLogin.isBlank() || !liveExtras.followRaids.first()) return@collect
+                    DebugLog.log("multi", "Tile followed a raid")
+                    store.replace(login, raid.targetLogin)
+                }
+            }
+            while (true) {
+                // Out of sight nobody reads them: no request until the multi-view is back (then one at once).
+                inSight.first { it }
+                runCatching { directory.stream(user) }.getOrNull()?.let { s ->
+                    setTile(login) { it.copy(title = s.title, viewers = s.viewerCount) }
+                }
+                delay(STREAM_INFO_MS)
+            }
+        }
+    }
+
+    /** [login]'s stream went offline: it plays out what it has (at most [StreamEnd.PLAY_OUT_MS]), then stops. */
+    private suspend fun endTile(login: String) {
+        val at = System.currentTimeMillis()
+        while (System.currentTimeMillis() - at < app.ultraviolet.ui.live.StreamEnd.PLAY_OUT_MS) {
+            val p = players[login]?.player ?: return
+            if (app.ultraviolet.ui.live.StreamEnd.playedOut(p.playbackState, p.playerError != null)) break
+            delay(app.ultraviolet.ui.live.StreamEnd.CHECK_MS)
+        }
+        val tile = players[login] ?: return
+        tile.ended = true
+        tile.player.stop()
+        // Nothing left to restart: the tile's resilience (network back) and the data saver restart only a player
+        // that still has its stream. It comes back through load() (stream up again, Try again).
+        tile.player.clearMediaItems()
+        setTile(login) { it.copy(status = TileStatus.Offline, adBreak = false, onBackup = false) }
+        DebugLog.log("multi", "Tile's stream ended: stopped")
+    }
+
+    private suspend fun load(tile: Tile) {
+        tile.ended = false
+        // Try again after the tile's resilience gave up: it starts counting again, and "Failed" is over.
+        tile.resilience.forgetFailures()
+        setTile(tile.login) {
+            it.copy(
+                status = TileStatus.Loading, adBreak = false, adEndsAtMillis = null, onBackup = false, backupQuality = null,
+                connection = if (it.connection is ConnectionStatus.Failed) ConnectionStatus.Ok else it.connection,
+            )
+        }
+        // A fresh start of the stream: its ad blocker forgets the previous one (and any backup copy).
+        tile.ads.reset()
+        tile.ads.setPolicy(tile.login, blockAds, keepPlaying)
+        val url = try {
+            // By the single stream's rules: the login's token first (ad-free for a subscriber or Turbo), the proxy
+            // if set up. The tile's ad blocker learns whether ads are possible, and only then prepares a backup.
+            webLogin.awaitLoaded()
+            val resolved = StreamSource.resolve(tile.login, resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
+            tile.ads.setAdFree(tile.login, resolved.adFree)
+            resolved.playback.masterPlaylistUrl
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TwitchPlaybackException.Offline) {
+            setTile(tile.login) { it.copy(status = TileStatus.Offline) }
+            return
+        } catch (_: Exception) {
+            setTile(tile.login) { it.copy(status = TileStatus.Failed) }
+            return
+        }
+        tile.player.setMediaItem(mediaItem(tile, url))
+        tile.player.prepare()
+        if (started) tile.player.play()
+        setTile(tile.login) { it.copy(status = TileStatus.Playing) }
+    }
+
+    private fun setTile(login: String, change: (TileUi) -> TileUi) =
+        _tiles.update { list -> list.map { if (it.login == login) change(it) else it } }
+
+    private fun newTile(login: String): Tile {
+        val tail = PlaylistTail()
+        // Its own backup search too: BackupStreams keeps one channel's copies at a time (forgetOthers).
+        // Tiles can't swap players seamlessly, so a backup in another quality is spliced in rather than switched to.
+        val ads = AdBlocker(BackupStreams(resolver, http), http).apply {
+            seamlessSwitching = false
+            setPolicy(login, blockAds, keepPlaying)
+        }
+        lateinit var player: ExoPlayer
+        val routing = EarRouting()
+        // A tile: a little more room than the single player (LatencyGovernor), floor from its own playlists.
+        // Twitch's program times jump when the streamer reconnects: corrected for, as for the single stream.
+        val programTimes = ProgramTimeDrift()
+        val speed = LiveSpeedControl(clock, tile = true, drift = programTimes) { viewModelScope.launch { player.seekToDefaultPosition() } }
+        val dataSources = PlaylistFilteringDataSource.Factory(
+            DefaultDataSource.Factory(context, OkHttpDataSource.Factory(http)),
+        ) { url, text -> rewrite(ads, url, text, tail, programTimes).also { speed.observeMediaPlaylist(text) } }
+        // As the single stream: no network, an expired token, a broken stream are worked through (PlaybackResilience),
+        // with "No connection" / "Reconnecting…" on the tile and "Try again" once it gives up.
+        val tileScope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
+        val sink = object : ConnectionSink {
+            override val current: ConnectionStatus get() = _tiles.value.firstOrNull { it.login == login }?.connection ?: ConnectionStatus.Ok
+            override fun publish(status: ConnectionStatus) = setTile(login) {
+                if (status is ConnectionStatus.Failed) it.copy(connection = status, status = TileStatus.Failed) else it.copy(connection = status)
+            }
+        }
+        lateinit var resilience: PlaybackResilience
+        val errorPolicy = ResilientLoadErrorPolicy(onNetworkError = { attempt -> resilience.onNetworkRetry(attempt) })
+        speed.configure(prefs.latencyMode, prefs.catchUpSpeed)
+        val bandwidth = LiveBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate)
+        player = ExoPlayer.Builder(context)
+            .setRenderersFactory(SyncedRenderersFactory(context, routing))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSources).setLoadErrorHandlingPolicy(errorPolicy))
+            .setLivePlaybackSpeedControl(speed)
+            .setBandwidthMeter(bandwidth)
+            .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays
+            .setLoadControl(GovernedLoadControl(BufferPolicy.TILE) { after -> speed.startThresholdMs(BufferPolicy.TILE, after) })
+            .build()
+        player.volume = 0f
+        resilience = PlaybackResilience(
+            currentPlayer = { player },
+            scope = tileScope,
+            network = network,
+            status = sink,
+            adBlocker = ads,
+            speedControl = speed,
+            mode = { prefs.latencyMode to prefs.catchUpSpeed },
+            freshUrl = { name ->
+                webLogin.awaitLoaded()
+                val resolved = StreamSource.resolve(name, resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
+                ads.setAdFree(name, resolved.adFree)
+                resolved.playback.masterPlaylistUrl
+            },
+            withLiveConfiguration = { item ->
+                item.buildUpon().setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(speed.targetMs()).build()).build()
+            },
+        )
+        resilience.start()
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && mediaLoadData.mediaStartTimeMs != C.TIME_UNSET &&
+                    mediaLoadData.mediaEndTimeMs != C.TIME_UNSET
+                ) {
+                    bandwidth.onSegmentLoaded(
+                        loadEventInfo.bytesLoaded, loadEventInfo.loadDurationMs,
+                        mediaLoadData.mediaEndTimeMs - mediaLoadData.mediaStartTimeMs,
+                    )
+                }
+                resilience.onLoadCompleted()
+                // How late the live edge's segments arrive: what bounds the latency (not during a break).
+                if (ads.adBreak.value == null) {
+                    arrivalLagMs(eventTime, loadEventInfo, mediaLoadData, clock.deviceAheadMs ?: 0, programTimes)?.let(speed::onArrival)
+                }
+            }
+        })
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (players[login]?.ended == true) return
+                resilience.onPlaybackStateChanged(playbackState)
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (players[login]?.ended == true) return // the stream is over: nothing to come back to
+                // Fell out of the live window, an ad break left it without segments, an expired token, no network.
+                resilience.onPlayerError(error)
+            }
+        })
+        return Tile(login, player, speed, ads, routing, tileScope, resilience)
+    }
+
+    /**
+     * Ads handled by the tile's AdBlocker (cut, or filled from a backup copy, when blocking is on), then Twitch's
+     * low-latency segments and a realistic reload interval. Runs on the player's loader threads.
+     */
+    private fun rewrite(ads: AdBlocker, url: String, text: String, tail: PlaylistTail, programTimes: ProgramTimeDrift): String {
+        val filtered = ads.process(url, text)
+        val main = !ads.isBackupCopy(url)
+        if ("#EXT-X-STREAM-INF" in text) {
+            if (main) programTimes.reset() // a new timeline for Media3: its program times start over
+            return filtered
+        }
+        val out = LowLatencyPlaylist.tightenTargetDuration(
+            tail.hold(url, if (prefs.lowLatency) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
+        )
+        // Not during a break: its playlists are timed by the ad server.
+        if (main) programTimes.onPlaylist(out, if (ads.adBreak.value != null) null else System.currentTimeMillis() - (clock.deviceAheadMs ?: 0L))
+        return out
+    }
+
+    override fun onCleared() {
+        store.playing.value = false
+        MultiViewService.stop(context)
+        players.values.forEach { it.release() }
+        players.clear()
+    }
+
+    private companion object {
+        const val STREAM_INFO_MS = 60_000L
+        /** How often the tiles' latency is read while the multi-view is on screen. */
+        const val STATS_MS = 2_000L
+        const val SMALL_TILE_HEIGHT = 720
+        const val AUDIO_ONLY_TILE_HEIGHT = 160
+        const val UNDO_RESET_MS = 6_000L
+    }
+}

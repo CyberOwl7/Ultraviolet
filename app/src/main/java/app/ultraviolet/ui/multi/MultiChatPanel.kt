@@ -1,0 +1,286 @@
+package app.ultraviolet.ui.multi
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Tab
+import androidx.compose.material.icons.filled.ViewStream
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ultraviolet.R
+import app.ultraviolet.ui.channel.ChatDecor
+import app.ultraviolet.ui.channel.ChatList
+import app.ultraviolet.ui.channel.ChatStatus
+import app.ultraviolet.ui.channel.insertText
+import app.ultraviolet.ui.channel.roomId
+import app.ultraviolet.ui.chat.ChatInsertsEffect
+import kotlinx.coroutines.launch
+import app.ultraviolet.ui.common.AppDropdownMenu
+import app.ultraviolet.ui.common.AppMenuItem
+
+/**
+ * The multi-view's chat: all channels together (each line with its channel's colour stripe and name, the same colours
+ * as the tiles' borders; tap a channel to hide or show it) or one channel at a time (tabs), and a box to write in,
+ * sending to the channel picked (the one heard, unless changed).
+ */
+@Composable
+fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: MultiChatViewModel = hiltViewModel()) {
+    DisposableEffect(vm) {
+        vm.setActive(true)
+        onDispose { vm.setActive(false) }
+    }
+
+    val rooms by vm.rooms.collectAsStateWithLifecycle()
+    val setup by vm.setup.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val badges by vm.badges.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    var tabs by rememberSaveable { mutableStateOf(false) }
+    var hidden by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var tab by rememberSaveable { mutableStateOf<String?>(null) }
+    val heard = setup.logins.getOrNull(setup.audio)
+    val current = (tab?.takeIf { t -> rooms.any { it.login == t } } ?: heard ?: rooms.firstOrNull()?.login)
+
+    val idsByLogin = rooms.associate { it.login to it.tag?.id }
+    val visibleIds = if (tabs) setOfNotNull(idsByLogin[current]) else rooms.filter { it.login !in hidden }.mapNotNull { it.tag?.id }.toSet()
+    val lines = vm.lines
+    val shown by remember(visibleIds) {
+        derivedStateOf { lines.filter { line -> line.roomId.let { it == null || it in visibleIds } } }
+    }
+    // Settings › Chat › Clip previews, as in a single stream's chat.
+    val clipCards = app.ultraviolet.ui.live.rememberClipPreviewSlot()
+    val decor = remember(prefs, rooms, badges, tabs, clipCards) {
+        ChatDecor(
+            prefs = prefs,
+            channelBadges = badges,
+            channels = rooms.mapNotNull { it.tag }.associateBy { it.id },
+            markAllChannels = !tabs,
+            onDismiss = vm::dismiss,
+            onMention = { m -> vm.inserts.insert("@${m.login} ") },
+            messageExtra = clipCards,
+        )
+    }
+
+    Column(modifier.background(MaterialTheme.colorScheme.surface)) {
+        // Compact (typing in a short window): no channel chips, so the messages and the box keep the room.
+        if (!compact) Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                rooms.forEachIndexed { i, room ->
+                    val selected = if (tabs) room.login == current else room.login !in hidden
+                    val color = multiColor(i)
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            if (tabs) tab = room.login
+                            else hidden = if (room.login in hidden) hidden - room.login else hidden + room.login
+                        },
+                        label = { Text(room.tag?.name ?: room.login, maxLines = 1) },
+                        leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(color)) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.25f)),
+                    )
+                }
+            }
+            IconButton(onClick = { tabs = !tabs }) {
+                Icon(
+                    if (tabs) Icons.Default.ViewStream else Icons.Default.Tab,
+                    stringResource(if (tabs) R.string.multi_chat_together else R.string.multi_chat_tabs),
+                )
+            }
+        }
+        if (status is ChatStatus.Reconnecting) {
+            Text(
+                stringResource(R.string.chat_reconnecting),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        ChatList(shown, emptyMap(), onReply = { if (vm.canSend) vm.replyTo(it) }, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
+        // Tap an emote: its details, from the room the message was written in.
+        app.ultraviolet.emotes.EmoteInfoHost(vm.emotes)
+        if (vm.canSend) {
+            MultiChatInput(vm, rooms, default = current)
+        } else {
+            Text(
+                stringResource(R.string.guest_chat_read_only),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, default: String?) {
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keepKeyboard by vm.keepKeyboardAfterSend.collectAsStateWithLifecycle()
+    ChatInsertsEffect(vm.inserts) { value = insertText(value, it, MAX_LENGTH) }
+    val replyTo by vm.replyTo.collectAsStateWithLifecycle()
+    // A reply goes to the channel its message was written in.
+    val replyLogin = replyTo?.let(vm::loginOf)
+
+    val target = replyLogin ?: picked?.takeIf { p -> rooms.any { it.login == p } } ?: default
+    val index = rooms.indexOfFirst { it.login == target }
+    val send = {
+        val to = target
+        if (to != null && !sending && value.text.isNotBlank()) {
+            sending = true
+            scope.launch {
+                if (vm.send(to, value.text)) {
+                    value = TextFieldValue()
+                    if (!keepKeyboard) focusManager.clearFocus() // Settings › Chat › Keep keyboard open
+                }
+                sending = false
+            }
+        }
+    }
+    val reply = replyTo
+    if (reply != null && replyLogin != null) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val room = rooms.getOrNull(index)
+            Text(
+                stringResource(R.string.multi_reply_to, reply.login, room?.let { it.tag?.name ?: it.login } ?: replyLogin),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (index >= 0) multiColor(index) else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = { vm.replyTo(null) }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // The picker gets at most a share of the row, so a long channel name can't leave the text field a sliver (its
+    // placeholder then wrapped a letter a line and the typed text was squeezed out of sight).
+    val pickerMax = maxWidth * PICKER_SHARE
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.widthIn(max = pickerMax)) {
+            TextButton(onClick = { menu = true }, enabled = replyLogin == null) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(if (index >= 0) multiColor(index) else Color.Gray))
+                Text(
+                    rooms.getOrNull(index)?.let { it.tag?.name ?: it.login } ?: "…",
+                    modifier = Modifier.padding(start = 6.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            AppDropdownMenu(menu, onDismissRequest = { menu = false }) {
+                rooms.forEachIndexed { i, room ->
+                    AppMenuItem(
+                        text = { Text(room.tag?.name ?: room.login) },
+                        leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(multiColor(i))) },
+                        onClick = { picked = room.login; menu = false },
+                    )
+                }
+            }
+        }
+        Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = if (it.text.length <= MAX_LENGTH) it else TextFieldValue(it.text.take(MAX_LENGTH), TextRange(MAX_LENGTH)) },
+                placeholder = {
+                    Text(
+                        stringResource(R.string.multi_chat_send_to, rooms.getOrNull(index)?.let { it.tag?.name ?: it.login } ?: ""),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                maxLines = 3,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { send() }),
+                colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent, focusedBorderColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        IconButton(onClick = { send() }, enabled = !sending && value.text.isNotBlank() && target != null) {
+            Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send))
+        }
+    }
+}
+}
+
+private const val MAX_LENGTH = 500
+/** The channel picker's most of the input row's width (~144dp in portrait, ~112dp in the 320dp landscape chat). */
+private const val PICKER_SHARE = 0.35f
+
+/**
+ * The tiles ([content]) and, when [showChat], the chat beside them (landscape) or under them (portrait). While
+ * [typing] (keyboard open; the screen is already above it) the streams shrink to give the chat more room: in
+ * portrait the chat takes most of what's left, in landscape it drops its channel chips. The input stays visible.
+ */
+@Composable
+fun MultiChatSplit(showChat: Boolean, landscape: Boolean, typing: Boolean = false, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    when {
+        !showChat -> Box(modifier.clipToBounds(), content = content)
+        landscape -> Row(modifier) {
+            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds(), content = content)
+            MultiChatPanel(Modifier.width(320.dp).fillMaxHeight(), compact = typing)
+        }
+        else -> Column(modifier) {
+            Box(Modifier.weight(if (typing) TYPING_TILES_WEIGHT else 1f).fillMaxWidth().clipToBounds(), content = content)
+            MultiChatPanel(Modifier.weight(1f).fillMaxWidth())
+        }
+    }
+}
+
+/** Portrait, typing: the streams' share of the height next to the chat's 1 (they keep their 16:9 inside). */
+private const val TYPING_TILES_WEIGHT = 0.6f

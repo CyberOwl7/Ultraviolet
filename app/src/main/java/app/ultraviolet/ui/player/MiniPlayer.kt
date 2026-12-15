@@ -1,0 +1,259 @@
+package app.ultraviolet.ui.player
+
+import androidx.annotation.OptIn
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import app.ultraviolet.R
+import app.ultraviolet.playback.NowPlaying
+import app.ultraviolet.playback.PlayerCommand
+import app.ultraviolet.playback.PlayingChannel
+import app.ultraviolet.playback.StreamChoices
+import app.ultraviolet.settings.PlaybackPrefs
+import app.ultraviolet.settings.PlaybackSettings
+import app.ultraviolet.ui.channel.rememberPlayerUiState
+import app.ultraviolet.ui.common.LocalPip
+import coil3.compose.AsyncImage
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.math.roundToInt
+
+/** The app's one player (a MediaController for PlaybackService), for every screen. Null until connected. */
+val LocalPlayer = compositionLocalOf<Player?> { null }
+
+/** App-wide player state for the navigation host: what plays, and the mini player's settings. */
+@HiltViewModel
+class PlayerHostViewModel @Inject constructor(
+    private val nowPlaying: NowPlaying,
+    settings: PlaybackSettings,
+    private val prefetch: app.ultraviolet.playback.StreamPrefetch,
+    uiSettings: app.ultraviolet.settings.PlayerUiSettings,
+    adBlocker: app.ultraviolet.playback.AdBlocker,
+) : ViewModel() {
+    val channel = nowPlaying.channel
+    /** The playing stream's ad break (the service runs its playlists through the ad blocker on any screen). */
+    val adBreak = adBlocker.adBreak
+    val choices = nowPlaying.choices
+    val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackPrefs())
+    /** Settings › Picture-in-picture & background (and the rest of the player's settings). */
+    val uiPrefs = uiSettings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, app.ultraviolet.settings.PlayerUiPrefs())
+
+    fun setLurking(on: Boolean, sound: Boolean = false, auto: Boolean = false) = nowPlaying.setLurking(on, sound, auto)
+
+    /** The stream loaded again at live (after it was stopped on leaving the app). */
+    fun restart() = nowPlaying.send(PlayerCommand.Restart)
+
+    /** Channel screens' view models; the playing channel's outlive its screen (its chat stays connected). */
+    val channelScreens = app.ultraviolet.ui.channel.ChannelScreenStores()
+
+    init {
+        // Watched here, not in the UI, so a stream that ends while the app is out of sight lets its chat go too.
+        viewModelScope.launch { nowPlaying.channel.collect { channelScreens.playing(it?.login) } }
+        addCloseable { channelScreens.clear() }
+    }
+
+    /** Channel screens no longer in [live] (back-stack entry ids) are let go, except the playing channel's. */
+    fun pruneChannelScreens(live: Set<String>) = channelScreens.prune(live, nowPlaying.channel.value?.login)
+
+    fun close() = nowPlaying.send(PlayerCommand.Stop)
+
+    /** Start finding [login]'s stream before its screen asks (a stream card pressed, a channel opened). */
+    fun warm(login: String) = prefetch.warm(login)
+}
+
+/**
+ * The stream in a small window over the rest of the app after leaving its channel screen: drag it anywhere, tap
+ * to go back to the channel, or close it. While lurking it's just a small pill (the video is folded away).
+ */
+@OptIn(UnstableApi::class)
+@Composable
+fun MiniPlayer(
+    player: Player,
+    channel: PlayingChannel,
+    choices: StreamChoices,
+    onExpand: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** The activity is a PiP window: the same video fills it (same surface, so no black flash in or out). */
+    inPip: Boolean = false,
+    /** The stream's ad break: while it is cut out (nothing fills it), the mini player says so instead of freezing. */
+    adBreak: app.ultraviolet.playback.AdBreak? = null,
+) {
+    val pip = LocalPip.current
+    // One surface for the mini window and the PiP window: moved, not recreated, when PiP starts or ends.
+    val video = remember(player) {
+        movableContentOf { m: Modifier, inPipWindow: Boolean ->
+            VideoSurface(player, m, pip = pip.takeUnless { inPipWindow })
+        }
+    }
+    if (inPip) {
+        Box(modifier.fillMaxSize().background(Color.Black)) { video(Modifier.fillMaxSize(), true) }
+        return
+    }
+    val ui = rememberPlayerUiState(player)
+    val density = LocalDensity.current
+    // Its place, shared with the channel screen (which shrinks into it): a fraction of the free space, so it stays
+    // in the same corner after rotating.
+    val dock = LocalMiniDock.current
+    val compact = choices.lurking || choices.audioOnly
+    val adCut = adBreak?.takeIf { it.mode == app.ultraviolet.playback.AdBreakMode.Paused }
+    BoxWithConstraints(modifier.fillMaxSize().navigationBarsPadding().padding(MiniDock.PAD)) {
+        val width = if (compact) MiniDock.COMPACT_WIDTH else MiniDock.WIDTH
+        val height = if (compact) MiniDock.COMPACT_HEIGHT else width * 9f / 16f + MiniDock.BAR
+        val freeX = with(density) { (maxWidth - width).toPx() }.coerceAtLeast(0f)
+        val freeY = with(density) { (maxHeight - height).toPx() }.coerceAtLeast(0f)
+        Surface(
+            shape = RoundedCornerShape(MiniDock.CORNER),
+            tonalElevation = 6.dp,
+            // A hairline edge keeps the floating window crisp over busy pages, in dark and light.
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .offset { IntOffset((dock.fx * freeX).roundToInt(), (dock.fy * freeY).roundToInt()) }
+                .width(width)
+                .shadow(14.dp, RoundedCornerShape(MiniDock.CORNER))
+                .pointerInput(freeX, freeY) {
+                    detectDragGestures { change, drag ->
+                        change.consume()
+                        if (freeX > 0) dock.fx = (dock.fx + drag.x / freeX).coerceIn(0f, 1f)
+                        if (freeY > 0) dock.fy = (dock.fy + drag.y / freeY).coerceIn(0f, 1f)
+                    }
+                }
+                .clickable(onClick = onExpand),
+        ) {
+            if (compact) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(MiniDock.COMPACT_HEIGHT).padding(start = 8.dp)) {
+                    AsyncImage(channel.avatarUrl, null, Modifier.size(36.dp).clip(CircleShape))
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text(channel.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (choices.lurking) Icon(Icons.Default.VisibilityOff, null, Modifier.size(14.dp).padding(end = 4.dp))
+                            Text(
+                                if (adCut != null) miniAdText(adCut) else stringResource(if (choices.lurking) R.string.lurking else R.string.audio_only),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    NightModeButton(tint = MaterialTheme.colorScheme.onSurface, size = 36)
+                    PlayPause(player, ui.playing, tint = MaterialTheme.colorScheme.onSurface)
+                    IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.mini_player_close)) }
+                }
+            } else {
+                Column {
+                    Box(Modifier.aspectRatio(16f / 9f).background(Color.Black)) {
+                        video(Modifier.fillMaxSize(), false)
+                        if (adCut != null) {
+                            Text(
+                                miniAdText(adCut),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                modifier = Modifier.align(Alignment.Center).padding(8.dp)
+                                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(MiniDock.BAR).padding(start = 10.dp)) {
+                        Text(
+                            channel.displayName,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        NightModeButton(tint = MaterialTheme.colorScheme.onSurface, size = 36)
+                        PlayPause(player, ui.playing, tint = MaterialTheme.colorScheme.onSurface, size = 40)
+                        IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.Close, stringResource(R.string.mini_player_close))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Ad break blocked" with the seconds left when Twitch said how long it is, ticking once a second. */
+@Composable
+private fun miniAdText(adBreak: app.ultraviolet.playback.AdBreak): String {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(adBreak) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val left = adBreak.endsAtMillis?.let { ((it - now) / 1000).toInt() }?.takeIf { it > 0 }
+    val title = stringResource(if (adBreak.rollType == "PREROLL") R.string.ad_blocked_preroll else R.string.ad_blocked)
+    return if (left != null) title + " · " + stringResource(R.string.ad_mini_left, left) else title
+}
+
+@Composable
+private fun PlayPause(player: Player, playing: Boolean, tint: Color, size: Int = 48) {
+    IconButton(
+        onClick = { if (playing) player.pause() else { player.seekToDefaultPosition(); player.play() } },
+        modifier = Modifier.size(size.dp),
+    ) {
+        Icon(
+            if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+            stringResource(if (playing) R.string.pause else R.string.play),
+            tint = tint,
+        )
+    }
+}

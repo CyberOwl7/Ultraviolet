@@ -1,0 +1,25 @@
+name: Scripts check
+
+# Cheap PR check for the build/release scripts: parses scripts/run.ps1 (catches PowerShell syntax errors that only
+# show up when someone double-clicks a .cmd) and runs the node script tests. Only runs when scripts/ changes.
+on:
+  pull_request:
+    paths:
+      - "scripts/**"
+      - ".github/workflows/scripts-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse scripts/run.ps1
+        run: |
+          pwsh -NoProfile -Command '$e=$null; [System.Management.Automation.Language.Parser]::ParseFile("scripts/run.ps1",[ref]$null,[ref]$e) | Out-Null; if ($e) { $e | ForEach-Object { Write-Error $_.Message }; exit 1 }'
+
+      - name: Node script tests
+        run: node --test scripts/build-id.test.cjs

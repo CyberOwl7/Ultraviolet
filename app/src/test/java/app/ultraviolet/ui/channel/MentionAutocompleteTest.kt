@@ -1,0 +1,55 @@
+package app.ultraviolet.ui.channel
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MentionAutocompleteTest {
+    @Test
+    fun queryIsTheAtWordUnderTheCursor() {
+        assertEquals(MentionQuery(4, 8, "bo"), mentionQueryAt("hey @bob", 7))
+        assertEquals(MentionQuery(0, 1, ""), mentionQueryAt("@", 1))
+        assertNull(mentionQueryAt("hey bob", 7))
+        assertNull(mentionQueryAt("mail@me", 7))
+    }
+
+    @Test
+    fun latestChatterFirstAndBothNamesMatch() {
+        val list = ChatterList()
+        list.seen("alice", "Alice", 1)
+        list.seen("bob", "Bob", 3)
+        list.seen("ali_b", "アリ", 2) // a localized display name
+        assertEquals(listOf("bob", "ali_b", "alice"), suggestMentions("", list.all).map { it.login })
+        assertEquals(listOf("ali_b", "alice"), suggestMentions("ALI", list.all).map { it.login })
+        // A localized display name isn't a mention: the login is written instead.
+        assertEquals("ali_b", suggestMentions("ali_", list.all).single().mention)
+        assertEquals("Alice", list.all.first { it.login == "alice" }.mention)
+    }
+
+    @Test
+    fun aFinishedNameClosesTheRow() {
+        val list = ChatterList()
+        list.seen("bob", "Bob", 1)
+        assertTrue(suggestMentions("bob", list.all).isEmpty())
+    }
+
+    @Test
+    fun aNewerMessageMovesTheChatterUp() {
+        val list = ChatterList()
+        list.seen("a", "a", 1)
+        list.seen("b", "b", 2)
+        list.seen("a", "a", 3)
+        list.seen("b", "b", 0) // an older (history) message doesn't move anyone back
+        assertEquals(listOf("a", "b"), suggestMentions("", list.all).map { it.login })
+    }
+
+    @Test
+    fun theChannelIsNeverDroppedToMakeRoom() {
+        val list = ChatterList(max = 5, keep = "chan")
+        list.seen("chan", "chan", 0) // the least recent, so it would go first
+        for (i in 1..10) list.seen("u$i", "u$i", i.toLong())
+        assertTrue(list.all.any { it.login == "chan" })
+        assertTrue(list.all.none { it.login == "u1" })
+    }
+}

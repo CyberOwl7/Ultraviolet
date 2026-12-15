@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Catch-up -->
+    <string name="catch_up_off">Off</string>
+    <string name="info_speed_heading">→ %1$s</string>
+
+    <!-- Player -->
+    <string name="minimize">Minimize</string>
+    <string name="volume">Volume</string>
+
+    <!-- Chat history -->
+    <string name="settings_chat_history">Chat history</string>
+    <string name="chat_history_keep">Keep chat on this device</string>
+    <string name="chat_history_keep_summary">A channel opens with its last messages from when you were last there. Up to 3,000 messages per channel for 7 days, never sent anywhere. Also what a user card lists as someone’s messages.</string>
+    <string name="chat_history_recent">Load earlier messages</string>
+    <string name="chat_history_recent_summary">Asks recent-messages.robotty.de, a chat logger also used by Chatterino, for the messages from before you joined. It learns which channel you open and your IP address, never your login.</string>
+    <plurals name="chat_history_clear">
+        <item quantity="one">Delete %1$d kept message</item>
+        <item quantity="other">Delete %1$d kept messages</item>
+    </plurals>
+
+    <!-- Moderation: pins and warnings -->
+    <string name="mod_pin_ellipsis">Pin to chat…</string>
+    <string name="mod_warn_ellipsis">Warn…</string>
+    <string name="mod_pin_title">Pin %1$s\'s message</string>
+    <string name="mod_pin_text">It shows at the top of chat for everyone, replacing a message a moderator pinned before.</string>
+    <string name="mod_pin_extend_title">Keep it pinned for</string>
+    <string name="mod_pin_until_end">Until the stream ends</string>
+    <string name="mod_pin_until_end_short">until the stream ends</string>
+    <plurals name="mod_pin_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="mod_pin_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="mod_pin_left">%1$s left</string>
+    <string name="mod_pinned_by">Pinned by %1$s</string>
+    <string name="mod_pin_options">Pinned message options</string>
+    <string name="mod_unpin">Unpin</string>
+    <string name="mod_pin_extend">Keep pinned longer…</string>
+    <string name="mod_pinned">Pinned %1$s\'s message</string>
+    <string name="mod_unpinned">Message unpinned</string>
+    <string name="mod_pin_updated">Pin time changed</string>
+    <string name="mod_pin_failed">Couldn\'t pin</string>
+    <string name="mod_unpin_failed">Couldn\'t unpin</string>
+
+    <!-- Multi-view -->
+    <string name="multi_title">Multi-view</string>
+    <string name="multi_add">Add a stream</string>
+    <string name="multi_add_hint">Channel name</string>
+    <string name="multi_live_now">Live now</string>
+    <string name="multi_empty">Watch up to four streams at once. Tap one to hear it; hold it to make it the large one or rearrange.</string>
+    <string name="multi_layout_grid">Grid</string>
+    <string name="multi_layout_focus">One large</string>
+    <string name="multi_layout_stack">Stacked</string>
+    <string name="multi_offline">%1$s is offline</string>
+    <string name="multi_latency">%1$.1f s</string>
+    <string name="multi_failed">Couldn\'t play %1$s</string>
+    <string name="multi_tile_menu">Stream options</string>
+    <string name="multi_listen">Listen to only this one</string>
+    <string name="multi_also_hear">Hear this one too</string>
+    <string name="multi_mute_this">Mute this one</string>
+    <string name="multi_ear_both">Both ears</string>
+    <string name="multi_ear_left">Left ear only</string>
+    <string name="multi_ear_right">Right ear only</string>
+    <string name="multi_ear_left_short">L</string>
+    <string name="multi_ear_right_short">R</string>
+    <string name="multi_notify_channel">Multi-view</string>
+    <string name="multi_notify_title">Multi-view playing</string>
+    <string name="multi_notify_hearing">Hearing %1$s</string>
+    <string name="multi_notify_muted">All streams muted</string>
+    <string name="multi_notify_stop">Stop</string>
+    <string name="multi_split_ears">Split heard streams left / right</string>
+    <string name="multi_make_main">Make it the large one</string>
+    <string name="multi_move_earlier">Move earlier</string>
+    <string name="multi_move_later">Move later</string>
+    <string name="multi_open_channel">Open channel with chat</string>
+    <string name="multi_remove">Remove</string>
+    <string name="multi_reset">Reset multi-view</string>
+    <string name="multi_reset_done">Multi-view reset</string>
+    <string name="multi_reset_undo">Undo</string>
+    <string name="multi_cleared">Multi-view cleared</string>
+    <string name="multi_add_to">Add to multi-view</string>
+    <plurals name="multi_watch_together">
+        <item quantity="one">Multi-view (%1$d stream)</item>
+        <item quantity="other">Watch %1$d together</item>
+    </plurals>
+    <string name="multi_full">Multi-view is full (4 streams)</string>
+    <string name="community_lead">Requests or issues? Visit the community and developer on</string>
+    <string name="community_twitch">Twitch</string>
+    <string name="community_or">" or "</string>
+    <string name="community_discord">Discord</string>
+</resources>

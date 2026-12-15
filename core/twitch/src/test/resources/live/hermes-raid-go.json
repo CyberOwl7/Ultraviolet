@@ -1,0 +1,27 @@
+{
+ "topic": "raid.37284719",
+ "payload": {
+  "type": "raid_go_v2",
+  "raid": {
+   "id": "846f006f-8261-404f-8c0c-ac4d9c7062f8",
+   "creator_id": "37284719",
+   "source_id": "37284719",
+   "source_display_name": "DeanLive",
+   "source_profile_image": "https://static-cdn.jtvnw.net/jtv_user_pictures/18fc74a7-4f28-4878-abbd-0425c5d961a4-profile_image-70x70.png",
+   "source_stream_category": "aion 2",
+   "target_id": "432176749",
+   "target_login": "aveline_oficial",
+   "target_display_name": "Aveline_Oficial",
+   "target_profile_image": "https://static-cdn.jtvnw.net/jtv_user_pictures/682e9956-cd1c-45c5-ab14-77a0621c6786-profile_image-70x70.png",
+   "target_stream_name": "[DROP ON]🔴 AION 2 AO VIVO 🔥 TOP GLADIADOR | DICAS, GUIAS & GAMEPLAY !arcanas !corredor !macro !pet !discord !livepix !youtube",
+   "target_viewer_count": "81",
+   "target_stream_category": "aion 2",
+   "target_stream_thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_aveline_oficial-{width}x{height}.jpg",
+   "transition_jitter_seconds": 0,
+   "force_raid_now_seconds": 90,
+   "viewer_count": 378,
+   "raid_created_at": 1795657305,
+   "source_login": "deanlive"
+  }
+ }
+}

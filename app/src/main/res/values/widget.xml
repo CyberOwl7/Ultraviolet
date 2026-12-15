@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One live channel in the "Live now" widget (widget/LiveWidget.kt). -->
+    <style name="WidgetRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <string name="widget_title">Live now</string>
+    <string name="widget_description">Who you follow or saved is live, most viewers first. Tap one to watch.</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_nobody_live">Nobody you follow or saved is live.</string>
+    <string name="widget_failed">Couldn\'t check who\'s live. Tap ⟳ to try again.</string>
+    <string name="shortcut_watch">Watch %1$s</string>
+</resources>

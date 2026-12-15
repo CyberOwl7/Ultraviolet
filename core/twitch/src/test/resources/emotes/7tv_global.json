@@ -1,0 +1,283 @@
+{
+ "id": "01HKQT8EWR000ESSWF3625XCS4",
+ "name": "Global Emotes",
+ "flags": 0,
+ "tags": [],
+ "immutable": false,
+ "privileged": false,
+ "emotes": [
+  {
+   "id": "01FCY771D800007PQ2DF3GDTN6",
+   "name": "RainTime",
+   "flags": 1,
+   "timestamp": 1628806809000,
+   "actor_id": "01F6MBDQ7R0005TFYTWP1R54KA",
+   "data": {
+    "id": "01FCY771D800007PQ2DF3GDTN6",
+    "name": "RainTime",
+    "flags": 256,
+    "lifecycle": 3,
+    "state": [
+     "PERSONAL",
+     "LISTED"
+    ],
+    "listed": true,
+    "animated": true,
+    "owner": {
+     "id": "01FANHRSHR000E93E1VGQWFS53",
+     "username": "eternal_pestilence"
+    },
+    "host": {
+     "url": "//cdn.7tv.app/emote/01FCY771D800007PQ2DF3GDTN6",
+     "files": [
+      {
+       "name": "1x.webp",
+       "static_name": "1x_static.webp",
+       "width": 32,
+       "height": 32,
+       "frame_count": 15,
+       "size": 13620,
+       "format": "WEBP"
+      },
+      {
+       "name": "2x.webp",
+       "static_name": "2x_static.webp",
+       "width": 64,
+       "height": 64,
+       "frame_count": 15,
+       "size": 35988,
+       "format": "WEBP"
+      },
+      {
+       "name": "3x.webp",
+       "static_name": "3x_static.webp",
+       "width": 96,
+       "height": 96,
+       "frame_count": 15,
+       "size": 65068,
+       "format": "WEBP"
+      },
+      {
+       "name": "4x.webp",
+       "static_name": "4x_static.webp",
+       "width": 128,
+       "height": 128,
+       "frame_count": 15,
+       "size": 85382,
+       "format": "WEBP"
+      },
+      {
+       "name": "1x.gif",
+       "static_name": "1x_static.gif",
+       "width": 32,
+       "height": 32,
+       "frame_count": 15,
+       "size": 4956,
+       "format": "GIF"
+      },
+      {
+       "name": "2x.gif",
+       "static_name": "2x_static.gif",
+       "width": 64,
+       "height": 64,
+       "frame_count": 15,
+       "size": 11715,
+       "format": "GIF"
+      },
+      {
+       "name": "3x.gif",
+       "static_name": "3x_static.gif",
+       "width": 96,
+       "height": 96,
+       "frame_count": 15,
+       "size": 21099,
+       "format": "GIF"
+      },
+      {
+       "name": "4x.gif",
+       "static_name": "4x_static.gif",
+       "width": 128,
+       "height": 128,
+       "frame_count": 15,
+       "size": 30164,
+       "format": "GIF"
+      }
+     ]
+    }
+   },
+   "origin_id": null
+  },
+  {
+   "id": "01GAM8EFQ00004MXFXAJYKA859",
+   "name": "Clap",
+   "flags": 0,
+   "timestamp": 1660684812000,
+   "actor_id": "01F6MBDQ7R0005TFYTWP1R54KA",
+   "data": {
+    "id": "01GAM8EFQ00004MXFXAJYKA859",
+    "name": "Clap",
+    "flags": 0,
+    "lifecycle": 3,
+    "state": [
+     "PERSONAL",
+     "LISTED"
+    ],
+    "listed": true,
+    "animated": true,
+    "owner": {
+     "id": "01FDSXAQ800002MZVJPDPRD8PY",
+     "username": "sunkhaskasis"
+    },
+    "host": {
+     "url": "//cdn.7tv.app/emote/01GAM8EFQ00004MXFXAJYKA859",
+     "files": [
+      {
+       "name": "1x.webp",
+       "static_name": "1x_static.webp",
+       "width": 22,
+       "height": 32,
+       "frame_count": 2,
+       "size": 1366,
+       "format": "WEBP"
+      },
+      {
+       "name": "2x.webp",
+       "static_name": "2x_static.webp",
+       "width": 44,
+       "height": 64,
+       "frame_count": 2,
+       "size": 3492,
+       "format": "WEBP"
+      },
+      {
+       "name": "3x.webp",
+       "static_name": "3x_static.webp",
+       "width": 66,
+       "height": 96,
+       "frame_count": 2,
+       "size": 6030,
+       "format": "WEBP"
+      },
+      {
+       "name": "4x.webp",
+       "static_name": "4x_static.webp",
+       "width": 88,
+       "height": 128,
+       "frame_count": 2,
+       "size": 8230,
+       "format": "WEBP"
+      },
+      {
+       "name": "1x.gif",
+       "static_name": "1x_static.gif",
+       "width": 22,
+       "height": 32,
+       "frame_count": 2,
+       "size": 1362,
+       "format": "GIF"
+      },
+      {
+       "name": "2x.gif",
+       "static_name": "2x_static.gif",
+       "width": 44,
+       "height": 64,
+       "frame_count": 2,
+       "size": 2363,
+       "format": "GIF"
+      },
+      {
+       "name": "3x.gif",
+       "static_name": "3x_static.gif",
+       "width": 66,
+       "height": 96,
+       "frame_count": 2,
+       "size": 4026,
+       "format": "GIF"
+      },
+      {
+       "name": "4x.gif",
+       "static_name": "4x_static.gif",
+       "width": 88,
+       "height": 128,
+       "frame_count": 2,
+       "size": 4960,
+       "format": "GIF"
+      }
+     ]
+    }
+   },
+   "origin_id": null
+  },
+  {
+   "id": "01GB4CK01800090V9B3D8CGEEX",
+   "name": "EZ",
+   "flags": 0,
+   "timestamp": 1661226025000,
+   "actor_id": "01FRQZ95380003TMNVBGSWA1VD",
+   "data": {
+    "id": "01GB4CK01800090V9B3D8CGEEX",
+    "name": "EZ",
+    "flags": 0,
+    "tags": [
+     "clap"
+    ],
+    "lifecycle": 3,
+    "state": [
+     "PERSONAL",
+     "LISTED"
+    ],
+    "listed": true,
+    "animated": false,
+    "owner": {
+     "id": "01F6Q2PKA00009K4HVQSZPWPHK",
+     "username": "trippycolour"
+    },
+    "host": {
+     "url": "//cdn.7tv.app/emote/01GB4CK01800090V9B3D8CGEEX",
+     "files": [
+      {
+       "name": "1x.webp",
+       "static_name": "1x.webp",
+       "width": 32,
+       "height": 32,
+       "frame_count": 1,
+       "size": 1354,
+       "format": "WEBP"
+      },
+      {
+       "name": "2x.webp",
+       "static_name": "2x.webp",
+       "width": 64,
+       "height": 64,
+       "frame_count": 1,
+       "size": 3120,
+       "format": "WEBP"
+      },
+      {
+       "name": "3x.webp",
+       "static_name": "3x.webp",
+       "width": 96,
+       "height": 96,
+       "frame_count": 1,
+       "size": 5286,
+       "format": "WEBP"
+      },
+      {
+       "name": "4x.webp",
+       "static_name": "4x.webp",
+       "width": 128,
+       "height": 128,
+       "frame_count": 1,
+       "size": 7768,
+       "format": "WEBP"
+      }
+     ]
+    }
+   },
+   "origin_id": null
+  }
+ ],
+ "emote_count": 45,
+ "capacity": 1000,
+ "owner": null
+}

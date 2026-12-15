@@ -1,0 +1,12 @@
+{
+ "notification": {
+  "subscription": {
+   "id": "s3-hype-train-events-v1.90075649"
+  },
+  "type": "pubsub",
+  "pubsub": "{\"type\": \"hype-train-end\", \"data\": {\"id\": \"a90aa252-4610-4a3f-a8fe-bbcd341bb2eb\", \"ended_at\": 1795643562000, \"ending_reason\": \"COMPLETED\", \"participation_totals\": [{\"source\": \"SUBS\", \"action\": \"TIER_1_SUB\", \"quantity\": 19}, {\"source\": \"SUBS\", \"action\": \"TIER_1_GIFTED_SUB\", \"quantity\": 2}], \"rewards\": [{\"__typename\": \"HypeTrainEmoteReward\", \"id\": \"emotesv2_af8346ed03b7412a8f2190a6f3245b67\", \"type\": \"EMOTE\", \"emote\": {\"__typename\": \"Emote\", \"id\": \"emotesv2_af8346ed03b7412a8f2190a6f3245b67\", \"token\": \"EmuLoad\"}}], \"shared_train_details\": null, \"is_boost_train\": false}}"
+ },
+ "id": "9f286b7e-9f29-5e35-bcd1-08ffc5c4e285-msg0-topic0s3-hype-train-events-v1.90075649",
+ "type": "notification",
+ "timestamp": "2026-11-25T21:52:45.477459191Z"
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="video_views">%1$s views</string>
+    <string name="video_skipped_back">−10 s</string>
+    <string name="video_skipped_forward">+10 s</string>
+    <string name="video_back_10">Back 10 seconds</string>
+    <string name="video_forward_10">Forward 10 seconds</string>
+    <string name="video_exit_fullscreen">Exit full screen</string>
+    <string name="video_quality">Quality</string>
+    <string name="video_speed">Speed</string>
+    <string name="video_not_found">This video isn\'t there any more (deleted, or not public).</string>
+    <string name="video_subs_only">This video is for the channel\'s subscribers. If you are one, log in to twitch.tv in Settings.</string>
+    <string name="video_integrity">Twitch wants a security check only its own apps pass to play this right now.</string>
+    <string name="video_failed">Couldn\'t play this video.</string>
+    <string name="video_retry">Try again</string>
+    <string name="video_on_twitch">Watch on Twitch</string>
+    <string name="video_chat_replay">Chat replay</string>
+    <string name="video_chat_replay_empty">No chat in this video.</string>
+    <string name="video_chat_replay_unavailable">Chat replay isn\'t available for this video right now (Twitch may want a security check only its own apps pass).</string>
+</resources>

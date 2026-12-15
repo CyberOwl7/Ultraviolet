@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Why cleartext is allowed at all: the OBS remote talks to obs-websocket, which only speaks plain ws:// (it has no
+  TLS), at an address the user types in (usually a LAN IP like 192.168.x.y or a Tailscale 100.x.y.z address).
+  Android blocks cleartext by default, and a network security config can't allow it for "private IP ranges" or for
+  hosts only known at runtime: domain entries are fixed names, not CIDR ranges. So the base config permits
+  cleartext, and every Twitch domain is pinned to HTTPS-only below, so nothing Twitch-related (login tokens, API,
+  chat, video) can ever go out unencrypted even by mistake. The app's only cleartext client is ObsClient, and the
+  OBS settings warn when the address doesn't look like a home network or VPN (ObsAuth.isLocalHost).
+  The OBS password itself never crosses the wire (obs-websocket's challenge-response); scene names and commands do.
+  User-installed CAs stay untrusted (system trust anchors only, the platform default).
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">twitch.tv</domain>
+        <domain includeSubdomains="true">ttvnw.net</domain>
+        <domain includeSubdomains="true">jtvnw.net</domain>
+        <domain includeSubdomains="true">live-video.net</domain>
+        <domain includeSubdomains="true">twitchcdn.net</domain>
+        <domain includeSubdomains="true">twitchsvc.net</domain>
+    </domain-config>
+</network-security-config>

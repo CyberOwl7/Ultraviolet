@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_autolurk">Auto-lurk</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off</string>
+    <plurals name="tile_autolurk_lurking">
+        <item quantity="one">Lurking %d channel</item>
+        <item quantity="other">Lurking %d channels</item>
+    </plurals>
+</resources>

@@ -1,0 +1,18 @@
+# Gradle / Android Studio
+.gradle/
+build/
+.kotlin/
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Built APKs copied out by the scripts
+apk/
+
+# Signing keys / secrets
+*.jks
+*.keystore
+*.base64.txt

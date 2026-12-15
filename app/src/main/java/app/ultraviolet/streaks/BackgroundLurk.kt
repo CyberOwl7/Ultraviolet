@@ -1,0 +1,387 @@
+package app.ultraviolet.streaks
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.text.format.DateFormat
+import androidx.annotation.OptIn
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import app.ultraviolet.R
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.di.AppScope
+import app.ultraviolet.playback.NowPlaying
+import app.ultraviolet.playback.ResolvedStream
+import app.ultraviolet.playback.StreamSource
+import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.helix.Stream
+import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.playback.PlaybackResolver
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import java.util.Date
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * The background lurk (Settings › Watch streak › Auto-lurk, or the home screen's menu): StreakWorker picks live
+ * streams ([LurkPlan]) and this plays each in a player of its own, muted and in the lowest quality, up to
+ * [LurkPlan.MAX_CONCURRENT] at once (Twitch credits two channels at a time; the user's own stream in the app takes
+ * one, see [BackgroundPlayer]). A stream counts as watched once its picture has moved for
+ * [WatchStreaks.WATCHED_AFTER_MS]; each minute it moved is reported to Twitch like the main player's
+ * ([WatchReporter.reportLurkMinute]). A lurk for the streak ends once it counts ([LurkPlan.STREAK_LURK_MS] played), a
+ * lurk by turns after the chosen time; then the check runs again at once for the next one.
+ *
+ * The players are the lurk's own, not the app's: the user can watch something else in the app meanwhile. Opening a
+ * lurked channel in the app hands it over (that lurk ends, the app's player has it). [LurkService] keeps the process
+ * in the foreground while any lurk plays.
+ *
+ * Android 12+ lets an app start playback from the background only with a documented exemption; this needs the user to
+ * have excluded the app from battery optimisation ([AutoLurk.exempt]), unless the app is on screen. Without it, or
+ * when anything in [AutoLurk.blocked] says no, nothing starts and the usual reminder is posted.
+ */
+@OptIn(UnstableApi::class)
+@Singleton
+class BackgroundLurk @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val autoLurk: AutoLurk,
+    private val streaks: WatchStreaks,
+    private val nowPlaying: NowPlaying,
+    private val player: BackgroundPlayer,
+    private val resolver: PlaybackResolver,
+    private val settings: SettingsStore,
+    private val webLogin: WebLoginStore,
+    private val http: OkHttpClient,
+    private val reporter: WatchReporter,
+    @AppScope private val scope: CoroutineScope,
+) {
+    data class Session(
+        val channelId: String,
+        val login: String,
+        val name: String,
+        val streamId: String,
+        val endsAt: Long,
+        val purpose: LurkPurpose = LurkPurpose.Streak,
+        val startedAt: Long = System.currentTimeMillis(),
+    )
+
+    /** A lurk playing: its [session], [stream] and player; [stop] set when it is to end now. */
+    private class Lane(val session: Session, val stream: Stream, val exo: ExoPlayer) {
+        @Volatile var stop = false
+    }
+
+    /** Main thread only. */
+    private val lanes = LinkedHashMap<String, Lane>()
+
+    private val _sessions = MutableStateFlow<List<Session>>(emptyList())
+    /** The lurks playing now (none: empty). */
+    val sessions: StateFlow<List<Session>> = _sessions.asStateFlow()
+
+    /** Streams whose playback failed, and until when they aren't tried again. */
+    private val failed = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Streams not to lurk now: their playback failed a little while ago. */
+    fun failedStreams(now: Long = System.currentTimeMillis()): Set<String> {
+        failed.entries.removeIf { it.value < now }
+        return failed.keys.toSet()
+    }
+
+    /** The lurks playing now, for [LurkPlan.slotFor]. */
+    fun running(): List<RunningLurk> = _sessions.value.map { RunningLurk(it.channelId, it.purpose) }
+
+    /**
+     * From StreakWorker: starts lurking in [stream] for [purpose] if everything allows it, ending the lurk by turns in
+     * [replace] (a channel ID, see [LurkPlan.slotFor]) first. [creatorSupport]: a lurk for creator support, which
+     * doesn't need the auto-lurk switch on (everything else in [AutoLurk.blocked] still applies). True when it plays.
+     */
+    suspend fun tryStart(stream: Stream, purpose: LurkPurpose, replace: String? = null, creatorSupport: Boolean = false): Boolean {
+        val prefs = autoLurk.current().let { if (creatorSupport) it.copy(enabled = true) else it }
+        var resolved: ResolvedStream? = null
+        if (replace != null) {
+            // Only the lanes being full may stand in the way: anything else leaves the running lurk playing.
+            val block = player.blocked(prefs.enabled)
+            if (block != null && block != LurkBlock.AlreadyLurking && block != LurkBlock.AppInUse) return false
+            // Found first: a stream that can't be played doesn't cut the running lurk short.
+            resolved = resolve(stream) ?: return false
+            DebugLog.log(TAG, "Auto-lurk: making way for ${if (purpose == LurkPurpose.Streak) "a stream whose streak is still to keep" else "a priority stream"}")
+            withContext(Dispatchers.Main) { lanes[replace]?.stop = true }
+            if (withTimeoutOrNull(SWITCH_WAIT_MS) { _sessions.first { s -> s.none { it.channelId == replace } } } == null) return false
+        }
+        val block = player.blocked(prefs.enabled)
+        if (block != null) {
+            if (block != LurkBlock.Off) DebugLog.log(TAG, "Auto-lurk not started: ${player.reason(block)}")
+            return false
+        }
+        val key = BackgroundPlayer.lurkKey(stream.userId)
+        if (!player.claim(key, BackgroundPlayer.Owner.Lurk)) {
+            DebugLog.log(TAG, "Auto-lurk not started: ${player.reason(null)}")
+            return false
+        }
+        var started = false
+        try {
+            val r = resolved ?: resolve(stream) ?: return false
+            started = withContext(Dispatchers.Main) { play(stream, prefs, purpose, r) }
+        } finally {
+            // Not playing (failed, or cancelled before it started): the lane is free again.
+            if (!started) player.release(key)
+        }
+        return started
+    }
+
+    /** [stream]'s playback, or null (logged) when it can't be had. */
+    private suspend fun resolve(stream: Stream): ResolvedStream? = catching {
+        webLogin.awaitLoaded()
+        StreamSource.resolve(stream.userLogin.lowercase(), resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
+    }.orElse { e ->
+        DebugLog.warn(TAG, "Auto-lurk: no stream (${e.javaClass.simpleName})")
+        failed[stream.id] = System.currentTimeMillis() + FAILED_PAUSE_MS
+        null
+    }
+
+    /** Main thread, not suspending: plays [stream] in a player of its own and notes it as running. True when it plays. */
+    private fun play(stream: Stream, prefs: AutoLurkPrefs, purpose: LurkPurpose, resolved: ResolvedStream): Boolean {
+        val login = stream.userLogin.lowercase()
+        val wall = if (purpose == LurkPurpose.Streak) LurkPlan.STREAK_LURK_MAX_MS else prefs.minutes * 60_000L
+        val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose)
+        val exo = catching {
+            ExoPlayer.Builder(context)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+                .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays
+                .build()
+                .apply {
+                    volume = 0f
+                    trackSelectionParameters = trackSelectionParameters.buildUpon().setForceLowestBitrate(true).build()
+                    setMediaItem(
+                        MediaItem.Builder().setUri(resolved.playback.masterPlaylistUrl).setMimeType(MimeTypes.APPLICATION_M3U8).build(),
+                    )
+                    prepare()
+                    playWhenReady = true
+                }
+        }.orElse { e ->
+            DebugLog.warn(TAG, "Auto-lurk: player not made (${e.javaClass.simpleName})")
+            return false
+        }
+        val lane = Lane(session, stream, exo)
+        lanes[stream.userId] = lane
+        publish()
+        // The first lurk starts the foreground service; later ones only update its notification.
+        if (lanes.size == 1) {
+            val ok = runCatching { ContextCompat.startForegroundService(context, Intent(context, LurkService::class.java)) }
+                .onFailure { DebugLog.warn(TAG, "Auto-lurk: playback didn't start (${it.javaClass.simpleName})") }
+                .isSuccess
+            if (!ok) {
+                lanes.remove(stream.userId)
+                exo.release()
+                publish()
+                return false
+            }
+        } else {
+            notifyUpdate()
+        }
+        DebugLog.log(TAG, "Auto-lurk started (${purpose.name.lowercase()}, ${lanes.size} of ${LurkPlan.MAX_CONCURRENT} lanes)")
+        scope.launch(Dispatchers.Main) { run(lane) }
+        return true
+    }
+
+    /**
+     * Ends every lurk: the notification's Stop ([remember]: those streams aren't lurked again) or the home menu's,
+     * which turns auto-lurk off instead.
+     */
+    fun stopAll(remember: Boolean = true) {
+        scope.launch(Dispatchers.Main) {
+            lanes.values.toList().forEach {
+                it.stop = true
+                if (remember) streaks.setLurkStopped(it.session.streamId)
+            }
+        }
+    }
+
+    private enum class End { TimeUp, Watched, Stopped, TakenOver, Failed }
+
+    /** Main thread: plays [lane] until it is done, counting the time its picture moved. */
+    private suspend fun run(lane: Lane) {
+        val s = lane.session
+        var end = End.TimeUp
+        var played = 0L
+        var minute = 0L
+        var counted = false
+        var errors = 0
+        try {
+            while (System.currentTimeMillis() < s.endsAt) {
+                delay(TICK_MS)
+                if (lane.stop) { end = End.Stopped; break }
+                // The user opened this channel in the app: the stream is theirs now (the app's player has it).
+                if (nowPlaying.channel.value?.login == s.login) { end = End.TakenOver; break }
+                val exo = lane.exo
+                if (exo.playerError != null) {
+                    if (++errors > MAX_ERRORS) { end = End.Failed; break }
+                    DebugLog.warn(TAG, "Auto-lurk: playback error (${exo.playerError?.errorCodeName}), retrying")
+                    exo.prepare()
+                    continue
+                }
+                if (!exo.isPlaying) continue
+                played += TICK_MS
+                minute += TICK_MS
+                if (minute >= 60_000L) {
+                    minute = 0
+                    scope.launch { catching { reporter.reportLurkMinute(lane.stream) } }
+                }
+                if (!counted && played >= WatchStreaks.WATCHED_AFTER_MS) {
+                    counted = true
+                    scope.launch { streaks.recordWatched(s.channelId, s.streamId) }
+                    DebugLog.log(TAG, "Auto-lurk: stream counted as watched")
+                }
+                if (s.purpose == LurkPurpose.Streak && played >= LurkPlan.STREAK_LURK_MS) { end = End.Watched; break }
+            }
+            DebugLog.log(TAG, "Auto-lurk ended: ${end.name.lowercase()} after ${played / 60_000} min played")
+            if (end == End.Failed || (end == End.TimeUp && s.purpose == LurkPurpose.Streak && !counted)) {
+                failed[s.streamId] = System.currentTimeMillis() + FAILED_PAUSE_MS
+            }
+        } finally {
+            withContext(NonCancellable) {
+                lane.exo.release()
+                lanes.remove(s.channelId)
+                // The lane is free before the lurk reads as ended: whoever waits for that can start at once.
+                player.release(BackgroundPlayer.lurkKey(s.channelId))
+                publish()
+                if (lanes.isEmpty()) {
+                    context.stopService(Intent(context, LurkService::class.java))
+                    NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+                } else {
+                    notifyUpdate()
+                }
+                streaks.addLurked(s.channelId, s.streamId, System.currentTimeMillis() - s.startedAt)
+            }
+            // Done by itself: straight on to the next stream (a streak to keep, the next turn, or a save).
+            if (end != End.Stopped) StreakWorker.runSoon(context)
+        }
+    }
+
+    private fun publish() {
+        _sessions.update { lanes.values.map { it.session } }
+    }
+
+    private fun notifyUpdate() {
+        @Suppress("MissingPermission") // lurks start only after StreakWorker checked the permission
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification())
+    }
+
+    /** The one notification for every lurk playing (LurkService shows it). */
+    internal fun notification(): Notification {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, context.getString(R.string.autolurk_channel_name), NotificationManager.IMPORTANCE_LOW))
+        val now = _sessions.value
+        val first = now.firstOrNull()
+        val stop = PendingIntent.getBroadcast(
+            context, 0,
+            Intent(context, LurkStopReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val title = when (now.size) {
+            0, 1 -> context.getString(R.string.autolurk_notify_title, first?.name.orEmpty())
+            else -> context.getString(R.string.autolurk_notify_title_two, now[0].name, now[1].name)
+        }
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(0, context.getString(R.string.autolurk_notify_stop), stop)
+        if (first != null) {
+            val until = DateFormat.getTimeFormat(context).format(Date(now.maxOf { it.endsAt }))
+            val streak = now.any { it.purpose == LurkPurpose.Streak }
+            builder.setContentText(context.getString(if (streak) R.string.autolurk_notify_text else R.string.autolurk_notify_text_turns, until))
+                .setContentIntent(StreakWorker.open(context, first.login, lurk = false))
+                .addAction(0, context.getString(R.string.autolurk_notify_watch), StreakWorker.open(context, first.login, lurk = false))
+        }
+        return builder.build()
+    }
+
+    /** Main thread: Android refused the foreground start ([LurkService]): every lurk ends. */
+    internal fun foregroundRefused() {
+        DebugLog.warn(TAG, "Auto-lurk: Android refused the background playback")
+        lanes.values.forEach { it.stop = true; failed[it.session.streamId] = System.currentTimeMillis() + FAILED_PAUSE_MS }
+    }
+
+    /** Main thread: whether anything is lurked (LurkService stops itself otherwise). */
+    internal fun anyPlaying(): Boolean = lanes.isNotEmpty()
+
+    internal companion object {
+        const val TAG = "streaks"
+        const val CHANNEL_ID = "background_lurk"
+        const val NOTIFICATION_ID = LURK_NOTIFICATION_ID
+        /** How long a lurk being replaced gets to end. */
+        const val SWITCH_WAIT_MS = 10_000L
+        const val TICK_MS = 1_000L
+        /** Playback errors a lurk retries before it gives up. */
+        const val MAX_ERRORS = 3
+        /** A stream that couldn't be played (or never counted) isn't tried again for this long. */
+        const val FAILED_PAUSE_MS = 30 * 60_000L
+    }
+}
+
+/** Keeps the app in the foreground (media playback) while any background lurk plays, with their notification. */
+@AndroidEntryPoint
+class LurkService : Service() {
+    @Inject lateinit var lurk: BackgroundLurk
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Foreground first: Android wants it within seconds of the start, also when the service ends right away.
+        val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
+        val started = runCatching { ServiceCompat.startForeground(this, BackgroundLurk.NOTIFICATION_ID, lurk.notification(), type) }
+        if (started.isFailure) {
+            lurk.foregroundRefused()
+            stopSelf()
+        } else if (!lurk.anyPlaying()) {
+            stopSelf() // ended before the service came up
+        }
+        return START_NOT_STICKY
+    }
+}
+
+/** The lurk notification's Stop button (also after the process was restarted: it then just clears the notification). */
+@AndroidEntryPoint
+class LurkStopReceiver : BroadcastReceiver() {
+    @Inject lateinit var lurk: BackgroundLurk
+
+    override fun onReceive(context: Context, intent: Intent) {
+        lurk.stopAll()
+        NotificationManagerCompat.from(context).cancel(LURK_NOTIFICATION_ID)
+    }
+}
+
+private const val LURK_NOTIFICATION_ID = 7177

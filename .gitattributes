@@ -1,0 +1,16 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+gradlew text eol=lf
+*.sh text eol=lf
+*.jar binary
+*.png binary
+*.webp binary
+
+# Files many branches add to. On a local `git merge`, keep both sides' lines instead of stopping on a
+# conflict (check the result: an edited line can end up twice). Branches normally write to changelog.d/
+# and docs/handoff/ instead; this is the fallback.
+CHANGELOG.md merge=union
+docs/HANDOFF.md merge=union

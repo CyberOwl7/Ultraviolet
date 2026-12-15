@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chat lines -->
+    <string name="chat_shared_from">From %1$s</string>
+    <plurals name="chat_gift_recipients">
+        <item quantity="one">To %2$s</item>
+        <item quantity="other">To %1$d viewers: %2$s</item>
+    </plurals>
+    <string name="chat_deleted_placeholder">message deleted</string>
+    <string name="chat_deleted_note">(deleted)</string>
+    <string name="chat_dismiss">Dismiss</string>
+    <plurals name="chat_watch_streak">
+        <item quantity="one">%1$s is on a watch streak of %2$d stream</item>
+        <item quantity="other">%1$s is on a watch streak of %2$d streams</item>
+    </plurals>
+    <!-- A shoutout card in chat (tap to open that channel). -->
+    <string name="chat_shoutout">Shoutout to %1$s</string>
+    <plurals name="chat_raid">
+        <item quantity="one">%1$s is raiding with %2$d viewer</item>
+        <item quantity="other">%1$s is raiding with %2$d viewers</item>
+    </plurals>
+    <string name="chat_redeemed">Redeemed %1$s</string>
+    <string name="chat_redeemed_reward">Redeemed a reward</string>
+    <string name="chat_price_points">%1$s points</string>
+    <string name="chat_bits">Bits</string>
+    <string name="chat_points">Points</string>
+    <string name="chat_power_up_highlight">Highlighted their message</string>
+    <string name="chat_power_up_sub_mode">Sent in sub-only mode</string>
+    <string name="chat_power_up_gigantify">Gigantified an emote</string>
+    <string name="chat_power_up_effect">Sent with a message effect</string>
+    <string name="chat_power_up_celebration">Started an on-screen celebration</string>
+    <string name="chat_mention">Mention</string>
+    <string name="chat_copy_name">Copy name</string>
+    <string name="chat_user_card">User card</string>
+
+    <!-- Connection -->
+    <string name="chat_reconnecting">Chat disconnected · reconnecting…</string>
+    <string name="chat_reconnected">Chat reconnected</string>
+    <plurals name="chat_reconnected_filled">
+        <item quantity="one">Chat reconnected · %1$d missed message filled in</item>
+        <item quantity="other">Chat reconnected · %1$d missed messages filled in</item>
+    </plurals>
+
+    <!-- Banners -->
+    <string name="shared_chat_title">Shared chat</string>
+    <string name="shared_chat_seen">Messages from</string>
+    <string name="banner_poll">Poll: %1$s</string>
+    <string name="banner_prediction">Prediction: %1$s</string>
+    <string name="banner_prediction_locked">Prediction (locked): %1$s</string>
+
+    <!-- Channel points and watch streaks -->
+    <string name="points_balance">%1$s points</string>
+    <plurals name="points_streak">
+        <item quantity="one">%1$d-stream streak</item>
+        <item quantity="other">%1$d-stream streak</item>
+    </plurals>
+    <string name="points_streak_kept">Watch streak kept</string>
+    <string name="streak_share_button">Share streak</string>
+    <plurals name="streak_share_title">
+        <item quantity="one">Share your %1$d-stream watch streak</item>
+        <item quantity="other">Share your %1$d-stream watch streak</item>
+    </plurals>
+    <string name="streak_share_explain">Twitch posts a notice in this chat under your name for everyone to see, with your message if you add one.</string>
+    <string name="streak_share_message">Message (optional)</string>
+    <string name="streak_share_confirm">Share</string>
+    <string name="streak_share_done">Watch streak shared</string>
+    <string name="streak_share_done_message_apart">Watch streak shared. Twitch didn\'t take the message with it, so it went as a normal chat message.</string>
+    <string name="streak_share_done_message_failed">Watch streak shared, but your message couldn\'t be sent: Twitch didn\'t take it with the share, and chat refused it</string>
+    <string name="streak_share_integrity">Twitch asked for an integrity check. Try again in a moment.</string>
+    <string name="streak_share_failed">Couldn\'t share: %1$s</string>
+    <string name="points_streak_count_kept">%1$s · kept</string>
+    <string name="points_unavailable">Twitch didn\'t give the channel points</string>
+    <string name="points_integrity">Twitch wants an integrity check to claim: claim on twitch.tv</string>
+    <string name="points_claim_failed">Couldn\'t claim the bonus</string>
+    <string name="streak_reminder_turn_on">Add to the watch streak list (reminders and saves)</string>
+    <string name="streak_reminder_turn_off">Take off the watch streak list</string>
+    <string name="streak_reminder_on">On the watch streak list: reminded or lurked when it\'s live and you haven\'t watched, missed streams saved</string>
+    <string name="streak_reminder_off">Off the watch streak list</string>
+    <string name="lurk_list_turn_on">Add to the auto-lurk list</string>
+    <string name="lurk_list_turn_off">Take off the auto-lurk list</string>
+    <string name="lurk_list_on">On the auto-lurk list: lurked in the background by turns while it\'s live</string>
+    <string name="lurk_list_on_off">On the auto-lurk list. Auto-lurk is off: turn it on in Settings › Watch streak</string>
+    <string name="lurk_list_off">Off the auto-lurk list</string>
+    <string name="points_claiming">Claiming the bonus in the background…</string>
+    <string name="points_claim_page">Couldn\'t claim it in the background: opening Twitch\'s page</string>
+    <string name="streak_off">This streamer has watch streaks turned off: no streak to keep here</string>
+    <string name="streak_off_marked">This streamer has watch streaks turned off: it can come off the watch streak list (tap the flame)</string>
+    <string name="streak_off_no_reminder">This streamer has watch streaks turned off, so there\'s no streak to keep</string>
+    <string name="streak_channel_name">Watch streak reminders</string>
+    <string name="streak_notify_title">%1$s is live</string>
+    <string name="streak_notify_text">You haven\'t watched this stream yet: watch to keep your streak.</string>
+    <string name="streak_notify_text_lurk">You haven\'t watched this stream yet. Lurk plays it muted in the lowest quality: still uses data and battery for as long as it runs.</string>
+    <string name="streak_notify_lurk">Lurk</string>
+    <string name="streak_recheck_text">Twitch hasn\'t confirmed your watch streak for this stream (the streak count hasn\'t gone up): watch a bit more to be sure.</string>
+    <string name="streak_recheck_text_lurk">Twitch hasn\'t confirmed your watch streak for this stream (the streak count hasn\'t gone up). Lurk plays it muted in the lowest quality: still uses data and battery for as long as it runs.</string>
+    <string name="streak_kept_chat">You kept your watch streak here: +%1$d bonus points</string>
+    <string name="streak_kept_channel_name">Watch streaks kept</string>
+    <string name="streak_kept_title">Watch streak kept in %1$s</string>
+    <string name="streak_kept_title_any">Watch streak kept</string>
+    <string name="streak_kept_text">Twitch gave you %1$d bonus channel points for it.</string>
+    <!-- Watch streak status (Following page) and saving a missed streak -->
+    <string name="streak_status_kept">Streak kept</string>
+    <string name="streak_status_unconfirmed">Streak not confirmed</string>
+    <string name="streak_status_at_risk">Streak at risk</string>
+    <string name="streak_status_missed">Streak missed · save by %1$s</string>
+    <string name="streak_status_saving">Saving streak · not confirmed</string>
+    <string name="streak_status_count">🔥%1$d · %2$s</string>
+    <string name="streak_save_action">Save</string>
+    <string name="streak_missed_header">Missed watch streaks you can still save</string>
+    <string name="streak_save_no_vod">No past broadcast or clips of that stream: Twitch can\'t save this streak</string>
+    <string name="streak_save_with_clip">No past broadcast of that stream: watch one of its clips to the end to save the streak</string>
+    <string name="streak_missed_title">You missed %1$s\'s stream</string>
+    <plurals name="streak_missed_text">
+        <item quantity="one">Watch 5 minutes of its past broadcast by %2$s to save your %1$d-stream watch streak.</item>
+        <item quantity="other">Watch 5 minutes of its past broadcast by %2$s to save your %1$d-stream watch streak.</item>
+    </plurals>
+    <string name="streak_missed_text_unknown">Watch 5 minutes of its past broadcast by %1$s to save your watch streak (Twitch saves streaks of 3 streams or more).</string>
+    <plurals name="streak_missed_text_clip">
+        <item quantity="one">It has no past broadcast: watch one of its clips to the end, without skipping, by %2$s to save your %1$d-stream watch streak.</item>
+        <item quantity="other">It has no past broadcast: watch one of its clips to the end, without skipping, by %2$s to save your %1$d-stream watch streak.</item>
+    </plurals>
+    <string name="streak_missed_text_clip_unknown">It has no past broadcast: watch one of its clips to the end, without skipping, by %1$s to save your watch streak (Twitch saves streaks of 3 streams or more).</string>
+    <string name="streak_save_channel_name">Saving watch streaks</string>
+    <string name="streak_save_notify_title">Saving your watch streak in %1$s</string>
+    <string name="streak_save_notify_text">Playing the missed stream\'s past broadcast, muted, for a few minutes.</string>
+    <string name="streak_save_notify_text_clip">Playing a clip of the missed stream, muted, to its end.</string>
+
+    <!-- Badges -->
+    <string name="badge_hide_kind">Hide this badge in chat</string>
+
+    <!-- User card -->
+    <string name="card_history_title">Their messages here</string>
+    <plurals name="card_history_note">
+        <item quantity="one">%1$d message seen by this app. Twitch has no API for anyone\'s full chat history: this is what the device kept (Settings › Chat history) and what recent-messages had.</item>
+        <item quantity="other">%1$d messages seen by this app. Twitch has no API for anyone\'s full chat history: this is what the device kept (Settings › Chat history) and what recent-messages had.</item>
+    </plurals>
+    <string name="card_reply_last">Reply to last message</string>
+    <string name="card_open_channel">Open channel</string>
+    <string name="card_block">Block</string>
+    <string name="card_unblock">Unblock</string>
+    <string name="card_report">Report on twitch.tv</string>
+    <string name="card_blocked">Blocked</string>
+    <string name="card_unblocked">Unblocked</string>
+    <string name="card_block_failed">Couldn\'t change the block</string>
+
+    <!-- Multi-view chat -->
+    <string name="multi_chat_show">Show chat</string>
+    <string name="multi_chat_hide">Hide chat</string>
+    <string name="multi_chat_tabs">One channel at a time</string>
+    <string name="multi_chat_together">All channels together</string>
+    <string name="multi_chat_send_to">Message %1$s</string>
+
+    <!-- Settings › Chat -->
+    <string name="settings_chat">Chat</string>
+    <string name="settings_timestamps">Message times</string>
+    <string name="timestamps_none">None</string>
+    <string name="timestamps_minutes">Hours and minutes</string>
+    <string name="timestamps_seconds">With seconds</string>
+    <string name="timestamps_date">With the date</string>
+    <string name="settings_deleted">Deleted messages</string>
+    <string name="settings_deleted_summary">Also messages of timed-out or banned users. Tap one to see it, tap again to hide it.</string>
+    <string name="deleted_greyed">Greyed out</string>
+    <string name="deleted_strike">Struck through</string>
+    <string name="deleted_blurred">Blurred</string>
+    <string name="deleted_hidden">Hidden (\"message deleted\")</string>
+    <string name="settings_shared_marker">Shared chat</string>
+    <string name="settings_shared_marker_summary">How messages from the other channels of a shared chat are marked</string>
+    <string name="shared_marker_avatar">Channel picture</string>
+    <string name="shared_marker_name">Channel name</string>
+    <string name="shared_marker_none">Not marked</string>
+    <string name="settings_event_cards">Event cards</string>
+    <string name="settings_me_style">/me messages</string>
+    <string name="settings_me_style_summary">How the text of a /me message looks</string>
+    <string name="me_style_italic">Italic</string>
+    <string name="me_style_colored">Colored</string>
+    <string name="me_style_both">Both</string>
+    <string name="settings_keep_keyboard">Keep keyboard open after sending a message</string>
+    <string name="settings_keep_keyboard_summary">Off: the keyboard closes once a message is sent</string>
+    <string name="settings_event_cards_summary">Subs, gifts, raids, announcements and watch streaks as coloured cards that can be dismissed</string>
+    <string name="settings_stack">Stack redemptions</string>
+    <string name="settings_stack_summary">The same channel point reward redeemed again by the same viewer within a minute and a half shows once, ×N</string>
+    <string name="settings_badges">Badges</string>
+    <string name="settings_badges_summary">Which badges chat shows. Tap a badge in chat to see what it is or hide just that one.</string>
+    <string name="badges_roles">Roles (streamer, mod, VIP…)</string>
+    <string name="badges_subscriber">Subscriber and gifter</string>
+    <string name="badges_bits">Bits</string>
+    <string name="badges_predictions">Predictions</string>
+    <string name="badges_twitch">Twitch (Turbo, Prime, staff)</string>
+    <string name="badges_other">Others (events, games…)</string>
+    <string name="settings_hidden_badges">Hidden badges (tap to show again):</string>
+    <string name="settings_show_badge_again">Show %1$s again</string>
+    <string name="settings_badge_size_title">Badge size</string>
+    <string name="settings_badge_size">%1$d%%</string>
+    <string name="settings_auto_claim">Claim channel points bonus</string>
+    <string name="settings_auto_claim_summary">While a stream plays, the app looks every 5 minutes and claims the bonus chest for you, through Twitch\'s website API with your twitch.tv login. Twitch may refuse (it can ask for an integrity check only its own apps pass); then claim on twitch.tv.</string>
+    <string name="settings_claim_on_page">Claim on Twitch\'s page for me</string>
+    <string name="settings_claim_on_page_summary">Accessibility: when Twitch refuses the app\'s claim, the app opens Twitch\'s own chat out of sight, signed in, and presses its bonus button for you; the page closes again right after. Also presses it when you open the chat page from the bonus chip. Needs a device whose WebView keeps pages apart (most do).</string>
+    <string name="settings_auto_claim_needs_login">Needs the twitch.tv login: turning it on opens it.</string>
+    <string name="settings_streaks">Watch streak list</string>
+    <string name="settings_streaks_summary">For the channels you pick (the flame above a channel\'s chat), a check every ~15 minutes tells you when one is live and you haven\'t watched this stream; with auto-lurk on, the app lurks it instead, these channels first. Twitch doesn\'t say how it counts a streak, nor whether it counts viewing in this app.</string>
+    <string name="settings_streaks_none">No channels picked.</string>
+    <string name="settings_streak_remove">Take %1$s off the watch streak list</string>
+    <string name="settings_lurk_list">Auto-lurk list</string>
+    <string name="settings_lurk_list_summary">Channels you pick (the headphones above a channel\'s chat) are lurked in the background while live: first until each stream counts for your streak, then by turns, the one lurked least first. Their missed streams are saved too.</string>
+    <string name="settings_lurk_list_none">No channels picked.</string>
+    <string name="settings_lurk_list_remove">Take %1$s off the auto-lurk list</string>
+    <string name="settings_streak_kept">Notify me when I keep a watch streak</string>
+    <string name="settings_streak_kept_summary">Twitch pays a bonus when your streak continues; the app hears it while a stream plays, with the twitch.tv login. A card shows in that chat either way.</string>
+    <string name="settings_streak_feed">Show watch streaks on Following</string>
+    <string name="settings_streak_feed_summary">Live channels get a badge: green \"kept\" only once Twitch confirmed it (its bonus came, or your streak count went up), amber \"not confirmed\" when you watched here but Twitch hasn\'t said so, red \"at risk\" while you haven\'t watched. Missed streams Twitch still lets you save are listed on top, with a Save button. With the twitch.tv login, your streak count is read from Twitch.</string>
+    <string name="settings_streak_auto_save">Save missed streaks by themselves</string>
+    <string name="settings_streak_auto_save_summary">When you missed a stream of a channel on the watch streak list, the app plays its past broadcast in the background, muted in the lowest quality, for 6 minutes (Twitch asks for 5 within 24 hours of the stream, for streaks of 3 or more); without one, the stream\'s clips. Always on while auto-lurk is on. Off, or when it can\'t start, you get a notification with a Save button. Whether Twitch counts the app\'s player isn\'t documented.</string>
+    <string name="settings_streak_auto_save_needs_exemption">It needs the app excluded from battery optimisation to start by itself (see Auto-lurk below); until then you get the notification.</string>
+    <string name="settings_streak_lurk">Offer lurk in the reminder</string>
+    <string name="settings_streak_lurk_summary">Adds a Lurk button: the stream plays muted in the lowest quality. It still uses data and battery for as long as it plays, and Android doesn\'t let it start without your tap.</string>
+    <string name="chat_first_time">✦ First-time chat</string>
+    <string name="chat_returning">↺ Returning chatter</string>
+    <string name="settings_chat_background">Keep chat connected in the background</string>
+    <string name="settings_chat_background_summary">After you leave the app, chat stays connected this long, so it\'s up to date when you come back. A quiet notification shows while it does; Android would otherwise cut the connection within seconds.</string>
+    <string name="settings_chat_background_minutes">%1$d min</string>
+    <string name="settings_chat_background_always">Always</string>
+    <string name="chat_background_channel">Chat in the background</string>
+    <string name="chat_background_title">Chat stays connected</string>
+    <string name="chat_background_until">Until %1$s, or until you return</string>
+    <string name="chat_background_always">Until you close the channel</string>
+    <string name="chat_background_pip">While the picture-in-picture window is open</string>
+    <string name="chat_background_disconnect">Disconnect</string>
+    <string name="identity_button">Chat identity</string>
+    <string name="chat_input_hide">Hide the message box</string>
+    <string name="chat_input_show">Show the message box</string>
+    <string name="identity_title">Chat identity</string>
+    <string name="identity_needs_web_login">Your badge and name colour are changed through twitch.tv: log in to twitch.tv at the top of Settings first.</string>
+    <string name="identity_load_failed">Couldn\'t read your chat identity from Twitch. Try again in a moment.</string>
+    <string name="identity_preview">Identity preview</string>
+    <string name="identity_preview_summary">How your name shows in chat on %1$s\'s channel:</string>
+    <string name="identity_global">Global badge</string>
+    <string name="identity_global_summary">This badge shows in every channel and in whispers.</string>
+    <string name="identity_no_badge">No badge</string>
+    <string name="identity_no_badges">No other badges to pick</string>
+    <string name="identity_channel">Channel badges</string>
+    <string name="identity_channel_summary">These badges show on %1$s\'s channel.</string>
+    <string name="identity_sub_badge">Subscriber badge</string>
+    <string name="identity_not_subscribed">You aren\'t subscribed to this channel.</string>
+    <string name="identity_custom_channel">Use a custom badge for this channel</string>
+    <string name="identity_custom_channel_summary">Show a different badge from your global one on %1$s\'s channel.</string>
+    <string name="identity_color">Name colour</string>
+    <string name="identity_color_summary">Your colour in every chat. It can take a few minutes to show in chat.</string>
+    <string name="identity_more_colors">More colours</string>
+    <string name="identity_more_colors_note">Any colour needs Twitch Turbo or Prime; without them, Twitch keeps your colour.</string>
+    <string name="identity_apply">Apply</string>
+    <string name="identity_done">Changed</string>
+    <string name="identity_color_not_taken">Twitch kept your colour: custom colours need Turbo or Prime.</string>
+    <string name="identity_integrity">Twitch wants a security check only its own apps pass. Change it on Twitch\'s page.</string>
+    <string name="identity_on_page">Open Twitch\'s page</string>
+    <string name="identity_failed">Not changed: %1$s</string>
+    <string name="chat_search">Search chat</string>
+    <string name="chat_search_hint">Words, or from:name</string>
+    <string name="chat_search_help">Searches this channel\'s chat kept on the phone (up to 3,000 messages). All words must be in a message; from:name keeps one chatter\'s.</string>
+    <string name="chat_search_none">Nothing found in %1$d messages.</string>
+    <string name="chat_search_no_log">Chat isn\'t kept on the phone (Settings › Chat › Chat history), so there is nothing to search.</string>
+    <string name="settings_chat_text_size_title">Chat text size</string>
+    <string name="settings_chat_filters">Highlights and filters</string>
+    <string name="settings_chat_filters_title">Your own highlights and filters</string>
+    <string name="settings_chat_filters_summary">One per line. Words match whole words, ignoring case; * stands for any letters (gg* matches ggs and ggwp); /like this/ is a regular expression. Highlighted messages look like mentions of you; filtered ones are left out of chat (not blocked on Twitch).</string>
+    <string name="settings_highlight_words">Highlight messages with these words</string>
+    <string name="settings_highlight_users">Highlight messages from these chatters</string>
+    <string name="settings_hide_words">Hide messages with these words</string>
+    <string name="settings_hide_users">Hide messages from these chatters</string>
+</resources>

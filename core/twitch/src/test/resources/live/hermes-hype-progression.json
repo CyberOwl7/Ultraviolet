@@ -1,0 +1,12 @@
+{
+ "notification": {
+  "subscription": {
+   "id": "s3-hype-train-events-v1.90075649"
+  },
+  "type": "pubsub",
+  "pubsub": "{\"type\": \"hype-train-progression\", \"data\": {\"id\": \"a90aa252-4610-4a3f-a8fe-bbcd341bb2eb\", \"user_id\": \"796003259\", \"user_login\": \"kenache88\", \"user_display_name\": \"Kenache88\", \"user_profile_image_url\": \"https://static-cdn.jtvnw.net/jtv_user_pictures/f86d0a9c-601a-47a1-af05-6021aeb4bfb7-profile_image-50x50.png\", \"sequence_id\": 10500, \"action\": \"TIER_1_GIFTED_SUB\", \"source\": \"SUBS\", \"quantity\": 1, \"progress\": {\"level\": {\"value\": 5, \"goal\": 10800, \"rewards\": [{\"type\": \"EMOTE\", \"id\": \"emotesv2_0b4f05960b5b473c98d61698edc0806a\", \"group_id\": \"\", \"reward_level\": 0, \"set_id\": \"c999183a-25db-4819-aab4-622f20a29e76\", \"token\": \"PufferPop\", \"reward_end_date\": \"0001-01-01T00:00:00Z\"}]}, \"value\": 2700, \"goal\": 3000, \"total\": 10500, \"remaining_seconds\": 6, \"all_time_high_state\": \"NONE\"}, \"initiator_currency\": null, \"is_fast_mode\": false, \"expires_at\": \"2026-11-25T21:52:42.563991993Z\", \"sharedProgress\": null, \"is_large_event\": false, \"is_boost_train\": false, \"treasureTrainDetails\": null, \"variantTrainDetails\": null}}"
+ },
+ "id": "bfa2d6a6-d314-5f6b-9ef2-b52789f02244-msg0-topic0s3-hype-train-events-v1.90075649",
+ "type": "notification",
+ "timestamp": "2026-11-25T21:52:36.527365277Z"
+}

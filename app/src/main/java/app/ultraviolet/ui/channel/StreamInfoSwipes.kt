@@ -1,0 +1,250 @@
+package app.ultraviolet.ui.channel
+
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sign
+
+/**
+ * The rules of the stream-info swipes, kept pure for tests.
+ *
+ * - On the info block (portrait): up hides it, down shows it; it follows the finger and settles at the nearer end,
+ *   or in the direction of a flick faster than [FLING_DP_PER_S].
+ * - On the player (portrait and landscape): up hides the info; down pulls the screen into the mini player
+ *   (SwipeToMinimize), whether the info is shown or hidden. Hidden info comes back from its peek under the player
+ *   (tap or swipe down on it). Down shows the info only where the screen can't be minimised (no video yet).
+ *   Earlier, down showed hidden info first, so minimising took two swipes; the user found that a trap.
+ * - A swipe is only taken once the finger moved more than the touch slop, and more vertically than horizontally;
+ *   a second finger (pinch-zoom) ends it, and anything another gesture already consumed (zoomed-in pan, the volume
+ *   slider) is never taken. Taps, double taps and long presses stay with the player's gesture layer.
+ */
+object InfoSwipe {
+    /** A flick at least this fast decides the direction, whatever the position. */
+    const val FLING_DP_PER_S = 400f
+
+    enum class Target { Info, Minimize, None }
+
+    /** Where the info should settle after a drag: shown (true) or hidden. [velocityY] > 0 is downwards. */
+    fun settle(fraction: Float, velocityY: Float, flingThreshold: Float): Boolean = when {
+        velocityY >= flingThreshold -> true
+        velocityY <= -flingThreshold -> false
+        else -> fraction >= 0.5f
+    }
+
+    /**
+     * What a vertical swipe on the player moves, from its first direction ([dy] < 0 = up). [infoFraction]: how far
+     * the info is shown (0..1), null where there is no info to move.
+     */
+    fun target(dy: Float, infoFraction: Float?, canMinimize: Boolean): Target = when {
+        dy < 0f -> if (infoFraction != null && infoFraction > 0f) Target.Info else Target.None
+        canMinimize -> Target.Minimize
+        infoFraction != null && infoFraction < 1f -> Target.Info
+        else -> Target.None
+    }
+
+    /**
+     * Whether the movement since the press ([dx], [dy]) is a vertical swipe: true once past [slop] and more vertical
+     * than horizontal, false once it is clearly horizontal (not ours), null while undecided.
+     */
+    fun vertical(dx: Float, dy: Float, slop: Float): Boolean? = when {
+        abs(dy) > slop && abs(dy) > abs(dx) -> true
+        abs(dx) > slop -> false
+        else -> null
+    }
+}
+
+/**
+ * Whether the stream info is shown for the rest of the app's run, per orientation: the next channel opens the way
+ * the last one was left.
+ */
+object StreamInfoMemory {
+    @Volatile var portraitShown = true
+    @Volatile var landscapeShown = true
+}
+
+/** How far the stream info is shown (0 = hidden, 1 = shown), following the finger, then settling with a spring. */
+@Stable
+class StreamInfoState internal constructor(
+    private val scope: CoroutineScope,
+    shown: Boolean,
+    private val onSettle: (Boolean) -> Unit,
+) {
+    var fraction by mutableFloatStateOf(if (shown) 1f else 0f)
+        private set
+
+    /** Where it is or is going. */
+    var shown: Boolean = shown
+        private set
+
+    /** Pixels of drag from hidden to fully shown (the layout sets it from the measured height). */
+    var range: Float = 1f
+        internal set(value) {
+            field = value.coerceAtLeast(1f)
+        }
+
+    private var settling: Job? = null
+
+    fun dragBy(dy: Float) {
+        settling?.cancel()
+        fraction = (fraction + dy / range).coerceIn(0f, 1f)
+    }
+
+    fun settle(velocityY: Float, flingThreshold: Float) =
+        animateTo(InfoSwipe.settle(fraction, velocityY, flingThreshold), velocityY)
+
+    fun animateTo(show: Boolean, velocityY: Float = 0f) {
+        shown = show
+        onSettle(show)
+        settling?.cancel()
+        settling = scope.launch {
+            // No bounce, about 250 ms; jumps to the end with animations turned off (Compose's duration scale).
+            animate(fraction, if (show) 1f else 0f, initialVelocity = velocityY / range, animationSpec = spring(dampingRatio = 1f, stiffness = 500f)) { v, _ ->
+                fraction = v
+            }
+        }
+    }
+
+    fun toggle() = animateTo(!shown)
+}
+
+@Composable
+fun rememberStreamInfoState(landscape: Boolean): StreamInfoState {
+    val scope = rememberCoroutineScope()
+    return remember(landscape) {
+        val shown = if (landscape) StreamInfoMemory.landscapeShown else StreamInfoMemory.portraitShown
+        StreamInfoState(scope, shown) { if (landscape) StreamInfoMemory.landscapeShown = it else StreamInfoMemory.portraitShown = it }
+    }
+}
+
+/** What a vertical swipe on the player can move; read when each swipe starts. */
+@Stable
+class PlayerSwipes internal constructor(
+    private val info: () -> StreamInfoState?,
+    private val minimize: MinimizeState,
+    private val canMinimize: () -> Boolean,
+    private val onMinimize: () -> Unit,
+) {
+    internal fun start(dy: Float): InfoSwipe.Target = InfoSwipe.target(dy, info()?.fraction, canMinimize())
+
+    /** The player, to place the finger on the channel screen. */
+    internal var player: LayoutCoordinates? = null
+
+    /** [at]: the finger on the player. */
+    internal fun drag(target: InfoSwipe.Target, dy: Float, at: Offset) {
+        when (target) {
+            InfoSwipe.Target.Info -> info()?.dragBy(dy)
+            InfoSwipe.Target.Minimize -> minimize.dragBy(dy, onScreen(at))
+            InfoSwipe.Target.None -> Unit
+        }
+    }
+
+    private fun onScreen(at: Offset): Offset? {
+        val screen = minimize.screen?.takeIf { it.isAttached } ?: return null
+        val from = player?.takeIf { it.isAttached } ?: return null
+        return screen.localPositionOf(from, at)
+    }
+
+    internal fun end(target: InfoSwipe.Target, velocityY: Float, flingThreshold: Float) {
+        when (target) {
+            InfoSwipe.Target.Info -> info()?.settle(velocityY, flingThreshold)
+            InfoSwipe.Target.Minimize -> minimize.release(velocityY, onMinimize)
+            InfoSwipe.Target.None -> Unit
+        }
+    }
+}
+
+/** [info]: the stream info the player's swipes show and hide (null: none, e.g. while lurking). */
+@Composable
+fun rememberPlayerSwipes(
+    info: StreamInfoState?,
+    minimize: MinimizeState,
+    canMinimize: Boolean,
+    onMinimize: () -> Unit,
+): PlayerSwipes {
+    val latestInfo by rememberUpdatedState(info)
+    val latestCanMinimize by rememberUpdatedState(canMinimize)
+    val latestOnMinimize by rememberUpdatedState(onMinimize)
+    return remember(minimize) { PlayerSwipes({ latestInfo }, minimize, { latestCanMinimize }, { latestOnMinimize() }) }
+}
+
+/**
+ * Vertical swipes on the video (see [InfoSwipe] for the rules). Put it on the player box, outside its tap and
+ * pinch-zoom layers, so those see each touch first.
+ *
+ * [systemEdge]: a strip at the top of the window where swipes are the system's, not ours. In landscape full screen
+ * the status bar is hidden and a pull from the top edge (to bring it and the notifications down) lands on the video
+ * too: without this, it minimised the stream as well.
+ */
+fun Modifier.playerSwipes(swipes: PlayerSwipes, enabled: Boolean, systemEdge: Dp = 0.dp): Modifier =
+    if (!enabled) this else onPlaced { swipes.player = it }.pointerInput(swipes, systemEdge) {
+    val slop = viewConfiguration.touchSlop
+    val fling = InfoSwipe.FLING_DP_PER_S.dp.toPx()
+    val edge = systemEdge.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (edge > 0f) {
+            val y = swipes.player?.takeIf { it.isAttached }?.localToWindow(down.position)?.y ?: down.position.y
+            if (y < edge) return@awaitEachGesture
+        }
+        val velocity = VelocityTracker()
+        velocity.addPosition(down.uptimeMillis, down.position)
+        var moved = Offset.Zero
+        var target: InfoSwipe.Target? = null
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id }
+            // A second finger is a pinch; a consumed move belongs to someone else (zoomed pan, slider).
+            if (change == null || event.changes.count { it.pressed } > 1 || change.isConsumed) {
+                target?.let { swipes.end(it, 0f, fling) }
+                return@awaitEachGesture
+            }
+            if (!change.pressed) {
+                target?.let { swipes.end(it, velocity.calculateVelocity().y, fling) }
+                return@awaitEachGesture
+            }
+            velocity.addPosition(change.uptimeMillis, change.position)
+            val delta = change.positionChange()
+            val current = target
+            if (current != null) {
+                change.consume()
+                swipes.drag(current, delta.y, change.position)
+                continue
+            }
+            moved += delta
+            when (InfoSwipe.vertical(moved.x, moved.y, slop)) {
+                null -> Unit
+                false -> return@awaitEachGesture
+                true -> {
+                    val chosen = swipes.start(moved.y)
+                    if (chosen == InfoSwipe.Target.None) return@awaitEachGesture
+                    target = chosen
+                    change.consume()
+                    // What went past the slop moves it at once, so it doesn't lag behind the finger.
+                    swipes.drag(chosen, moved.y - sign(moved.y) * slop, change.position)
+                }
+            }
+        }
+    }
+}

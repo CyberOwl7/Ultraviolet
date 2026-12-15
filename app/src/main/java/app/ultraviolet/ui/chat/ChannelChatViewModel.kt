@@ -1,0 +1,952 @@
+package app.ultraviolet.ui.chat
+
+import android.content.Intent
+import android.os.SystemClock
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavController
+import androidx.navigation.toRoute
+import app.ultraviolet.R
+import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.chat.BadgeKinds
+import app.ultraviolet.chat.ChatDisplayPrefs
+import app.ultraviolet.chat.ChatDisplaySettings
+import app.ultraviolet.chat.ChatLog
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.twitch.live.LiveEvent
+import app.ultraviolet.ui.common.epochMillis
+import app.ultraviolet.live.BonusClaimer
+import app.ultraviolet.live.RewardLabel
+import app.ultraviolet.ui.channel.PowerUpPrice
+import app.ultraviolet.playback.NowPlaying
+import app.ultraviolet.session.SessionStore
+import app.ultraviolet.streaks.KnownStreak
+import app.ultraviolet.streaks.StreakWorker
+import app.ultraviolet.streaks.WatchStreaks
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.twitch.chat.ChatRepository
+import app.ultraviolet.twitch.chat.SharedChatEvents
+import app.ultraviolet.twitch.chat.SharedChatSession
+import app.ultraviolet.twitch.chat.getSharedChatSession
+import app.ultraviolet.twitch.eventsub.EventSubClient
+import app.ultraviolet.twitch.eventsub.EventSubEvent
+import app.ultraviolet.twitch.eventsub.SubscriptionSpec
+import app.ultraviolet.twitch.helix.BadgeSet
+import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.Poll
+import app.ultraviolet.twitch.helix.Prediction
+import app.ultraviolet.twitch.helix.User
+import app.ultraviolet.twitch.helix.blockUser
+import app.ultraviolet.twitch.helix.getBlockedUsers
+import app.ultraviolet.twitch.helix.getPolls
+import app.ultraviolet.twitch.helix.getPredictions
+import app.ultraviolet.twitch.helix.unblockUser
+import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.publicapi.ShareResult
+import app.ultraviolet.twitch.publicapi.WatchStreakInfo
+import app.ultraviolet.twitch.publicapi.ChannelPoints
+import app.ultraviolet.twitch.publicapi.ClaimResult
+import app.ultraviolet.twitch.publicapi.EmoteVariant
+import app.ultraviolet.twitch.publicapi.RedeemResult
+import app.ultraviolet.twitch.publicapi.TwitchPublic
+import app.ultraviolet.twitch.publicapi.ViewerGql
+import app.ultraviolet.twitch.stream.StreamEvent
+import app.ultraviolet.twitch.stream.StreamEvents
+import app.ultraviolet.ui.ChannelRoute
+import app.ultraviolet.ui.channel.ChatChannelTag
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import app.ultraviolet.live.LiveChannelEvents
+import app.ultraviolet.live.PointsLive
+import app.ultraviolet.live.PointsSignal
+
+/** The Shared Chat banner: the channels in the session ([confirmed] by Twitch, or only seen in messages as a guest). */
+data class SharedChatUi(val key: String, val channels: List<ChatChannelTag>, val confirmed: Boolean)
+
+/** Channel points and watch streak under the chat. */
+data class PointsUi(
+    val balance: Long? = null,
+    val streak: KnownStreak? = null,
+    /** The channel is on the watch streak list (reminders, lurk for the streak, missed streams saved). */
+    val streakReminder: Boolean = false,
+    /** The channel is on the auto-lurk list (lurked in the background by turns). */
+    val lurkListed: Boolean = false,
+    /** Why claiming or reading points doesn't work (a string resource), or null. */
+    val problem: Int? = null,
+    /** A bonus chest is waiting in this channel (until claimed, here or on Twitch's page). */
+    val bonusReady: Boolean = false,
+    /** The streamer has watch streaks turned off (Twitch's channel points settings say no streak bonus). */
+    val streaksOff: Boolean = false,
+    /** The channel has rewards the viewer can redeem here (twitch.tv login): the balance opens them. */
+    val canRedeem: Boolean = false,
+)
+
+/** The channel's rewards sheet (see RewardsSheet). */
+data class RewardsUi(
+    val balance: Long?,
+    /** Enabled rewards, cheapest first (paused, sold out and resting ones included, marked as such). */
+    val rewards: List<ChannelPoints.Reward>,
+    val state: RedeemState,
+    /** Power-ups (Twitch's own and custom ones, for points or Bits): apart from the rewards; Bits ones on Twitch's page. */
+    val powerUps: List<ChannelPoints.PowerUp> = emptyList(),
+    /** The viewer's Bits, when Twitch says (twitch.tv login). */
+    val bits: Long? = null,
+    /** Whether the channel is live now; null while unknown. Offline, rewards with a cooldown or limit wait for live. */
+    val live: Boolean? = null,
+    /** Rewards Twitch refused with STREAM_NOT_LIVE here (they wait for the stream whatever their settings say). */
+    val refusedOffline: Set<String> = emptySet(),
+    /** The viewer's redemptions and Twitch's refusals in this stream (own limit per stream, rests). */
+    val seen: StreamRedeems = StreamRedeems(),
+    /** Points up to which the sheet's "no confirmation" switch redeems with one tap (Settings, kept). */
+    val quickRedeemMax: Int = ChatDisplaySettings.DEFAULT_QUICK_REDEEM_MAX,
+    /** The "no confirmation" switch (kept until turned off). */
+    val quickRedeem: Boolean = false,
+    /** The rewards aren't known yet (first read under way). */
+    val loading: Boolean,
+)
+
+sealed interface RedeemState {
+    data object Idle : RedeemState
+    /** [rewardId]: a reward's id, or a power-up's type. */
+    data class Sending(val rewardId: String, val title: String) : RedeemState
+    data class Done(val title: String, val result: RedeemResult) : RedeemState
+}
+
+/** The channel's sub emotes for the emote power-ups (loaded when one of their pickers opens). */
+sealed interface PowerUpEmotes {
+    data object Idle : PowerUpEmotes
+    data object Loading : PowerUpEmotes
+    data class Ready(val emotes: List<EmoteVariant>) : PowerUpEmotes
+    data object Failed : PowerUpEmotes
+}
+
+/** An ongoing poll or prediction on the user's own channel, over the chat. */
+sealed interface ChatBanner {
+    val key: String
+
+    data class PollBanner(val poll: Poll) : ChatBanner {
+        override val key get() = "poll:" + poll.id
+    }
+
+    data class PredictionBanner(val prediction: Prediction) : ChatBanner {
+        override val key get() = "prediction:" + prediction.id
+    }
+}
+
+/** A user card for any viewer (moderators get theirs from ui/mod with these actions added). */
+data class ViewerCardUi(
+    val message: ChatMessage,
+    val user: User? = null,
+    /**
+     * ISO time; null = no date from Twitch (it shows follows to the channel's mods only, so for a viewer that's no
+     * answer, not "not following"); [followKnown] false while loading or when the request failed.
+     */
+    val followedAt: String? = null,
+    val followKnown: Boolean = false,
+    val followLoading: Boolean = true,
+    /** Live now, or when they last went live (null: loading or unknown). */
+    val lastLive: ViewerGql.LastLive? = null,
+    /** Their messages kept on the phone for this channel, newest first, with whether each was deleted. */
+    val history: List<Pair<ChatMessage, Boolean>> = emptyList(),
+    val count: Int = 0,
+    /** Null when unknown (guest, or the block list didn't load). */
+    val blocked: Boolean? = null,
+    val isMe: Boolean = false,
+)
+
+/** A badge tapped in chat. */
+data class BadgeInfoUi(val setId: String, val version: String, val title: String, val description: String, val imageUrl: String?)
+
+/**
+ * The channel screen's chat extras, apart from ChannelViewModel: Shared Chat (session, the other channels and their
+ * badges), the user card for everyone (with blocking), badge info, channel points (balance, auto-claim with the
+ * twitch.tv login), watch streak, and polls/predictions on the user's own channel. Reads the same [ChannelRoute].
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class ChannelChatViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    private val directory: ChannelDirectory,
+    private val session: SessionStore,
+    private val helix: HelixClient,
+    private val public: TwitchPublic,
+    private val eventSub: EventSubClient,
+    private val gql: ViewerGql,
+    private val display: ChatDisplaySettings,
+    private val chatLog: ChatLog,
+    private val streaks: WatchStreaks,
+    private val nowPlaying: NowPlaying,
+    private val dismissed: DismissedBanners,
+    private val cosmetics: app.ultraviolet.emotes.ChatCosmetics,
+    private val live: LiveChannelEvents,
+    private val bonusClaimer: BonusClaimer,
+    private val autoLurk: app.ultraviolet.streaks.AutoLurk,
+    private val redeemStore: StreamRedeemStore,
+) : ViewModel() {
+    private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
+    private val startLurking = savedState.get<Intent>(NavController.KEY_DEEP_LINK_INTENT)
+        ?.data?.getQueryParameter(StreakWorker.LURK_PARAM) == "1"
+
+    val prefs: StateFlow<ChatDisplayPrefs> = display.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, ChatDisplayPrefs())
+    private val _channel = MutableStateFlow<User?>(null)
+
+    private val _channels = MutableStateFlow<Map<String, ChatChannelTag>>(emptyMap())
+    /** Channel ID -> name and avatar of every channel chat may name (this one, Shared Chat partners). */
+    val channels: StateFlow<Map<String, ChatChannelTag>> = _channels.asStateFlow()
+
+    private val badgeSets = MutableStateFlow<Map<String, List<BadgeSet>>>(emptyMap())
+    /** Channel ID -> badge images of other channels (Shared Chat sources). */
+    val channelBadges: StateFlow<Map<String, Map<String, String>>> = badgeSets
+        .map { all -> all.mapValues { (_, sets) -> sets.flatMap { s -> s.versions.map { "${s.setId}/${it.id}" to it.imageUrl2x } }.toMap() } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    private val _points = MutableStateFlow<ChannelPoints?>(null)
+    val rewardLabels: StateFlow<Map<String, RewardLabel>> = _points.map { p -> p?.rewards?.mapValues { RewardLabel(it.value.title, it.value.cost.takeIf { c -> c > 0 }) }.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    /** Power-up type -> its price, for the labels over power-up messages in chat. */
+    val powerUpPrices: StateFlow<Map<String, PowerUpPrice>> = _points.map { p ->
+        p?.powerUps.orEmpty().associate { it.type to PowerUpPrice(points = it.cost.takeIf { c -> c > 0 }, bits = it.bits) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    private val pointsProblem = MutableStateFlow<Int?>(null)
+    /** Twitch refused an automatic claim for integrity: only the press on its page is left (other problems don't undo this). */
+    private var claimNeedsPage = false
+    /** The viewer's realtime points topic is delivering: no polling then (see followPointsEvents). */
+    private val pointsLive = MutableStateFlow(false)
+
+    /** Twitch's streak count at the last read here (null: not read yet). */
+    @Volatile private var lastStreakCount: Int? = null
+
+    private val _shareableStreak = MutableStateFlow<WatchStreakInfo?>(null)
+    /** The watch streak milestone Twitch offers to share in chat now (from the streak reads), else null. */
+    val shareableStreak: StateFlow<WatchStreakInfo?> = _shareableStreak.asStateFlow()
+
+    /**
+     * Shares the offered streak milestone in chat with [message] (optional). The offer stays until [streakShared]:
+     * the dialog finishes first (it may still send the message as a chat line), as clearing it here closed the
+     * dialog and cancelled that.
+     */
+    suspend fun shareStreak(message: String): ShareResult {
+        val user = _channel.value ?: return ShareResult.Failed("No channel")
+        val streak = _shareableStreak.value ?: return ShareResult.Failed("Nothing to share")
+        val milestone = streak.milestoneId ?: return ShareResult.Failed("Nothing to share")
+        val result = catching { gql.shareStreak(user.id, milestone, message) }.getOrElse { ShareResult.Failed(it.javaClass.simpleName) }
+        DebugLog.log("points", "Watch streak share (${streak.count}): $result")
+        return result
+    }
+
+    /** The share went through: the offer goes (Twitch marks it shared), and the streak is read again shortly. */
+    fun streakShared() {
+        _shareableStreak.value = null
+        _channel.value?.let { user ->
+            viewModelScope.launch {
+                delay(5_000)
+                refreshStreak(user.id)
+            }
+        }
+    }
+
+    val points: StateFlow<PointsUi> = combine(
+        _points,
+        _channel.flatMapLatest { u -> if (u == null) flowOf(null) else streaks.streak(u.id) },
+        _channel.flatMapLatest { u -> if (u == null) flowOf(false to false) else combine(streaks.isMarked(u.id), streaks.isLurkListed(u.id)) { a, b -> a to b } },
+        pointsProblem,
+    ) { p, streak, (marked, lurkListed), problem ->
+        PointsUi(p?.balance, streak, marked, lurkListed = lurkListed, problem = problem, bonusReady = p?.claimId != null, streaksOff = p?.watchStreaks == false, canRedeem = p?.rewards?.values?.any { it.enabled } == true || p?.powerUps?.any { it.enabled && !it.bitsPriced } == true)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, PointsUi())
+
+    // ---- Redeeming the channel's rewards (twitch.tv login; ui/chat/RewardsSheet.kt) ---------------------------
+    private val rewardsOpen = MutableStateFlow(false)
+    private val redeemState = MutableStateFlow<RedeemState>(RedeemState.Idle)
+    /** The rewards sheet while it is open, else null. */
+    private val channelLive = MutableStateFlow<Boolean?>(null)
+    private val bits = MutableStateFlow<Long?>(null)
+    private val refusedOffline = MutableStateFlow<Set<String>>(emptySet())
+    /** What this stream taught about the rewards (see RewardAvailability.kt); kept per channel while the app runs. */
+    private val streamRedeems = MutableStateFlow(StreamRedeems())
+    private val sheetExtras = combine(channelLive, bits, refusedOffline, prefs, streamRedeems) { live, b, refused, pr, sn ->
+        SheetExtras(live, b, refused, pr.quickRedeemMax, pr.quickRedeem, sn)
+    }
+    val rewards: StateFlow<RewardsUi?> = combine(rewardsOpen, _points, redeemState, sheetExtras) { open, p, r, x ->
+        if (!open) return@combine null
+        RewardsUi(
+            balance = p?.balance,
+            rewards = p?.rewards?.values?.filter { it.enabled }?.sortedWith(compareBy({ it.cost }, { it.title })).orEmpty(),
+            state = r,
+            powerUps = p?.powerUps?.filter { it.enabled }?.sortedWith(compareBy({ it.bitsPriced }, { it.cost }, { it.bits ?: Long.MAX_VALUE })).orEmpty(),
+            bits = x.bits,
+            live = x.live,
+            refusedOffline = x.refusedOffline,
+            seen = x.seen,
+            quickRedeemMax = x.quickRedeemMax,
+            quickRedeem = x.quickRedeem,
+            loading = p == null,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private data class SheetExtras(
+        val live: Boolean?,
+        val bits: Long?,
+        val refusedOffline: Set<String>,
+        val quickRedeemMax: Int,
+        val quickRedeem: Boolean,
+        val seen: StreamRedeems,
+    )
+
+    private fun rewardsChannelId(): String = _points.value?.channelId?.ifEmpty { null } ?: _channel.value?.id.orEmpty()
+
+    /** The channel whose saved [StreamRedeems] are in [streamRedeems] (read once, before the first change). */
+    private var seenChannel: String? = null
+
+    /**
+     * Reads what was saved for [id] before anything is counted or shown: the viewer's own redemption told by the
+     * points events (before the sheet was ever opened) must add to what was saved, not overwrite it.
+     */
+    private fun loadSeen(id: String) {
+        if (id.isEmpty() || seenChannel == id) return
+        seenChannel = id
+        streamRedeems.value = redeemStore.get(id)
+    }
+
+    private fun updateSeen(change: (StreamRedeems) -> StreamRedeems) {
+        val id = rewardsChannelId()
+        loadSeen(id)
+        val next = change(streamRedeems.value)
+        streamRedeems.value = next
+        redeemStore.put(id, next)
+    }
+
+    /** Re-reads the rewards every [REWARDS_REFRESH_MS] while the sheet is open: others' redemptions start rests too. */
+    private var rewardsRefresh: Job? = null
+
+    fun openRewards() {
+        if (redeemState.value !is RedeemState.Sending) redeemState.value = RedeemState.Idle
+        rewardsOpen.value = true
+        loadSeen(rewardsChannelId())
+        rewardsRefresh?.cancel()
+        rewardsRefresh = viewModelScope.launch {
+            // Others' redemptions and the streamer's changes as they happen (Hermes), between the reads below.
+            rewardsChannelId().takeIf { it.isNotEmpty() }?.let { id ->
+                launch {
+                    live.rewardChanges(id).collect { e ->
+                        when (e) {
+                            is LiveEvent.RewardUpdated -> _points.update { applyRewardState(it, e.state, null) }
+                            is LiveEvent.Redeemed -> applyRedemption(e)
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+            while (rewardsOpen.value) {
+                refreshRewards() // the latest costs, cooldowns and stock
+                delay(REWARDS_REFRESH_MS)
+            }
+        }
+        // Live or not decides which rewards Twitch takes now (offline: only those without cooldown or limits).
+        _channel.value?.let { user ->
+            viewModelScope.launch {
+                catching { directory.stream(user) }.onSuccess { stream ->
+                    channelLive.value = stream != null
+                    // Limits count per stream: a new stream starts the viewer's count over, and an ended one's
+                    // limits are gone.
+                    val streamId = stream?.id?.takeIf { it.isNotEmpty() }
+                    when {
+                        stream == null -> updateSeen { StreamRedeems() }
+                        streamId != null -> updateSeen { it.inStream(streamId) }
+                    }
+                }
+            }
+            viewModelScope.launch { refreshStreak(user.id) }
+        }
+        if (gql.hasLogin) viewModelScope.launch {
+            catching { gql.bitsBalance() }.onSuccess { bits.value = it }.onFailure { DebugLog.warn("points", "Bits balance not available: ${it.javaClass.simpleName}") }
+        }
+    }
+
+    fun setQuickRedeemMax(points: Int) = viewModelScope.launch { display.setQuickRedeemMax(points) }
+    fun setQuickRedeem(on: Boolean) = viewModelScope.launch { display.setQuickRedeem(on) }
+
+    /** The reward state a redemption's message carries, applied; it rests from the redemption's time (now if unreadable). */
+    private fun applyRedemption(e: LiveEvent.Redeemed) {
+        val state = e.rewardState ?: return
+        val at = epochMillis(e.redemption.redeemedAt) ?: System.currentTimeMillis()
+        _points.update { applyRewardState(it, state, at) }
+    }
+
+    fun closeRewards() {
+        rewardsOpen.value = false
+        rewardsRefresh?.cancel()
+        rewardsRefresh = null
+    }
+
+    /** [refreshPoints], then guesses from refusals give way to what Twitch's fresh list says. */
+    private suspend fun refreshRewards() {
+        refreshPoints()
+        updateSeen { it.settled(System.currentTimeMillis()) }
+    }
+
+    /** Redeems [reward] (with [text] if it asks for one); the outcome shows in the sheet. One at a time. */
+    fun redeem(reward: ChannelPoints.Reward, text: String?) {
+        val points = _points.value ?: return
+        if (redeemState.value is RedeemState.Sending) return
+        val channelId = points.channelId.ifEmpty { _channel.value?.id.orEmpty() }
+        if (channelId.isEmpty()) return
+        redeemState.value = RedeemState.Sending(reward.id, reward.title)
+        viewModelScope.launch {
+            val result = gql.redeem(channelId, reward, text)
+            redeemState.value = RedeemState.Done(reward.title, result)
+            when (result) {
+                RedeemResult.Redeemed -> {
+                    DebugLog.log("points", "Reward redeemed")
+                    _points.update { p -> p?.copy(balance = p.balance?.minus(reward.cost)?.coerceAtLeast(0)) }
+                    // Counted toward the viewer's limit, and resting at once (the list catches up below).
+                    updateSeen { it.redeemed(reward, System.currentTimeMillis()) }
+                    // The balance, the reward's cooldown and stock as Twitch now has them.
+                    delay(REFRESH_AFTER_REDEEM_MS)
+                    refreshPoints()
+                }
+                RedeemResult.IntegrityRequired -> DebugLog.warn("points", "Redeem refused: Twitch asks for an integrity check")
+                is RedeemResult.Refused -> {
+                    DebugLog.warn("points", "Redeem refused: ${result.code}")
+                    if (result.code.equals("STREAM_NOT_LIVE", ignoreCase = true)) {
+                        channelLive.value = false
+                        refusedOffline.update { it + reward.id }
+                    }
+                    // Kept, so the list shows it as such from now on (own limit, rest, sold out, paused).
+                    updateSeen { it.refused(reward, result.code, System.currentTimeMillis()) }
+                    refreshPoints() // the reward may have changed, rested or sold out meanwhile
+                }
+                is RedeemResult.Failed -> DebugLog.warn("points", "Redeem failed")
+                is RedeemResult.Unlocked -> Unit // only power-ups unlock emotes
+            }
+        }
+    }
+
+    private val _powerUpEmotes = MutableStateFlow<PowerUpEmotes>(PowerUpEmotes.Idle)
+    val powerUpEmotes: StateFlow<PowerUpEmotes> = _powerUpEmotes
+
+    /** Loads the sub emotes the emote power-ups offer, once (again after a failure or an unlock). */
+    fun loadPowerUpEmotes() {
+        val now = _powerUpEmotes.value
+        if (now is PowerUpEmotes.Ready || now == PowerUpEmotes.Loading) return
+        _points.value?.emoteVariants?.let {
+            _powerUpEmotes.value = PowerUpEmotes.Ready(it)
+            return
+        }
+        _powerUpEmotes.value = PowerUpEmotes.Loading
+        viewModelScope.launch {
+            catching { gql.emoteVariants(login) }
+                .onSuccess { _powerUpEmotes.value = it?.let { list -> PowerUpEmotes.Ready(list) } ?: PowerUpEmotes.Failed }
+                .onFailure {
+                    DebugLog.warn("points", "Power-up emotes not available: ${it.javaClass.simpleName}")
+                    _powerUpEmotes.value = PowerUpEmotes.Failed
+                }
+        }
+    }
+
+    /**
+     * Uses Twitch's own points power-up [powerUp] (named [title] in the sheet): with the [text] of a highlighted or
+     * sub-only-mode message, or the emote [emoteId] (named [emoteToken]) to unlock. The outcome shows in the sheet.
+     */
+    fun redeemPowerUp(powerUp: ChannelPoints.PowerUp, title: String, text: String?, emoteId: String?, emoteToken: String?) {
+        val points = _points.value ?: return
+        if (redeemState.value is RedeemState.Sending) return
+        val channelId = points.channelId.ifEmpty { _channel.value?.id.orEmpty() }
+        if (channelId.isEmpty()) return
+        redeemState.value = RedeemState.Sending(powerUp.type, title)
+        viewModelScope.launch {
+            val result = catching { gql.redeemPowerUp(channelId, powerUp, text, emoteId) }.getOrElse { RedeemResult.Failed(it.javaClass.simpleName) }.let { r ->
+                if (r is RedeemResult.Unlocked && r.token == null && r.emoteId == emoteId) r.copy(token = emoteToken) else r
+            }
+            redeemState.value = RedeemState.Done(title, result)
+            when (result) {
+                RedeemResult.Redeemed, is RedeemResult.Unlocked -> {
+                    DebugLog.log("points", "Power-up ${powerUp.type} used")
+                    _points.update { p -> p?.copy(balance = p.balance?.minus(powerUp.cost)?.coerceAtLeast(0)) }
+                    if (result is RedeemResult.Unlocked) _powerUpEmotes.value = PowerUpEmotes.Idle // that one is owned now
+                    delay(REFRESH_AFTER_REDEEM_MS)
+                    refreshPoints()
+                }
+                RedeemResult.IntegrityRequired -> DebugLog.warn("points", "Power-up refused: Twitch asks for an integrity check")
+                is RedeemResult.Refused -> {
+                    DebugLog.warn("points", "Power-up ${powerUp.type} refused: ${result.code}")
+                    refreshPoints()
+                }
+                is RedeemResult.Failed -> DebugLog.warn("points", "Power-up ${powerUp.type} failed: ${result.reason.take(120)}")
+            }
+        }
+    }
+
+    private val session_ = MutableStateFlow<SharedChatSession?>(null)
+    /** Channels seen as message sources without a known session (guests learn of Shared Chat only this way). */
+    private val seenSources = MutableStateFlow<Set<String>>(emptySet())
+
+    val shared: StateFlow<SharedChatUi?> = combine(session_, seenSources, _channels, dismissed.version) { s, seen, tags, _ ->
+        val me = _channel.value?.id
+        val (key, ids, confirmed) = when {
+            s != null && s.participants.size > 1 -> Triple("shared:" + s.sessionId, s.participantIds, true)
+            seen.isNotEmpty() -> Triple("shared:seen:" + seen.sorted().joinToString(","), listOfNotNull(me) + seen.toList(), false)
+            else -> return@combine null
+        }
+        if (key in dismissed) return@combine null
+        SharedChatUi(key, ids.map { id -> tags[id] ?: ChatChannelTag(id, "", "…") }, confirmed)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val polls = MutableStateFlow<Map<String, ChatBanner>>(emptyMap())
+    val banners: StateFlow<List<ChatBanner>> = combine(polls, dismissed.version) { all, _ ->
+        all.values.filter { it.key !in dismissed && it.isOngoing() }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _card = MutableStateFlow<ViewerCardUi?>(null)
+    val card: StateFlow<ViewerCardUi?> = _card.asStateFlow()
+    private val _badge = MutableStateFlow<BadgeInfoUi?>(null)
+    val badge: StateFlow<BadgeInfoUi?> = _badge.asStateFlow()
+
+    private val _toasts = MutableSharedFlow<Int>(extraBufferCapacity = 4)
+    /** Short confirmations (blocked, copied, ...) as string resources. */
+    val toasts: SharedFlow<Int> = _toasts
+
+    private var blockedIds: Set<String>? = null
+    private val requested = ConcurrentHashMap.newKeySet<String>()
+
+    init {
+        viewModelScope.launch { start() }
+    }
+
+    private suspend fun start() {
+        val user = runCatching { directory.user(login) }.getOrNull() ?: return
+        _channel.value = user
+        _channels.update { it + (user.id to user.tag()) }
+        viewModelScope.launch { loadBadges(user) }
+        viewModelScope.launch { followSharedChat(user) }
+        viewModelScope.launch { followPlayback(user) }
+        viewModelScope.launch { followPointsEvents(user) }
+        if (session.account?.userId == user.id) viewModelScope.launch { followOwnChannel(user.id) }
+        if (startLurking) {
+            nowPlaying.channel.first { it?.login == login }
+            nowPlaying.setLurking(true)
+        }
+    }
+
+    private fun User.tag() = ChatChannelTag(id, login, displayName, profileImageUrl.ifBlank { null })
+
+    // ---- Badges -----------------------------------------------------------------------------------------------
+
+    private suspend fun loadBadges(user: User) {
+        val sets = runCatching { directory.badges(user) }.getOrDefault(emptyList())
+        badgeSets.update { it + (user.id to sets) }
+    }
+
+    /** A badge was tapped: its name and description, from the channel it belongs to (or the global set). */
+    fun showBadge(badge: String, channelId: String) {
+        val setId = badge.substringBefore('/')
+        val version = badge.substringAfter('/')
+        if (setId == BadgeKinds.SEVEN_TV_SET) {
+            cosmetics.badge(version)?.let { _badge.value = BadgeInfoUi(setId, version, it.tooltip.ifBlank { it.name }, "7TV", it.url(4)) }
+            return
+        }
+        val sets = badgeSets.value[channelId] ?: badgeSets.value[_channel.value?.id].orEmpty()
+        val v = sets.lastOrNull { it.setId == setId }?.versions?.firstOrNull { it.id == version }
+        _badge.value = BadgeInfoUi(setId, version, v?.title?.ifBlank { null } ?: setId, v?.description.orEmpty(), v?.imageUrl4x?.ifBlank { v.imageUrl2x })
+    }
+
+    fun closeBadge() {
+        _badge.value = null
+    }
+
+    fun hideBadgeSet(setId: String) = viewModelScope.launch {
+        display.setBadgeSetHidden(setId, true)
+        _badge.value = null
+    }
+
+    // ---- Shared Chat ------------------------------------------------------------------------------------------
+
+    private suspend fun followSharedChat(user: User) {
+        if (session.account == null) return // guests: only what messages say (see channelSeen)
+        runCatching { helix.getSharedChatSession(user.id) }.getOrNull()?.let { setSession(it) }
+        eventSub.subscribe(SharedChatEvents.specs(user.id)).collect { e ->
+            if (e is EventSubEvent.Notification) {
+                runCatching { SharedChatEvents.parse(e.message.subscriptionType, e.message.event) }.onSuccess { setSession(it) }
+            }
+        }
+    }
+
+    private fun setSession(s: SharedChatSession?) {
+        session_.value = s
+        if (s == null) {
+            seenSources.value = emptySet()
+            return
+        }
+        // EventSub gives names; Helix only IDs.
+        _channels.update { tags ->
+            tags + s.participants.filter { it.login.isNotEmpty() && it.id !in tags }.associate { it.id to ChatChannelTag(it.id, it.login, it.name) }
+        }
+        s.participantIds.forEach(::channelSeen)
+    }
+
+    /** A message came from [channelId] (Shared Chat): look the channel up once, with its badges. */
+    fun channelSeen(channelId: String) {
+        if (channelId == _channel.value?.id || channelId.isBlank()) return
+        if (session_.value == null) seenSources.update { it + channelId }
+        if (!requested.add(channelId)) return
+        viewModelScope.launch {
+            val user = runCatching {
+                if (session.account != null) helix.getUsers(ids = listOf(channelId)).firstOrNull()
+                else public.channels(ids = listOf(channelId)).firstOrNull()?.user
+            }.getOrNull()
+            if (user == null) {
+                requested.remove(channelId)
+                return@launch
+            }
+            _channels.update { it + (user.id to user.tag()) }
+            loadBadges(user)
+        }
+    }
+
+    fun dismiss(key: String) = dismissed.add(key)
+
+    // ---- Channel points, auto-claim and watch streaks ---------------------------------------------------------
+
+    /**
+     * While this channel plays: "watched" for the streak, and the points every few minutes (claiming the bonus if
+     * allowed) unless Twitch's realtime points topic is delivering (with the twitch.tv login; then balance and
+     * "bonus ready" come as they happen, see [followPointsEvents]).
+     */
+    private suspend fun followPlayback(user: User) {
+        refreshPoints() // reward names and the balance once, if there's a web login
+        refreshStreak(user.id)
+        nowPlaying.channel.map { it?.login == login }.collectLatest { playing ->
+            if (!playing) return@collectLatest
+            coroutineScope {
+                // Stops with the playback (collectLatest cancels this block and its children).
+                launch {
+                    // Twitch paid the watch streak bonus (StreakEarned): the streak just grew, so read the count again
+                    // now instead of at the next 5-minute read (it stayed at the old number until then), and again a
+                    // little later in case Twitch's count updates after the bonus.
+                    streaks.streak(user.id).map { it?.keptAtMillis }.distinctUntilChanged().drop(1).collectLatest {
+                        for (wait in STREAK_REREAD_MS) {
+                            delay(wait)
+                            refreshStreak(user.id)
+                        }
+                    }
+                }
+                launch {
+                    delay(WatchStreaks.WATCHED_AFTER_MS)
+                    runCatching { directory.stream(user) }.getOrNull()?.let {
+                        // For the reminder only; whether the streak grew is Twitch's count alone (the reads below).
+                        streaks.recordWatched(user.id, it.id)
+                    }
+                }
+                launch {
+                    // The streak shown is only ever Twitch's count: read on joining (playback starting here), then
+                    // re-checked at STREAK_EARLY_AT_MS (3 times in the first 10 minutes: Twitch counts the stream
+                    // a few minutes in), then every 5 minutes. Channels with streaks off skip the early re-checks.
+                    refreshStreak(user.id)
+                    var waited = 0L
+                    for (at in STREAK_EARLY_AT_MS) {
+                        delay(at - waited)
+                        waited = at
+                        if (_points.value?.watchStreaks != false) refreshStreak(user.id)
+                    }
+                    while (true) {
+                        delay(POINTS_EVERY_MS)
+                        refreshStreak(user.id)
+                    }
+                }
+                while (true) {
+                    delay(POINTS_EVERY_MS)
+                    if (!pointsLive.value) refreshPoints()
+                }
+            }
+        }
+    }
+
+    /** The viewer's points events (Hermes, `community-points-user-v1`): balance and the bonus as they happen. */
+    private suspend fun followPointsEvents(user: User) {
+        var wasLive = false
+        live.userPointsFeed().collect { s ->
+            when (s) {
+                is PointsSignal.Live -> {
+                    pointsLive.value = s.on
+                    // Back after a gap (reconnect): read once what may have been missed meanwhile.
+                    if (s.on && !wasLive && _points.value != null) refreshPoints()
+                    if (s.on != wasLive) DebugLog.log("points", if (s.on) "Points events live: polling paused" else "Points events not live: polling")
+                    wasLive = s.on
+                }
+                is PointsSignal.Event -> {
+                    val e = s.event
+                    // The viewer's own redemption here, in this app or anywhere else: counted toward their limit.
+                    if (e is LiveEvent.Redeemed && !e.powerUp && e.channelId == rewardsChannelId()) {
+                        updateSeen { it.told(e.redemption.reward.id, e.redemption.id) }
+                        applyRedemption(e)
+                    }
+                    val before = _points.value?.claimId
+                    _points.update { PointsLive.apply(it, s.event, user.id) }
+                    val claim = _points.value?.claimId
+                    if (claim != null && claim != before) {
+                        DebugLog.log("points", "Bonus ready (points events)")
+                        claimIfAllowed(user.id, claim)
+                    }
+                }
+            }
+        }
+    }
+
+    /** The current watch streak as Twitch has it (website GQL, twitch.tv login): shown under the chat. */
+    private suspend fun refreshStreak(channelId: String) {
+        if (!gql.hasLogin) return
+        catching { gql.watchStreak(channelId) }
+            .onSuccess { s ->
+                if (s != null && s.count != lastStreakCount) DebugLog.log("streaks", "Watch streak in $login (Twitch): ${lastStreakCount?.let { "$it → " }.orEmpty()}${s.count}")
+                if (s != null) lastStreakCount = s.count
+                s?.let { streaks.recordCount(channelId, it.count) }
+                if (s != null) _shareableStreak.value = s.takeIf { it.shareable }
+            }
+            .onFailure { DebugLog.warn("points", "Watch streak not available: ${it.javaClass.simpleName}") }
+    }
+
+    private suspend fun refreshPoints() {
+        if (!gql.hasLogin) return
+        val p = catching {
+            gql.channelPoints(login)
+        }.orElse { e ->
+            DebugLog.warn("points", "Channel points not available: ${e.javaClass.simpleName}")
+            if (!claimNeedsPage) pointsProblem.value = R.string.points_unavailable
+            return
+        } ?: return
+        // A rest known from a redemption stays until it ends when Twitch's list doesn't say (RewardAvailability).
+        _points.value = keepKnownRests(_points.value, p, System.currentTimeMillis())
+        val claim = p.claimId ?: return
+        claimIfAllowed(p.channelId.ifEmpty { _channel.value?.id.orEmpty() }, claim)
+    }
+
+    /**
+     * The automatic claim (Settings › Chat › auto-claim). Once Twitch refused it for integrity, only the press on
+     * Twitch's own page ([pressOnPage], the accessibility option) is left.
+     */
+    private suspend fun claimIfAllowed(channelId: String, claim: String) {
+        if (!gql.hasLogin || !prefs.value.autoClaim) return
+        if (claimNeedsPage) {
+            pressOnPage(claim)
+            return
+        }
+        when (gql.claim(channelId, claim)) {
+            ClaimResult.Claimed -> {
+                DebugLog.log("points", "Bonus claimed")
+                _points.update { if (it?.claimId == claim) it.copy(claimId = null) else it }
+                // The balance a moment later includes the bonus (with live points events it comes by itself).
+                if (pointsLive.value) return
+                delay(2_000)
+                runCatching { gql.channelPoints(login) }.getOrNull()?.let { _points.value = it }
+            }
+            ClaimResult.IntegrityRequired -> {
+                DebugLog.warn("points", "Claim refused: Twitch asks for an integrity check; auto-claim paused")
+                claimNeedsPage = true
+                pointsProblem.value = R.string.points_integrity
+                pressOnPage(claim)
+            }
+            is ClaimResult.Failed -> {
+                DebugLog.warn("points", "Claim failed")
+                if (!claimNeedsPage) pointsProblem.value = R.string.points_claim_failed
+            }
+        }
+    }
+
+    private var pressJob: Job? = null
+    private var lastPressMs = 0L
+    /** Tapped while the automatic press ran: what to do if it fails (open Twitch's page). */
+    private var askedFallback: (() -> Unit)? = null
+
+    /**
+     * Settings › Chat › "Claim on Twitch's page for me": the bonus button pressed on Twitch's page in the background
+     * ([BonusClaimer]), at most once a minute, in its own job (the points events keep flowing meanwhile).
+     */
+    private fun pressOnPage(claim: String, asked: Boolean = false, onFailed: () -> Unit = {}) {
+        if (asked && pressJob?.isActive == true) {
+            // Already pressing (the automatic claim): say so, and open the page if that press fails.
+            _toasts.tryEmit(R.string.points_claiming)
+            askedFallback = onFailed
+            return
+        }
+        if ((!asked && !prefs.value.claimOnPage) || pressJob?.isActive == true) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastPressMs != 0L && now - lastPressMs < PRESS_INTERVAL_MS) return
+        lastPressMs = now
+        pressJob = viewModelScope.launch {
+            if (asked) _toasts.tryEmit(R.string.points_claiming)
+            val ok = bonusClaimer.claim(login)
+            val fallback = if (asked) onFailed else askedFallback
+            askedFallback = null
+            if (!ok) {
+                fallback?.invoke()
+                return@launch
+            }
+            delay(4_000)
+            if (_points.value?.claimId == claim) runCatching { gql.channelPoints(login) }.getOrNull()?.let { _points.value = it }
+            if (_points.value?.claimId != claim) DebugLog.log("points", "Bonus claimed on Twitch's page")
+        }
+    }
+
+    /**
+     * The bonus chip or "Claim" tapped: Twitch's button pressed on its page in the background, without opening it
+     * ([BonusClaimer]). [openPage] (Twitch's page on screen) only where that can't work or didn't.
+     */
+    fun claimNow(openPage: () -> Unit) {
+        val claim = _points.value?.claimId
+        if (claim == null || !gql.hasLogin || !bonusClaimer.supported()) { openPage(); return }
+        lastPressMs = 0L // asked for: not held back by the automatic press's pause
+        pressOnPage(claim, asked = true, onFailed = { _toasts.tryEmit(R.string.points_claim_page); openPage() })
+    }
+
+    fun setStreakReminder(on: Boolean) {
+        val user = _channel.value ?: return
+        // Nothing to keep here: say so instead of reminding for a streak that can't grow.
+        if (on && _points.value?.watchStreaks == false) {
+            _toasts.tryEmit(R.string.streak_off_no_reminder)
+            return
+        }
+        viewModelScope.launch {
+            streaks.setMarked(user.id, user.login, on)
+            _toasts.tryEmit(if (on) R.string.streak_reminder_on else R.string.streak_reminder_off)
+        }
+    }
+
+    fun setLurkListed(on: Boolean) {
+        val user = _channel.value ?: return
+        viewModelScope.launch {
+            streaks.setLurkListed(user.id, user.login, on)
+            _toasts.tryEmit(
+                when {
+                    !on -> R.string.lurk_list_off
+                    autoLurk.current().enabled -> R.string.lurk_list_on
+                    else -> R.string.lurk_list_on_off
+                },
+            )
+        }
+    }
+
+    // ---- Own channel: polls and predictions --------------------------------------------------------------------
+
+    private suspend fun followOwnChannel(channelId: String) {
+        runCatching { helix.getPolls(channelId, 1) }.getOrNull()?.firstOrNull()?.let { put(ChatBanner.PollBanner(it)) }
+        runCatching { helix.getPredictions(channelId, 1) }.getOrNull()?.firstOrNull()?.let { put(ChatBanner.PredictionBanner(it)) }
+        // The same subscriptions as ChatRepository's for the own channel (EventSubClient shares them).
+        val specs: List<SubscriptionSpec> = StreamEvents.specs(channelId).filter { it.type in ChatRepository.OWN_CHANNEL_TYPES }
+        eventSub.subscribe(specs).collect { e ->
+            if (e !is EventSubEvent.Notification) return@collect
+            when (val event = StreamEvents.parse(e.message)) {
+                is StreamEvent.PollUpdate -> put(ChatBanner.PollBanner(event.poll))
+                is StreamEvent.PredictionUpdate -> put(ChatBanner.PredictionBanner(event.prediction))
+                else -> Unit
+            }
+        }
+    }
+
+    private fun put(banner: ChatBanner) = polls.update { it + (banner.key to banner) }
+
+    private fun ChatBanner.isOngoing(): Boolean = when (this) {
+        is ChatBanner.PollBanner -> poll.isActive
+        is ChatBanner.PredictionBanner -> prediction.isOpen
+    }
+
+    // ---- User card --------------------------------------------------------------------------------------------
+
+    fun openCard(m: ChatMessage) {
+        val me = session.account
+        _card.value = ViewerCardUi(m, isMe = me?.userId == m.userId, blocked = blockedIds?.let { m.userId in it })
+        val channelId = m.originChannelId.ifEmpty { _channel.value?.id.orEmpty() }
+        viewModelScope.launch {
+            val user = runCatching { directory.user(m.login) }.getOrNull()
+            update(m) { it.copy(user = user) }
+        }
+        viewModelScope.launch {
+            // Helix tells only moderators; the website's API tells anyone (unofficial, may fail).
+            val result = runCatching { gql.followedAt(m.userId, channelId) }
+            update(m) { it.copy(followedAt = result.getOrNull(), followKnown = result.isSuccess, followLoading = false) }
+        }
+        viewModelScope.launch {
+            val lastLive = runCatching { gql.lastLive(m.userId) }.getOrNull()
+            update(m) { it.copy(lastLive = lastLive) }
+        }
+        viewModelScope.launch {
+            val history = chatLog.byUser(m.channelId, m.userId, CARD_HISTORY)
+            val count = chatLog.countByUser(m.channelId, m.userId)
+            update(m) { it.copy(history = history, count = count) }
+        }
+        if (me != null && blockedIds == null) {
+            viewModelScope.launch {
+                blockedIds = runCatching { helix.getBlockedUsers(me.userId).map { it.userId }.toSet() }.getOrNull()
+                update(m) { it.copy(blocked = blockedIds?.let { ids -> m.userId in ids }) }
+            }
+        }
+    }
+
+    private fun update(m: ChatMessage, change: (ViewerCardUi) -> ViewerCardUi) =
+        _card.update { if (it?.message?.userId == m.userId) change(it) else it }
+
+    fun closeCard() {
+        _card.value = null
+    }
+
+    fun setBlocked(userId: String, block: Boolean) {
+        if (session.account == null) return
+        viewModelScope.launch {
+            val ok = runCatching { if (block) helix.blockUser(userId) else helix.unblockUser(userId) }.isSuccess
+            if (ok) {
+                blockedIds = (blockedIds ?: emptySet()).let { if (block) it + userId else it - userId }
+                _card.update { if (it?.message?.userId == userId) it.copy(blocked = block) else it }
+            }
+            _toasts.tryEmit(
+                when {
+                    !ok -> R.string.card_block_failed
+                    block -> R.string.card_blocked
+                    else -> R.string.card_unblocked
+                },
+            )
+        }
+    }
+
+    val loggedIn: Boolean get() = session.account != null
+
+    /** Whether [userId] is blocked, if the block list was loaded (it is with the first user card). */
+    fun blockedState(userId: String): Boolean? = blockedIds?.let { userId in it }
+
+    fun isMe(userId: String): Boolean = session.account?.userId == userId
+
+    private companion object {
+        const val POINTS_EVERY_MS = 5 * 60_000L
+        /** Waits between re-reads of the watch streak after its bonus: right away, then twice more. */
+        val STREAK_REREAD_MS = listOf(0L, 20_000L, 90_000L)
+        /** Re-checks of the watch streak after playback starts here (since the start): 3 in the first 10 minutes. */
+        val STREAK_EARLY_AT_MS = listOf(3 * 60_000L, 6 * 60_000L, 10 * 60_000L)
+        const val REFRESH_AFTER_REDEEM_MS = 1_500L
+        /** How often the open rewards sheet re-reads Twitch's list. */
+        const val REWARDS_REFRESH_MS = 20_000L
+        const val CARD_HISTORY = 100
+    }
+}
+
+private const val PRESS_INTERVAL_MS = 60_000L
