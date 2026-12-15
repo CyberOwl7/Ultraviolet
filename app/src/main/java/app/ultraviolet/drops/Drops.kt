@@ -1,0 +1,494 @@
+package app.ultraviolet.drops
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import app.ultraviolet.MainActivity
+import app.ultraviolet.R
+import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.di.AppScope
+import app.ultraviolet.multi.MultiStreams
+import app.ultraviolet.notify.NotificationPrefs
+import app.ultraviolet.notify.QuietHours
+import app.ultraviolet.notify.QuietMode
+import app.ultraviolet.playback.NowPlaying
+import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.chat.NoticeCategory
+import app.ultraviolet.twitch.chat.NoticeInfo
+import app.ultraviolet.twitch.gql.DropCampaign
+import app.ultraviolet.twitch.gql.DropClaimResult
+import app.ultraviolet.twitch.gql.DropsGql
+import app.ultraviolet.twitch.gql.DropsInventory
+import app.ultraviolet.twitch.gql.TimedDrop
+import app.ultraviolet.twitch.live.DropEvent
+import app.ultraviolet.twitch.live.DropEvents
+import app.ultraviolet.twitch.live.HermesClient
+import app.ultraviolet.twitch.live.HermesEvent
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.time.Instant
+import java.util.Calendar
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Twitch drops for the twitch.tv web login: what is being earned (Twitch's inventory, read with [DropsGql]), live
+ * progress and "earned" events from the viewer's drops topic on Hermes ([DropEvents]) while something plays, and
+ * claiming (automatically when [DropsSettings.autoClaim], else from the Drops window or the bar under the chat).
+ * Each earned or claimed drop goes into the Drops window's list ([notes], kept per account in [FILE]), the chat of
+ * the channel it was earned in ([chatEvents]) and, if wanted, a notification (quiet hours apply).
+ *
+ * Progress itself comes from the minutes the app reports as watched (Settings › Watch streak, "minute-watched"), or
+ * from Twitch presence; this class only reads and claims.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@Singleton
+class Drops @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val gql: DropsGql,
+    private val hermes: HermesClient,
+    private val webLogin: WebLoginStore,
+    private val directory: ChannelDirectory,
+    private val nowPlaying: NowPlaying,
+    private val multi: MultiStreams,
+    private val notificationPrefs: NotificationPrefs,
+    val prefs: DropsPrefs,
+    @AppScope private val scope: CoroutineScope,
+) {
+    private val inventory = MutableStateFlow<DropsInventory?>(null)
+    private val progress = MutableStateFlow<Map<String, DropEvent.Progress>>(emptyMap())
+    private val instances = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val claimedHere = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The inventory with what came live since it was read; null before the first read (or without a web login). */
+    val view: StateFlow<DropsInventory?> = combine(inventory, progress, instances, claimedHere) { inv, p, i, c ->
+        inv?.let { DropsState.apply(it, p, i, c) }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** [view] as it is right now (the state flow follows a moment later). */
+    private fun current(): DropsInventory? =
+        inventory.value?.let { DropsState.apply(it, progress.value, instances.value, claimedHere.value) }
+
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
+    private val _problem = MutableStateFlow<Int?>(null)
+    /** Why the inventory couldn't be read (a string resource), or null. */
+    val problem: StateFlow<Int?> = _problem.asStateFlow()
+
+    private val _claiming = MutableStateFlow<Set<String>>(emptySet())
+    /** Drop IDs being claimed right now. */
+    val claiming: StateFlow<Set<String>> = _claiming.asStateFlow()
+
+    private val _notes = MutableStateFlow<List<DropNote>>(emptyList())
+    val notes: StateFlow<List<DropNote>> = _notes.asStateFlow()
+
+    /** Unread notes plus drops waiting to be claimed: the count on the menu entry. */
+    val badge: StateFlow<Int> = combine(_notes, view) { n, v -> n.count { !it.read } + (v?.claimable?.size ?: 0) }
+        .stateIn(scope, SharingStarted.Eagerly, 0)
+
+    private val _open = MutableStateFlow(false)
+    /** The Drops window is open. */
+    val open: StateFlow<Boolean> = _open.asStateFlow()
+
+    /** The twitch.tv web login is there (drops need it). */
+    val hasLogin: StateFlow<Boolean> = webLogin.login.map { it != null }.stateIn(scope, SharingStarted.Eagerly, webLogin.login.value != null)
+
+    /** Channel ID → (drop ID, minutes, required) from progress events and session reads. */
+    private val channelSessions = MutableStateFlow<Map<String, Triple<String, Int, Int>>>(emptyMap())
+
+    private val notices = MutableSharedFlow<Pair<String, ChatEvent.Notice>>(extraBufferCapacity = 8)
+    private val tried = HashSet<String>()
+    private val refreshLock = Mutex()
+    private var lastRefreshMs = 0L
+    private var owner: String? = null
+    private var refreshJob: Job? = null
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val file get() = File(context.filesDir, FILE)
+    private val writes = Dispatchers.IO.limitedParallelism(1)
+
+    @Serializable
+    private data class Stored(val owner: String, val notes: List<DropNote>)
+
+    init {
+        scope.launch {
+            webLogin.login.collectLatest { login -> switchAccount(login) }
+        }
+        // Only while a stream plays (screen, mini player, background lurk or multi-view): that's when drops progress.
+        scope.launch {
+            combine(webLogin.login, nowPlaying.channel.map { it != null }, multi.playing) { login, single, tiles -> login to (single || tiles) }
+                .distinctUntilChanged()
+                .collectLatest { (login, playing) -> if (login != null && playing) follow(login) }
+        }
+    }
+
+    // ---- The window -------------------------------------------------------------------------------------------
+
+    fun openWindow() {
+        _open.value = true
+        refresh()
+    }
+
+    fun closeWindow() {
+        _open.value = false
+        markAllRead()
+    }
+
+    fun markAllRead() {
+        if (_notes.value.none { !it.read }) return
+        _notes.update { list -> list.map { it.copy(read = true) } }
+        save()
+    }
+
+    fun clearNotes() {
+        _notes.value = emptyList()
+        save()
+    }
+
+    /** A drops notification was tapped: MainActivity passes its intent here. */
+    fun handle(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN) openWindow()
+    }
+
+    // ---- Reading ----------------------------------------------------------------------------------------------
+
+    /** Reads the inventory again (now, unless a read is running). */
+    fun refresh(): Job {
+        refreshJob?.takeIf { it.isActive }?.let { return it }
+        return scope.launch { read() }.also { refreshJob = it }
+    }
+
+    private suspend fun read() = refreshLock.withLock {
+        if (!gql.hasLogin) {
+            inventory.value = null
+            _problem.value = null
+            return@withLock
+        }
+        _loading.value = true
+        try {
+            catching { gql.inventory() }
+                .onSuccess { inv ->
+                    lastRefreshMs = System.currentTimeMillis()
+                    // Fresh minutes and IDs from Twitch replace what came live before.
+                    inventory.value = inv
+                    progress.value = emptyMap()
+                    instances.value = emptyMap()
+                    claimedHere.value = emptySet()
+                    _problem.value = null
+                    if (inv != null) DebugLog.log(TAG, "Inventory: ${inv.inProgress.size} campaigns in progress, ${inv.claimable.size} to claim, ${inv.available.size} others")
+                }
+                .onFailure {
+                    DebugLog.warn(TAG, "Inventory not available: ${it.javaClass.simpleName}")
+                    _problem.value = R.string.drops_unavailable
+                }
+        } finally {
+            _loading.value = false
+        }
+        claimWaiting()
+    }
+
+    /** Auto-claim on: claims what the last read found earned and not tried yet. */
+    private suspend fun claimWaiting() {
+        if (!prefs.current().autoClaim) return
+        val inv = current() ?: return
+        val waiting = DropsState.toClaim(inv, tried)
+        if (waiting.isEmpty()) return
+        val channelId = playingChannelId()
+        waiting.forEach { (c, d) -> claim(c, d, channelId) }
+    }
+
+    /** What Twitch says [channelId] earns now (for the bar under its chat); remembered for [channelDrop]. */
+    suspend fun readSession(channelId: String) {
+        if (!gql.hasLogin || channelId.isBlank()) return
+        catching { gql.currentSession(channelId) }
+            .onSuccess { s ->
+                channelSessions.update { m ->
+                    if (s == null) m - channelId else m + (channelId to Triple(s.dropId, s.currentMinutes, s.requiredMinutes))
+                }
+                // A drop the inventory doesn't know yet (a campaign just started): read it again, not too often.
+                if (s != null && inventory.value?.drop(s.dropId) == null) refreshIfStale()
+            }
+            .onFailure { DebugLog.warn(TAG, "Drop session not available: ${it.javaClass.simpleName}") }
+    }
+
+    /** The drop [channelId] earns, live; null when none (or unknown). */
+    fun channelDrop(channelId: String): Flow<ChannelDrop?> = combine(view, channelSessions) { inv, sessions ->
+        val s = sessions[channelId]
+        DropsState.channelDrop(inv, s?.first, s?.second ?: 0, s?.third ?: 0)
+    }.distinctUntilChanged()
+
+    /** The drop cards for [channelId]'s chat, as they happen (nothing is replayed). */
+    fun chatEvents(channelId: String): Flow<ChatEvent> = notices.filter { it.first == channelId }.map { it.second }
+
+    private fun refreshIfStale() {
+        if (System.currentTimeMillis() - lastRefreshMs > MIN_REFRESH_MS) refresh()
+    }
+
+    // ---- Live -------------------------------------------------------------------------------------------------
+
+    /** Runs while [login] watches something: the drops topic, and a fresh inventory now and then. */
+    private suspend fun follow(login: String) = coroutineScope {
+        val userId = runCatching { directory.user(login)?.id }.getOrNull()
+        launch {
+            while (true) {
+                if (System.currentTimeMillis() - lastRefreshMs > MIN_REFRESH_MS) read()
+                delay(REFRESH_MS)
+            }
+        }
+        if (userId == null) {
+            DebugLog.warn(TAG, "Drop events: couldn't look up the web login's user ID")
+            return@coroutineScope
+        }
+        hermes.topic(DropEvents.topic(userId), auth = true).collect { e ->
+            when (e) {
+                is HermesEvent.Message -> DropEvents.parse(e.type, e.payload)?.let { onEvent(it) }
+                is HermesEvent.Refused -> DebugLog.warn(TAG, "Drop events refused by Twitch (${e.code.take(20)})")
+                is HermesEvent.Subscribed -> DebugLog.log(TAG, "Drop events live")
+            }
+        }
+    }
+
+    private suspend fun onEvent(e: DropEvent) {
+        when (e) {
+            is DropEvent.Progress -> {
+                progress.update { it + (e.dropId to e) }
+                e.channelId?.let { ch -> channelSessions.update { it + (ch to Triple(e.dropId, e.currentMinutes, e.requiredMinutes)) } }
+                if (inventory.value?.drop(e.dropId) == null) refreshIfStale()
+            }
+            is DropEvent.Claimable -> {
+                DebugLog.log(TAG, "Drop earned (drop events)")
+                instances.update { it + (e.dropId to e.instanceId) }
+                val found = current()?.drop(e.dropId) ?: run {
+                    read()
+                    current()?.drop(e.dropId)
+                }
+                val channelId = e.channelId ?: playingChannelId()
+                if (found == null) {
+                    // Not in the inventory (yet): claim by the ID alone when allowed, and say so without a name.
+                    if (prefs.current().autoClaim && tried.add(e.instanceId)) claimById(e.instanceId)
+                    return
+                }
+                val (campaign, drop) = found
+                if (prefs.current().autoClaim) {
+                    claim(campaign, drop.copy(instanceId = drop.instanceId ?: e.instanceId), channelId)
+                } else {
+                    earned(campaign, drop, channelId)
+                }
+            }
+        }
+    }
+
+    // ---- Claiming ---------------------------------------------------------------------------------------------
+
+    /** Claims [drop] (from the window or the bar): its rewards go to the account. */
+    fun claimNow(campaign: DropCampaign, drop: TimedDrop) {
+        scope.launch { claim(campaign, drop, playingChannelId(), byHand = true) }
+    }
+
+    /** Claims everything earned (the window's "Claim all"). */
+    fun claimAll() {
+        scope.launch {
+            val channelId = playingChannelId()
+            current()?.claimable?.forEach { (c, d) -> claim(c, d, channelId, byHand = true) }
+        }
+    }
+
+    private suspend fun claim(campaign: DropCampaign, drop: TimedDrop, channelId: String?, byHand: Boolean = false) {
+        val instance = drop.instanceId ?: return
+        if (!byHand && !tried.add(instance)) return
+        tried.add(instance)
+        if (drop.id in _claiming.value) return
+        _claiming.update { it + drop.id }
+        val result = try {
+            catching { gql.claim(instance) }.getOrElse { DropClaimResult.Failed(it.javaClass.simpleName) }
+        } finally {
+            _claiming.update { it - drop.id }
+        }
+        DebugLog.log(TAG, "Drop claim: ${result.javaClass.simpleName}")
+        when (result) {
+            DropClaimResult.Claimed, DropClaimResult.AlreadyClaimed -> {
+                claimedHere.update { it + drop.id }
+                if (result == DropClaimResult.Claimed) tell(DropNote.Kind.Claimed, campaign, drop, channelId)
+                // Twitch starts the next drop a little after a claim: read again shortly.
+                scope.launch { delay(8_000); refresh() }
+            }
+            DropClaimResult.IntegrityRequired -> tell(DropNote.Kind.ClaimOnTwitch, campaign, drop, channelId)
+            is DropClaimResult.Failed -> {
+                DebugLog.warn(TAG, "Drop claim failed: ${result.reason.take(80)}")
+                if (!byHand) tell(DropNote.Kind.Ready, campaign, drop, channelId)
+            }
+        }
+    }
+
+    private suspend fun claimById(instanceId: String) {
+        val result = catching { gql.claim(instanceId) }.getOrElse { DropClaimResult.Failed(it.javaClass.simpleName) }
+        DebugLog.log(TAG, "Drop claim (not in the inventory): ${result.javaClass.simpleName}")
+        scope.launch { delay(8_000); refresh() }
+    }
+
+    private suspend fun earned(campaign: DropCampaign, drop: TimedDrop, channelId: String?) {
+        val instance = drop.instanceId
+        if (instance != null && !tried.add(instance)) return
+        tell(DropNote.Kind.Ready, campaign, drop, channelId)
+    }
+
+    // ---- Telling ----------------------------------------------------------------------------------------------
+
+    private suspend fun tell(kind: DropNote.Kind, campaign: DropCampaign, drop: TimedDrop, channelId: String?) {
+        val now = System.currentTimeMillis()
+        val note = DropNote(
+            id = "${kind.name}:${drop.id}",
+            kind = kind,
+            dropName = drop.name.ifBlank { drop.rewards.firstOrNull()?.name.orEmpty() },
+            gameName = campaign.gameName,
+            campaignName = campaign.name,
+            imageUrl = drop.imageUrl,
+            atMs = now,
+            read = _open.value,
+        )
+        _notes.update { DropsState.add(it, note) }
+        save()
+        val settings = prefs.current()
+        if (settings.chatNotices && channelId != null) notices.tryEmit(channelId to chatNotice(note, channelId))
+        if (settings.notify) notify(note)
+    }
+
+    private fun text(note: DropNote): String = when (note.kind) {
+        DropNote.Kind.Claimed -> context.getString(R.string.drops_note_claimed, note.dropName)
+        DropNote.Kind.Ready -> context.getString(R.string.drops_note_ready, note.dropName)
+        DropNote.Kind.ClaimOnTwitch -> context.getString(R.string.drops_note_claim_on_twitch, note.dropName)
+    }
+
+    private fun chatNotice(note: DropNote, channelId: String): ChatEvent.Notice = ChatEvent.Notice(
+        id = "uv-drop-${note.id}-${note.atMs}",
+        kind = "uv-drop",
+        text = text(note) + if (note.gameName.isNotBlank()) " · ${note.gameName}" else "",
+        userMessage = null,
+        info = NoticeInfo(
+            NoticeCategory.OTHER,
+            channelId = channelId,
+            color = DROP_COLOR,
+            timestamp = Instant.ofEpochMilli(note.atMs).toString(),
+            params = mapOf("category" to "drop", "drop" to note.dropName),
+        ),
+    )
+
+    private suspend fun notify(note: DropNote) {
+        val canPost = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!canPost) return
+        val quiet = notificationPrefs.current()
+        val cal = Calendar.getInstance()
+        if (quiet.quietMode != QuietMode.Off &&
+            QuietHours.contains(quiet.quietStart, quiet.quietEnd, cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE))
+        ) {
+            DebugLog.log(TAG, "Drop notification held back: quiet hours")
+            return
+        }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, context.getString(R.string.drops_channel), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        val open = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, MainActivity::class.java).setAction(ACTION_OPEN)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val sub = listOf(note.gameName, note.campaignName).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+        @Suppress("MissingPermission")
+        NotificationManagerCompat.from(context).notify(
+            NOTIFICATION_TAG, note.id.hashCode(),
+            NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(text(note))
+                .setContentText(sub)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build(),
+        )
+    }
+
+    private suspend fun playingChannelId(): String? {
+        val playing = nowPlaying.channel.value ?: return null
+        return runCatching { directory.user(playing.login)?.id }.getOrNull()
+    }
+
+    // ---- Account and storage ----------------------------------------------------------------------------------
+
+    private suspend fun switchAccount(login: String?) {
+        if (login == owner && login != null) return
+        owner = login
+        inventory.value = null
+        progress.value = emptyMap()
+        instances.value = emptyMap()
+        claimedHere.value = emptySet()
+        channelSessions.value = emptyMap()
+        tried.clear()
+        lastRefreshMs = 0L
+        val stored = withContext(Dispatchers.IO) {
+            runCatching { json.decodeFromString(Stored.serializer(), file.readText()) }.getOrNull()
+        }
+        _notes.value = stored?.takeIf { login != null && it.owner == login }?.notes.orEmpty()
+    }
+
+    private fun save() {
+        val o = owner ?: return
+        val snapshot = Stored(o, _notes.value)
+        scope.launch(writes) {
+            runCatching {
+                val tmp = File(context.filesDir, "$FILE.tmp")
+                tmp.writeText(json.encodeToString(Stored.serializer(), snapshot))
+                if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+            }.onFailure { DebugLog.warn(TAG, "Drop notes not saved (${it.javaClass.simpleName})") }
+        }
+    }
+
+    companion object {
+        private const val TAG = "drops"
+        private const val FILE = "drops_notes.json"
+        private const val CHANNEL_ID = "drops"
+        private const val NOTIFICATION_TAG = "drop"
+        const val ACTION_OPEN = "app.ultraviolet.OPEN_DROPS"
+        /** Twitch's drops colour, for the chat card. */
+        const val DROP_COLOR = "#00C7AC"
+        private const val REFRESH_MS = 15 * 60_000L
+        private const val MIN_REFRESH_MS = 60_000L
+    }
+}
