@@ -226,6 +226,7 @@ internal object SettingsSearchIndex {
             R.string.creator_support_switch_summary,
             R.string.creator_support_priority,
             R.string.creator_support_priority_summary,
+            R.string.creator_support_follow_summary,
         ),
         SettingsPage.Updates to intArrayOf(
             R.string.update_check_now,

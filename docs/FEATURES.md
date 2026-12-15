@@ -270,6 +270,8 @@ of its usual 2,000 lines (up to 8,000 more).
   list channel, even with auto-lurk off (then it's the only channel lurked); its missed streams aren't saved. With
   priority it goes first among the turns and may cut another turn short, never a streak still to keep. Asked once,
   about 7 days after the app's first open (`CreatorSupportPrompt` in `MainActivity`); any answer ends the asking.
+  The question offers lurking and, with an account that doesn't follow the channel yet, following it (both ticked);
+  the settings page has a Follow button too. A refused follow gets the usual follow dialogs (web login, integrity).
 - **Reconnecting** (`chat/ChatSource.kt`): EventSub's keepalive and `session_reconnect`, IRC PING/PONG with an idle
   check, backoff, an immediate reconnect when Android reports the network back (or a switch between Wi-Fi and
   mobile), then the gap is filled from recent-messages (deduplicated by message ID).
