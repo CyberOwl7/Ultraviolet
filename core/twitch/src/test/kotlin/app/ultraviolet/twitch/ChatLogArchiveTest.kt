@@ -75,6 +75,38 @@ class ChatLogArchiveTest {
         assertEquals(1_000, archive.seekBefore(base, "xqc", day, before = 0, step = 50))
     }
 
+    @Test fun `a seek cut short goes on where it stopped, and can stop within a tolerance`() = runTest {
+        val newestFirst = (999 downTo 0).map { line("m$it", it * 1_000L) }
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        var failAfter = 3
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (requests.incrementAndGet() > failAfter) return MockResponse.Builder().code(500).build()
+                val offset = request.url.queryParameter("offset")?.toInt() ?: 0
+                val limit = request.url.queryParameter("limit")!!.toInt()
+                return MockResponse.Builder().body(newestFirst.drop(offset).take(limit).joinToString("\n")).build()
+            }
+        }
+        val archive = ChatLogArchive(OkHttpClient())
+        val base = server.url("/").toString()
+        val day = LocalDate.of(2026, 3, 5)
+        val seek = ChatLogArchive.Seek()
+        val cut = runCatching { archive.seekBefore(base, "xqc", day, before = 700_000, step = 50, tolerance = 100, seek = seek) }
+        assertTrue(cut.isFailure)
+        failAfter = Int.MAX_VALUE
+        requests.set(0)
+        val offset = archive.seekBefore(base, "xqc", day, before = 700_000, step = 50, tolerance = 100, seek = seek)
+        assertTrue("offset $offset", offset <= 300 && 300 - offset < 100)
+        val resumed = requests.get()
+        requests.set(0)
+        archive.seekBefore(base, "xqc", day, before = 700_000, step = 50, tolerance = 100)
+        assertTrue("resumed $resumed, fresh ${requests.get()}", resumed < requests.get())
+        // Asked again, the answer is kept.
+        requests.set(0)
+        assertEquals(offset, archive.seekBefore(base, "xqc", day, before = 700_000, step = 50, tolerance = 100, seek = seek))
+        assertEquals(0, requests.get())
+    }
+
     @Test fun `service addresses are checked`() {
         assertTrue(ChatLogArchive.isValidUrl("https://logs.ivr.fi/"))
         assertFalse(ChatLogArchive.isValidUrl("logs.ivr.fi"))
