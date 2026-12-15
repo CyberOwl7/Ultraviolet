@@ -326,10 +326,16 @@ fun ChannelScreen(
     val chatPane: @Composable ColumnScope.(top: @Composable () -> Unit, fontSize: TextUnit) -> Unit = { top, fontSize ->
         ChatStack(
             top = { Box(Modifier.foldedAway(typing)) { top() } },
-            banners = { Box(Modifier.foldedAway(typing)) { chatBanners() } },
+            // The moderator's pinned message sits above the chat with the other banners, not over it, so it never
+            // hides the top lines or "Load earlier messages".
+            banners = {
+                Column(Modifier.fillMaxWidth().foldedAway(typing)) {
+                    PinnedMessageBanner(modVm)
+                    chatBanners()
+                }
+            },
         ) {
             ChatList(vm.lines, badges, vm::replyTo, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor, earlier = earlier, onLoadEarlier = vm::loadEarlier)
-            PinnedMessageBanner(modVm, Modifier.align(Alignment.TopCenter).foldedAway(typing))
             ModSnackbarHost(modVm, Modifier.align(Alignment.BottomCenter))
         }
         ChannelModBar(modVm)
