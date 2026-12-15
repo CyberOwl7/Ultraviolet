@@ -1,4 +1,4 @@
-# 2026-12-10 claude/project-thread-bdi7wg
+# 2026-12-10 project-thread-bdi7wg
 
 Watch streaks that were never caught or never saved; auto-lurk on two lanes with its own players; home menu entry.
 

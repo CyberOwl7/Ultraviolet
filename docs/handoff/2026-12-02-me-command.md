@@ -1,4 +1,4 @@
-# /me command and /me message style (claude/me-command)
+# /me command and /me message style (me-command)
 
 - Sending: Twitch's Send Chat Message API has no /me, so MeCommand sends it over chat IRC (IrcActionSender: one
   short WebSocket per message: PASS/NICK, JOIN, PRIVMSG with \u0001ACTION, wait 2.5 s for USERSTATE or NOTICE).

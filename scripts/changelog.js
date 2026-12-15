@@ -100,7 +100,7 @@ function splitChangelog(text) {
 function branchName() {
     var b = cp.execSync("git rev-parse --abbrev-ref HEAD", { cwd: root, encoding: "utf8" }).trim();
     if (!b || b === "HEAD") throw new Error("Not on a branch");
-    return b.replace(/[^A-Za-z0-9._-]+/g, "-");
+    return b.replace(/^[^/]+\//, "").replace(/[^A-Za-z0-9._-]+/g, "-");
 }
 
 function pending() {

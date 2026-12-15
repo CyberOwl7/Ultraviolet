@@ -78,7 +78,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Secret KEYSTORE_BASE64 is missing. Run scripts/run.ps1 make-key and add the four secrets (README > Releases)."; exit 1
+            echo "::error::Secret KEYSTORE_BASE64 is missing. Run scripts/run.ps1 make-key and add the four secrets (docs/DEVELOPMENT.md > Releases)."; exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
 

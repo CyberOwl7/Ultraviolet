@@ -5,10 +5,10 @@ left open and what the next session should know goes into **one file of its own*
 same time don't conflict over `HANDOFF.md`:
 
 ```
-docs/handoff/<YYYY-MM-DD>-<branch>.md     e.g. docs/handoff/2026-11-23-claude-some-branch.md
+docs/handoff/<YYYY-MM-DD>-<branch>.md     e.g. docs/handoff/2026-11-23-some-branch.md
 ```
 
-(Replace `/` in the branch name with `-`.) Start it with a one-line summary, then whatever the next session needs:
+(Leave out the branch's prefix folder, such as `feature/`, and replace any other `/` with `-`.) Start it with a one-line summary, then whatever the next session needs:
 what changed and where, decisions and why, what is untested, open items.
 
 **Reading:** a new session reads `docs/HANDOFF.md`, then the notes here, newest first.

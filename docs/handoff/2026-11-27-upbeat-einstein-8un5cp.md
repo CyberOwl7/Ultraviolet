@@ -1,4 +1,4 @@
-# Branch claude/upbeat-einstein-8un5cp: ad-break PlaylistTail, /simplify pass, watch streak kept, Slimstream themes
+# Branch upbeat-einstein-8un5cp: ad-break PlaylistTail, /simplify pass, watch streak kept, Slimstream themes
 
 ## Ad-break player error (PlaylistTail)
 - `IndexOutOfBoundsException` on retries after an ad break: Media3's HlsChunkSource only handles "next == size";
