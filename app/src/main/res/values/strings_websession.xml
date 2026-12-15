@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Branch claude/web-session: Twitch's own pages with the user's session, ad-free check, background lurk, emote cards, Tenor. -->
+<!-- Branch web-session: Twitch's own pages with the user's session, ad-free check, background lurk, emote cards, Tenor. -->
 <resources>
     <!-- Follow / points on Twitch's own page -->
     <string name="websession_follow_on_page">Follow on Twitch\'s page</string>

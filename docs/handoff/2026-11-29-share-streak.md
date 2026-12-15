@@ -1,6 +1,6 @@
 # Share the watch streak in chat (ViewerGql.shareStreak, ShareStreakDialog)
 
-- Stacked on claude/streak-first-count (#87): both change parseWatchStreak; this PR contains #87's commits.
+- Stacked on streak-first-count (#87): both change parseWatchStreak; this PR contains #87's commits.
 - Data: RewardList's milestone already has `id` and `shareStatus` (test fixture: "SHAREABLE"); WatchStreakInfo keeps
   them, `shareable` = count > 0, an id, and status SHAREABLE (or CAN_SHARE, as another tool's notes say).
   ChannelChatViewModel.refreshStreak publishes it as `shareableStreak` (the offer goes after a share; re-read 5 s on).
