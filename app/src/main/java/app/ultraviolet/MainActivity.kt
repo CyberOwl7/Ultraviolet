@@ -82,9 +82,9 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalPip provides pip) {
                     AppNav(session)
                     // About a week in, once: support the creator by lurking their channel (CreatorSupport).
-                    app.ultraviolet.ui.settings.CreatorSupportPrompt()
-                    // A newer release on GitHub: offered once a day at most (AppUpdates).
-                    app.ultraviolet.ui.settings.UpdatePrompt()
+                    val asking = app.ultraviolet.ui.settings.CreatorSupportPrompt()
+                    // A newer release on GitHub: offered once a day at most (AppUpdates), after that question.
+                    app.ultraviolet.ui.settings.UpdatePrompt(hold = asking)
                 }
             }
         }

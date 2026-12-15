@@ -11,7 +11,8 @@
     <string name="update_retry">Try again</string>
     <string name="update_check_now">Check for updates</string>
     <string name="update_downloading">Downloading %1$s…</string>
-    <string name="update_installing">Waiting for Android\'s installer. The app closes and restarts when it\'s done.</string>
+    <string name="update_installing">Waiting for Android\'s installer. The app closes when it\'s done, and a notification opens it again.</string>
+    <string name="update_install_again">Start the install again</string>
     <string name="update_close">Close</string>
     <string name="update_later">Later</string>
     <string name="update_skip">Skip this version</string>
@@ -41,4 +42,6 @@
     <string name="update_notify_text">Tap to see what\'s new and update.</string>
     <string name="update_confirm_title">Ready to update Ultraviolet</string>
     <string name="update_confirm_text">Tap to confirm the install.</string>
+    <string name="update_done_title">Ultraviolet %1$s is installed</string>
+    <string name="update_done_text">Tap to open it again.</string>
 </resources>

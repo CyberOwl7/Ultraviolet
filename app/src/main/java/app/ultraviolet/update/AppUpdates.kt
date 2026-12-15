@@ -105,6 +105,11 @@ class AppUpdates @Inject constructor(
     private val snoozedKey = stringPreferencesKey("snoozed_version")
     private val snoozedUntilKey = longPreferencesKey("snoozed_until")
     private val tokenKey = stringPreferencesKey("token")
+    /** The version handed to the installer: once it is installed, [UpdatedReceiver] offers to open the app again. */
+    private val installingKey = stringPreferencesKey("installing")
+
+    /** The install session waiting for the user's confirmation, abandoned when the update is started again. */
+    @Volatile private var session: Int? = null
 
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state = _state.asStateFlow()
@@ -222,11 +227,15 @@ class AppUpdates @Inject constructor(
         else -> UpdateFailure.Network
     }
 
-    /** Downloads [update]'s APK, checks it, and starts Android's installer. Progress and outcome go to [state]. */
+    /**
+     * Downloads [update]'s APK, checks it, and starts Android's installer. Progress and outcome go to [state]. While
+     * an earlier install still waits for the user (its confirmation notification swiped away, say), it starts over.
+     */
     suspend fun install(update: AvailableUpdate) {
         if (!supported) return
-        val st = _state.value
-        if (st is UpdateState.Downloading || st is UpdateState.Installing) return
+        if (_state.value is UpdateState.Downloading) return
+        session?.let { id -> runCatching { context.packageManager.packageInstaller.abandonSession(id) } }
+        session = null
         _state.value = UpdateState.Downloading(update, null)
         val apk = runCatching { withContext(Dispatchers.IO) { download(update) } }.getOrElse { e ->
             val reason = (e as? Refused)?.reason ?: UpdateFailure.Network
@@ -235,6 +244,7 @@ class AppUpdates @Inject constructor(
             return
         }
         _state.value = UpdateState.Installing(update)
+        store.edit { it[installingKey] = update.version }
         runCatching { withContext(Dispatchers.IO) { installApk(apk) } }.onFailure {
             DebugLog.error("update", "Installer refused the session", it)
             _state.value = UpdateState.Failed(UpdateFailure.InstallFailed, update)
@@ -290,6 +300,7 @@ class AppUpdates @Inject constructor(
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
+        session = id
         installer.openSession(id).use { session ->
             apk.inputStream().use { input ->
                 session.openWrite("base.apk", 0, apk.length()).use { out ->
@@ -310,8 +321,16 @@ class AppUpdates @Inject constructor(
 
     /** Android's installer refused or the user cancelled (from [UpdateInstallReceiver]; success closes the app instead). */
     internal fun installFailed(failure: UpdateFailure) {
+        session = null
         val update = (_state.value as? UpdateState.Installing)?.update
         _state.value = UpdateState.Failed(failure, update)
+    }
+
+    /** After an update: whether it was this app's own install of the running version (and forgets it). */
+    internal suspend fun consumeInstalled(): Boolean {
+        var mine = false
+        store.edit { mine = it[installingKey] == BuildConfig.VERSION_NAME; it.remove(installingKey) }
+        return mine
     }
 
     /** Whether Android lets the app install APKs (Settings › Apps › Special access › Install unknown apps). */
