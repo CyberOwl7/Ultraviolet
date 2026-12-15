@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notify_favorites_channel_name">Favorite channels going live</string>
+    <string name="notify_rules_title">Advanced</string>
+    <string name="notify_scope">Go-live notifications for</string>
+    <string name="notify_scope_summary">\"Favorites only\" keeps the bell for the channels you care most about. Category and title alerts still cover every channel.</string>
+    <string name="notify_scope_all">All channels</string>
+    <string name="notify_scope_favorites">Favorites only</string>
+    <string name="notify_favorites">Favorite channels</string>
+    <string name="notify_favorites_none">None yet. On a channel, open ⋮ › Favorite for notifications.</string>
+    <string name="notify_favorites_summary">Announced first, with their own notification type (pops up on screen by default).</string>
+    <string name="notify_favorite_remove">Remove %1$s from favorites</string>
+    <string name="notify_favorite_add_menu">Favorite for notifications</string>
+    <string name="notify_favorite_remove_menu">Remove from notification favorites</string>
+    <string name="notify_favorite_added">%1$s is a notification favorite</string>
+    <string name="notify_favorite_removed">%1$s is no longer a notification favorite</string>
+    <string name="notify_favorites_sound">Favorites\' sound and vibration</string>
+    <string name="notify_favorites_break_quiet">Favorites break through quiet hours</string>
+    <string name="notify_favorites_break_quiet_summary">With \"No notifications\", favorite channels are still announced</string>
+    <string name="notify_skip_categories">Don\'t notify while playing, one category per line (e.g. Just Chatting)</string>
+    <string name="notify_cooldown">Don\'t repeat a channel within</string>
+    <string name="notify_cooldown_summary">A stream that drops and restarts isn\'t announced twice</string>
+    <string name="notify_cooldown_off">Off</string>
+</resources>
