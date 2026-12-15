@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- In-app updates from GitHub Releases (update/AppUpdates): Android still asks the user to allow it. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: lets the app update itself without the confirmation screen each time (setRequireUserAction).
+         Without it Android always asks, whatever the install session says. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Opt-in auto-lurk for watch streaks: asks to be excluded from battery optimisation, the documented way to
          start playback from the background on Android 12+ (not allowed on Google Play for this use; see docs/FEATURES.md). -->
     <uses-permission
@@ -147,6 +150,15 @@
         <receiver
             android:name=".update.UpdateInstallReceiver"
             android:exported="false" />
+
+        <!-- After an in-app update: Android doesn't reopen the app, so a notification offers to (update/UpdateWorker.kt). -->
+        <receiver
+            android:name=".update.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- The "Live now" home-screen widget (widget/LiveWidget.kt). -->
         <receiver
