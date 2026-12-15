@@ -29,6 +29,29 @@ FrankerFaceZ emotes, a full moderation toolkit, background auto-lurk, offline do
 
 ---
 
+## Screenshots
+
+<p align="center"><img src="docs/screenshots/multiview.webp" width="720" alt="Multi-view with four live streams"><br><sub>Multi-view: four live streams at once, each with its own latency</sub></p>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/player-chat.webp" width="240" alt="Live stream with chat and 7TV emotes"><br><sub>Live stream with chat and 7TV emotes</sub></td>
+    <td align="center"><img src="docs/screenshots/stream-info.webp" width="240" alt="Latency, buffer and quality stats"><br><sub>Latency, buffer and quality stats</sub></td>
+    <td align="center"><img src="docs/screenshots/mini-player.webp" width="240" alt="Mini player over the app"><br><sub>Mini player over the app</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/browse.webp" width="240" alt="Browse top live streams"><br><sub>Browse top live streams</sub></td>
+    <td align="center"><img src="docs/screenshots/following.webp" width="240" alt="Following, saved on the phone"><br><sub>Following, saved on the phone</sub></td>
+    <td align="center"><img src="docs/screenshots/channel-page.webp" width="240" alt="Channel page"><br><sub>Channel page</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/user-card.webp" width="240" alt="User card"><br><sub>User card</sub></td>
+    <td align="center"><img src="docs/screenshots/settings.webp" width="240" alt="Settings"><br><sub>Settings</sub></td>
+  </tr>
+</table>
+
+---
+
 ## Features
 
 ### Watching
