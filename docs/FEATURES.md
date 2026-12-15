@@ -211,6 +211,17 @@ by default and switchable in Settings › Chat history:
   for an integrity check (only its own apps pass), the app stops claiming and says so, with **Claim on Twitch's
   page**: the channel's popout chat on twitch.tv, signed in for that page only (as for following), where you claim
   the bonus with Twitch's own button.
+- **Drops** (`drops/Drops.kt`, `gql/DropsGql.kt`, `live/DropEvents.kt`; home menu › **Drops**, needs the twitch.tv
+  login): Twitch's inventory as its website reads it (`Inventory`, `ViewerDropsDashboard`), with a progress bar per
+  drop, campaigns not started yet (**Streams** opens the game's category), rewards received and a list of what
+  happened lately (claimed, ready, claim on Twitch's page). While a stream plays the viewer's drops topic on Hermes
+  (`user-drop-events.<id>`: `drop-progress`, `drop-claim`) moves the bars live, and an earned drop is claimed at once
+  (`DropsPage_ClaimDropRewards`; *Claim automatically*, on) or waits for **Claim**. Each claimed or ready drop adds a
+  card to that stream's chat and a notification (both switchable in the window; quiet hours apply); the inventory is
+  read again every 15 minutes while playing. A bar under the chat shows the drop the stream earns now
+  (`DropCurrentSessionContext`, every 5 minutes, plus the live events) with Claim once earned, or how many drops wait.
+  Progress comes from the minute-watched reports (*Report minutes watched*, on by default) or Twitch presence; the
+  app doesn't pick channels for drops. If Twitch asks for an integrity check, the claim is left to its inventory page.
 - **Watch streak list** (`streaks/`): for channels you pick with the flame above a channel's chat, a check every ~15 minutes
   (WorkManager) notifies once per stream when it's live and you haven't watched 10 minutes of it here. The Lurk
   button (Settings › Watch streak) opens it in lurk mode. How Twitch counts a streak, and whether it counts this
