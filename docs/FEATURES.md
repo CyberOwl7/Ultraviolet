@@ -112,7 +112,10 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   one Twitch request per 100 channels, only with a network and not on low battery, no alarms, wake locks, foreground
   service, Firebase or Play Services. Without a push server they arrive up to one interval late, and later in battery
   saver or Doze. Quiet hours either keep checking without notifying, or skip the checks (least battery; channels still
-  live afterwards are announced then). The bell on a channel screen mutes that channel.
+  live afterwards are announced then). The bell on a channel screen mutes that channel. *Advanced*: all channels or
+  favorites only (channel ⋮ › Favorite for notifications; favorites get their own heads-up notification type and
+  may break through "No notifications" quiet hours), categories that don't notify, and a 1/3/6 h cooldown so a
+  restarted stream isn't announced twice (`notify/GoLiveFilter.kt`).
 - **Settings › Debug:** a report to share (Android share sheet, as a text file) or copy: app and device, settings that
   aren't secret, playback stats, the last crash and the recent app log. Tokens, URL query strings, e-mail and IP
   addresses are taken out (`debug/Redactor.kt`). Code anywhere can add to the log with
