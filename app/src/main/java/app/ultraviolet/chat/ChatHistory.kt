@@ -1,5 +1,6 @@
 package app.ultraviolet.chat
 
+import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatLogArchive
@@ -42,6 +43,8 @@ class EarlierCursor {
     internal var archiveDone = false
     /** Whether the service was asked where chat older than the oldest shown starts on that day. */
     internal var sought = false
+    /** That search so far: a tap that ran out of time leaves it for the next one to go on with. */
+    internal val seek = ChatLogArchive.Seek()
     val done: Boolean get() = phoneDone && archiveDone
 }
 
@@ -101,8 +104,13 @@ class ChatHistory @Inject constructor(
         if (cursor.archiveDone) return EarlierChat(emptyList(), null, done = true)
         return catching {
             withTimeoutOrNull(ARCHIVE_TIMEOUT_MS) { fromArchive(prefs.archiveUrl, login, before, cursor) }
-                ?: EarlierChat(emptyList(), null, done = false, failed = true)
-        }.orElse { _ -> EarlierChat(emptyList(), null, done = false, failed = true) }
+                ?: EarlierChat(emptyList(), null, done = false, failed = true).also {
+                    DebugLog.warn(TAG, "Chat log service: no answer within ${ARCHIVE_TIMEOUT_MS / 1000} s for $login (the next tap goes on)")
+                }
+        }.orElse { e ->
+            DebugLog.warn(TAG, "Chat log service failed for $login: ${e.javaClass.simpleName}: ${e.message}")
+            EarlierChat(emptyList(), null, done = false, failed = true)
+        }
     }
 
     private suspend fun fromArchive(url: String, login: String, before: Long, cursor: EarlierCursor): EarlierChat {
@@ -122,8 +130,8 @@ class ChatHistory @Inject constructor(
             }
             if (day == beforeDay && cursor.offset == 0 && !cursor.sought) {
                 // A busy day: skip the lines newer than what is shown (the phone and recent-messages had them).
+                cursor.offset = archive.seekBefore(url, login, day, before, PAGE, tolerance = PAGE / 2, seek = cursor.seek)
                 cursor.sought = true
-                cursor.offset = archive.seekBefore(url, login, day, before, PAGE)
             }
             requests++
             val page = archive.page(url, login, day, PAGE, cursor.offset)
@@ -153,7 +161,9 @@ class ChatHistory @Inject constructor(
         /** recent-messages keeps no more than this per channel. */
         private const val RECENT_MAX = 800
         private const val REMOTE_TIMEOUT_MS = 6_000L
-        private const val ARCHIVE_TIMEOUT_MS = 15_000L
+        /** The service can be slow for big channels (20 s for its list of days, seconds per request). */
+        private const val ARCHIVE_TIMEOUT_MS = 45_000L
+        private const val TAG = "chat-history"
         /** Requests to the log service per tap at most (days without older chat are skipped). */
         private const val MAX_REQUESTS = 4
 
