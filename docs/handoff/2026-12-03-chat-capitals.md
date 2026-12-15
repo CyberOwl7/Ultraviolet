@@ -1,4 +1,4 @@
-# Chat box capitals; matching volume; custom power-ups (claude/chat-capitals)
+# Chat box capitals; matching volume; custom power-ups (chat-capitals)
 
 - ChatInput's keyboard asks for sentence capitals (KeyboardCapitalization.Sentences); before, it asked for nothing,
   so keyboards started lowercase.

@@ -68,7 +68,7 @@ android {
 
     signingConfigs {
         create("release") {
-            // Set by the release scripts / CI; see README.md, "Scripts" and "Releases". Without them release builds stay unsigned.
+            // Set by the release scripts / CI; see docs/DEVELOPMENT.md, "Scripts" and "Releases". Without them release builds stay unsigned.
             config("release.storeFile", "UV_KEYSTORE_FILE")?.let { storeFile = file(it) }
             storePassword = config("release.storePassword", "UV_KEYSTORE_PASSWORD")
             keyAlias = config("release.keyAlias", "UV_KEY_ALIAS")

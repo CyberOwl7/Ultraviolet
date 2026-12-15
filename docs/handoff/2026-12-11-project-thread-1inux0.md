@@ -1,4 +1,4 @@
-# 2026-12-11 claude/project-thread-1inux0
+# 2026-12-11 project-thread-1inux0
 
 Rewards that can't be redeemed are marked before a tap; the chat keeps its newest lines in sight while typing.
 

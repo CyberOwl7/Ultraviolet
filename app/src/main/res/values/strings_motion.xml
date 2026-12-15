@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Motion, foldable stream info, own channel from the avatar, tag search (branch claude/ui-motion). -->
+<!-- Motion, foldable stream info, own channel from the avatar, tag search (branch ui-motion). -->
 <resources>
     <!-- Start screen: the account picture in the top bar -->
     <string name="motion_own_channel">Your channel</string>
