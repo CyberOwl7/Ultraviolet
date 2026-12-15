@@ -78,7 +78,9 @@ FrankerFaceZ emotes, a full moderation toolkit, background auto-lurk, offline do
   typing. Tap any emote for its details.
 - **User cards:** account and follow age, last live, gifted subs, their recent messages, and actions (mention,
   reply, whisper, block, report).
-- **Chat history:** a channel opens with its recent chat, from the phone's own log and from recent-messages.
+- **Chat history:** a channel opens with up to 800 messages of its recent chat, from the phone's own log (kept 30
+  days by default) and from recent-messages; *Load earlier messages* goes further back, then on to a public chat log
+  service such as logs.ivr.fi.
 - **Highlights and filters** with your own words or chatters, **chat search**, `/me`, @-mention suggestions, chat
   text size, message times and many look-and-feel options.
 - **Live events for every viewer:** polls, predictions, hype trains, pinned messages and raid banners over chat,
@@ -154,7 +156,7 @@ also add `https://github.com/CyberOwl7/Ultraviolet` to [Obtainium](https://githu
 - Your Twitch login is stored encrypted with a key from the Android Keystore and only ever sent to Twitch.
 - No analytics, no ads SDKs, no Firebase or Google Play Services.
 - Chat logs, notes, favourites and settings stay on the phone. Third-party services (7TV, BTTV, FFZ,
-  recent-messages) are only asked for what they serve, and each can be turned off in Settings.
+  recent-messages, the chat log service) are only asked for what they serve, and each can be turned off in Settings.
 
 ## Good to know
 

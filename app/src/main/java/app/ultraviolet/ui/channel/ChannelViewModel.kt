@@ -8,6 +8,8 @@ import androidx.navigation.toRoute
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.chat.ChatHistory
 import app.ultraviolet.chat.ChatLog
+import app.ultraviolet.chat.EarlierChat
+import app.ultraviolet.chat.EarlierCursor
 import app.ultraviolet.chat.PastChat
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
@@ -89,6 +91,9 @@ sealed interface ChatLine {
 
     data class System(override val key: String, val text: String, val important: Boolean = false) : ChatLine
 }
+
+/** "Load earlier messages" at the top of a chat: ready, loading, the log service unreachable, or nothing older. */
+enum class EarlierState { Idle, Loading, Failed, Done }
 
 data class ChannelUiState(
     val login: String,
@@ -353,6 +358,50 @@ class ChannelViewModel @Inject constructor(
 
     @Volatile private var keepLog = false
 
+    private val _earlier = MutableStateFlow(EarlierState.Idle)
+    /** The "Load earlier messages" row at the top of chat. */
+    val earlier: StateFlow<EarlierState> = _earlier.asStateFlow()
+    private var earlierCursor = EarlierCursor()
+    /** Lines added by "Load earlier messages": the chat keeps that many more, so they aren't trimmed right away. */
+    private var extraLines = 0
+
+    /** A page of older chat, for [flush] to put at the very top. */
+    private class Earlier(val lines: List<ChatLine.Message>, val page: EarlierChat)
+
+    /** Loads the next page of chat from before the oldest message shown (the phone's log, then a log service). */
+    fun loadEarlier() {
+        val channelId = chatChannelId ?: return
+        if (_earlier.value == EarlierState.Loading || _earlier.value == EarlierState.Done) return
+        _earlier.value = EarlierState.Loading
+        val before = lines.minOfOrNull { (it as? ChatLine.Message)?.message?.timestampMillis ?: Long.MAX_VALUE }
+            ?.takeIf { it != Long.MAX_VALUE } ?: System.currentTimeMillis()
+        val cursor = earlierCursor
+        viewModelScope.launch(Dispatchers.Default) {
+            val page = chatHistory.earlier(channelId, login, before, cursor)
+            val me = session.account?.login
+            val filters = feed.reducer.filters
+            val lines = page.messages.filterNot { (message, _) -> filters.hides(message) }.map { (message, deleted) ->
+                val resolved = (emotes.resolve(ChatEvent.Message(message)) as? ChatEvent.Message)?.message ?: message
+                ChatLine.Message(resolved, deleted, mentions(resolved, me) || filters.highlights(resolved), historical = true)
+            }
+            if (cursor === earlierCursor) incoming.add(Earlier(lines, page))
+        }
+    }
+
+    private fun insertEarlier(earlier: Earlier) {
+        earlier.lines.forEach { chatters.seen(it.message) }
+        val shown = lines.mapNotNullTo(HashSet()) { (it as? ChatLine.Message)?.message?.id }
+        val fresh = earlier.lines.filter { it.message.id !in shown }
+        lines.addAll(0, fresh)
+        extraLines = (extraLines + fresh.size).coerceAtMost(MAX_EXTRA_LINES)
+        feed.reducer.noteShown(fresh.map { it.message.id })
+        _earlier.value = when {
+            earlier.page.failed -> EarlierState.Failed
+            earlier.page.done -> EarlierState.Done
+            else -> EarlierState.Idle
+        }
+    }
+
     private fun loadHistory(channelId: String) {
         viewModelScope.launch(Dispatchers.Default) {
             keepLog = chatHistory.keepsLocal()
@@ -373,6 +422,9 @@ class ChannelViewModel @Inject constructor(
     private fun startChat(channelId: String) {
         val me = session.account
         chatJob?.cancel()
+        earlierCursor = EarlierCursor()
+        extraLines = 0
+        _earlier.value = EarlierState.Idle
         loadHistory(channelId)
         system("Joining chat…")
         // Logged in: EventSub as the user. Guest: Twitch's chat server as an anonymous reader. See ChatSource.
@@ -400,6 +452,7 @@ class ChannelViewModel @Inject constructor(
             val event = incoming.poll() ?: break
             when (event) {
                 is History -> insertHistory(event)
+                is Earlier -> insertEarlier(event)
                 is ChatLine.System -> lines += event
                 is ChatEvent -> {
                     toLog += feed.apply(event)
@@ -408,7 +461,8 @@ class ChannelViewModel @Inject constructor(
                 }
             }
         }
-        if (lines.size > MAX_LINES + TRIM_STEP) lines.removeRange(0, lines.size - MAX_LINES)
+        val keep = MAX_LINES + extraLines
+        if (lines.size > keep + TRIM_STEP) lines.removeRange(0, lines.size - keep)
         toLog.forEach { chatters.seen(it) }
         if (keepLog) chatLog.record(toLog)
     }
@@ -559,7 +613,9 @@ class ChannelViewModel @Inject constructor(
     private companion object {
         const val FLUSH_MS = 120L
         const val EMOTE_WAIT_MS = 2_500L
-        const val MAX_LINES = 500
+        /** Lines the chat keeps (a channel opens with up to 800 earlier ones), plus what was loaded on request. */
+        const val MAX_LINES = 2_000
+        const val MAX_EXTRA_LINES = 8_000
         const val TRIM_STEP = 100
         const val RECONNECTED_NOTE_MS = 3_000L
         const val RERESOLVE_DELAY_MS = 300L

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chat: "Load earlier messages" at the top of a channel's chat -->
+    <string name="chat_earlier_load">Load earlier messages</string>
+    <string name="chat_earlier_retry">Couldn’t reach the chat log service · try again</string>
+    <string name="chat_earlier_none">No earlier messages</string>
+
+    <!-- Settings › Chat history -->
+    <string name="chat_history_on_open">Earlier messages when a channel opens</string>
+    <string name="chat_history_on_open_summary">Shown above the live chat, from this device and the service above</string>
+    <plurals name="chat_history_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <string name="chat_history_keep_days">Keep chat on this device for</string>
+    <plurals name="chat_history_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="chat_history_archive">Older chat from a chat log service</string>
+    <string name="chat_history_archive_summary">“Load earlier messages” at the top of chat goes on past what this device kept, day by day, from a public chat log service (%1$s). Only channels it logs have older chat there. It learns which channel you look at and your IP address, never your login.</string>
+    <string name="chat_history_archive_url">Chat log service</string>
+    <string name="chat_history_archive_url_help">The address of a chat log service with the justlog or rustlog API. Each logs its own list of channels; leave it empty for the default, %1$s.</string>
+    <string name="chat_history_archive_url_invalid">Not a web address</string>
+    <string name="chat_history_archive_url_save">Save</string>
+</resources>
