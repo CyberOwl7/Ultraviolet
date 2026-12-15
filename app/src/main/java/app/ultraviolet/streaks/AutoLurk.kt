@@ -95,7 +95,7 @@ class AutoLurk @Inject constructor(@ApplicationContext private val context: Cont
         /**
          * The system dialog asking to exclude the app from battery optimisation (needs the
          * REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission: fine for an app distributed outside Google Play; Play only
-         * allows it for a few kinds of apps, see README "Auto-lurk"). [fallback] is Android's list of apps
+         * allows it for a few kinds of apps, see docs/FEATURES.md "Auto-lurk"). [fallback] is Android's list of apps
          * instead, for phones without the dialog.
          */
         @SuppressLint("BatteryLife") // Opt-in, explained first: the only documented way to start playback from the background.

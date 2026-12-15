@@ -1,7 +1,7 @@
 # Changelog fragments
 
 Don't edit `CHANGELOG.md` on a branch. Write what your branch changes for users in **one file of its own** here,
-named after the branch, so parallel branches never touch the same file:
+named after the branch (without its prefix folder, such as `feature/`), so parallel branches never touch the same file:
 
 ```
 node scripts/changelog.js new        # creates changelog.d/<branch>.md

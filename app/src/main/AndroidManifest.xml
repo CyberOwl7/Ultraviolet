@@ -17,7 +17,7 @@
     <!-- In-app updates from GitHub Releases (update/AppUpdates): Android still asks the user to allow it. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Opt-in auto-lurk for watch streaks: asks to be excluded from battery optimisation, the documented way to
-         start playback from the background on Android 12+ (not allowed on Google Play for this use; see README). -->
+         start playback from the background on Android 12+ (not allowed on Google Play for this use; see docs/FEATURES.md). -->
     <uses-permission
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         tools:ignore="BatteryLife" />

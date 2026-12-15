@@ -21,7 +21,7 @@
   version.properties and the newest v* tag here or on GitHub (Enter takes it; an existing tag is refused and the
   next free version suggested). With --local it also sets up the JDK and Android SDK (run.ps1 setup) and creates
   a missing release key after a warning (run.ps1 make-key -IfMissing). Then it shows what it will do and asks to
-  go ahead. Without --ask it asks nothing (CLAUDE.md's release step).
+  go ahead. Without --ask it asks nothing (the documented release step).
 */
 var cp = require("child_process");
 var fs = require("fs");

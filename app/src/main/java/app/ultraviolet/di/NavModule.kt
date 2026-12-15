@@ -11,7 +11,7 @@ import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import javax.inject.Singleton
 
-/** Start screen, follows and login (branch claude/navigation-login); own module so AppModule stays untouched. */
+/** Start screen, follows and login (branch navigation-login); own module so AppModule stays untouched. */
 @Module
 @InstallIn(SingletonComponent::class)
 object NavModule {

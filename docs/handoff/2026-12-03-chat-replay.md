@@ -1,4 +1,4 @@
-# Channel page, video/clip player, chat replay (claude/chat-replay, PR #126; folds in the closed #124 and #125)
+# Channel page, video/clip player, chat replay (chat-replay, PR #126; folds in the closed #124 and #125)
 
 - Version left at 1.7.0-beta.15 (three bumps from the stack) so it stays above the beta.15 test build on the
   user's phone; going back to .13 would block installing over it.

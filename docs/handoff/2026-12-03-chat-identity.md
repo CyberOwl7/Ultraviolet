@@ -1,4 +1,4 @@
-# Chat identity sheet (claude/chat-identity)
+# Chat identity sheet (chat-identity)
 
 - All reads and changes go through the website's GQL with the twitch.tv web token (written-out queries, no
   operationName field: TwitchUnblock notes Twitch refuses a mismatched one). Shapes are the same in three

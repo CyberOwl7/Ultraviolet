@@ -197,7 +197,7 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 - `BackgroundPlayer`: up to `LurkPlan.MAX_CONCURRENT` = 2 lanes (Twitch credits 2 channels at once), minus one while
   the app's own player has a stream; lurks (`lurk:<id>`) and the save (`save`) share them, same start rules
   (`AutoLurk.blocked`; the exemption isn't needed while the app is on screen). Lurks play in their own ExoPlayers
-  (`LurkService` = foreground holder), not `PlaybackService`; see `docs/handoff/2026-12-10-claude-project-thread-bdi7wg.md`.
+  (`LurkService` = foreground holder), not `PlaybackService`; see `docs/handoff/2026-12-10-project-thread-bdi7wg.md`.
 - Missed saves (`StreakSaver` / `StreakSaveService`, auto with `auto_save` for the streak list or with auto-lurk on):
   the VOD for 6 min, else `SaveTarget.Clips` (Helix clips in `clipWindow` = start − 2 min … first offline sighting
   `offline_`, capped at last sighting + 30 min; no `video_id`; ≤ 5, one played to its end is taken to be enough).
@@ -272,7 +272,7 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   warning. Container: `ANDROID_HOME=/root/Android/Sdk` when present; Maven Central sometimes answers 429 (retry);
   no KVM, so no emulator. `ObsClientTest` "identifies with the password…" is flaky under load.
 - Entry points: `scripts/run.ps1` (the runner) via the `.cmd` (Windows) / `.sh` (Linux/macOS) files in `scripts/`
-  (README.md "Scripts"); the `.cmd` files were never run here (no PowerShell in the container); on
+  (docs/DEVELOPMENT.md "Scripts"); the `.cmd` files were never run here (no PowerShell in the container); on
   Windows, `sdkmanager.bat` splits `platforms;android-37.1` at ";" (worked around via `android.exe` and a temp .cmd).
 - Lint traps: an indexed assignment with a trailing comma inside the brackets made `lintAnalyzeDebug` hang 30+ min;
   if lint hangs, look for unusual syntax. `WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST` is restricted in webkit
