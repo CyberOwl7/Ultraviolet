@@ -29,6 +29,9 @@ import app.ultraviolet.ui.common.ForegroundActivity
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
@@ -111,6 +114,28 @@ class UpdateWorker @AssistedInject constructor(
             )
         }
 
+        /** The update is installed: Android closed the app and doesn't reopen it, so a notification does. */
+        internal fun notifyInstalled(context: Context) {
+            if (!canNotify(context)) return
+            ensureChannel(context)
+            val open = PendingIntent.getActivity(
+                context, NOTIFICATION_ID,
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            @Suppress("MissingPermission")
+            NotificationManagerCompat.from(context).notify(
+                NOTIFICATION_ID,
+                NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(context.getString(R.string.update_done_title, app.ultraviolet.BuildConfig.VERSION_NAME))
+                    .setContentText(context.getString(R.string.update_done_text))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
+
         /** Android's confirmation screen while the app isn't on screen: a notification that opens it. */
         internal fun notifyConfirm(context: Context, confirm: Intent) {
             if (!canNotify(context)) return
@@ -152,9 +177,31 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                     UpdateWorker.notifyConfirm(context, confirm)
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit // the app is replaced and restarted by then
+            PackageInstaller.STATUS_SUCCESS -> Unit // the app is replaced (and closed) by then: see UpdatedReceiver
             PackageInstaller.STATUS_FAILURE_ABORTED -> updates.installFailed(UpdateFailure.Cancelled)
             else -> updates.installFailed(UpdateFailure.InstallFailed)
+        }
+    }
+}
+
+/**
+ * The app was replaced (MY_PACKAGE_REPLACED). After its own in-app update ([AppUpdates.consumeInstalled]) it posts a
+ * notification that opens it again, since Android closes the app to update it and doesn't start it afterwards.
+ * Updates from elsewhere (Obtainium, a manual install) stay quiet.
+ */
+@AndroidEntryPoint
+class UpdatedReceiver : BroadcastReceiver() {
+    @Inject lateinit var updates: AppUpdates
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                if (updates.consumeInstalled()) UpdateWorker.notifyInstalled(context.applicationContext)
+            } finally {
+                pending.finish()
+            }
         }
     }
 }

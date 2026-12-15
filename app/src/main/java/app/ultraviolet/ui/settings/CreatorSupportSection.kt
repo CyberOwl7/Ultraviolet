@@ -127,12 +127,13 @@ private fun CreatorSupportSection(vm: CreatorSupportViewModel = hiltViewModel())
 /**
  * The one-time question, about a week after the app was first opened (CreatorSupport.shouldPrompt): support the
  * creator by lurking their channel, optionally with priority. Any answer, or dismissing it, ends the asking.
+ * Returns whether it is showing (the update dialog waits for it rather than opening on top).
  */
 @Composable
-fun CreatorSupportPrompt(vm: CreatorSupportViewModel = hiltViewModel()) {
+fun CreatorSupportPrompt(vm: CreatorSupportViewModel = hiltViewModel()): Boolean {
     LaunchedEffect(Unit) { vm.checkPrompt() }
     val show by vm.prompt.collectAsStateWithLifecycle()
-    if (!show) return
+    if (!show) return false
     val login by vm.login.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var priority by remember { mutableStateOf(false) }
@@ -159,4 +160,5 @@ fun CreatorSupportPrompt(vm: CreatorSupportViewModel = hiltViewModel()) {
         },
         dismissButton = { TextButton(onClick = { vm.answer(yes = false, priority = false) }) { Text(stringResource(R.string.creator_support_prompt_no)) } },
     )
+    return true
 }

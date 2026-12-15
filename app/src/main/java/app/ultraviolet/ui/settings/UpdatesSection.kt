@@ -162,7 +162,11 @@ private fun UpdateStatus(
                 if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            is UpdateState.Installing -> Text(stringResource(R.string.update_installing), style = MaterialTheme.typography.bodyMedium)
+            is UpdateState.Installing -> {
+                Text(stringResource(R.string.update_installing), style = MaterialTheme.typography.bodyMedium)
+                // Android's confirmation can be lost (its notification swiped away): start the install over.
+                TextButton(onClick = { onInstall(state.update) }, enabled = canInstall) { Text(stringResource(R.string.update_install_again)) }
+            }
             is UpdateState.Failed -> {
                 Text(
                     stringResource(failureText(state.reason)),
@@ -237,10 +241,11 @@ private fun TokenDialog(hasToken: Boolean, onSave: (String) -> Unit, onDismiss: 
 /**
  * At app start: looks for an update (AppUpdates.check, at most every few hours) and offers a newer release in a
  * dialog, with its release notes. "Later" puts it off for a day, "Skip" for good (a newer one is offered again).
- * Tapping the update notification shows it regardless. Stays open to show the download and hand-over.
+ * Tapping the update notification shows it regardless. Stays open to show the download and hand-over. [hold]: another
+ * dialog is showing; this one waits for it to close.
  */
 @Composable
-fun UpdatePrompt(vm: UpdatesViewModel = hiltViewModel()) {
+fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) {
     if (!AppUpdates.supported) return
     LaunchedEffect(Unit) { vm.start() }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -270,11 +275,13 @@ fun UpdatePrompt(vm: UpdatesViewModel = hiltViewModel()) {
         is UpdateState.Failed -> s.update
         else -> null
     }
-    if (closed || update == null || update.version != shownFor) return
-    val busy = state is UpdateState.Downloading || state is UpdateState.Installing
+    if (hold || closed || update == null || update.version != shownFor) return
+    // While Android's installer waits for the user the dialog can still be closed: its confirmation may never come
+    // back (a swiped-away notification), and the dialog would otherwise cover the app for good.
+    val busy = state is UpdateState.Downloading
     val close = { closed = true; vm.promptRequested.value = false }
     AlertDialog(
-        onDismissRequest = { if (!busy) { vm.later(update); close() } },
+        onDismissRequest = { if (!busy) { if (state !is UpdateState.Installing) vm.later(update); close() } },
         title = { Text(stringResource(R.string.update_available, update.version)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
