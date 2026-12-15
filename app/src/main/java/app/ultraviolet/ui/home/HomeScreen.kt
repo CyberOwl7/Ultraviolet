@@ -274,7 +274,8 @@ fun HomeScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (multi.isNotEmpty()) {
+            // Not on Settings: there it would sit over the rows' text, and there is nothing to watch.
+            if (multi.isNotEmpty() && current != HomePage.Settings) {
                 // Tap: open the multi-view. Hold: clear its channels (with Undo), instead of removing each one there.
                 // The button has no long press of its own: a press held past the long-press time clears, and the
                 // click that its release then sends is skipped.
