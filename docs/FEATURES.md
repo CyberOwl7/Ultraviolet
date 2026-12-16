@@ -214,6 +214,9 @@ of its usual 2,000 lines (up to 8,000 more).
 - **Dismissed banners** (Shared Chat, polls, predictions, hype trains, pins) stay dismissed for two days, also after
   a restart (`ui/chat/DismissedBanners.kt`); logging out forgets them.
 - **Multi-view chat:** long-press › Reply answers in the message's own channel, with the reply shown over the input.
+  Tap a name for the viewer card (account age, follow age in that channel, last live, mention / reply / whisper /
+  copy / open channel / block / report, their messages there). Each channel's polls, predictions, hype trains and
+  pinned message show over the chat, under the channel's name when several are shown (`ui/multi/MultiUserCard.kt`).
 - **Redeeming rewards** (twitch.tv login; `ui/chat/RewardsSheet.kt`): tap the points balance under the chat for the
   channel's rewards, cheapest first, with what each asks, and whether it can be redeemed now (paused, sold out for
   this stream, resting with a countdown, points missing). Redeeming uses the website's `RedeemCustomReward` mutation
