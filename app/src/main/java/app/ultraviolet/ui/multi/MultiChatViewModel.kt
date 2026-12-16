@@ -82,6 +82,14 @@ class MultiChatViewModel @Inject constructor(
     private val meCommand: app.ultraviolet.chat.MeCommand,
     /** Earlier messages per room, as the single stream's chat has them (Settings › Chat decides the sources). */
     private val chatHistory: app.ultraviolet.chat.ChatHistory,
+    // The user card (tap a name), as in a single stream's chat.
+    private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
+    private val helix: app.ultraviolet.twitch.helix.HelixClient,
+    private val chatLog: app.ultraviolet.chat.ChatLog,
+    // Polls, predictions, hype trains and pins per room, as over a single stream's chat (LiveBannersViewModel).
+    private val liveEvents: app.ultraviolet.live.LiveChannelEvents,
+    private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
+    private val modRoles: app.ultraviolet.mod.ModRoles,
 ) : ViewModel() {
     /** All channels' lines, oldest first; changed on the main thread only. */
     val lines = mutableStateListOf<ChatLine>()
@@ -101,6 +109,17 @@ class MultiChatViewModel @Inject constructor(
     private val _badges = MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
     /** Channel ID -> its badges (global ones included). */
     val badges: StateFlow<Map<String, Map<String, String>>> = _badges.asStateFlow()
+
+    /** Channel ID -> its live banners (polls, predictions, hype train, pinned message), as the rooms' states have them. */
+    private val roomBanners = MutableStateFlow<Map<String, List<app.ultraviolet.ui.live.LiveBanner>>>(emptyMap())
+
+    /** Channel ID -> its live banners not dismissed (dismissals are shared with the single stream's chat). */
+    val banners: StateFlow<Map<String, List<app.ultraviolet.ui.live.LiveBanner>>> =
+        kotlinx.coroutines.flow.combine(roomBanners, dismissed.version) { all, _ ->
+            all.mapValues { (_, list) -> list.filter { it.key !in dismissed } }.filterValues { it.isNotEmpty() }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    fun dismissBanner(key: String) = dismissed.add(key)
 
     /** One channel's connection; [scope] ends when it leaves the multi-view or chat is closed. */
     private class Room(val login: String, val scope: CoroutineScope, var user: User? = null)
@@ -185,9 +204,28 @@ class MultiChatViewModel @Inject constructor(
         room.scope.launch(Dispatchers.Default) {
             source.events(user.id, user.login).collect { e -> incoming.add(user.id to e.resolveEach { roomEmotes.resolve(it, user.id) }) }
         }
+        // Live banners, by LiveBannersViewModel's rules: the user's own channel has its own, moderators their pin banner.
+        room.scope.launch(Dispatchers.Default) { followBanners(user) }
         // Shoutouts come over Hermes, not chat (as in a single stream's chat: ChannelViewModel).
         room.scope.launch(Dispatchers.Default) {
             streamEvents.shoutouts(user.id).collect { incoming.add(user.id to app.ultraviolet.ui.channel.shoutoutNotice(it, user.id)) }
+        }
+    }
+
+    private suspend fun followBanners(user: User) {
+        val state = app.ultraviolet.ui.live.LiveBannerState(kotlinx.coroutines.CoroutineScope(kotlin.coroutines.coroutineContext))
+        val own = session.account?.userId == user.id
+        state.skipPollsAndPredictions = own
+        state.skipPins = own || (session.account != null && runCatching { modRoles.canModerate(user.id) }.getOrDefault(false))
+        try {
+            kotlinx.coroutines.coroutineScope {
+                launch { state.current.collect { list -> roomBanners.update { it + (user.id to list) } } }
+                // Events first, so nothing that happens while the snapshot loads is missed.
+                launch { liveEvents.banners(user.id).collect(state::apply) }
+                liveEvents.snapshot(user.id)?.let(state::fill)
+            }
+        } finally {
+            roomBanners.update { it - user.id }
         }
     }
 
@@ -284,6 +322,72 @@ class MultiChatViewModel @Inject constructor(
 
     val canSend: Boolean get() = session.account != null
 
+    // ---- User card (tap a name) ---------------------------------------------------------------------------------
+
+    private val _card = MutableStateFlow<app.ultraviolet.ui.chat.ViewerCardUi?>(null)
+    /** The viewer card open now, for the channel the tapped message was written in. */
+    val card: StateFlow<app.ultraviolet.ui.chat.ViewerCardUi?> = _card.asStateFlow()
+    private var blockedIds: Set<String>? = null
+
+    /** As ChannelChatViewModel.openCard: who they are, since when they follow that channel, their messages there. */
+    fun openCard(m: ChatMessage) {
+        val me = session.account
+        _card.value = app.ultraviolet.ui.chat.ViewerCardUi(m, isMe = me?.userId == m.userId, blocked = blockedIds?.let { m.userId in it })
+        val channelId = m.originChannelId.ifEmpty { m.channelId }
+        viewModelScope.launch {
+            val user = runCatching { directory.user(m.login) }.getOrNull()
+            updateCard(m) { it.copy(user = user) }
+        }
+        viewModelScope.launch {
+            val result = runCatching { gql.followedAt(m.userId, channelId) }
+            updateCard(m) { it.copy(followedAt = result.getOrNull(), followKnown = result.isSuccess, followLoading = false) }
+        }
+        viewModelScope.launch {
+            val lastLive = runCatching { gql.lastLive(m.userId) }.getOrNull()
+            updateCard(m) { it.copy(lastLive = lastLive) }
+        }
+        viewModelScope.launch {
+            val history = chatLog.byUser(m.channelId, m.userId, CARD_HISTORY)
+            val count = chatLog.countByUser(m.channelId, m.userId)
+            updateCard(m) { it.copy(history = history, count = count) }
+        }
+        if (me != null && blockedIds == null) {
+            viewModelScope.launch {
+                blockedIds = runCatching { helix.getBlockedUsers(me.userId).map { it.userId }.toSet() }.getOrNull()
+                updateCard(m) { it.copy(blocked = blockedIds?.let { ids -> m.userId in ids }) }
+            }
+        }
+    }
+
+    private fun updateCard(m: ChatMessage, change: (app.ultraviolet.ui.chat.ViewerCardUi) -> app.ultraviolet.ui.chat.ViewerCardUi) =
+        _card.update { if (it?.message?.userId == m.userId) change(it) else it }
+
+    fun closeCard() {
+        _card.value = null
+    }
+
+    private val _toasts = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
+    /** Short notes for the screen to show (block / unblock results). */
+    val toasts: kotlinx.coroutines.flow.SharedFlow<Int> = _toasts
+
+    fun setBlocked(userId: String, block: Boolean) {
+        if (session.account == null) return
+        viewModelScope.launch {
+            val ok = runCatching { if (block) helix.blockUser(userId) else helix.unblockUser(userId) }.isSuccess
+            if (ok) {
+                blockedIds = (blockedIds ?: emptySet()).let { if (block) it + userId else it - userId }
+                _card.update { if (it?.message?.userId == userId) it.copy(blocked = block) else it }
+            }
+            _toasts.tryEmit(
+                when {
+                    !ok -> app.ultraviolet.R.string.card_block_failed
+                    block -> app.ultraviolet.R.string.card_blocked
+                    else -> app.ultraviolet.R.string.card_unblocked
+                },
+            )
+        }
+    }
+
 
     private companion object {
         const val FLUSH_MS = 150L
@@ -295,5 +399,6 @@ class MultiChatViewModel @Inject constructor(
         const val HISTORY_SHOWN = 300
         const val EMOTE_WAIT_MS = 3_000L
         const val HISTORY_NOTE = "h:multi"
+        const val CARD_HISTORY = 50
     }
 }

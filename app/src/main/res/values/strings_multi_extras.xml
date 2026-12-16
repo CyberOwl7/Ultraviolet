@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the multi-view chat's user card (ui/multi). -->
+<resources>
+    <string name="multi_card_in_channel">In %1$s\'s chat</string>
+</resources>
