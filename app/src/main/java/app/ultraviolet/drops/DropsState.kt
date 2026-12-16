@@ -109,8 +109,8 @@ object DropsState {
         inventory?.inProgress.orEmpty()
             .filter { c ->
                 c.active && !c.gameId.isNullOrBlank() && c.accountLinked != false &&
-                    (c.endAtMillis == null || c.endAtMillis > nowMillis) &&
-                    c.current?.let { d -> d.endAtMillis == null || d.endAtMillis > nowMillis } == true
+                    (c.endAtMillis ?: Long.MAX_VALUE) > nowMillis &&
+                    c.current?.let { d -> (d.endAtMillis ?: Long.MAX_VALUE) > nowMillis } == true
             }
             .sortedBy { it.endAtMillis ?: Long.MAX_VALUE }
 }
