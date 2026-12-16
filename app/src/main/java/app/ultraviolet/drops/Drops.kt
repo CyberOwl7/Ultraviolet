@@ -64,6 +64,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Instant
 import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -134,11 +135,12 @@ class Drops @Inject constructor(
     private val channelSessions = MutableStateFlow<Map<String, Triple<String, Int, Int>>>(emptyMap())
 
     private val notices = MutableSharedFlow<Pair<String, ChatEvent.Notice>>(extraBufferCapacity = 8)
-    private val tried = HashSet<String>()
+    // Touched from several coroutines of the app scope (Dispatchers.Default, so several threads) at once.
+    private val tried: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val refreshLock = Mutex()
-    private var lastRefreshMs = 0L
-    private var owner: String? = null
-    private var refreshJob: Job? = null
+    @Volatile private var lastRefreshMs = 0L
+    @Volatile private var owner: String? = null
+    @Volatile private var refreshJob: Job? = null
 
     private val json = Json { ignoreUnknownKeys = true }
     private val file get() = File(context.filesDir, FILE)
@@ -190,6 +192,7 @@ class Drops @Inject constructor(
     // ---- Reading ----------------------------------------------------------------------------------------------
 
     /** Reads the inventory again (now, unless a read is running). */
+    @Synchronized
     fun refresh(): Job {
         refreshJob?.takeIf { it.isActive }?.let { return it }
         return scope.launch { read() }.also { refreshJob = it }
@@ -334,8 +337,10 @@ class Drops @Inject constructor(
         val instance = drop.instanceId ?: return
         if (!byHand && !tried.add(instance)) return
         tried.add(instance)
-        if (drop.id in _claiming.value) return
-        _claiming.update { it + drop.id }
+        // Claim all, auto-claim and the bar can ask at once: only one of them claims a drop.
+        var mine = false
+        _claiming.update { if (drop.id in it) { mine = false; it } else { mine = true; it + drop.id } }
+        if (!mine) return
         val result = try {
             catching { gql.claim(instance) }.getOrElse { DropClaimResult.Failed(it.javaClass.simpleName) }
         } finally {
