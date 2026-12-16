@@ -58,6 +58,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -228,22 +231,46 @@ fun PlayerBox(
             is VideoState.Ready -> if (ps.buffering && adBreak?.blocked != true) CircularProgressIndicator(color = Color.White)
         }
 
+        // Where the notes over the video may go without running into the controls: below the top row (or, in
+        // landscape, below the stream info under it) and above the bottom row while the controls show.
+        val density = LocalDensity.current
+        var infoHeight by remember { mutableIntStateOf(0) }
+        val showControls = controls && !inPip
+        // Eased, so a note moves along as the controls come and go rather than jumping.
+        val topClear by animateDpAsState(
+            when {
+                inPip -> 4.dp
+                showControls && infoOverlay != null -> maxOf(CONTROLS_ROW, with(density) { infoHeight.toDp() }) + NOTE_GAP
+                else -> CONTROLS_ROW
+            },
+            label = "noteTop",
+        )
+        val bottomClear by animateDpAsState(if (showControls) CONTROLS_ROW + NOTE_GAP else 8.dp, label = "noteBottom")
+        // Landscape without the "avoid" cutout mode: the controls keep clear of the camera cutout, so do the notes.
+        val noteInsets = if (landscape && !avoidCutout && !inPip) Modifier.windowInsetsPadding(cutout) else Modifier
+
         // A blocked break says so only once the picture really stands still: a moment the backup fills a second
         // later shows nothing, and the stream is never covered (a small note over the frozen frame instead).
         val adStall = heldFor(video is VideoState.Ready && adBreak?.mode == AdBreakMode.Paused && ps.buffering, AD_NOTE_AFTER_STALL_MS)
+        // With the controls up, the note takes the middle (in place of the play/pause button, which a cut-out break
+        // has no use for), between the top and bottom rows: below the top row, it ran into the button in portrait.
+        val adNoteShown = video is VideoState.Ready && adBreak?.mode == AdBreakMode.Paused && (adStall || showControls)
         if (video is VideoState.Ready && adBreak != null) {
             if (adBreak.mode == AdBreakMode.Paused) {
-                if (adStall || (controls && !inPip)) {
-                    AdBlockedNote(
-                        adBreak,
-                        title,
-                        compact = inPip,
-                        showSupport = controls && !inPip,
-                        onSupport = { onSupportMode(true) },
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = if (inPip) 4.dp else 48.dp),
-                    )
+                if (adNoteShown) {
+                    Box(Modifier.fillMaxSize().then(noteInsets).padding(top = topClear, bottom = if (inPip) 4.dp else bottomClear)) {
+                        AdBlockedNote(
+                            adBreak,
+                            title,
+                            compact = inPip,
+                            showSupport = showControls,
+                            onSupport = { onSupportMode(true) },
+                            modifier = Modifier.align(if (inPip) Alignment.TopCenter else Alignment.Center),
+                        )
+                    }
                 }
             } else if (!inPip && (supportMode || (adBreak.mode == AdBreakMode.Replaced && controls))) {
+                // Above the bottom row (volume, lurk, PiP...) while it shows: under it, the note was hidden.
                 Text(
                     if (adBreak.mode == AdBreakMode.Replaced) {
                         stringResource(R.string.ad_replaced, adBreak.backupQuality ?: "")
@@ -252,13 +279,27 @@ fun PlayerBox(
                     },
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).then(noteInsets)
+                        .padding(start = 8.dp, end = 8.dp, bottom = bottomClear)
                         .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }
 
-        if (video is VideoState.Ready) PlaybackStatusOverlay(playerUi, buffering = ps.buffering, controlsVisible = controls, compact = inPip)
+        if (video is VideoState.Ready) {
+            PlaybackStatusOverlay(
+                playerUi,
+                buffering = ps.buffering,
+                controlsVisible = controls,
+                compact = inPip,
+                topClear = topClear,
+                // Its ad-free note fades out with the controls, so it stays put above their row meanwhile.
+                bottomClear = CONTROLS_ROW + NOTE_GAP,
+                modifier = noteInsets,
+            )
+        }
 
         if (inPip) return@Box
         AnimatedVisibility(controls, enter = fadeIn(Motion.enter(Motion.SHORT)), exit = fadeOut(Motion.exit(Motion.MEDIUM)), modifier = Modifier.fillMaxSize()) {
@@ -271,7 +312,10 @@ fun PlayerBox(
         }
         // Over the scrims (drawn under them, it looked dim) but under the controls' buttons, which keep their taps;
         // it keeps clear of their top row itself.
-        infoOverlay?.invoke(this, controls)
+        // Measured so the notes above can keep below it.
+        if (infoOverlay != null) {
+            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().onSizeChanged { infoHeight = it.height }) { infoOverlay(this, controls) }
+        }
         AnimatedVisibility(controls, enter = fadeIn(Motion.enter(Motion.SHORT)), exit = fadeOut(Motion.exit(Motion.MEDIUM)), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().then(if (landscape && !avoidCutout) Modifier.windowInsetsPadding(cutout) else Modifier)) {
                 Row(
@@ -312,7 +356,7 @@ fun PlayerBox(
                         PlayerMenuButton(player, menu) { poke() }
                     }
                 }
-                if (video is VideoState.Ready && player != null) {
+                if (video is VideoState.Ready && player != null && !adNoteShown) {
                     FilledIconButton(
                         onClick = { if (player.isPlaying) player.pause() else { player.seekToDefaultPosition(); player.play() }; poke() },
                         colors = IconButtonDefaults.filledIconButtonColors(
@@ -544,6 +588,11 @@ private fun AdBlockedNote(
         }
     }
 }
+
+/** Height of the controls' top and bottom rows (icon buttons), which the notes over the video keep clear of. */
+private val CONTROLS_ROW = 50.dp
+/** Space between a note and the controls it keeps clear of. */
+private val NOTE_GAP = 6.dp
 
 /** How long the picture must stand still in a blocked break before the note says why. */
 private const val AD_NOTE_AFTER_STALL_MS = 1_500L

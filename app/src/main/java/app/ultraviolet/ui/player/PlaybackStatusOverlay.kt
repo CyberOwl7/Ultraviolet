@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -93,6 +94,10 @@ fun PlaybackStatusOverlay(
     controlsVisible: Boolean,
     compact: Boolean,
     modifier: Modifier = Modifier,
+    /** Space the top notes leave above them: the player's top row (and the stream info under it, in landscape). */
+    topClear: Dp = 48.dp,
+    /** Space the bottom note leaves under it: the player's bottom row while it shows. */
+    bottomClear: Dp = 52.dp,
 ) {
     val connection by vm.connection.collectAsStateWithLifecycle()
     val adFree by vm.adFree.collectAsStateWithLifecycle()
@@ -144,7 +149,7 @@ fun PlaybackStatusOverlay(
                     },
                 ),
                 offline = c == ConnectionStatus.Offline,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = if (compact) 4.dp else 48.dp),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = if (compact) 4.dp else topClear),
             )
         }
         // Ad-free: shown for a few seconds when the stream starts, and with the controls.
@@ -158,7 +163,7 @@ fun PlaybackStatusOverlay(
             visible = reason != null && !compact && (fresh || controlsVisible),
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 52.dp),
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = bottomClear),
         ) {
             if (reason != null) {
                 Row(
