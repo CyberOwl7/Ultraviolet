@@ -33,7 +33,7 @@ import javax.inject.Singleton
  * to see whether watch streaks (and watch time) then count without Twitch presence. Needs the twitch.tv login: the
  * report names its account, and the stream itself is then fetched with a token issued to it. Only minutes in which
  * the picture actually moved are reported (paused, buffering or stalled minutes aren't). The main player, and the
- * background lurk's players minute by minute ([reportLurkMinute]); multi-view tiles report nothing.
+ * background lurk's players and up to two multi-view tiles minute by minute ([reportLurkMinute], [reportTileMinute]).
  */
 @Singleton
 class WatchReporter @Inject constructor(
@@ -116,12 +116,20 @@ class WatchReporter @Inject constructor(
      * the main player's, when the setting is on and there is a twitch.tv login. Quiet on failure (the main player's
      * reports log those).
      */
-    suspend fun reportLurkMinute(stream: Stream) {
+    suspend fun reportLurkMinute(stream: Stream) = reportMinute(stream, "Auto-lurk")
+
+    /** One minute in which a multi-view tile's picture moved in [stream] (MultiViewModel counts them), as above. */
+    suspend fun reportTileMinute(stream: Stream) = reportMinute(stream, "Multi-view")
+
+    /** Whether minutes are reported now (the setting is on and there is a twitch.tv login). */
+    suspend fun reporting(): Boolean = settings.prefs.first().reportMinutesWatched && webLogin.login.value != null
+
+    private suspend fun reportMinute(stream: Stream, source: String) {
         if (!settings.prefs.first().reportMinutesWatched) return
         val login = webLogin.login.value ?: return
         val userId = userId(login) ?: return
         val result = spade.send(MinuteWatched.Watch(userId, stream.userId, stream.userLogin, stream.id, stream.gameId, stream.gameName))
-        if (result !is MinuteWatched.Result.Sent) DebugLog.warn("streaks", "Auto-lurk: minute-watched report not taken (${result.javaClass.simpleName})")
+        if (result !is MinuteWatched.Result.Sent) DebugLog.warn("streaks", "$source: minute-watched report not taken (${result.javaClass.simpleName})")
     }
 
     /**

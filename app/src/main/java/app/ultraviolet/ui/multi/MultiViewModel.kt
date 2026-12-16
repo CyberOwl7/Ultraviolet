@@ -24,6 +24,7 @@ import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.multi.MultiViewService
 import app.ultraviolet.multi.MultiViewSetup
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.settings.AwayAction
 import app.ultraviolet.settings.PlayerUiPrefs
 import app.ultraviolet.settings.awayAction
@@ -134,6 +135,8 @@ class MultiViewModel @Inject constructor(
     /** Ad breaks the broadcaster starts (Hermes), so a tile gets its backup copy ready before the ads arrive. */
     private val streamEvents: app.ultraviolet.live.LiveStreamEvents,
     private val liveExtras: app.ultraviolet.live.LiveExtrasPrefs,
+    /** Minute-watched reports (Settings › Experimental), so drops, watch streaks and points count for tiles too. */
+    private val watchReporter: app.ultraviolet.streaks.WatchReporter,
 ) : ViewModel() {
     private val _suggestions = MutableStateFlow<List<app.ultraviolet.twitch.helix.Stream>?>(null)
     /** Live channels to add: followed ones when logged in, saved ones as a guest (null while loading). */
@@ -226,6 +229,7 @@ class MultiViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { setup.collect(::sync) }
+        viewModelScope.launch { reportWatchedMinutes() }
         // Each tile's latency (as the single stream's info boxes): only while the multi-view is on screen.
         viewModelScope.launch {
             while (true) {
@@ -452,6 +456,42 @@ class MultiViewModel @Inject constructor(
         }
     }
 
+    /**
+     * As the single stream's player (WatchReporter): a minute-watched report for each minute a tile's picture moved,
+     * for at most [REPORTED_TILES] tiles (Twitch credits two channels at once), the heard ones first, then in layout
+     * order. Their stream (ID, category) is read again every [REPORT_STREAM_MS].
+     */
+    private suspend fun reportWatchedMinutes() = coroutineScope {
+        val seconds = HashMap<String, Int>()
+        val streams = HashMap<String, Pair<Long, app.ultraviolet.twitch.helix.Stream?>>()
+        val perMinute = (app.ultraviolet.twitch.spade.MinuteWatched.EVERY_MS / 1000).toInt()
+        while (true) {
+            delay(1_000)
+            if (!watchReporter.reporting()) { seconds.clear(); continue }
+            val s = setup.value
+            val credited = (s.heard.toList() + s.logins).distinct()
+                .filter { players[it]?.let { t -> !t.ended && t.player.isPlaying } == true }
+                .take(REPORTED_TILES)
+            seconds.keys.retainAll(credited.toSet())
+            streams.keys.retainAll(s.logins.toSet())
+            for (login in credited) {
+                val n = (seconds[login] ?: 0) + 1
+                if (n < perMinute) { seconds[login] = n; continue }
+                seconds[login] = 0
+                val now = System.currentTimeMillis()
+                val known = streams[login]?.takeIf { now - it.first < REPORT_STREAM_MS }
+                launch {
+                    val stream = if (known != null) known.second else {
+                        runCatching { directory.user(login)?.let { directory.stream(it) } }.getOrNull()
+                            .also { streams[login] = now to it }
+                    }
+                    if (stream == null) DebugLog.log("multi", "Minute watched not reported for a tile: not live (or not readable)")
+                    else catching { watchReporter.reportTileMinute(stream) }
+                }
+            }
+        }
+    }
+
     /** Name, avatar, title and viewers of [login], kept up to date while its tile is there. */
     private suspend fun followInfo(login: String) {
         val user = runCatching { directory.user(login) }.getOrNull() ?: return
@@ -675,6 +715,9 @@ class MultiViewModel @Inject constructor(
 
     private companion object {
         const val STREAM_INFO_MS = 60_000L
+        /** Tiles that report watched minutes at most (Twitch credits two channels at once). */
+        const val REPORTED_TILES = 2
+        const val REPORT_STREAM_MS = 5 * 60_000L
         /** How often the tiles' latency is read while the multi-view is on screen. */
         const val STATS_MS = 2_000L
         const val SMALL_TILE_HEIGHT = 720
