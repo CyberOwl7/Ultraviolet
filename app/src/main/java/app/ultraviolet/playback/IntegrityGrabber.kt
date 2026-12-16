@@ -114,6 +114,7 @@ class IntegrityGrabber @Inject constructor(
                 return null
             }
             val view = WebView(context)
+            var attachedTo: android.view.ViewGroup? = null
             try {
                 WebViewCompat.setProfile(view, PROFILE)
                 view.settings.apply {
@@ -122,7 +123,12 @@ class IntegrityGrabber @Inject constructor(
                     blockNetworkImage = true
                     mediaPlaybackRequiresUserGesture = true
                 }
-                view.layout(0, 0, 1280, 720) // never on screen; give the page a size to lay out in
+                view.layout(0, 0, WIDTH_PX, HEIGHT_PX) // never on screen; give the page a size to lay out in
+                // Attached (invisible, off to the side) to the window on screen when there is one, as the bonus
+                // clicker's page: Chromium throttles the timers of a page that was never attached, and Twitch's
+                // integrity script may then not finish within the timeout. Without a window it runs unattached.
+                attachedTo = attachHidden(view)
+                DebugLog.log("integrity", if (attachedTo != null) "Grab page attached out of sight" else "Grab page not attached (no window on screen)")
                 val userAgent = view.settings.userAgentString
                 return suspendCancellableCoroutine<IntegrityToken?> { cont ->
                     val done = AtomicBoolean(false)
@@ -145,6 +151,7 @@ class IntegrityGrabber @Inject constructor(
                 }
             } finally {
                 runCatching { view.stopLoading() } // may already be destroyed (renderer gone)
+                attachedTo?.let { root -> runCatching { root.removeView(view) } }
                 runCatching { view.destroy() }
             }
         } finally {
@@ -152,11 +159,24 @@ class IntegrityGrabber @Inject constructor(
         }
     }
 
+    /** Adds [view] to the shown activity's window, invisible and outside the screen; null when there is none. */
+    private fun attachHidden(view: WebView): android.view.ViewGroup? {
+        val root = app.ultraviolet.ui.common.ForegroundActivity.get()?.window?.decorView as? android.view.ViewGroup ?: return null
+        view.alpha = 0f
+        view.translationX = -2f * WIDTH_PX
+        view.isFocusable = false
+        view.isClickable = false
+        view.importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        return runCatching { root.addView(view, android.view.ViewGroup.LayoutParams(WIDTH_PX, HEIGHT_PX)); root }.getOrNull()
+    }
+
     private fun kind(signedIn: Boolean) = if (signedIn) "signed in" else "anonymous"
 
     companion object {
         const val PROFILE = "uv_twitch_integrity"
         private const val TIMEOUT_MS = 12_000L
+        private const val WIDTH_PX = 1280
+        private const val HEIGHT_PX = 720
         private const val RETRY_AFTER_MS = 2 * 60_000L
     }
 }
