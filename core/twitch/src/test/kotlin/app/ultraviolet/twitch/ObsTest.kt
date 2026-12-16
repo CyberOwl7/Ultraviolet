@@ -232,6 +232,8 @@ class ObsClientTest {
             when (type) {
                 "GetInputList" -> ok(type, id, """{"inputs":[{"inputName":"Mic/Aux","inputUuid":"a","inputKind":"wasapi_input_capture"},
                     {"inputName":"Game Capture","inputUuid":"b","inputKind":"game_capture"}]}""")
+                // Asked only for the inputs with audio (after their mute state).
+                "GetInputVolume" -> ok(type, id, """{"inputVolumeMul":0.5,"inputVolumeDb":-6.0}""")
                 else -> null
             }
         }
@@ -255,6 +257,7 @@ class ObsClientTest {
         responder.await()
         assertEquals(listOf("Mic/Aux"), inputs.map { it.name })
         assertTrue(inputs.single().muted)
+        assertEquals(-6.0, inputs.single().volumeDb!!, 1e-9)
         obs.disconnect()
     }
 
