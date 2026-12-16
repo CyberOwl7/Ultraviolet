@@ -141,8 +141,9 @@ class Whispers @Inject constructor(
     val older: StateFlow<Map<String, Older>> = _older.asStateFlow()
 
     /** When the conversation list was last read from Twitch, and the conversations read in full since then. */
-    private var historyAtMs = 0L
-    private val conversationsRead = mutableSetOf<String>()
+    @Volatile private var historyAtMs = 0L
+    // Added on the main thread, removed again from the app scope's threads when a read fails.
+    private val conversationsRead: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     fun openList() {
         _ui.value = ""
