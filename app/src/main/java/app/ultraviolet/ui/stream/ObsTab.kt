@@ -1,6 +1,8 @@
 package app.ultraviolet.ui.stream
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,10 +25,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -140,6 +145,22 @@ internal fun ObsTab(vm: ObsViewModel) {
                 } else {
                     OutlinedButton(onClick = vm::startRecord, enabled = "record" !in state.busy) { Text(stringResource(R.string.obs_start_record)) }
                 }
+
+                // Only when OBS has a replay buffer set up (Settings › Output › Replay Buffer).
+                state.replayBuffer?.let { running ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.obs_replay_buffer), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                        Text(stringResource(if (running) R.string.obs_on_air else R.string.obs_off_air))
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (running) {
+                            Button(onClick = vm::saveReplay, enabled = "replay-save" !in state.busy) { Text(stringResource(R.string.obs_replay_save)) }
+                            OutlinedButton(onClick = vm::stopReplayBuffer, enabled = "replay" !in state.busy) { Text(stringResource(R.string.obs_replay_stop)) }
+                        } else {
+                            OutlinedButton(onClick = vm::startReplayBuffer, enabled = "replay" !in state.busy) { Text(stringResource(R.string.obs_replay_start)) }
+                        }
+                    }
+                }
             }
         }
 
@@ -152,11 +173,18 @@ internal fun ObsTab(vm: ObsViewModel) {
 
         item {
             SectionCard(stringResource(R.string.obs_scenes)) {
+                SwitchRow(stringResource(R.string.obs_studio_mode), state.studioMode) { vm.setStudioMode(it) }
+                if (state.studioMode) {
+                    LabeledValue(stringResource(R.string.obs_program_scene), state.currentScene.orEmpty())
+                    LabeledValue(stringResource(R.string.obs_preview_scene), state.previewScene.orEmpty())
+                    Hint(stringResource(R.string.obs_studio_hint))
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.scenes.forEach { scene ->
-                        val current = scene.name == state.currentScene
+                        // Studio mode: the buttons pick the preview, which goes live with Transition.
+                        val current = scene.name == (if (state.studioMode) state.previewScene else state.currentScene)
                         val onClick = {
-                            if (streaming && state.confirmScenesWhileLive) sceneToConfirm = scene.name else vm.switchScene(scene.name)
+                            if (streaming && state.confirmScenesWhileLive && !state.studioMode) sceneToConfirm = scene.name else vm.switchScene(scene.name)
                         }
                         if (current) {
                             Button(onClick = {}) { Text(scene.name) }
@@ -165,7 +193,59 @@ internal fun ObsTab(vm: ObsViewModel) {
                         }
                     }
                 }
+                if (state.studioMode) {
+                    Button(
+                        onClick = { if (streaming && state.confirmScenesWhileLive) sceneToConfirm = TRANSITION_NOW else vm.transitionNow() },
+                        enabled = "transition" !in state.busy && state.previewScene != null && state.previewScene != state.currentScene,
+                    ) { Text(stringResource(R.string.obs_transition_now)) }
+                }
                 SwitchRow(stringResource(R.string.obs_confirm_scenes), state.confirmScenesWhileLive) { vm.setConfirmScenesWhileLive(it) }
+            }
+        }
+
+        state.transitions?.takeIf { it.transitions.isNotEmpty() }?.let { t ->
+            item {
+                SectionCard(stringResource(R.string.obs_transitions)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        t.transitions.forEach { tr ->
+                            if (tr.name == t.current) {
+                                Button(onClick = {}) { Text(tr.name) }
+                            } else {
+                                OutlinedButton(onClick = { vm.setTransition(tr.name) }, enabled = "transition:${tr.name}" !in state.busy) { Text(tr.name) }
+                            }
+                        }
+                    }
+                    val duration = t.durationMs
+                    if (!t.fixed && duration != null) {
+                        // Set when the finger lifts: one request, not one per step.
+                        var dragged by remember(duration) { mutableFloatStateOf(duration.toFloat()) }
+                        LabeledValue(stringResource(R.string.obs_transition_duration), stringResource(R.string.obs_ms, dragged.toInt()))
+                        Slider(
+                            value = dragged,
+                            onValueChange = { dragged = (it / 50).toInt() * 50f },
+                            onValueChangeFinished = { vm.setTransitionDuration(dragged.toInt()) },
+                            valueRange = ObsClient.MIN_TRANSITION_MS.toFloat()..MAX_SLIDER_TRANSITION_MS,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.itemsScene != null) {
+            item {
+                SectionCard(stringResource(R.string.obs_sources, state.itemsScene)) {
+                    if (state.sceneItems.isEmpty()) Hint(stringResource(R.string.obs_sources_none))
+                    state.sceneItems.forEach { item ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.sourceName, Modifier.weight(1f))
+                            Switch(
+                                checked = item.enabled,
+                                onCheckedChange = { vm.setItemEnabled(item, it) },
+                                enabled = "item:${item.id}" !in state.busy,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -174,7 +254,10 @@ internal fun ObsTab(vm: ObsViewModel) {
                 if (state.inputs.isEmpty()) Hint(stringResource(R.string.obs_audio_none))
                 state.inputs.forEach { input ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(input.name, Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(input.name)
+                            input.volumeDb?.let { db -> VolumeSlider(db) { vm.setVolume(input.name, it) } }
+                        }
                         IconButton(onClick = { vm.toggleMute(input.name) }, enabled = "input:${input.name}" !in state.busy) {
                             if (input.muted) {
                                 Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(R.string.obs_unmute_input, input.name), tint = MaterialTheme.colorScheme.error)
@@ -213,15 +296,48 @@ internal fun ObsTab(vm: ObsViewModel) {
         )
     }
     sceneToConfirm?.let { scene ->
+        val target = if (scene == TRANSITION_NOW) state.previewScene.orEmpty() else scene
         ConfirmDialog(
             stringResource(R.string.obs_switch_scene_title),
-            stringResource(R.string.obs_switch_scene_text, scene),
+            stringResource(R.string.obs_switch_scene_text, target),
             stringResource(R.string.obs_switch_scene),
-            onConfirm = { vm.switchScene(scene) },
+            onConfirm = { if (scene == TRANSITION_NOW) vm.transitionNow() else vm.switchScene(scene) },
             onDismiss = { sceneToConfirm = null },
         )
     }
 }
+
+/** [sceneToConfirm]'s value for studio mode's Transition (not a scene name: it has a control character). */
+private const val TRANSITION_NOW = "\u0000transition"
+
+/** The transition slider's end: OBS allows up to 20 s, but more than 5 s is rarely wanted from a phone. */
+private const val MAX_SLIDER_TRANSITION_MS = 5_000f
+
+/**
+ * An input's volume in dB, from [MIN_SLIDER_DB] (OBS shows that as nearly silent) to 0 dB (unchanged), as OBS's
+ * mixer; set when the finger lifts.
+ */
+@Composable
+private fun VolumeSlider(db: Double, onSet: (Double) -> Unit) {
+    var dragged by remember(db) { mutableFloatStateOf(db.toFloat().coerceIn(MIN_SLIDER_DB, 0f)) }
+    val locale = LocalLocale.current.platformLocale
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Slider(
+            value = dragged,
+            onValueChange = { dragged = Math.round(it * 2) / 2f },
+            onValueChangeFinished = { onSet(dragged.toDouble()) },
+            valueRange = MIN_SLIDER_DB..0f,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            stringResource(R.string.obs_db, String.format(locale, "%.1f", dragged)),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+private const val MIN_SLIDER_DB = -60f
 
 @Composable
 private fun HealthView(h: StreamHealth, streaming: Boolean) {
