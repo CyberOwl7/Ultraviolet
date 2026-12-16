@@ -235,8 +235,12 @@ of its usual 2,000 lines (up to 8,000 more).
   card to that stream's chat and a notification (both switchable in the window; quiet hours apply); the inventory is
   read again every 15 minutes while playing. A bar under the chat shows the drop the stream earns now
   (`DropCurrentSessionContext`, every 5 minutes, plus the live events) with Claim once earned, or how many drops wait.
-  Progress comes from the minute-watched reports (*Report minutes watched*, on by default) or Twitch presence; the
-  app doesn't pick channels for drops. If Twitch asks for an integrity check, the claim is left to its inventory page.
+  Progress comes from the minute-watched reports (*Report minutes watched*, on by default) or Twitch presence.
+  *Farm drops with auto-lurk* (off by default; needs auto-lurk on): after the streak and auto-lurk list picks, one
+  background lurk lane plays a live channel in the game of a campaign you've started (ending soonest first, streams
+  tagged DropsEnabled first). After 5 minutes Twitch is asked what that channel earns; one that doesn't earn the
+  campaign is swapped for another and skipped for 2 hours. A streak to keep takes the lane over; a drops lurk takes
+  over from a lurk by turns. If Twitch asks for an integrity check, the claim is left to its inventory page.
 - **Watch streak list** (`streaks/`): for channels you pick with the flame above a channel's chat, a check every ~15 minutes
   (WorkManager) notifies once per stream when it's live and you haven't watched 10 minutes of it here. The Lurk
   button (Settings › Watch streak) opens it in lurk mode. How Twitch counts a streak, and whether it counts this

@@ -85,7 +85,12 @@ import javax.inject.Inject
 private val DropColor = Color(0xFF00C7AC)
 
 @HiltViewModel
-class DropsViewModel @Inject constructor(val drops: Drops, private val playback: PlaybackSettings) : ViewModel() {
+class DropsViewModel @Inject constructor(
+    val drops: Drops,
+    private val playback: PlaybackSettings,
+    autoLurk: app.ultraviolet.streaks.AutoLurk,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
+) : ViewModel() {
     val settings: StateFlow<DropsSettings> = drops.prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, DropsSettings())
     /** Minutes watched are reported to Twitch (that's what makes drops progress in the app). */
     val reporting: StateFlow<Boolean> = playback.prefs.map { it.reportMinutesWatched }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
@@ -94,6 +99,18 @@ class DropsViewModel @Inject constructor(val drops: Drops, private val playback:
     fun setNotify(on: Boolean) = viewModelScope.launch { drops.prefs.setNotify(on) }
     fun setChatNotices(on: Boolean) = viewModelScope.launch { drops.prefs.setChatNotices(on) }
     fun setReporting(on: Boolean) = viewModelScope.launch { playback.setReportMinutesWatched(on) }
+
+    /** Auto-lurk is on (farming needs it). */
+    val autoLurkOn: StateFlow<Boolean> = autoLurk.prefs.map { it.enabled }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setFarm(on: Boolean) = viewModelScope.launch {
+        drops.prefs.setFarm(on)
+        // The check that starts the lurk runs from now on (and once right away).
+        if (on) {
+            app.ultraviolet.streaks.StreakWorker.schedule(context, true)
+            app.ultraviolet.streaks.StreakWorker.runSoon(context)
+        }
+    }
 }
 
 /**
@@ -223,6 +240,16 @@ private fun DropsContent(vm: DropsViewModel) {
             SwitchRow(stringResource(R.string.drops_notify), stringResource(R.string.drops_notify_summary), settings.notify, vm::setNotify)
             SwitchRow(stringResource(R.string.drops_chat), stringResource(R.string.drops_chat_summary), settings.chatNotices, vm::setChatNotices)
             SwitchRow(stringResource(R.string.minutes_watched), stringResource(R.string.drops_reporting_summary), reporting, vm::setReporting)
+            SwitchRow(stringResource(R.string.drops_farm), stringResource(R.string.drops_farm_summary), settings.farm, vm::setFarm)
+            val autoLurkOn by vm.autoLurkOn.collectAsStateWithLifecycle()
+            if (settings.farm && !autoLurkOn) {
+                Text(
+                    stringResource(R.string.drops_farm_needs_autolurk),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
             TextButton(onClick = { Browser.open(context, DropsGql.INVENTORY_PAGE) }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Text(stringResource(R.string.drops_open_twitch))
             }

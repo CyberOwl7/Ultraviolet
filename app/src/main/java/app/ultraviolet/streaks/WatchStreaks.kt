@@ -81,6 +81,7 @@ class WatchStreaks @Inject constructor(
     private val session: SessionStore,
     @AppScope private val scope: CoroutineScope,
     private val creatorSupport: CreatorSupport,
+    private val dropsPrefs: app.ultraviolet.drops.DropsPrefs,
 ) {
     private val channelsKey = stringSetPreferencesKey("channels") // "id:login"
     private val lurkChannelsKey = stringSetPreferencesKey("lurk_channels") // "id:login"
@@ -153,8 +154,12 @@ class WatchStreaks @Inject constructor(
             val others = p[channelsKey].orEmpty().filterNot { it.substringBefore(':') == channelId }.toSet()
             p[channelsKey] = if (on) others + "$channelId:${login.lowercase()}" else others
         }
-        StreakWorker.schedule(context, prefs.first().allChannels.isNotEmpty() || creatorSupport.current().enabled)
+        scheduleWorker()
     }
+
+    /** The check runs while a list has channels, creator support is on or Drops › Farm drops is. */
+    private suspend fun scheduleWorker() =
+        StreakWorker.schedule(context, prefs.first().allChannels.isNotEmpty() || creatorSupport.current().enabled || dropsPrefs.current().farm)
 
     /** Puts [channelId] on the auto-lurk list or takes it off. */
     suspend fun setLurkListed(channelId: String, login: String, on: Boolean) {
@@ -163,7 +168,7 @@ class WatchStreaks @Inject constructor(
             p[lurkChannelsKey] = if (on) others + "$channelId:${login.lowercase()}" else others
             if (!on) p.remove(lurkedKey(channelId))
         }
-        StreakWorker.schedule(context, prefs.first().allChannels.isNotEmpty() || creatorSupport.current().enabled)
+        scheduleWorker()
     }
 
     /** How long the background lurk played [streamId] of each of [channelIds] (0: not lurked in that stream). */

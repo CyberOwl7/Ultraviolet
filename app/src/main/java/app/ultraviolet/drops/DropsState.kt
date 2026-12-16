@@ -100,4 +100,17 @@ object DropsState {
     /** [notes] with [note] first, the oldest beyond [max] dropped; a note with the same ID is replaced. */
     fun add(notes: List<DropNote>, note: DropNote, max: Int = 50): List<DropNote> =
         (listOf(note) + notes.filterNot { it.id == note.id }).take(max)
+
+    /**
+     * The campaigns of [inventory] worth lurking for: active, in a known game, not ended, the account linked (or
+     * unknown), with a drop still to earn by watching; the one ending soonest first.
+     */
+    fun farmTargets(inventory: DropsInventory?, nowMillis: Long): List<DropCampaign> =
+        inventory?.inProgress.orEmpty()
+            .filter { c ->
+                c.active && !c.gameId.isNullOrBlank() && c.accountLinked != false &&
+                    (c.endAtMillis ?: Long.MAX_VALUE) > nowMillis &&
+                    c.current?.let { d -> (d.endAtMillis ?: Long.MAX_VALUE) > nowMillis } == true
+            }
+            .sortedBy { it.endAtMillis ?: Long.MAX_VALUE }
 }

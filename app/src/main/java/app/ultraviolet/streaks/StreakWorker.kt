@@ -61,6 +61,7 @@ class StreakWorker @AssistedInject constructor(
     private val autoLurk: AutoLurk,
     private val player: BackgroundPlayer,
     private val creatorSupport: CreatorSupport,
+    private val dropFarm: app.ultraviolet.drops.DropFarm,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -72,7 +73,9 @@ class StreakWorker @AssistedInject constructor(
         val support = creatorSupport.current()
         val creator = if (support.enabled) creatorSupport.channel() else null
         val channels = (listed + listOfNotNull(creator)).distinctBy { it.id }
-        if (channels.isEmpty()) return Result.success()
+        // Drops › Farm drops runs with auto-lurk on even when both lists are empty.
+        val farm = lurkOn && dropFarm.wanted()
+        if (channels.isEmpty() && !farm) return Result.success()
         val streakIds = prefs.channels.map { it.id }.toSet()
         val lurkIds = (if (lurkOn) prefs.lurkChannels.map { it.id }.toSet() else emptySet()) + listOfNotNull(creator?.id)
         // Only creator support may start a lurk while auto-lurk is off.
@@ -127,7 +130,13 @@ class StreakWorker @AssistedInject constructor(
             StreamPlan(stream, started, need, action)
         }
 
-        val lurked = if (quiet) lurk.sessions.value.map { it.purpose } else lurkStep(plans, streakIds, lurkIds, priorityIds, lurkable)
+        var lurked = if (quiet) lurk.sessions.value.map { it.purpose } else lurkStep(plans, streakIds, lurkIds, priorityIds, lurkable)
+        // After the streaks and the auto-lurk list: a free lane (or a lurk by turns) can earn drops. Turned off, a
+        // running drops lurk ends here too.
+        if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops } || (farm && !quiet && canNotify())) {
+            catching { dropFarm.step() }.onFailure { DebugLog.warn("drops", "Farm step failed: ${it.javaClass.simpleName}") }
+            lurked = lurk.sessions.value.map { it.purpose }
+        }
         val lurking = lurk.sessions.value.map { it.channelId }.toSet()
         // Background players busy with auto-lurk on: the streams still to keep are lurked in turn, not reminded.
         val queued = lurkOn && (lurking.isNotEmpty() || player.busy)

@@ -47,6 +47,17 @@ class LurkPlanTest {
         assertFalse(LurkPlan.replaces(turn, "other", LurkPurpose.Balance))
     }
 
+    @Test fun `a drops lurk cuts a turn short and gives way to a streak only`() {
+        val streak = LurkPick(c("a", 1, true, streak = true), LurkPurpose.Streak)
+        val drops = LurkPick(c("a", 1, false), LurkPurpose.Drops)
+        val turn = LurkPick(c("a", 1, false, lurk = true), LurkPurpose.Balance)
+        assertTrue(LurkPlan.replaces(drops, "other", LurkPurpose.Balance))
+        assertFalse(LurkPlan.replaces(drops, "other", LurkPurpose.Streak))
+        assertTrue(LurkPlan.replaces(streak, "other", LurkPurpose.Drops))
+        assertFalse(LurkPlan.replaces(turn, "other", LurkPurpose.Drops))
+        assertFalse(LurkPlan.replaces(drops, "other", LurkPurpose.Drops))
+    }
+
     @Test fun `two lanes - a free one first, else a turn makes way for a streak`() {
         val streak = LurkPick(c("a", 1, true, streak = true), LurkPurpose.Streak)
         val turn = LurkPick(c("a", 1, false, lurk = true), LurkPurpose.Balance)

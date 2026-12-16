@@ -1,7 +1,10 @@
 package app.ultraviolet.streaks
 
-/** Why the background lurk plays a stream: to keep its watch streak (until watched), or for watch time by turns. */
-enum class LurkPurpose { Streak, Balance }
+/**
+ * Why the background lurk plays a stream: to keep its watch streak (until watched), for watch time by turns, or to
+ * earn a drops campaign's drops (DropFarm).
+ */
+enum class LurkPurpose { Streak, Balance, Drops }
 
 /**
  * A live stream the background lurk could play: [channelId]'s [streamId], started at [startedAtMillis] (0: not
@@ -56,12 +59,18 @@ object LurkPlan {
 
     /**
      * Whether [pick] takes over from the lurk running now ([activeChannelId], for [activePurpose], [activePriority]):
-     * a stream whose streak is still to keep cuts a lurk by turns short, and so does a priority stream
-     * ([LurkCandidate.priority]) one that isn't; otherwise the running one plays its time out.
+     * a stream whose streak is still to keep cuts a lurk by turns or for drops short, a drops lurk and a priority
+     * stream ([LurkCandidate.priority]) cut a lurk by turns short (a priority one only one that isn't); otherwise the
+     * running one plays its time out.
      */
     fun replaces(pick: LurkPick, activeChannelId: String, activePurpose: LurkPurpose, activePriority: Boolean = false): Boolean =
-        activePurpose == LurkPurpose.Balance && pick.candidate.channelId != activeChannelId &&
-            (pick.purpose == LurkPurpose.Streak || (pick.candidate.priority && !activePriority))
+        pick.candidate.channelId != activeChannelId && when (activePurpose) {
+            LurkPurpose.Streak -> false
+            // A drops lurk gives way to a streak only.
+            LurkPurpose.Drops -> pick.purpose == LurkPurpose.Streak
+            LurkPurpose.Balance -> pick.purpose == LurkPurpose.Streak || pick.purpose == LurkPurpose.Drops ||
+                (pick.candidate.priority && !activePriority)
+        }
 
     /**
      * Where [pick] can play now, with [running] lurks playing and [free] lanes left (see BackgroundPlayer.free):

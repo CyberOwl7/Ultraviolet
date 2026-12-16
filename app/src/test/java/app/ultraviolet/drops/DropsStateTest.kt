@@ -58,4 +58,23 @@ class DropsStateTest {
         assertEquals(listOf("1", "2"), DropsState.add(DropsState.add(listOf(n1), n2), n1b).map { it.id })
         assertEquals(2, DropsState.add(listOf(n1, n2), DropNote("3", DropNote.Kind.Ready, "C", atMs = 4), max = 2).size)
     }
+
+    @Test fun `farm targets - active campaigns with a drop to earn, ending soonest first`() {
+        val now = 1_000_000L
+        fun campaign(id: String, end: Long?, drops: List<TimedDrop>, game: String? = "g", linked: Boolean? = null, status: String = "ACTIVE") =
+            DropCampaign(id, id, game, "Game", status = status, endAtMillis = end, accountLinked = linked, drops = drops)
+        val inv = DropsInventory(
+            listOf(
+                campaign("later", now + 5_000, listOf(drop("x", 0, 60))),
+                campaign("soon", now + 1_000, listOf(drop("y", 10, 60))),
+                campaign("done", now + 1_000, listOf(drop("z", 60, 60, claimed = true, instance = "i"))),
+                campaign("ended", now - 1, listOf(drop("w", 0, 60))),
+                campaign("unlinked", null, listOf(drop("v", 0, 60)), linked = false),
+                campaign("nogame", null, listOf(drop("u", 0, 60)), game = null),
+                campaign("upcoming", null, listOf(drop("t", 0, 60)), status = "UPCOMING"),
+            ),
+        )
+        assertEquals(listOf("soon", "later"), DropsState.farmTargets(inv, now).map { it.id })
+        assertTrue(DropsState.farmTargets(null, now).isEmpty())
+    }
 }
