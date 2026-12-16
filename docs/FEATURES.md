@@ -61,8 +61,11 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   follow state comes from Helix (`GET /channels/followed?broadcaster_id=`). Helix has had no follow/unfollow endpoint
   since 2023, so changes go through Twitch's website API (gql.twitch.tv) with the twitch.tv web login
   (`twitch/gql/GqlFollows.kt`). **As of 2026-11-25 Twitch answers those requests with "failed integrity check"**: it
-  only accepts follows from its own website and apps, which compute an integrity token a third-party app can't. The
-  app keeps trying (it may work for some accounts) and, when refused, offers **Follow on Twitch's page**: the
+  only accepts follows from its own website and apps, which compute an integrity token a third-party app can't. With
+  Settings › Experimental › *Grab integrity tokens automatically* (on by default) a refused follow, unfollow, bonus
+  claim, redeem, drop claim or whisper-history read is sent once more with the token Twitch's own front page makes,
+  loaded out of sight (attached invisibly to the app's window when it is on screen, so the page isn't throttled;
+  `playback/IntegrityGrabber.kt`). When that is refused too, the app offers **Follow on Twitch's page**: the
   channel's twitch.tv page in the app, signed in with your twitch.tv web login *for that page only*, where you tap
   Twitch's own Follow button (the app clicks nothing and reads nothing in the page). The `auth-token` cookie is put
   into the WebView's cookie store after wiping it and wiped again when the page closes (a marker file makes the
