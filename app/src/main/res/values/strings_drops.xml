@@ -50,4 +50,8 @@
         <item quantity="one">%1$d drop ready to claim</item>
         <item quantity="other">%1$d drops ready to claim</item>
     </plurals>
+    <string name="drops_farm">Farm drops with auto-lurk</string>
+    <string name="drops_farm_summary">While auto-lurk is on and a lane is free, lurk a live channel that earns a campaign you\'ve started; one that doesn\'t earn is swapped for another</string>
+    <string name="drops_farm_needs_autolurk">Turn on auto-lurk (home menu) for this to run.</string>
+    <string name="autolurk_notify_text_drops">Earning drops, muted in the lowest quality, until %1$s.</string>
 </resources>

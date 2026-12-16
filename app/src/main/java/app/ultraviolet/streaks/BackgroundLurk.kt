@@ -100,6 +100,8 @@ class BackgroundLurk @Inject constructor(
     /** A lurk playing: its [session], [stream] and player; [stop] set when it is to end now. */
     private class Lane(val session: Session, val stream: Stream, val exo: ExoPlayer) {
         @Volatile var stop = false
+        /** Stopped by the app ([stop]), not the user: the next check runs at once. */
+        @Volatile var restart = false
     }
 
     /** Main thread only. */
@@ -135,7 +137,12 @@ class BackgroundLurk @Inject constructor(
             if (block != null && block != LurkBlock.AlreadyLurking && block != LurkBlock.AppInUse) return false
             // Found first: a stream that can't be played doesn't cut the running lurk short.
             resolved = resolve(stream) ?: return false
-            DebugLog.log(TAG, "Auto-lurk: making way for ${if (purpose == LurkPurpose.Streak) "a stream whose streak is still to keep" else "a priority stream"}")
+            val why = when (purpose) {
+                LurkPurpose.Streak -> "a stream whose streak is still to keep"
+                LurkPurpose.Drops -> "a stream that earns drops"
+                LurkPurpose.Balance -> "a priority stream"
+            }
+            DebugLog.log(TAG, "Auto-lurk: making way for $why")
             withContext(Dispatchers.Main) { lanes[replace]?.stop = true }
             if (withTimeoutOrNull(SWITCH_WAIT_MS) { _sessions.first { s -> s.none { it.channelId == replace } } } == null) return false
         }
@@ -173,7 +180,12 @@ class BackgroundLurk @Inject constructor(
     /** Main thread, not suspending: plays [stream] in a player of its own and notes it as running. True when it plays. */
     private fun play(stream: Stream, prefs: AutoLurkPrefs, purpose: LurkPurpose, resolved: ResolvedStream): Boolean {
         val login = stream.userLogin.lowercase()
-        val wall = if (purpose == LurkPurpose.Streak) LurkPlan.STREAK_LURK_MAX_MS else prefs.minutes * 60_000L
+        val wall = when (purpose) {
+            LurkPurpose.Streak -> LurkPlan.STREAK_LURK_MAX_MS
+            // Then the check runs again: the same channel goes on while it still earns (DropFarm).
+            LurkPurpose.Drops -> FARM_LURK_MS
+            LurkPurpose.Balance -> prefs.minutes * 60_000L
+        }
         val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose)
         val exo = catching {
             ExoPlayer.Builder(context)
@@ -225,6 +237,13 @@ class BackgroundLurk @Inject constructor(
                 it.stop = true
                 if (remember) streaks.setLurkStopped(it.session.streamId)
             }
+        }
+    }
+
+    /** Ends the lurk in [channelId] (DropFarm: the channel doesn't earn the campaign's drops); the next check follows. */
+    fun stop(channelId: String) {
+        scope.launch(Dispatchers.Main) {
+            lanes[channelId]?.let { it.stop = true; it.restart = true }
         }
     }
 
@@ -285,7 +304,7 @@ class BackgroundLurk @Inject constructor(
                 streaks.addLurked(s.channelId, s.streamId, System.currentTimeMillis() - s.startedAt)
             }
             // Done by itself: straight on to the next stream (a streak to keep, the next turn, or a save).
-            if (end != End.Stopped) StreakWorker.runSoon(context)
+            if (end != End.Stopped || lane.restart) StreakWorker.runSoon(context)
         }
     }
 
@@ -321,8 +340,12 @@ class BackgroundLurk @Inject constructor(
             .addAction(0, context.getString(R.string.autolurk_notify_stop), stop)
         if (first != null) {
             val until = DateFormat.getTimeFormat(context).format(Date(now.maxOf { it.endsAt }))
-            val streak = now.any { it.purpose == LurkPurpose.Streak }
-            builder.setContentText(context.getString(if (streak) R.string.autolurk_notify_text else R.string.autolurk_notify_text_turns, until))
+            val text = when {
+                now.any { it.purpose == LurkPurpose.Streak } -> R.string.autolurk_notify_text
+                now.all { it.purpose == LurkPurpose.Drops } -> R.string.autolurk_notify_text_drops
+                else -> R.string.autolurk_notify_text_turns
+            }
+            builder.setContentText(context.getString(text, until))
                 .setContentIntent(StreakWorker.open(context, first.login, lurk = false))
                 .addAction(0, context.getString(R.string.autolurk_notify_watch), StreakWorker.open(context, first.login, lurk = false))
         }
@@ -349,6 +372,8 @@ class BackgroundLurk @Inject constructor(
         const val MAX_ERRORS = 3
         /** A stream that couldn't be played (or never counted) isn't tried again for this long. */
         const val FAILED_PAUSE_MS = 30 * 60_000L
+        /** A drops lurk plays this long before the check looks again (and usually goes on with it). */
+        const val FARM_LURK_MS = 60 * 60_000L
     }
 }
 
