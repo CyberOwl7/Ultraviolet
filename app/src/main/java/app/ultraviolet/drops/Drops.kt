@@ -87,6 +87,8 @@ class Drops @Inject constructor(
     private val directory: ChannelDirectory,
     private val nowPlaying: NowPlaying,
     private val multi: MultiStreams,
+    /** Background lurks report watched minutes too: drops progress while one plays. */
+    private val lurks: app.ultraviolet.streaks.BackgroundLurk,
     private val notificationPrefs: NotificationPrefs,
     val prefs: DropsPrefs,
     @AppScope private val scope: CoroutineScope,
@@ -153,7 +155,9 @@ class Drops @Inject constructor(
         }
         // Only while a stream plays (screen, mini player, background lurk or multi-view): that's when drops progress.
         scope.launch {
-            combine(webLogin.login, nowPlaying.channel.map { it != null }, multi.playing) { login, single, tiles -> login to (single || tiles) }
+            combine(webLogin.login, nowPlaying.channel.map { it != null }, multi.playing, lurks.sessions.map { it.isNotEmpty() }) { login, single, tiles, lurking ->
+                login to (single || tiles || lurking)
+            }
                 .distinctUntilChanged()
                 .collectLatest { (login, playing) -> if (login != null && playing) follow(login) }
         }
@@ -253,6 +257,19 @@ class Drops @Inject constructor(
         val s = sessions[channelId]
         DropsState.channelDrop(inv, s?.first, s?.second ?: 0, s?.third ?: 0)
     }.distinctUntilChanged()
+
+    /** The drop [channelId] was last seen earning (live progress or a session read), or null. */
+    fun earningIn(channelId: String): String? = channelSessions.value[channelId]?.first
+
+    /**
+     * Campaigns in progress that still have a drop to earn by watching, the one ending soonest first: what DropFarm
+     * lurks for. Reads the inventory again first when it is older than a minute.
+     */
+    suspend fun farmTargets(): List<DropCampaign> {
+        if (System.currentTimeMillis() - lastRefreshMs > MIN_REFRESH_MS) read()
+        val now = System.currentTimeMillis()
+        return DropsState.farmTargets(current(), now)
+    }
 
     /** The drop cards for [channelId]'s chat, as they happen (nothing is replayed). */
     fun chatEvents(channelId: String): Flow<ChatEvent> = notices.filter { it.first == channelId }.map { it.second }

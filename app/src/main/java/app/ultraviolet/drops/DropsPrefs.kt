@@ -22,6 +22,11 @@ data class DropsSettings(
     val notify: Boolean = true,
     /** A line in the chat of the channel it was earned in. */
     val chatNotices: Boolean = true,
+    /**
+     * Farm drops: while auto-lurk is on and a lane is free, the background lurk plays a channel that earns a drop of
+     * a campaign in progress (DropFarm).
+     */
+    val farm: Boolean = false,
 )
 
 @Singleton
@@ -29,10 +34,11 @@ class DropsPrefs @Inject constructor(@ApplicationContext private val context: Co
     private val autoClaimKey = booleanPreferencesKey("auto_claim")
     private val notifyKey = booleanPreferencesKey("notify")
     private val chatKey = booleanPreferencesKey("chat_notices")
+    private val farmKey = booleanPreferencesKey("farm")
 
     val settings: Flow<DropsSettings> = context.dropsStore.data.map { p ->
         val d = DropsSettings()
-        DropsSettings(p[autoClaimKey] ?: d.autoClaim, p[notifyKey] ?: d.notify, p[chatKey] ?: d.chatNotices)
+        DropsSettings(p[autoClaimKey] ?: d.autoClaim, p[notifyKey] ?: d.notify, p[chatKey] ?: d.chatNotices, p[farmKey] ?: d.farm)
     }.distinctUntilChanged()
 
     suspend fun current(): DropsSettings = settings.first()
@@ -40,4 +46,5 @@ class DropsPrefs @Inject constructor(@ApplicationContext private val context: Co
     suspend fun setAutoClaim(on: Boolean) = context.dropsStore.edit { it[autoClaimKey] = on }
     suspend fun setNotify(on: Boolean) = context.dropsStore.edit { it[notifyKey] = on }
     suspend fun setChatNotices(on: Boolean) = context.dropsStore.edit { it[chatKey] = on }
+    suspend fun setFarm(on: Boolean) = context.dropsStore.edit { it[farmKey] = on }
 }
