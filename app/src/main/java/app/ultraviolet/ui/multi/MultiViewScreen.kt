@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -412,20 +413,14 @@ private fun StreamTile(
             }
             TileStatus.Playing -> if (tile.adBreak) AdBreakNotice(tile.adEndsAtMillis, Modifier.align(Alignment.Center))
         }
-        // A backup copy fills the ad break: a small note, as the single stream shows.
-        if (tile.status == TileStatus.Playing && tile.onBackup) {
-            Text(
-                stringResource(R.string.ad_replaced, tile.backupQuality.orEmpty()).trimEnd(),
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+        // Along the bottom, side by side so they never overlap on a narrow tile: the backup copy filling an ad break
+        // (as the single stream shows) on the left, connection trouble (the tile's PlaybackResilience) or the
+        // latency on the right.
+        val backupNote = if (tile.status == TileStatus.Playing && tile.onBackup) {
+            stringResource(R.string.ad_replaced, tile.backupQuality.orEmpty()).trimEnd()
+        } else {
+            null
         }
-        // Connection trouble (the tile's PlaybackResilience) and the latency, small along the bottom.
         val connection = tile.connection
         val note = when {
             tile.status != TileStatus.Playing -> null
@@ -434,17 +429,16 @@ private fun StreamTile(
             else -> null
         }
         val latency = tile.latencyMs?.takeIf { tile.status == TileStatus.Playing && !tile.onBackup }
-        if (note != null || latency != null) {
-            Text(
-                note ?: stringResource(R.string.multi_latency, latency!! / 1000.0),
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+        val statusNote = note ?: latency?.let { stringResource(R.string.multi_latency, it / 1000.0) }
+        if (backupNote != null || statusNote != null) {
+            Row(
+                Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (backupNote != null) TileNote(backupNote, Modifier.weight(1f, fill = false))
+                Spacer(Modifier.weight(0.01f))
+                if (statusNote != null) TileNote(statusNote, Modifier.weight(1f, fill = false))
+            }
         }
         // Name, live viewers and whether it's the one heard, over a soft gradient.
         Row(
@@ -682,4 +676,19 @@ private fun AdBreakNotice(endsAtMillis: Long?, modifier: Modifier = Modifier) {
             maxLines = 2,
         )
     }
+}
+
+/** A small note along the bottom of a multi-view tile. */
+@Composable
+private fun TileNote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        color = Color.White,
+        style = MaterialTheme.typography.labelSmall,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
 }
