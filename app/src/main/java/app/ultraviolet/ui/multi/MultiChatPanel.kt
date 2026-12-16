@@ -3,6 +3,8 @@ package app.ultraviolet.ui.multi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -110,8 +112,12 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
             onDismiss = vm::dismiss,
             onMention = { m -> vm.inserts.insert("@${m.login} ") },
             messageExtra = clipCards,
+            // Tap a name: the viewer card, for the channel the message was written in.
+            onUser = vm::openCard,
         )
     }
+    val card by vm.card.collectAsStateWithLifecycle()
+    card?.let { MultiUserCard(it, vm, decor, badges) }
 
     Column(modifier.background(MaterialTheme.colorScheme.surface)) {
         // Compact (typing in a short window): no channel chips, so the messages and the box keep the room.
@@ -148,6 +154,25 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp, vertical = 4.dp),
             )
+        }
+        // Live banners of the channels shown (polls, predictions, hype trains, pins), each under its channel's name
+        // when several are shown; scrolled when they get tall, so the chat keeps most of the room.
+        val banners by vm.banners.collectAsStateWithLifecycle()
+        val shownBanners = rooms.mapNotNull { r -> r.tag?.takeIf { it.id in visibleIds }?.let { tag -> banners[tag.id]?.let { tag to it } } }
+        if (!compact && shownBanners.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+                shownBanners.forEach { (tag, list) ->
+                    if (visibleIds.size > 1) {
+                        Text(
+                            tag.name,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tag.color,
+                            modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+                        )
+                    }
+                    app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner)
+                }
+            }
         }
         ChatList(shown, emptyMap(), onReply = { if (vm.canSend) vm.replyTo(it) }, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
         // Tap an emote: its details, from the room the message was written in.

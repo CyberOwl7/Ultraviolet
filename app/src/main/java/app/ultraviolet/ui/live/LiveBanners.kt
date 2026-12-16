@@ -47,12 +47,18 @@ import kotlinx.coroutines.delay
 @Composable
 fun LiveEventBanners(vm: LiveBannersViewModel = hiltViewModel()) {
     val banners by vm.banners.collectAsStateWithLifecycle()
+    LiveBannerList(banners, vm::dismiss)
+}
+
+/** [banners] drawn one under the other (also the multi-view chat's, per channel). */
+@Composable
+fun LiveBannerList(banners: List<LiveBanner>, onDismiss: (String) -> Unit) {
     banners.forEach { b ->
         when (b) {
-            is LiveBanner.PinBanner -> PinBanner(b.pin, onDismiss = { vm.dismiss(b.key) })
-            is LiveBanner.HypeTrainBanner -> HypeTrainBanner(b.train, onDismiss = { vm.dismiss(b.key) })
-            is LiveBanner.PredictionBanner -> PredictionBanner(b.prediction, onDismiss = { vm.dismiss(b.key) })
-            is LiveBanner.PollBanner -> PollBanner(b.poll, onDismiss = { vm.dismiss(b.key) })
+            is LiveBanner.PinBanner -> PinBanner(b.pin, onDismiss = { onDismiss(b.key) })
+            is LiveBanner.HypeTrainBanner -> HypeTrainBanner(b.train, onDismiss = { onDismiss(b.key) })
+            is LiveBanner.PredictionBanner -> PredictionBanner(b.prediction, onDismiss = { onDismiss(b.key) })
+            is LiveBanner.PollBanner -> PollBanner(b.poll, onDismiss = { onDismiss(b.key) })
         }
     }
 }
