@@ -99,8 +99,17 @@ data class ObsStats(
     val outputTotalFrames: Long = 0,
 )
 
-/** An input (source) with its mute state; only inputs with audio have one. */
-data class ObsInput(val name: String, val uuid: String, val kind: String, val muted: Boolean)
+/** An input (source) with its mute state and volume (dB); only inputs with audio have them. */
+data class ObsInput(val name: String, val uuid: String, val kind: String, val muted: Boolean, val volumeDb: Double? = null)
+
+/** A scene transition; [fixed] ones (such as Cut) have no duration to set. */
+data class ObsTransition(val name: String, val kind: String, val fixed: Boolean)
+
+/** The transitions, the one in use and its duration (null when it has none). */
+data class ObsTransitions(val current: String?, val durationMs: Int?, val fixed: Boolean, val transitions: List<ObsTransition>)
+
+/** A source in a scene ([id] is OBS's sceneItemId), shown ([enabled]) or hidden. */
+data class ObsSceneItem(val id: Int, val sourceName: String, val enabled: Boolean, val index: Int, val isGroup: Boolean = false)
 
 /** What OBS reports on its own, decoded from obs-websocket Event messages (op 5). */
 sealed interface ObsEvent {
@@ -115,6 +124,18 @@ sealed interface ObsEvent {
     data object InputsChanged : ObsEvent
     /** OBS is closing. */
     data object Exiting : ObsEvent
+    data class StudioModeChanged(val enabled: Boolean) : ObsEvent
+    data class PreviewSceneChanged(val sceneName: String) : ObsEvent
+    data class TransitionChanged(val name: String) : ObsEvent
+    data class TransitionDurationChanged(val ms: Int) : ObsEvent
+    /** A transition was added, removed or renamed: reload them. */
+    data object TransitionsChanged : ObsEvent
+    data class SceneItemEnabledChanged(val sceneName: String, val itemId: Int, val enabled: Boolean) : ObsEvent
+    /** A source was added to, removed from or moved in [sceneName]: reload its sources. */
+    data class SceneItemsChanged(val sceneName: String) : ObsEvent
+    data class ReplayBufferStateChanged(val active: Boolean) : ObsEvent
+    data class ReplaySaved(val path: String?) : ObsEvent
+    data class InputVolumeChanged(val inputName: String, val db: Double) : ObsEvent
     data class Other(val type: String, val data: JsonObject) : ObsEvent
 }
 

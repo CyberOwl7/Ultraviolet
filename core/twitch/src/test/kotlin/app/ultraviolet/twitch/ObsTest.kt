@@ -66,6 +66,27 @@ class ObsAuthTest {
     }
 }
 
+class ObsEventTest {
+    private fun event(type: String, data: String) =
+        ObsClient.parseEvent(kotlinx.serialization.json.Json.parseToJsonElement("""{"eventType":"$type","eventIntent":1,"eventData":$data}""").jsonObject)
+
+    @Test
+    fun `studio mode, transitions, sources, replay buffer and volume events`() {
+        assertEquals(ObsEvent.StudioModeChanged(true), event("StudioModeStateChanged", """{"studioModeEnabled":true}"""))
+        assertEquals(ObsEvent.PreviewSceneChanged("BRB"), event("CurrentPreviewSceneChanged", """{"sceneName":"BRB","sceneUuid":"u"}"""))
+        assertEquals(ObsEvent.TransitionChanged("Fade"), event("CurrentSceneTransitionChanged", """{"transitionName":"Fade","transitionUuid":"t"}"""))
+        assertEquals(ObsEvent.TransitionDurationChanged(500), event("CurrentSceneTransitionDurationChanged", """{"transitionDuration":500}"""))
+        assertEquals(
+            ObsEvent.SceneItemEnabledChanged("Gaming", 7, false),
+            event("SceneItemEnableStateChanged", """{"sceneName":"Gaming","sceneUuid":"u","sceneItemId":7,"sceneItemEnabled":false}"""),
+        )
+        assertEquals(ObsEvent.SceneItemsChanged("Gaming"), event("SceneItemRemoved", """{"sceneName":"Gaming","sourceName":"Cam","sceneItemId":3}"""))
+        assertEquals(ObsEvent.ReplayBufferStateChanged(true), event("ReplayBufferStateChanged", """{"outputActive":true,"outputState":"OBS_WEBSOCKET_OUTPUT_STARTED"}"""))
+        assertEquals(ObsEvent.ReplaySaved("C:/Videos/Replay.mkv"), event("ReplayBufferSaved", """{"savedReplayPath":"C:/Videos/Replay.mkv"}"""))
+        assertEquals(ObsEvent.InputVolumeChanged("Mic", -6.0), event("InputVolumeChanged", """{"inputName":"Mic","inputUuid":"i","inputVolumeMul":0.5,"inputVolumeDb":-6.0}"""))
+    }
+}
+
 class StreamHealthTest {
     private fun sample(bytes: Long, durationMs: Long, at: Long, active: Boolean = true) = StreamHealth.Sample(
         ObsStreamStatus(active = active, bytes = bytes, durationMs = durationMs, skippedFrames = 30, totalFrames = 3000),
@@ -211,6 +232,8 @@ class ObsClientTest {
             when (type) {
                 "GetInputList" -> ok(type, id, """{"inputs":[{"inputName":"Mic/Aux","inputUuid":"a","inputKind":"wasapi_input_capture"},
                     {"inputName":"Game Capture","inputUuid":"b","inputKind":"game_capture"}]}""")
+                // Asked only for the inputs with audio (after their mute state).
+                "GetInputVolume" -> ok(type, id, """{"inputVolumeMul":0.5,"inputVolumeDb":-6.0}""")
                 else -> null
             }
         }
@@ -234,6 +257,7 @@ class ObsClientTest {
         responder.await()
         assertEquals(listOf("Mic/Aux"), inputs.map { it.name })
         assertTrue(inputs.single().muted)
+        assertEquals(-6.0, inputs.single().volumeDb!!, 1e-9)
         obs.disconnect()
     }
 
