@@ -11,6 +11,8 @@ import app.ultraviolet.twitch.obs.ObsEvent
 import app.ultraviolet.twitch.obs.ObsInput
 import app.ultraviolet.twitch.obs.ObsRecordStatus
 import app.ultraviolet.twitch.obs.ObsScene
+import app.ultraviolet.twitch.obs.ObsSceneItem
+import app.ultraviolet.twitch.obs.ObsTransitions
 import app.ultraviolet.twitch.obs.ObsStreamStatus
 import app.ultraviolet.twitch.obs.StreamHealth
 import app.ultraviolet.twitch.orElse
@@ -44,6 +46,15 @@ data class ObsUiState(
     val inputs: List<ObsInput> = emptyList(),
     val health: StreamHealth? = null,
     val confirmScenesWhileLive: Boolean = false,
+    val studioMode: Boolean = false,
+    /** Studio mode's preview scene. */
+    val previewScene: String? = null,
+    val transitions: ObsTransitions? = null,
+    /** The sources of [itemsScene] (the preview in studio mode, else the program scene). */
+    val sceneItems: List<ObsSceneItem> = emptyList(),
+    val itemsScene: String? = null,
+    /** The replay buffer runs; null when OBS has none set up. */
+    val replayBuffer: Boolean? = null,
     /** Requests in flight ("stream", "record", a scene or input name) so their buttons can't be hit twice. */
     val busy: Set<String> = emptySet(),
 ) {
@@ -122,9 +133,53 @@ class ObsViewModel @Inject constructor(
 
     // ---- Commands ----------------------------------------------------------------------------------------------
 
+    /** In studio mode the scene goes to the preview ([transitionNow] puts it live), else live at once. */
     fun switchScene(name: String) = command("scene:$name") {
-        obs.setCurrentProgramScene(name)
-        _state.update { it.copy(currentScene = name) }
+        if (_state.value.studioMode) {
+            obs.setCurrentPreviewScene(name)
+            _state.update { it.copy(previewScene = name) }
+        } else {
+            obs.setCurrentProgramScene(name)
+            _state.update { it.copy(currentScene = name) }
+        }
+        loadItems()
+    }
+
+    fun setStudioMode(on: Boolean) = command("studio") {
+        obs.setStudioModeEnabled(on)
+        val preview = if (on) obs.getCurrentPreviewScene() else null
+        _state.update { it.copy(studioMode = on, previewScene = preview) }
+        loadItems()
+    }
+
+    /** Studio mode: the preview goes live. */
+    fun transitionNow() = command("transition") { obs.triggerStudioModeTransition() }
+
+    fun setTransition(name: String) = command("transition:$name") {
+        obs.setCurrentTransition(name)
+        _state.update { it.copy(transitions = obs.getTransitions()) }
+    }
+
+    fun setTransitionDuration(ms: Int) = command("duration") {
+        obs.setTransitionDuration(ms)
+        _state.update { s -> s.copy(transitions = s.transitions?.copy(durationMs = ms)) }
+    }
+
+    fun setItemEnabled(item: ObsSceneItem, enabled: Boolean) {
+        val scene = _state.value.itemsScene ?: return
+        command("item:${item.id}") {
+            obs.setSceneItemEnabled(scene, item.id, enabled)
+            _state.update { s -> s.copy(sceneItems = s.sceneItems.map { if (it.id == item.id) it.copy(enabled = enabled) else it }) }
+        }
+    }
+
+    fun startReplayBuffer() = command("replay") { obs.startReplayBuffer() }
+    fun stopReplayBuffer() = command("replay") { obs.stopReplayBuffer() }
+    fun saveReplay() = command("replay-save") { obs.saveReplayBuffer() }
+
+    fun setVolume(input: String, db: Double) = command("volume:$input") {
+        obs.setInputVolumeDb(input, db)
+        _state.update { s -> s.copy(inputs = s.inputs.map { if (it.name == input) it.copy(volumeDb = db) else it }) }
     }
 
     fun startStream() = command("stream") { obs.startStream() }
@@ -165,17 +220,59 @@ class ObsViewModel @Inject constructor(
             val stream = obs.getStreamStatus()
             val record = obs.getRecordStatus()
             val inputs = obs.getAudioInputs()
+            val studio = obs.getStudioModeEnabled()
+            val preview = if (studio) obs.getCurrentPreviewScene() else null
+            val transitions = catching { obs.getTransitions() }.getOrNull()
+            val replay = obs.getReplayBufferActive()
             _state.update {
-                it.copy(scenes = scenes.scenes, currentScene = scenes.current, stream = stream, record = record, inputs = inputs)
+                it.copy(
+                    scenes = scenes.scenes, currentScene = scenes.current, stream = stream, record = record, inputs = inputs,
+                    studioMode = studio, previewScene = preview, transitions = transitions, replayBuffer = replay,
+                )
             }
+            loadItems()
         }.orElse { e ->
             _messages.send(e.toUiText())
         }
     }
 
+    /** The sources of the scene being worked on: the preview in studio mode, else the one on air. */
+    private suspend fun loadItems() {
+        val s = _state.value
+        val scene = (if (s.studioMode) s.previewScene else null) ?: s.currentScene ?: return
+        catching { obs.getSceneItems(scene) }.getOrNull()?.let { items ->
+            _state.update { it.copy(sceneItems = items, itemsScene = scene) }
+        }
+    }
+
     private suspend fun onEvent(event: ObsEvent) {
         when (event) {
-            is ObsEvent.SceneChanged -> _state.update { it.copy(currentScene = event.sceneName) }
+            is ObsEvent.SceneChanged -> {
+                _state.update { it.copy(currentScene = event.sceneName) }
+                if (!_state.value.studioMode) loadItems()
+            }
+            is ObsEvent.StudioModeChanged -> {
+                val preview = if (event.enabled) obs.runCatching { getCurrentPreviewScene() }.getOrNull() else null
+                _state.update { it.copy(studioMode = event.enabled, previewScene = preview) }
+                loadItems()
+            }
+            is ObsEvent.PreviewSceneChanged -> {
+                _state.update { it.copy(previewScene = event.sceneName) }
+                loadItems()
+            }
+            is ObsEvent.TransitionChanged -> runCatching { obs.getTransitions() }.getOrNull()?.let { t -> _state.update { it.copy(transitions = t) } }
+            ObsEvent.TransitionsChanged -> runCatching { obs.getTransitions() }.getOrNull()?.let { t -> _state.update { it.copy(transitions = t) } }
+            is ObsEvent.TransitionDurationChanged -> _state.update { s -> s.copy(transitions = s.transitions?.copy(durationMs = event.ms)) }
+            is ObsEvent.SceneItemEnabledChanged -> _state.update { s ->
+                if (s.itemsScene != event.sceneName) s
+                else s.copy(sceneItems = s.sceneItems.map { if (it.id == event.itemId) it.copy(enabled = event.enabled) else it })
+            }
+            is ObsEvent.SceneItemsChanged -> if (event.sceneName == _state.value.itemsScene) loadItems()
+            is ObsEvent.ReplayBufferStateChanged -> _state.update { it.copy(replayBuffer = event.active) }
+            is ObsEvent.ReplaySaved -> _messages.send(uiText(R.string.obs_replay_saved, event.path.orEmpty()))
+            is ObsEvent.InputVolumeChanged -> _state.update { s ->
+                s.copy(inputs = s.inputs.map { if (it.name == event.inputName) it.copy(volumeDb = event.db) else it })
+            }
             is ObsEvent.StreamStateChanged -> {
                 _state.update { it.copy(stream = (it.stream ?: ObsStreamStatus(false)).copy(active = event.active)) }
                 if (event.state.endsWith("STARTED") || event.state.endsWith("STOPPED")) {

@@ -275,4 +275,20 @@
     <string name="obs_audio_none">No audio sources.</string>
     <string name="obs_mute_input">Mute %1$s</string>
     <string name="obs_unmute_input">Unmute %1$s</string>
+    <string name="obs_studio_mode">Studio mode</string>
+    <string name="obs_studio_hint">Scene buttons pick the preview; Transition puts it on air.</string>
+    <string name="obs_program_scene">On air</string>
+    <string name="obs_preview_scene">Preview</string>
+    <string name="obs_transition_now">Transition</string>
+    <string name="obs_transitions">Transitions</string>
+    <string name="obs_transition_duration">Duration</string>
+    <string name="obs_ms" tools:ignore="PluralsCandidate">%1$d ms</string>
+    <string name="obs_sources">Sources in %1$s</string>
+    <string name="obs_sources_none">This scene has no sources.</string>
+    <string name="obs_replay_buffer">Replay buffer</string>
+    <string name="obs_replay_start">Start replay buffer</string>
+    <string name="obs_replay_stop">Stop replay buffer</string>
+    <string name="obs_replay_save">Save replay</string>
+    <string name="obs_replay_saved">Replay saved: %1$s</string>
+    <string name="obs_db">%1$s dB</string>
 </resources>

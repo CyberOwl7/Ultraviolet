@@ -533,6 +533,11 @@ rewards made on twitch.tv are shown read-only (they can be copied into the app).
    obs-websocket has no encryption (`ws://`), so the app warns when the address doesn't look local. The password
    itself is never sent (challenge-response) and is stored encrypted on the phone.
 
+The OBS tab then has: start/stop streaming and recording, the replay buffer (start, stop, **Save replay**; shown
+when it is set up in OBS's output settings), stream health, scenes with **Studio mode** (scene buttons pick the
+preview, **Transition** puts it on air), the transition in use and its duration, the sources of the scene being
+worked on (show/hide each), and every audio input's mute and volume (-60 to 0 dB, set when the slider is let go).
+
 Because the OBS address is typed in at runtime, the app's network security config allows cleartext connections
 in general but pins every Twitch domain to HTTPS-only (`app/src/main/res/xml/network_security_config.xml`).
 

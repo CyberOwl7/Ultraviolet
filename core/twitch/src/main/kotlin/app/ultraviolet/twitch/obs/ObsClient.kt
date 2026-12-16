@@ -225,11 +225,115 @@ class ObsClient(
                     } catch (_: ObsRequestException) {
                         return@async null
                     }
-                    ObsInput(name, input.str("inputUuid") ?: "", input.str("inputKind") ?: "", muted)
+                    ObsInput(name, input.str("inputUuid") ?: "", input.str("inputKind") ?: "", muted, getInputVolumeDb(name))
                 }
             }.awaitAll().filterNotNull()
         }
     }
+
+    /** An input's volume in dB (OBS: -100 is silent, 0 is unchanged, up to +26), or null when it has none. */
+    suspend fun getInputVolumeDb(inputName: String): Double? =
+        try {
+            call("GetInputVolume", buildJsonObject { put("inputName", inputName) }).double("inputVolumeDb")
+        } catch (_: ObsRequestException) {
+            null
+        }
+
+    suspend fun setInputVolumeDb(inputName: String, db: Double) {
+        call("SetInputVolume", buildJsonObject {
+            put("inputName", inputName)
+            put("inputVolumeDb", db.coerceIn(MIN_VOLUME_DB, MAX_VOLUME_DB))
+        })
+    }
+
+    // ---- Studio mode -------------------------------------------------------------------------------------------
+
+    suspend fun getStudioModeEnabled(): Boolean = call("GetStudioModeEnabled").bool("studioModeEnabled") ?: false
+
+    suspend fun setStudioModeEnabled(on: Boolean) {
+        call("SetStudioModeEnabled", buildJsonObject { put("studioModeEnabled", on) })
+    }
+
+    /** The preview scene; null outside studio mode (OBS refuses the request then). */
+    suspend fun getCurrentPreviewScene(): String? =
+        try {
+            call("GetCurrentPreviewScene").let { it.str("sceneName") ?: it.str("currentPreviewSceneName") }
+        } catch (_: ObsRequestException) {
+            null
+        }
+
+    suspend fun setCurrentPreviewScene(sceneName: String) {
+        call("SetCurrentPreviewScene", buildJsonObject { put("sceneName", sceneName) })
+    }
+
+    /** Studio mode: the preview goes live with the current transition. */
+    suspend fun triggerStudioModeTransition() { call("TriggerStudioModeTransition") }
+
+    // ---- Transitions -------------------------------------------------------------------------------------------
+
+    suspend fun getTransitions(): ObsTransitions {
+        val list = call("GetSceneTransitionList")
+        val current = try {
+            call("GetCurrentSceneTransition")
+        } catch (_: ObsRequestException) {
+            JsonObject(emptyMap())
+        }
+        return ObsTransitions(
+            current = list.str("currentSceneTransitionName") ?: current.str("transitionName"),
+            durationMs = current.int("transitionDuration"),
+            fixed = current.bool("transitionFixed") ?: false,
+            transitions = list.arr("transitions").mapNotNull { it as? JsonObject }.mapNotNull { t ->
+                val name = t.str("transitionName") ?: return@mapNotNull null
+                ObsTransition(name, t.str("transitionKind") ?: "", t.bool("transitionFixed") ?: false)
+            },
+        )
+    }
+
+    suspend fun setCurrentTransition(name: String) {
+        call("SetCurrentSceneTransition", buildJsonObject { put("transitionName", name) })
+    }
+
+    /** [ms] is kept within OBS's 50 ms to 20 s. */
+    suspend fun setTransitionDuration(ms: Int) {
+        call("SetCurrentSceneTransitionDuration", buildJsonObject { put("transitionDuration", ms.coerceIn(MIN_TRANSITION_MS, MAX_TRANSITION_MS)) })
+    }
+
+    // ---- Scene items (sources in a scene) ----------------------------------------------------------------------
+
+    /** [sceneName]'s sources, top of OBS's Sources dock first. */
+    suspend fun getSceneItems(sceneName: String): List<ObsSceneItem> =
+        call("GetSceneItemList", buildJsonObject { put("sceneName", sceneName) }).arr("sceneItems")
+            .mapNotNull { it as? JsonObject }
+            .mapNotNull { i ->
+                val id = i.int("sceneItemId") ?: return@mapNotNull null
+                ObsSceneItem(id, i.str("sourceName") ?: "", i.bool("sceneItemEnabled") ?: true, i.int("sceneItemIndex") ?: 0, i.bool("isGroup") == true)
+            }
+            // obs-websocket counts the index from the bottom, as for scenes.
+            .sortedByDescending { it.index }
+
+    suspend fun setSceneItemEnabled(sceneName: String, itemId: Int, enabled: Boolean) {
+        call("SetSceneItemEnabled", buildJsonObject {
+            put("sceneName", sceneName)
+            put("sceneItemId", itemId)
+            put("sceneItemEnabled", enabled)
+        })
+    }
+
+    // ---- Replay buffer -----------------------------------------------------------------------------------------
+
+    /** Whether the replay buffer runs; null when OBS has none (it isn't turned on in OBS's output settings). */
+    suspend fun getReplayBufferActive(): Boolean? =
+        try {
+            call("GetReplayBufferStatus").bool("outputActive") ?: false
+        } catch (_: ObsRequestException) {
+            null
+        }
+
+    suspend fun startReplayBuffer() { call("StartReplayBuffer") }
+    suspend fun stopReplayBuffer() { call("StopReplayBuffer") }
+
+    /** Saves the last seconds the buffer holds; OBS then reports the file ([ObsEvent.ReplaySaved]). */
+    suspend fun saveReplayBuffer() { call("SaveReplayBuffer") }
 
     // ---- Connection --------------------------------------------------------------------------------------------
 
@@ -363,8 +467,16 @@ class ObsClient(
         private const val CLOSE_UNSUPPORTED_RPC = 4010
         private const val HANDSHAKE_TIMEOUT_MS = 10_000L
 
-        /** General (1) | Scenes (4) | Inputs (8) | Outputs (64): no high-volume events such as volume meters. */
-        const val EVENT_SUBSCRIPTIONS = 1 or 4 or 8 or 64
+        /**
+         * General (1) | Scenes (4) | Inputs (8) | Transitions (16) | Outputs (64) | SceneItems (128) | Ui (1024): no
+         * high-volume events such as volume meters.
+         */
+        const val EVENT_SUBSCRIPTIONS = 1 or 4 or 8 or 16 or 64 or 128 or 1024
+
+        const val MIN_VOLUME_DB = -100.0
+        const val MAX_VOLUME_DB = 26.0
+        const val MIN_TRANSITION_MS = 50
+        const val MAX_TRANSITION_MS = 20_000
 
         private val JSON = Json { ignoreUnknownKeys = true }
 
@@ -381,6 +493,18 @@ class ObsClient(
                 "SceneListChanged", "SceneCreated", "SceneRemoved", "SceneNameChanged" -> ObsEvent.ScenesChanged
                 "InputCreated", "InputRemoved", "InputNameChanged" -> ObsEvent.InputsChanged
                 "ExitStarted" -> ObsEvent.Exiting
+                "StudioModeStateChanged" -> ObsEvent.StudioModeChanged(data.bool("studioModeEnabled") ?: false)
+                "CurrentPreviewSceneChanged" -> ObsEvent.PreviewSceneChanged(data.str("sceneName") ?: "")
+                "CurrentSceneTransitionChanged" -> ObsEvent.TransitionChanged(data.str("transitionName") ?: "")
+                "CurrentSceneTransitionDurationChanged" -> ObsEvent.TransitionDurationChanged(data.int("transitionDuration") ?: 0)
+                "SceneTransitionCreated", "SceneTransitionRemoved", "SceneTransitionNameChanged" -> ObsEvent.TransitionsChanged
+                "SceneItemEnableStateChanged" -> ObsEvent.SceneItemEnabledChanged(
+                    data.str("sceneName") ?: "", data.int("sceneItemId") ?: -1, data.bool("sceneItemEnabled") ?: true,
+                )
+                "SceneItemCreated", "SceneItemRemoved", "SceneItemListReindexed" -> ObsEvent.SceneItemsChanged(data.str("sceneName") ?: "")
+                "ReplayBufferStateChanged" -> ObsEvent.ReplayBufferStateChanged(data.bool("outputActive") ?: false)
+                "ReplayBufferSaved" -> ObsEvent.ReplaySaved(data.str("savedReplayPath"))
+                "InputVolumeChanged" -> ObsEvent.InputVolumeChanged(data.str("inputName") ?: "", data.double("inputVolumeDb") ?: 0.0)
                 else -> ObsEvent.Other(type, data)
             }
         }
