@@ -18,6 +18,9 @@ import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.helix.User
+import app.ultraviolet.twitch.helix.blockUser
+import app.ultraviolet.twitch.helix.getBlockedUsers
+import app.ultraviolet.twitch.helix.unblockUser
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.channel.ChatChannelTag
 import app.ultraviolet.ui.channel.ChatFeed
