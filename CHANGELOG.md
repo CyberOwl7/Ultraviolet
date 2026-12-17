@@ -8,6 +8,96 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.28] – 2026-12-17
+
+### Added
+- **Load earlier messages** at the top of a channel's chat: 200 older messages per tap, first from what the phone
+  kept, then from a public chat log service (logs.ivr.fi by default; any justlog / rustlog address can be set in
+  Settings › Chat history). Only channels that service logs have older chat there.
+- **Settings › Chat history:** how many earlier messages a channel opens with (150, 300, 500 or 800), how long the
+  phone keeps chat (7, 30 or 90 days), and the chat log service (on/off and its address).
+- **Drops:** *Farm drops with auto-lurk* in the Drops window. While auto-lurk is on and a lane is free, the app lurks a
+  live channel that earns a drops campaign you've started (the one ending soonest first) and swaps a channel that
+  doesn't earn it for another. Watch streaks still come first.
+- **Drops:** a Drops window (home menu › Drops, with a count of what's new) shows your Twitch drops campaigns in
+  progress with a progress bar for every drop, drops ready to claim (**Claim**, **Claim all**), other running
+  campaigns with a shortcut to their streams, rewards received, and a list of recent drop events. Needs the twitch.tv
+  login.
+- **Drops:** while a stream plays, drop progress updates live and an earned drop is claimed by itself (can be turned
+  off). A claimed or ready drop shows as a card in that stream's chat and as a notification (each can be turned off;
+  quiet hours apply). A bar under the chat shows the drop the stream is earning now, with minutes and **Claim** once
+  it's earned.
+- **In-app updates** (Settings › Updates): the app looks for a newer release on GitHub when it opens and once a day,
+  shows what's new, and on *Update* downloads the APK, checks its SHA-256 against GitHub's and hands it to Android's
+  installer. *Later* puts the offer off for a day, *Skip this version* until a newer one is out; betas are optional.
+  No account or token needed; an optional GitHub token (kept encrypted, left out of backups) raises GitHub's limit on
+  checks. Obtainium keeps working as before.
+- **Multi-view chat:** tap a name for the viewer card (as in a single stream's chat, without the moderator tools),
+  and each channel's polls, predictions, hype trains and pinned message now show above the chat.
+- **Notifications › Advanced:** go-live notifications for *All channels* or *Favorites only*. Mark a favorite on its
+  channel screen (⋮ › *Favorite for notifications*; its bell then rings). Favorites are announced first, with their
+  own notification type that pops up on screen by default and can get its own sound (*Favorites' sound and
+  vibration*), and can break through quiet hours' "No notifications".
+- **Notifications › Advanced:** categories that hold back a go-live notification (e.g. Just Chatting), and *Don't
+  repeat a channel within* 1, 3 or 6 hours, so a stream that drops and restarts isn't announced twice.
+- **OBS remote:** studio mode (pick the preview, then **Transition**), choosing the scene transition and its
+  duration, showing and hiding the sources of a scene, the replay buffer (start, stop, **Save replay**) and a volume
+  slider for each audio input.
+- A short intro on the first start: five swipeable pages on the start screen, watching, chat and settings. Skip
+  ends it; Settings › Appearance › Show the intro again brings it back. Existing installs don't get it by surprise.
+- Tips at the end of the Following and Browse lists: one per app start, with Next tip and Hide tips. Turn them on
+  or off in Settings › Appearance.
+- **Whisper history:** the whispers window now shows your earlier whispers, as twitch.tv's inbox has them, not just
+  the ones sent or received while the app runs. Opening the window reads your newest 50 conversations; opening one
+  reads its newest 100 whispers, and *Load older whispers* at the top goes further back. Needs the twitch.tv login in
+  Settings (the official API has no whisper history). Message times show between whispers more than an hour apart.
+
+### Changed
+- A channel opens with 500 earlier messages instead of 150, and recent-messages is asked for as many (it keeps up
+  to 800).
+- The phone keeps up to 10,000 messages per channel (was 3,000) for 30 days (was 7), 150,000 in all.
+- The stream's chat keeps 2,000 lines instead of 500 before trimming the oldest, plus whatever was loaded with
+  *Load earlier messages*; the multi-view chat keeps 1,000 lines and opens with up to 300 earlier messages.
+- **Creator support:** the one-time question now offers both lurking the creator's channel and following it on
+  Twitch (when logged in and not following yet), each with its own tick box. Settings › Creator support has a
+  **Follow** button too.
+- **Integrity check:** the hidden Twitch page that makes the integrity token for follows, claims and redeems is now
+  attached invisibly to the app's window while the app is on screen, so the phone doesn't slow it down and the
+  token is more likely to arrive in time.
+- The phone keeps up to 100 conversations with 500 whispers each (was 50 with 200).
+
+### Fixed
+- **Drops:** a drop could be claimed twice when "Claim all", auto-claim and the bar under the chat claimed it at the
+  same moment; drop and whisper bookkeeping no longer risks breaking when it is touched from two places at once.
+- **Load earlier messages** no longer fails on the first taps in big channels: the chat log service can take 20 s
+  or more there, so it now gets 45 s, and a tap that still runs out of time keeps its progress for the next one.
+  Fewer requests are needed to find where older chat starts. Failures are written to the debug log.
+- **Multi-view:** with *Report minutes watched* on, up to two tiles (the ones you hear first) now report their
+  watched minutes like a single stream does, so drops, watch streaks and channel points progress while you watch in
+  multi-view.
+- A message pinned by a moderator now sits above the chat instead of over it, so it no longer hides the chat's
+  top lines or the "Load earlier messages" button.
+- The "Watch N together" button no longer covers the text of Settings rows: it is hidden on the Settings page.
+- The "Ad break skipped · backup stream" note (and "Watching ads to support") now sits above the player's bottom
+  controls instead of under the volume slider and buttons.
+- The "Ad break blocked" note no longer runs into the play/pause button (it takes the middle of the picture while
+  the break is cut out) or, in landscape, into the stream title and tags.
+- The "Reconnecting…" pill keeps below the stream title and tags in landscape, and the player's notes keep clear of
+  the camera cutout like the controls do.
+- Multi-view tiles: the backup-stream note and the connection/latency note no longer overlap on narrow tiles.
+- **In-app updates:** Android 12 and newer now install an update without asking each time, as intended (the app
+  was missing the permission for it, so Android always asked).
+- **In-app updates:** if Android's confirmation went missing (its notification swiped away), the update dialog no
+  longer stays stuck over the app: it can be closed, and *Start the install again* restarts the install.
+- **In-app updates:** after an update a notification offers to open the app again (Android closes the app to update
+  it and doesn't reopen it; the old text said it restarts by itself).
+- The update dialog no longer opens on top of the one-time creator support question; it waits until that is answered.
+
+### Developer
+- The README shows screenshots of the main features.
+- Android lint passes again: multi-view checks the notification permission before updating its notification, and
+  the downloads list opts in to Media3's unstable download states.
+
 ## [1.8.26] – 2026-12-14
 
 ### Added
