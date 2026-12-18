@@ -8,6 +8,40 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.29] – 2026-12-18
+
+### Changed
+- **Watched minutes:** one counter now reports the minutes of the main player, multi-view tiles and background lurks,
+  and credits at most two channels at once across all of them (what you watch first, then the lurks). Before, each
+  player reported on its own and only the multi-view kept to two.
+- **Notes over the player** keep clear of the controls by their measured height instead of a fixed guess.
+- **OBS remote** loads its state in one go on connecting (faster over a VPN or a remote OBS), and no longer asks OBS
+  twice after a scene, studio-mode or transition change.
+- **Drops:** the bar under a channel's chat stops asking Twitch while the channel screen isn't shown.
+
+### Fixed
+- **Drops:** turning *Farm drops* (or auto-lurk) off now ends a drops lurk at the next check, even with both lurk
+  lists empty; before, it could keep playing in the background for up to an hour.
+- **Multi-view chat:** moderators now see a channel's pinned message, and streamers their own polls and predictions,
+  in the multi-view (they were left out there because the single-stream screen shows them elsewhere).
+- **Updates:** tapping *Install again* no longer shows the new install as failed or cancelled.
+- **Whispers, Drops:** switching accounts while Twitch's history or drops inventory was loading could show (and save)
+  the previous account's data.
+- **Load earlier messages:** a chat log service that sends a whole day at once no longer skips part of that day.
+- **Drops:** times in the Drops window and box art use the app's usual format and size; whisper times follow the
+  Settings › Date and time choice.
+
+### Developer
+- Drops reads its inventory and the campaign dashboard at once; a burst of claims ends in one inventory read.
+- Removed copies: GQL response parsing (DropsGql uses ViewerGql's), drop note texts, chat log row decoding, box-art
+  sizing (`sizedBoxArt`), the tips switch (uses `SwitchRow`); dropped unused fields (`EarlierChat.source`).
+- `WatchReporter.track()` is the one registry for players that can earn watched minutes; `watching` tells Drops
+  whether anything plays.
+- `ViewerCards` (load, block) and the card's header, facts and history parts are shared by the single-stream and
+  multi-view chats.
+- `HiddenWebView.attach`, `canPostNotifications`, `NotifyPrefs.inQuietHours` replace copies in several files.
+- A drops lurk's campaign is stored on its lurk session (`Session.tag`), not in a side map.
+
 ## [1.8.28] – 2026-12-17
 
 ### Added
