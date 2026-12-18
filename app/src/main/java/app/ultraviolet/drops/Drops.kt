@@ -28,6 +28,7 @@ import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.chat.NoticeInfo
 import app.ultraviolet.twitch.gql.DropCampaign
 import app.ultraviolet.twitch.gql.DropClaimResult
+import app.ultraviolet.twitch.gql.DropSession
 import app.ultraviolet.twitch.gql.DropsGql
 import app.ultraviolet.twitch.gql.DropsInventory
 import app.ultraviolet.twitch.gql.TimedDrop
@@ -133,8 +134,8 @@ class Drops @Inject constructor(
     /** The twitch.tv web login is there (drops need it). */
     val hasLogin: StateFlow<Boolean> = webLogin.login.map { it != null }.stateIn(scope, SharingStarted.Eagerly, webLogin.login.value != null)
 
-    /** Channel ID → (drop ID, minutes, required) from progress events and session reads. */
-    private val channelSessions = MutableStateFlow<Map<String, Triple<String, Int, Int>>>(emptyMap())
+    /** Channel ID → what it earns, from progress events and session reads. */
+    private val channelSessions = MutableStateFlow<Map<String, DropSession>>(emptyMap())
 
     private val notices = MutableSharedFlow<Pair<String, ChatEvent.Notice>>(extraBufferCapacity = 8)
     // Touched from several coroutines of the app scope (Dispatchers.Default, so several threads) at once.
@@ -143,6 +144,7 @@ class Drops @Inject constructor(
     @Volatile private var lastRefreshMs = 0L
     @Volatile private var owner: String? = null
     @Volatile private var refreshJob: Job? = null
+    @Volatile private var pendingRefresh: Job? = null
 
     private val json = Json { ignoreUnknownKeys = true }
     private val file get() = File(context.filesDir, FILE)
@@ -247,7 +249,7 @@ class Drops @Inject constructor(
         catching { gql.currentSession(channelId) }
             .onSuccess { s ->
                 channelSessions.update { m ->
-                    if (s == null) m - channelId else m + (channelId to Triple(s.dropId, s.currentMinutes, s.requiredMinutes))
+                    if (s == null) m - channelId else m + (channelId to s)
                 }
                 // A drop the inventory doesn't know yet (a campaign just started): read it again, not too often.
                 if (s != null && inventory.value?.drop(s.dropId) == null) refreshIfStale()
@@ -258,18 +260,18 @@ class Drops @Inject constructor(
     /** The drop [channelId] earns, live; null when none (or unknown). */
     fun channelDrop(channelId: String): Flow<ChannelDrop?> = combine(view, channelSessions) { inv, sessions ->
         val s = sessions[channelId]
-        DropsState.channelDrop(inv, s?.first, s?.second ?: 0, s?.third ?: 0)
+        DropsState.channelDrop(inv, s?.dropId, s?.currentMinutes ?: 0, s?.requiredMinutes ?: 0)
     }.distinctUntilChanged()
 
     /** The drop [channelId] was last seen earning (live progress or a session read), or null. */
-    fun earningIn(channelId: String): String? = channelSessions.value[channelId]?.first
+    fun earningIn(channelId: String): String? = channelSessions.value[channelId]?.dropId
 
     /**
      * Campaigns in progress that still have a drop to earn by watching, the one ending soonest first: what DropFarm
      * lurks for. Reads the inventory again first when it is older than a minute.
      */
     suspend fun farmTargets(): List<DropCampaign> {
-        if (System.currentTimeMillis() - lastRefreshMs > MIN_REFRESH_MS) read()
+        if (stale) read()
         val now = System.currentTimeMillis()
         return DropsState.farmTargets(current(), now)
     }
@@ -277,8 +279,10 @@ class Drops @Inject constructor(
     /** The drop cards for [channelId]'s chat, as they happen (nothing is replayed). */
     fun chatEvents(channelId: String): Flow<ChatEvent> = notices.filter { it.first == channelId }.map { it.second }
 
+    private val stale get() = System.currentTimeMillis() - lastRefreshMs > MIN_REFRESH_MS
+
     private fun refreshIfStale() {
-        if (System.currentTimeMillis() - lastRefreshMs > MIN_REFRESH_MS) refresh()
+        if (stale) refresh()
     }
 
     // ---- Live -------------------------------------------------------------------------------------------------
@@ -288,7 +292,7 @@ class Drops @Inject constructor(
         val userId = runCatching { directory.user(login)?.id }.getOrNull()
         launch {
             while (true) {
-                if (System.currentTimeMillis() - lastRefreshMs > MIN_REFRESH_MS) read()
+                if (stale) read()
                 delay(REFRESH_MS)
             }
         }
@@ -309,7 +313,7 @@ class Drops @Inject constructor(
         when (e) {
             is DropEvent.Progress -> {
                 progress.update { it + (e.dropId to e) }
-                e.channelId?.let { ch -> channelSessions.update { it + (ch to Triple(e.dropId, e.currentMinutes, e.requiredMinutes)) } }
+                e.channelId?.let { ch -> channelSessions.update { it + (ch to DropSession(e.dropId, e.currentMinutes, e.requiredMinutes, ch)) } }
                 if (inventory.value?.drop(e.dropId) == null) refreshIfStale()
             }
             is DropEvent.Claimable -> {
@@ -352,8 +356,7 @@ class Drops @Inject constructor(
 
     private suspend fun claim(campaign: DropCampaign, drop: TimedDrop, channelId: String?, byHand: Boolean = false) {
         val instance = drop.instanceId ?: return
-        if (!byHand && !tried.add(instance)) return
-        tried.add(instance)
+        if (!tried.add(instance) && !byHand) return
         // Claim all, auto-claim and the bar can ask at once: only one of them claims a drop.
         var mine = false
         _claiming.update { if (drop.id in it) { mine = false; it } else { mine = true; it + drop.id } }
@@ -368,8 +371,7 @@ class Drops @Inject constructor(
             DropClaimResult.Claimed, DropClaimResult.AlreadyClaimed -> {
                 claimedHere.update { it + drop.id }
                 if (result == DropClaimResult.Claimed) tell(DropNote.Kind.Claimed, campaign, drop, channelId)
-                // Twitch starts the next drop a little after a claim: read again shortly.
-                scope.launch { delay(8_000); refresh() }
+                refreshSoon()
             }
             DropClaimResult.IntegrityRequired -> tell(DropNote.Kind.ClaimOnTwitch, campaign, drop, channelId)
             is DropClaimResult.Failed -> {
@@ -382,7 +384,14 @@ class Drops @Inject constructor(
     private suspend fun claimById(instanceId: String) {
         val result = catching { gql.claim(instanceId) }.getOrElse { DropClaimResult.Failed(it.javaClass.simpleName) }
         DebugLog.log(TAG, "Drop claim (not in the inventory): ${result.javaClass.simpleName}")
-        scope.launch { delay(8_000); refresh() }
+        refreshSoon()
+    }
+
+    /** Twitch starts the next drop a little after a claim: read again shortly, once for a burst of claims. */
+    @Synchronized
+    private fun refreshSoon() {
+        if (pendingRefresh?.isActive == true) return
+        pendingRefresh = scope.launch { delay(8_000); refresh() }
     }
 
     private suspend fun earned(campaign: DropCampaign, drop: TimedDrop, channelId: String?) {
@@ -412,11 +421,7 @@ class Drops @Inject constructor(
         if (settings.notify) notify(note)
     }
 
-    private fun text(note: DropNote): String = when (note.kind) {
-        DropNote.Kind.Claimed -> context.getString(R.string.drops_note_claimed, note.dropName)
-        DropNote.Kind.Ready -> context.getString(R.string.drops_note_ready, note.dropName)
-        DropNote.Kind.ClaimOnTwitch -> context.getString(R.string.drops_note_claim_on_twitch, note.dropName)
-    }
+    private fun text(note: DropNote): String = context.getString(note.textRes, note.dropName)
 
     private fun chatNotice(note: DropNote, channelId: String): ChatEvent.Notice = ChatEvent.Notice(
         id = "uv-drop-${note.id}-${note.atMs}",

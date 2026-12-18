@@ -1,5 +1,7 @@
 package app.ultraviolet.drops
 
+import androidx.annotation.StringRes
+import app.ultraviolet.R
 import app.ultraviolet.twitch.gql.DropCampaign
 import app.ultraviolet.twitch.gql.DropsInventory
 import app.ultraviolet.twitch.gql.TimedDrop
@@ -25,6 +27,15 @@ data class DropNote(
         /** Earned, but Twitch refused the app's claim: claim it on Twitch's inventory page. */
         ClaimOnTwitch,
     }
+
+    /** The note's line (one `%s`: the drop's name). */
+    @get:StringRes
+    val textRes: Int
+        get() = when (kind) {
+            Kind.Claimed -> R.string.drops_note_claimed
+            Kind.Ready -> R.string.drops_note_ready
+            Kind.ClaimOnTwitch -> R.string.drops_note_claim_on_twitch
+        }
 }
 
 /** The drop earned by watching one channel, for the bar under its chat. */

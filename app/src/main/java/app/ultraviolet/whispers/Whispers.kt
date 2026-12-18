@@ -85,7 +85,7 @@ class Whispers @Inject constructor(
         /** No twitch.tv web login: the history can't be read. */
         data object NeedsWebLogin : HistoryStatus
         /** The web login is for another account than the app's login. */
-        data class OtherAccount(val login: String?) : HistoryStatus
+        data object OtherAccount : HistoryStatus
         data class Failed(val reason: String) : HistoryStatus
     }
 
@@ -210,7 +210,7 @@ class Whispers @Inject constructor(
     }
 
     private inline fun <T> status(me: String, result: WhisperHistoryResult<T>, ok: (T) -> HistoryStatus): HistoryStatus = when (result) {
-        is WhisperHistoryResult.Ok -> if (result.viewerId == me) ok(result.value) else HistoryStatus.OtherAccount(null)
+        is WhisperHistoryResult.Ok -> if (result.viewerId == me) ok(result.value) else HistoryStatus.OtherAccount
         WhisperHistoryResult.NoWebLogin, WhisperHistoryResult.WebLoginRejected -> HistoryStatus.NeedsWebLogin
         WhisperHistoryResult.NeedsIntegrity -> HistoryStatus.Failed(context.getString(R.string.whispers_history_integrity))
         is WhisperHistoryResult.Failed -> {
