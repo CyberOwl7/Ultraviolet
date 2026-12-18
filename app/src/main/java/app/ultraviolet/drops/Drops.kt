@@ -1,25 +1,20 @@
 package app.ultraviolet.drops
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
-import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.notify.NotificationPrefs
-import app.ultraviolet.notify.QuietHours
-import app.ultraviolet.notify.QuietMode
+import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.notify.inQuietHours
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.catching
@@ -64,7 +59,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Instant
-import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -88,9 +82,8 @@ class Drops @Inject constructor(
     private val webLogin: WebLoginStore,
     private val directory: ChannelDirectory,
     private val nowPlaying: NowPlaying,
-    private val multi: MultiStreams,
-    /** Background lurks report watched minutes too: drops progress while one plays. */
-    private val lurks: app.ultraviolet.streaks.BackgroundLurk,
+    /** Whether anything plays (main player, multi-view tile, background lurk): drops progress then. */
+    private val watches: app.ultraviolet.streaks.WatchReporter,
     private val notificationPrefs: NotificationPrefs,
     val prefs: DropsPrefs,
     @AppScope private val scope: CoroutineScope,
@@ -159,9 +152,7 @@ class Drops @Inject constructor(
         }
         // Only while a stream plays (screen, mini player, background lurk or multi-view): that's when drops progress.
         scope.launch {
-            combine(webLogin.login, nowPlaying.channel.map { it != null }, multi.playing, lurks.sessions.map { it.isNotEmpty() }) { login, single, tiles, lurking ->
-                login to (single || tiles || lurking)
-            }
+            combine(webLogin.login, watches.watching) { login, playing -> login to playing }
                 .distinctUntilChanged()
                 .collectLatest { (login, playing) -> if (login != null && playing) follow(login) }
         }
@@ -441,14 +432,8 @@ class Drops @Inject constructor(
     )
 
     private suspend fun notify(note: DropNote) {
-        val canPost = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (!canPost) return
-        val quiet = notificationPrefs.current()
-        val cal = Calendar.getInstance()
-        if (quiet.quietMode != QuietMode.Off &&
-            QuietHours.contains(quiet.quietStart, quiet.quietEnd, cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE))
-        ) {
+        if (!canPostNotifications(context)) return
+        if (notificationPrefs.current().inQuietHours()) {
             DebugLog.log(TAG, "Drop notification held back: quiet hours")
             return
         }

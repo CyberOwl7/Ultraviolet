@@ -18,9 +18,6 @@ import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.helix.User
-import app.ultraviolet.twitch.helix.blockUser
-import app.ultraviolet.twitch.helix.getBlockedUsers
-import app.ultraviolet.twitch.helix.unblockUser
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.channel.ChatChannelTag
 import app.ultraviolet.ui.channel.ChatFeed
@@ -85,10 +82,8 @@ class MultiChatViewModel @Inject constructor(
     private val meCommand: app.ultraviolet.chat.MeCommand,
     /** Earlier messages per room, as the single stream's chat has them (Settings › Chat decides the sources). */
     private val chatHistory: app.ultraviolet.chat.ChatHistory,
-    // The user card (tap a name), as in a single stream's chat.
-    private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
-    private val helix: app.ultraviolet.twitch.helix.HelixClient,
-    private val chatLog: app.ultraviolet.chat.ChatLog,
+    /** The user card (tap a name), as over a single stream's chat. */
+    private val cards: app.ultraviolet.ui.chat.ViewerCards,
     // Polls, predictions, hype trains and pins per room, as over a single stream's chat (LiveBannersViewModel).
     private val liveEvents: app.ultraviolet.live.LiveChannelEvents,
     private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
@@ -325,70 +320,19 @@ class MultiChatViewModel @Inject constructor(
 
     // ---- User card (tap a name) ---------------------------------------------------------------------------------
 
-    private val _card = MutableStateFlow<app.ultraviolet.ui.chat.ViewerCardUi?>(null)
     /** The viewer card open now, for the channel the tapped message was written in. */
-    val card: StateFlow<app.ultraviolet.ui.chat.ViewerCardUi?> = _card.asStateFlow()
-    private var blockedIds: Set<String>? = null
+    val card: StateFlow<app.ultraviolet.ui.chat.ViewerCardUi?> = cards.card
 
     /** As ChannelChatViewModel.openCard: who they are, since when they follow that channel, their messages there. */
-    fun openCard(m: ChatMessage) {
-        val me = session.account
-        _card.value = app.ultraviolet.ui.chat.ViewerCardUi(m, isMe = me?.userId == m.userId, blocked = blockedIds?.let { m.userId in it })
-        val channelId = m.originChannelId.ifEmpty { m.channelId }
-        viewModelScope.launch {
-            val user = runCatching { directory.user(m.login) }.getOrNull()
-            updateCard(m) { it.copy(user = user) }
-        }
-        viewModelScope.launch {
-            val result = runCatching { gql.followedAt(m.userId, channelId) }
-            updateCard(m) { it.copy(followedAt = result.getOrNull(), followKnown = result.isSuccess, followLoading = false) }
-        }
-        viewModelScope.launch {
-            val lastLive = runCatching { gql.lastLive(m.userId) }.getOrNull()
-            updateCard(m) { it.copy(lastLive = lastLive) }
-        }
-        viewModelScope.launch {
-            val history = chatLog.byUser(m.channelId, m.userId, CARD_HISTORY)
-            val count = chatLog.countByUser(m.channelId, m.userId)
-            updateCard(m) { it.copy(history = history, count = count) }
-        }
-        if (me != null && blockedIds == null) {
-            viewModelScope.launch {
-                blockedIds = runCatching { helix.getBlockedUsers(me.userId).map { it.userId }.toSet() }.getOrNull()
-                updateCard(m) { it.copy(blocked = blockedIds?.let { ids -> m.userId in ids }) }
-            }
-        }
-    }
+    fun openCard(m: ChatMessage) = cards.open(viewModelScope, m, m.channelId, CARD_HISTORY)
 
-    private fun updateCard(m: ChatMessage, change: (app.ultraviolet.ui.chat.ViewerCardUi) -> app.ultraviolet.ui.chat.ViewerCardUi) =
-        _card.update { if (it?.message?.userId == m.userId) change(it) else it }
-
-    fun closeCard() {
-        _card.value = null
-    }
+    fun closeCard() = cards.close()
 
     private val _toasts = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
     /** Short notes for the screen to show (block / unblock results). */
     val toasts: kotlinx.coroutines.flow.SharedFlow<Int> = _toasts
 
-    fun setBlocked(userId: String, block: Boolean) {
-        if (session.account == null) return
-        viewModelScope.launch {
-            val ok = runCatching { if (block) helix.blockUser(userId) else helix.unblockUser(userId) }.isSuccess
-            if (ok) {
-                blockedIds = (blockedIds ?: emptySet()).let { if (block) it + userId else it - userId }
-                _card.update { if (it?.message?.userId == userId) it.copy(blocked = block) else it }
-            }
-            _toasts.tryEmit(
-                when {
-                    !ok -> app.ultraviolet.R.string.card_block_failed
-                    block -> app.ultraviolet.R.string.card_blocked
-                    else -> app.ultraviolet.R.string.card_unblocked
-                },
-            )
-        }
-    }
-
+    fun setBlocked(userId: String, block: Boolean) = cards.setBlocked(viewModelScope, userId, block) { _toasts.tryEmit(it) }
 
     private companion object {
         const val FLUSH_MS = 150L

@@ -1,22 +1,18 @@
 package app.ultraviolet.streaks
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.live.LiveChannelEvents
 import app.ultraviolet.notify.NotificationPrefs
-import app.ultraviolet.notify.QuietHours
-import app.ultraviolet.notify.QuietMode
+import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.notify.inQuietHours
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.playback.PlayingChannel
 import app.ultraviolet.session.Account
@@ -40,7 +36,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import java.time.Instant
-import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -116,14 +111,8 @@ class StreakEarned @Inject constructor(
     }
 
     private suspend fun notify(e: LiveEvent.PointsEarned, channel: PlayingChannel?) {
-        val canPost = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (!canPost) return
-        val prefs = notificationPrefs.current()
-        val cal = Calendar.getInstance()
-        if (prefs.quietMode != QuietMode.Off &&
-            QuietHours.contains(prefs.quietStart, prefs.quietEnd, cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE))
-        ) {
+        if (!canPostNotifications(context)) return
+        if (notificationPrefs.current().inQuietHours()) {
             DebugLog.log(TAG, "Watch streak notification held back: quiet hours")
             return
         }

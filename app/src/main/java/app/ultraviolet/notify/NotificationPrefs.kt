@@ -1,6 +1,10 @@
 package app.ultraviolet.notify
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -12,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -79,6 +84,15 @@ object QuietHours {
 
     fun format(minuteOfDay: Int): String = "%02d:%02d".format(minuteOfDay / 60, minuteOfDay % 60)
 }
+
+/** Quiet hours are on and [now] is in them. */
+fun NotifyPrefs.inQuietHours(now: Calendar = Calendar.getInstance()): Boolean =
+    quietMode != QuietMode.Off && QuietHours.contains(quietStart, quietEnd, now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE))
+
+/** The app may post notifications (Android 13 and later ask the user). */
+fun canPostNotifications(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
 /** Go-live notification timing: how often to check, quiet hours, muted channels. Own DataStore ("notifications"). */
 @Singleton

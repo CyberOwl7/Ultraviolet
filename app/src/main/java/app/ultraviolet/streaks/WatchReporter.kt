@@ -16,24 +16,36 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Experimental (Settings › Experimental, off by default): while the native player plays a stream, tells Twitch once
- * a minute that the twitch.tv account watches it, with the web player's "minute-watched" report ([MinuteWatched]),
- * to see whether watch streaks (and watch time) then count without Twitch presence. Needs the twitch.tv login: the
- * report names its account, and the stream itself is then fetched with a token issued to it. Only minutes in which
- * the picture actually moved are reported (paused, buffering or stalled minutes aren't). The main player, and the
- * background lurk's players and up to two multi-view tiles minute by minute ([reportLurkMinute], [reportTileMinute]).
+ * Experimental (Settings › Experimental, off by default): while a stream plays, tells Twitch once a minute that the
+ * twitch.tv account watches it, with the web player's "minute-watched" report ([MinuteWatched]), to see whether watch
+ * streaks (and watch time) then count without Twitch presence. Needs the twitch.tv login: the report names its
+ * account, and the stream itself is then fetched with a token issued to it. Only minutes in which the picture
+ * actually moved are reported (paused, buffering or stalled minutes aren't).
+ *
+ * Every player that can earn minutes registers here with [track] (the main player itself, each multi-view tile,
+ * each background lurk) and closes its [Watch] when it stops. One loop counts the seconds and credits at most
+ * [CREDITED] channels at once (Twitch credits two): the lowest [Watch.rank] first ([RANK_PLAYER] before tiles before
+ * lurks). [watching] tells whether anything plays anywhere (drops progress then).
  */
 @Singleton
 class WatchReporter @Inject constructor(
@@ -44,92 +56,118 @@ class WatchReporter @Inject constructor(
     private val directory: ChannelDirectory,
     private val auth: DeviceCodeAuth,
     private val spade: MinuteWatched,
-    @AppScope scope: CoroutineScope,
+    @AppScope private val scope: CoroutineScope,
 ) {
-    /** The web login's user ID, per account (Twitch's validate endpoint; asked once per account and run). */
-    private var account: Pair<String, String>? = null
+    /**
+     * One player that can earn watched minutes: [login]'s stream ([stream] when the player knows it, else it is
+     * looked up), [rank] (lower is credited first) and whether its picture moves now ([playing], read on the main
+     * thread). [close] it when the player stops.
+     */
+    inner class Watch internal constructor(
+        val login: String,
+        internal val rank: () -> Int,
+        internal val stream: Stream?,
+        internal val playing: () -> Boolean,
+    ) : AutoCloseable {
+        /** Seconds played towards the next report (the counting loop's only). */
+        internal var seconds = 0
 
-    init {
-        scope.launch {
-            combine(
-                settings.prefs.map { it.reportMinutesWatched }.distinctUntilChanged(),
-                webLogin.login,
-                nowPlaying.channel.map { it?.login }.distinctUntilChanged(),
-            ) { on, login, channel -> Triple(on, login, channel) }
-                .distinctUntilChanged()
-                .collectLatest { (on, login, channel) ->
-                    if (on && login != null && channel != null) report(login, channel)
-                }
+        override fun close() {
+            watches.update { it - this }
         }
     }
 
-    /** Runs until the channel, the account or the setting changes (collectLatest cancels it). */
-    private suspend fun report(account: String, channel: String) {
-        DebugLog.log("streaks", "Minute-watched reports on for $channel (as $account)")
-        var stream: Stream? = null
-        var streamReadAt = 0L
-        var playedSeconds = 0
-        var sent = 0
-        var failed = 0
+    private val watches = MutableStateFlow<List<Watch>>(emptyList())
+
+    /** Something plays: the main player (or mini player), a multi-view tile or a background lurk. */
+    val watching: StateFlow<Boolean> = watches.map { it.isNotEmpty() }.distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** The web login's user ID, per account (Twitch's validate endpoint; asked once per account and run). */
+    private var account: Pair<String, String>? = null
+    /** Channel login → (read at, its stream or null), re-read every [STREAM_REREAD_MS] (a restart gets a new ID). */
+    private val streams = ConcurrentHashMap<String, Pair<Long, Stream?>>()
+    private val sent = AtomicInteger()
+    private val failed = AtomicInteger()
+
+    init {
+        // The main player (and mini player) is one of the watches, while it has a channel.
+        scope.launch {
+            nowPlaying.channel.map { it?.login }.distinctUntilChanged().collectLatest { login ->
+                if (login == null) return@collectLatest
+                val watch = track(login, { RANK_PLAYER }) { nowPlaying.stats.value?.playing == true }
+                try {
+                    awaitCancellation()
+                } finally {
+                    watch.close()
+                }
+            }
+        }
+        scope.launch {
+            combine(settings.prefs.map { it.reportMinutesWatched }.distinctUntilChanged(), webLogin.login) { on, login -> login.takeIf { on } }
+                .distinctUntilChanged()
+                .collectLatest { login -> if (login != null) count(login) }
+        }
+    }
+
+    /** Registers a player that can earn watched minutes (see [Watch]); close the result when it stops. */
+    fun track(login: String, rank: () -> Int, stream: Stream? = null, playing: () -> Boolean): Watch =
+        Watch(login, rank, stream, playing).also { w -> watches.update { it + w } }
+
+    /** Runs until the account or the setting changes (collectLatest cancels it). */
+    private suspend fun count(account: String): Unit = coroutineScope {
+        DebugLog.log("streaks", "Minute-watched reports on (as $account)")
+        val perMinute = (MinuteWatched.EVERY_MS / 1000).toInt()
         while (true) {
             // Count the seconds the picture moved; report once a full minute of them is together.
             delay(1_000)
-            if (nowPlaying.stats.value?.playing == true) playedSeconds++
-            if (playedSeconds < MinuteWatched.EVERY_MS / 1000) continue
-            playedSeconds = 0
-            val userId = userId(account) ?: continue
-            val now = System.currentTimeMillis()
-            if (stream == null || now - streamReadAt > STREAM_REREAD_MS) {
-                val user = runCatching { directory.user(channel) }.getOrNull()
-                stream = user?.let { runCatching { directory.stream(it) }.getOrNull() }
-                streamReadAt = now
+            val credited = withContext(Dispatchers.Main.immediate) {
+                watches.value
+                    .filter { runCatching { it.playing() }.getOrDefault(false) }
+                    .sortedBy { it.rank() }
+                    .distinctBy { it.login.lowercase() }
+                    .take(CREDITED)
             }
-            val s = stream
-            if (s == null) {
-                DebugLog.log("streaks", "Minute watched not reported: $channel isn't live (or couldn't be read)")
-                continue
+            for (w in credited) {
+                if (++w.seconds < perMinute) continue
+                w.seconds = 0
+                launch { report(account, w) }
             }
-            val result = spade.send(MinuteWatched.Watch(userId, s.userId, s.userLogin.ifEmpty { channel }, s.id, s.gameId, s.gameName))
-            when (result) {
-                is MinuteWatched.Result.Sent -> {
-                    sent++
-                    // The first one and then every 10th, so the log shows it working without filling up.
-                    if (sent == 1 || sent % 10 == 0) {
-                        DebugLog.log("streaks", "Minute watched reported to Twitch for $channel ($sent so far, HTTP ${result.status})")
-                    }
-                }
-                is MinuteWatched.Result.Refused -> DebugLog.warn("streaks", "Twitch refused the minute-watched report (HTTP ${result.status})")
-                is MinuteWatched.Result.Failed -> {
-                    failed++
-                    // The first failure explains itself; then every 10th, so a blocked host doesn't fill the log.
-                    if (failed == 1 || failed % 10 == 0) {
-                        DebugLog.warn("streaks", "Minute-watched report failed ($failed so far): ${result.reason}")
-                        result.host?.let { host -> dnsBlocked(host)?.let { DebugLog.warn("streaks", it) } }
-                    }
+            streams.keys.retainAll(watches.value.mapTo(HashSet()) { it.login })
+        }
+    }
+
+    private suspend fun report(account: String, w: Watch) {
+        val userId = userId(account) ?: return
+        val s = w.stream ?: stream(w.login)
+        if (s == null) {
+            DebugLog.log("streaks", "Minute watched not reported: ${w.login} isn't live (or couldn't be read)")
+            return
+        }
+        when (val result = spade.send(MinuteWatched.Watch(userId, s.userId, s.userLogin.ifEmpty { w.login }, s.id, s.gameId, s.gameName))) {
+            is MinuteWatched.Result.Sent -> {
+                val n = sent.incrementAndGet()
+                // The first one and then every 10th, so the log shows it working without filling up.
+                if (n == 1 || n % 10 == 0) DebugLog.log("streaks", "Minute watched reported to Twitch for ${w.login} ($n so far, HTTP ${result.status})")
+            }
+            is MinuteWatched.Result.Refused -> DebugLog.warn("streaks", "Twitch refused the minute-watched report (HTTP ${result.status})")
+            is MinuteWatched.Result.Failed -> {
+                val n = failed.incrementAndGet()
+                // The first failure explains itself; then every 10th, so a blocked host doesn't fill the log.
+                if (n == 1 || n % 10 == 0) {
+                    DebugLog.warn("streaks", "Minute-watched report failed ($n so far): ${result.reason}")
+                    result.host?.let { host -> dnsBlocked(host)?.let { DebugLog.warn("streaks", it) } }
                 }
             }
         }
     }
 
-    /**
-     * One minute in which a background lurk's picture moved in [stream] (BackgroundLurk counts them): reported like
-     * the main player's, when the setting is on and there is a twitch.tv login. Quiet on failure (the main player's
-     * reports log those).
-     */
-    suspend fun reportLurkMinute(stream: Stream) = reportMinute(stream, "Auto-lurk")
-
-    /** One minute in which a multi-view tile's picture moved in [stream] (MultiViewModel counts them), as above. */
-    suspend fun reportTileMinute(stream: Stream) = reportMinute(stream, "Multi-view")
-
-    /** Whether minutes are reported now (the setting is on and there is a twitch.tv login). */
-    suspend fun reporting(): Boolean = settings.prefs.first().reportMinutesWatched && webLogin.login.value != null
-
-    private suspend fun reportMinute(stream: Stream, source: String) {
-        if (!settings.prefs.first().reportMinutesWatched) return
-        val login = webLogin.login.value ?: return
-        val userId = userId(login) ?: return
-        val result = spade.send(MinuteWatched.Watch(userId, stream.userId, stream.userLogin, stream.id, stream.gameId, stream.gameName))
-        if (result !is MinuteWatched.Result.Sent) DebugLog.warn("streaks", "$source: minute-watched report not taken (${result.javaClass.simpleName})")
+    private suspend fun stream(login: String): Stream? {
+        val now = System.currentTimeMillis()
+        streams[login]?.takeIf { now - it.first < STREAM_REREAD_MS }?.let { return it.second }
+        val stream = runCatching { directory.user(login)?.let { directory.stream(it) } }.getOrNull()
+        streams[login] = now to stream
+        return stream
     }
 
     /**
@@ -162,8 +200,18 @@ class WatchReporter @Inject constructor(
         return owner.userId
     }
 
-    private companion object {
+    companion object {
+        /** Channels credited at once (Twitch credits two). */
+        const val CREDITED = 2
+        /** The main player (or mini player): what the user watches. */
+        const val RANK_PLAYER = 0
+        /** Multi-view tiles: the heard ones, then in layout order (add the tile's index). */
+        const val RANK_TILE_HEARD = 10
+        const val RANK_TILE = 20
+        /** Background lurks, after what the user watches. */
+        const val RANK_LURK = 1_000
+
         /** The stream's ID and category are read again this often (a restart gets a new ID). */
-        const val STREAM_REREAD_MS = 5 * 60_000L
+        private const val STREAM_REREAD_MS = 5 * 60_000L
     }
 }

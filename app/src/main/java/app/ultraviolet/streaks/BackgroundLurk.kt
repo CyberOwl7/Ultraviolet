@@ -61,7 +61,7 @@ import javax.inject.Singleton
  * [LurkPlan.MAX_CONCURRENT] at once (Twitch credits two channels at a time; the user's own stream in the app takes
  * one, see [BackgroundPlayer]). A stream counts as watched once its picture has moved for
  * [WatchStreaks.WATCHED_AFTER_MS]; each minute it moved is reported to Twitch like the main player's
- * ([WatchReporter.reportLurkMinute]). A lurk for the streak ends once it counts ([LurkPlan.STREAK_LURK_MS] played), a
+ * ([WatchReporter.track]). A lurk for the streak ends once it counts ([LurkPlan.STREAK_LURK_MS] played), a
  * lurk by turns after the chosen time; then the check runs again at once for the next one.
  *
  * The players are the lurk's own, not the app's: the user can watch something else in the app meanwhile. Opening a
@@ -95,6 +95,8 @@ class BackgroundLurk @Inject constructor(
         val endsAt: Long,
         val purpose: LurkPurpose = LurkPurpose.Streak,
         val startedAt: Long = System.currentTimeMillis(),
+        /** What the lurk is for within its purpose: the drops campaign's ID for [LurkPurpose.Drops]. */
+        val tag: String? = null,
     )
 
     /** A lurk playing: its [session], [stream] and player; [stop] set when it is to end now. */
@@ -128,7 +130,7 @@ class BackgroundLurk @Inject constructor(
      * [replace] (a channel ID, see [LurkPlan.slotFor]) first. [creatorSupport]: a lurk for creator support, which
      * doesn't need the auto-lurk switch on (everything else in [AutoLurk.blocked] still applies). True when it plays.
      */
-    suspend fun tryStart(stream: Stream, purpose: LurkPurpose, replace: String? = null, creatorSupport: Boolean = false): Boolean {
+    suspend fun tryStart(stream: Stream, purpose: LurkPurpose, replace: String? = null, creatorSupport: Boolean = false, tag: String? = null): Boolean {
         val prefs = autoLurk.current().let { if (creatorSupport) it.copy(enabled = true) else it }
         var resolved: ResolvedStream? = null
         if (replace != null) {
@@ -159,7 +161,7 @@ class BackgroundLurk @Inject constructor(
         var started = false
         try {
             val r = resolved ?: resolve(stream) ?: return false
-            started = withContext(Dispatchers.Main) { play(stream, prefs, purpose, r) }
+            started = withContext(Dispatchers.Main) { play(stream, prefs, purpose, r, tag) }
         } finally {
             // Not playing (failed, or cancelled before it started): the lane is free again.
             if (!started) player.release(key)
@@ -178,7 +180,7 @@ class BackgroundLurk @Inject constructor(
     }
 
     /** Main thread, not suspending: plays [stream] in a player of its own and notes it as running. True when it plays. */
-    private fun play(stream: Stream, prefs: AutoLurkPrefs, purpose: LurkPurpose, resolved: ResolvedStream): Boolean {
+    private fun play(stream: Stream, prefs: AutoLurkPrefs, purpose: LurkPurpose, resolved: ResolvedStream, tag: String?): Boolean {
         val login = stream.userLogin.lowercase()
         val wall = when (purpose) {
             LurkPurpose.Streak -> LurkPlan.STREAK_LURK_MAX_MS
@@ -186,7 +188,7 @@ class BackgroundLurk @Inject constructor(
             LurkPurpose.Drops -> FARM_LURK_MS
             LurkPurpose.Balance -> prefs.minutes * 60_000L
         }
-        val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose)
+        val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose, tag = tag)
         val exo = catching {
             ExoPlayer.Builder(context)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
@@ -254,9 +256,10 @@ class BackgroundLurk @Inject constructor(
         val s = lane.session
         var end = End.TimeUp
         var played = 0L
-        var minute = 0L
         var counted = false
         var errors = 0
+        // Its minutes are reported (and credited after what the user watches) by WatchReporter.
+        val watch = reporter.track(s.login, { WatchReporter.RANK_LURK }, lane.stream) { lane.exo.isPlaying }
         try {
             while (System.currentTimeMillis() < s.endsAt) {
                 delay(TICK_MS)
@@ -272,11 +275,6 @@ class BackgroundLurk @Inject constructor(
                 }
                 if (!exo.isPlaying) continue
                 played += TICK_MS
-                minute += TICK_MS
-                if (minute >= 60_000L) {
-                    minute = 0
-                    scope.launch { catching { reporter.reportLurkMinute(lane.stream) } }
-                }
                 if (!counted && played >= WatchStreaks.WATCHED_AFTER_MS) {
                     counted = true
                     scope.launch { streaks.recordWatched(s.channelId, s.streamId) }
@@ -290,6 +288,7 @@ class BackgroundLurk @Inject constructor(
             }
         } finally {
             withContext(NonCancellable) {
+                watch.close()
                 lane.exo.release()
                 lanes.remove(s.channelId)
                 // The lane is free before the lurk reads as ended: whoever waits for that can start at once.

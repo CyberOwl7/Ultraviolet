@@ -1,17 +1,13 @@
 package app.ultraviolet.notify
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.core.net.toUri
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -25,7 +21,6 @@ import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
-import java.util.Calendar
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
@@ -70,9 +65,7 @@ class LiveCheckWorker @AssistedInject constructor(
         if (inputData.getInt(KEY_INTERVAL, notify.intervalMinutes) != notify.intervalMinutes) {
             schedule(applicationContext, true, notify.intervalMinutes)
         }
-        val now = Calendar.getInstance()
-        val quiet = notify.quietMode != QuietMode.Off &&
-            QuietHours.contains(notify.quietStart, notify.quietEnd, now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE))
+        val quiet = notify.inQuietHours()
         if (quiet && notify.quietMode == QuietMode.NoChecks) {
             DebugLog.log("live-check", "Skipped: quiet hours")
             return Result.success()
@@ -155,10 +148,7 @@ class LiveCheckWorker @AssistedInject constructor(
             .onFailure { DebugLog.error("live-check", "Alerts failed", it) }
     }
 
-    private fun canNotify(): Boolean =
-        Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun canNotify(): Boolean = canPostNotifications(applicationContext)
 
     private fun ensureChannel() {
         val nm = applicationContext.getSystemService(NotificationManager::class.java)
