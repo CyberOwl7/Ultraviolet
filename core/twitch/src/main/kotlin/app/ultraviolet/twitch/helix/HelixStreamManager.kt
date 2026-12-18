@@ -62,10 +62,13 @@ data class Category(
     @SerialName("box_art_url") val boxArtUrl: String = "",
 ) {
     /** Box art at a given size; search results come at 52x72 with the size baked into the URL. */
-    fun boxArt(width: Int, height: Int): String =
-        boxArtUrl.replace("{width}", width.toString()).replace("{height}", height.toString())
-            .replace(BOX_ART_SIZE, "-${width}x$height.")
+    fun boxArt(width: Int, height: Int): String = sizedBoxArt(boxArtUrl, width, height)
 }
+
+/** A box-art URL (template or with a size baked in) at [width] x [height]. */
+fun sizedBoxArt(url: String, width: Int, height: Int): String =
+    url.replace("{width}", width.toString()).replace("{height}", height.toString())
+        .replace(BOX_ART_SIZE, "-${width}x$height.")
 
 private val BOX_ART_SIZE = Regex("""-\d+x\d+\.""")
 

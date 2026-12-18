@@ -320,7 +320,9 @@ class AppUpdates @Inject constructor(
     }
 
     /** Android's installer refused or the user cancelled (from [UpdateInstallReceiver]; success closes the app instead). */
-    internal fun installFailed(failure: UpdateFailure) {
+    internal fun installFailed(failure: UpdateFailure, sessionId: Int = -1) {
+        // An earlier session abandoned by [install] reports its end too: only the current one's counts.
+        if (sessionId != -1 && sessionId != session) return
         session = null
         val update = (_state.value as? UpdateState.Installing)?.update
         _state.value = UpdateState.Failed(failure, update)

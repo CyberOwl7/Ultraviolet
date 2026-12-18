@@ -50,13 +50,13 @@ class DropFarm @Inject constructor(
     suspend fun wanted(): Boolean = prefs.current().farm && drops.hasLogin.value
 
     /**
-     * From StreakWorker, with auto-lurk on and outside quiet hours: checks the running drops lurk, or starts one when
-     * a lane is free (or a lurk by turns can make way).
+     * From StreakWorker: checks the running drops lurk, or starts one when a lane is free (or a lurk by turns can make
+     * way). [farm]: farming is wanted now (auto-lurk on and [wanted]); false ends a drops lurk still playing.
      */
-    suspend fun step() {
+    suspend fun step(farm: Boolean) {
         val running = lurk.sessions.value.filter { it.purpose == LurkPurpose.Drops }
-        if (!wanted()) {
-            // Turned off (or the web login went): the drops lurk ends.
+        if (!farm) {
+            // Turned off (auto-lurk, the switch, or the web login went): the drops lurk ends.
             running.forEach { lurk.stop(it.channelId) }
             return
         }

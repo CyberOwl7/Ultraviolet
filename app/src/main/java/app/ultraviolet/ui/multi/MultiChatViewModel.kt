@@ -92,7 +92,6 @@ class MultiChatViewModel @Inject constructor(
     // Polls, predictions, hype trains and pins per room, as over a single stream's chat (LiveBannersViewModel).
     private val liveEvents: app.ultraviolet.live.LiveChannelEvents,
     private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
-    private val modRoles: app.ultraviolet.mod.ModRoles,
 ) : ViewModel() {
     /** All channels' lines, oldest first; changed on the main thread only. */
     val lines = mutableStateListOf<ChatLine>()
@@ -207,7 +206,7 @@ class MultiChatViewModel @Inject constructor(
         room.scope.launch(Dispatchers.Default) {
             source.events(user.id, user.login).collect { e -> incoming.add(user.id to e.resolveEach { roomEmotes.resolve(it, user.id) }) }
         }
-        // Live banners, by LiveBannersViewModel's rules: the user's own channel has its own, moderators their pin banner.
+        // Live banners (polls, predictions, hype trains, pins), as LiveBannersViewModel reads them.
         room.scope.launch(Dispatchers.Default) { followBanners(user) }
         // Shoutouts come over Hermes, not chat (as in a single stream's chat: ChannelViewModel).
         room.scope.launch(Dispatchers.Default) {
@@ -217,9 +216,8 @@ class MultiChatViewModel @Inject constructor(
 
     private suspend fun followBanners(user: User) {
         val state = app.ultraviolet.ui.live.LiveBannerState(kotlinx.coroutines.CoroutineScope(kotlin.coroutines.coroutineContext))
-        val own = session.account?.userId == user.id
-        state.skipPollsAndPredictions = own
-        state.skipPins = own || (session.account != null && runCatching { modRoles.canModerate(user.id) }.getOrDefault(false))
+        // Nothing is skipped here: the own channel's poll / prediction banners and a moderator's pin banner (which a
+        // single stream's screen shows instead) aren't in the multi-view.
         try {
             kotlinx.coroutines.coroutineScope {
                 launch { state.current.collect { list -> roomBanners.update { it + (user.id to list) } } }

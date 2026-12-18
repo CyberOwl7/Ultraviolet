@@ -379,7 +379,7 @@ class WatchStreaks @Inject constructor(
             if (showOnFeed != null) p[showOnFeedKey] = showOnFeed
             if (autoSave != null) p[autoSaveKey] = autoSave
         }
-        StreakWorker.schedule(context, creatorSupport.current().enabled)
+        scheduleWorker()
     }
 
     /** The user watched [streamId] of [channelId] (long enough to count, as far as the app can tell). */

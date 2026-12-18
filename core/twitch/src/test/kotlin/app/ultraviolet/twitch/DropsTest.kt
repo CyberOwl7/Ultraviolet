@@ -4,6 +4,7 @@ import app.ultraviolet.twitch.gql.DropClaimResult
 import app.ultraviolet.twitch.gql.DropsGql
 import app.ultraviolet.twitch.live.DropEvent
 import app.ultraviolet.twitch.live.DropEvents
+import app.ultraviolet.twitch.publicapi.ViewerGql
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,7 +14,7 @@ import org.junit.Test
 
 /** Drops answers, shaped as open-source drop tools document them (not captured with a real account). */
 class DropsTest {
-    private fun data(json: String) = DropsGql.parseResponse(json)
+    private fun data(json: String) = ViewerGql.parseResponse(json)
 
     private val inventory = """
         {"data":{"currentUser":{"id":"1","inventory":{
@@ -89,7 +90,7 @@ class DropsTest {
     @Test fun `errors only is a refusal`() {
         val e = runCatching { data("""{"errors":[{"message":"failed integrity check"}],"data":{"claimDropRewards":null}}""") }.exceptionOrNull()
         assertTrue(e is TwitchApiException)
-        assertTrue(DropsGql.isIntegrity(e!!.message.orEmpty()))
+        assertTrue(ViewerGql.isIntegrity(e!!.message.orEmpty()))
     }
 
     @Test fun `hermes drop events`() {

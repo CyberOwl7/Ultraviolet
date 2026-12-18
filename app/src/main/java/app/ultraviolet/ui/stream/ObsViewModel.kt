@@ -260,8 +260,7 @@ class ObsViewModel @Inject constructor(
                 _state.update { it.copy(previewScene = event.sceneName) }
                 loadItems()
             }
-            is ObsEvent.TransitionChanged -> runCatching { obs.getTransitions() }.getOrNull()?.let { t -> _state.update { it.copy(transitions = t) } }
-            ObsEvent.TransitionsChanged -> runCatching { obs.getTransitions() }.getOrNull()?.let { t -> _state.update { it.copy(transitions = t) } }
+            is ObsEvent.TransitionChanged, ObsEvent.TransitionsChanged -> runCatching { obs.getTransitions() }.getOrNull()?.let { t -> _state.update { it.copy(transitions = t) } }
             is ObsEvent.TransitionDurationChanged -> _state.update { s -> s.copy(transitions = s.transitions?.copy(durationMs = event.ms)) }
             is ObsEvent.SceneItemEnabledChanged -> _state.update { s ->
                 if (s.itemsScene != event.sceneName) s

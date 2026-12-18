@@ -50,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.whispers.Whispers
@@ -194,7 +196,7 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String) 
             if (added > 0) list.scrollToItem(list.firstVisibleItemIndex + added, list.firstVisibleItemScrollOffset)
         }
     }
-    val timeFormat = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
+    val context = LocalContext.current
     LazyColumn(
         Modifier.weight(1f).fillMaxWidth(),
         state = list,
@@ -205,7 +207,7 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String) 
         itemsIndexed(lines) { i, line ->
             if (i == 0 || line.atMs - lines[i - 1].atMs > TIME_GAP_MS) {
                 Text(
-                    timeFormat.format(java.util.Date(line.atMs)),
+                    AppDateTime.dayAndDate(context, line.atMs) + " " + AppDateTime.time(context, line.atMs),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

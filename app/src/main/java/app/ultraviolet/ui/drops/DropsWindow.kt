@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.drops
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -63,9 +62,12 @@ import app.ultraviolet.settings.PlaybackSettings
 import app.ultraviolet.twitch.gql.DropCampaign
 import app.ultraviolet.twitch.gql.DropsGql
 import app.ultraviolet.twitch.gql.TimedDrop
+import app.ultraviolet.twitch.helix.sizedBoxArt
 import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.parseHexColor
+import app.ultraviolet.ui.mod.relativeTime
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.settings.SwitchRow
 import coil3.compose.AsyncImage
@@ -82,7 +84,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Twitch's drops colour (progress bars, icons). */
-private val DropColor = Color(0xFF00C7AC)
+private val DropColor = parseHexColor(Drops.DROP_COLOR) ?: Color(0xFF00C7AC)
 
 @HiltViewModel
 class DropsViewModel @Inject constructor(
@@ -223,7 +225,7 @@ private fun DropsContent(vm: DropsViewModel) {
                         Text(e.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         e.awardedAtMillis?.let {
                             Text(
-                                DateUtils.getRelativeTimeSpanString(it).toString(),
+                                relativeTime(it),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -287,11 +289,7 @@ private fun Hint(text: String) {
 
 @Composable
 private fun NoteRow(note: DropNote) {
-    val text = when (note.kind) {
-        DropNote.Kind.Claimed -> stringResource(R.string.drops_note_claimed, note.dropName)
-        DropNote.Kind.Ready -> stringResource(R.string.drops_note_ready, note.dropName)
-        DropNote.Kind.ClaimOnTwitch -> stringResource(R.string.drops_note_claim_on_twitch, note.dropName)
-    }
+    val text = stringResource(note.textRes, note.dropName)
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth()
@@ -302,7 +300,7 @@ private fun NoteRow(note: DropNote) {
         RewardImage(note.imageUrl)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = if (note.read) FontWeight.Normal else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val sub = listOf(note.gameName, DateUtils.getRelativeTimeSpanString(note.atMs).toString()).filter { it.isNotBlank() }.joinToString(" · ")
+            val sub = listOf(note.gameName, relativeTime(note.atMs)).filter { it.isNotBlank() }.joinToString(" · ")
             Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (!note.read) Spacer(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(DropColor))
@@ -313,10 +311,10 @@ private fun NoteRow(note: DropNote) {
 private fun CampaignHeader(c: DropCampaign, onFind: (() -> Unit)?) {
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        AsyncImage(c.gameBoxArtUrl?.replace("{width}", "52")?.replace("{height}", "72"), null, Modifier.size(width = 39.dp, height = 52.dp).clip(RoundedCornerShape(4.dp)))
+        AsyncImage(c.gameBoxArtUrl?.let { sizedBoxArt(it, 52, 72) }, null, Modifier.size(width = 39.dp, height = 52.dp).clip(RoundedCornerShape(4.dp)))
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(c.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val ends = c.endAtMillis?.let { stringResource(R.string.drops_ends, DateUtils.getRelativeTimeSpanString(it).toString()) }
+            val ends = c.endAtMillis?.let { stringResource(R.string.drops_ends, relativeTime(it)) }
             Text(
                 listOfNotNull(c.gameName.ifBlank { null }, ends).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
