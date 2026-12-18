@@ -271,14 +271,17 @@ class ObsClient(
 
     // ---- Transitions -------------------------------------------------------------------------------------------
 
-    suspend fun getTransitions(): ObsTransitions {
-        val list = call("GetSceneTransitionList")
-        val current = try {
-            call("GetCurrentSceneTransition")
-        } catch (_: ObsRequestException) {
-            JsonObject(emptyMap())
+    suspend fun getTransitions(): ObsTransitions = coroutineScope {
+        val currentRead = async {
+            try {
+                call("GetCurrentSceneTransition")
+            } catch (_: ObsRequestException) {
+                JsonObject(emptyMap())
+            }
         }
-        return ObsTransitions(
+        val list = call("GetSceneTransitionList")
+        val current = currentRead.await()
+        ObsTransitions(
             current = list.str("currentSceneTransitionName") ?: current.str("transitionName"),
             durationMs = current.int("transitionDuration"),
             fixed = current.bool("transitionFixed") ?: false,

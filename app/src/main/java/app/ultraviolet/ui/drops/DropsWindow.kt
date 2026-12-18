@@ -401,22 +401,29 @@ class DropBarViewModel @Inject constructor(
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val channelId = MutableStateFlow<String?>(null)
 
+    /**
+     * What this channel earns. While the bar is shown (and briefly after), Twitch is asked now and every few minutes;
+     * progress events update it in between.
+     */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val drop: StateFlow<ChannelDrop?> = channelId.flatMapLatest { id -> if (id == null) emptyFlow() else drops.channelDrop(id) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val drop: StateFlow<ChannelDrop?> = channelId.flatMapLatest { id ->
+        if (id == null) emptyFlow() else kotlinx.coroutines.flow.channelFlow {
+            launch {
+                while (true) {
+                    drops.readSession(id)
+                    delay(SESSION_EVERY_MS)
+                }
+            }
+            drops.channelDrop(id).collect { send(it) }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Drops earned anywhere and not claimed yet (shown when this channel earns none). */
     val waiting: StateFlow<Int> = drops.view.map { it?.claimable?.size ?: 0 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     init {
         viewModelScope.launch {
-            val id = runCatching { directory.user(login)?.id }.getOrNull() ?: return@launch
-            channelId.value = id
-            // What this channel earns, now and every few minutes (progress events update it in between).
-            while (true) {
-                drops.readSession(id)
-                delay(SESSION_EVERY_MS)
-            }
+            channelId.value = runCatching { directory.user(login)?.id }.getOrNull() ?: return@launch
         }
     }
 

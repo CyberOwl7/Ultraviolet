@@ -2,12 +2,9 @@ package app.ultraviolet.ui.multi
 
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,10 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -26,27 +21,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatLine
-import app.ultraviolet.ui.channel.formatFullTime
-import app.ultraviolet.ui.channel.sentAtMillis
 import app.ultraviolet.ui.chat.CardHistoryText
+import app.ultraviolet.ui.chat.ViewerCardFacts
+import app.ultraviolet.ui.chat.ViewerCardHeader
+import app.ultraviolet.ui.chat.ViewerCardHistoryRow
+import app.ultraviolet.ui.chat.ViewerCardHistoryTitle
 import app.ultraviolet.ui.chat.ViewerCardUi
 import app.ultraviolet.ui.common.Browser
-import app.ultraviolet.ui.mod.ageOf
-import app.ultraviolet.ui.mod.relativeTime
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 /**
@@ -75,40 +66,17 @@ internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: Ch
     ModalBottomSheet(onDismissRequest = done) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(card.user?.profileImageUrl, null, Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
-                    Column(Modifier.padding(start = 12.dp)) {
-                        app.ultraviolet.ui.channel.StvName(m.userId, m.displayName, MaterialTheme.typography.titleLarge)
-                        if (!m.displayName.equals(m.login, ignoreCase = true)) {
-                            Text(m.login, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        decor.channels[m.channelId]?.let { room ->
-                            Text(
-                                stringResource(R.string.multi_card_in_channel, room.name),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = room.color,
-                            )
-                        }
+                ViewerCardHeader(card) {
+                    decor.channels[m.channelId]?.let { room ->
+                        Text(
+                            stringResource(R.string.multi_card_in_channel, room.name),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = room.color,
+                        )
                     }
                 }
             }
-            item {
-                val created = card.user?.createdAt?.takeIf { it.isNotBlank() }?.let { ageOf(context, it) }
-                Text(
-                    if (created != null) stringResource(R.string.mod_card_account_age, created) else stringResource(R.string.mod_card_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    when {
-                        card.followLoading -> stringResource(R.string.mod_card_loading)
-                        !card.followKnown -> stringResource(R.string.mod_card_follow_unknown)
-                        card.followedAt == null -> stringResource(R.string.viewer_card_follow_mods_only)
-                        else -> stringResource(R.string.mod_card_following, ageOf(context, card.followedAt).orEmpty())
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                app.ultraviolet.ui.mod.lastLiveText(context, card.lastLive)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            }
+            item { ViewerCardFacts(card) }
             item {
                 val login = m.login
                 val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
@@ -138,25 +106,9 @@ internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: Ch
                     }
                 }
             }
-            item {
-                HorizontalDivider()
-                Text(stringResource(R.string.card_history_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
-                val n = card.count.coerceAtLeast(history.size)
-                Text(
-                    pluralStringResource(R.plurals.card_history_note, n, n),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                )
-            }
+            item { ViewerCardHistoryTitle(card, history.size) }
             items(history, key = { "h" + it.first.id }) { (msg, deleted) ->
-                Column {
-                    Text(
-                        relativeTime(msg.sentAtMillis()) + " · " + formatFullTime(context, msg.sentAtMillis()),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
-                    CardHistoryText(msg, deleted, vm.emotes.rooms, badges[msg.channelId].orEmpty(), decor)
-                }
+                ViewerCardHistoryRow(msg) { CardHistoryText(msg, deleted, vm.emotes.rooms, badges[msg.channelId].orEmpty(), decor) }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }

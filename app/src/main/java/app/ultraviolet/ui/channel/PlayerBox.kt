@@ -235,17 +235,22 @@ fun PlayerBox(
         // landscape, below the stream info under it) and above the bottom row while the controls show.
         val density = LocalDensity.current
         var infoHeight by remember { mutableIntStateOf(0) }
+        // The controls' rows as last laid out (their padding included); the usual height until they have been.
+        var topRowHeight by remember { mutableIntStateOf(0) }
+        var bottomRowHeight by remember { mutableIntStateOf(0) }
+        val topRow = if (topRowHeight > 0) with(density) { topRowHeight.toDp() } else CONTROLS_ROW
+        val bottomRow = if (bottomRowHeight > 0) with(density) { bottomRowHeight.toDp() } else CONTROLS_ROW
         val showControls = controls && !inPip
         // Eased, so a note moves along as the controls come and go rather than jumping.
         val topClear by animateDpAsState(
             when {
                 inPip -> 4.dp
-                showControls && infoOverlay != null -> maxOf(CONTROLS_ROW, with(density) { infoHeight.toDp() }) + NOTE_GAP
-                else -> CONTROLS_ROW
+                showControls && infoOverlay != null -> maxOf(topRow, with(density) { infoHeight.toDp() }) + NOTE_GAP
+                else -> topRow
             },
             label = "noteTop",
         )
-        val bottomClear by animateDpAsState(if (showControls) CONTROLS_ROW + NOTE_GAP else 8.dp, label = "noteBottom")
+        val bottomClear by animateDpAsState(if (showControls) bottomRow + NOTE_GAP else 8.dp, label = "noteBottom")
         // Landscape without the "avoid" cutout mode: the controls keep clear of the camera cutout, so do the notes.
         val noteInsets = if (landscape && !avoidCutout && !inPip) Modifier.windowInsetsPadding(cutout) else Modifier
 
@@ -296,7 +301,7 @@ fun PlayerBox(
                 compact = inPip,
                 topClear = topClear,
                 // Its ad-free note fades out with the controls, so it stays put above their row meanwhile.
-                bottomClear = CONTROLS_ROW + NOTE_GAP,
+                bottomClear = bottomRow + NOTE_GAP,
                 modifier = noteInsets,
             )
         }
@@ -319,7 +324,8 @@ fun PlayerBox(
         AnimatedVisibility(controls, enter = fadeIn(Motion.enter(Motion.SHORT)), exit = fadeOut(Motion.exit(Motion.MEDIUM)), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().then(if (landscape && !avoidCutout) Modifier.windowInsetsPadding(cutout) else Modifier)) {
                 Row(
-                    Modifier.fillMaxWidth().align(Alignment.TopStart).padding(top = 2.dp, end = 4.dp),
+                    // Measured with its padding: the notes keep below it.
+                    Modifier.fillMaxWidth().align(Alignment.TopStart).onSizeChanged { topRowHeight = it.height }.padding(top = 2.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onMinimize != null) {
@@ -373,7 +379,8 @@ fun PlayerBox(
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(bottom = 2.dp),
+                    // Measured with its padding: the notes keep above it.
+                    Modifier.fillMaxWidth().align(Alignment.BottomStart).onSizeChanged { bottomRowHeight = it.height }.padding(bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (player != null) {
@@ -589,7 +596,7 @@ private fun AdBlockedNote(
     }
 }
 
-/** Height of the controls' top and bottom rows (icon buttons), which the notes over the video keep clear of. */
+/** The controls' rows' height until they have been laid out (then their measured height is used). */
 private val CONTROLS_ROW = 50.dp
 /** Space between a note and the controls it keeps clear of. */
 private val NOTE_GAP = 6.dp

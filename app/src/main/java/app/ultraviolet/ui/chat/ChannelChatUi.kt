@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.SyncProblem
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -67,21 +66,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.twitch.publicapi.RedeemResult
 import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
-import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.ui.channel.ChannelViewModel
-import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatInserts
 import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
-import app.ultraviolet.ui.channel.formatFullTime
-import app.ultraviolet.ui.channel.sentAtMillis
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.compactCount
-import app.ultraviolet.ui.mod.ageOf
-import app.ultraviolet.ui.mod.relativeTime
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
@@ -494,63 +487,15 @@ private fun ViewerCardSheet(card: ViewerCardUi, chatVm: ChannelChatViewModel, vm
     val badges by vm.badges.collectAsStateWithLifecycle()
     ModalBottomSheet(onDismissRequest = chatVm::closeCard) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(rememberCrossfadeImage(card.user?.profileImageUrl), null, Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
-                    Column(Modifier.padding(start = 12.dp)) {
-                        app.ultraviolet.ui.channel.StvName(m.userId, m.displayName, MaterialTheme.typography.titleLarge)
-                        if (!m.displayName.equals(m.login, ignoreCase = true)) {
-                            Text(m.login, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-            item {
-                val created = card.user?.createdAt?.takeIf { it.isNotBlank() }?.let { ageOf(context, it) }
-                Text(
-                    if (created != null) stringResource(R.string.mod_card_account_age, created) else stringResource(R.string.mod_card_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    when {
-                        card.followLoading -> stringResource(R.string.mod_card_loading)
-                        !card.followKnown -> stringResource(R.string.mod_card_follow_unknown)
-                        // Twitch shows follows to the channel's mods only (mods get the mod card, Helix): no date
-                        // here is no answer, not "not following".
-                        card.followedAt == null -> stringResource(R.string.viewer_card_follow_mods_only)
-                        else -> stringResource(R.string.mod_card_following, ageOf(context, card.followedAt).orEmpty())
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                app.ultraviolet.ui.mod.lastLiveText(context, card.lastLive)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            }
+            item { ViewerCardHeader(card) }
+            item { ViewerCardFacts(card) }
             item { ViewerCardActions(card, chatVm, vm, lines) }
-            item {
-                HorizontalDivider()
-                Text(stringResource(R.string.card_history_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
-                Text(
-                    pluralStringResource(R.plurals.card_history_note, card.count.coerceAtLeast(history.size), card.count.coerceAtLeast(history.size)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                )
-            }
+            item { ViewerCardHistoryTitle(card, history.size) }
             items(history, key = { "h" + it.first.id }) { (msg, deleted) ->
-                HistoryRow(msg) { CardHistoryText(msg, deleted, vm.emotes.rooms, badges, decor) }
+                ViewerCardHistoryRow(msg) { CardHistoryText(msg, deleted, vm.emotes.rooms, badges, decor) }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
-    }
-}
-
-@Composable
-private fun HistoryRow(m: ChatMessage, text: @Composable () -> Unit) {
-    Column {
-        Text(
-            relativeTime(m.sentAtMillis()) + " · " + formatFullTime(LocalContext.current, m.sentAtMillis()),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-        )
-        text()
     }
 }
 
