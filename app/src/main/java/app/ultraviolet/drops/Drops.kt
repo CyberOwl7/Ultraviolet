@@ -210,10 +210,13 @@ class Drops @Inject constructor(
             _problem.value = null
             return@withLock
         }
+        val account = owner
         _loading.value = true
         try {
             catching { gql.inventory() }
                 .onSuccess { inv ->
+                    // The web login changed meanwhile: this is the other account's inventory (switchAccount cleared it).
+                    if (owner != account) return@onSuccess
                     lastRefreshMs = System.currentTimeMillis()
                     // Fresh minutes and IDs from Twitch replace what came live before.
                     inventory.value = inv

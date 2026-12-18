@@ -166,6 +166,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         DebugLog.log("update", "Installer status $status")
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
@@ -178,8 +179,8 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // the app is replaced (and closed) by then: see UpdatedReceiver
-            PackageInstaller.STATUS_FAILURE_ABORTED -> updates.installFailed(UpdateFailure.Cancelled)
-            else -> updates.installFailed(UpdateFailure.InstallFailed)
+            PackageInstaller.STATUS_FAILURE_ABORTED -> updates.installFailed(UpdateFailure.Cancelled, sessionId)
+            else -> updates.installFailed(UpdateFailure.InstallFailed, sessionId)
         }
     }
 }

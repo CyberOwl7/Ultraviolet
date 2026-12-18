@@ -75,7 +75,13 @@ class StreakWorker @AssistedInject constructor(
         val channels = (listed + listOfNotNull(creator)).distinctBy { it.id }
         // Drops › Farm drops runs with auto-lurk on even when both lists are empty.
         val farm = lurkOn && dropFarm.wanted()
-        if (channels.isEmpty() && !farm) return Result.success()
+        if (channels.isEmpty() && !farm) {
+            // Farming turned off (or auto-lurk, or the web login went) with both lists empty: a drops lurk ends too.
+            if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops }) {
+                catching { dropFarm.step(farm = false) }.onFailure { DebugLog.warn("drops", "Farm step failed: ${it.javaClass.simpleName}") }
+            }
+            return Result.success()
+        }
         val streakIds = prefs.channels.map { it.id }.toSet()
         val lurkIds = (if (lurkOn) prefs.lurkChannels.map { it.id }.toSet() else emptySet()) + listOfNotNull(creator?.id)
         // Only creator support may start a lurk while auto-lurk is off.
@@ -134,7 +140,7 @@ class StreakWorker @AssistedInject constructor(
         // After the streaks and the auto-lurk list: a free lane (or a lurk by turns) can earn drops. Turned off, a
         // running drops lurk ends here too.
         if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops } || (farm && !quiet && canNotify())) {
-            catching { dropFarm.step() }.onFailure { DebugLog.warn("drops", "Farm step failed: ${it.javaClass.simpleName}") }
+            catching { dropFarm.step(farm) }.onFailure { DebugLog.warn("drops", "Farm step failed: ${it.javaClass.simpleName}") }
             lurked = lurk.sessions.value.map { it.purpose }
         }
         val lurking = lurk.sessions.value.map { it.channelId }.toSet()

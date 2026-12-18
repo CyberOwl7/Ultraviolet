@@ -133,14 +133,16 @@ class ChatHistory @Inject constructor(
             }
             requests++
             val page = archive.page(url, login, day, PAGE, cursor.offset)
-            // A full page: the day may have more; otherwise (fewer, or the service ignored the limit) on to the day before.
+            val older = merge(emptyList(), page.events).filter { ChatLog.sentAt(it.first) < before }
+            // A full page: the day may have more. The service ignored the limit and sent more older lines than one
+            // page shows: stay on the day (the next tap reads it again and goes on from the oldest line shown).
+            // Otherwise (fewer) on to the day before.
             if (page.lineCount == PAGE) {
                 cursor.offset += PAGE
-            } else {
+            } else if (page.lineCount < PAGE || older.size <= PAGE) {
                 cursor.dayIndex++
                 cursor.offset = 0
             }
-            val older = merge(emptyList(), page.events).filter { ChatLog.sentAt(it.first) < before }
             if (older.isNotEmpty()) {
                 if (cursor.dayIndex >= days.size) cursor.archiveDone = true
                 return EarlierChat(older.takeLast(PAGE), done = cursor.done)

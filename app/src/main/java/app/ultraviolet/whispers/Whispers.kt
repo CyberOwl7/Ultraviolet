@@ -169,11 +169,15 @@ class Whispers @Inject constructor(
         _historyStatus.value = HistoryStatus.Loading
         scope.launch {
             val result = history.threads(count = HISTORY_THREADS, perThread = HISTORY_PER_THREAD)
-            _historyStatus.value = status(me, result) {
-                withContext(Dispatchers.Main) { mergeThreads(it) }
-                HistoryStatus.Loaded
+            withContext(Dispatchers.Main) {
+                // The account changed meanwhile: the answer belongs to the one before (load() reset the rest).
+                if (ownerId != me) return@withContext
+                _historyStatus.value = status(me, result) {
+                    mergeThreads(it)
+                    HistoryStatus.Loaded
+                }
+                if (_historyStatus.value !is HistoryStatus.Loaded) historyAtMs = 0L
             }
-            if (_historyStatus.value !is HistoryStatus.Loaded) historyAtMs = 0L
         }
     }
 
@@ -184,7 +188,7 @@ class Whispers @Inject constructor(
         scope.launch {
             val result = history.messages(me, userId, cursor = null, count = HISTORY_PAGE)
             if (result is WhisperHistoryResult.Ok && result.viewerId == me) {
-                withContext(Dispatchers.Main) { mergePage(userId, result.value, olderPage = false) }
+                withContext(Dispatchers.Main) { if (ownerId == me) mergePage(userId, result.value, olderPage = false) }
             } else {
                 conversationsRead.remove(userId)
             }
@@ -201,6 +205,7 @@ class Whispers @Inject constructor(
         scope.launch {
             val result = history.messages(me, userId, cursor = cursor, count = HISTORY_PAGE)
             withContext(Dispatchers.Main) {
+                if (ownerId != me) return@withContext // another account by now
                 when (val s = status(me, result) { HistoryStatus.Loaded }) {
                     HistoryStatus.Loaded -> mergePage(userId, (result as WhisperHistoryResult.Ok).value, olderPage = true)
                     else -> _older.update { it + (userId to state.copy(loading = false, error = describe(s))) }
