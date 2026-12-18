@@ -1,16 +1,12 @@
 package app.ultraviolet.streaks
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
@@ -26,12 +22,11 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.notify.NotificationPrefs
-import app.ultraviolet.notify.QuietHours
-import app.ultraviolet.notify.QuietMode
+import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.notify.inQuietHours
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.getVideos
 import app.ultraviolet.twitch.orElse
-import java.util.Calendar
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
@@ -91,9 +86,7 @@ class StreakWorker @AssistedInject constructor(
         // dialog says). A reminder held back now comes at the first check after them (the stream isn't marked as
         // reminded), if it's still live and unwatched. Saves are muted: they go on.
         val notify = notificationPrefs.current()
-        val now = Calendar.getInstance()
-        val quiet = notify.quietMode != QuietMode.Off &&
-            QuietHours.contains(notify.quietStart, notify.quietEnd, now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE))
+        val quiet = notify.inQuietHours()
         val live = catching {
             directory.liveStreams(channels.map { it.id })
         }.orElse { e ->
@@ -413,9 +406,7 @@ class StreakWorker @AssistedInject constructor(
         NotificationManagerCompat.from(context).notify(("streak:$login").hashCode(), builder.build())
     }
 
-    private fun canNotify(): Boolean =
-        Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    private fun canNotify(): Boolean = canPostNotifications(applicationContext)
 
     companion object {
         private const val CHANNEL_ID = "watch_streak"

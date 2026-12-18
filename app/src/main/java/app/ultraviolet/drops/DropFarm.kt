@@ -43,9 +43,6 @@ class DropFarm @Inject constructor(
     /** Channel ID → until when it isn't tried again (it didn't earn the campaign's drops). */
     private val bad = ConcurrentHashMap<String, Long>()
 
-    /** Channel ID → the campaign its drops lurk is for. */
-    private val farming = ConcurrentHashMap<String, String>()
-
     /** Whether farming is wanted now: the switch, and the twitch.tv login drops need. */
     suspend fun wanted(): Boolean = prefs.current().farm && drops.hasLogin.value
 
@@ -73,12 +70,12 @@ class DropFarm @Inject constructor(
     }
 
     private suspend fun check(session: BackgroundLurk.Session, targets: List<DropCampaign>) {
-        val campaignId = farming[session.channelId]
-        val campaign = targets.firstOrNull { it.id == campaignId }
+        // The lurk's tag is the campaign it is for.
+        val campaign = targets.firstOrNull { it.id == session.tag }
         if (campaign == null) {
-            // Its campaign is done (all earned), ended, or unknown after a restart: make room for the next.
+            // Its campaign is done (all earned), ended, or unknown: make room for the next.
             DebugLog.log(TAG, "Farm: campaign done or unknown, ending its lurk")
-            stopFarming(session.channelId)
+            lurk.stop(session.channelId)
             return
         }
         if (System.currentTimeMillis() - session.startedAt < CHECK_AFTER_MS) return
@@ -87,13 +84,8 @@ class DropFarm @Inject constructor(
         if (earning == null || campaign.drops.none { it.id == earning }) {
             DebugLog.log(TAG, "Farm: the channel doesn't earn this campaign's drops, trying another")
             bad[session.channelId] = System.currentTimeMillis() + BAD_CHANNEL_MS
-            stopFarming(session.channelId)
+            lurk.stop(session.channelId)
         }
-    }
-
-    private fun stopFarming(channelId: String) {
-        farming.remove(channelId)
-        lurk.stop(channelId)
     }
 
     private suspend fun start(targets: List<DropCampaign>) {
@@ -114,12 +106,10 @@ class DropFarm @Inject constructor(
                 )
                 val slot = LurkPlan.slotFor(pick, lurk.running(), player.free()) ?: return // no lane for it now
                 val replace = (slot as? LurkSlot.Replace)?.channelId
-                farming[stream.userId] = campaign.id
-                if (lurk.tryStart(stream, LurkPurpose.Drops, replace)) {
+                if (lurk.tryStart(stream, LurkPurpose.Drops, replace, tag = campaign.id)) {
                     DebugLog.log(TAG, "Farm: lurking for a drops campaign (${campaign.gameName})")
                     return
                 }
-                farming.remove(stream.userId)
             }
         }
         DebugLog.log(TAG, "Farm: no channel to lurk for drops now")

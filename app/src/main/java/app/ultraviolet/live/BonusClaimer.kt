@@ -92,7 +92,7 @@ class BonusClaimer @Inject constructor(
             }
             val clicked = CompletableDeferred<Unit>()
             val view = createView(clicked)
-            val host = attachHidden(view)
+            val host = app.ultraviolet.web.HiddenWebView.attach(view, WIDTH_PX, HEIGHT_PX)
             try {
                 DebugLog.log("points", "Pressing the bonus button on Twitch's page (accessibility)")
                 view.loadUrl(ChannelPageLinks.chatUrl(login))
@@ -115,21 +115,6 @@ class BonusClaimer @Inject constructor(
                 WebSessionCookies.wipeProfile(context, PROFILE)
             }
         }
-    }
-
-    /**
-     * Puts [view] in the app's window, fully transparent, off screen and out of reach of touches and accessibility,
-     * so Chromium runs the page as a shown one (an unattached web view may be throttled). Null without a window: it
-     * then works unattached, as before.
-     */
-    private fun attachHidden(view: WebView): android.view.ViewGroup? {
-        val root = app.ultraviolet.ui.common.ForegroundActivity.get()?.window?.decorView as? android.view.ViewGroup ?: return null
-        view.alpha = 0f
-        view.translationX = -2f * WIDTH_PX
-        view.isFocusable = false
-        view.isClickable = false
-        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        return runCatching { root.addView(view, android.view.ViewGroup.LayoutParams(WIDTH_PX, HEIGHT_PX)); root }.getOrNull()
     }
 
     @SuppressLint("SetJavaScriptEnabled", "RequiresFeature") // profiles checked in claim()

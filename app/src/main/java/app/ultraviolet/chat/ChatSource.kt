@@ -87,8 +87,15 @@ class ChatSource @Inject constructor(
             }
             .let { chat ->
                 // EventSub lacks Twitch's first-time / returning chatter flags: read them from IRC alongside.
-                if (me != null) merge(chat, liveExtras.chatEvents(channelId), streakEarned.chatEvents(channelId), drops.chatEvents(channelId), chatterFlags(login))
-                else merge(chat, liveExtras.chatEvents(channelId), streakEarned.chatEvents(channelId), drops.chatEvents(channelId))
+                // The app's own cards (live events, streaks, drops) join the chat; new sources go in this one list.
+                val sources = listOfNotNull(
+                    chat,
+                    liveExtras.chatEvents(channelId),
+                    streakEarned.chatEvents(channelId),
+                    drops.chatEvents(channelId),
+                    if (me != null) chatterFlags(login) else null,
+                )
+                merge(*sources.toTypedArray())
             }
             .onStart { network.acquire() }
             .onCompletion { network.release() }

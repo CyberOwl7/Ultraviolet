@@ -12,6 +12,7 @@ import app.ultraviolet.twitch.obs.ObsInput
 import app.ultraviolet.twitch.obs.ObsRecordStatus
 import app.ultraviolet.twitch.obs.ObsScene
 import app.ultraviolet.twitch.obs.ObsSceneItem
+import app.ultraviolet.twitch.obs.ObsSceneList
 import app.ultraviolet.twitch.obs.ObsTransitions
 import app.ultraviolet.twitch.obs.ObsStreamStatus
 import app.ultraviolet.twitch.obs.StreamHealth
@@ -21,7 +22,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,14 +145,13 @@ class ObsViewModel @Inject constructor(
             obs.setCurrentProgramScene(name)
             _state.update { it.copy(currentScene = name) }
         }
-        loadItems()
+        // Its sources come with OBS's scene event (onEvent), as for a change made in OBS itself.
     }
 
     fun setStudioMode(on: Boolean) = command("studio") {
         obs.setStudioModeEnabled(on)
-        val preview = if (on) obs.getCurrentPreviewScene() else null
-        _state.update { it.copy(studioMode = on, previewScene = preview) }
-        loadItems()
+        // The preview and its sources come with OBS's studio mode event (onEvent).
+        _state.update { it.copy(studioMode = on) }
     }
 
     /** Studio mode: the preview goes live. */
@@ -157,7 +159,8 @@ class ObsViewModel @Inject constructor(
 
     fun setTransition(name: String) = command("transition:$name") {
         obs.setCurrentTransition(name)
-        _state.update { it.copy(transitions = obs.getTransitions()) }
+        // The full list comes again with OBS's transition event (onEvent).
+        _state.update { s -> s.copy(transitions = s.transitions?.copy(current = name)) }
     }
 
     fun setTransitionDuration(ms: Int) = command("duration") {
@@ -216,14 +219,18 @@ class ObsViewModel @Inject constructor(
 
     private suspend fun loadAll() {
         catching {
-            val scenes = obs.getSceneList()
-            val stream = obs.getStreamStatus()
-            val record = obs.getRecordStatus()
-            val inputs = obs.getAudioInputs()
-            val studio = obs.getStudioModeEnabled()
-            val preview = if (studio) obs.getCurrentPreviewScene() else null
-            val transitions = catching { obs.getTransitions() }.getOrNull()
-            val replay = obs.getReplayBufferActive()
+            // One websocket takes requests side by side: ask everything at once.
+            val (scenes, stream, record, inputs, studio, preview, transitions, replay) = coroutineScope {
+                val scenes = async { obs.getSceneList() }
+                val stream = async { obs.getStreamStatus() }
+                val record = async { obs.getRecordStatus() }
+                val inputs = async { obs.getAudioInputs() }
+                val studio = async { obs.getStudioModeEnabled() }
+                val transitions = async { catching { obs.getTransitions() }.getOrNull() }
+                val replay = async { obs.getReplayBufferActive() }
+                val preview = if (studio.await()) obs.getCurrentPreviewScene() else null
+                Loaded(scenes.await(), stream.await(), record.await(), inputs.await(), studio.await(), preview, transitions.await(), replay.await())
+            }
             _state.update {
                 it.copy(
                     scenes = scenes.scenes, currentScene = scenes.current, stream = stream, record = record, inputs = inputs,
@@ -323,3 +330,15 @@ class ObsViewModel @Inject constructor(
         obs.disconnect()
     }
 }
+
+/** What [ObsViewModel] reads from OBS on connecting. */
+private data class Loaded(
+    val scenes: ObsSceneList,
+    val stream: ObsStreamStatus,
+    val record: ObsRecordStatus,
+    val inputs: List<ObsInput>,
+    val studio: Boolean,
+    val preview: String?,
+    val transitions: ObsTransitions?,
+    val replay: Boolean?,
+)

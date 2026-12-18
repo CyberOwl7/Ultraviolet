@@ -3,18 +3,13 @@
 Scope: Kotlin added since the repo reset (f2977c1..1.8.28). Small cleanups and five bug fixes are in this branch
 (see `changelog.d/code-review-cleanup.md`). Untested on a device; CI's `test` check is the compile check.
 
-Larger refactors found and left for later:
-- Watched minutes are counted in three places (`WatchReporter`, `BackgroundLurk`, `MultiViewModel.reportWatchedMinutes`),
-  each with its own stream cache; the two-credited-channels cap only covers multi-view tiles. One playback registry
-  in `WatchReporter` would own counting, caching and the cap (and give Drops its "playing anywhere").
-- Multi-view viewer card and banners copy `ChannelChatViewModel.openCard`/`setBlocked`, `ViewerCardSheet` and
-  `LiveBannersViewModel`; a shared card loader and an actions interface for the sheet would remove ~170 lines.
-- `IntegrityGrabber.attachHidden` copies `BonusClaimer`'s hidden-WebView attach; worth one shared helper.
-- `ChatSource` lists the chat-card sources twice (logged in / out); build one list and `merge` once.
-- Player notes keep clear of the controls with fixed heights (`PlayerBox` `CONTROLS_ROW`); measuring the rows would
-  hold up to layout changes.
-- "Load earlier messages" is a list item, so every `jumpToNewest` adds `+ header`; an overlay would avoid that.
-- `DropFarm`'s channel → campaign map is lost on process restart; storing the campaign on the lurk session fixes it.
-- OBS: `loadAll` runs ~10 requests one by one, and commands re-fetch what their echo events fetch again.
-- Quiet-hours check and notification-permission check are copied in 4-6 places; a helper in `NotificationPrefs`.
-- `DropBarViewModel` polls the session every 5 min while its screen sits in the back stack.
+Larger refactors: done in the follow-up branch (`changelog.d/refactors.md`), except these two:
+- The chat log archive finds a time by binary search over one-line requests, carrying seek state across taps
+  (`ChatLogArchive.seekBefore`, `EarlierCursor`). If the justlog/rustlog instances take `from`/`to` on the channel
+  endpoint, one request per page would do; logs.ivr.fi can't be reached from the build container to check.
+- `BackgroundLurk.Lane` keeps two flags (`stop`, `restart`) where one stop reason would do.
+
+Watched minutes: `WatchReporter.track(login, rank, stream?, playing)` registers a player; one loop (1 s, main
+thread for `playing`) credits at most `CREDITED` = 2 channels, lowest rank first: main player, heard tiles, other
+tiles, lurks. The "Load earlier messages" row stays a list item; `jumpToNewest()` is the only place that adds it to
+the index. Untested on a device.

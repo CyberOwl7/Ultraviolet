@@ -127,7 +127,7 @@ class IntegrityGrabber @Inject constructor(
                 // Attached (invisible, off to the side) to the window on screen when there is one, as the bonus
                 // clicker's page: Chromium throttles the timers of a page that was never attached, and Twitch's
                 // integrity script may then not finish within the timeout. Without a window it runs unattached.
-                attachedTo = attachHidden(view)
+                attachedTo = app.ultraviolet.web.HiddenWebView.attach(view, WIDTH_PX, HEIGHT_PX)
                 DebugLog.log("integrity", if (attachedTo != null) "Grab page attached out of sight" else "Grab page not attached (no window on screen)")
                 val userAgent = view.settings.userAgentString
                 return suspendCancellableCoroutine<IntegrityToken?> { cont ->
@@ -157,17 +157,6 @@ class IntegrityGrabber @Inject constructor(
         } finally {
             WebSessionCookies.wipeProfile(context, PROFILE)
         }
-    }
-
-    /** Adds [view] to the shown activity's window, invisible and outside the screen; null when there is none. */
-    private fun attachHidden(view: WebView): android.view.ViewGroup? {
-        val root = app.ultraviolet.ui.common.ForegroundActivity.get()?.window?.decorView as? android.view.ViewGroup ?: return null
-        view.alpha = 0f
-        view.translationX = -2f * WIDTH_PX
-        view.isFocusable = false
-        view.isClickable = false
-        view.importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        return runCatching { root.addView(view, android.view.ViewGroup.LayoutParams(WIDTH_PX, HEIGHT_PX)); root }.getOrNull()
     }
 
     private fun kind(signedIn: Boolean) = if (signedIn) "signed in" else "anonymous"

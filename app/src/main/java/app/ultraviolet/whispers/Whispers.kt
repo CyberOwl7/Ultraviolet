@@ -1,16 +1,12 @@
 package app.ultraviolet.whispers
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.ultraviolet.MainActivity
@@ -338,9 +334,7 @@ class Whispers @Inject constructor(
     }
 
     private fun notify(userId: String) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!app.ultraviolet.notify.canPostNotifications(context)) return
         val c = _conversations.value.firstOrNull { it.userId == userId } ?: return
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.whispers_channel), NotificationManager.IMPORTANCE_HIGH),

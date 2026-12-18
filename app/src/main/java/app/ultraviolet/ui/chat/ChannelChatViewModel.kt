@@ -12,7 +12,6 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.chat.BadgeKinds
 import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
-import app.ultraviolet.chat.ChatLog
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.live.LiveEvent
 import app.ultraviolet.ui.common.epochMillis
@@ -38,11 +37,8 @@ import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.User
-import app.ultraviolet.twitch.helix.blockUser
-import app.ultraviolet.twitch.helix.getBlockedUsers
 import app.ultraviolet.twitch.helix.getPolls
 import app.ultraviolet.twitch.helix.getPredictions
-import app.ultraviolet.twitch.helix.unblockUser
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.publicapi.ShareResult
 import app.ultraviolet.twitch.publicapi.WatchStreakInfo
@@ -197,12 +193,13 @@ class ChannelChatViewModel @Inject constructor(
     private val eventSub: EventSubClient,
     private val gql: ViewerGql,
     private val display: ChatDisplaySettings,
-    private val chatLog: ChatLog,
     private val streaks: WatchStreaks,
     private val nowPlaying: NowPlaying,
     private val dismissed: DismissedBanners,
     private val cosmetics: app.ultraviolet.emotes.ChatCosmetics,
     private val live: LiveChannelEvents,
+    /** The user card for everyone (with blocking). */
+    private val cards: ViewerCards,
     private val bonusClaimer: BonusClaimer,
     private val autoLurk: app.ultraviolet.streaks.AutoLurk,
     private val redeemStore: StreamRedeemStore,
@@ -520,8 +517,7 @@ class ChannelChatViewModel @Inject constructor(
         all.values.filter { it.key !in dismissed && it.isOngoing() }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private val _card = MutableStateFlow<ViewerCardUi?>(null)
-    val card: StateFlow<ViewerCardUi?> = _card.asStateFlow()
+    val card: StateFlow<ViewerCardUi?> = cards.card
     private val _badge = MutableStateFlow<BadgeInfoUi?>(null)
     val badge: StateFlow<BadgeInfoUi?> = _badge.asStateFlow()
 
@@ -529,7 +525,6 @@ class ChannelChatViewModel @Inject constructor(
     /** Short confirmations (blocked, copied, ...) as string resources. */
     val toasts: SharedFlow<Int> = _toasts
 
-    private var blockedIds: Set<String>? = null
     private val requested = ConcurrentHashMap.newKeySet<String>()
 
     init {
@@ -874,65 +869,16 @@ class ChannelChatViewModel @Inject constructor(
 
     // ---- User card --------------------------------------------------------------------------------------------
 
-    fun openCard(m: ChatMessage) {
-        val me = session.account
-        _card.value = ViewerCardUi(m, isMe = me?.userId == m.userId, blocked = blockedIds?.let { m.userId in it })
-        val channelId = m.originChannelId.ifEmpty { _channel.value?.id.orEmpty() }
-        viewModelScope.launch {
-            val user = runCatching { directory.user(m.login) }.getOrNull()
-            update(m) { it.copy(user = user) }
-        }
-        viewModelScope.launch {
-            // Helix tells only moderators; the website's API tells anyone (unofficial, may fail).
-            val result = runCatching { gql.followedAt(m.userId, channelId) }
-            update(m) { it.copy(followedAt = result.getOrNull(), followKnown = result.isSuccess, followLoading = false) }
-        }
-        viewModelScope.launch {
-            val lastLive = runCatching { gql.lastLive(m.userId) }.getOrNull()
-            update(m) { it.copy(lastLive = lastLive) }
-        }
-        viewModelScope.launch {
-            val history = chatLog.byUser(m.channelId, m.userId, CARD_HISTORY)
-            val count = chatLog.countByUser(m.channelId, m.userId)
-            update(m) { it.copy(history = history, count = count) }
-        }
-        if (me != null && blockedIds == null) {
-            viewModelScope.launch {
-                blockedIds = runCatching { helix.getBlockedUsers(me.userId).map { it.userId }.toSet() }.getOrNull()
-                update(m) { it.copy(blocked = blockedIds?.let { ids -> m.userId in ids }) }
-            }
-        }
-    }
+    fun openCard(m: ChatMessage) = cards.open(viewModelScope, m, _channel.value?.id.orEmpty(), CARD_HISTORY)
 
-    private fun update(m: ChatMessage, change: (ViewerCardUi) -> ViewerCardUi) =
-        _card.update { if (it?.message?.userId == m.userId) change(it) else it }
+    fun closeCard() = cards.close()
 
-    fun closeCard() {
-        _card.value = null
-    }
-
-    fun setBlocked(userId: String, block: Boolean) {
-        if (session.account == null) return
-        viewModelScope.launch {
-            val ok = runCatching { if (block) helix.blockUser(userId) else helix.unblockUser(userId) }.isSuccess
-            if (ok) {
-                blockedIds = (blockedIds ?: emptySet()).let { if (block) it + userId else it - userId }
-                _card.update { if (it?.message?.userId == userId) it.copy(blocked = block) else it }
-            }
-            _toasts.tryEmit(
-                when {
-                    !ok -> R.string.card_block_failed
-                    block -> R.string.card_blocked
-                    else -> R.string.card_unblocked
-                },
-            )
-        }
-    }
+    fun setBlocked(userId: String, block: Boolean) = cards.setBlocked(viewModelScope, userId, block) { _toasts.tryEmit(it) }
 
     val loggedIn: Boolean get() = session.account != null
 
     /** Whether [userId] is blocked, if the block list was loaded (it is with the first user card). */
-    fun blockedState(userId: String): Boolean? = blockedIds?.let { userId in it }
+    fun blockedState(userId: String): Boolean? = cards.blockedState(userId)
 
     fun isMe(userId: String): Boolean = session.account?.userId == userId
 

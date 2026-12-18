@@ -1,16 +1,12 @@
 package app.ultraviolet.chat
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -108,9 +104,7 @@ class MentionAlerts @Inject constructor(
     }
 
     private fun notify(channel: String, m: ChatMessage) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!app.ultraviolet.notify.canPostNotifications(context)) return
         val lines = shown.getOrPut(channel) { ArrayDeque() }
         lines.addLast("${m.displayName}: ${m.text}")
         while (lines.size > MAX_LINES) lines.removeFirst()

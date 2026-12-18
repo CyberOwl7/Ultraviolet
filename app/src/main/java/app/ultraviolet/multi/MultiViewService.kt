@@ -1,6 +1,5 @@
 package app.ultraviolet.multi
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,7 +8,6 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -61,9 +59,7 @@ class MultiViewService : Service() {
         follow = scope.launch {
             // Only what the notification shows: a layout or ear change doesn't rebuild and repost it.
             store.setup.map { MultiViewSetup(logins = it.logins, audio = it.audio, alsoHeard = it.alsoHeard) }.distinctUntilChanged().collect { s ->
-                val allowed = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
-                    this@MultiViewService, Manifest.permission.POST_NOTIFICATIONS,
-                ) == PackageManager.PERMISSION_GRANTED
+                val allowed = app.ultraviolet.notify.canPostNotifications(this@MultiViewService)
                 if (allowed) runCatching { NotificationManagerCompat.from(this@MultiViewService).notify(NOTIFICATION_ID, notification(this@MultiViewService, s)) }
             }
         }

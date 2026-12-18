@@ -132,7 +132,11 @@ fun ChatList(
     // job that scrolled, and that must never be the effect that keeps watching (it stopped for good before, so the
     // keyboard opening hid the newest lines until another message came in).
     val jumpHolder = remember { arrayOfNulls<Job>(1) }
-    fun jumpToNewest(lastIndex: Int) {
+    val latest by rememberUpdatedState(lines)
+    /** To the newest line (the last item: after the "Load earlier messages" row, when there is one). */
+    fun jumpToNewest() {
+        if (latest.isEmpty()) return
+        val lastIndex = latest.lastIndex + headerNow
         jumpHolder[0]?.cancel()
         var job: Job? = null
         job = scope.launch {
@@ -155,21 +159,20 @@ fun ChatList(
         }
     }
     LaunchedEffect(lines.size, follow) {
-        if (follow && lines.isNotEmpty()) jumpToNewest(lines.lastIndex + header)
+        if (follow) jumpToNewest()
     }
     // The list shrinking (the keyboard opening, banners coming) keeps its top line where it was, pushing the newest
     // lines out at the bottom: while following, bring them back into sight.
-    val latest by rememberUpdatedState(lines)
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.viewportSize.height }.distinctUntilChanged().collect {
-            if (follow && latest.isNotEmpty()) jumpToNewest(latest.lastIndex + headerNow)
+            if (follow) jumpToNewest()
         }
     }
     // And whenever the newest line isn't fully in sight while following (the list settled after the keyboard, a
     // banner, a line growing as its emotes load): checked after each layout, so it can't be missed.
     LaunchedEffect(listState) {
         snapshotFlow { listState.canScrollForward && !listState.isScrollInProgress }.distinctUntilChanged().collect { behind ->
-            if (behind && follow && !jumping && latest.isNotEmpty()) jumpToNewest(latest.lastIndex + headerNow)
+            if (behind && follow && !jumping) jumpToNewest()
         }
     }
 
@@ -211,7 +214,7 @@ fun ChatList(
         }
         if (!follow) {
             ExtendedFloatingActionButton(
-                onClick = { follow = true; if (lines.isNotEmpty()) jumpToNewest(lines.lastIndex + header) },
+                onClick = { follow = true; jumpToNewest() },
                 icon = { Icon(Icons.Default.ArrowDownward, null) },
                 text = { Text(stringResource(R.string.chat_paused)) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
