@@ -60,6 +60,7 @@ import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.onboarding.OnboardingPrefs
 import app.ultraviolet.onboarding.Tips
+import app.ultraviolet.ui.settings.SwitchRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -304,16 +305,7 @@ internal fun LazyListScope.onboardingSettings() {
     item(key = "onboarding-tips") {
         val vm: OnboardingViewModel = hiltViewModel()
         val on by vm.tipsOn.collectAsStateWithLifecycle()
-        Row(
-            Modifier.fillMaxWidth().clickable { vm.setTipsOn(!on) }.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.tips_setting), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.tips_setting_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked = on, onCheckedChange = { vm.setTipsOn(it) })
-        }
+        SwitchRow(stringResource(R.string.tips_setting), stringResource(R.string.tips_setting_summary), on) { vm.setTipsOn(it) }
     }
     item(key = "onboarding-intro") {
         Column(

@@ -1,12 +1,12 @@
 package app.ultraviolet.twitch.gql
 
 import app.ultraviolet.twitch.TwitchApiException
-import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
+import app.ultraviolet.twitch.publicapi.ViewerGql.Companion.isIntegrity
+import app.ultraviolet.twitch.publicapi.ViewerGql.Companion.parseResponse
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
@@ -17,6 +17,8 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import okhttp3.OkHttpClient
 import java.time.Instant
 
@@ -130,15 +132,19 @@ class DropsGql(
      * Campaigns in progress (Inventory) plus the other running campaigns (dashboard); null without a web login.
      * The dashboard is optional: when only it fails, the inventory still comes back. Throws when the inventory fails.
      */
-    suspend fun inventory(withAvailable: Boolean = true): DropsInventory? {
-        val token = webToken()?.takeIf { it.isNotBlank() } ?: return null
+    suspend fun inventory(): DropsInventory? = coroutineScope {
+        val token = webToken()?.takeIf { it.isNotBlank() } ?: return@coroutineScope null
+        // The two reads don't depend on each other: ask both at once.
+        val dashboardRead = async {
+            runCatching {
+                parseDashboard(persisted("ViewerDropsDashboard", DASHBOARD_HASH, token) { put("fetchRewardCampaigns", false) })
+            }.getOrNull().orEmpty()
+        }
+        // Throws when the inventory fails (coroutineScope cancels the dashboard read then).
         val inventory = parseInventory(persisted("Inventory", INVENTORY_HASH, token) { put("fetchRewardCampaigns", false) })
-        if (!withAvailable) return inventory
-        val dashboard = runCatching {
-            parseDashboard(persisted("ViewerDropsDashboard", DASHBOARD_HASH, token) { put("fetchRewardCampaigns", false) })
-        }.getOrNull().orEmpty()
+        val dashboard = dashboardRead.await()
         val started = inventory.inProgress.mapTo(HashSet()) { it.id }
-        return inventory.copy(available = dashboard.filter { it.id !in started && it.active })
+        inventory.copy(available = dashboard.filter { it.id !in started && it.active })
     }
 
     /** The drop the viewer earns by watching [channelId] now; null when none (or without a web login). */
@@ -183,8 +189,7 @@ class DropsGql(
                 }
             }
         }
-        val copied = integrityToken
-        val text = http.postGql(gqlUrl, copied?.clientId ?: clientId, body, auth = token, headers = copied?.headers().orEmpty()) { _, t -> t.take(200) }
+        val text = http.postGql(gqlUrl, integrityToken?.clientId ?: clientId, body, auth = token, headers = integrityToken?.headers().orEmpty()) { _, t -> t.take(200) }
         return parseResponse(text)
     }
 
@@ -196,20 +201,6 @@ class DropsGql(
 
         /** Twitch's inventory page, where drops can always be claimed by hand. */
         const val INVENTORY_PAGE = "https://www.twitch.tv/drops/inventory"
-
-        fun isIntegrity(text: String): Boolean = text.contains("integrity", ignoreCase = true)
-
-        /** The `data` object; throws [TwitchApiException] when Twitch answered with errors only. */
-        fun parseResponse(text: String): JsonObject {
-            val root = TwitchJson.parseToJsonElement(text).let { if (it is JsonArray) it.firstOrNull() else it } as? JsonObject
-                ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
-            val data = root["data"] as? JsonObject
-            val error = (root["errors"] as? JsonArray)?.firstOrNull()?.let { ((it as? JsonObject)?.get("message") as? JsonPrimitive)?.contentOrNull }
-            if (data == null || (error != null && data.values.all { it is JsonNull })) {
-                throw TwitchApiException(200, error ?: "No data from Twitch")
-            }
-            return data
-        }
 
         fun parseInventory(data: JsonObject): DropsInventory {
             val inventory = data.obj("currentUser")?.obj("inventory") ?: return DropsInventory(emptyList())

@@ -19,16 +19,15 @@ import javax.inject.Inject
 /** Chat from before the channel was opened: [messages] oldest first, each with whether it was deleted since. */
 data class PastChat(val messages: List<Pair<ChatMessage, Boolean>>, val sources: Set<Source>, val failed: Boolean) {
     /** [Service]: recent-messages; [Archive]: a chat log service (logs.ivr.fi or another). */
-    enum class Source { Phone, Service, Archive }
+    enum class Source { Phone, Service }
 }
 
 /**
- * One page of "Load earlier messages": [messages] oldest first (deletions applied), from [source]. [done]: nothing
+ * One page of "Load earlier messages": [messages] oldest first (deletions applied). [done]: nothing
  * older to be had; [failed]: the log service couldn't be reached (tapping again tries again).
  */
 data class EarlierChat(
     val messages: List<Pair<ChatMessage, Boolean>>,
-    val source: PastChat.Source?,
     val done: Boolean,
     val failed: Boolean = false,
 )
@@ -95,21 +94,20 @@ class ChatHistory @Inject constructor(
         if (!cursor.phoneDone) {
             val rows = if (prefs.keepLocal) log.before(channelId, before, PAGE) else emptyList()
             if (rows.size < PAGE) cursor.phoneDone = true
-            if (rows.isNotEmpty()) return EarlierChat(rows, PastChat.Source.Phone, done = cursor.phoneDone && !prefs.loadArchive)
+            if (rows.isNotEmpty()) return EarlierChat(rows, done = cursor.phoneDone && !prefs.loadArchive)
         }
-        if (!prefs.loadArchive) {
+        if (!prefs.loadArchive || cursor.archiveDone) {
             cursor.archiveDone = true
-            return EarlierChat(emptyList(), null, done = true)
+            return EarlierChat(emptyList(), done = true)
         }
-        if (cursor.archiveDone) return EarlierChat(emptyList(), null, done = true)
         return catching {
             withTimeoutOrNull(ARCHIVE_TIMEOUT_MS) { fromArchive(prefs.archiveUrl, login, before, cursor) }
-                ?: EarlierChat(emptyList(), null, done = false, failed = true).also {
+                ?: EarlierChat(emptyList(), done = false, failed = true).also {
                     DebugLog.warn(TAG, "Chat log service: no answer within ${ARCHIVE_TIMEOUT_MS / 1000} s for $login (the next tap goes on)")
                 }
         }.orElse { e ->
             DebugLog.warn(TAG, "Chat log service failed for $login: ${e.javaClass.simpleName}: ${e.message}")
-            EarlierChat(emptyList(), null, done = false, failed = true)
+            EarlierChat(emptyList(), done = false, failed = true)
         }
     }
 
@@ -121,7 +119,7 @@ class ChatHistory @Inject constructor(
             val day = days.getOrNull(cursor.dayIndex)
             if (day == null) {
                 cursor.archiveDone = true
-                return EarlierChat(emptyList(), null, done = cursor.done)
+                return EarlierChat(emptyList(), done = cursor.done)
             }
             if (day > beforeDay) {
                 cursor.dayIndex++
@@ -135,21 +133,23 @@ class ChatHistory @Inject constructor(
             }
             requests++
             val page = archive.page(url, login, day, PAGE, cursor.offset)
-            // A full page: the day may have more; otherwise (fewer, or the service ignored the limit) on to the day before.
+            val older = merge(emptyList(), page.events).filter { ChatLog.sentAt(it.first) < before }
+            // A full page: the day may have more. The service ignored the limit and sent more older lines than one
+            // page shows: stay on the day (the next tap reads it again and goes on from the oldest line shown).
+            // Otherwise (fewer) on to the day before.
             if (page.lineCount == PAGE) {
                 cursor.offset += PAGE
-            } else {
+            } else if (page.lineCount < PAGE || older.size <= PAGE) {
                 cursor.dayIndex++
                 cursor.offset = 0
             }
-            val older = merge(emptyList(), page.events).filter { ChatLog.sentAt(it.first) < before }
             if (older.isNotEmpty()) {
                 if (cursor.dayIndex >= days.size) cursor.archiveDone = true
-                return EarlierChat(older.takeLast(PAGE), PastChat.Source.Archive, done = cursor.done)
+                return EarlierChat(older.takeLast(PAGE), done = cursor.done)
             }
         }
         // Only newer lines so far (a busy day): the next tap goes on from here.
-        return EarlierChat(emptyList(), null, done = false)
+        return EarlierChat(emptyList(), done = false)
     }
 
     /** Whether new chat should be kept on the phone. */

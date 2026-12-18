@@ -120,21 +120,20 @@ class ChatLog @Inject constructor(
 
     /** The last [limit] messages kept for [channelId], oldest first, with whether each was deleted. */
     suspend fun recent(channelId: String, limit: Int): List<Pair<ChatMessage, Boolean>> =
-        runCatching { dao.recent(channelId, limit) }.getOrDefault(emptyList()).mapNotNull { row ->
-            runCatching { json.decodeFromString(StoredChat.serializer(), row.json).toMessage() to row.deleted }.getOrNull()
-        }
+        decode(runCatching { dao.recent(channelId, limit) }.getOrDefault(emptyList()))
 
     /** The [limit] messages kept for [channelId] from before [before] (epoch millis), oldest first. */
     suspend fun before(channelId: String, before: Long, limit: Int): List<Pair<ChatMessage, Boolean>> =
-        runCatching { dao.before(channelId, before, limit) }.getOrDefault(emptyList()).mapNotNull { row ->
-            runCatching { json.decodeFromString(StoredChat.serializer(), row.json).toMessage() to row.deleted }.getOrNull()
-        }
+        decode(runCatching { dao.before(channelId, before, limit) }.getOrDefault(emptyList()))
 
     /** [userId]'s last [limit] messages kept for [channelId], newest first, with whether each was deleted. */
     suspend fun byUser(channelId: String, userId: String, limit: Int): List<Pair<ChatMessage, Boolean>> =
-        runCatching { dao.byUser(channelId, userId, limit) }.getOrDefault(emptyList()).mapNotNull { row ->
-            runCatching { json.decodeFromString(StoredChat.serializer(), row.json).toMessage() to row.deleted }.getOrNull()
-        }
+        decode(runCatching { dao.byUser(channelId, userId, limit) }.getOrDefault(emptyList()))
+
+    /** Rows as messages with whether each was deleted; rows that no longer read are left out. */
+    private fun decode(rows: List<LoggedMessage>): List<Pair<ChatMessage, Boolean>> = rows.mapNotNull { row ->
+        runCatching { json.decodeFromString(StoredChat.serializer(), row.json).toMessage() to row.deleted }.getOrNull()
+    }
 
     suspend fun countByUser(channelId: String, userId: String): Int = runCatching { dao.countByUser(channelId, userId) }.getOrDefault(0)
 

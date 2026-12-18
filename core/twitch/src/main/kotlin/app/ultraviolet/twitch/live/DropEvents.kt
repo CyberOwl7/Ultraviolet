@@ -3,8 +3,6 @@ package app.ultraviolet.twitch.live
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.longOrNull
 
 /**
  * The viewer's drops topic on Hermes (`user-drop-events.<userId>`, needs the twitch.tv web login), as open-source
@@ -33,8 +31,8 @@ object DropEvents {
         when (type) {
             "drop-progress" -> DropEvent.Progress(
                 dropId, channelId,
-                currentMinutes = data.number("current_progress_min") ?: return null,
-                requiredMinutes = data.number("required_progress_min") ?: 0,
+                currentMinutes = data.long("current_progress_min")?.toInt() ?: return null,
+                requiredMinutes = data.long("required_progress_min")?.toInt() ?: 0,
             )
             "drop-claim" -> DropEvent.Claimable(dropId, channelId, data.text("drop_instance_id") ?: return null)
             else -> null
@@ -42,5 +40,4 @@ object DropEvents {
     }.getOrNull()
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-    private fun JsonObject.number(key: String): Int? = (this[key] as? JsonPrimitive)?.let { it.longOrNull ?: it.doubleOrNull?.toLong() }?.toInt()
 }
