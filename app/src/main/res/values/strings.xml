@@ -108,7 +108,7 @@
     <string name="settings_page_backup">Backup &amp; restore</string>
     <string name="settings_page_backup_summary">Save your settings and lists to a file, or put them back from one</string>
     <string name="backup_title">Settings backup</string>
-    <string name="backup_summary">One file with your settings, saved channels, multi-view, watch streak and auto-lurk lists, muted channels, chat filters, emote favourites and the like. Not in it: your Twitch and twitch.tv logins (log in again after a restore) and passwords, which only this install can read. Restoring replaces those settings and restarts the app.</string>
+    <string name="backup_summary">One file with your settings, saved channels, multi-view, watch streak and auto-lurk lists, muted channels, chat filters, emote favourites and the like. Not in it: your Twitch and twitch.tv logins (log in again after a restore), passwords, which only this install can read, and user scripts. Restoring replaces those settings and restarts the app.</string>
     <string name="backup_save">Save a backup</string>
     <string name="backup_restore">Restore…</string>
     <string name="backup_saved">Backup saved (%1$d settings groups).</string>
