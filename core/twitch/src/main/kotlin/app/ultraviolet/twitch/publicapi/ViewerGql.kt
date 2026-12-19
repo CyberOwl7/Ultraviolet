@@ -9,6 +9,7 @@ import app.ultraviolet.twitch.live.obj
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.str
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -211,6 +212,11 @@ class ViewerGql(
             }
         } catch (e: TwitchApiException) {
             if (isIntegrity(e.message.orEmpty())) ClaimResult.IntegrityRequired else ClaimResult.Failed(e.message.orEmpty())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
+            ClaimResult.Failed(e.javaClass.simpleName)
         }
 
     /**
@@ -248,6 +254,11 @@ class ViewerGql(
             parseRedeem(data)
         } catch (e: TwitchApiException) {
             if (isIntegrity(e.message.orEmpty())) RedeemResult.IntegrityRequired else RedeemResult.Failed(e.message.orEmpty())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
+            RedeemResult.Failed(e.javaClass.simpleName)
         }
 
     /**
@@ -298,6 +309,11 @@ class ViewerGql(
                 parsePowerUp(data, op.field, emoteId.takeIf { op.input == PowerUpInput.Emote })
             } catch (e: TwitchApiException) {
                 if (isIntegrity(e.message.orEmpty())) RedeemResult.IntegrityRequired else RedeemResult.Failed(e.message.orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
+                RedeemResult.Failed(e.javaClass.simpleName)
             }
         }
     }
@@ -364,6 +380,11 @@ class ViewerGql(
             }
         } catch (e: TwitchApiException) {
             if (isIntegrity(e.message.orEmpty())) ShareResult.IntegrityRequired else ShareResult.Failed(e.message.orEmpty())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
+            ShareResult.Failed(e.javaClass.simpleName)
         }
 
     /** [userId] is live now, or when their last broadcast started (ISO-8601; null: never, or Twitch didn't say). */
@@ -515,6 +536,11 @@ class ViewerGql(
                 }
             } catch (e: TwitchApiException) {
                 if (isIntegrity(e.message.orEmpty())) IdentityResult.IntegrityRequired else IdentityResult.Failed(e.message.orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
+                IdentityResult.Failed(e.javaClass.simpleName)
             }
         }
         return result to answer

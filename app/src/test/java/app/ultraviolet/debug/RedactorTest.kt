@@ -34,6 +34,13 @@ class RedactorTest {
         hidden("OBS at 192.168.1.20:4455", "192.168.1.20")
     }
 
+    @Test fun `github and web tokens`() {
+        hidden("token ghp_0123456789ABCDEFghijklmnopqrstuvWXYZ set", "ghp_0123456789ABCDEFghijklmnopqrstuvWXYZ")
+        hidden("github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz")
+        hidden("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl end", "eyJzdWIiOiIxMjM0In0")
+        hidden("integrity v4.public.eyJjbGllbnRfaWQiOiJhYmMifQ_sig-part", "eyJjbGllbnRfaWQiOiJhYmMifQ")
+    }
+
     @Test fun `bare twitch tokens`() {
         hidden("token was 0123456789abcdefghijklmnopqrst here", "0123456789abcdefghijklmnopqrst")
     }

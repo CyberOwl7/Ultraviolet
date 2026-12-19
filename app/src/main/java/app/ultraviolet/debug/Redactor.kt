@@ -16,6 +16,10 @@ object Redactor {
         Regex("(https?://[^\\s?#\"']+)\\?[^\\s\"']*") to "$1?$HIDDEN",
         Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}") to "‹e-mail›",
         Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b") to "‹ip›",
+        // GitHub tokens (Settings › Updates): classic (ghp_, gho_, …) and fine-grained (github_pat_).
+        Regex("\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})") to HIDDEN,
+        // JSON Web Tokens and Twitch's integrity tokens (v4.public.…): header.payload, base64url.
+        Regex("\\b(?:eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}(?:\\.[A-Za-z0-9_-]*)?|v4\\.public\\.[A-Za-z0-9_-]{16,})") to HIDDEN,
         // Twitch access tokens: 30 lowercase letters/digits with at least one digit and one letter.
         Regex("\\b(?=[a-z0-9]*\\d)(?=[a-z0-9]*[a-z])[a-z0-9]{30}\\b") to HIDDEN,
     )

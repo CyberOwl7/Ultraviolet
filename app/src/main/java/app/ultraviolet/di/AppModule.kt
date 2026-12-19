@@ -25,6 +25,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,8 +44,17 @@ annotation class AppScope
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
+    /**
+     * Lives as long as the app. An exception nothing caught in one of its jobs (a background loop, a socket reader)
+     * ends only that job and goes to the debug log: without the handler it would reach the thread and close the app.
+     */
     @Provides @Singleton @AppScope
-    fun appScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    fun appScope(): CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+            if (e !is Exception) throw e // out of memory and the like: still a crash, with its report
+            app.ultraviolet.debug.DebugLog.error("app", "Background task failed", e)
+        },
+    )
 
     /** How far the phone's clock is off from Twitch's (for latency figures and catching up). */
     @Provides @Singleton

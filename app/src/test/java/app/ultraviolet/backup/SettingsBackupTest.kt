@@ -21,6 +21,7 @@ class SettingsBackupTest {
         assertTrue(SettingsBackup.included("playback.preferences_pb"))
         assertFalse(SettingsBackup.included("session.preferences_pb"))
         assertFalse(SettingsBackup.included("web_session.preferences_pb"))
+        assertFalse(SettingsBackup.included("user_scripts.preferences_pb"))
         assertFalse(SettingsBackup.included("../evil.preferences_pb"))
         assertFalse(SettingsBackup.included("playback.preferences_pb.tmp"))
     }
