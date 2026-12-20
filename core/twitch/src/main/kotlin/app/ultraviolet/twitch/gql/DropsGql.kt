@@ -72,6 +72,9 @@ data class DropCampaign(
 ) {
     val active: Boolean get() = status.isEmpty() || status.equals("ACTIVE", ignoreCase = true)
 
+    /** Its drops can be claimed: the game account is linked, or the campaign doesn't say it isn't. */
+    val canClaim: Boolean get() = accountLinked != false
+
     /** The drop being earned now: the first neither claimed nor claimable whose preconditions are met. */
     val current: TimedDrop? get() = drops.firstOrNull { !it.claimed && !it.claimable && it.preconditionsMet != false }
 }
@@ -85,8 +88,9 @@ data class DropsInventory(
     val available: List<DropCampaign> = emptyList(),
     val earned: List<EarnedReward> = emptyList(),
 ) {
+    /** Earned drops that can be claimed now (not those of a campaign whose game account isn't linked). */
     val claimable: List<Pair<DropCampaign, TimedDrop>>
-        get() = inProgress.flatMap { c -> c.drops.filter { it.claimable }.map { c to it } }
+        get() = inProgress.filter { it.canClaim }.flatMap { c -> c.drops.filter { it.claimable }.map { c to it } }
 
     fun drop(dropId: String): Pair<DropCampaign, TimedDrop>? =
         inProgress.firstNotNullOfOrNull { c -> c.drops.firstOrNull { it.id == dropId }?.let { c to it } }

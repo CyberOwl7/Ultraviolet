@@ -1,0 +1,2 @@
+### Fixed
+- Drops of a campaign whose game account isn't linked no longer keep coming back as "ready to claim" (the app tried to claim them, Twitch refused, and they reappeared). The app now reminds you to link the account, with a choice to hide that campaign's drops; hidden ones stay out of the Drops window, the bar under the chat and the menu count until the account is linked, or until "Show hidden campaigns again" in the Drops window.
