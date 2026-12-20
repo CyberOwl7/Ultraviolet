@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bits & subs: cheering, Gigantify, and Twitch's own checkout for Bits, subs and gift subs. -->
+<resources>
+    <string name="bits_open">Bits and subs</string>
+    <string name="bits_title">Bits &amp; subs</string>
+    <string name="bits_cheer_title">Cheer</string>
+    <string name="bits_cheer_amount">Bits</string>
+    <string name="bits_cheer_message">Message (optional)</string>
+    <string name="bits_cheer_button">Cheer %1$s Bits</string>
+    <string name="bits_cheer_confirm_title">Cheer %1$s Bits?</string>
+    <string name="bits_cheer_confirm">%1$s Bits go to %2$s, with your message in chat. Bits spent can\'t be given back.</string>
+    <string name="bits_cheer_sending">Cheering %1$s Bits…</string>
+    <string name="bits_cheer_done">Cheered %1$s Bits</string>
+    <string name="bits_cheer_refused">Twitch didn\'t take the cheer: %1$s</string>
+    <string name="bits_cheer_failed">The cheer didn\'t go through. Nothing was spent unless Twitch says so in chat.</string>
+    <string name="bits_cheer_integrity">Twitch only takes this cheer from its own page right now: cheer with the Bits button in Twitch\'s chat.</string>
+    <string name="bits_err_balance">not enough Bits</string>
+    <string name="bits_err_automod">AutoMod held the message</string>
+    <string name="bits_err_not_eligible">this channel doesn\'t take Bits</string>
+    <string name="bits_err_banned">you can\'t chat in this channel</string>
+    <string name="bits_err_too_small">the channel asks for a bigger cheer</string>
+    <string name="bits_need_more">You have %1$s Bits</string>
+    <string name="bits_balance_unknown">Twitch didn\'t say how many Bits you have.</string>
+    <string name="bits_cheer_in_chat">Cheer in Twitch\'s chat</string>
+    <string name="bits_buy_title">Get more</string>
+    <string name="bits_get">Get Bits</string>
+    <string name="bits_subscribe">Subscribe</string>
+    <string name="bits_gift">Gift subs</string>
+    <string name="bits_checkout_note">Twitch sells Bits and subs only on its own checkout: these open it in the app, signed in for that page only. Payment details go to Twitch, never the app.</string>
+    <string name="power_up_gigantify_summary">Sends your message with the emote at its end, giant, in chat.</string>
+    <string name="power_up_gigantify_pick">Pick one of your emotes</string>
+    <string name="power_up_gigantify_none">None of your Twitch emotes are loaded yet.</string>
+    <string name="power_up_bits_for">Use for %1$s Bits</string>
+    <string name="websession_page_subscribe">Signed in as %1$s for this page only. Subscribe with Twitch\'s own checkout; payment goes to Twitch.</string>
+    <string name="websession_page_gift">Signed in as %1$s for this page only. Gift subs with Twitch\'s own checkout (gift a sub to someone or to the community); payment goes to Twitch.</string>
+    <string name="websession_page_bits">Signed in as %1$s for this page only. Tap the Bits button (the diamond) under Twitch\'s chat, then Get Bits; payment goes to Twitch.</string>
+</resources>

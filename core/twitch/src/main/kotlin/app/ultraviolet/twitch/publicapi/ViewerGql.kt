@@ -326,6 +326,56 @@ class ViewerGql(
     }
 
     /**
+     * Cheers [bits] Bits in [channelId] with [message] (the cheermote goes in front: [BitsSpend.cheerContent]). The web
+     * chat box's own mutation; Twitch's AutoMod check stays on. The same [id] again isn't charged twice.
+     */
+    suspend fun sendCheer(channelId: String, bits: Int, message: String, id: String = newTransactionId()): BitsResult =
+        spendBits(BitsSpend.CHEER_MUTATION, BitsSpend::parseCheer) {
+            putJsonObject("input") {
+                put("id", id)
+                put("targetID", channelId)
+                put("bits", bits)
+                put("content", BitsSpend.cheerContent(bits, message))
+                put("isAutoModEnabled", true)
+                put("shouldCheerAnyway", false)
+            }
+        }
+
+    /** Gigantify an emote (a Bits power-up): [emoteId] (written [emoteToken]) at the end of [message], for [bitsCost]. */
+    suspend fun gigantifyEmote(
+        channelId: String,
+        bitsCost: Long,
+        emoteId: String,
+        emoteToken: String,
+        message: String,
+        transactionId: String = newTransactionId(),
+    ): BitsResult = spendBits(BitsSpend.GIGANTIFY_MUTATION, BitsSpend::parseGigantify) {
+        putJsonObject("input") {
+            put("channelID", channelId)
+            put("bitsCost", bitsCost)
+            put("emoteID", emoteId)
+            put("message", BitsSpend.gigantifyContent(message, emoteToken))
+            put("transactionID", transactionId)
+        }
+    }
+
+    /** A Bits mutation with the integrity token when Twitch asks for one; failures come back, never thrown. */
+    private suspend fun spendBits(mutation: String, parse: (JsonObject) -> BitsResult, variables: JsonObjectBuilder.() -> Unit): BitsResult {
+        val token = webToken() ?: return BitsResult.Failed("No twitch.tv login")
+        return withIntegrity<BitsResult>(integrity(), integrityGrab, refused = { it == BitsResult.IntegrityRequired }) { integrityToken ->
+            try {
+                parse(query(mutation, token, integrityToken, variables))
+            } catch (e: TwitchApiException) {
+                if (isIntegrity(e.message.orEmpty())) BitsResult.IntegrityRequired else BitsResult.Failed(e.message.orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                BitsResult.Failed(e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /**
      * The viewer's current watch streak in [channelId], from the website's `RewardList` query (persisted hash, its
      * shape taken from an open-source channel points tool, not checked live): count 0 for no streak (see
      * [parseWatchStreak]); null without a web login or when the answer says nothing about the viewer.

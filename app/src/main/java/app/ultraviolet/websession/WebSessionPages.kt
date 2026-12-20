@@ -23,7 +23,19 @@ enum class WebSessionPurpose {
     Unfollow,
     /** The automatic bonus claim was refused: the user claims it in Twitch's chat. */
     Points,
+    /** Subscribing to the channel on Twitch's own checkout (twitch.tv/subs/<channel>). */
+    Subscribe,
+    /** Gift subs in the channel: the same checkout page, its gift options. */
+    GiftSubs,
+    /** Buying Bits: Twitch's chat, whose Bits button has "Get Bits" (no API sells Bits). */
+    BuyBits,
     ;
+
+    /** Twitch's checkout runs in this page: payment providers' pages stay in it too. */
+    val purchase: Boolean get() = this == Subscribe || this == GiftSubs || this == BuyBits
+
+    /** The page is Twitch's popout chat (narrow, desktop agent with a phone viewport). */
+    val chat: Boolean get() = this == Points || this == BuyBits
 
     companion object {
         fun of(name: String?): WebSessionPurpose? = entries.firstOrNull { it.name == name }
@@ -150,7 +162,7 @@ class WebSessionPages @Inject constructor(
             when (purpose) {
                 WebSessionPurpose.Follow -> follows.recheck(channelId, before = false)
                 WebSessionPurpose.Unfollow -> follows.recheck(channelId, before = true)
-                WebSessionPurpose.Points -> Unit
+                WebSessionPurpose.Points, WebSessionPurpose.Subscribe, WebSessionPurpose.GiftSubs, WebSessionPurpose.BuyBits -> Unit
             }
         }
     }
