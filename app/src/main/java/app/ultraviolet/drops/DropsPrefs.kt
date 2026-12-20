@@ -28,6 +28,8 @@ data class DropsSettings(
      * a campaign in progress (DropFarm).
      */
     val farm: Boolean = false,
+    /** Ask to link a game account when a campaign's drops can't be claimed without it. */
+    val linkReminders: Boolean = true,
 )
 
 @Singleton
@@ -36,11 +38,12 @@ class DropsPrefs @Inject constructor(@ApplicationContext private val context: Co
     private val notifyKey = booleanPreferencesKey("notify")
     private val chatKey = booleanPreferencesKey("chat_notices")
     private val farmKey = booleanPreferencesKey("farm")
+    private val linkRemindersKey = booleanPreferencesKey("link_reminders")
     private val hiddenKey = stringSetPreferencesKey("hidden_unlinked")
 
     val settings: Flow<DropsSettings> = context.dropsStore.data.map { p ->
         val d = DropsSettings()
-        DropsSettings(p[autoClaimKey] ?: d.autoClaim, p[notifyKey] ?: d.notify, p[chatKey] ?: d.chatNotices, p[farmKey] ?: d.farm)
+        DropsSettings(p[autoClaimKey] ?: d.autoClaim, p[notifyKey] ?: d.notify, p[chatKey] ?: d.chatNotices, p[farmKey] ?: d.farm, p[linkRemindersKey] ?: d.linkReminders)
     }.distinctUntilChanged()
 
     suspend fun current(): DropsSettings = settings.first()
@@ -49,6 +52,7 @@ class DropsPrefs @Inject constructor(@ApplicationContext private val context: Co
     suspend fun setNotify(on: Boolean) = context.dropsStore.edit { it[notifyKey] = on }
     suspend fun setChatNotices(on: Boolean) = context.dropsStore.edit { it[chatKey] = on }
     suspend fun setFarm(on: Boolean) = context.dropsStore.edit { it[farmKey] = on }
+    suspend fun setLinkReminders(on: Boolean) = context.dropsStore.edit { it[linkRemindersKey] = on }
 
     /** Campaigns (IDs) the viewer chose not to see while their game account isn't linked. */
     val hidden: Flow<Set<String>> = context.dropsStore.data.map { it[hiddenKey].orEmpty() }.distinctUntilChanged()

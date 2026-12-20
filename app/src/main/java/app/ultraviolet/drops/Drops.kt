@@ -96,6 +96,8 @@ class Drops @Inject constructor(
     private val hidden: StateFlow<Set<String>> = prefs.hidden.stateIn(scope, SharingStarted.Eagerly, emptySet())
     /** Unlinked campaigns whose reminder was answered "later" since the app started (asked again next time). */
     private val putOff = MutableStateFlow<Set<String>>(emptySet())
+    /** "Remind me later": no link reminder at all until the app starts again. */
+    private val allPutOff = MutableStateFlow(false)
 
     /**
      * The inventory with what came live since it was read, without the hidden campaigns; null before the first read
@@ -120,7 +122,9 @@ class Drops @Inject constructor(
      * A campaign in progress whose drops can't be claimed until its game account is linked: the reminder to show
      * (link it, or hide the campaign). Null when there's none to ask about.
      */
-    val linkReminder: StateFlow<DropCampaign?> = combine(view, putOff) { v, later -> DropsState.linkReminder(v, later) }
+    val linkReminder: StateFlow<DropCampaign?> = combine(view, putOff, allPutOff, prefs.settings) { v, later, allLater, s ->
+        if (allLater || !s.linkReminders) null else DropsState.linkReminder(v, later)
+    }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** How many campaigns are hidden (the window offers to show them again). */
@@ -208,6 +212,17 @@ class Drops @Inject constructor(
     /** The link reminder was answered "Link account" or put off: not asked again about [campaign] until next start. */
     fun remindLater(campaign: DropCampaign) {
         putOff.update { it + campaign.id }
+    }
+
+    /** "Remind me later": no link reminder, for any campaign, until the app starts again. */
+    fun remindAllLater() {
+        allPutOff.value = true
+    }
+
+    /** "Don't remind me again" (confirmed): link reminders stay off until turned on in the Drops window. */
+    fun stopLinkReminders() {
+        allPutOff.value = true
+        scope.launch { prefs.setLinkReminders(false) }
     }
 
     /**

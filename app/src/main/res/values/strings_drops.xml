@@ -30,6 +30,14 @@
     <string name="drops_link_text">The drops of \"%1$s\" can\'t be collected until your Twitch account is linked to your game account. Link it now, or hide this campaign\'s drops.</string>
     <string name="drops_link_account">Link account</string>
     <string name="drops_link_hide">Hide drops</string>
+    <string name="drops_link_later">Remind me later</string>
+    <string name="drops_link_never">Don\'t remind me again</string>
+    <string name="drops_link_off_title">Turn off link reminders?</string>
+    <string name="drops_link_off_text">You won\'t be asked to link a game account again, for any campaign. Drops that need a linked account still can\'t be collected. You can turn reminders back on in the Drops window\'s settings.</string>
+    <string name="drops_link_off_confirm">Turn off</string>
+    <string name="drops_link_off_cancel">Cancel</string>
+    <string name="drops_link_reminders">Remind me to link accounts</string>
+    <string name="drops_link_reminders_summary">Ask when a campaign\'s drops can\'t be collected until its game account is linked</string>
     <plurals name="drops_show_hidden">
         <item quantity="one">Show %1$d hidden campaign again</item>
         <item quantity="other">Show %1$d hidden campaigns again</item>
