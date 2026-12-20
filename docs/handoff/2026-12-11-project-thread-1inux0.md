@@ -49,7 +49,7 @@ Rewards that can't be redeemed are marked before a tap; the chat keeps its newes
   and the user topic's `reward-redeemed` shape (from twitch4j, not captured).
 
 ## Follow-up 2: cooldown shown as "sold out"
-- Twitch's `ChannelPointsContext` reports a resting reward as `isInStock: false` (seen by Yae with a 10 s cooldown:
+- Twitch's `ChannelPointsContext` reports a resting reward as `isInStock: false` (seen on a device with a 10 s cooldown:
   countdown for ~2 s, i.e. until `REFRESH_AFTER_REDEEM_MS`, then "Sold out"). `rewardBlock()` checked stock before
   rests. Now a known rest wins; "sold out" only when `Reward.limitUsed` (new `redeemedThisStream` from
   `redemptionsRedeemedCurrentStream` ≥ `maxPerStream`), a SoldOut hold, or not in stock with no other explanation.
