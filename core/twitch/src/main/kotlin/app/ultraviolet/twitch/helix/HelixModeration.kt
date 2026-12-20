@@ -185,15 +185,6 @@ suspend fun HelixClient.getFollow(broadcasterId: String, userId: String): Channe
         addQueryParameter("user_id", userId)
     }.data.firstOrNull()
 
-/** One page (up to 1000) of the users connected to chat. `GET /chat/chatters`. */
-suspend fun HelixClient.getChatters(broadcasterId: String, moderatorId: String, after: String? = null): ChattersPage =
-    get("chat/chatters") {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
-        addQueryParameter("first", "1000")
-        after?.let { addQueryParameter("after", it) }
-    }
-
 /** Every channel [userId] moderates (follows all pages of [HelixClient.getModeratedChannels]). */
 suspend fun HelixClient.getAllModeratedChannels(userId: String): List<ModeratedChannel> =
     allPages(2000) { getModeratedChannels(userId, it) }
@@ -299,16 +290,3 @@ data class ChannelFollower(
     @SerialName("followed_at") val followedAt: String = "",
 )
 
-@Serializable
-data class Chatter(
-    @SerialName("user_id") val userId: String,
-    @SerialName("user_login") val userLogin: String = "",
-    @SerialName("user_name") val userName: String = "",
-)
-
-@Serializable
-data class ChattersPage(
-    val data: List<Chatter> = emptyList(),
-    val pagination: HelixPage.Pagination? = null,
-    val total: Int = 0,
-)
