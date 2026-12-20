@@ -202,3 +202,8 @@ developer on Twitch or Discord (links in the app's Settings).
 ## AI disclosure
 
 AI was used in creating this app.
+
+## License
+
+Ultraviolet is free software under the [GNU General Public License v3.0](LICENSE). You may use, share and change it;
+if you share a changed version, it must stay under the same licence with its source available.
