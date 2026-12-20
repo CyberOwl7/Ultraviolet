@@ -12,7 +12,6 @@ import app.ultraviolet.twitch.playback.QualityLimits
 import app.ultraviolet.twitch.playback.QualityPreference
 import app.ultraviolet.twitch.playback.RecoveryPlan
 import app.ultraviolet.twitch.playback.RetryBackoff
-import app.ultraviolet.twitch.playback.Variant
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -145,23 +144,6 @@ class PlaybackResilienceTest {
     }
 
     // ---- Quality per network -------------------------------------------------------------------------------------
-
-    private val variants = listOf(
-        Variant("a", "1080p60", 1080, 8_000_000), Variant("b", "720p60", 720, 4_500_000), Variant("c", "720p30", 720, 3_000_000),
-        Variant("d", "480p30", 480, 1_500_000), Variant("e", "160p30", 160, 300_000), Variant("f", "audio_only", 0, 160_000),
-    )
-
-    @Test fun `quality preferences pick the expected variant`() {
-        assertEquals("1080p60", QualityPreference.Auto.limits.bestVariant(variants)?.name)
-        assertEquals("1080p60", QualityPreference.Source.limits.bestVariant(variants)?.name)
-        assertEquals("720p60", QualityPreference.P720.limits.bestVariant(variants)?.name)
-        assertEquals("480p30", QualityPreference.P480.limits.bestVariant(variants)?.name)
-        // No 360p: the next lower.
-        assertEquals("160p30", QualityPreference.P360.limits.bestVariant(variants)?.name)
-        assertEquals("audio_only", QualityPreference.AudioOnly.limits.bestVariant(variants)?.name)
-        // Nothing low enough: the lowest there is rather than nothing.
-        assertEquals("160p30", QualityLimits(maxHeight = 100).bestVariant(variants)?.name)
-    }
 
     @Test fun `metered networks use the mobile choice, and caps combine`() {
         assertEquals(QualityPreference.P480, QualityPreference.forNetwork(true, QualityPreference.Auto, QualityPreference.P480))

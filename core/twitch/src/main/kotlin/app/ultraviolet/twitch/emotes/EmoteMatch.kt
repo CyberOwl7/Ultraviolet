@@ -55,15 +55,21 @@ data class EmoteMatch(val tier: Int, val exactCase: Boolean, val at: Int, val sp
             val starts = name.indices.filter { isWordStart(name, it) && name[it].isLetterOrDigit() }
             if (starts.size < 2) return null
             fun end(part: Int) = if (part + 1 < starts.size) starts[part + 1] else name.length
-            // From word [part] on, can q[qi..] be split into word starts? Names are short: plain backtracking.
+            // From word [part] on, can q[qi..] be split into word starts? Backtracking, with each (qi, part) that failed
+            // remembered: names with many one-letter words ("a_b_c_d_…") would otherwise take exponential time, and
+            // this runs on every keystroke for every emote.
+            val failed = HashSet<Int>()
             fun match(qi: Int, part: Int): Boolean {
                 if (qi == q.length) return true
+                val state = qi * (starts.size + 1) + part
+                if (state in failed) return false
                 for (p in part until starts.size) {
                     var common = 0
                     val s = starts[p]
                     while (qi + common < q.length && s + common < end(p) && name[s + common].equals(q[qi + common], ignoreCase = true)) common++
                     for (k in common downTo 1) if (match(qi + k, p + 1)) return true
                 }
+                failed += state
                 return false
             }
             for (p in starts.indices) {

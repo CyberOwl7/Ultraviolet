@@ -8,7 +8,6 @@ import app.ultraviolet.twitch.helix.getAllModeratedChannels
 import app.ultraviolet.twitch.helix.getAllModerators
 import app.ultraviolet.twitch.helix.getAllVips
 import app.ultraviolet.twitch.helix.getChatSettings
-import app.ultraviolet.twitch.helix.getChatters
 import app.ultraviolet.twitch.helix.getFollow
 import app.ultraviolet.twitch.helix.getShieldMode
 import app.ultraviolet.twitch.helix.getPinnedChatMessage
@@ -218,17 +217,6 @@ class HelixModerationTest {
         assertEquals("/helix/channels/followers", request.url.encodedPath)
         assertEquals("11111", request.query("user_id"))
         assertEquals("123456", request.query("broadcaster_id"))
-    }
-
-    @Test
-    fun `chatters page`() = runTest {
-        reply("""{"data":[{"user_id":"128393656","user_login":"smittysmithers","user_name":"smittysmithers"}],"pagination":{"cursor":"x"},"total":8}""")
-        val page = helix.getChatters("123456", "654321")
-        assertEquals(8, page.total)
-        assertEquals("smittysmithers", page.data.single().userLogin)
-        val request = server.takeRequest()
-        assertEquals("/helix/chat/chatters", request.url.encodedPath)
-        assertEquals("1000", request.query("first"))
     }
 
     @Test

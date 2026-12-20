@@ -58,17 +58,4 @@ data class QualityLimits(
         maxHeight == null -> copy(maxHeight = otherMaxHeight, highest = false)
         else -> copy(maxHeight = minOf(maxHeight, otherMaxHeight))
     }
-
-    /**
-     * The variant these limits lead to when the connection is fast enough: what the player would pick from
-     * [variants] (also what the quality label shows before playback says otherwise). Falls back to the lowest
-     * video variant when everything is above [maxHeight].
-     */
-    fun bestVariant(variants: List<Variant>): Variant? {
-        if (audioOnly) return variants.firstOrNull { it.audioOnly }
-        val video = variants.filterNot { it.audioOnly }
-        val allowed = maxHeight?.let { cap -> video.filter { it.height <= cap } }?.ifEmpty { null }
-            ?: if (maxHeight != null) listOfNotNull(video.minByOrNull { it.height }) else video
-        return allowed.maxWithOrNull(compareBy<Variant> { it.height }.thenBy { it.bandwidth })
-    }
 }
