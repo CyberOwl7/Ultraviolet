@@ -44,4 +44,11 @@ class EmoteMatchTest {
         // The match at a word start counts, not an earlier one in the middle of a word.
         assertEquals(EmoteMatch(2, false, 6), EmoteMatch.of("xdanceDance", "dance"))
     }
+
+    @Test(timeout = 2_000)
+    fun `names with many one-letter words don't take exponential time`() {
+        val name = (0 until 40).joinToString("_") { "a" } // 40 one-letter words
+        assertNull(EmoteMatch.of(name, "a".repeat(30) + "b", loose = true))
+        assertEquals(4, tier(name, "aa", loose = true))
+    }
 }
