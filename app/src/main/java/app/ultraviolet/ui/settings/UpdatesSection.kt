@@ -3,22 +3,39 @@ package app.ultraviolet.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,7 +44,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -41,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
+import app.ultraviolet.ui.common.rememberIsInPip
 import app.ultraviolet.update.AppUpdates
 import app.ultraviolet.update.AvailableUpdate
 import app.ultraviolet.update.UpdateFailure
@@ -49,6 +69,7 @@ import app.ultraviolet.update.UpdateState
 import app.ultraviolet.update.UpdateWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -134,7 +155,7 @@ private fun UpdatesSection(vm: UpdatesViewModel = hiltViewModel()) {
     if (tokenDialog) TokenDialog(hasToken = prefs.hasToken, onSave = { vm.setToken(it); tokenDialog = false }, onDismiss = { tokenDialog = false })
 }
 
-/** The check / download / install part, shared by the Settings page and the start-up dialog. */
+/** The check / download / install part, shared by the Settings page and the update prompt. */
 @Composable
 private fun UpdateStatus(
     state: UpdateState,
@@ -239,10 +260,10 @@ private fun TokenDialog(hasToken: Boolean, onSave: (String) -> Unit, onDismiss: 
 }
 
 /**
- * At app start: looks for an update (AppUpdates.check, at most every few hours) and offers a newer release in a
- * dialog, with its release notes. "Later" puts it off for a day, "Skip" for good (a newer one is offered again).
- * Tapping the update notification shows it regardless. Stays open to show the download and hand-over. [hold]: another
- * dialog is showing; this one waits for it to close.
+ * A newer release: a small chip at the top right (under the screens' top bars), not a dialog over the app. Tapping it
+ * opens the release notes and Update / Skip / Later; its × puts it off like "Later". After a few seconds it shrinks to
+ * its icon. The update notification, tapped, opens the notes at once (the user asked for them). [hold]: another
+ * prompt is showing; this one waits for it to close.
  */
 @Composable
 fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) {
@@ -252,9 +273,11 @@ fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) 
     val requested by vm.promptRequested.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var shownFor by remember { mutableStateOf<String?>(null) }
-    var closed by remember { mutableStateOf(false) }
+    var dismissed by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
     var canInstall by remember { mutableStateOf(vm.canInstall()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canInstall = vm.canInstall() }
+    val inPip = rememberIsInPip()
 
     val offered = (state as? UpdateState.Available)?.update
     LaunchedEffect(offered, requested) {
@@ -265,7 +288,8 @@ fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) 
         }
         if (requested || (offered.version != shownFor && vm.mayPrompt(offered))) {
             shownFor = offered.version
-            closed = false
+            dismissed = false
+            open = requested
         }
     }
     val update = when (val s = state) {
@@ -275,13 +299,18 @@ fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) 
         is UpdateState.Failed -> s.update
         else -> null
     }
-    if (hold || closed || update == null || update.version != shownFor) return
-    // While Android's installer waits for the user the dialog can still be closed: its confirmation may never come
-    // back (a swiped-away notification), and the dialog would otherwise cover the app for good.
+    if (hold || inPip || update == null || update.version != shownFor) return
     val busy = state is UpdateState.Downloading
-    val close = { closed = true; vm.promptRequested.value = false }
+    val putOff = { vm.later(update); dismissed = true; open = false; vm.promptRequested.value = false }
+    if (!open) {
+        if (!dismissed) UpdateChip(state, update, onOpen = { open = true }, onDismiss = putOff)
+        return
+    }
+    // While Android's installer waits for the user the dialog can still be closed: its confirmation may never come
+    // back (a swiped-away notification). Closed then, the chip stays as the way back to it.
+    val close = { open = false; vm.promptRequested.value = false }
     AlertDialog(
-        onDismissRequest = { if (!busy) { if (state !is UpdateState.Installing) vm.later(update); close() } },
+        onDismissRequest = { if (!busy) { if (state is UpdateState.Available) putOff() else close() } },
         title = { Text(stringResource(R.string.update_available, update.version)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -306,13 +335,67 @@ fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) 
         dismissButton = {
             if (state is UpdateState.Available) {
                 Row {
-                    TextButton(onClick = { vm.skip(update); close() }) { Text(stringResource(R.string.update_skip)) }
-                    TextButton(onClick = { vm.later(update); close() }) { Text(stringResource(R.string.update_later)) }
+                    TextButton(onClick = { vm.skip(update); dismissed = true; close() }) { Text(stringResource(R.string.update_skip)) }
+                    TextButton(onClick = putOff) { Text(stringResource(R.string.update_later)) }
                 }
             }
         },
     )
 }
+
+/** The small top-right chip: icon and "Update 1.2.3" with a ×, shrinking to the icon alone after [CHIP_SHRINK_MS]. */
+@Composable
+private fun UpdateChip(state: UpdateState, update: AvailableUpdate, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    var compact by remember(update.version) { mutableStateOf(false) }
+    LaunchedEffect(update.version) { delay(CHIP_SHRINK_MS); compact = true }
+    Box(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+            .padding(top = 64.dp, end = 8.dp),
+        contentAlignment = Alignment.TopEnd,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shadowElevation = 3.dp,
+            modifier = Modifier.animateContentSize(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.clickable(onClickLabel = stringResource(R.string.update_available, update.version), onClick = onOpen)
+                        .padding(start = 8.dp, end = if (compact) 8.dp else 4.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val progress = (state as? UpdateState.Downloading)?.progress
+                    if (state is UpdateState.Downloading) {
+                        if (progress != null) CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = if (compact) stringResource(R.string.update_available, update.version) else null, modifier = Modifier.size(18.dp))
+                    }
+                    if (!compact) {
+                        Text(
+                            stringResource(R.string.update_chip, update.version),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
+                if (!compact && state is UpdateState.Available) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.update_later),
+                        modifier = Modifier.clip(CircleShape).clickable(onClick = onDismiss).padding(6.dp).size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val CHIP_SHRINK_MS = 6_000L
 
 /** Release notes are the changelog's Markdown: shown as plain text, headings and bold markers taken out. */
 internal object ReleaseNotes {

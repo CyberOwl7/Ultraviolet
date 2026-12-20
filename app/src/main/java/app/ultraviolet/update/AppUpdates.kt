@@ -155,13 +155,13 @@ class AppUpdates @Inject constructor(
         if ((_state.value as? UpdateState.Available)?.update?.version == version) _state.value = UpdateState.UpToDate
     }
 
-    /** "Later": the start-up dialog stays away for [SNOOZE_MS] for this version. */
+    /** "Later": the start-up update chip stays away for [SNOOZE_MS] for this version. */
     suspend fun snooze(version: String, now: Long = System.currentTimeMillis()) {
         promptRequested.value = false
         store.edit { it[snoozedKey] = version; it[snoozedUntilKey] = now + SNOOZE_MS }
     }
 
-    /** Whether the start-up dialog may show [update] now (not put off with "Later" within the last day). */
+    /** Whether the start-up update chip may show [update] now (not put off with "Later" within the last day). */
     suspend fun mayPrompt(update: AvailableUpdate, now: Long = System.currentTimeMillis()): Boolean {
         if (promptRequested.value) return true
         val p = store.data.first()
