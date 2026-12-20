@@ -35,6 +35,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,6 +109,8 @@ class DropsViewModel @Inject constructor(
     /** Auto-lurk is on (farming needs it). */
     val autoLurkOn: StateFlow<Boolean> = autoLurk.prefs.map { it.enabled }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    fun setLinkReminders(on: Boolean) = viewModelScope.launch { drops.prefs.setLinkReminders(on) }
+
     fun setFarm(on: Boolean) = viewModelScope.launch {
         drops.prefs.setFarm(on)
         // The check that starts the lurk runs from now on (and once right away).
@@ -141,25 +146,40 @@ fun DropsHost(vm: DropsViewModel = hiltViewModel()) {
 }
 
 /**
- * A campaign's drops can't be claimed until the game account is linked: link it (opens the game's link page), or
- * hide the campaign so its drops stop showing. Dismissed, it asks again the next time the app starts.
+ * A campaign's drops can't be claimed until the game account is linked: link it (opens the game's link page), hide
+ * the campaign so its drops stop showing, skip every link reminder until the app starts again, or turn link
+ * reminders off (after a confirmation; the Drops window's switch brings them back). Dismissed, it asks again about
+ * this campaign the next time the app starts.
  */
 @Composable
 private fun LinkReminder(c: DropCampaign, drops: Drops) {
     val context = LocalContext.current
+    var confirmOff by remember { mutableStateOf(false) }
+    if (confirmOff) {
+        AlertDialog(
+            onDismissRequest = { confirmOff = false },
+            title = { Text(stringResource(R.string.drops_link_off_title)) },
+            text = { Text(stringResource(R.string.drops_link_off_text)) },
+            confirmButton = { TextButton(onClick = drops::stopLinkReminders) { Text(stringResource(R.string.drops_link_off_confirm)) } },
+            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text(stringResource(R.string.drops_link_off_cancel)) } },
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = { drops.remindLater(c) },
         icon = { Icon(Icons.Default.Redeem, null, tint = DropColor) },
         title = { Text(stringResource(R.string.drops_link_title, c.gameName.ifBlank { c.name })) },
         text = { Text(stringResource(R.string.drops_link_text, c.name)) },
         confirmButton = {
-            TextButton(onClick = {
-                drops.remindLater(c)
-                Browser.open(context, c.linkUrl ?: DropsGql.INVENTORY_PAGE)
-            }) { Text(stringResource(R.string.drops_link_account)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { drops.hideCampaign(c) }) { Text(stringResource(R.string.drops_link_hide)) }
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = {
+                    drops.remindLater(c)
+                    Browser.open(context, c.linkUrl ?: DropsGql.INVENTORY_PAGE)
+                }) { Text(stringResource(R.string.drops_link_account)) }
+                TextButton(onClick = { drops.hideCampaign(c) }) { Text(stringResource(R.string.drops_link_hide)) }
+                TextButton(onClick = drops::remindAllLater) { Text(stringResource(R.string.drops_link_later)) }
+                TextButton(onClick = { confirmOff = true }) { Text(stringResource(R.string.drops_link_never)) }
+            }
         },
     )
 }
@@ -271,6 +291,7 @@ private fun DropsContent(vm: DropsViewModel) {
             SwitchRow(stringResource(R.string.drops_chat), stringResource(R.string.drops_chat_summary), settings.chatNotices, vm::setChatNotices)
             SwitchRow(stringResource(R.string.minutes_watched), stringResource(R.string.drops_reporting_summary), reporting, vm::setReporting)
             SwitchRow(stringResource(R.string.drops_farm), stringResource(R.string.drops_farm_summary), settings.farm, vm::setFarm)
+            SwitchRow(stringResource(R.string.drops_link_reminders), stringResource(R.string.drops_link_reminders_summary), settings.linkReminders, vm::setLinkReminders)
             val autoLurkOn by vm.autoLurkOn.collectAsStateWithLifecycle()
             if (settings.farm && !autoLurkOn) {
                 Text(
