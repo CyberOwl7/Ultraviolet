@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tab
 import androidx.compose.material.icons.filled.ViewStream
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -62,6 +63,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.emotes.EmotePickerSheet
+import app.ultraviolet.emotes.EmoteSuggestions
+import app.ultraviolet.emotes.emoteQueryAt
+import app.ultraviolet.emotes.insertEmote
+import app.ultraviolet.emotes.suggestEmotes
+import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatList
 import app.ultraviolet.ui.channel.ChatStatus
@@ -205,13 +212,43 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
 
     val target = replyLogin ?: picked?.takeIf { p -> rooms.any { it.login == p } } ?: default
     val index = rooms.indexOfFirst { it.login == target }
+
+    // Emotes of the channel being written to (the user's Twitch ones for it and its 7TV/BTTV/FFZ ones): the picker
+    // and suggestions for the word being typed, as under a single stream's chat (ChatInput).
+    val inputEmotes by vm.inputEmotes.collectAsStateWithLifecycle()
+    val emotes = target?.let { inputEmotes[it] }
+    var picker by rememberSaveable { mutableStateOf(false) }
+    val catalog = emotes?.catalog?.collectAsStateWithLifecycle()?.value
+    val usage = emotes?.usage?.collectAsStateWithLifecycle()?.value
+    val plainWords = vm.emotes.prefs.suggestPlainWords.collectAsStateWithLifecycle(true).value
+    val pool = catalog?.usable.orEmpty()
+    val query = if (value.selection.collapsed) emoteQueryAt(value.text, value.selection.start, plainWords) else null
+    val suggestions = remember(query, pool, usage) {
+        query?.let { suggestEmotes(it.prefix, pool, counts = usage?.counts.orEmpty(), loose = it.colon) }.orEmpty()
+    }
+    fun insert(emote: Emote, start: Int, end: Int) {
+        val (text, cursor) = insertEmote(value.text, start, end, emote.name, MAX_LENGTH)
+        value = TextFieldValue(text, TextRange(cursor))
+    }
+    if (picker && emotes != null) {
+        EmotePickerSheet(
+            emotes = emotes,
+            onPick = { emote ->
+                insert(emote, value.selection.min, value.selection.max)
+                picker = false
+            },
+            onDismiss = { picker = false },
+        )
+    }
     val send = {
         val to = target
         if (to != null && !sending && value.text.isNotBlank()) {
             sending = true
             scope.launch {
-                if (vm.send(to, value.text)) {
+                val text = value.text
+                if (vm.send(to, text)) {
                     value = TextFieldValue()
+                    vm.inputEmotes.value[to]?.recordSent(text) // for the picker's Recently / Most used
                     if (!keepKeyboard) focusManager.clearFocus() // Settings › Chat › Keep keyboard open
                 }
                 sending = false
@@ -232,6 +269,9 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
             )
             IconButton(onClick = { vm.replyTo(null) }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
         }
+    }
+    if (query != null && suggestions.isNotEmpty()) {
+        EmoteSuggestions(suggestions, onPick = { insert(it, query.start, query.end) }, Modifier.fillMaxWidth().padding(horizontal = 6.dp))
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     // The picker gets at most a share of the row, so a long channel name can't leave the text field a sliver (its
@@ -270,6 +310,11 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
                     )
                 },
                 maxLines = 3,
+                leadingIcon = {
+                    IconButton(onClick = { picker = true }, enabled = emotes != null) {
+                        Icon(Icons.Outlined.EmojiEmotions, stringResource(R.string.emotes_button))
+                    }
+                },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent, focusedBorderColor = Color.Transparent),
