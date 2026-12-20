@@ -46,7 +46,7 @@ data class ChannelDrop(
     val requiredMinutes: Int,
 ) {
     val fraction: Float get() = if (requiredMinutes <= 0) 0f else (currentMinutes.toFloat() / requiredMinutes).coerceIn(0f, 1f)
-    val claimable: Boolean get() = drop?.claimable == true
+    val claimable: Boolean get() = drop?.claimable == true && campaign?.canClaim != false
 }
 
 /** The drops logic without Android (unit-tested). */
@@ -124,4 +124,29 @@ object DropsState {
                     c.current?.let { d -> (d.endAtMillis ?: Long.MAX_VALUE) > nowMillis } == true
             }
             .sortedBy { it.endAtMillis ?: Long.MAX_VALUE }
+
+    /**
+     * [inventory] without the campaigns the viewer chose to hide ([hidden], campaign IDs) because their game account
+     * isn't linked. One linked since then (on Twitch or the game's page) shows again.
+     */
+    fun hide(inventory: DropsInventory, hidden: Set<String>): DropsInventory {
+        if (hidden.isEmpty()) return inventory
+        fun shown(c: DropCampaign) = c.canClaim || c.id !in hidden
+        return inventory.copy(inProgress = inventory.inProgress.filter(::shown), available = inventory.available.filter(::shown))
+    }
+
+    /** The drop IDs of [hidden] campaigns in [inventory] (their progress isn't shown under the chat either). */
+    fun hiddenDrops(inventory: DropsInventory?, hidden: Set<String>): Set<String> =
+        if (inventory == null || hidden.isEmpty()) emptySet()
+        else inventory.inProgress.filter { !it.canClaim && it.id in hidden }.flatMap { c -> c.drops.map { it.id } }.toSet()
+
+    /**
+     * The campaign in progress to remind about: its drops can't be claimed until the game account is linked. Not one
+     * hidden (already out of [inventory]) or put off for now ([later], campaign IDs); one with a drop earned first.
+     */
+    fun linkReminder(inventory: DropsInventory?, later: Set<String>): DropCampaign? =
+        inventory?.inProgress.orEmpty()
+            .filter { !it.canClaim && it.active && it.id !in later && it.drops.any { d -> !d.claimed } }
+            .sortedByDescending { c -> c.drops.any { it.claimable } }
+            .firstOrNull()
 }

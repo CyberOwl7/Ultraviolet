@@ -26,6 +26,14 @@
     <string name="drops_find_streams">Streams</string>
     <string name="drops_ends">ends %1$s</string>
     <string name="drops_not_linked">Account not linked: rewards need it (tap to link)</string>
+    <string name="drops_link_title">Link your %1$s account</string>
+    <string name="drops_link_text">The drops of \"%1$s\" can\'t be collected until your Twitch account is linked to your game account. Link it now, or hide this campaign\'s drops.</string>
+    <string name="drops_link_account">Link account</string>
+    <string name="drops_link_hide">Hide drops</string>
+    <plurals name="drops_show_hidden">
+        <item quantity="one">Show %1$d hidden campaign again</item>
+        <item quantity="other">Show %1$d hidden campaigns again</item>
+    </plurals>
     <string name="drops_waits_for_earlier">Starts after the drop before it</string>
     <string name="drops_minutes_done">%1$d min watched</string>
     <string name="drops_minutes_short">%1$d/%2$d min</string>

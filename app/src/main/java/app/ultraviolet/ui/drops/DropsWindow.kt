@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Redeem
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -123,17 +124,44 @@ class DropsViewModel @Inject constructor(
 @Composable
 fun DropsHost(vm: DropsViewModel = hiltViewModel()) {
     val open by vm.drops.open.collectAsStateWithLifecycle()
-    if (!open) return
-    Dialog(
-        onDismissRequest = vm.drops::closeWindow,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                DropsContent(vm)
+    if (open) {
+        Dialog(
+            onDismissRequest = vm.drops::closeWindow,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    DropsContent(vm)
+                }
             }
         }
     }
+    val reminder by vm.drops.linkReminder.collectAsStateWithLifecycle()
+    reminder?.let { LinkReminder(it, vm.drops) }
+}
+
+/**
+ * A campaign's drops can't be claimed until the game account is linked: link it (opens the game's link page), or
+ * hide the campaign so its drops stop showing. Dismissed, it asks again the next time the app starts.
+ */
+@Composable
+private fun LinkReminder(c: DropCampaign, drops: Drops) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = { drops.remindLater(c) },
+        icon = { Icon(Icons.Default.Redeem, null, tint = DropColor) },
+        title = { Text(stringResource(R.string.drops_link_title, c.gameName.ifBlank { c.name })) },
+        text = { Text(stringResource(R.string.drops_link_text, c.name)) },
+        confirmButton = {
+            TextButton(onClick = {
+                drops.remindLater(c)
+                Browser.open(context, c.linkUrl ?: DropsGql.INVENTORY_PAGE)
+            }) { Text(stringResource(R.string.drops_link_account)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { drops.hideCampaign(c) }) { Text(stringResource(R.string.drops_link_hide)) }
+        },
+    )
 }
 
 @Composable
@@ -197,7 +225,7 @@ private fun DropsContent(vm: DropsViewModel) {
             header(R.string.drops_section_progress)
             inProgress.forEach { c ->
                 item(key = "campaign:" + c.id) {
-                    CampaignHeader(c, onFind = c.gameId?.let { id -> { drops.closeWindow(); actions.openCategory(id, c.gameName) } })
+                    CampaignHeader(c, onFind = c.gameId?.let { id -> { drops.closeWindow(); actions.openCategory(id, c.gameName) } }, onHide = { drops.hideCampaign(c) })
                 }
                 items(c.drops, key = { "drop:${c.id}:" + it.id }) { d ->
                     DropRow(c, d, claiming = d.id in claiming, onClaim = { drops.claimNow(c, d) })
@@ -255,6 +283,12 @@ private fun DropsContent(vm: DropsViewModel) {
             TextButton(onClick = { Browser.open(context, DropsGql.INVENTORY_PAGE) }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Text(stringResource(R.string.drops_open_twitch))
             }
+            val hiddenCount by drops.hiddenCount.collectAsStateWithLifecycle()
+            if (hiddenCount > 0) {
+                TextButton(onClick = drops::showHidden, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(pluralStringResource(R.plurals.drops_show_hidden, hiddenCount, hiddenCount))
+                }
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -308,7 +342,7 @@ private fun NoteRow(note: DropNote) {
 }
 
 @Composable
-private fun CampaignHeader(c: DropCampaign, onFind: (() -> Unit)?) {
+private fun CampaignHeader(c: DropCampaign, onFind: (() -> Unit)?, onHide: (() -> Unit)? = null) {
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         AsyncImage(c.gameBoxArtUrl?.let { sizedBoxArt(it, 52, 72) }, null, Modifier.size(width = 39.dp, height = 52.dp).clip(RoundedCornerShape(4.dp)))
@@ -322,13 +356,16 @@ private fun CampaignHeader(c: DropCampaign, onFind: (() -> Unit)?) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (c.accountLinked == false) {
+            if (!c.canClaim) {
                 Text(
                     stringResource(R.string.drops_not_linked),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = if (c.linkUrl != null) Modifier.clickable { c.linkUrl?.let { Browser.open(context, it) } } else Modifier,
                 )
+                if (onHide != null) {
+                    TextButton(onClick = onHide) { Text(stringResource(R.string.drops_link_hide)) }
+                }
             }
         }
         if (onFind != null) TextButton(onClick = onFind) { Text(stringResource(R.string.drops_find_streams)) }
@@ -360,7 +397,7 @@ private fun DropRow(c: DropCampaign, d: TimedDrop, claiming: Boolean, onClaim: (
         when {
             d.claimed -> Icon(Icons.Default.CheckCircle, stringResource(R.string.drops_claimed), Modifier.padding(start = 8.dp).size(20.dp), tint = DropColor)
             claiming -> CircularProgressIndicator(Modifier.padding(start = 12.dp).size(20.dp), strokeWidth = 2.dp)
-            d.claimable -> Button(onClick = onClaim, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.drops_claim)) }
+            d.claimable && c.canClaim -> Button(onClick = onClaim, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.drops_claim)) }
         }
     }
 }

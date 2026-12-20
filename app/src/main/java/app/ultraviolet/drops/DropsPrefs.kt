@@ -3,6 +3,7 @@ package app.ultraviolet.drops
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,7 @@ class DropsPrefs @Inject constructor(@ApplicationContext private val context: Co
     private val notifyKey = booleanPreferencesKey("notify")
     private val chatKey = booleanPreferencesKey("chat_notices")
     private val farmKey = booleanPreferencesKey("farm")
+    private val hiddenKey = stringSetPreferencesKey("hidden_unlinked")
 
     val settings: Flow<DropsSettings> = context.dropsStore.data.map { p ->
         val d = DropsSettings()
@@ -47,4 +49,10 @@ class DropsPrefs @Inject constructor(@ApplicationContext private val context: Co
     suspend fun setNotify(on: Boolean) = context.dropsStore.edit { it[notifyKey] = on }
     suspend fun setChatNotices(on: Boolean) = context.dropsStore.edit { it[chatKey] = on }
     suspend fun setFarm(on: Boolean) = context.dropsStore.edit { it[farmKey] = on }
+
+    /** Campaigns (IDs) the viewer chose not to see while their game account isn't linked. */
+    val hidden: Flow<Set<String>> = context.dropsStore.data.map { it[hiddenKey].orEmpty() }.distinctUntilChanged()
+
+    suspend fun hide(campaignId: String) = context.dropsStore.edit { it[hiddenKey] = it[hiddenKey].orEmpty() + campaignId }
+    suspend fun showHidden() = context.dropsStore.edit { it.remove(hiddenKey) }
 }

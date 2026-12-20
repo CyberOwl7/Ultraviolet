@@ -92,15 +92,39 @@ class Drops @Inject constructor(
     private val progress = MutableStateFlow<Map<String, DropEvent.Progress>>(emptyMap())
     private val instances = MutableStateFlow<Map<String, String>>(emptyMap())
     private val claimedHere = MutableStateFlow<Set<String>>(emptySet())
+    /** Campaigns the viewer hid because their game account isn't linked (DropsPrefs.hidden). */
+    private val hidden: StateFlow<Set<String>> = prefs.hidden.stateIn(scope, SharingStarted.Eagerly, emptySet())
+    /** Unlinked campaigns whose reminder was answered "later" since the app started (asked again next time). */
+    private val putOff = MutableStateFlow<Set<String>>(emptySet())
 
-    /** The inventory with what came live since it was read; null before the first read (or without a web login). */
-    val view: StateFlow<DropsInventory?> = combine(inventory, progress, instances, claimedHere) { inv, p, i, c ->
-        inv?.let { DropsState.apply(it, p, i, c) }
+    /**
+     * The inventory with what came live since it was read, without the hidden campaigns; null before the first read
+     * (or without a web login).
+     */
+    val view: StateFlow<DropsInventory?> = combine(inventory, progress, instances, claimedHere, hidden) { inv, p, i, c, h ->
+        inv?.let { DropsState.hide(DropsState.apply(it, p, i, c), h) }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** [view] as it is right now (the state flow follows a moment later). */
-    private fun current(): DropsInventory? =
+    /** The inventory with what came live, hidden campaigns included. */
+    private fun raw(): DropsInventory? =
         inventory.value?.let { DropsState.apply(it, progress.value, instances.value, claimedHere.value) }
+
+    /** [view] as it is right now (the state flow follows a moment later). */
+    private fun current(): DropsInventory? = raw()?.let { DropsState.hide(it, hidden.value) }
+
+    /** Drop IDs of the hidden campaigns: nothing about them shows, under the chat either. */
+    private val hiddenDrops: StateFlow<Set<String>> = combine(inventory, hidden) { inv, h -> DropsState.hiddenDrops(inv, h) }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    /**
+     * A campaign in progress whose drops can't be claimed until its game account is linked: the reminder to show
+     * (link it, or hide the campaign). Null when there's none to ask about.
+     */
+    val linkReminder: StateFlow<DropCampaign?> = combine(view, putOff) { v, later -> DropsState.linkReminder(v, later) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** How many campaigns are hidden (the window offers to show them again). */
+    val hiddenCount: StateFlow<Int> = hidden.map { it.size }.stateIn(scope, SharingStarted.Eagerly, 0)
 
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
@@ -181,6 +205,33 @@ class Drops @Inject constructor(
         save()
     }
 
+    /** The link reminder was answered "Link account" or put off: not asked again about [campaign] until next start. */
+    fun remindLater(campaign: DropCampaign) {
+        putOff.update { it + campaign.id }
+    }
+
+    /**
+     * The viewer doesn't want [campaign] while its game account isn't linked: it leaves the window, the bar under the
+     * chat and the count, and its notes and notifications go. It shows again once linked, or with [showHidden].
+     */
+    fun hideCampaign(campaign: DropCampaign) {
+        putOff.update { it + campaign.id }
+        val noteIds = campaign.drops.flatMap { d -> DropNote.Kind.entries.map { "${it.name}:${d.id}" } }.toSet()
+        if (_notes.value.any { it.id in noteIds }) {
+            _notes.update { list -> list.filterNot { it.id in noteIds } }
+            save()
+        }
+        val nm = NotificationManagerCompat.from(context)
+        noteIds.forEach { nm.cancel(NOTIFICATION_TAG, it.hashCode()) }
+        scope.launch { prefs.hide(campaign.id) }
+    }
+
+    /** Brings the hidden campaigns back (they're reminded about again). */
+    fun showHidden() {
+        putOff.value = emptySet()
+        scope.launch { prefs.showHidden() }
+    }
+
     /** A drops notification was tapped: MainActivity passes its intent here. */
     fun handle(intent: Intent?) {
         if (intent?.action == ACTION_OPEN) openWindow()
@@ -252,8 +303,8 @@ class Drops @Inject constructor(
     }
 
     /** The drop [channelId] earns, live; null when none (or unknown). */
-    fun channelDrop(channelId: String): Flow<ChannelDrop?> = combine(view, channelSessions) { inv, sessions ->
-        val s = sessions[channelId]
+    fun channelDrop(channelId: String): Flow<ChannelDrop?> = combine(view, channelSessions, hiddenDrops) { inv, sessions, hid ->
+        val s = sessions[channelId]?.takeIf { it.dropId !in hid }
         DropsState.channelDrop(inv, s?.dropId, s?.currentMinutes ?: 0, s?.requiredMinutes ?: 0)
     }.distinctUntilChanged()
 
@@ -313,9 +364,9 @@ class Drops @Inject constructor(
             is DropEvent.Claimable -> {
                 DebugLog.log(TAG, "Drop earned (drop events)")
                 instances.update { it + (e.dropId to e.instanceId) }
-                val found = current()?.drop(e.dropId) ?: run {
+                val found = raw()?.drop(e.dropId) ?: run {
                     read()
-                    current()?.drop(e.dropId)
+                    raw()?.drop(e.dropId)
                 }
                 val channelId = e.channelId ?: playingChannelId()
                 if (found == null) {
@@ -324,6 +375,8 @@ class Drops @Inject constructor(
                     return
                 }
                 val (campaign, drop) = found
+                // Twitch refuses the claim while the game account isn't linked: the link reminder asks instead.
+                if (!campaign.canClaim) return
                 if (prefs.current().autoClaim) {
                     claim(campaign, drop.copy(instanceId = drop.instanceId ?: e.instanceId), channelId)
                 } else {
@@ -350,6 +403,7 @@ class Drops @Inject constructor(
 
     private suspend fun claim(campaign: DropCampaign, drop: TimedDrop, channelId: String?, byHand: Boolean = false) {
         val instance = drop.instanceId ?: return
+        if (!campaign.canClaim) return
         if (!tried.add(instance) && !byHand) return
         // Claim all, auto-claim and the bar can ask at once: only one of them claims a drop.
         var mine = false
@@ -475,6 +529,7 @@ class Drops @Inject constructor(
         instances.value = emptyMap()
         claimedHere.value = emptySet()
         channelSessions.value = emptyMap()
+        putOff.value = emptySet()
         tried.clear()
         lastRefreshMs = 0L
         val stored = withContext(Dispatchers.IO) {

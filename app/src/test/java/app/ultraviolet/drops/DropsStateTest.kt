@@ -77,4 +77,25 @@ class DropsStateTest {
         assertEquals(listOf("soon", "later"), DropsState.farmTargets(inv, now).map { it.id })
         assertTrue(DropsState.farmTargets(null, now).isEmpty())
     }
+
+    @Test fun `an unlinked campaign's earned drop isn't claimable, and hidden it leaves the view until linked`() {
+        val unlinked = DropCampaign("u", "Unlinked", "g", "Game", accountLinked = false, drops = listOf(drop("x", 60, 60, instance = "i-x"), drop("y", 0, 60)))
+        val linked = DropCampaign("l", "Linked", "g", "Game", accountLinked = true, drops = listOf(drop("z", 60, 60, instance = "i-z")))
+        val inv = DropsInventory(listOf(unlinked, linked))
+        assertEquals(listOf("z"), inv.claimable.map { it.second.id })
+        assertFalse(DropsState.channelDrop(inv, "x", 60, 60)!!.claimable)
+
+        assertEquals("u", DropsState.linkReminder(inv, emptySet())?.id)
+        assertNull(DropsState.linkReminder(inv, setOf("u")))
+
+        val hidden = DropsState.hide(inv, setOf("u"))
+        assertEquals(listOf("l"), hidden.inProgress.map { it.id })
+        assertNull(DropsState.linkReminder(hidden, emptySet()))
+        assertEquals(setOf("x", "y"), DropsState.hiddenDrops(inv, setOf("u")))
+
+        // Linked since: it shows again.
+        val nowLinked = DropsInventory(listOf(unlinked.copy(accountLinked = true)))
+        assertEquals(listOf("u"), DropsState.hide(nowLinked, setOf("u")).inProgress.map { it.id })
+        assertTrue(DropsState.hiddenDrops(nowLinked, setOf("u")).isEmpty())
+    }
 }
