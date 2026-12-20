@@ -76,6 +76,8 @@ class MultiChatViewModel @Inject constructor(
     private val roomEmotes: RoomEmotes,
     /** Only for the emote info sheet (tap an emote); not started, so "usable here" stays unknown. */
     val emotes: ChatEmotes,
+    /** A started ChatEmotes per room for the chat box (picker and suggestions), as a single stream's chat has. */
+    private val roomInputEmotes: javax.inject.Provider<ChatEmotes>,
     display: ChatDisplaySettings,
     chatFilters: app.ultraviolet.chat.ChatFilterSettings,
     private val backgroundChat: app.ultraviolet.chat.BackgroundChat,
@@ -117,6 +119,13 @@ class MultiChatViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     fun dismissBanner(key: String) = dismissed.add(key)
+
+    private val _inputEmotes = MutableStateFlow<Map<String, ChatEmotes>>(emptyMap())
+    /**
+     * Login -> what the chat box can use when sending there (the user's Twitch emotes for that channel and its
+     * 7TV/BTTV/FFZ ones), for the emote picker and suggestions. Only logged in, once the channel is looked up.
+     */
+    val inputEmotes: StateFlow<Map<String, ChatEmotes>> = _inputEmotes.asStateFlow()
 
     /** One channel's connection; [scope] ends when it leaves the multi-view or chat is closed. */
     private class Room(val login: String, val scope: CoroutineScope, var user: User? = null)
@@ -168,6 +177,7 @@ class MultiChatViewModel @Inject constructor(
         val logins = if (active && backgroundChat.policy.connected.value) setup.value.logins else emptyList()
         (connected.keys - logins.toSet()).forEach { login ->
             connected.remove(login)?.scope?.cancel()
+            _inputEmotes.update { it - login }
         }
         logins.filter { it !in connected }.forEach { login ->
             val room = Room(login, CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job])))
@@ -196,6 +206,12 @@ class MultiChatViewModel @Inject constructor(
         }
         // Load this room's emotes ahead of its first message (RoomEmotes would start it on that message anyway).
         room.scope.launch(Dispatchers.Default) { runCatching { roomEmotes.load(user.id) } }
+        // The chat box's emotes for this channel (picker, suggestions); they stop with the room's scope.
+        if (session.account != null) {
+            val input = roomInputEmotes.get()
+            input.start(room.scope, user.id) { problem -> incoming.add(null to ChatLine.System("s:e" + counter++, problem, false)) }
+            _inputEmotes.update { it + (room.login to input) }
+        }
         room.scope.launch(Dispatchers.Default) { loadHistory(user) }
         incoming.add(null to ChatLine.System("s:j" + counter++, "Joining ${user.displayName}'s chat…", false))
         room.scope.launch(Dispatchers.Default) {
