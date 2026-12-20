@@ -199,6 +199,10 @@ In short: `./gradlew :app:assembleDebug` with JDK 17+ and the Android SDK.
 Requests or issues? Open an [issue](https://github.com/CyberOwl7/Ultraviolet/issues), or visit the community and
 developer on Twitch or Discord (links in the app's Settings).
 
+## Support
+
+Like Ultraviolet? Come say hi or support the developer on Twitch: [twitch.tv/shorkseven](https://www.twitch.tv/shorkseven).
+
 ## AI disclosure
 
 AI was used in creating this app.
