@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                     val asking = app.ultraviolet.ui.settings.CreatorSupportPrompt()
                     // The first-run intro (ui/onboarding) goes first too.
                     val intro by app.ultraviolet.ui.onboarding.Intro.showing.collectAsStateWithLifecycle()
-                    // A newer release on GitHub: offered once a day at most (AppUpdates), after that question.
+                    // A newer release on GitHub: a small chip at the top right, once a day at most (AppUpdates), after that question.
                     app.ultraviolet.ui.settings.UpdatePrompt(hold = asking || intro)
                 }
             }
@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         showUpdate(intent)
     }
 
-    /** The update notification tapped: the update dialog shows even if it was put off. */
+    /** The update notification tapped: the release notes open even if the update was put off. */
     private fun showUpdate(intent: Intent) {
         if (intent.getBooleanExtra(app.ultraviolet.update.UpdateWorker.EXTRA_SHOW_UPDATE, false)) updates.promptRequested.value = true
     }

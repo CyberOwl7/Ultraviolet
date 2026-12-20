@@ -14,6 +14,7 @@
     <string name="update_installing">Waiting for Android\'s installer. The app closes when it\'s done, and a notification opens it again.</string>
     <string name="update_install_again">Start the install again</string>
     <string name="update_close">Close</string>
+    <string name="update_chip">Update %1$s</string>
     <string name="update_later">Later</string>
     <string name="update_skip">Skip this version</string>
     <string name="update_allow_install">Android doesn\'t let Ultraviolet install updates yet. Allow it under "Install unknown apps".</string>
