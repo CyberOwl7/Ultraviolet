@@ -162,7 +162,7 @@ internal fun ChatInput(
     val plainWords by vm.emotes.prefs.suggestPlainWords.collectAsStateWithLifecycle(true)
     val showAvatars by vm.emotes.prefs.suggestAvatars.collectAsStateWithLifecycle(true)
     val query = if (value.selection.collapsed) emoteQueryAt(value.text, value.selection.start, plainWords) else null
-    val suggestions = remember(query, pool, usage) { query?.let { suggestEmotes(it.prefix, pool, counts = usage.counts) }.orEmpty() }
+    val suggestions = remember(query, pool, usage) { query?.let { suggestEmotes(it.prefix, pool, counts = usage.counts, loose = it.colon) }.orEmpty() }
 
     // "@name": people seen chatting here (see ChatterList), latest first; a bare "@" lists the latest.
     val mention = if (value.selection.collapsed) mentionQueryAt(value.text, value.selection.start, plainWords) else null

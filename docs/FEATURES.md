@@ -108,7 +108,10 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   recent-messages.robotty.de (see "Chat history" below).
 - **7TV, BTTV and FFZ emotes** in chat (animated, wide and zero-width ones too), an emote picker grouped into
   Favorites, Recently used, Most used, this channel, other channels and global, with search, and emote name
-  suggestions while typing (or after `:`). Tap an emote in chat for its details. Only emotes you can use in the
+  suggestions while typing (or after `:`), best matches first: the whole name, names starting with the word, a
+  word inside a name ("wait" for KEKWait), then anywhere in the name; after `:` and in the picker's search also
+  word starts ("fgm" for FeelsGoodMan) and letters in order (`twitch/emotes/EmoteMatch.kt`). Tap an emote in chat
+  for its details. Only emotes you can use in the
   channel are offered; see "Emotes" below. Each service can be turned off in Settings.
 - **Ad blocking (optional) with Support mode:** Settings › Block ads takes Twitch's stitched-in ads out of the
   stream. During an ad break the app switches to an ad-free backup copy of the stream when Twitch offers one
@@ -217,6 +220,8 @@ of its usual 2,000 lines (up to 8,000 more).
   Tap a name for the viewer card (account age, follow age in that channel, last live, mention / reply / whisper /
   copy / open channel / block / report, their messages there). Each channel's polls, predictions, hype trains and
   pinned message show over the chat, under the channel's name when several are shown (`ui/multi/MultiUserCard.kt`).
+  The chat box has the emote picker and emote suggestions of the channel it sends to (its 7TV/BTTV/FFZ emotes and
+  your Twitch emotes there).
 - **Redeeming rewards** (twitch.tv login; `ui/chat/RewardsSheet.kt`): tap the points balance under the chat for the
   channel's rewards, cheapest first, with what each asks, and whether it can be redeemed now (paused, sold out for
   this stream, resting with a countdown, points missing). Redeeming uses the website's `RedeemCustomReward` mutation

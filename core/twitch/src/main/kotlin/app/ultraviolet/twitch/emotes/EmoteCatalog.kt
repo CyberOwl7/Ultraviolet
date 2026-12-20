@@ -112,27 +112,14 @@ class EmoteCatalog(val channelId: String, twitch: List<Emote>, val index: EmoteI
     }.uniqueForPicker()
 
     /**
-     * Usable emotes whose name contains [query] (any case): names starting with it first (exact case before other
-     * case), then favorites and the most used, then shorter names.
+     * Usable emotes whose name matches [query] (any case; see [EmoteMatch], loosely: also word starts like "fgm" and
+     * letters in order), best matches first, then exact case, favorites and the most used, then shorter names.
      */
     fun search(query: String, usage: EmoteUsage = EmoteUsage(), limit: Int = 300): List<Emote> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
-        val favorites = usage.favorites.toHashSet()
-        return usable.asSequence()
-            .filter { it.name.contains(q, ignoreCase = true) }
-            .distinctBy { it.key } // the picker keys its cells by emote key
-            .sortedWith(
-                compareBy<Emote>(
-                    { if (it.name.startsWith(q)) 0 else if (it.name.startsWith(q, ignoreCase = true)) 1 else 2 },
-                    { if (it.key in favorites) 0 else 1 },
-                    { -(usage.counts[it.key] ?: 0) },
-                    { it.name.length },
-                    { it.name.lowercase() },
-                ),
-            )
-            .take(limit)
-            .toList()
+        val pool = usable.asSequence().distinctBy { it.key } // the picker keys its cells by emote key
+        return rankEmotes(q, pool, loose = true, counts = usage.counts, favorites = usage.favorites.toHashSet()).take(limit)
     }
 
     companion object {
