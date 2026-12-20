@@ -8,6 +8,20 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.32] – 2026-12-20
+
+### Changed
+- Ultraviolet is now licensed under the GNU General Public License v3.0 (see `LICENSE`).
+- A new version no longer opens a dialog over the app: a small "Update" chip shows at the top right instead, and
+  shrinks to an icon after a few seconds. Tap it for the release notes and Update / Skip / Later; its × puts it off
+  for a day. Tapping the update notification still opens the release notes straight away.
+
+### Fixed
+- Drops of a campaign whose game account isn't linked no longer keep coming back as "ready to claim" (the app tried to claim them, Twitch refused, and they reappeared). The app now reminds you to link the account, with a choice to hide that campaign's drops; hidden ones stay out of the Drops window, the bar under the chat and the menu count until the account is linked, or until "Show hidden campaigns again" in the Drops window.
+
+### Developer
+- The repository shows a Sponsor button and a README "Support" section linking to the ShorkSeven Twitch channel.
+
 ## [1.8.31] – 2026-12-20
 
 ### Added
