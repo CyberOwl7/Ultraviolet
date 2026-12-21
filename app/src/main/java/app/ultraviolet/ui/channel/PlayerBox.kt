@@ -164,6 +164,8 @@ fun PlayerBox(
     viewers: String? = null,
     /** Drawn over the video under the controls (landscape stream info); told whether the controls are shown. */
     infoOverlay: (@Composable BoxScope.(controlsVisible: Boolean) -> Unit)? = null,
+    /** Along the bottom edge, under the controls, which move up by its height (drop progress). */
+    bottomOverlay: @Composable () -> Unit = {},
 ) {
     val ps = rememberPlayerUiState(player)
     var controls by remember { mutableStateOf(true) }
@@ -241,6 +243,8 @@ fun PlayerBox(
         val topRow = if (topRowHeight > 0) with(density) { topRowHeight.toDp() } else CONTROLS_ROW
         val bottomRow = if (bottomRowHeight > 0) with(density) { bottomRowHeight.toDp() } else CONTROLS_ROW
         val showControls = controls && !inPip
+        var overlayHeight by remember { mutableIntStateOf(0) }
+        val overlayRoom = if (inPip) 0.dp else with(density) { overlayHeight.toDp() }
         // Eased, so a note moves along as the controls come and go rather than jumping.
         val topClear by animateDpAsState(
             when {
@@ -250,7 +254,7 @@ fun PlayerBox(
             },
             label = "noteTop",
         )
-        val bottomClear by animateDpAsState(if (showControls) bottomRow + NOTE_GAP else 8.dp, label = "noteBottom")
+        val bottomClear by animateDpAsState((if (showControls) bottomRow + NOTE_GAP else 8.dp) + overlayRoom, label = "noteBottom")
         // Landscape without the "avoid" cutout mode: the controls keep clear of the camera cutout, so do the notes.
         val noteInsets = if (landscape && !avoidCutout && !inPip) Modifier.windowInsetsPadding(cutout) else Modifier
 
@@ -301,7 +305,7 @@ fun PlayerBox(
                 compact = inPip,
                 topClear = topClear,
                 // Its ad-free note fades out with the controls, so it stays put above their row meanwhile.
-                bottomClear = bottomRow + NOTE_GAP,
+                bottomClear = bottomRow + NOTE_GAP + overlayRoom,
                 modifier = noteInsets,
             )
         }
@@ -380,7 +384,7 @@ fun PlayerBox(
                 }
                 Row(
                     // Measured with its padding: the notes keep above it.
-                    Modifier.fillMaxWidth().align(Alignment.BottomStart).onSizeChanged { bottomRowHeight = it.height }.padding(bottom = 2.dp),
+                    Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(bottom = overlayRoom).onSizeChanged { bottomRowHeight = it.height }.padding(bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (player != null) {
@@ -421,6 +425,7 @@ fun PlayerBox(
                 }
             }
         }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(noteInsets).onSizeChanged { overlayHeight = it.height }) { bottomOverlay() }
     }
     // A dialog is a window of its own: it would sit over the picture-in-picture window.
     if (!inPip) ClipDialog(clips)

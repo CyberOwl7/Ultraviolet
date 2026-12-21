@@ -51,14 +51,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import app.ultraviolet.R
-import app.ultraviolet.channels.ChannelDirectory
-import app.ultraviolet.drops.ChannelDrop
 import app.ultraviolet.drops.DropNote
 import app.ultraviolet.drops.Drops
 import app.ultraviolet.drops.DropsSettings
@@ -67,28 +63,24 @@ import app.ultraviolet.twitch.gql.DropCampaign
 import app.ultraviolet.twitch.gql.DropsGql
 import app.ultraviolet.twitch.gql.TimedDrop
 import app.ultraviolet.twitch.helix.sizedBoxArt
-import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.parseHexColor
 import app.ultraviolet.ui.mod.relativeTime
 import app.ultraviolet.ui.nav.LocalAppActions
+import app.ultraviolet.ui.settings.PickRow
 import app.ultraviolet.ui.settings.SwitchRow
 import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Twitch's drops colour (progress bars, icons). */
-private val DropColor = parseHexColor(Drops.DROP_COLOR) ?: Color(0xFF00C7AC)
+internal val DropColor = parseHexColor(Drops.DROP_COLOR) ?: Color(0xFF00C7AC)
 
 @HiltViewModel
 class DropsViewModel @Inject constructor(
@@ -111,6 +103,9 @@ class DropsViewModel @Inject constructor(
 
     fun setLinkReminders(on: Boolean) = viewModelScope.launch { drops.prefs.setLinkReminders(on) }
 
+    fun setKeepBar(on: Boolean) = viewModelScope.launch { drops.prefs.setKeepBar(on) }
+    fun setPopupSeconds(seconds: Int) = viewModelScope.launch { drops.prefs.setPopupSeconds(seconds) }
+
     fun setFarm(on: Boolean) = viewModelScope.launch {
         drops.prefs.setFarm(on)
         // The check that starts the lurk runs from now on (and once right away).
@@ -122,7 +117,7 @@ class DropsViewModel @Inject constructor(
 }
 
 /**
- * The drops window, over whatever screen is open (home menu, the bar under a chat, a notification): what happened
+ * The drops window, over whatever screen is open (home menu, the pop-up on the player, a notification): what happened
  * (claimed, ready), drops to claim, campaigns in progress with a bar per drop, other running campaigns, rewards
  * received, and how drops are handled. Placed once, in AppNav.
  */
@@ -289,6 +284,13 @@ private fun DropsContent(vm: DropsViewModel) {
             SwitchRow(stringResource(R.string.drops_auto_claim), stringResource(R.string.drops_auto_claim_summary), settings.autoClaim, vm::setAutoClaim)
             SwitchRow(stringResource(R.string.drops_notify), stringResource(R.string.drops_notify_summary), settings.notify, vm::setNotify)
             SwitchRow(stringResource(R.string.drops_chat), stringResource(R.string.drops_chat_summary), settings.chatNotices, vm::setChatNotices)
+            SwitchRow(stringResource(R.string.drops_keep_bar), stringResource(R.string.drops_keep_bar_summary), settings.keepBar, vm::setKeepBar)
+            PickRow(
+                stringResource(R.string.drops_popup_time),
+                stringResource(R.string.drops_popup_time_summary),
+                settings.popupSeconds,
+                POPUP_SECONDS.map { it to pluralStringResource(R.plurals.drops_popup_seconds, it, it) },
+            ) { vm.setPopupSeconds(it) }
             SwitchRow(stringResource(R.string.minutes_watched), stringResource(R.string.drops_reporting_summary), reporting, vm::setReporting)
             SwitchRow(stringResource(R.string.drops_farm), stringResource(R.string.drops_farm_summary), settings.farm, vm::setFarm)
             SwitchRow(stringResource(R.string.drops_link_reminders), stringResource(R.string.drops_link_reminders_summary), settings.linkReminders, vm::setLinkReminders)
@@ -450,96 +452,6 @@ fun DropsMenuItem(vm: DropsViewModel = hiltViewModel(), close: () -> Unit) {
     )
 }
 
-@HiltViewModel
-class DropBarViewModel @Inject constructor(
-    savedState: SavedStateHandle,
-    private val directory: ChannelDirectory,
-    val drops: Drops,
-) : ViewModel() {
-    private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
-    private val channelId = MutableStateFlow<String?>(null)
-
-    /**
-     * What this channel earns. While the bar is shown (and briefly after), Twitch is asked now and every few minutes;
-     * progress events update it in between.
-     */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val drop: StateFlow<ChannelDrop?> = channelId.flatMapLatest { id ->
-        if (id == null) emptyFlow() else kotlinx.coroutines.flow.channelFlow {
-            launch {
-                while (true) {
-                    drops.readSession(id)
-                    delay(SESSION_EVERY_MS)
-                }
-            }
-            drops.channelDrop(id).collect { send(it) }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /** Drops earned anywhere and not claimed yet (shown when this channel earns none). */
-    val waiting: StateFlow<Int> = drops.view.map { it?.claimable?.size ?: 0 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
-
-    init {
-        viewModelScope.launch {
-            channelId.value = runCatching { directory.user(login)?.id }.getOrNull() ?: return@launch
-        }
-    }
-
-    private companion object {
-        const val SESSION_EVERY_MS = 5 * 60_000L
-    }
-}
-
-/**
- * The bar under a channel's chat: the drop this channel earns (name, progress bar, minutes; Claim once earned), or
- * how many drops wait to be claimed. Nothing without either. A tap opens the Drops window.
- */
-@Composable
-fun DropProgressBar(vm: DropBarViewModel = hiltViewModel()) {
-    val drop by vm.drop.collectAsStateWithLifecycle()
-    val waiting by vm.waiting.collectAsStateWithLifecycle()
-    val claiming by vm.drops.claiming.collectAsStateWithLifecycle()
-    val d = drop
-    if (d == null && waiting == 0) return
-    Column(
-        Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClickLabel = stringResource(R.string.drops_title)) { vm.drops.openWindow() }
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Redeem, null, Modifier.size(16.dp), tint = DropColor)
-            Spacer(Modifier.width(6.dp))
-            val title = when {
-                d == null -> pluralStringResource(R.plurals.drops_waiting, waiting, waiting)
-                d.drop != null -> d.drop?.name?.ifBlank { null } ?: d.campaign?.name.orEmpty()
-                else -> stringResource(R.string.drops_this_channel)
-            }
-            Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (d != null) {
-                Text(
-                    if (d.claimable) stringResource(R.string.drops_ready) else stringResource(R.string.drops_minutes_short, d.currentMinutes, d.requiredMinutes),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 6.dp),
-                )
-            }
-            val c = d?.campaign
-            val dd = d?.drop
-            when {
-                c != null && dd != null && dd.id in claiming -> CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(16.dp), strokeWidth = 2.dp)
-                c != null && dd != null && dd.claimable -> TextButton(onClick = { vm.drops.claimNow(c, dd) }) { Text(stringResource(R.string.drops_claim)) }
-                d == null -> TextButton(onClick = vm.drops::claimAll) { Text(stringResource(R.string.drops_claim_all)) }
-            }
-        }
-        if (d != null) {
-            LinearProgressIndicator(
-                progress = { if (d.claimable) 1f else d.fraction },
-                color = DropColor,
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp, top = 2.dp, bottom = 2.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
-            )
-        }
-    }
-}
-
 private const val MAX_EARNED = 20
+/** Choices for how long the progress bar shows when it pops up. */
+private val POPUP_SECONDS = listOf(2, 3, 5, 10)

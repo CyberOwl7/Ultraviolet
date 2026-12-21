@@ -103,6 +103,7 @@ import app.ultraviolet.ui.chat.ModCardHistoryText
 import app.ultraviolet.ui.chat.ModCardViewerActions
 import app.ultraviolet.ui.chat.rememberChatDecor
 import app.ultraviolet.ui.common.FullscreenSystemBars
+import app.ultraviolet.ui.drops.DropPopupBar
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -285,6 +286,7 @@ fun ChannelScreen(
             } else {
                 null
             },
+            bottomOverlay = { DropPopupBar() }, // the drop this stream earns (twitch.tv login)
         )
     }
     // The player moves between the layouts below (portrait, landscape, PiP) instead of being created anew in
@@ -373,8 +375,9 @@ fun ChannelScreen(
         when {
             inPip -> playerBox(Modifier.fillMaxSize())
             lurkCollapsed -> Column(Modifier.fillMaxSize()) {
-                Box(Modifier.splitCard(fromTop = true).fillMaxWidth().background(surface).statusBarsPadding()) {
+                Column(Modifier.splitCard(fromTop = true).fillMaxWidth().background(surface).statusBarsPadding()) {
                     LurkBar(title, onStop = { vm.setLurking(false) })
+                    DropPopupBar()
                 }
                 Column(Modifier.splitCard(fromTop = false).weight(1f).fillMaxWidth().background(surface).navigationBarsPadding().imePadding()) {
                     chatPane(streamInfo, 14.sp)

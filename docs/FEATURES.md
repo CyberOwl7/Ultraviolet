@@ -262,8 +262,11 @@ of its usual 2,000 lines (up to 8,000 more).
   (`user-drop-events.<id>`: `drop-progress`, `drop-claim`) moves the bars live, and an earned drop is claimed at once
   (`DropsPage_ClaimDropRewards`; *Claim automatically*, on) or waits for **Claim**. Each claimed or ready drop adds a
   card to that stream's chat and a notification (both switchable in the window; quiet hours apply); the inventory is
-  read again every 15 minutes while playing. A bar under the chat shows the drop the stream earns now
-  (`DropCurrentSessionContext`, every 5 minutes, plus the live events) with Claim once earned, or how many drops wait.
+  read again every 15 minutes while playing. The drop the stream earns now
+  (`DropCurrentSessionContext`, every 5 minutes, plus the live events) pops up as a bar at the bottom edge of the
+  player, under its controls (`ui/drops/DropPopupBar.kt`), for 3 seconds (*Pop-up time*) when it moved on by at least
+  5 minutes and when a drop is claimed or ready; swipe it left or right to send it away, tap it for the Drops window.
+  It only stays there with *Keep the progress bar on screen* (off).
   Progress comes from the minute-watched reports (*Report minutes watched*, on by default) or Twitch presence.
   *Farm drops with auto-lurk* (off by default; needs auto-lurk on): after the streak and auto-lurk list picks, one
   background lurk lane plays a live channel in the game of a campaign you've started (ending soonest first, streams

@@ -41,8 +41,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -66,7 +68,7 @@ import javax.inject.Singleton
 /**
  * Twitch drops for the twitch.tv web login: what is being earned (Twitch's inventory, read with [DropsGql]), live
  * progress and "earned" events from the viewer's drops topic on Hermes ([DropEvents]) while something plays, and
- * claiming (automatically when [DropsSettings.autoClaim], else from the Drops window or the bar under the chat).
+ * claiming (automatically when [DropsSettings.autoClaim], else from the Drops window or the pop-up on the player).
  * Each earned or claimed drop goes into the Drops window's list ([notes], kept per account in [FILE]), the chat of
  * the channel it was earned in ([chatEvents]) and, if wanted, a notification (quiet hours apply).
  *
@@ -114,7 +116,7 @@ class Drops @Inject constructor(
     /** [view] as it is right now (the state flow follows a moment later). */
     private fun current(): DropsInventory? = raw()?.let { DropsState.hide(it, hidden.value) }
 
-    /** Drop IDs of the hidden campaigns: nothing about them shows, under the chat either. */
+    /** Drop IDs of the hidden campaigns: nothing about them shows or pops up. */
     private val hiddenDrops: StateFlow<Set<String>> = combine(inventory, hidden) { inv, h -> DropsState.hiddenDrops(inv, h) }
         .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
@@ -159,6 +161,9 @@ class Drops @Inject constructor(
     private val channelSessions = MutableStateFlow<Map<String, DropSession>>(emptyMap())
 
     private val notices = MutableSharedFlow<Pair<String, ChatEvent.Notice>>(extraBufferCapacity = 8)
+    private val _finished = MutableSharedFlow<DropPopup>(extraBufferCapacity = 8)
+    /** Drops earned, in any channel, as they are claimed (or can't be): a pop-up for each; nothing is replayed. */
+    val finished: SharedFlow<DropPopup> = _finished.asSharedFlow()
     // Touched from several coroutines of the app scope (Dispatchers.Default, so several threads) at once.
     private val tried: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val refreshLock = Mutex()
@@ -226,8 +231,8 @@ class Drops @Inject constructor(
     }
 
     /**
-     * The viewer doesn't want [campaign] while its game account isn't linked: it leaves the window, the bar under the
-     * chat and the count, and its notes and notifications go. It shows again once linked, or with [showHidden].
+     * The viewer doesn't want [campaign] while its game account isn't linked: it leaves the window, the pop-ups
+     * and the count, and its notes and notifications go. It shows again once linked, or with [showHidden].
      */
     fun hideCampaign(campaign: DropCampaign) {
         putOff.update { it + campaign.id }
@@ -303,7 +308,7 @@ class Drops @Inject constructor(
         waiting.forEach { (c, d) -> claim(c, d, channelId) }
     }
 
-    /** What Twitch says [channelId] earns now (for the bar under its chat); remembered for [channelDrop]. */
+    /** What Twitch says [channelId] earns now (for the pop-up on its player); remembered for [channelDrop]. */
     suspend fun readSession(channelId: String) {
         if (!gql.hasLogin || channelId.isBlank()) return
         catching { gql.currentSession(channelId) }
@@ -403,7 +408,7 @@ class Drops @Inject constructor(
 
     // ---- Claiming ---------------------------------------------------------------------------------------------
 
-    /** Claims [drop] (from the window or the bar): its rewards go to the account. */
+    /** Claims [drop] (from the window or the pop-up): its rewards go to the account. */
     fun claimNow(campaign: DropCampaign, drop: TimedDrop) {
         scope.launch { claim(campaign, drop, playingChannelId(), byHand = true) }
     }
@@ -420,7 +425,7 @@ class Drops @Inject constructor(
         val instance = drop.instanceId ?: return
         if (!campaign.canClaim) return
         if (!tried.add(instance) && !byHand) return
-        // Claim all, auto-claim and the bar can ask at once: only one of them claims a drop.
+        // Claim all, auto-claim and the pop-up can ask at once: only one of them claims a drop.
         var mine = false
         _claiming.update { if (drop.id in it) { mine = false; it } else { mine = true; it + drop.id } }
         if (!mine) return
@@ -479,6 +484,7 @@ class Drops @Inject constructor(
         )
         _notes.update { DropsState.add(it, note) }
         save()
+        _finished.tryEmit(DropPopup(ChannelDrop(drop.id, campaign, drop, drop.requiredMinutes, drop.requiredMinutes), kind))
         val settings = prefs.current()
         if (settings.chatNotices && channelId != null) notices.tryEmit(channelId to chatNotice(note, channelId))
         if (settings.notify) notify(note)

@@ -38,8 +38,9 @@ data class DropNote(
         }
 }
 
-/** The drop earned by watching one channel, for the bar under its chat. */
+/** The drop earned by watching one channel, for the pop-up on its player. */
 data class ChannelDrop(
+    val dropId: String,
     val campaign: DropCampaign?,
     val drop: TimedDrop?,
     val currentMinutes: Int,
@@ -101,7 +102,7 @@ object DropsState {
         if (drop?.claimed == true) return null
         val req = drop?.requiredMinutes?.takeIf { it > 0 } ?: required
         if (req <= 0 && drop == null) return null
-        return ChannelDrop(found?.first, drop, maxOf(minutes, drop?.currentMinutes ?: 0).coerceAtMost(req.coerceAtLeast(0)), req)
+        return ChannelDrop(dropId, found?.first, drop, maxOf(minutes, drop?.currentMinutes ?: 0).coerceAtMost(req.coerceAtLeast(0)), req)
     }
 
     /** Drops in [inventory] to claim now: earned, not claimed, not [tried] (instance IDs) already. */
@@ -135,7 +136,7 @@ object DropsState {
         return inventory.copy(inProgress = inventory.inProgress.filter(::shown), available = inventory.available.filter(::shown))
     }
 
-    /** The drop IDs of [hidden] campaigns in [inventory] (their progress isn't shown under the chat either). */
+    /** The drop IDs of [hidden] campaigns in [inventory] (their progress doesn't pop up either). */
     fun hiddenDrops(inventory: DropsInventory?, hidden: Set<String>): Set<String> =
         if (inventory == null || hidden.isEmpty()) emptySet()
         else inventory.inProgress.filter { !it.canClaim && it.id in hidden }.flatMap { c -> c.drops.map { it.id } }.toSet()
