@@ -50,6 +50,10 @@ object PresencePage {
         with(view.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
+            // A signed-in page of Twitch's needs neither the phone's files nor other apps' content: off, as on the
+            // login pages (file access is off by default on current Android already; said outright here).
+            allowFileAccess = false
+            allowContentAccess = false
             // Sound never starts by itself (muted video still autoplays); the script mutes the rest.
             mediaPlaybackRequiresUserGesture = true
             setSupportMultipleWindows(false)

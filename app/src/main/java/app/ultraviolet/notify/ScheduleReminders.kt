@@ -22,8 +22,10 @@ import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,7 +47,12 @@ class ScheduleReminders @Inject constructor(@ApplicationContext private val cont
         p[keysKey].orEmpty().filterTo(HashSet()) { k -> (atOf(k) ?: 0) > now - STALE_MS }
     }
 
-    suspend fun set(channelId: String, login: String, name: String, at: Long, title: String, on: Boolean) {
+    /**
+     * The job and the list of keys change together, also when the caller's scope ends in between (the bell's row
+     * scrolled away or was reloaded): a job without its key would fire with the bell shown as off, a key without
+     * its job would show the bell as on and never fire.
+     */
+    suspend fun set(channelId: String, login: String, name: String, at: Long, title: String, on: Boolean) = withContext(NonCancellable) {
         val key = key(channelId, at)
         val wm = WorkManager.getInstance(context)
         if (on) {
@@ -65,6 +72,7 @@ class ScheduleReminders @Inject constructor(@ApplicationContext private val cont
             val kept = p[keysKey].orEmpty().filter { (atOf(it) ?: 0) > now - STALE_MS }.toSet()
             p[keysKey] = if (on) kept + key else kept - key
         }
+        Unit
     }
 
     companion object {
