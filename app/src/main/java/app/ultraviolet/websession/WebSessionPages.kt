@@ -29,6 +29,8 @@ enum class WebSessionPurpose {
     GiftSubs,
     /** Buying Bits: Twitch's chat, whose Bits button has "Get Bits" (no API sells Bits). */
     BuyBits,
+    /** Approving the Android TV login (TvLoginStore) on twitch.tv/activate; the route's login is the code. */
+    Activate,
     ;
 
     /** Twitch's checkout runs in this page: payment providers' pages stay in it too. */
@@ -162,7 +164,7 @@ class WebSessionPages @Inject constructor(
             when (purpose) {
                 WebSessionPurpose.Follow -> follows.recheck(channelId, before = false)
                 WebSessionPurpose.Unfollow -> follows.recheck(channelId, before = true)
-                WebSessionPurpose.Points, WebSessionPurpose.Subscribe, WebSessionPurpose.GiftSubs, WebSessionPurpose.BuyBits -> Unit
+                WebSessionPurpose.Points, WebSessionPurpose.Subscribe, WebSessionPurpose.GiftSubs, WebSessionPurpose.BuyBits, WebSessionPurpose.Activate -> Unit
             }
         }
     }
