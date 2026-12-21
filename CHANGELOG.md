@@ -8,6 +8,51 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.37] – 2026-12-21
+
+### Added
+- Settings › Data saver shows what the app used today and this month, on mobile data and on Wi-Fi, and offers a
+  daily mobile data limit (250 MB to 10 GB): once it's used up, streams play in the lowest quality, audio only or
+  stop, until midnight or Wi-Fi. A note says so when it happens.
+- Remind me: a bell on scheduled streams (Following › Activity and the channel page's schedule) posts a notification
+  when the stream is due to start. Streams starting within the hour say "Soon · in 25 min".
+- Follow categories: the pin on a category's screen puts it in a "Your categories" row on Following, and its bell
+  adds it to the category alerts (a notification when a followed channel plays it; needs go-live notifications on).
+- The streak chip under the player shows a ring for the minutes watched here while the stream isn't counted yet,
+  pops a flame and says "Streak kept!" for a moment when Twitch confirms it, and gets a small dot when Twitch offers
+  to share the streak.
+- In landscape with chat hidden, the streak chip sits under the stream info over the video (tap for the sheet).
+- When Twitch calls the twitch.tv login expired, the start screen says so with a one-tap "log in again", and the
+  note in chat has a Log in again button. Logging in again in the app renews the twitch.tv login too.
+- Tap the streak chip for a watch streak sheet: the count, what the status means and what to do, when Twitch paid
+  the bonus, switches for the watch streak and auto-lurk lists, and Share when Twitch offers it.
+- Translate a chat message: hold it and tap Translate. It opens in Google Translate's pop-up over the app (or DeepL
+  or another translation app on the phone); the text goes only to that app.
+- Pronouns: chatters' pronouns from pronouns.alejo.io (the ones set for Chatterino and 7TV users) show small before
+  their name in chat and on their user card. Settings › Chat › Pronouns turns it off; only usernames are sent.
+- TV login (Settings, under the twitch.tv login): approve the app as an Android TV device once, and follows, bonus
+  claims, redeems, cheers and drop claims are tried with that login first. Twitch doesn't ask its TV app for the
+  integrity check that refuses them now, so they may work without opening Twitch's page; if Twitch refuses, the
+  app goes the usual way. Same account only, stored encrypted, never in backups.
+- Watch stats (home ⋮ › Watch stats): time watched in the app over 7 days, 30 days, this year or all time, days
+  watched and the longest run of days in a row, by day of the week, most watched channels and top categories (tap
+  to open them), and a recap to share. Counts the player, mini player, multi-view and background lurks; kept on the
+  phone only, with a switch and Clear.
+- Tablets and foldables: held upright on a wide screen (600 dp and more), the channel puts chat beside the video with
+  the stream info under it. On very wide windows (840 dp and more, a tablet or unfolded foldable on its side) the
+  start screen stays beside the open channel; a channel tapped there takes the current one's place.
+
+### Changed
+- The watch streak under the player is now one coloured chip with the same status as on Following: kept (green,
+  only once Twitch confirmed this stream), not confirmed or saving (amber), at risk or missed (red), with the count.
+  Before, it said "kept" for 12 hours after a bonus, so a second stream the same day looked safe when it wasn't.
+- Browse › Recommended now starts from the categories you watch most in the app, then those your live follows are in.
+
+### Fixed
+- Logging in with another account after Twitch ended the previous login by itself (expired or revoked) no longer
+  keeps the previous account's twitch.tv login, watch streaks, follows and lurks: they are cleared first, as at a
+  logout. Before, a login approved in the browser could cheer, follow and play ad-free as the old account.
+
 ## [1.8.36] – 2026-12-21
 
 ### Changed
