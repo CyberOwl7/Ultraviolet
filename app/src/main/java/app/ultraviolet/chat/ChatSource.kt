@@ -177,6 +177,9 @@ class ChatNetworkWatcher @Inject constructor(
     @Volatile private var current: Network? = null
     @Volatile private var lost = false
 
+    // Chats start and end on different threads (a screen's scope, the app's): one at a time here, or a release
+    // crossing an acquire could unregister the new callback and leave the old one registered for good.
+    @Synchronized
     fun acquire() {
         if (users.incrementAndGet() != 1) return
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
@@ -206,6 +209,7 @@ class ChatNetworkWatcher @Inject constructor(
         runCatching { cm.registerDefaultNetworkCallback(cb) }.onSuccess { callback = cb }
     }
 
+    @Synchronized
     fun release() {
         if (users.decrementAndGet() != 0) return
         val cb = callback ?: return

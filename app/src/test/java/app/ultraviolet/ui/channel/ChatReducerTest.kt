@@ -103,6 +103,16 @@ class ChatReducerTest {
         assertTrue(lines[1] is ChatLine.Message)
     }
 
+    @Test fun `with cards off a backfilled notice does not repeat a message history already shows`() {
+        reducer.eventCards = false
+        // History lists a notice's message as a plain message (ChatHistory), and tells the reducer.
+        lines += ChatLine.Message(msg("m"), deleted = false, mentionsMe = false, historical = true)
+        reducer.noteShown(listOf("m"))
+        reducer.apply(ChatEvent.Backfill(listOf(ChatEvent.Notice("n", "resub", "x resubscribed", msg("m"), NoticeInfo(NoticeCategory.RESUB)))))
+        assertEquals(1, messages().size)
+        assertEquals(lines.size, lines.map { it.key }.toSet().size) // the list's keys stay unique
+    }
+
     @Test fun `backfill puts missed messages in time order and skips known ones`() {
         reducer.apply(ChatEvent.Message(msg("a", at = "2026-11-25T10:00:00Z")))
         reducer.apply(ChatEvent.Message(msg("d", at = "2026-11-25T10:05:00Z")))

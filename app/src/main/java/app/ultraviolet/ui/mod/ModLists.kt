@@ -133,7 +133,10 @@ class ModListsViewModel @Inject constructor(
         viewModelScope.launch {
             when (val r = actions.banned(channel, after)) {
                 is ModResult.Ok -> _state.update {
-                    it.copy(banned = (if (after == null) emptyList() else it.banned.orEmpty()) + r.value.data, bannedCursor = r.value.nextCursor)
+                    // Each user once: the list is keyed by user, and the same page can arrive twice ("Load more"
+                    // tapped twice) or overlap the last one (a ban added meanwhile shifts the pages).
+                    val all = ((if (after == null) emptyList() else it.banned.orEmpty()) + r.value.data).distinctBy { b -> b.userId }
+                    it.copy(banned = all, bannedCursor = r.value.nextCursor)
                 }
                 is ModResult.Failed -> _state.update { it.copy(banned = it.banned.orEmpty(), error = describe(context, r.error)) }
             }

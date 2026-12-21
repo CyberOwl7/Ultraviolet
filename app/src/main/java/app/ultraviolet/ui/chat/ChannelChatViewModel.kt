@@ -792,9 +792,16 @@ class ChannelChatViewModel @Inject constructor(
                 }
                 launch {
                     delay(WatchStreaks.WATCHED_AFTER_MS)
-                    runCatching { directory.stream(user) }.getOrNull()?.let {
-                        // For the reminder only; whether the streak grew is Twitch's count alone (the reads below).
-                        streaks.recordWatched(user.id, it.id)
+                    // Asked again when the read fails (a dropout in that minute): left at one try, a stream watched
+                    // for hours stayed unrecorded, and the streak check later reminded about it or lurked it.
+                    for (attempt in 1..WATCHED_READ_TRIES) {
+                        val stream = runCatching { directory.stream(user) }.getOrNull()
+                        if (stream != null) {
+                            // For the reminder only; whether the streak grew is Twitch's count alone (the reads below).
+                            streaks.recordWatched(user.id, stream.id)
+                            break
+                        }
+                        delay(WATCHED_READ_RETRY_MS)
                     }
                 }
                 launch {
@@ -872,7 +879,7 @@ class ChannelChatViewModel @Inject constructor(
         if (!gql.hasLogin) return
         catching { gql.watchStreak(channelId) }
             .onSuccess { s ->
-                if (s != null && s.count != lastStreakCount) DebugLog.log("streaks", "Watch streak in $login (Twitch): ${lastStreakCount?.let { "$it → " }.orEmpty()}${s.count}")
+                if (s != null && s.count != lastStreakCount) DebugLog.log("streaks", "Watch streak here (Twitch): ${lastStreakCount?.let { "$it → " }.orEmpty()}${s.count}")
                 if (s != null) lastStreakCount = s.count
                 s?.let { streaks.recordCount(channelId, it.count) }
                 if (s != null) _shareableStreak.value = s.takeIf { it.shareable }
@@ -889,6 +896,8 @@ class ChannelChatViewModel @Inject constructor(
             if (!claimNeedsPage) pointsProblem.value = R.string.points_unavailable
             return
         } ?: return
+        // Read again: the note about a failed read has had its day (it stayed until the screen was opened anew).
+        if (pointsProblem.value == R.string.points_unavailable) pointsProblem.value = null
         // A rest known from a redemption stays until it ends when Twitch's list doesn't say (RewardAvailability).
         _points.value = keepKnownRests(_points.value, p, System.currentTimeMillis())
         val claim = p.claimId ?: return
@@ -905,27 +914,39 @@ class ChannelChatViewModel @Inject constructor(
             pressOnPage(claim)
             return
         }
-        when (gql.claim(channelId, claim)) {
-            ClaimResult.Claimed -> {
-                DebugLog.log("points", "Bonus claimed")
-                _points.update { if (it?.claimId == claim) it.copy(claimId = null) else it }
-                // The balance a moment later includes the bonus (with live points events it comes by itself).
-                if (pointsLive.value) return
-                delay(2_000)
-                runCatching { gql.channelPoints(login) }.getOrNull()?.let { _points.value = it }
+        // The same bonus comes twice (its points event, and a read of the points that lists it): claimed once. The
+        // second claim was refused by Twitch and left "claim failed" under the chat.
+        if (claim == claiming) return
+        claiming = claim
+        try {
+            when (gql.claim(channelId, claim)) {
+                ClaimResult.Claimed -> {
+                    DebugLog.log("points", "Bonus claimed")
+                    if (pointsProblem.value == R.string.points_claim_failed) pointsProblem.value = null
+                    _points.update { if (it?.claimId == claim) it.copy(claimId = null) else it }
+                    // The balance a moment later includes the bonus (with live points events it comes by itself).
+                    if (pointsLive.value) return
+                    delay(2_000)
+                    runCatching { gql.channelPoints(login) }.getOrNull()?.let { _points.value = it }
+                }
+                ClaimResult.IntegrityRequired -> {
+                    DebugLog.warn("points", "Claim refused: Twitch asks for an integrity check; auto-claim paused")
+                    claimNeedsPage = true
+                    pointsProblem.value = R.string.points_integrity
+                    pressOnPage(claim)
+                }
+                is ClaimResult.Failed -> {
+                    DebugLog.warn("points", "Claim failed")
+                    if (!claimNeedsPage) pointsProblem.value = R.string.points_claim_failed
+                }
             }
-            ClaimResult.IntegrityRequired -> {
-                DebugLog.warn("points", "Claim refused: Twitch asks for an integrity check; auto-claim paused")
-                claimNeedsPage = true
-                pointsProblem.value = R.string.points_integrity
-                pressOnPage(claim)
-            }
-            is ClaimResult.Failed -> {
-                DebugLog.warn("points", "Claim failed")
-                if (!claimNeedsPage) pointsProblem.value = R.string.points_claim_failed
-            }
+        } finally {
+            if (claiming == claim) claiming = null
         }
     }
+
+    /** The bonus whose automatic claim is on its way to Twitch (main thread, like everything here). */
+    private var claiming: String? = null
 
     private var pressJob: Job? = null
     private var lastPressMs = 0L
@@ -1043,6 +1064,9 @@ class ChannelChatViewModel @Inject constructor(
         const val POINTS_EVERY_MS = 5 * 60_000L
         /** Waits between re-reads of the watch streak after its bonus: right away, then twice more. */
         val STREAK_REREAD_MS = listOf(0L, 20_000L, 90_000L)
+        /** The read that notes a stream as watched: tried this often, this far apart, when it fails. */
+        const val WATCHED_READ_TRIES = 10
+        const val WATCHED_READ_RETRY_MS = 60_000L
         /** Re-checks of the watch streak after playback starts here (since the start): 3 in the first 10 minutes. */
         val STREAK_EARLY_AT_MS = listOf(3 * 60_000L, 6 * 60_000L, 10 * 60_000L)
         const val REFRESH_AFTER_REDEEM_MS = 1_500L

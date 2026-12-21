@@ -79,7 +79,7 @@ class ChatIdentityViewModel @Inject constructor(
             catching { gql.chatIdentity(login) }
                 .onSuccess { id -> _ui.update { it.copy(identity = id ?: it.identity, loading = false, loadFailed = id == null && it.identity == null) } }
                 .onFailure { e ->
-                    DebugLog.warn("identity", "Chat identity not available: ${e.javaClass.simpleName} ${e.message.orEmpty().take(120)}")
+                    DebugLog.warn("identity", "Chat identity not available: ${e.javaClass.simpleName}")
                     _ui.update { it.copy(loading = false, loadFailed = it.identity == null) }
                 }
         }
