@@ -120,7 +120,7 @@ much more.
 ### Watch streaks, channel points and auto-lurk
 
 - **Channel points:** live balance, optional **auto-claim** of the bonus chest, and a **rewards sheet** to redeem
-  rewards and power-ups from the app.
+  rewards and power-ups from the app. Star your favorite rewards per channel and show only those.
 - **Watch streaks:** your streak count, "kept / not confirmed / at risk" on the Following page, reminders, and help
   saving a **missed streak** by watching the past broadcast (or a clip) in time.
 - **Auto-lurk:** let the app watch chosen channels in the background (muted, lowest quality) so streaks and points

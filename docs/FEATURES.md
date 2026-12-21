@@ -230,6 +230,8 @@ of its usual 2,000 lines (up to 8,000 more).
   (`ViewerGql.redeem`; rewards that ask for a text take it in a dialog and then show up in chat as your message);
   Twitch's refusals are shown in words (not enough points, stream offline, limit reached, …). If Twitch wants its
   integrity check for it, **Redeem on Twitch's page** opens the signed-in popout chat (as for claiming).
+  The star on a reward makes it a favorite in that channel, and **Favorites only** lists just those; both are kept
+  per channel on the phone (`channels/FavoriteRewards.kt`) and are part of a settings backup.
 - **Bits & subs** (twitch.tv login; `ui/chat/BitsSheet.kt`): the diamond next to the points balance opens the
   viewer's Bits and a cheer box (amount, optional message, a confirmation before anything is spent). Cheering uses
   the web chat box's `sendCheer` mutation (`ViewerGql.sendCheer`, AutoMod check on); Twitch's integrity check, when
