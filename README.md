@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="Ultraviolet logo" width="128"></p>
+
 # Ultraviolet
 
 **An all-purpose, power-user Twitch app for Android.**
