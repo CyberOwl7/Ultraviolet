@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -115,8 +116,6 @@ class BrowseViewModel @Inject constructor(
     fun resetQuickFilters() = viewModelScope.launch { homePrefs.updateQuickFilters(null) }
     private var searchJob: Job? = null
     private var loadJob: Job? = null
-    /** Counts the loads: a cancelled one finishes after the next has started and must leave "refreshing" alone. */
-    private var loadRun = 0
     private var tagJob: Job? = null
     private var contacts: List<Contact> = emptyList()
 
@@ -148,7 +147,6 @@ class BrowseViewModel @Inject constructor(
     fun refresh() {
         _state.value.tag?.let(::searchTag)
         loadJob?.cancel()
-        val run = ++loadRun
         _state.update { it.copy(refreshing = true, error = null) }
         loadJob = viewModelScope.launch {
             try {
@@ -168,7 +166,8 @@ class BrowseViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.update { it.copy(error = NetworkDiagnostics.explain(context, e)) }
             } finally {
-                if (run == loadRun) _state.update { it.copy(refreshing = false) }
+                // Cancelled: the next load has started, and "refreshing" is its to clear.
+                if (isActive) _state.update { it.copy(refreshing = false) }
             }
         }
     }

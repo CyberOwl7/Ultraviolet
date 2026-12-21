@@ -19,7 +19,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
-import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.MainActivity
@@ -84,7 +83,7 @@ class LiveCheckWorker @AssistedInject constructor(
             // first check after a long outage (Twitch down, no DNS, the data saver cutting mobile data) could
             // be hours away.
             val again = runAttemptCount < MAX_RETRIES
-            DebugLog.error("live-check", "Check failed (${describe(e)}), " + if (again) "retrying soon" else "left to the next check")
+            DebugLog.error("live-check", "Check failed (${DebugLog.kind(e)}), " + if (again) "retrying soon" else "left to the next check")
             return if (again) Result.retry() else Result.success()
         }
         runCatching { liveSeen.record(streams) } // for pre-loading emotes of channels live in the last 7 days
@@ -160,12 +159,8 @@ class LiveCheckWorker @AssistedInject constructor(
     /** Category and title alerts (StreamAlerts.kt), with their own memory of what matched. */
     private suspend fun alerts(streams: List<app.ultraviolet.twitch.helix.Stream>, quiet: Boolean) {
         runCatching { streamAlerts.check(streams, mutedChannels.current(), silent = quiet || !canNotify()) }
-            .onFailure { DebugLog.error("live-check", "Alerts failed (${describe(it)})") }
+            .onFailure { DebugLog.error("live-check", "Alerts failed (${DebugLog.kind(it)})") }
     }
-
-    /** For the debug log: what failed, without its message (host names, Twitch's answer). */
-    private fun describe(e: Throwable): String =
-        e.javaClass.simpleName + ((e as? TwitchApiException)?.let { " ${it.status}" } ?: "")
 
     private fun canNotify(): Boolean = canPostNotifications(applicationContext)
 

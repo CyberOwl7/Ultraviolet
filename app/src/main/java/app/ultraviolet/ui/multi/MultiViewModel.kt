@@ -24,6 +24,7 @@ import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.multi.MultiViewService
 import app.ultraviolet.multi.MultiViewSetup
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.playback.stoppedOnPurpose
 import app.ultraviolet.settings.AwayAction
 import app.ultraviolet.settings.PlayerUiPrefs
 import app.ultraviolet.settings.awayAction
@@ -349,7 +350,7 @@ class MultiViewModel @Inject constructor(
                     if (tile.player.isPlaying || !tile.player.playWhenReady) return@collect
                 }
                 // Stopped meanwhile, or over: it starts from live anyway once it is started again.
-                if (tile.ended || stoppedOnPurpose(tile.player)) return@collect
+                if (tile.ended || tile.player.stoppedOnPurpose) return@collect
                 tile.player.seekToDefaultPosition()
                 tile.player.prepare()
                 if (started) tile.player.play()
@@ -363,19 +364,12 @@ class MultiViewModel @Inject constructor(
         tile.speed.forgetOffset() // the other copy's timeline: measured afresh at the live edge
         // Stopped: the copy is only set, and loads when the tiles start again. Preparing it here would start it
         // (a stop leaves the player's play-when-ready on).
-        val stopped = stoppedOnPurpose(tile.player)
+        val stopped = tile.player.stoppedOnPurpose
         tile.player.setMediaItem(mediaItem(tile, url))
         if (stopped) return
         tile.player.prepare()
         if (started) tile.player.play()
     }
-
-    /**
-     * Stopped with its stream kept (the notification's Stop, leaving the app set to stop, the data saver): [onBack]
-     * or the data saver start it again, and nothing else may (an ad break ending, a backup copy found).
-     */
-    private fun stoppedOnPurpose(player: Player): Boolean =
-        player.mediaItemCount > 0 && player.playbackState == Player.STATE_IDLE && player.playerError == null
 
     private fun mediaItem(tile: Tile, url: String): MediaItem = MediaItem.Builder()
         .setMediaId(tile.login)

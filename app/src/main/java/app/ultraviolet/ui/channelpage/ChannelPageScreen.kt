@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.login.LoginWebLinks
 import app.ultraviolet.ui.weblogin.WebLoginCleanup
 import app.ultraviolet.websession.WebSessionPurpose
 import kotlinx.serialization.Serializable
@@ -216,7 +217,7 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
                                         val uri: Uri = request.url
                                         if (uri.scheme == "https" && ChannelPageLinks.staysInside(uri.host, uri.path)) return false
                                         // Approving the TV login: the activation page (a login page otherwise) stays too.
-                                        if (uri.scheme == "https" && signedIn?.purpose == WebSessionPurpose.Activate && uri.host?.lowercase().let { it == "twitch.tv" || it?.endsWith(".twitch.tv") == true }) return false
+                                        if (uri.scheme == "https" && signedIn?.purpose == WebSessionPurpose.Activate && LoginWebLinks.staysInside(uri.host)) return false
                                         // Checkout: a payment provider's page (PayPal, a bank's card check) belongs to it.
                                         if (uri.scheme == "https" && signedIn?.purpose?.purchase == true) return false
                                         if (uri.scheme == "http" || uri.scheme == "https") {

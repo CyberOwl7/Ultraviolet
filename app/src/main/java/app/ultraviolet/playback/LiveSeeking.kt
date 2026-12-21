@@ -13,6 +13,14 @@ import app.ultraviolet.twitch.playback.LiveSeek
 import app.ultraviolet.twitch.playback.ProgramTimeDrift
 
 /**
+ * Stopped with its stream kept (leaving the app or closing the PiP window set to stop, the multi-view's Stop, the
+ * data saver): whoever stopped it starts it again, nothing else may (an ad break ending, a backup copy found, the
+ * network coming back).
+ */
+internal val Player.stoppedOnPurpose: Boolean
+    get() = mediaItemCount > 0 && playbackState == Player.STATE_IDLE && playerError == null
+
+/**
  * Seeks a live stream to [targetPhoneMs] behind live (the latency target in the phone's clock, see
  * LiveSpeedControl.targetPhoneMs), instead of Media3's default position: that one comes from the target the media
  * item was set up with, which is stale once LatencyGovernor raised it, so "jump to live" would land closer to live

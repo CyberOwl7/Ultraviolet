@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
+import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.NowPlaying
@@ -312,7 +313,7 @@ class Whispers @Inject constructor(
     }
 
     private fun received(w: app.ultraviolet.twitch.helix.Whisper) {
-        val reading = openConversation == w.fromId && ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val reading = openConversation == w.fromId && appOnScreen()
         add(w.fromId, w.fromLogin, w.fromName, Line(fromMe = false, text = w.text, atMs = System.currentTimeMillis()), unread = !reading)
         if (!reading) notify(w.fromId)
     }

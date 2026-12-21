@@ -267,7 +267,7 @@ class StreakWorker @AssistedInject constructor(
         val streamId = session.streamIds.lastOrNull() ?: return
         val savedAt = streaks.savedAt(channel.id, streamId) ?: return
         if (System.currentTimeMillis() - savedAt < SAVE_CONFIRM_AFTER_MS) return
-        val outcome = streaks.readAfterStream(gql, channel.id, session, channel.login)
+        val outcome = streaks.readAfterStream(gql, channel.id, session)
         if (outcome != AfterStream.Outcome.Suspended) return
         if (System.currentTimeMillis() > saving.deadlineMillis) return
         // Twitch is still asked on later checks (it may count a save late), but saves stop after a few.
@@ -286,16 +286,17 @@ class StreakWorker @AssistedInject constructor(
     private suspend fun missed(channel: StreakChannel, autoSave: Boolean, quiet: Boolean, told: Boolean, archives: Archives) {
         // Noted on every check: the first time it was seen offline bounds when its stream's clips can have been made.
         streaks.session(channel.id)?.let { streaks.sawOffline(channel.id, it) }
+        // Its save is playing right now (it reads as not saved until it played through): left to that save. Looked at
+        // before the record is read: a save that ends in between has written its result by then.
+        if (saver.savingChannel == channel.id) return
         var missed = streaks.missedStream(channel.id)
         if (missed?.handled == true) return
-        // Its save is playing right now (it reads as not saved until it played through): left to that save.
-        if (saver.savingChannel == channel.id) return
         // Watched here: Twitch may still have suspended the streak (that watch didn't count), which its answer tells.
         val session = missed?.session ?: streaks.session(channel.id)?.takeIf {
             WatchStreaks.asksAfterStream(streaks.status(channel.id, live = false, marked = true), it)
         } ?: return
         // Twitch's word first: watched elsewhere (intact) or already gone (lost) needs no save and no notification.
-        if (gql.hasLogin && streaks.readAfterStream(gql, channel.id, session, channel.login) != null) {
+        if (gql.hasLogin && streaks.readAfterStream(gql, channel.id, session) != null) {
             missed = streaks.missedStream(channel.id)
         }
         if (missed == null || missed.handled) return

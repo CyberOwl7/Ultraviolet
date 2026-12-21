@@ -280,10 +280,8 @@ class PlaybackResilience(
     private suspend fun followNetwork() {
         var wasOnline = network.current().online
         network.state.collect { state ->
-            // Stopped with its stream kept (leaving the app set to stop, the multi-view's Stop, the data saver):
-            // whoever stopped it starts it again. The network coming back must not, nobody may be watching.
-            val stopped = player.mediaItemCount > 0 && player.playbackState == Player.STATE_IDLE && player.playerError == null
-            if (stopped) {
+            // The network coming back must not start it: nobody may be watching.
+            if (player.stoppedOnPurpose) {
                 wasOnline = state.online
                 return@collect
             }
