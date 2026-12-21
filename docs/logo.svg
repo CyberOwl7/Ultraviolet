@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="16 16 76 76">
+  <title>Ultraviolet</title>
+  <rect x="16" y="16" width="76" height="76" rx="17" fill="#2A0F5C"/>
+  <path fill="#B388FF" d="M54,30a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z"/>
+  <path fill="#7C4DFF" d="M54,35a19,19 0,1 1,0 38a19,19 0,1 1,0 -38z"/>
+  <path fill="#FFFFFF" d="M48,43L66,54L48,65Z"/>
+  <path fill="none" stroke="#E1D4FF" stroke-width="3" stroke-linecap="round" d="M54,22L54,26M76.6,31.4L73.8,34.2M86,54L82,54M31.4,31.4L34.2,34.2M22,54L26,54"/>
+</svg>
