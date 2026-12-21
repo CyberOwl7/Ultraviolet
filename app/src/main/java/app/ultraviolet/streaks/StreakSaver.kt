@@ -57,6 +57,11 @@ class StreakSaver @Inject constructor(
     @ApplicationContext private val context: Context,
     private val player: BackgroundPlayer,
 ) {
+    /** The channel whose missed stream is being saved right now (null: none); StreakWorker leaves that one to the save. */
+    @Volatile
+    var savingChannel: String? = null
+        private set
+
     /** From StreakWorker: starts saving [channelId]'s missed [streamId] with [target] if everything allows it ([name]: for its notification). */
     suspend fun tryStart(channelId: String, name: suspend () -> String, streamId: String, target: SaveTarget): Boolean {
         val block = player.blocked()
@@ -64,6 +69,7 @@ class StreakSaver @Inject constructor(
             DebugLog.log(TAG, "Streak save not started: ${player.reason(block)}")
             return false
         }
+        savingChannel = channelId
         val title = try {
             name() // looked up only now that the save starts
         } catch (e: Throwable) {
@@ -81,7 +87,10 @@ class StreakSaver @Inject constructor(
             .isSuccess
     }
 
-    internal fun ended() = player.release(BackgroundPlayer.SAVE_KEY)
+    internal fun ended() {
+        savingChannel = null
+        player.release(BackgroundPlayer.SAVE_KEY)
+    }
 
     internal companion object {
         const val TAG = "streaks"
@@ -141,6 +150,10 @@ class StreakSaveService : Service() {
         job = scope.launch {
             var saved = false
             try {
+                // Noted as not saved before it plays: if the app's process ends meanwhile (Android, an update, a
+                // crash), the next check still finds it and tries again or tells the user, instead of taking the
+                // save as under way for good. The mark goes once it played through (WatchStreaks.vodWatched).
+                markFailed(channelId, streamId)
                 val p = ExoPlayer.Builder(this@StreakSaveService)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
                     .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays

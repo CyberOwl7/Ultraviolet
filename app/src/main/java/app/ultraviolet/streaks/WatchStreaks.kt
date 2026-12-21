@@ -290,6 +290,8 @@ class WatchStreaks @Inject constructor(
                 val channelId = key.name.removePrefix("saving_")
                 p[savedKey(channelId)] = v.substringBefore(':')
                 p[savedAtKey(channelId)] = "${v.substringBefore(':')}:${System.currentTimeMillis()}"
+                // Played through: the save's "not saved" mark (set while it plays, see setSaveFailed) is off.
+                if (p[saveFailedKey(channelId)] == v.substringBefore(':')) p.remove(saveFailedKey(channelId))
                 found = true
             }
         }
@@ -346,7 +348,11 @@ class WatchStreaks @Inject constructor(
         it.remove(saveFailedKey(channelId))
     }
 
-    /** StreakSaveService couldn't save the missed [streamId]: the next check tells the user instead. */
+    /**
+     * StreakSaveService couldn't save the missed [streamId]: the next check tries again or tells the user instead.
+     * Also set when its save starts, until it played through ([vodWatched]): a save cut short with the app's process
+     * then reads as failed, not as under way.
+     */
     suspend fun setSaveFailed(channelId: String, streamId: String) = context.watchStreaks.edit { it[saveFailedKey(channelId)] = streamId }
 
     /**
@@ -697,14 +703,15 @@ enum class StreakReminder {
 
 /**
  * Asks Twitch about the streak in [channelId] while it is offline after [session] (the plain answer, then, when that
- * has no streak, the one with suspended streaks) and records it ([WatchStreaks.recordAfter]). [label]: the channel
- * for the log. Null: no answer (no twitch.tv login, or Twitch didn't answer).
+ * has no streak, the one with suspended streaks) and records it ([WatchStreaks.recordAfter]). [label]: the channel's
+ * name, which the callers still pass; the log names the channel by its ID only. Null: no answer (no twitch.tv login,
+ * or Twitch didn't answer).
  */
 suspend fun WatchStreaks.readAfterStream(
     gql: app.ultraviolet.twitch.publicapi.ViewerGql,
     channelId: String,
     session: StreakSession,
-    label: String,
+    @Suppress("UNUSED_PARAMETER") label: String,
 ): AfterStream.Outcome? {
     val active = app.ultraviolet.twitch.catching { gql.watchStreak(channelId) }.getOrNull() ?: return null
     val all = if (active.count > 0) null else app.ultraviolet.twitch.catching { gql.watchStreak(channelId, includeSuspended = true) }.getOrNull()
@@ -712,7 +719,7 @@ suspend fun WatchStreaks.readAfterStream(
     if (recordAfter(channelId, after)) {
         app.ultraviolet.debug.DebugLog.log(
             "streaks",
-            "After the stream in $label, Twitch says: ${after.outcome ?: "unknown"} (streak ${active.count}, with suspended ${all?.count ?: "-"}, state ${all?.state ?: active.state})",
+            "After the stream in channel $channelId, Twitch says: ${after.outcome ?: "unknown"} (streak ${active.count}, with suspended ${all?.count ?: "-"}, state ${all?.state ?: active.state})",
         )
     }
     return after.outcome
