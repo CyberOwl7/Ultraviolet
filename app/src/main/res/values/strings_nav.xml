@@ -16,7 +16,7 @@
     <string name="nav_search_guest">Searching needs a login. Press Enter to open a channel by its name.</string>
     <string name="nav_browse_guest">Categories, search and recommendations need a login.</string>
     <string name="nav_recommended">Recommended</string>
-    <string name="nav_recommended_from">Live in the categories your follows stream in now: %1$s</string>
+    <string name="nav_recommended_from">Live in the categories you watch most and your follows stream in now: %1$s</string>
     <string name="nav_top_categories">Top categories</string>
     <string name="nav_top_streams">Top live streams</string>
     <string name="nav_load_more">Load more</string>

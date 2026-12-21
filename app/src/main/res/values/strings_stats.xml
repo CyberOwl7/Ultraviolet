@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Watch stats</string>
+    <string name="stats_range_week">7 days</string>
+    <string name="stats_range_month">30 days</string>
+    <string name="stats_range_year">This year</string>
+    <string name="stats_range_all">All time</string>
+    <string name="stats_watched">watched</string>
+    <string name="stats_days">days</string>
+    <string name="stats_run">days in a row</string>
+    <string name="stats_weekdays">By day of the week</string>
+    <string name="stats_top_channels">Most watched channels</string>
+    <string name="stats_top_categories">Top categories</string>
+    <string name="stats_share">Share recap</string>
+    <string name="stats_recap_title">My Twitch recap (%1$s)</string>
+    <string name="stats_empty">Nothing watched in this time yet. Time counts while a stream plays here: the player, the mini player, multi-view and background lurks.</string>
+    <string name="stats_off">Watch stats are turned off.</string>
+    <string name="stats_keep">Keep watch stats</string>
+    <string name="stats_keep_summary">Counts the time streams play in the app, per channel and day. Kept on this phone only.</string>
+    <string name="stats_clear">Clear watch stats</string>
+    <string name="stats_clear_text">Delete all the watch time kept so far? Recommendations from it start over too.</string>
+    <string name="stats_clear_confirm">Clear</string>
+</resources>

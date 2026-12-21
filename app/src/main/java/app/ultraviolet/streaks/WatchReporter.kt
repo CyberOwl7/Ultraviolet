@@ -110,6 +110,9 @@ class WatchReporter @Inject constructor(
         }
     }
 
+    /** The players registered now (main player, multi-view tiles, background lurks), for the watch time log. */
+    internal fun active(): List<Watch> = watches.value
+
     /** Registers a player that can earn watched minutes (see [Watch]); close the result when it stops. */
     fun track(login: String, rank: () -> Int, stream: Stream? = null, playing: () -> Boolean): Watch =
         Watch(login, rank, stream, playing).also { w -> watches.update { it + w } }
