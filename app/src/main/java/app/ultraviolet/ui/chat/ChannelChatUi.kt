@@ -131,6 +131,7 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
     val points by chatVm.points.collectAsStateWithLifecycle()
     val shareable by chatVm.shareableStreak.collectAsStateWithLifecycle()
     var sharing by rememberSaveable { mutableStateOf(false) }
+    var streakDetails by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         ConnectionPill(status)
         shared?.let { SharedChatBanner(it, onDismiss = { chatVm.dismiss(it.key) }) }
@@ -149,6 +150,21 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
             // The balance comes from the twitch.tv login, which Bits and the checkout pages need too.
             onBits = if (points.balance != null) chatVm::openBits else null,
             onShareStreak = shareable?.let { { sharing = true } },
+            onStreakDetails = { streakDetails = true },
+        )
+    }
+    if (streakDetails) {
+        StreakSheet(
+            points,
+            onReminder = chatVm::setStreakReminder,
+            onLurkList = chatVm::setLurkListed,
+            onShare = shareable?.let {
+                {
+                    streakDetails = false
+                    sharing = true
+                }
+            },
+            onDismiss = { streakDetails = false },
         )
     }
     shareable?.takeIf { sharing }?.let { streak ->
@@ -324,9 +340,13 @@ private fun PointsRow(
     onBits: (() -> Unit)? = null,
     /** Twitch offers to share the watch streak in chat: opens the share dialog. */
     onShareStreak: (() -> Unit)? = null,
+    /** Opens the watch streak sheet (StreakSheet). */
+    onStreakDetails: () -> Unit = {},
 ) {
-    // "Kept" never where the channel's settings say watch streaks are off.
-    val streakShown = points.streak?.let { it.count != null || (it.keptRecently() && !points.streaksOff) } == true
+    // The status chip when the status is known (as on Following); else the count, or "kept" (never where the
+    // channel's settings say watch streaks are off).
+    val streakShown = points.status != null ||
+        points.streak?.let { it.count != null || (it.keptRecently() && !points.streaksOff) } == true
     if (points.balance == null && !streakShown && !points.streakReminder && !points.lurkListed && points.problem == null && !points.bonusReady && !points.streaksOff && onShareStreak == null) return
     // Two lines: balance, bonus, streak and the two list buttons (watch streak, auto-lurk); then any problem and its "Claim on Twitch's page"
     // (on one line they didn't fit a phone, and the button was squeezed into a letters-wide column).
@@ -358,8 +378,12 @@ private fun PointsRow(
             }
             // A bonus chest waits (live points events or the last read); tap: claim it with Twitch's own button.
             if (points.bonusReady) app.ultraviolet.ui.live.BonusReadyChip(onClaimOnPage)
-            // The streak: its length if the user shared it in chat, "kept" once Twitch paid this stream's streak bonus.
-            points.streak?.let {
+            // The streak: one chip with this stream's status (kept only once Twitch confirmed it for this stream;
+            // at risk, not confirmed, missed, saving), tap for details. Without a status: the count or "kept".
+            val status = points.status
+            if (status != null) {
+                Box(Modifier.weight(1f)) { StreakChip(status, onClick = onStreakDetails) }
+            } else points.streak?.let {
                 val kept = it.keptRecently() && !points.streaksOff
                 val count = it.count
                 if (count != null || kept) {
