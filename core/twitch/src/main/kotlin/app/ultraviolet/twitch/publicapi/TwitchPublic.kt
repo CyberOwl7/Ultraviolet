@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -47,6 +48,21 @@ class TwitchPublic(
     }
 
     suspend fun channel(login: String): PublicChannel? = channels(logins = listOf(login)).firstOrNull()
+
+    /** Follower count and Partner/Affiliate status by channel ID; unknown channels are left out. */
+    suspend fun stats(ids: List<String>): Map<String, ChannelStats> = ids.chunked(MAX_BATCH).flatMap { batch ->
+        val data = query(STATS_QUERY) { putJsonArray("ids") { batch.forEach { add(JsonPrimitive(it)) } } }
+        val users = data["users"] as? JsonArray ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
+        users.mapNotNull { e ->
+            val u = e as? JsonObject ?: return@mapNotNull null
+            val roles = u.obj("roles")
+            (u.str("id") ?: return@mapNotNull null) to ChannelStats(
+                followers = (u.obj("followers")?.get("totalCount") as? JsonPrimitive)?.intOrNull,
+                partner = (roles?.get("isPartner") as? JsonPrimitive)?.booleanOrNull == true,
+                affiliate = (roles?.get("isAffiliate") as? JsonPrimitive)?.booleanOrNull == true,
+            )
+        }
+    }.toMap()
 
     /** The most watched live streams right now. */
     suspend fun topStreams(first: Int = 30): List<Stream> {
@@ -139,6 +155,12 @@ class TwitchPublic(
             }
         """.trimIndent()
 
+        private val STATS_QUERY = """
+            query ChannelStats(${'$'}ids: [ID!]) {
+              users(ids: ${'$'}ids) { id followers { totalCount } roles { isAffiliate isPartner } }
+            }
+        """.trimIndent()
+
         private val TOP_STREAMS_QUERY = """
             query TopStreams(${'$'}first: Int) {
               streams(first: ${'$'}first) {
@@ -161,3 +183,6 @@ class TwitchPublic(
 
 /** A channel and, while it's live, its stream. */
 data class PublicChannel(val user: User, val stream: Stream?)
+
+/** How big a channel is: its followers (null when Twitch doesn't say) and whether it is a Partner (verified) or Affiliate. */
+data class ChannelStats(val followers: Int?, val partner: Boolean, val affiliate: Boolean)

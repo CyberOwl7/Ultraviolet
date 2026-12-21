@@ -92,6 +92,8 @@ class CreatorSupportViewModel @Inject constructor(
     fun setEnabled(on: Boolean) = viewModelScope.launch { support.setEnabled(on) }
     fun setPriority(on: Boolean) = viewModelScope.launch { support.setPriority(on) }
 
+    fun setPinInSearch(on: Boolean) = viewModelScope.launch { support.setPinInSearch(on) }
+
     /** App start: whether to ask, and keep the background check running while it is on. */
     fun checkPrompt() = viewModelScope.launch {
         support.ensureScheduled()
@@ -117,7 +119,7 @@ class CreatorSupportViewModel @Inject constructor(
 
 /**
  * Settings › Creator support: lurk the app creator's channel (CreatorSupport), optionally with priority, and (with an
- * account) follow it.
+ * account) follow it; and whether it is shown on top of the search.
  */
 internal fun LazyListScope.creatorSupportSettings() {
     item { CreatorSupportSection() }
@@ -161,6 +163,9 @@ private fun CreatorSupportSection(vm: CreatorSupportViewModel = hiltViewModel())
                 )
                 if (!exempt) TextButton(onClick = { requestAutoLurkExemption(context) }) { Text(stringResource(R.string.autolurk_exempt_fix)) }
             }
+        }
+        SwitchRow(stringResource(R.string.creator_support_pin), stringResource(R.string.creator_support_pin_summary, login), prefs.pinInSearch) {
+            vm.setPinInSearch(it)
         }
         if (vm.loggedIn) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

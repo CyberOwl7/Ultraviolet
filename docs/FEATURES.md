@@ -30,6 +30,10 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   - *Browse:* search channels and categories, top categories (tap for that category's live streams), top live streams,
     and *Recommended*: live channels you don't follow in the categories your live follows are streaming in (Helix has
     no recommendations endpoint, so this is what "recommended" means here). Guests get the top streams and open by name.
+    Channel results are ranked (`ui/home/ChannelRanking.kt`): the name typed in full first, then by followers,
+    Partner status (shown as a tick), being live and how well the name matches. Follower counts come from Twitch's
+    website API; if that fails, Partner status from Helix still counts. The app creator's channel is on top with an
+    "App developer" badge while the box is empty or the typed letters begin its name (off in *Settings › Creator support*).
   - *Moderation* (the moderation screen) appears when you moderate a channel that was live in the past 14 days (live
     now, or a past broadcast in that time) or streamed yourself in that time; checked at most once a day. Channels
     with past broadcasts turned off only count while live. Menu › Moderation always works.
