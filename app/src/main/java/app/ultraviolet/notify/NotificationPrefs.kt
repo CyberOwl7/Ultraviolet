@@ -108,6 +108,7 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
     private val skipCategoriesKey = stringPreferencesKey("skip_categories")
     private val cooldownKey = intPreferencesKey("cooldown_minutes")
     private val notifiedKey = stringSetPreferencesKey("notified") // "id:epochMillis" of the last go-live notification
+    private val knownLiveOwnerKey = stringPreferencesKey("known_live_owner")
 
     val prefs: Flow<NotifyPrefs> = context.notificationPrefs.data.map { p ->
         val d = NotifyPrefs()
@@ -147,6 +148,14 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
         p[favoritesKey] = if (favorite) others + "$channelId:$login" else others
     }
 
+    /**
+     * Whose live channels the go-live check remembered last (SettingsStore.knownLive): a user ID, or [GUEST_OWNER]
+     * without an account. Null until a check first notes it (installs from before it was kept).
+     */
+    suspend fun knownLiveOwner(): String? = context.notificationPrefs.data.first()[knownLiveOwnerKey]
+
+    suspend fun setKnownLiveOwner(owner: String) = context.notificationPrefs.edit { it[knownLiveOwnerKey] = owner }
+
     /** When each channel was last announced going live (epoch millis), for [NotifyPrefs.cooldownMinutes]. */
     suspend fun lastNotified(): Map<String, Long> = context.notificationPrefs.data.first()[notifiedKey].orEmpty()
         .mapNotNull { e -> e.substringAfter(':').toLongOrNull()?.let { e.substringBefore(':') to it } }.toMap()
@@ -158,5 +167,10 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
                 (e.substringAfter(':').toLongOrNull() ?: 0L) > nowMillis - 24 * 60 * 60 * 1000L
         }
         p[notifiedKey] = (keep + channelIds.map { "$it:$nowMillis" }).toSet()
+    }
+
+    companion object {
+        /** [knownLiveOwner] while nobody is logged in (saved channels only). */
+        const val GUEST_OWNER = "guest"
     }
 }

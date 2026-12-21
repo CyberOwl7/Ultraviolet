@@ -19,6 +19,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.MainActivity
@@ -78,17 +79,30 @@ class LiveCheckWorker @AssistedInject constructor(
             val saved = directory.liveStreams(savedChannels.current().map { it.id })
             (followed + saved).distinctBy { it.userId }
         }.orElse { e ->
-            DebugLog.error("live-check", "Check failed, retrying later", e)
-            return Result.retry()
+            // A few tries close together, then the next regular check. WorkManager waits longer after every retry
+            // (up to 5 hours) and a periodic job in retry doesn't run on its interval: retried without end, the
+            // first check after a long outage (Twitch down, no DNS, the data saver cutting mobile data) could
+            // be hours away.
+            val again = runAttemptCount < MAX_RETRIES
+            DebugLog.error("live-check", "Check failed (${describe(e)}), " + if (again) "retrying soon" else "left to the next check")
+            return if (again) Result.retry() else Result.success()
         }
         runCatching { liveSeen.record(streams) } // for pre-loading emotes of channels live in the last 7 days
         // The "Live now" widget, if placed: it shows the same streams, so it gets them from here (no second request).
         runCatching { app.ultraviolet.widget.LiveWidget.showFresh(applicationContext, streams) }
-        val known = settings.knownLive()
+        // The channels remembered as live are one account's follows (or, without one, the saved channels): after
+        // another account logged in, or a guest did, they are no baseline. Checked against them, everything that
+        // account follows and is live would be announced as having just gone live.
+        val owner = account?.userId ?: NotificationPrefs.GUEST_OWNER
+        val lastOwner = notificationPrefs.knownLiveOwner()
+        val known = settings.knownLive().takeIf { lastOwner == null || lastOwner == owner }
         val nowLive = streams.map { it.userId }.toSet()
         settings.setKnownLive(nowLive)
-        if (known == null) { // first check: just remember who is live already
-            alerts(streams, quiet)
+        if (lastOwner != owner) notificationPrefs.setKnownLiveOwner(owner)
+        if (known == null) { // first check (also for this account): just remember who is live already
+            // The alerts too: their memory of what matched outlives the switch being off, and what matches now
+            // would otherwise all be announced at once, as the old news this first check is there to hold back.
+            alerts(streams, quiet = true)
             return Result.success()
         }
 
@@ -146,8 +160,12 @@ class LiveCheckWorker @AssistedInject constructor(
     /** Category and title alerts (StreamAlerts.kt), with their own memory of what matched. */
     private suspend fun alerts(streams: List<app.ultraviolet.twitch.helix.Stream>, quiet: Boolean) {
         runCatching { streamAlerts.check(streams, mutedChannels.current(), silent = quiet || !canNotify()) }
-            .onFailure { DebugLog.error("live-check", "Alerts failed", it) }
+            .onFailure { DebugLog.error("live-check", "Alerts failed (${describe(it)})") }
     }
+
+    /** For the debug log: what failed, without its message (host names, Twitch's answer). */
+    private fun describe(e: Throwable): String =
+        e.javaClass.simpleName + ((e as? TwitchApiException)?.let { " ${it.status}" } ?: "")
 
     private fun canNotify(): Boolean = canPostNotifications(applicationContext)
 
@@ -177,6 +195,8 @@ class LiveCheckWorker @AssistedInject constructor(
         private const val MAX_SINGLE = 5
         private const val WORK_NAME = "live-check"
         private const val KEY_INTERVAL = "interval"
+        /** Retries of a failed check (30 s, 1 min and 2 min after it) before it is left to the next regular one. */
+        private const val MAX_RETRIES = 3
 
         /** Favorite channels going live: heads-up by default; its sound can be set apart in Android's settings. */
         fun ensureFavoritesChannel(context: Context) {
