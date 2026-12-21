@@ -253,7 +253,7 @@ class AppUpdates @Inject constructor(
             _state.value = UpdateState.Installing(update)
             store.edit { it[installingKey] = update.version }
             runCatching { withContext(Dispatchers.IO) { installApk(apk) } }.onFailure {
-                DebugLog.error("update", "Installer refused the session", it)
+                DebugLog.error("update", "Installer refused the session (${it.javaClass.simpleName})")
                 _state.value = UpdateState.Failed(UpdateFailure.InstallFailed, update)
             }
             apk.delete()
