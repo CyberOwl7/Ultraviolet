@@ -31,13 +31,61 @@ reading. This note is kept up to date while the second pass runs.
   FFZ, the auto-lurk list, favorite channels and stream alert lists, the update token, the backup page, the
   scripts warning). Checked the other way round too: no index entry points at a string that is used nowhere else.
 - Debug log: `ModerationTabGate` and `ChannelAvatars` logged the exception's message; now its class name.
+- `ChannelViewModel.retry`: the channel lookup isn't started again while one is under way (`loadJob`). Two
+  lookups would each join chat, start the emotes and keep their own stream-info loop.
+- `ChannelProfileViewModel`: the two debug log lines (page details, suggestions) logged the exception's message;
+  now its class name.
+- `ChannelPageScreen` (the TV-login approval page): the "stays inside" host check was `endsWith("twitch.tv")`,
+  which a host such as `nottwitch.tv` passes too; now `twitch.tv` or `*.twitch.tv`.
 
 ## Needs a device test
+- [ ] `AppNav.kt` `onNewIntent` listener (`handleDeepLink`): with a stream in the mini player and a few screens
+  open, tap a go-live notification. The comment says the channel "opens on top of what's there"; Navigation's
+  handling of an intent without `FLAG_ACTIVITY_NEW_TASK` may clear the back stack first. Check what back does
+  afterwards and whether the mini player's stream survives.
+- [ ] `ChannelScreen.kt:153-163` with `ChannelViewModel.playbackStarted`: tap a stream card (the stream is
+  fetched ahead on press), minimise at once. When the stream was ready before the channel lookup answered, the
+  mini player and the media notification show the lowercase login without a picture or title, and nothing
+  updates them later. If seen: in `load()` after the user is stored, call `nowPlaying.started(...)` again when
+  `nowPlaying.channel.value?.login == login` (the chat view model's collector of `nowPlaying.channel` needs a
+  `distinctUntilChanged()` first, see "Outside this area").
+- [ ] `ChannelViewModel.load`: switch the network off, open a channel from a stored card, switch it on again.
+  The lookup gives up after three tries; when the stream then plays there is no Retry button on screen, so chat
+  and badges stay missing until the screen is reopened.
+- [ ] `ChannelExtrasRow.kt` `ChannelExtrasViewModel.bind`: a failed "do I follow" read leaves no Follow button
+  for the screen's life (no second try).
+- [ ] Wide layouts (side pane from 840 dp, two columns from 600 dp): read, nothing proven wrong; not seen on a
+  tablet or a foldable.
 
 ## Needs a decision
+- Logging out disposes `MainNav`, but its back-stack entries' view model stores stay in the activity's
+  `NavControllerViewModel`: the old `FollowingPageViewModel`, `BrowseViewModel` and the like keep collecting
+  `follows.changes` and saved channels until the activity ends. Either give the `NavHost` an owner that is
+  cleared on dispose, or pop the stack before logging out.
+- `Thumbnails`: the disk cache key carries the refresh epoch, so each refresh stores new preview files in
+  Coil's disk cache, which the emotes share. Either a memory-only policy for previews or their own small cache.
+- `NetworkContacts` (Browse › Networking) isn't tied to the account: the list survives logging out and
+  switching accounts.
+- `BrowseViewModel.refresh`: runs the tag search again every two minutes; a failed top-games read also hides
+  top streams that did load (both are awaited inside one update); a search error stays until the next refresh.
+- `ChannelProfileViewModel.refresh`: a second refresh doesn't cancel the first; two answers can interleave.
+- Texts in code rather than in `strings.xml`: `SettingsViewModel` messages, "viewers" in `ChannelScreen`, the
+  system lines of `ChannelViewModel`, `NetworkDiagnostics`.
 
 ## Left as is
+- `Follows`: `_changes.value = _changes.value + ...` isn't atomic; every caller is on the main thread today.
+- `GqlFollows.mutate` catches `IOException` only; a header that can't be built would escape "never throws".
+- DataStore read errors aren't caught in `HomeViewModel`, `ModerationTabGate` and others (the app's general
+  pattern).
+- `StreamCard` collects the whole avatar map per card, so every card recomposes when one avatar arrives.
+- `PinchGrid` reads `SharedPreferences` on the main thread inside `remember` (one small file).
+- `MainActivity` reads the appearance with `runBlocking` before the first frame (known, wanted against a flash).
+- `FollowingPageViewModel.kt:181` passes a `label` that `readAfterStream` no longer uses (as asked).
+
+## Outside this area
+- `ui/chat/ChannelChatViewModel.kt:777`: `nowPlaying.channel.map { it?.login == login }.collectLatest` has no
+  `distinctUntilChanged()`; any new `PlayingChannel` for the same login restarts the block.
 
 ## Not read yet (second pass still running)
-- `ChannelScreen`, `ChannelViewModel`, `LiveInfo`, `StreamInfoPanel`, `StreamInfoSwipes`, the profile screen,
-  the stream manager and OBS remote, onboarding, theme, `HelixStreamManager`, `StreamEvents`.
+- `ChannelProfileScreen`, the stream manager and OBS remote, onboarding, theme, `AppearanceSection`,
+  `DateTimeSection`, `HelixStreamManager`, `HelixModels`, `StreamEvents`, `StreamPreset`, unused drawables.

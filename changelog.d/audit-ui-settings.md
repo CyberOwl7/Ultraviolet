@@ -14,5 +14,8 @@
   channels, stream alert lists, the update token and the backup page.
 
 ### Developer
-- The debug log lines for a failed Moderation tab check and a failed avatar lookup no longer carry the error's text.
+- The debug log lines for a failed Moderation tab check, a failed avatar lookup and a failed channel page read no
+  longer carry the error's text.
+- Tapping Retry on a channel while its lookup is still running no longer starts a second one.
+- The TV-login approval page only keeps twitch.tv addresses inside the app.
 - The debug log line about an integrity check for playback no longer names the channel.
