@@ -128,6 +128,7 @@ class ChannelModViewModel @Inject constructor(
     private val liveStream: app.ultraviolet.live.LiveStreamEvents,
     private val directory: app.ultraviolet.channels.ChannelDirectory,
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
+    private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
 ) : ViewModel() {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
 
@@ -152,6 +153,14 @@ class ChannelModViewModel @Inject constructor(
     private val _pinned = MutableStateFlow<PinnedChatMessage?>(null)
     /** The message pinned in this chat (Helix; refreshed on Hermes pin events, polled when those are off: [followPins]). */
     val pinned: StateFlow<PinnedChatMessage?> = _pinned.asStateFlow()
+
+    /**
+     * Whether the moderator hid the current pin from their own view (Twitch still shows it to everyone). Kept per
+     * message with the other dismissed banners, so a new pin shows again and the same one stays hidden on reopening.
+     */
+    val pinHidden: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(_pinned, dismissed.version) { pin, _ ->
+        pin != null && pinKey(pin) in dismissed
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _botWave = MutableStateFlow<BotWaveState?>(null)
     val botWave: StateFlow<BotWaveState?> = _botWave.asStateFlow()
@@ -384,6 +393,17 @@ class ChannelModViewModel @Inject constructor(
             refreshPinned()
         }
     }
+
+    /** Hides the pinned message from this moderator's view only; the snackbar offers to bring it back. */
+    fun hidePin() {
+        val key = pinKey(_pinned.value ?: return)
+        dismissed.add(key)
+        viewModelScope.launch {
+            snacks.send(ModSnack(ModText.Res(R.string.mod_pin_hidden, emptyList()), undo = { dismissed.remove(key) }))
+        }
+    }
+
+    private fun pinKey(pin: PinnedChatMessage) = "modpin:" + pin.messageId
 
     /** Keeps the pinned message up for [seconds] more from now (null: until the stream ends). */
     fun extendPin(seconds: Int?) {

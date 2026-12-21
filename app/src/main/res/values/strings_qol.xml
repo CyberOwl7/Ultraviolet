@@ -40,6 +40,8 @@
     <string name="mod_pin_options">Pinned message options</string>
     <string name="mod_unpin">Unpin</string>
     <string name="mod_pin_extend">Keep pinned longer…</string>
+    <string name="mod_pin_hide">Hide for me</string>
+    <string name="mod_pin_hidden">Pinned message hidden for you. It\'s still pinned for everyone.</string>
     <string name="mod_pinned">Pinned %1$s\'s message</string>
     <string name="mod_unpinned">Message unpinned</string>
     <string name="mod_pin_updated">Pin time changed</string>
