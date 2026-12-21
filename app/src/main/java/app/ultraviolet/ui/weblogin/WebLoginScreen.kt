@@ -177,6 +177,9 @@ fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewMo
                         blankWatch = null
                         webView = null
                         it.destroy()
+                        // Left before the login was kept (or while Twitch was still checking it): what the page
+                        // stored, a twitch.tv session cookie included, doesn't stay behind in the web view's store.
+                        WebLoginCleanup.clearWebView()
                     },
                 )
                 if (saving) CircularProgressIndicator(Modifier.align(Alignment.Center))

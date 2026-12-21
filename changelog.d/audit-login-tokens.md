@@ -19,6 +19,8 @@
   same pages, and saving rules while lists are still downloading keeps the rules you just saved.
 
 ### Security
+- Settings › twitch.tv login: leaving the sign-in page always removes what it stored, also when you leave while
+  the sign-in is still being checked.
 - Only web links (http, https) are handed to the browser.
 - The integrity token test: a token forgotten at logout (or when the test is turned off) is no longer written back
   by a save that was still on its way.

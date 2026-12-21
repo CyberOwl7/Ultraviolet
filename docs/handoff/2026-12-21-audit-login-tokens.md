@@ -43,6 +43,9 @@ or run (no SDK here): every edit was checked by reading. The second pass is stil
 - `Browser.open`: only `http` and `https` go to the browser (links also come from Twitch's data: panels, a drop's
   account page).
 - `LoginViewModel`: the "Login failed" line carries the status or the exception's class, not its text.
+- `WebLoginScreen` (Settings › twitch.tv login): the web view's cookies and storage are wiped when the screen is
+  left. Leaving while the cookie was being checked cancelled the save and the wipe after it, so the page's
+  twitch.tv session cookie stayed in the web view's store until some other page wiped it.
 
 ## Left as is (uncertain, or needs a decision)
 - `TvGqlInterceptor` uses the TV login whenever it belongs to the app's account. The twitch.tv web login can be
