@@ -15,6 +15,8 @@
   data) the next check comes within one interval again; it could be up to five hours away.
 - Stream alerts: turning go-live notifications back on no longer announces every channel that already matches a
   category or title alert; like the go-live check itself, the first check only takes note.
+- Go-live notifications: logging in to another account, or logging in after using the app without one, no longer
+  announces every followed channel that is already live as having just gone live.
 - "Remind me" on a scheduled stream: the bell and the reminder can no longer disagree when the list reloads in
   the moment it is tapped.
 - Debug report: a crash while the app starts (before its first screen) is kept as the last crash too.
