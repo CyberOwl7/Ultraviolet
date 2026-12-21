@@ -8,6 +8,21 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.38] – 2026-12-21
+
+### Added
+- Favorite rewards: tap the star on a reward to make it a favorite in that channel, and turn on **Favorites only** to see just those. Each channel keeps its own favorites and its own switch.
+- Moderators can hide the pinned message above chat with its × button. It's hidden only for you and stays pinned for everyone else; Undo brings it back, and a newly pinned message shows again.
+
+### Changed
+- Pronouns now show only on user cards by default. Turn on Settings › Chat › Pronouns in chat to see them before names in chat too.
+
+### Fixed
+- Logging out, or another account logging in, now also ends the Android TV login, so it doesn't stay on the phone.
+- An Android TV login that Twitch no longer accepts (expired and not renewable) is dropped instead of showing as connected.
+- Watch stats keep the last minute's time when they're turned off.
+- Settings backups leave out schedule reminders, which a restore couldn't bring back as notifications.
+
 ## [1.8.37] – 2026-12-21
 
 ### Added
