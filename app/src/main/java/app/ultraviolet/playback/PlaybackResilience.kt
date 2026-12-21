@@ -144,7 +144,8 @@ class PlaybackResilience(
         DebugLog.error(TAG, "Player error ${error.errorCodeName} (HTTP ${code ?: "-"}, ${error.cause?.javaClass?.simpleName}, attempt $attempts)")
         // A failure inside the player (not the network): where it came from, for the report (retrace with the R8 mapping).
         if (code == null) error.cause?.let { c ->
-            DebugLog.error(TAG, "Cause: $c at ${c.stackTrace.take(6).joinToString(" < ")}")
+            // The class only: an exception's message can carry a URL (with the stream's token).
+            DebugLog.error(TAG, "Cause: ${c.javaClass.name} at ${c.stackTrace.take(6).joinToString(" < ")}")
         }
         when {
             error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> scope.launch { restart(fresh = false) }
