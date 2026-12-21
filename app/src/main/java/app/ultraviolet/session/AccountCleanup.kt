@@ -48,6 +48,26 @@ class AccountCleanup @Inject constructor(
         val userId = session.account?.userId
         settings.setGoLiveNotifications(false)
         LiveCheckWorker.schedule(context, false)
+        clearAccountData(userId)
+        session.signOut()
+        DebugLog.log("auth", "Logged out")
+    }
+
+    /**
+     * A login with [newUserId] is about to be kept. If the data on the phone is another account's (its login ended
+     * by itself, expired or revoked, without a logout, and someone else logs in now), that data goes first, as at a
+     * logout: otherwise the new account would cheer, follow and show streaks with the old account's twitch.tv
+     * login and records. Go-live checks stay on (they follow whoever is logged in). Call it before keeping the new
+     * account's web login.
+     */
+    suspend fun beforeLogin(newUserId: String) {
+        val previous = session.lastUserId() ?: return
+        if (previous == newUserId) return
+        DebugLog.log("auth", "Another account logs in: the previous account's data goes")
+        clearAccountData(previous)
+    }
+
+    private suspend fun clearAccountData(userId: String?) {
         // Background lurks and a streak save play as this account: they end with it (auto-lurk's lists go below).
         lurks.stopAll(remember = false)
         if (backgroundPlayer.saving) {
@@ -66,7 +86,5 @@ class AccountCleanup @Inject constructor(
         // held by open screens and go with them; the chat display settings stay.)
         streaks.clearAccountData()
         dismissedBanners.clear()
-        session.signOut()
-        DebugLog.log("auth", "Logged out")
     }
 }
