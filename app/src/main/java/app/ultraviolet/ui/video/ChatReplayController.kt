@@ -63,7 +63,7 @@ class ChatReplayController(
             val name = login()
             val user = if (name.isBlank()) null else catching { directory.user(name) }.getOrNull()
             if (user == null) {
-                DebugLog.warn("video", "Chat replay: no channel $name")
+                DebugLog.warn("video", "Chat replay: the video's channel wasn't found")
                 _ui.update { it.copy(status = ReplayStatus.Unavailable) }
                 return@launch
             }
@@ -118,7 +118,7 @@ class ChatReplayController(
                     release(lastPosition)
                 }
                 .onFailure { e ->
-                    DebugLog.warn("video", "Chat replay not available: ${e.javaClass.simpleName} ${e.message.orEmpty().take(120)}")
+                    DebugLog.warn("video", "Chat replay not available: ${e.javaClass.simpleName}")
                     _ui.update { it.copy(status = ReplayStatus.Unavailable) }
                     loop?.cancel()
                 }

@@ -12,6 +12,7 @@ import app.ultraviolet.twitch.emotes.twitchEmoteUrl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicInteger
 
 /** An emote tapped in chat, and the chat room (channel ID) of the message it was in. */
 data class EmoteTap(val emote: Emote, val roomId: String?)
@@ -23,8 +24,18 @@ data class EmoteTap(val emote: Emote, val roomId: String?)
 object EmoteTaps {
     private val _tapped = MutableStateFlow<EmoteTap?>(null)
     val tapped: StateFlow<EmoteTap?> = _tapped.asStateFlow()
+    /** The [EmoteInfoHost]s on screen now. */
+    private val hosts = AtomicInteger(0)
+
+    /** An [EmoteInfoHost] came on screen ([shown]) or left it. */
+    fun hostShown(shown: Boolean) {
+        if (shown) hosts.incrementAndGet() else hosts.decrementAndGet()
+    }
 
     fun tap(tap: EmoteTap) {
+        // No host on this screen (a video's chat replay): nothing would show the tap now, and kept, it opened the
+        // sheet on the next screen that has one.
+        if (hosts.get() <= 0) return
         _tapped.value = tap
     }
 

@@ -872,7 +872,7 @@ class ChannelChatViewModel @Inject constructor(
         if (!gql.hasLogin) return
         catching { gql.watchStreak(channelId) }
             .onSuccess { s ->
-                if (s != null && s.count != lastStreakCount) DebugLog.log("streaks", "Watch streak in $login (Twitch): ${lastStreakCount?.let { "$it → " }.orEmpty()}${s.count}")
+                if (s != null && s.count != lastStreakCount) DebugLog.log("streaks", "Watch streak here (Twitch): ${lastStreakCount?.let { "$it → " }.orEmpty()}${s.count}")
                 if (s != null) lastStreakCount = s.count
                 s?.let { streaks.recordCount(channelId, it.count) }
                 if (s != null) _shareableStreak.value = s.takeIf { it.shareable }

@@ -36,7 +36,8 @@ class MeCommand @Inject constructor(
             } catch (e: Exception) {
                 IrcActionSender.Result.Failed(e.message ?: e.javaClass.simpleName)
             }
-            DebugLog.log("chat", "/me in $channelLogin: $result")
+            // The outcome's kind only: its text is Twitch's notice or an error's message, and the channel is a name.
+            DebugLog.log("chat", "/me: ${result.javaClass.simpleName}")
             when (result) {
                 IrcActionSender.Result.Sent -> return null
                 IrcActionSender.Result.LoginRefused -> continue

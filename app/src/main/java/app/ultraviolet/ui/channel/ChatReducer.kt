@@ -208,8 +208,11 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
         if (n.id.isNotEmpty() && seen.put(key, Unit) != null) return emptyList()
         if (!eventCards) {
             lines += ChatLine.System(key, n.text, important = true)
-            n.userMessage?.let { lines += ChatLine.Message(it, false, mentions(it)) }
-            return listOfNotNull(n.userMessage)
+            // Not a second time when the message is shown already (history lists a notice's message as a plain
+            // message; a gap fill after a reconnect can bring the same notice): two lines with one key crash the list.
+            val m = n.userMessage
+            if (m != null && (m.id.isEmpty() || seen.put(m.id, Unit) == null)) lines += ChatLine.Message(m, false, mentions(m))
+            return listOfNotNull(m)
         }
         if (n.info.category == NoticeCategory.GIFT && joinCommunityGift(n)) return emptyList()
         lines += ChatEventLine(key, n.text, n.info, n.userMessage)
