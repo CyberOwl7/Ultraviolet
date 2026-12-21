@@ -67,7 +67,7 @@ fun BrowseState.without(muted: Set<String>): BrowseState = if (muted.isEmpty()) 
     network = network?.filter { it.contact.id !in muted },
 )
 
-/** What "recommended" means here: the categories most of your live follows are in right now. */
+/** What "recommended" means here: the categories you watch most, and those most of your live follows are in right now. */
 object Recommendations {
     /** Up to [max] (id, name) categories, by how many of [followedLive] stream in them, then by their viewers. */
     fun categories(followedLive: List<Stream>, max: Int = 3): List<Pair<String, String>> =
@@ -77,6 +77,10 @@ object Recommendations {
             .sortedWith(compareByDescending<Map.Entry<String, List<Stream>>> { it.value.size }.thenByDescending { e -> e.value.sumOf { it.viewerCount } })
             .take(max)
             .map { it.key to it.value.first().gameName }
+
+    /** [watched] categories first (up to 2, so follows still get a say), then [followed] ones; [max] in all. */
+    fun merge(watched: List<Pair<String, String>>, followed: List<Pair<String, String>>, max: Int = 3): List<Pair<String, String>> =
+        (watched.filter { it.first.isNotBlank() }.take(2) + followed).distinctBy { it.first }.take(max)
 
     /** [streams] without the channels already followed. */
     fun unfollowed(streams: List<Stream>, followedIds: Set<String>, max: Int = 12): List<Stream> =
@@ -95,6 +99,7 @@ class BrowseViewModel @Inject constructor(
     private val network: NetworkContacts,
     private val homePrefs: HomePrefs,
     mutedChannels: app.ultraviolet.channels.MutedChannels,
+    private val watchTime: app.ultraviolet.stats.WatchTime,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BrowseState())
     /** The page without muted channels (MutedChannels); searching by name still finds them. */
@@ -167,10 +172,13 @@ class BrowseViewModel @Inject constructor(
         if (System.currentTimeMillis() - _state.value.loadedAtMs >= maxAgeMs && !_state.value.refreshing) refresh()
     }
 
-    /** One `GET /streams` with up to 3 category ids, from the (cached) live follows. */
+    /**
+     * One `GET /streams` with up to 3 category ids: the categories watched most in the app lately (watch stats),
+     * then those of the (cached) live follows.
+     */
     private suspend fun recommend(): Pair<List<String>, List<Stream>>? {
         val live = follows.liveStreams()
-        val categories = Recommendations.categories(live)
+        val categories = Recommendations.merge(watchTime.topCategories(), Recommendations.categories(live))
         if (categories.isEmpty()) return null
         val streams = helix.getStreamsByGames(categories.map { it.first }, first = 40).data
         return categories.map { it.second } to Recommendations.unfollowed(streams, live.map { it.userId }.toSet())
