@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -92,6 +93,8 @@ class DataUsage @Inject constructor(
             return
         }
         var sinceSave = 0L
+        // Something was counted since the file was last written: an idle app doesn't write it again every minute.
+        var unsaved = false
         while (true) {
             delay(TICK_MS)
             val now = counted() ?: continue
@@ -99,11 +102,18 @@ class DataUsage @Inject constructor(
             val delta = if (now >= last) now - last else now
             last = now
             val day = LocalDate.now()
-            _log.value = _log.value.add(day, delta, network.current().metered)
+            if (delta > 0) {
+                // Asked only when there is something to count (a call into Android's connectivity service).
+                val metered = network.current().metered
+                // update: clear() (another thread) isn't undone by a count that read the log just before it.
+                _log.update { it.add(day, delta, metered) }
+                unsaved = true
+            }
             _today.value = _log.value.on(day)
             sinceSave += TICK_MS
-            if (sinceSave >= SAVE_EVERY_MS && delta >= 0) {
+            if (sinceSave >= SAVE_EVERY_MS && unsaved) {
                 sinceSave = 0
+                unsaved = false
                 val snapshot = _log.value
                 withContext(Dispatchers.IO) { runCatching { file.writeText(json.encodeToString(UsageLog.serializer(), snapshot)) } }
             }
