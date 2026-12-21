@@ -19,6 +19,27 @@ class DataSaverAndAwayTest {
         assertEquals(DataSaverDecision.NONE, DataSaverDecision.of(DataSaverPrefs(), metered, allowed = false))
     }
 
+    @Test fun `the daily mobile limit applies once used up, on top of the action`() {
+        val prefs = DataSaverPrefs(MeteredAction.LimitBandwidth, maxVideoKbps = 1_500, dailyCapMb = 500)
+        assertEquals(1_500_000, DataSaverDecision.of(prefs, metered, false, mobileBytesToday = 499_000_000).maxVideoBitrate)
+        val reached = DataSaverDecision.of(prefs, metered, false, mobileBytesToday = 500_000_000)
+        assertEquals(DataSaverDecision.LOWEST_BITRATE, reached.maxVideoBitrate)
+        assertTrue(reached.capReached)
+        assertTrue(DataSaverDecision.of(prefs.copy(capAction = CapAction.AudioOnly), metered, false, 600_000_000).audioOnly)
+        assertTrue(DataSaverDecision.of(prefs.copy(capAction = CapAction.StopStreams), metered, false, 600_000_000).stopStreams)
+        assertEquals(DataSaverDecision.NONE, DataSaverDecision.of(prefs, metered = false, allowed = false, mobileBytesToday = 600_000_000))
+        assertFalse(DataSaverDecision.of(prefs.copy(dailyCapMb = 0), metered, false, 9_000_000_000).capReached)
+    }
+
+    @Test fun `usage log adds per day and network and keeps the newest days`() {
+        val d = java.time.LocalDate.of(2026, 12, 1)
+        val log = UsageLog().add(d, 10, metered = true).add(d, 5, metered = false).add(d.plusDays(1), 7, metered = true).add(d, 0, true)
+        assertEquals(UsageDay("2026-12-01", 10, 5), log.on(d))
+        assertEquals(UsageDay("", 17, 5), log.since(d))
+        assertEquals(UsageDay("", 7, 0), log.since(d.plusDays(1)))
+        assertEquals(1, log.add(d.plusDays(2), 1, true, keep = 1).days.size)
+    }
+
     @Test fun `each metered action asks for its own`() {
         val limit = DataSaverDecision.of(DataSaverPrefs(MeteredAction.LimitBandwidth, maxVideoKbps = 700), metered, false)
         assertEquals(700_000, limit.maxVideoBitrate)

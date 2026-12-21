@@ -248,7 +248,8 @@ class MultiViewModel @Inject constructor(
                 QualityPreference.forNetwork(net.metered, ui.wifiQuality, ui.mobileQuality).limits
                     // Audio only doesn't make sense for a wall of videos: the lowest video instead.
                     .let { if (it.audioOnly) QualityLimits(maxHeight = AUDIO_ONLY_TILE_HEIGHT) else it }
-                    .copy(maxBitrate = saver.maxVideoBitrate)
+                    // The day's mobile data limit asking for sound only: the lowest video on tiles too.
+                    .copy(maxBitrate = if (saver.audioOnly) app.ultraviolet.settings.DataSaverDecision.LOWEST_BITRATE else saver.maxVideoBitrate)
             }.collect {
                 networkLimits = it
                 applyAudioAndQuality(setup.value)
