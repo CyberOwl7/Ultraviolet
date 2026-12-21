@@ -34,6 +34,8 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     /** Started here: notifies of @mentions in chats playing while the app is out of sight (chat/MentionAlerts). */
     @Inject lateinit var mentionAlerts: app.ultraviolet.chat.MentionAlerts
 
+    @Inject lateinit var watchTime: app.ultraviolet.stats.WatchTime
+
     override fun onCreate() {
         // A restore picked in Settings › Backup & restore: its DataStores go in place before any is opened.
         val restored = runCatching {
@@ -53,6 +55,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         app.ultraviolet.websession.WebSessionCookies.sweepAfterCrash(this)
         whispers.start()
         mentionAlerts.start()
+        watchTime.start()
     }
 
     override val workManagerConfiguration: Configuration
