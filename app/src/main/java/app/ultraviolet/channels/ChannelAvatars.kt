@@ -60,7 +60,7 @@ class ChannelAvatars @Inject constructor(
                 val users = directory.users(next.map { it.second })
                 remember(users.associate { it.id to it.profileImageUrl })
             }.orElse { e ->
-                DebugLog.warn("avatars", "Avatar lookup failed: ${e.message}")
+                DebugLog.warn("avatars", "Avatar lookup failed (${e.javaClass.simpleName})")
             }
         }
     }
