@@ -228,6 +228,8 @@ internal object SettingsSearchIndex {
             R.string.creator_support_switch_summary,
             R.string.creator_support_priority,
             R.string.creator_support_priority_summary,
+            R.string.creator_support_pin,
+            R.string.creator_support_pin_summary,
             R.string.creator_support_follow_summary,
         ),
         SettingsPage.Updates to intArrayOf(

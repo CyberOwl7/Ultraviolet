@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -94,6 +95,7 @@ fun BrowsePage(
     val saved by follow.savedIds.collectAsStateWithLifecycle()
     val changes by follow.changes.collectAsStateWithLifecycle()
     val focus = androidx.compose.runtime.remember { FocusRequester() }
+    LaunchedEffect(searchOpen) { if (searchOpen) vm.loadCreator() }
     LaunchedEffect(focusSearch) { if (focusSearch > 0) runCatching { focus.requestFocus() } }
 
     val card: LazyGridScope.(List<Stream>, String) -> Unit = { streams, prefix ->
@@ -174,6 +176,12 @@ fun BrowsePage(
                 }
                 return@StreamGrid
             }
+            // The app creator's channel, first until something else is typed (ChannelRanking.pinsCreator).
+            state.creator?.takeIf { searchOpen || state.query.isNotEmpty() }?.let { c ->
+                item(span = { GridItemSpan(maxLineSpan) }, key = "creator") {
+                    SearchRow(c, onClick = { if (c.isLive) openChannel(c.login) else openProfile(c.login) }, Modifier.animateItem(), creator = true)
+                }
+            }
             if (state.query.isNotBlank()) {
                 if (!vm.loggedIn) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "guestSearch") { Hint(stringResource(R.string.nav_search_guest)) }
@@ -183,7 +191,7 @@ fun BrowsePage(
                 }
                 items(state.searchChannels, key = { "sc:" + it.id }, span = { GridItemSpan(maxLineSpan) }) { c ->
                     // Live: the stream; offline: the channel's page.
-                    SearchRow(c, onClick = { if (c.isLive) openChannel(c.login) else openProfile(c.login) }, Modifier.animateItem())
+                    SearchRow(c, onClick = { if (c.isLive) openChannel(c.login) else openProfile(c.login) }, Modifier.animateItem(), verified = c.id in state.verified)
                 }
                 return@StreamGrid
             }
@@ -333,15 +341,28 @@ fun CategoryRow(categories: List<Category>, onClick: (Category) -> Unit, modifie
     }
 }
 
+/** A channel found: [verified] adds the Partner tick, [creator] the "App developer" badge. */
 @Composable
-private fun SearchRow(c: ChannelSearchResult, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SearchRow(c: ChannelSearchResult, onClick: () -> Unit, modifier: Modifier = Modifier, verified: Boolean = false, creator: Boolean = false) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(rememberCrossfadeImage(c.thumbnailUrl), null, Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(c.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(c.displayName, Modifier.weight(1f, fill = false), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (verified) Icon(Icons.Default.Verified, stringResource(R.string.profile_partner), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                if (creator) {
+                    Text(
+                        stringResource(R.string.creator_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
             val line = listOf(c.gameName, c.title).filter { it.isNotBlank() }.joinToString(" · ")
             if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

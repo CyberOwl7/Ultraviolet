@@ -6,8 +6,11 @@ import androidx.lifecycle.viewModelScope
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.Contact
 import app.ultraviolet.channels.NetworkContacts
+import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.follows.Follows
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.streaks.CreatorSupport
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.Category
 import app.ultraviolet.twitch.helix.ChannelSearchResult
 import app.ultraviolet.twitch.helix.HelixClient
@@ -15,6 +18,7 @@ import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.getStreamsByGames
 import app.ultraviolet.twitch.helix.getTopGames
 import app.ultraviolet.twitch.helix.searchCategories
+import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.NetworkDiagnostics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,7 +32,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -43,6 +49,10 @@ data class BrowseState(
     val recommendedFrom: List<String> = emptyList(),
     val query: String = "",
     val searchChannels: List<ChannelSearchResult> = emptyList(),
+    /** The Partners (verified) among [searchChannels], by ID. */
+    val verified: Set<String> = emptySet(),
+    /** The app creator's channel while it tops the search ([withCreator]); then it isn't in [searchChannels]. */
+    val creator: ChannelSearchResult? = null,
     val searchCategories: List<Category> = emptyList(),
     val searching: Boolean = false,
     val refreshing: Boolean = false,
@@ -67,6 +77,11 @@ fun BrowseState.without(muted: Set<String>): BrowseState = if (muted.isEmpty()) 
     tagResults = tagResults?.let { it.copy(streams = app.ultraviolet.channels.MutedChannels.visible(it.streams, muted)) },
     network = network?.filter { it.contact.id !in muted },
 )
+
+/** [this] with the app creator's channel on top of the search while it belongs there; [creator] null: switched off. Pure. */
+fun BrowseState.withCreator(creator: ChannelSearchResult?): BrowseState =
+    if (creator == null || !ChannelRanking.pinsCreator(query, creator)) this
+    else copy(creator = creator, searchChannels = searchChannels.filter { it.id != creator.id })
 
 /** What "recommended" means here: the categories you watch most, and those most of your live follows are in right now. */
 object Recommendations {
@@ -101,10 +116,21 @@ class BrowseViewModel @Inject constructor(
     private val homePrefs: HomePrefs,
     mutedChannels: app.ultraviolet.channels.MutedChannels,
     private val watchTime: app.ultraviolet.stats.WatchTime,
+    private val creatorSupport: CreatorSupport,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BrowseState())
-    /** The page without muted channels (MutedChannels); searching by name still finds them. */
-    val state: StateFlow<BrowseState> = combine(_state, mutedChannels.ids) { s, muted -> s.without(muted) }
+    /** The app creator's channel for the top of the search; null until the search box first opens. */
+    private val creator = MutableStateFlow<ChannelSearchResult?>(null)
+    private var creatorJob: Job? = null
+    private var creatorLoadedAtMs = 0L
+    private val pinCreator = creatorSupport.prefs.map { it.pinInSearch }.distinctUntilChanged().onStart { emit(false) }
+    /**
+     * The page without muted channels (MutedChannels); searching by name still finds them. The creator's channel tops
+     * the search unless that is switched off or the channel is muted.
+     */
+    val state: StateFlow<BrowseState> = combine(_state, mutedChannels.ids, creator, pinCreator) { s, muted, c, pin ->
+        s.without(muted).withCreator(c?.takeIf { pin && it.id !in muted })
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, BrowseState())
     /** Just the tag being searched (the start screen's back button needs it, not the whole state). */
     val activeTag: StateFlow<String?> = _state.map { it.tag }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -188,6 +214,30 @@ class BrowseViewModel @Inject constructor(
         return categories.map { it.second } to Recommendations.unfollowed(streams, live.map { it.userId }.toSet())
     }
 
+    /** The search box opened: shows the creator's channel at once, then with its picture and whether it is live. */
+    fun loadCreator() {
+        if (creatorJob?.isActive == true || System.currentTimeMillis() - creatorLoadedAtMs < CREATOR_TTL_MS) return
+        creatorJob = viewModelScope.launch {
+            // Switched off: nothing is asked of Twitch until it is switched on.
+            creatorSupport.prefs.first { it.pinInSearch }
+            val id = CreatorSupport.CREATOR_ID
+            if (creator.value == null) {
+                val login = creatorSupport.login.first()
+                creator.value = ChannelSearchResult(id = id, login = login, displayName = login)
+            }
+            catching {
+                val user = directory.usersById(listOf(id)).firstOrNull() ?: return@launch
+                val stream = directory.stream(user)
+                creator.value = ChannelSearchResult(
+                    id = id, login = user.login, displayName = user.displayName, gameName = stream?.gameName.orEmpty(),
+                    isLive = stream != null, thumbnailUrl = user.profileImageUrl, title = stream?.title.orEmpty(),
+                )
+                creatorLoadedAtMs = System.currentTimeMillis()
+                creatorSupport.sawLogin(id, user.login)
+            }.orElse { e -> DebugLog.warn("home", "Creator channel not loaded (${e.javaClass.simpleName})") }
+        }
+    }
+
     private var openJob: Job? = null
 
     /**
@@ -230,12 +280,16 @@ class BrowseViewModel @Inject constructor(
             _state.update { it.copy(searching = true) }
             try {
                 coroutineScope {
-                    val channels = async { helix.searchChannels(q, first = 20) }
-                    val categories = async { runCatching { helix.searchCategories(q, first = 10) }.getOrDefault(emptyList()) }
-                    // Live channels first, as Twitch's own search does.
-                    _state.update {
-                        it.copy(searchChannels = channels.await().sortedByDescending { c -> c.isLive }, searchCategories = categories.await())
+                    val channels = async {
+                        val found = helix.searchChannels(q, first = SEARCH_CANDIDATES)
+                        // Without sizes the results are still ranked by name and live state.
+                        val stats = catching { directory.stats(found.map { it.id }.distinct()) }.orElse { emptyMap() }
+                        ChannelRanking.rank(q, found, stats).take(SEARCH_SHOWN) to stats.filterValues { it.partner }.keys
                     }
+                    val categories = async { runCatching { helix.searchCategories(q, first = 10) }.getOrDefault(emptyList()) }
+                    val (ranked, verified) = channels.await()
+                    val foundCategories = categories.await()
+                    _state.update { it.copy(searchChannels = ranked, verified = verified, searchCategories = foundCategories) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -284,5 +338,9 @@ class BrowseViewModel @Inject constructor(
 
     private companion object {
         const val SEARCH_DELAY_MS = 400L
+        /** More than is shown: Twitch's order puts large channels anywhere in the list. */
+        const val SEARCH_CANDIDATES = 60
+        const val SEARCH_SHOWN = 30
+        const val CREATOR_TTL_MS = 60_000L
     }
 }
