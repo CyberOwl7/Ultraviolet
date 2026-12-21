@@ -1,6 +1,8 @@
 package app.ultraviolet.ui.channel
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -198,7 +200,7 @@ class ChannelViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val policyApplied = CompletableDeferred<Unit>()
     private var videoJob: Job? = null
-    private var shown = false
+    private val shown = MutableStateFlow(false)
     private var wantBlock = false
     private var wantBackup = true
 
@@ -250,7 +252,7 @@ class ChannelViewModel @Inject constructor(
             }.collect { (block, backup) ->
                 wantBlock = block
                 wantBackup = backup
-                if (shown) adBlocker.setPolicy(login, block, backup)
+                if (shown.value) adBlocker.setPolicy(login, block, backup)
                 policyApplied.complete(Unit)
             }
         }
@@ -318,7 +320,7 @@ class ChannelViewModel @Inject constructor(
             } catch (_: PlaybackException.Offline) {
                 VideoState.Offline
             } catch (_: PlaybackException.IntegrityRequired) {
-                DebugLog.warn("playback", "Twitch asks for an integrity check to play $login: offering twitch.tv")
+                DebugLog.warn("playback", "Twitch asks for an integrity check to play this channel: offering twitch.tv")
                 VideoState.NeedsTwitch(login)
             } catch (e: Exception) {
                 VideoState.Failed(e.message ?: "Can't play this stream")
@@ -338,7 +340,13 @@ class ChannelViewModel @Inject constructor(
     }
 
     private suspend fun refreshStreamInfo(user: User) {
+        // Title, category and viewers are only read by the screen: no asking every minute for a channel that is
+        // under another screen in the back stack, or while the app is in the background.
+        val watched = combine(shown, ProcessLifecycleOwner.get().lifecycle.currentStateFlow) { onScreen, life ->
+            onScreen && life.isAtLeast(Lifecycle.State.STARTED)
+        }
         while (true) {
+            watched.first { it }
             runCatching { directory.stream(user) }
                 .onSuccess { s -> _state.update { it.copy(stream = s?.withLiveViewers()) } }
             delay(60_000)
@@ -511,14 +519,14 @@ class ChannelViewModel @Inject constructor(
      * down the back stack keeps its view model but must not change the policy until it is shown again.
      */
     fun onShown() {
-        shown = true
+        shown.value = true
         // Coming back from the mini player to the same stream: it's still the same stream, keep its ad state.
         if (nowPlaying.channel.value?.login != login) adBlocker.reset()
         adBlocker.setPolicy(login, wantBlock, wantBackup)
     }
 
     fun onHidden() {
-        shown = false
+        shown.value = false
     }
 
     /** The channel screen started (or took back) this channel's stream. */
