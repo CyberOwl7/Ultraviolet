@@ -1,8 +1,7 @@
 package app.ultraviolet.streaks
 
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
 import app.ultraviolet.background.BackgroundDownloads
+import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.playback.NowPlaying
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,7 +40,7 @@ class BackgroundPlayer @Inject constructor(
      */
     suspend fun blocked(enabled: Boolean = true): LurkBlock? {
         val visible = withContext(Dispatchers.Main) {
-            ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            appOnScreen()
         }
         val full = free() <= 0
         return AutoLurk.blocked(

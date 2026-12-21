@@ -288,10 +288,11 @@ class WatchStreaks @Inject constructor(
                 val v = value as? String ?: return@forEach
                 if (!key.name.startsWith("saving_") || v.substringAfter(':') != videoId) return@forEach
                 val channelId = key.name.removePrefix("saving_")
-                p[savedKey(channelId)] = v.substringBefore(':')
-                p[savedAtKey(channelId)] = "${v.substringBefore(':')}:${System.currentTimeMillis()}"
+                val streamId = v.substringBefore(':')
+                p[savedKey(channelId)] = streamId
+                p[savedAtKey(channelId)] = "$streamId:${System.currentTimeMillis()}"
                 // Played through: the save's "not saved" mark (set while it plays, see setSaveFailed) is off.
-                if (p[saveFailedKey(channelId)] == v.substringBefore(':')) p.remove(saveFailedKey(channelId))
+                if (p[saveFailedKey(channelId)] == streamId) p.remove(saveFailedKey(channelId))
                 found = true
             }
         }
@@ -703,15 +704,13 @@ enum class StreakReminder {
 
 /**
  * Asks Twitch about the streak in [channelId] while it is offline after [session] (the plain answer, then, when that
- * has no streak, the one with suspended streaks) and records it ([WatchStreaks.recordAfter]). [label]: the channel's
- * name, which the callers still pass; the log names the channel by its ID only. Null: no answer (no twitch.tv login,
- * or Twitch didn't answer).
+ * has no streak, the one with suspended streaks) and records it ([WatchStreaks.recordAfter]). Null: no answer (no
+ * twitch.tv login, or Twitch didn't answer).
  */
 suspend fun WatchStreaks.readAfterStream(
     gql: app.ultraviolet.twitch.publicapi.ViewerGql,
     channelId: String,
     session: StreakSession,
-    @Suppress("UNUSED_PARAMETER") label: String,
 ): AfterStream.Outcome? {
     val active = app.ultraviolet.twitch.catching { gql.watchStreak(channelId) }.getOrNull() ?: return null
     val all = if (active.count > 0) null else app.ultraviolet.twitch.catching { gql.watchStreak(channelId, includeSuspended = true) }.getOrNull()

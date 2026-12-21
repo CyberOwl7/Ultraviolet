@@ -84,14 +84,16 @@ class UserScripts @Inject constructor(
         scope.launch { rebuild(download = false) }
     }
 
-    suspend fun setRules(text: String) {
-        context.userScripts.edit { it[rulesKey] = text }
-        rebuild(download = false)
-    }
-
-    suspend fun setSources(text: String) {
-        context.userScripts.edit { it[sourcesKey] = text }
-        rebuild(download = true)
+    /**
+     * Stores both texts in one write, then loads the lists and rebuilds the scripts in the app's scope: a slow
+     * download (or one already running) can't hold up the write, and leaving Settings can't cut the rebuild short.
+     */
+    suspend fun save(rules: String, sources: String) {
+        context.userScripts.edit {
+            it[rulesKey] = rules
+            it[sourcesKey] = sources
+        }
+        scope.launch { rebuild(download = true) }
     }
 
     /** Downloads the resource lists again and rebuilds the scripts. */
@@ -130,19 +132,14 @@ class UserScripts @Inject constructor(
         for (url in urls) {
             val file = File(dir, sha(url) + ".js")
             if (download || !file.exists()) {
-                var status: Int? = null
-                runCatching {
+                val problem = runCatching {
                     http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                        if (!r.isSuccessful) {
-                            status = r.code
-                            error("HTTP ${r.code}")
-                        }
-                        file.writeText(r.body.string())
+                        if (r.isSuccessful) { file.writeText(r.body.string()); null } else "HTTP ${r.code}"
                     }
-                }.onFailure {
+                }.getOrElse { it.javaClass.simpleName } // the kind only: the exception's text names the list's address
+                if (problem != null) {
                     failed += url
-                    // The status or the kind of failure only: the exception's text names the list's address.
-                    DebugLog.warn(TAG, "Script list not loaded (${status?.let { code -> "HTTP $code" } ?: it.javaClass.simpleName})")
+                    DebugLog.warn(TAG, "Script list not loaded ($problem)")
                 }
             }
             if (file.exists()) resources += resourcesOf(url.substringAfterLast('/').substringBefore('?'), file.readText())

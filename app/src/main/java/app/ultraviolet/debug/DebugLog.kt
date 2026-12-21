@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.util.Log
+import app.ultraviolet.twitch.TwitchApiException
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -72,6 +73,9 @@ object DebugLog {
         val cause = e.cause?.takeIf { it !== e }?.let { " (cause ${it.javaClass.simpleName}: ${it.message})" } ?: ""
         return own + cause
     }
+
+    /** What failed, without its message (which can quote Twitch's answer or name a host): "HTTP 503", "IOException". */
+    fun kind(e: Throwable): String = if (e is TwitchApiException) "HTTP ${e.status}" else e.javaClass.simpleName
 
     // ---- Network changes ------------------------------------------------------------------------------------------
 

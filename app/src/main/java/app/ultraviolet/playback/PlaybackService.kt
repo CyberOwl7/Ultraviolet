@@ -245,7 +245,7 @@ class PlaybackService : MediaSessionService() {
             // Switch between the main stream and the ad-free backup copy (same stream, other playlist): a second
             // player loads it in the background and takes over in step; the old reload in place if it can't.
             adBlocker.switches.collect { url ->
-                if (stoppedOnPurpose) {
+                if (player.stoppedOnPurpose) {
                     // Loading the other copy would start the stopped stream playing: only noted, for when it starts.
                     player.currentMediaItem?.let { player.setMediaItem(withLiveConfiguration(it.withUrl(url))) }
                     return@collect
@@ -261,7 +261,7 @@ class PlaybackService : MediaSessionService() {
                 } else {
                     // A blocked break ended; normally playback just continues. Restart only if it got stuck.
                     delay(4_000)
-                    if (player.mediaItemCount > 0 && player.playWhenReady && !player.isPlaying && !stoppedOnPurpose) resilience.restart(fresh = false)
+                    if (player.mediaItemCount > 0 && player.playWhenReady && !player.isPlaying && !player.stoppedOnPurpose) resilience.restart(fresh = false)
                 }
             }
         }
@@ -601,13 +601,6 @@ class PlaybackService : MediaSessionService() {
             out
         }
     }
-
-    /**
-     * Stopped with its stream kept (leaving the app or closing the PiP window set to stop, the data saver): whoever
-     * stopped it starts it again, nothing else may.
-     */
-    private val stoppedOnPurpose: Boolean
-        get() = player.mediaItemCount > 0 && player.playbackState == Player.STATE_IDLE && player.playerError == null
 
     /** A new master playlist URL for [login], by the same rules as when the stream started (StreamSource). */
     private suspend fun freshUrl(login: String): String {

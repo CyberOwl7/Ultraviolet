@@ -214,9 +214,7 @@ class SessionStore @Inject constructor(
                 } else if (granted != null) {
                     updateScopes(token, granted.scopes)
                 } else {
-                    // The status or the kind of failure only (an exception's text can quote Twitch's answer).
-                    val why = owner.exceptionOrNull()?.let { if (it is TwitchApiException) "HTTP ${it.status}" else it.javaClass.simpleName }
-                    DebugLog.warn("auth", "Validation failed ($why)")
+                    DebugLog.warn("auth", "Validation failed (${owner.exceptionOrNull()?.let(DebugLog::kind)})")
                 }
                 delay(60 * 60 * 1000L)
             }

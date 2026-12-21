@@ -5,8 +5,6 @@ import android.net.ConnectivityManager
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Constraints
 import androidx.work.NetworkType
 import app.ultraviolet.playback.NowPlaying
@@ -58,7 +56,7 @@ class BackgroundDownloads @Inject constructor(
      * other than [except] (the background lurk's own playback, which isn't the user's).
      */
     fun inActiveUse(except: String? = null): Boolean = inUse(
-        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+        appOnScreen(),
         nowPlaying.channel.value?.login,
         except,
     )

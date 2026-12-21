@@ -793,14 +793,13 @@ class ChannelChatViewModel @Inject constructor(
                 launch {
                     delay(WatchStreaks.WATCHED_AFTER_MS)
                     // Asked again when the read fails (a dropout in that minute): left at one try, a stream watched
-                    // for hours stayed unrecorded, and the streak check later reminded about it or lurked it.
+                    // for hours stayed unrecorded, and the streak check later reminded about it or lurked it. An
+                    // answer of "not live" ends it: a stream that starts later hasn't been watched.
                     for (attempt in 1..WATCHED_READ_TRIES) {
-                        val stream = runCatching { directory.stream(user) }.getOrNull()
-                        if (stream != null) {
-                            // For the reminder only; whether the streak grew is Twitch's count alone (the reads below).
-                            streaks.recordWatched(user.id, stream.id)
-                            break
-                        }
+                        val read = catching { directory.stream(user) }
+                        // For the reminder only; whether the streak grew is Twitch's count alone (the reads below).
+                        read.getOrNull()?.let { streaks.recordWatched(user.id, it.id) }
+                        if (read.isSuccess) break
                         delay(WATCHED_READ_RETRY_MS)
                     }
                 }

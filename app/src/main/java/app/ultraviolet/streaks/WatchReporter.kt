@@ -124,7 +124,7 @@ class WatchReporter @Inject constructor(
         val perMinute = (MinuteWatched.EVERY_MS / 1000).toInt()
         while (true) {
             // Nothing plays anywhere (no player, tile or lurk registered): waits for one instead of waking every second.
-            if (watches.value.isEmpty()) watches.first { it.isNotEmpty() }
+            watches.first { it.isNotEmpty() }
             // Count the seconds the picture moved; report once a full minute of them is together.
             delay(1_000)
             val credited = withContext(Dispatchers.Main.immediate) {

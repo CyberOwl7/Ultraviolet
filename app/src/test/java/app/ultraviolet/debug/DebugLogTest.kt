@@ -1,5 +1,6 @@
 package app.ultraviolet.debug
 
+import app.ultraviolet.twitch.TwitchApiException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +39,12 @@ class DebugLogTest {
         DebugLog.error("net", "Network error", IOException("timeout", IllegalStateException("socket closed")))
         val message = DebugLog.entries().single().message
         assertTrue(message, message.contains("IOException: timeout") && message.contains("IllegalStateException: socket closed"))
+    }
+
+    @Test
+    fun `the kind of a failure leaves its message out`() {
+        assertEquals("HTTP 503", DebugLog.kind(TwitchApiException(503, "secret answer")))
+        assertEquals("IOException", DebugLog.kind(IOException("host.example")))
     }
 
     @Test

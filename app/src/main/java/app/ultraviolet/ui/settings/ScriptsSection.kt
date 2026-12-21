@@ -45,10 +45,7 @@ class ScriptsSettingsViewModel @Inject constructor(private val scripts: UserScri
     val sources = scripts.sources.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val status = scripts.status
 
-    fun save(rules: String, sources: String) = viewModelScope.launch {
-        scripts.setRules(rules)
-        scripts.setSources(sources)
-    }
+    fun save(rules: String, sources: String) = viewModelScope.launch { scripts.save(rules, sources) }
 
     fun update() = viewModelScope.launch { scripts.update() }
 }

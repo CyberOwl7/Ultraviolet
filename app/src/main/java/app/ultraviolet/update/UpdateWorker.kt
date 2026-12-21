@@ -11,8 +11,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
 import androidx.hilt.work.HiltWorker
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -22,6 +20,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
+import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.ui.common.ForegroundActivity
 import dagger.assisted.Assisted
@@ -170,8 +169,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 // Only while the app is on screen: ForegroundActivity keeps the last activity after the app was left
                 // too, and Android drops an activity started from the background without a word (no confirmation,
                 // no notification, the update left waiting).
-                val onScreen = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-                val activity = if (onScreen) ForegroundActivity.get() else null
+                val activity = if (appOnScreen()) ForegroundActivity.get() else null
                 if (activity != null) {
                     runCatching { activity.startActivity(confirm) }.onFailure { UpdateWorker.notifyConfirm(context, confirm) }
                 } else {

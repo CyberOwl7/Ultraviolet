@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -50,6 +52,8 @@ class TvLoginStore @Inject constructor(
     @Volatile var token: String? = null
         private set
     @Volatile private var userId: String? = null
+    /** Held while the login is replaced or removed: a refresh can't store its token behind a logout. */
+    private val changing = Mutex()
 
     private val _login = MutableStateFlow<String?>(null)
     /** The account the TV login belongs to, or null. */
@@ -83,21 +87,26 @@ class TvLoginStore @Inject constructor(
             runCatching { auth.revoke(tokens.accessToken) }
             return Result.failure(IllegalStateException("The TV login belongs to another account"))
         }
-        save(tokens.accessToken, tokens.refreshToken, tokens.expiresAtEpochSeconds, owner.userId, owner.login)
+        changing.withLock { save(tokens.accessToken, tokens.refreshToken, tokens.expiresAtEpochSeconds, owner.userId, owner.login) }
         DebugLog.log(TAG, "TV login kept")
         return Result.success(owner.login)
     }
 
     suspend fun clear() {
-        val old = token
-        store.edit { it.clear() }
-        token = null
-        userId = null
-        _login.value = null
+        val old = changing.withLock { token.also { forget() } }
         // Gone here first, then revoked at Twitch on the side: a logout doesn't wait for a slow or missing connection.
         if (old != null) scope.launch { auth.revoke(old) }
     }
 
+    /** Under [changing]. In memory first, so nothing uses the token while the write is pending. */
+    private suspend fun forget() {
+        token = null
+        userId = null
+        _login.value = null
+        store.edit { it.clear() }
+    }
+
+    /** Under [changing]. */
     private suspend fun save(access: String, refresh: String?, expires: Long, user: String, login: String) {
         store.edit {
             it[tokenKey] = cipher.encrypt(access)
@@ -123,13 +132,14 @@ class TvLoginStore @Inject constructor(
                     val before = token
                     runCatching { auth.refresh(refresh) }
                         .onSuccess { t ->
-                            if (token == before) {
-                                save(t.accessToken, t.refreshToken ?: refresh, t.expiresAtEpochSeconds, userId.orEmpty(), _login.value.orEmpty())
-                            } else {
-                                // Disconnected or logged out while Twitch answered: keeping the new token would
-                                // bring the login back. It goes the way of the old one.
-                                auth.revoke(t.accessToken)
+                            val kept = changing.withLock {
+                                (token == before).also { same ->
+                                    if (same) save(t.accessToken, t.refreshToken ?: refresh, t.expiresAtEpochSeconds, userId.orEmpty(), _login.value.orEmpty())
+                                }
                             }
+                            // Disconnected or logged out while Twitch answered: keeping the new token would
+                            // bring the login back. It goes the way of the old one.
+                            if (!kept) auth.revoke(t.accessToken)
                         }
                         .onFailure { e ->
                             DebugLog.warn(TAG, "TV login not refreshed (${e.javaClass.simpleName})")
@@ -148,11 +158,11 @@ class TvLoginStore @Inject constructor(
         val t = token ?: return
         val owner = runCatching { auth.validate(t) }.getOrElse { return }
         if (owner != null) return
-        DebugLog.warn(TAG, "TV login no longer accepted by Twitch: dropped")
-        store.edit { it.clear() }
-        token = null
-        userId = null
-        _login.value = null
+        changing.withLock {
+            if (token != t) return // replaced or removed meanwhile
+            DebugLog.warn(TAG, "TV login no longer accepted by Twitch: dropped")
+            forget()
+        }
     }
 
     private companion object {
