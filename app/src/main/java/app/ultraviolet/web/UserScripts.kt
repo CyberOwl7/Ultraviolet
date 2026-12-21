@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -71,6 +73,12 @@ class UserScripts @Inject constructor(
     /** What WebViews get, kept in memory so a WebView can be set up the moment it is created. */
     @Volatile private var compiled: List<Pair<ScriptRule, String>> = emptyList()
 
+    /**
+     * One rebuild at a time, each reading the stored rules when its turn comes: the last one asked for wins. (Before
+     * the init block, which starts the first rebuild on another thread.)
+     */
+    private val rebuilding = Mutex()
+
     init {
         active = this
         scope.launch { rebuild(download = false) }
@@ -101,13 +109,17 @@ class UserScripts @Inject constructor(
             DebugLog.warn(TAG, "This WebView can't run scripts at page start: user scripts skipped")
             return
         }
-        list.groupBy({ originRules(it.first.domains) }, { it.second }).forEach { (origins, scripts) ->
-            runCatching { WebViewCompat.addDocumentStartJavaScript(view, scripts.joinToString("\n"), origins) }
+        // One by one, in the rules' order: joined into one script, a syntax error in any of them (a resource that
+        // isn't JavaScript) would keep all the others for those pages from running too.
+        list.forEach { (rule, script) ->
+            runCatching { WebViewCompat.addDocumentStartJavaScript(view, script, originRules(rule.domains)) }
                 .onFailure { DebugLog.warn(TAG, "Script not added: ${it.javaClass.simpleName}") }
         }
     }
 
-    private suspend fun rebuild(download: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun rebuild(download: Boolean) = rebuilding.withLock { rebuildNow(download) }
+
+    private suspend fun rebuildNow(download: Boolean) = withContext(Dispatchers.IO) {
         val p = context.userScripts.data.first()
         val rules = parse(p[rulesKey].orEmpty())
         val urls = p[sourcesKey].orEmpty().lines().map { it.trim() }.filter { it.startsWith("https://") }

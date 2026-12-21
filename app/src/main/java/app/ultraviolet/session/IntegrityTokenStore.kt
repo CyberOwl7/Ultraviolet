@@ -99,7 +99,14 @@ class IntegrityTokenStore @Inject constructor(
             "Copied an integrity token from Twitch's page (client ${token.clientId}, device ID ${if (token.deviceId != null) "yes" else "no"}, " +
                 "expires ${token.expiresAt?.let { time(it) } ?: "unknown"})",
         )
-        scope.launch { store.edit { it[copiedKey] = cipher.encrypt(encode(copied)) } }
+        // What is copied when the write runs, not when it was asked for: a token forgotten meanwhile (logged out
+        // of twitch.tv, the test turned off) is not put back into the store behind that.
+        scope.launch {
+            store.edit { p ->
+                val now = _copied.value
+                if (now == null) p.remove(copiedKey) else p[copiedKey] = cipher.encrypt(encode(now))
+            }
+        }
     }
 
     suspend fun setEnabled(on: Boolean) {

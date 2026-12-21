@@ -90,6 +90,8 @@ object WebLoginCleanup {
 fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewModel()) {
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
+    // The login was kept and the web view's store wiped behind it: nothing is left to wipe when the screen goes.
+    var kept by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // No looking for the cookie until the old ones are wiped and the login page is loading.
     var started by remember { mutableStateOf(false) }
@@ -107,7 +109,10 @@ fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewMo
         scope.launch {
             val result = vm.store.save(token)
             WebLoginCleanup.clearWebView()
-            result.onSuccess { onDone(it) }.onFailure {
+            result.onSuccess {
+                kept = true
+                onDone(it)
+            }.onFailure {
                 error = it.message
                 saving = false
             }
@@ -177,6 +182,11 @@ fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewMo
                         blankWatch = null
                         webView = null
                         it.destroy()
+                        // Left before the login was kept (or while Twitch was still checking it): what the page
+                        // stored, a twitch.tv session cookie included, doesn't stay behind in the web view's store.
+                        // Not after a kept login: that wipe is done, and one more now could take the cookie another
+                        // twitch.tv page of the app has just been given.
+                        if (!kept) WebLoginCleanup.clearWebView()
                     },
                 )
                 if (saving) CircularProgressIndicator(Modifier.align(Alignment.Center))

@@ -16,6 +16,7 @@ import app.ultraviolet.twitch.auth.TokenProvider
 import app.ultraviolet.twitch.auth.TokenSet
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.IOException
 import javax.inject.Inject
@@ -83,10 +85,14 @@ class SessionStore @Inject constructor(
 
     init {
         scope.launch {
-            val stored = store.data.first()[key]?.let(cipher::decrypt)?.let {
+            // A store that can't be read counts as logged out: the app must not sit on its loading screen for good.
+            val prefs = runCatching { store.data.first() }
+                .onFailure { DebugLog.warn("auth", "Stored login unreadable (${it.javaClass.simpleName})") }
+                .getOrNull()
+            val stored = prefs?.get(key)?.let(cipher::decrypt)?.let {
                 runCatching { TwitchJson.decodeFromString<Stored>(it) }.getOrNull()
             }
-            guest = store.data.first()[guestKey] ?: false
+            guest = prefs?.get(guestKey) ?: false
             mutex.withLock { current = stored }
             publish(stored)
             // Logins kept before lastUserKey existed: note the account now, so a later expiry still knows it.
@@ -153,23 +159,36 @@ class SessionStore @Inject constructor(
 
     override suspend fun refreshAfterRejection(rejected: String): String? = refresh(rejected)
 
-    /** Refreshes unless another caller already did; logs out when Twitch no longer accepts the refresh token. */
+    /**
+     * Refreshes unless another caller already did; logs out when Twitch no longer accepts the refresh token.
+     *
+     * The exchange and the keeping of its answer can't be cancelled: a refresh token works once, so a caller going
+     * away (a screen closing, a job stopped) after Twitch took it but before the new one is stored would leave a
+     * spent token behind, and the next refresh would end the login.
+     */
     private suspend fun refresh(stale: String): String? = mutex.withLock {
         val stored = current ?: return null
         if (stored.tokens.accessToken != stale) return stored.tokens.accessToken
         val refreshToken = stored.tokens.refreshToken ?: run { expire(stored); return null }
-        try {
-            val fresh = auth.refresh(refreshToken)
-            save(stored.copy(tokens = fresh))
-            DebugLog.log("auth", "Token refreshed")
-            fresh.accessToken
-        } catch (e: TwitchApiException) {
-            DebugLog.warn("auth", "Refresh refused (${e.status})")
-            if (e.status == 400 || e.status == 401) expire(stored)
-            null
-        } catch (e: IOException) {
-            DebugLog.warn("auth", "Refresh failed, keeping the login: ${DebugLog.describe(e)}")
-            null // offline: keep the session, try again later
+        withContext(NonCancellable) {
+            try {
+                val fresh = auth.refresh(refreshToken)
+                try {
+                    save(stored.copy(tokens = fresh))
+                } catch (e: Exception) {
+                    // Not written (storage, Keystore): the new tokens still serve this run (save sets them first).
+                    DebugLog.warn("auth", "Refreshed token not stored (${e.javaClass.simpleName})")
+                }
+                DebugLog.log("auth", "Token refreshed")
+                fresh.accessToken
+            } catch (e: TwitchApiException) {
+                DebugLog.warn("auth", "Refresh refused (${e.status})")
+                if (e.status == 400 || e.status == 401) expire(stored)
+                null
+            } catch (e: IOException) {
+                DebugLog.warn("auth", "Refresh failed, keeping the login (${e.javaClass.simpleName})")
+                null // offline: keep the session, try again later
+            }
         }
     }
 
@@ -195,7 +214,9 @@ class SessionStore @Inject constructor(
                 } else if (granted != null) {
                     updateScopes(token, granted.scopes)
                 } else {
-                    DebugLog.warn("auth", "Validation failed: ${owner.exceptionOrNull()?.let(DebugLog::describe)}")
+                    // The status or the kind of failure only (an exception's text can quote Twitch's answer).
+                    val why = owner.exceptionOrNull()?.let { if (it is TwitchApiException) "HTTP ${it.status}" else it.javaClass.simpleName }
+                    DebugLog.warn("auth", "Validation failed ($why)")
                 }
                 delay(60 * 60 * 1000L)
             }

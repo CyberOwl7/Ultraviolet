@@ -17,6 +17,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class TokenCipher @Inject constructor() {
+    /** One caller at a time: two that both find no key would each make one, and the second replaces the first's. */
+    @Synchronized
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
