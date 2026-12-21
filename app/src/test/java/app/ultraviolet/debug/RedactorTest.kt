@@ -45,6 +45,16 @@ class RedactorTest {
         hidden("token was 0123456789abcdefghijklmnopqrst here", "0123456789abcdefghijklmnopqrst")
     }
 
+    @Test fun `the piece of an answer a JSON error quotes`() {
+        val out = Redactor.redact(
+            "SerializationException: Unexpected JSON token at offset 61: Trailing comma at path: $\n" +
+                "JSON input: {\"data\":{\"user\":{\"login\":\"somebody\",\"displayName\":\"Some Body\",,}}}\n" +
+                "the next line stays",
+        )
+        assertFalse(out, "somebody" in out || "Some Body" in out)
+        assertTrue(out, out.contains("Unexpected JSON token at offset 61") && out.contains("the next line stays"))
+    }
+
     @Test fun `ordinary text is untouched`() {
         val text = "Stream failed: HTTP 404 after 3 retries (quality 1080p60, 2 stalls)"
         assertEquals(text, Redactor.redact(text))

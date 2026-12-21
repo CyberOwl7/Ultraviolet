@@ -15,8 +15,9 @@ import java.util.zip.ZipOutputStream
  * - Exported: every DataStore in `files/datastore` except [NEVER] (logins and tokens, caches). Values encrypted
  *   with the Keystore key (the token proxy and OBS passwords) travel along but read as empty on another install.
  * - Restored in two steps, as DataStores can't be swapped under the app: [stage] checks the file and unpacks it
- *   into `files/restore`; the app restarts, and [applyStaged] (first thing in `UltravioletApp.onCreate`, before
- *   any DataStore is opened) moves those files into place. Files not in the backup stay as they are.
+ *   into `files/restore_pending`; once the user confirms, that folder becomes `files/restore`, the app restarts,
+ *   and [applyStaged] (first thing in `UltravioletApp.onCreate`, before any DataStore is opened) moves those
+ *   files into place. Files not in the backup stay as they are.
  *
  * Plain JVM file work (unit-tested); the screen does the Android parts (pick a file, restart).
  */
@@ -64,42 +65,49 @@ object SettingsBackup {
 
     /**
      * Checks the backup in [input] and unpacks its DataStores into [stagingDir] (emptied first), for [applyStaged]
-     * at the next start. Entries outside `datastore/`, excluded ones and oversized ones are skipped.
+     * at the next start. Entries outside `datastore/`, excluded ones and oversized ones are skipped. A file that
+     * can't be read to its end throws and leaves nothing in [stagingDir].
      */
     fun stage(input: InputStream, stagingDir: File): StageResult {
         stagingDir.deleteRecursively()
         stagingDir.mkdirs()
         var manifest = false
         val stores = mutableListOf<String>()
-        ZipInputStream(input).use { zip ->
-            while (true) {
-                val e = zip.nextEntry ?: break
-                when {
-                    e.isDirectory -> Unit
-                    e.name == MANIFEST -> {
-                        val text = zip.readBytes().take(4096).toByteArray().decodeToString()
-                        val format = Regex("format=(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()
-                        manifest = format != null && format <= FORMAT
-                    }
-                    e.name.startsWith(DIR) && included(e.name.removePrefix(DIR)) -> {
-                        val name = e.name.removePrefix(DIR)
-                        val target = File(stagingDir, name)
-                        var size = 0L
-                        target.outputStream().use { o ->
-                            val buf = ByteArray(16 * 1024)
-                            while (true) {
-                                val n = zip.read(buf)
-                                if (n < 0) break
-                                size += n
-                                if (size > MAX_FILE_BYTES) break
-                                o.write(buf, 0, n)
-                            }
+        try {
+            ZipInputStream(input).use { zip ->
+                while (true) {
+                    val e = zip.nextEntry ?: break
+                    when {
+                        e.isDirectory -> Unit
+                        e.name == MANIFEST -> {
+                            val text = zip.readBytes().take(4096).toByteArray().decodeToString()
+                            val format = Regex("format=(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()
+                            manifest = format != null && format <= FORMAT
                         }
-                        if (size > MAX_FILE_BYTES) target.delete() else stores += name.removeSuffix(SUFFIX)
+                        e.name.startsWith(DIR) && included(e.name.removePrefix(DIR)) -> {
+                            val name = e.name.removePrefix(DIR)
+                            val target = File(stagingDir, name)
+                            var size = 0L
+                            target.outputStream().use { o ->
+                                val buf = ByteArray(16 * 1024)
+                                while (true) {
+                                    val n = zip.read(buf)
+                                    if (n < 0) break
+                                    size += n
+                                    if (size > MAX_FILE_BYTES) break
+                                    o.write(buf, 0, n)
+                                }
+                            }
+                            if (size > MAX_FILE_BYTES) target.delete() else stores += name.removeSuffix(SUFFIX)
+                        }
                     }
+                    zip.closeEntry()
                 }
-                zip.closeEntry()
             }
+        } catch (e: Exception) {
+            // A file that breaks off halfway: what was unpacked before that must not stay behind as a restore.
+            stagingDir.deleteRecursively()
+            throw e
         }
         if (!manifest) {
             stagingDir.deleteRecursively()
