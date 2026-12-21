@@ -7,7 +7,7 @@ import app.ultraviolet.websession.WebSessionPurpose
  * Navigation the start screen, cards, channel screen and settings sections can trigger without each screen taking a
  * new callback parameter (which would touch every shared screen's signature). Provided by AppNav.
  */
-class AppActions(
+data class AppActions(
     val openChannel: (login: String) -> Unit = {},
     /** The channel a raid went to, in place of the raiding channel's screen [from]: back skips the raider (offline now). */
     val followRaid: (login: String, from: String) -> Unit = { _, _ -> },
