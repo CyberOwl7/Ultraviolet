@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.AlertDialog
@@ -82,14 +83,15 @@ fun PinDurationDialog(title: String, onDismiss: () -> Unit, onPick: (Int?) -> Un
 
 /**
  * The pinned message above the chat, for moderators: who wrote it, the text (tap to show all of it), how
- * long it stays, and a menu to unpin it or keep it longer.
+ * long it stays, a menu to unpin it or keep it longer, and × to hide it from this moderator's view only.
  */
 @Composable
 fun PinnedMessageBanner(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
     val pinned by vm.pinned.collectAsStateWithLifecycle()
+    val hidden by vm.pinHidden.collectAsStateWithLifecycle()
     var extend by rememberSaveable { mutableStateOf(false) }
-    AnimatedVisibility(pinned != null, enter = expandVertically(), exit = shrinkVertically(), modifier = modifier) {
-        pinned?.let { PinnedCard(it, onUnpin = vm::unpin, onExtend = { extend = true }) }
+    AnimatedVisibility(pinned != null && !hidden, enter = expandVertically(), exit = shrinkVertically(), modifier = modifier) {
+        pinned?.let { PinnedCard(it, onUnpin = vm::unpin, onExtend = { extend = true }, onHide = vm::hidePin) }
     }
     if (extend) {
         PinDurationDialog(
@@ -101,7 +103,7 @@ fun PinnedMessageBanner(vm: ChannelModViewModel, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun PinnedCard(pin: PinnedChatMessage, onUnpin: () -> Unit, onExtend: () -> Unit) {
+private fun PinnedCard(pin: PinnedChatMessage, onUnpin: () -> Unit, onExtend: () -> Unit, onHide: () -> Unit) {
     var expanded by rememberSaveable(pin.messageId) { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -161,6 +163,9 @@ private fun PinnedCard(pin: PinnedChatMessage, onUnpin: () -> Unit, onExtend: ()
                     AppMenuItem(text = { Text(stringResource(R.string.mod_unpin)) }, onClick = { menu = false; onUnpin() })
                     AppMenuItem(text = { Text(stringResource(R.string.mod_pin_extend)) }, onClick = { menu = false; onExtend() })
                 }
+            }
+            IconButton(onClick = onHide, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Close, stringResource(R.string.mod_pin_hide), Modifier.size(18.dp))
             }
         }
     }

@@ -71,6 +71,13 @@ class DismissedBanners internal constructor(
         persist()
     }
 
+    /** Brings a dismissed banner back (undo). */
+    fun remove(key: String) {
+        if (keys.remove(key) == null) return
+        _version.update { it + 1 }
+        persist()
+    }
+
     /** Logging out: nothing of the last account's channels stays dismissed. */
     suspend fun clear() {
         loaded.await()
