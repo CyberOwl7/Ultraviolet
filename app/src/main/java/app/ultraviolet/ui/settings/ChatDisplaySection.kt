@@ -142,6 +142,7 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         SwitchRow(stringResource(R.string.settings_stack), stringResource(R.string.settings_stack_summary), prefs.stackRedemptions, vm::setStack)
         SwitchRow(stringResource(R.string.settings_keep_keyboard), stringResource(R.string.settings_keep_keyboard_summary), prefs.keepKeyboardAfterSend, vm::setKeepKeyboard)
         app.ultraviolet.ui.live.ClipPreviewSetting()
+        app.ultraviolet.ui.chat.PronounsSetting()
 
         Label(stringResource(R.string.settings_badges), stringResource(R.string.settings_badges_summary))
         FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

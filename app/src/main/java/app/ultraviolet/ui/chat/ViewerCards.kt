@@ -130,6 +130,9 @@ internal fun ViewerCardHeader(card: ViewerCardUi, below: @Composable () -> Unit 
             if (!m.displayName.equals(m.login, ignoreCase = true)) {
                 Text(m.login, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            app.ultraviolet.chat.pronounsOf(m.login)?.let {
+                Text(stringResource(R.string.pronouns_card, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             below()
         }
     }
