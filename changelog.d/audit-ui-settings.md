@@ -14,6 +14,10 @@
   channels, stream alert lists, the update token and the backup page.
 - A channel's page: Videos and Clips load the next 20 when the end of the list shows, instead of reading every
   page there is as soon as the tab opens.
+- Stream manager: ending a poll, or locking or resolving a prediction, while votes are coming in no longer
+  reports an error although it worked.
+- Stream manager: a channel Twitch lists twice among the followed live channels no longer crashes the Raid tab;
+  two taps on "Cancel raid" no longer show an error.
 
 ### Developer
 - The debug log lines for a failed Moderation tab check, a failed avatar lookup and a failed channel page read no

@@ -42,6 +42,14 @@ reading. This note is kept up to date while the second pass runs.
   opening the tab read every page there is, one after the other (Clips › All time on a big channel: about fifty
   requests and a thousand rows with their pictures at once). To check on a phone: the tab loads 20, scrolling to
   the end loads the next 20.
+- `StreamManagerViewModel.endPoll` / `endPrediction`: the Twitch call sat inside `_polls.update { }`, which runs
+  its block again when the state changed meanwhile, and a vote's EventSub update changes it. Ending a poll or
+  locking / resolving a prediction while votes came in asked Twitch twice; the second answer is an error, so the
+  snackbar said it failed although it had worked. The call is made first now, then stored.
+- `StreamManagerViewModel.cancelRaid`: skipped while a raid request is under way (two taps sent two cancels; the
+  second one's error was shown).
+- `StreamManagerViewModel`: the raid tab's followed and found channels are `distinctBy { id }` (both lists are
+  keyed by ID; a stream on two pages of the followed list would crash the tab).
 
 ## Needs a device test
 - [ ] `AppNav.kt` `onNewIntent` listener (`handleDeepLink`): with a stream in the mini player and a few screens

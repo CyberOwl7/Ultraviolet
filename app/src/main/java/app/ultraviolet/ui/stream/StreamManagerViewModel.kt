@@ -205,7 +205,7 @@ class StreamManagerViewModel @Inject constructor(
         viewModelScope.launch {
             raidQuery.debounce(300).distinctUntilChanged().collect { q ->
                 val found = if (q.isBlank()) emptyList() else runCatching { helix.searchChannels(q.trim(), liveOnly = true) }.getOrDefault(emptyList())
-                _raid.update { it.copy(results = found.filter { r -> r.id != me }) }
+                _raid.update { it.copy(results = found.filter { r -> r.id != me }.distinctBy { r -> r.id }) }
             }
         }
         loadInfo()
@@ -366,7 +366,9 @@ class StreamManagerViewModel @Inject constructor(
 
     fun endPoll() = pollAction {
         val id = _polls.value.poll?.id ?: return@pollAction
-        _polls.update { it.copy(poll = helix.endPoll(me, id)) }
+        // Asked outside update: it runs its block again when a vote's event changed the state meanwhile.
+        val ended = helix.endPoll(me, id)
+        _polls.update { it.copy(poll = ended) }
     }
 
     fun createPrediction(title: String, outcomes: List<String>, windowSeconds: Int) = pollAction {
@@ -376,7 +378,8 @@ class StreamManagerViewModel @Inject constructor(
 
     fun endPrediction(end: PredictionEnd, winningOutcomeId: String? = null) = pollAction {
         val id = _polls.value.prediction?.id ?: return@pollAction
-        _polls.update { it.copy(prediction = helix.endPrediction(me, id, end, winningOutcomeId)) }
+        val ended = helix.endPrediction(me, id, end, winningOutcomeId)
+        _polls.update { it.copy(prediction = ended) }
     }
 
     private fun pollAction(block: suspend () -> Unit) {
@@ -449,7 +452,7 @@ class StreamManagerViewModel @Inject constructor(
 
     fun loadFollowedLive() = viewModelScope.launch {
         val live = runCatching { helix.getAllFollowedStreams(me) }.getOrNull()
-        _raid.update { it.copy(followed = live?.filter { s -> s.userId != me } ?: it.followed ?: emptyList()) }
+        _raid.update { it.copy(followed = live?.filter { s -> s.userId != me }?.distinctBy { s -> s.id } ?: it.followed ?: emptyList()) }
     }
 
     fun searchRaid(query: String) {
@@ -474,6 +477,7 @@ class StreamManagerViewModel @Inject constructor(
     }
 
     fun cancelRaid() {
+        if (_raid.value.busy) return
         _raid.update { it.copy(busy = true) }
         act(done = { _raid.update { it.copy(busy = false) } }) {
             helix.cancelRaid(me)
