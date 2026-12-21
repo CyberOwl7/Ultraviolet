@@ -22,6 +22,8 @@ object Browser {
     /** Any https page: what answers it is a browser, unlike a twitch.tv address that apps claim. */
     private val PROBE = "https://example.com/".toUri()
 
+    private val WEB_SCHEMES = setOf("http", "https")
+
     /** The browser to use: the default one if the user picked one, else one with Custom Tabs, else any. */
     fun packageName(context: Context): String? {
         val pm = context.packageManager
@@ -44,6 +46,9 @@ object Browser {
     fun open(context: Context, url: String): Boolean = open(context, url.toUri())
 
     fun open(context: Context, uri: Uri): Boolean {
+        // Web pages only. Links also come from Twitch's data (a panel, a drop's account page): one with another
+        // scheme (file:, content:, javascript:) is not handed to the browser.
+        if (uri.scheme?.lowercase() !in WEB_SCHEMES) return false
         val browser = packageName(context) ?: return false
         val newTask = context.findActivity() == null
         val tab = CustomTabsIntent.Builder()

@@ -87,9 +87,12 @@ class DebugReport @Inject constructor(
             nowPlaying.stats.value?.toString() ?: "No stats",
         )
         sections["Twitch presence"] = withContext(Dispatchers.Main) { presence.reportLines() }
-        DebugLog.lastCrash(context)?.let { sections["Last crash"] = it.lines() }
-        sections["Log (oldest first)"] = DebugLog.entries().map { it.format() }
-        return Redactor.redact(format(sections))
+        // Off the main thread (the debug screen asks from it): the crash file, and the patterns run over the whole text.
+        withContext(Dispatchers.IO) { DebugLog.lastCrash(context) }?.let { sections["Last crash"] = it.lines() }
+        return withContext(Dispatchers.Default) {
+            sections["Log (oldest first)"] = DebugLog.entries().map { it.format() }
+            Redactor.redact(format(sections))
+        }
     }
 
     /** Writes [text] to a file in the app's cache and opens Android's share sheet for it. */

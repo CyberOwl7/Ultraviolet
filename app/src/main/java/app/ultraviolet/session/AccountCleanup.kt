@@ -14,7 +14,9 @@ import app.ultraviolet.ui.home.HomePrefs
 import app.ultraviolet.ui.weblogin.WebLoginCleanup
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -84,9 +86,19 @@ class AccountCleanup @Inject constructor(
         follows.clear()
         homePrefs.clearModTabCache()
         if (userId != null) runCatching { modDao.replaceModeratedChannels(userId, emptyList()) }
+        // A lurk told to stop above notes what it lurked when its player ends, within a second, on the main thread:
+        // that note must not land in the streak records after they are wiped (the next account would find its
+        // stream already lurked). So wait for the lurks to end, then step behind the last one's note.
+        withTimeoutOrNull(LURK_END_WAIT_MS) { lurks.sessions.first { it.isEmpty() } }
+        withContext(Dispatchers.Main) {}
         // Chat extras: watch streaks and reminders, dismissed banners. (Channel points and the block list are only
         // held by open screens and go with them; the chat display settings stay.)
         streaks.clearAccountData()
         dismissedBanners.clear()
+    }
+
+    private companion object {
+        /** A lurk looks at its stop flag once a second; this leaves room for a busy main thread. */
+        const val LURK_END_WAIT_MS = 3_000L
     }
 }

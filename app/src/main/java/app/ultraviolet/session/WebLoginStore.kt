@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -87,7 +88,8 @@ class WebLoginStore @Inject constructor(
         // The app's own login changing (other account, logout, new permissions) also outdates the cached answers.
         scope.launch {
             benefits.followAccount(
-                session.get().state.map { s ->
+                // Not while the stored login is still being read: "loading, then logged in" at every start is no change.
+                session.get().state.filter { it != SessionState.Loading }.map { s ->
                     (s as? SessionState.LoggedIn)?.let { it.account.userId to SubscriptionLookups.granted(it.missingScopes) }
                 },
             )

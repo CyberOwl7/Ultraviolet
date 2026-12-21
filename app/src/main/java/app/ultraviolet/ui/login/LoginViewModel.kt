@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import android.content.Context
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.NetworkDiagnostics
@@ -169,7 +170,8 @@ class LoginViewModel @Inject constructor(
             }
         }.orElse { e ->
             pending.clear()
-            DebugLog.error("auth", "Login failed", e)
+            // The status or the kind of failure only: an exception's text can quote Twitch's answer.
+            DebugLog.error("auth", "Login failed (${if (e is TwitchApiException) "HTTP ${e.status}" else e.javaClass.simpleName})")
             fail(NetworkDiagnostics.explain(context, e))
         }
     }
