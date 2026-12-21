@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -115,6 +116,11 @@ fun ChatList(
     /** Shows a "Load earlier messages" row above the oldest line (null: none). */
     earlier: EarlierState? = null,
     onLoadEarlier: () -> Unit = {},
+    /**
+     * Drawn over the list (floating buttons): gets the empty room below the newest line, in pixels (0 once the
+     * lines fill the list), so it can sit where it hides no recent line.
+     */
+    overlay: (@Composable BoxScope.(roomBelow: () -> Int) -> Unit)? = null,
 ) {
     // Settings › Chat › Text size, on top of each screen's own size.
     @Suppress("NAME_SHADOWING")
@@ -219,6 +225,21 @@ fun ChatList(
                 text = { Text(stringResource(R.string.chat_paused)) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
             )
+        }
+        overlay?.let { draw ->
+            // Few lines yet: they start at the top and the room below them is empty; read at layout, not here.
+            val roomBelow = remember(listState) {
+                {
+                    val info = listState.layoutInfo
+                    val last = info.visibleItemsInfo.lastOrNull()
+                    when {
+                        listState.canScrollForward || listState.canScrollBackward -> 0
+                        last == null -> info.viewportEndOffset - info.viewportStartOffset
+                        else -> (info.viewportEndOffset - (last.offset + last.size)).coerceAtLeast(0)
+                    }
+                }
+            }
+            draw(roomBelow)
         }
     }
 }

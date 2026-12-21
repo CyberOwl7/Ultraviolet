@@ -21,6 +21,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +75,7 @@ class ChatDisplayViewModel @Inject constructor(
     fun setBackgroundMinutes(minutes: Int) = viewModelScope.launch { settings.setBackgroundMinutes(minutes) }
     fun setAutoClaim(on: Boolean) = viewModelScope.launch { settings.setAutoClaim(on) }
     fun setClaimOnPage(on: Boolean) = viewModelScope.launch { settings.setClaimOnPage(on) }
+    fun setFloatingChatButtons(on: Boolean) = viewModelScope.launch { settings.setFloatingChatButtons(on) }
 }
 
 /** Settings › Chat: how messages look (time, deleted ones, badges, Shared Chat), events, channel points. */
@@ -200,6 +204,16 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
                     },
                 )
             }
+        }
+
+        // Off: a dialog says where the buttons went (the bar above chat) and what they do there.
+        var buttonsMoved by rememberSaveable { mutableStateOf(false) }
+        SwitchRow(stringResource(R.string.settings_floating_buttons), stringResource(R.string.settings_floating_buttons_summary), prefs.floatingChatButtons) {
+            vm.setFloatingChatButtons(it)
+            buttonsMoved = !it
+        }
+        if (buttonsMoved) {
+            app.ultraviolet.ui.chat.ChatButtonsMovedDialog(onUndo = { vm.setFloatingChatButtons(true) }, onDismiss = { buttonsMoved = false })
         }
 
         SwitchRow(
