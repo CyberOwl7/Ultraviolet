@@ -401,7 +401,7 @@ fun chatLineText(
         canBlur = canBlur,
         stv = stvLook(rememberChatCosmetics(), m.userId, nameColor, LocalDensity.current.density, decor::showBadge),
         meStyle = decor.prefs.meStyle,
-        pronouns = app.ultraviolet.chat.pronounsOf(m.login),
+        pronouns = app.ultraviolet.chat.chatPronounsOf(m.login),
     )
     val ownBadges = decor.badgesFor(m, badges)
     // Rebuilt only when something it draws changes (7TV state is read above, outside, so changes still show).

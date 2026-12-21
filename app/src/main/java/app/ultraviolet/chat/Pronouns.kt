@@ -3,10 +3,12 @@ package app.ultraviolet.chat
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.debug.DebugLog
@@ -39,8 +41,8 @@ import javax.inject.Singleton
 private val Context.pronounsStore by preferencesDataStore("pronouns")
 
 /**
- * Chatters' pronouns (Settings › Chat › Pronouns, on by default), shown before their name in chat and on their user
- * card. Asked once per chatter while the app runs (at most [CACHE] remembered, 4 requests at a time); a chatter
+ * Chatters' pronouns (Settings › Chat › Pronouns, on by default), shown on their user card; before their name in
+ * chat too only with "Pronouns in chat" (off by default, to keep chat as it was). Asked once per chatter while the app runs (at most [CACHE] remembered, 4 requests at a time); a chatter
  * without any, or a failed request, shows nothing. Only the login goes to the service.
  */
 @Singleton
@@ -52,6 +54,10 @@ class Pronouns @Inject constructor(
     private val key = booleanPreferencesKey("show")
     val enabledFlow: Flow<Boolean> = context.pronounsStore.data.map { it[key] ?: true }.distinctUntilChanged()
     val enabled: StateFlow<Boolean> = enabledFlow.stateIn(scope, SharingStarted.Eagerly, true)
+    private val inChatKey = booleanPreferencesKey("in_chat")
+    /** Also before names in chat (needs [enabled]); off by default. */
+    val inChat: StateFlow<Boolean> = context.pronounsStore.data.map { it[inChatKey] ?: false }.distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
     /** Login (lowercase) -> how their pronouns read; "" for none. Snapshot state: chat lines redraw as answers come. */
     private val known = mutableStateMapOf<String, String>()
@@ -63,6 +69,10 @@ class Pronouns @Inject constructor(
 
     suspend fun setEnabled(on: Boolean) {
         context.pronounsStore.edit { it[key] = on }
+    }
+
+    suspend fun setInChat(on: Boolean) {
+        context.pronounsStore.edit { it[inChatKey] = on }
     }
 
     /** What [login]'s pronouns read as, once known ("He/Him"); null while unknown, off, or none set. */
@@ -125,6 +135,16 @@ fun rememberPronouns(): Pronouns {
 @Composable
 fun pronounsOf(login: String): String? {
     val pronouns = rememberPronouns()
+    LaunchedEffect(login) { pronouns.request(login) }
+    return pronouns.of(login)
+}
+
+/** [login]'s pronouns for a chat line: null unless "Pronouns in chat" is on (then asked like [pronounsOf]). */
+@Composable
+fun chatPronounsOf(login: String): String? {
+    val pronouns = rememberPronouns()
+    val inChat by pronouns.inChat.collectAsStateWithLifecycle()
+    if (!inChat) return null
     LaunchedEffect(login) { pronouns.request(login) }
     return pronouns.of(login)
 }
