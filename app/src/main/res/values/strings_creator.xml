@@ -19,4 +19,7 @@
     <string name="creator_support_prompt_priority">With priority (ahead of your auto-lurk list)</string>
     <string name="creator_support_prompt_yes">Support</string>
     <string name="creator_support_prompt_no">No thanks</string>
+    <string name="creator_support_pin">Show the creator in search</string>
+    <string name="creator_support_pin_summary">%1$s is the first result in search until you type something else.</string>
+    <string name="creator_badge">App developer</string>
 </resources>

@@ -28,6 +28,8 @@ data class CreatorSupportPrefs(
     val priority: Boolean = false,
     val prompted: Boolean = false,
     val firstSeenMillis: Long = 0L,
+    /** The creator's channel on top of Browse's search until something else is typed (ChannelRanking.pinsCreator). */
+    val pinInSearch: Boolean = true,
 )
 
 /**
@@ -47,12 +49,16 @@ class CreatorSupport @Inject constructor(
     private val priorityKey = booleanPreferencesKey("priority")
     private val promptedKey = booleanPreferencesKey("prompted")
     private val firstSeenKey = longPreferencesKey("first_seen")
+    private val pinKey = booleanPreferencesKey("pin_in_search")
     private val idKey = stringPreferencesKey("creator_id")
     private val loginKey = stringPreferencesKey("creator_login")
     private val refreshedKey = longPreferencesKey("creator_refreshed")
 
     val prefs: Flow<CreatorSupportPrefs> = context.creatorSupportStore.data.map {
-        CreatorSupportPrefs(it[enabledKey] ?: false, it[priorityKey] ?: false, it[promptedKey] ?: false, it[firstSeenKey] ?: 0L)
+        CreatorSupportPrefs(
+            it[enabledKey] ?: false, it[priorityKey] ?: false, it[promptedKey] ?: false, it[firstSeenKey] ?: 0L,
+            pinInSearch = it[pinKey] ?: true,
+        )
     }
 
     suspend fun current(): CreatorSupportPrefs = prefs.first()
@@ -66,6 +72,8 @@ class CreatorSupport @Inject constructor(
     }
 
     suspend fun setPriority(on: Boolean) = context.creatorSupportStore.edit { it[priorityKey] = on }
+
+    suspend fun setPinInSearch(on: Boolean) = context.creatorSupportStore.edit { it[pinKey] = on }
 
     /** The one-time question was answered or dismissed: it isn't asked again. */
     suspend fun setPrompted() = context.creatorSupportStore.edit { it[promptedKey] = true }

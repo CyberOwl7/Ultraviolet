@@ -10,6 +10,7 @@ import app.ultraviolet.twitch.helix.Cheermote
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.User
+import app.ultraviolet.twitch.publicapi.ChannelStats
 import app.ultraviolet.twitch.publicapi.TwitchPublic
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Channel data for the screens, with or without a login: logged in, from the official Helix API; in guest mode,
@@ -66,6 +68,18 @@ class ChannelDirectory @Inject constructor(
         else -> public.channels(ids = ids).map { it.user }
     }
 
+    /**
+     * Size and Partner status of the channels with [ids]. Helix has no follower counts for several channels at once,
+     * so Twitch's public web API is asked; if it fails or is slow, Helix still tells who is a Partner. Needs a login.
+     */
+    suspend fun stats(ids: List<String>): Map<String, ChannelStats> {
+        if (ids.isEmpty()) return emptyMap()
+        val full = catching { withTimeoutOrNull(STATS_WAIT_MS) { public.stats(ids) } }.orElse { null }
+        return full ?: ids.chunked(100).flatMap { helix.getUsers(ids = it) }.associate {
+            it.id to ChannelStats(followers = null, partner = it.broadcasterType == "partner", affiliate = it.broadcasterType == "affiliate")
+        }
+    }
+
     /** The live stream of [user], or null while offline. */
     suspend fun stream(user: User): Stream? =
         if (loggedIn) helix.getStreams(userIds = listOf(user.id)).firstOrNull() else public.channel(user.login)?.stream
@@ -92,6 +106,7 @@ class ChannelDirectory @Inject constructor(
     }
 
     private companion object {
+        const val STATS_WAIT_MS = 2_500L
         const val USER_TTL_MS = 30_000L
         const val USER_ATTEMPTS = 3
         const val USER_RETRY_MS = 1_000L

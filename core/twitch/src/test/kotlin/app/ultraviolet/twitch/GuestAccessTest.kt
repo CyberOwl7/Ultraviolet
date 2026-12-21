@@ -4,6 +4,7 @@ import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.chat.IrcChatMapper
 import app.ultraviolet.twitch.chat.IrcMessage
+import app.ultraviolet.twitch.publicapi.ChannelStats
 import app.ultraviolet.twitch.publicapi.TwitchPublic
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
@@ -110,6 +111,23 @@ class GuestAccessTest {
         val request = server.takeRequest()
         assertEquals("cid", request.headers["Client-ID"])
         assertTrue(request.body!!.utf8().contains("\"logins\":[\"live1\",\"off2\",\"gone\"]"))
+    }
+
+    @Test fun `channel sizes and partner status`() = runTest {
+        server.enqueue(
+            MockResponse.Builder().body(
+                """{"data":{"users":[
+                  {"id":"1","followers":{"totalCount":19000000},"roles":{"isAffiliate":false,"isPartner":true}},
+                  {"id":"2","followers":null,"roles":null},
+                  null]}}""",
+            ).build(),
+        )
+        assertEquals(
+            mapOf("1" to ChannelStats(19_000_000, partner = true, affiliate = false), "2" to ChannelStats(null, partner = false, affiliate = false)),
+            api.stats(listOf("1", "2", "3")),
+        )
+        assertTrue(server.takeRequest().body!!.utf8().contains("\"ids\":[\"1\",\"2\",\"3\"]"))
+        assertEquals(emptyMap<String, ChannelStats>(), api.stats(emptyList()))
     }
 
     @Test fun `top streams and badges`() = runTest {
