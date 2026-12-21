@@ -56,7 +56,10 @@ class BackupViewModel @Inject constructor(@ApplicationContext private val contex
     val status: StateFlow<Status?> = _status.asStateFlow()
 
     private val dataStores get() = File(context.filesDir, "datastore")
-    private val staging get() = File(context.filesDir, "restore")
+    /** Unpacked from the picked file, waiting for the user's yes. Nothing reads it at start. */
+    private val staging get() = File(context.filesDir, "restore_pending")
+    /** What the next start puts in place (UltravioletApp.onCreate): only a restore the user confirmed. */
+    private val confirmed get() = File(context.filesDir, "restore")
 
     fun fileName(): String = "ultraviolet-backup-${LocalDate.now()}.zip"
 
@@ -82,9 +85,29 @@ class BackupViewModel @Inject constructor(@ApplicationContext private val contex
         )
     }
 
+    /**
+     * The user said yes: the unpacked files become the restore the next start puts in place. Until then they sit
+     * where no start looks, so closing the app on the question (or a file that broke off halfway) restores nothing.
+     * False, with a note, when they couldn't be handed over.
+     */
+    fun confirmRestore(): Boolean {
+        val ok = runCatching {
+            confirmed.deleteRecursively()
+            staging.renameTo(confirmed)
+        }.getOrDefault(false)
+        if (!ok) {
+            runCatching { staging.deleteRecursively() }
+            _status.value = Status.Failed("restore")
+        }
+        return ok
+    }
+
     /** The staged restore isn't wanted after all. */
     fun cancelRestore() = viewModelScope.launch {
-        withContext(Dispatchers.IO) { staging.deleteRecursively() }
+        withContext(Dispatchers.IO) {
+            staging.deleteRecursively()
+            confirmed.deleteRecursively() // confirmed, but the restart didn't happen
+        }
         _status.value = null
     }
 
@@ -122,7 +145,7 @@ private fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
             onDismissRequest = { vm.cancelRestore() },
             title = { Text(stringResource(R.string.backup_restore_title)) },
             text = { Text(stringResource(R.string.backup_restore_text, s.count)) },
-            confirmButton = { TextButton(onClick = { restart(context) }) { Text(stringResource(R.string.backup_restart)) } },
+            confirmButton = { TextButton(onClick = { if (vm.confirmRestore()) restart(context) }) { Text(stringResource(R.string.backup_restart)) } },
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
