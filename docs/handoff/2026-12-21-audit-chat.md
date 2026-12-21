@@ -27,6 +27,11 @@ history, roles, the mod bar, cards, lists and queues), whispers, the multi-view 
 - `ChatNetworkWatcher.acquire` / `release`: `@Synchronized`.
 - Debug log: no channel name or exception message in `ChatHistory.earlier`, `MeCommand.send`,
   `ChatIdentityViewModel.load`, `ChatReplayController` and `ChannelChatViewModel.refreshStreak`.
+- `ChannelChatViewModel` (found by the drops, points and streaks check): the read that records a stream as
+  watched (`WATCHED_AFTER_MS` in) is tried up to `WATCHED_READ_TRIES` times a minute apart instead of once;
+  `claimIfAllowed` claims one bonus ID at a time (`claiming`; its points event and a points read both brought it,
+  and the second claim's refusal left `points_claim_failed`); `pointsProblem` is cleared when the points are read
+  or the bonus is claimed again.
 
 ## Left as is (uncertain, needs a device, or changes behaviour)
 - `ChatReducer.backfill` and `ChatHistory.merge` apply a `UserCleared` from recent-messages to every message of

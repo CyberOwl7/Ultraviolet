@@ -12,6 +12,11 @@
   minutes when the account before moderated no channel.
 - Favorite and recently used emotes keep being saved after one failed write (a full disk), instead of not at all
   until the app restarts.
+- Watch streaks: a stream you watch in the app is noted as watched even when the check ten minutes in fails (a
+  short dropout): it is asked again each minute. Before, such a stream could later be reminded about or lurked
+  although you had watched it.
+- Channel points: the bonus is claimed once when it is announced twice, instead of leaving "claim failed" under the
+  chat; the notes about points that couldn't be read or claimed go away once it works again.
 
 ### Developer
 - The debug log no longer carries a channel name or an error's message from the chat log service, `/me`, Chat
