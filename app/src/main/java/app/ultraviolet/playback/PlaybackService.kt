@@ -244,7 +244,14 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             // Switch between the main stream and the ad-free backup copy (same stream, other playlist): a second
             // player loads it in the background and takes over in step; the old reload in place if it can't.
-            adBlocker.switches.collect { url -> switcher.switchTo(url) }
+            adBlocker.switches.collect { url ->
+                if (stoppedOnPurpose) {
+                    // Loading the other copy would start the stopped stream playing: only noted, for when it starts.
+                    player.currentMediaItem?.let { player.setMediaItem(withLiveConfiguration(it.withUrl(url))) }
+                    return@collect
+                }
+                switcher.switchTo(url)
+            }
         }
         scope.launch { watchForStalls() }
         scope.launch {
@@ -254,7 +261,7 @@ class PlaybackService : MediaSessionService() {
                 } else {
                     // A blocked break ended; normally playback just continues. Restart only if it got stuck.
                     delay(4_000)
-                    if (player.mediaItemCount > 0 && player.playWhenReady && !player.isPlaying) resilience.restart(fresh = false)
+                    if (player.mediaItemCount > 0 && player.playWhenReady && !player.isPlaying && !stoppedOnPurpose) resilience.restart(fresh = false)
                 }
             }
         }
@@ -387,6 +394,9 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (!current) return
+            // Stopped from outside (the screen closed, another channel opened, leaving the app set to stop): a
+            // second player still loading a copy of this stream must not take over and start it again.
+            if (playbackState == Player.STATE_IDLE && exo.playerError == null) switcher.cancel()
             // Something (a retry, a screen) started the stream while the data saver says no: stopped again.
             if (dataSaverStops && playbackState != Player.STATE_IDLE) {
                 scope.launch { enforceDataSaver() }
@@ -429,6 +439,9 @@ class PlaybackService : MediaSessionService() {
                 skipOnReady = true
                 speedControl.forgetOffset() // the other copy's timeline: measured afresh at the live edge
             } else {
+                // Another stream (or none) from outside: a second player loading a copy of the old one is thrown
+                // away. The service's own reloads have ended theirs already.
+                switcher.cancel()
                 // A reload of the same channel keeps what the latency governor learned about the connection.
                 val id = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
                 resetStats(newSession = id == null || id != lastMediaId, channel = id)
@@ -589,11 +602,19 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * Stopped with its stream kept (leaving the app or closing the PiP window set to stop, the data saver): whoever
+     * stopped it starts it again, nothing else may.
+     */
+    private val stoppedOnPurpose: Boolean
+        get() = player.mediaItemCount > 0 && player.playbackState == Player.STATE_IDLE && player.playerError == null
+
     /** A new master playlist URL for [login], by the same rules as when the stream started (StreamSource). */
     private suspend fun freshUrl(login: String): String {
         webLogin.awaitLoaded()
         val resolved = StreamSource.resolve(login, resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
-        adBlocker.setAdFree(login, resolved.adFree)
+        // Another channel was opened while this was fetched: its own decision stands.
+        if (player.currentMediaItem?.mediaId == login) adBlocker.setAdFree(login, resolved.adFree)
         return resolved.playback.masterPlaylistUrl
     }
 
