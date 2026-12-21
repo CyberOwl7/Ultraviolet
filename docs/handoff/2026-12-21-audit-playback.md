@@ -96,7 +96,6 @@ read from the code: nothing here was built or run, so each fix is listed with wh
   slug names the clip. Whether IDs count as names for the debug log is to be decided; left in.
 - `StreamSource.kt:133`: the "Proxy didn't work" chat note carries the exception's message (it can hold the
   proxy's address). Shown to the user only, not logged.
-- Settings › Playback: the token proxy's password is kept as plain text in the app's settings store.
 
 ## Outside this area (read, not changed)
 - `streaks/BackgroundLurk.kt:270-276` (the lurk's player): on a player error it calls `exo.prepare()` alone, counts
