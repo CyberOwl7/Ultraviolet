@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Floating rewards and Bits & subs buttons over the chat (ui/chat/FloatingChatButtons.kt). -->
+<resources>
+    <string name="floating_rewards">Rewards</string>
+    <string name="floating_bits">Bits &amp; subs</string>
+    <string name="floating_move_to_bar">Move into the bar above chat</string>
+    <string name="floating_moved_title">Buttons moved to the bar</string>
+    <string name="floating_moved_text">The floating Rewards and Bits &amp; subs buttons are gone from the chat. They\'re in the bar above chat now:\n\n• Your channel points balance (★) opens the channel\'s rewards: redeem rewards and power-ups.\n• The purple diamond opens Bits &amp; subs: cheer, Gigantify, get Bits, subscribe and gift subs.\n\nTo bring the floating buttons back: Settings › Chat › Floating rewards and Bits buttons.</string>
+    <string name="floating_moved_ok">Got it</string>
+    <string name="floating_moved_undo">Undo</string>
+    <string name="settings_floating_buttons">Floating rewards and Bits buttons</string>
+    <string name="settings_floating_buttons_summary">Rewards and Bits &amp; subs float over the chat, clear of the newest messages. Off: they\'re only in the bar above chat (your balance opens rewards, the diamond Bits &amp; subs). Long-press a floating button to move it there too.</string>
+    <string name="tip_floating_buttons">The Rewards and Bits &amp; subs buttons float over a channel\'s chat. Long-press one to move them into the bar above chat instead.</string>
+</resources>

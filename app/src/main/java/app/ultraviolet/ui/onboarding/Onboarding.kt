@@ -112,6 +112,7 @@ private val TIPS = listOf(
     Tip(R.string.tip_backup),
     Tip(R.string.tip_refresh),
     Tip(R.string.tip_earlier_chat),
+    Tip(R.string.tip_floating_buttons, needsLogin = true),
 )
 
 @HiltViewModel

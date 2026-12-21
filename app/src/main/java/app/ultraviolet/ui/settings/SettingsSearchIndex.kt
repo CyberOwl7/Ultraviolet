@@ -118,6 +118,8 @@ internal object SettingsSearchIndex {
             R.string.settings_stack_summary,
             R.string.settings_keep_keyboard,
             R.string.settings_keep_keyboard_summary,
+            R.string.settings_floating_buttons,
+            R.string.settings_floating_buttons_summary,
             R.string.settings_badges,
             R.string.settings_badges_summary,
             R.string.settings_hidden_badges,

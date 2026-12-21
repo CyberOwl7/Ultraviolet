@@ -237,6 +237,11 @@ of its usual 2,000 lines (up to 8,000 more).
   subs, so the app never sees payment details. In the power-ups tab, **Gigantify an emote** is used in the app
   (`sendGigantifiedChatEmote`, one of your still Twitch emotes) when Twitch says its price; message effects and
   celebrations stay on Twitch's page. Mutation shapes come from open-source clients and weren't checked live.
+- **Floating rewards and Bits buttons** (`ui/chat/FloatingChatButtons.kt`): **Rewards** and **Bits & subs** also
+  float over the chat (named for the first 8 seconds, then icons), below the lines while chat is short, else at the
+  top, so the newest lines are never covered; hidden while typing. The bar's balance and diamond stay either way.
+  Long-press one (or Settings › Chat › Floating rewards and Bits buttons) to keep them in the bar only; a dialog
+  then says where they went and what they do, with Undo.
 - **Channel points** (balance, optional auto-claim, reward names): Twitch's website API with the twitch.tv login
   (`ChannelPointsContext`, `ClaimCommunityPoints`). With the authenticated Hermes socket the balance and the
   bonus come live (`community-points-user-v1`: `points-earned`, `claim-available`; `live/PointsLive.kt`): **Bonus

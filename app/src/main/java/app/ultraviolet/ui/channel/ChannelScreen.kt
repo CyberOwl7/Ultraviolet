@@ -98,6 +98,7 @@ import app.ultraviolet.ui.mod.rememberChatModHooks
 import app.ultraviolet.ui.chat.ChannelChatDialogs
 import app.ultraviolet.ui.chat.ChannelChatViewModel
 import app.ultraviolet.ui.chat.ChatBanners
+import app.ultraviolet.ui.chat.FloatingChatButtons
 import app.ultraviolet.ui.chat.ModCardHistoryText
 import app.ultraviolet.ui.chat.ModCardViewerActions
 import app.ultraviolet.ui.chat.rememberChatDecor
@@ -335,7 +336,12 @@ fun ChannelScreen(
                 }
             },
         ) {
-            ChatList(vm.lines, badges, vm::replyTo, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor, earlier = earlier, onLoadEarlier = vm::loadEarlier)
+            ChatList(
+                vm.lines, badges, vm::replyTo, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor,
+                earlier = earlier, onLoadEarlier = vm::loadEarlier,
+                // Rewards and Bits & subs over the chat, clear of its newest lines (the points bar keeps its own).
+                overlay = { roomBelow -> FloatingChatButtons(chatVm, roomBelow, hidden = typing) },
+            )
             ModSnackbarHost(modVm, Modifier.align(Alignment.BottomCenter))
         }
         ChannelModBar(modVm)

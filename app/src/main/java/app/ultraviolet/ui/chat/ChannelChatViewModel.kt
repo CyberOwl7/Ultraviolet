@@ -395,6 +395,8 @@ class ChannelChatViewModel @Inject constructor(
 
     fun setQuickRedeemMax(points: Int) = viewModelScope.launch { display.setQuickRedeemMax(points) }
     fun setQuickRedeem(on: Boolean) = viewModelScope.launch { display.setQuickRedeem(on) }
+    /** Rewards and Bits & subs as floating buttons over the chat (true) or only in the points bar (false). */
+    fun setFloatingChatButtons(on: Boolean) = viewModelScope.launch { display.setFloatingChatButtons(on) }
 
     /** The reward state a redemption's message carries, applied; it rests from the redemption's time (now if unreadable). */
     private fun applyRedemption(e: LiveEvent.Redeemed) {

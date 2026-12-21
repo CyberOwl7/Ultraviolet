@@ -66,6 +66,11 @@ data class ChatDisplayPrefs(
     val stvPaints: Boolean = true,
     /** Minutes chat stays connected with the app in the background (BackgroundChat), or BackgroundChatPolicy.ALWAYS. */
     val backgroundMinutes: Int = BackgroundChatPolicy.DEFAULT_MINUTES,
+    /**
+     * Rewards and Bits & subs as floating buttons over the chat (on by default); off: only the points bar's own
+     * buttons (balance, diamond), which are there either way.
+     */
+    val floatingChatButtons: Boolean = true,
 )
 
 @Singleton
@@ -87,6 +92,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     private val quickRedeemOnKey = booleanPreferencesKey("quick_redeem_on")
     private val stvPaintsKey = booleanPreferencesKey("stv_paints")
     private val backgroundKey = intPreferencesKey("background_minutes")
+    private val floatingButtonsKey = booleanPreferencesKey("floating_chat_buttons")
 
     val prefs: Flow<ChatDisplayPrefs> = context.chatDisplay.data.map { p ->
         val d = ChatDisplayPrefs()
@@ -108,6 +114,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
             quickRedeem = p[quickRedeemOnKey] ?: d.quickRedeem,
             stvPaints = p[stvPaintsKey] ?: d.stvPaints,
             backgroundMinutes = backgroundMinutes(p[backgroundKey]),
+            floatingChatButtons = p[floatingButtonsKey] ?: d.floatingChatButtons,
         )
     }.distinctUntilChanged()
 
@@ -126,6 +133,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     suspend fun setQuickRedeem(on: Boolean) = context.chatDisplay.edit { it[quickRedeemOnKey] = on }
     suspend fun setStvPaints(on: Boolean) = context.chatDisplay.edit { it[stvPaintsKey] = on }
     suspend fun setBackgroundMinutes(minutes: Int) = context.chatDisplay.edit { it[backgroundKey] = backgroundMinutes(minutes) }
+    suspend fun setFloatingChatButtons(on: Boolean) = context.chatDisplay.edit { it[floatingButtonsKey] = on }
 
     suspend fun setBadgeCategoryHidden(category: BadgeCategory, hidden: Boolean) = context.chatDisplay.edit { p ->
         val now = p[hiddenCategoriesKey].orEmpty()
