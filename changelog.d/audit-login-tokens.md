@@ -15,6 +15,8 @@
 - A stored login that can't be read at all shows the login screen instead of an endless loading screen.
 - Logging out (or logging in with another account) while a background lurk runs no longer leaves that lurk's
   minutes in the watch streak records of the next account.
+- Settings › Scripts: a script list that isn't valid JavaScript no longer switches off your other rules for the
+  same pages, and saving rules while lists are still downloading keeps the rules you just saved.
 
 ### Security
 - The web views for the login and for the integrity check have no access to the phone's files or to other apps'
@@ -24,3 +26,5 @@
 - Debug log and reports: the piece of a server's answer that a JSON parse error quotes is hidden; a script list
   that didn't load logs its status only (the error's text named its address); the integrity line names no channel;
   the login result is spelled out (a class name is a letter in release builds).
+- The debug report is put together off the main thread; the login's refresh and validation log lines carry the
+  status or the kind of failure, not the error's text.

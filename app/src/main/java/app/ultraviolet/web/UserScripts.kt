@@ -224,7 +224,7 @@ class UserScripts @Inject constructor(
             val code = Scriptlets.code(rule.name, rule.args)
                 ?: resources[rule.name]?.let { r -> rule.args.foldIndexed(r) { i, acc, a -> acc.replace("{{${i + 1}}}", a.replace("\\", "\\\\").replace("'", "\\'")) } }
                 ?: return null
-            return "try {\n$code\n} catch (e) { console.warn('user script ${rule.name.replace("'", "").replace("\\", "")}', e); }"
+            return "try {\n$code\n} catch (e) { console.warn('user script ${rule.name.replace("'", "")}', e); }"
         }
 
         /** WebView origin rules for [domains]: the domain and its subdomains, over HTTPS; every origin when empty. */

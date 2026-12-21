@@ -31,6 +31,13 @@ or run (no SDK here): every edit was checked by reading. The second pass is stil
   last one on the main thread, before the streak records are wiped. `BackgroundLurk.stopAll` only sets a flag; the
   lane noticed it up to a second later and then wrote `addLurked` into the freshly wiped records, so the next
   account found that stream "already lurked".
+- `UserScripts.install`: each rule's script is added by itself, in the rules' order. Joined into one script per
+  set of origins, a syntax error in one (a list that isn't JavaScript) kept every other rule for those pages from
+  running, although each is wrapped in `try`. `rebuild` runs one at a time (`rebuilding`), so a slow download
+  that finishes late no longer puts the rules from before an edit back.
+- `WebLoginStore`: the flow that empties the ad-free answers on an account change skips `Loading`, so "loading,
+  then logged in" at every start is no longer taken for a change (a needless clear and a misleading log line).
+- `DebugReport.build`: the crash file is read and the text redacted off the main thread.
 
 ## Left as is (uncertain, or needs a decision)
 - `TvGqlInterceptor` uses the TV login whenever it belongs to the app's account. The twitch.tv web login can be
