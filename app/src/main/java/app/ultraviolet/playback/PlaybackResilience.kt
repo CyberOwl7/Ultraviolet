@@ -158,7 +158,10 @@ class PlaybackResilience(
                 DebugLog.log(TAG, "Stream token refused or expired: fetching a fresh stream URL")
                 status.publish(ConnectionStatus.Reconnecting(attempts))
                 scope.launch {
-                    if (attempts > 1) delay(backoff.delayMs(attempts - 1))
+                    if (attempts > 1) {
+                        delay(backoff.delayMs(attempts - 1))
+                        if (player.playerError == null) return@launch // see below
+                    }
                     restart(fresh = true)
                 }
             }
@@ -166,6 +169,9 @@ class PlaybackResilience(
                 status.publish(ConnectionStatus.Reconnecting(attempts))
                 scope.launch {
                     delay(backoff.delayMs(attempts))
+                    // Loaded again (Try again, the network back, another channel) or stopped during the wait: this
+                    // error is dealt with, and a restart now would interrupt or start what plays or was stopped since.
+                    if (player.playerError == null) return@launch
                     restart(fresh = attempts >= 2)
                 }
             }
@@ -199,6 +205,8 @@ class PlaybackResilience(
     suspend fun reload(fresh: Boolean, seamless: Boolean = true) {
         val item = player.currentMediaItem ?: return
         val updated = if (fresh || tokenExpired(item)) withFreshUrl(item) else item
+        // The fetch took a moment: the stream may have been closed or another channel opened meanwhile.
+        if (player.currentMediaItem?.mediaId != item.mediaId) return
         beforeReload()
         val swap = seamlessReload
         if (seamless && swap != null) swap(updated) { loadAgain(updated) } else loadAgain(updated)
@@ -271,6 +279,13 @@ class PlaybackResilience(
     private suspend fun followNetwork() {
         var wasOnline = network.current().online
         network.state.collect { state ->
+            // Stopped with its stream kept (leaving the app set to stop, the multi-view's Stop, the data saver):
+            // whoever stopped it starts it again. The network coming back must not, nobody may be watching.
+            val stopped = player.mediaItemCount > 0 && player.playbackState == Player.STATE_IDLE && player.playerError == null
+            if (stopped) {
+                wasOnline = state.online
+                return@collect
+            }
             if (!state.online) {
                 if (player.mediaItemCount > 0 && player.playWhenReady) {
                     if (wasOnline) DebugLog.warn(TAG, "Network lost: playing from the buffer")
@@ -300,6 +315,8 @@ class PlaybackResilience(
             DebugLog.warn(TAG, "Couldn't get a fresh stream URL (${e.javaClass.simpleName}); trying the old one")
             null
         } ?: return item
+        // Another stream by now (see reload): its ad blocking state is not this one's to reset.
+        if (player.currentMediaItem?.mediaId != item.mediaId) return item
         DebugLog.log(TAG, "Fresh stream URL fetched")
         adBlocker.streamReloaded()
         return item.buildUpon()
