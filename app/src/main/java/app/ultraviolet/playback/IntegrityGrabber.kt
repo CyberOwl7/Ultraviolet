@@ -75,7 +75,7 @@ class IntegrityGrabber @Inject constructor(
         if (now - failedAt[slot] < RETRY_AFTER_MS) return null
         val authToken = if (signedIn) webLogin.token ?: return null else null
         val account = webLogin.login.value
-        DebugLog.log("integrity", "Twitch wants an integrity check: grabbing a token from ${channel ?: "its front"} page (${kind(signedIn)})")
+        DebugLog.log("integrity", "Twitch wants an integrity check: grabbing a token from ${if (channel != null) "the channel's" else "its front"} page (${kind(signedIn)})")
         val token = withContext(Dispatchers.Main) { withTimeoutOrNull(TIMEOUT_MS) { load(channel, authToken) } }
         val took = System.currentTimeMillis() - now
         if (token == null) {
@@ -120,6 +120,8 @@ class IntegrityGrabber @Inject constructor(
                 view.settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
+                    allowFileAccess = false // a page that may hold the twitch.tv login: no files, no apps' content
+                    allowContentAccess = false
                     blockNetworkImage = true
                     mediaPlaybackRequiresUserGesture = true
                 }

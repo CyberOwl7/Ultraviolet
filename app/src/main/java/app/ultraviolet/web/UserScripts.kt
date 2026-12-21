@@ -118,12 +118,20 @@ class UserScripts @Inject constructor(
         for (url in urls) {
             val file = File(dir, sha(url) + ".js")
             if (download || !file.exists()) {
+                var status: Int? = null
                 runCatching {
                     http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                        if (!r.isSuccessful) error("HTTP ${r.code}")
+                        if (!r.isSuccessful) {
+                            status = r.code
+                            error("HTTP ${r.code}")
+                        }
                         file.writeText(r.body.string())
                     }
-                }.onFailure { failed += url; DebugLog.warn(TAG, "Script list not loaded: ${it.message?.take(60)}") }
+                }.onFailure {
+                    failed += url
+                    // The status or the kind of failure only: the exception's text names the list's address.
+                    DebugLog.warn(TAG, "Script list not loaded (${status?.let { code -> "HTTP $code" } ?: it.javaClass.simpleName})")
+                }
             }
             if (file.exists()) resources += resourcesOf(url.substringAfterLast('/').substringBefore('?'), file.readText())
         }

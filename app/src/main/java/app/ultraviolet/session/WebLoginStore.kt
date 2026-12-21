@@ -75,10 +75,14 @@ class WebLoginStore @Inject constructor(
 
     init {
         scope.launch {
-            val prefs = store.data.first()
-            token = prefs[tokenKey]?.let(cipher::decrypt)
-            _login.value = if (token != null) prefs[loginKey] else null
-            loaded.complete(Unit)
+            try {
+                val prefs = store.data.first()
+                token = prefs[tokenKey]?.let(cipher::decrypt)
+                _login.value = if (token != null) prefs[loginKey] else null
+            } finally {
+                // Also when the store can't be read: that means no web login, not streams waiting for it forever.
+                loaded.complete(Unit)
+            }
         }
         // The app's own login changing (other account, logout, new permissions) also outdates the cached answers.
         scope.launch {

@@ -56,6 +56,18 @@ class DeviceCodeAuthTest {
     }
 
     @Test
+    fun `keeps waiting when Twitch answers a poll with a server error or too many requests`() = runTest {
+        val code = DeviceCode("dc", "ABCD", "https://www.twitch.tv/activate?device-code=ABCD", 1800, 5)
+        server.enqueue(MockResponse.Builder().code(503).body("Service Unavailable").build())
+        server.enqueue(json(429, """{"status":429,"message":"Too Many Requests"}"""))
+        server.enqueue(json(200, """{"access_token":"at","refresh_token":"rt","expires_in":14000,"scope":[],"token_type":"bearer"}"""))
+
+        val result = auth.awaitApproval(code, emptyList()) as DeviceCodeResult.Success
+        assertEquals("at", result.tokens.accessToken)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
     fun `validate returns null for a rejected token`() = runTest {
         server.enqueue(json(401, """{"status":401,"message":"invalid access token"}"""))
         assertNull(auth.validate("bad"))

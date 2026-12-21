@@ -12,6 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import app.ultraviolet.session.Account
 import app.ultraviolet.session.AccountCleanup
 import app.ultraviolet.session.PendingLoginStore
+import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.auth.DeviceCode
@@ -85,6 +86,14 @@ class LoginViewModel @Inject constructor(
         if (_state.value == LoginUiState.Idle) {
             job = viewModelScope.launch { pending.load()?.let { finishLogin(it, inApp = webViewWorks) } }
         }
+        // The login screen's view model belongs to the activity, so it outlives the login it made and still says
+        // Done. Logged out again in the same run (a logout, or Twitch ending the login), the screen must offer the
+        // login again, not the spinner Done stands for.
+        viewModelScope.launch {
+            session.state.collect {
+                if (it == SessionState.LoggedOut && _state.value == LoginUiState.Done) _state.value = LoginUiState.Idle
+            }
+        }
     }
 
     /** [inApp]: approve inside the app (default); false: in the browser with the code. */
@@ -119,7 +128,13 @@ class LoginViewModel @Inject constructor(
             _state.value = LoginUiState.WaitingForApproval(code, inApp)
             val result = auth.awaitApproval(code)
             pending.clear()
-            DebugLog.log("auth", "Login result: ${result.javaClass.simpleName}")
+            // Spelled out: a class name reads as a letter in a release build (names are shortened there).
+            val outcome = when (result) {
+                is DeviceCodeResult.Success -> "approved"
+                DeviceCodeResult.Denied -> "denied"
+                DeviceCodeResult.Expired -> "expired"
+            }
+            DebugLog.log("auth", "Login result: $outcome")
             when (result) {
                 DeviceCodeResult.Denied -> fail("Login was declined on Twitch.")
                 DeviceCodeResult.Expired -> fail("The code expired. Try again.")
@@ -167,6 +182,9 @@ class LoginViewModel @Inject constructor(
     /** "Continue without login": watch and read chat anonymously, with channels saved on the phone. */
     fun continueAsGuest() {
         job?.cancel()
+        // The cancelled login leaves nothing waiting: back from guest mode, the screen starts over (it would
+        // otherwise keep the spinner of a login that was just starting).
+        if (_state.value != LoginUiState.MissingClientId) _state.value = LoginUiState.Idle
         viewModelScope.launch {
             pending.clear()
             WebLoginCleanup.clearWebView()

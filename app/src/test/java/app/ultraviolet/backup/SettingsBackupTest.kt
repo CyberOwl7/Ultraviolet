@@ -50,6 +50,22 @@ class SettingsBackupTest {
         assertFalse(staging.exists())
     }
 
+    @Test fun `a backup that breaks off halfway leaves nothing staged`() {
+        val noise = ByteArray(200_000).also { java.util.Random(1).nextBytes(it) } // doesn't compress: the cut falls inside it
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            z.putNextEntry(ZipEntry(SettingsBackup.MANIFEST)); z.write("format=1\n".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("datastore/saved_channels.preferences_pb")); z.write("S1".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("datastore/playback.preferences_pb")); z.write(noise); z.closeEntry()
+        }
+        val half = out.toByteArray().let { it.copyOf(it.size / 2) }
+        val staging = File(tmp.root, "restore")
+        val failure = runCatching { SettingsBackup.stage(ByteArrayInputStream(half), staging) }.exceptionOrNull()
+        assertTrue(failure is java.io.IOException)
+        // saved_channels was unpacked before the file broke off: it must not wait there for the next start.
+        assertFalse(staging.exists())
+    }
+
     @Test fun `a zip without the manifest is refused`() {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->

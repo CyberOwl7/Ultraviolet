@@ -89,11 +89,13 @@ class TvLoginStore @Inject constructor(
     }
 
     suspend fun clear() {
-        token?.let { t -> runCatching { auth.revoke(t) } }
+        val old = token
         store.edit { it.clear() }
         token = null
         userId = null
         _login.value = null
+        // Gone here first, then revoked at Twitch on the side: a logout doesn't wait for a slow or missing connection.
+        if (old != null) scope.launch { auth.revoke(old) }
     }
 
     private suspend fun save(access: String, refresh: String?, expires: Long, user: String, login: String) {
@@ -118,8 +120,17 @@ class TvLoginStore @Inject constructor(
             if (token != null && refresh != null && expires != null && expires > 0) {
                 val left = expires * 1000 - System.currentTimeMillis()
                 if (left < REFRESH_BEFORE_MS) {
+                    val before = token
                     runCatching { auth.refresh(refresh) }
-                        .onSuccess { t -> save(t.accessToken, t.refreshToken ?: refresh, t.expiresAtEpochSeconds, userId.orEmpty(), _login.value.orEmpty()) }
+                        .onSuccess { t ->
+                            if (token == before) {
+                                save(t.accessToken, t.refreshToken ?: refresh, t.expiresAtEpochSeconds, userId.orEmpty(), _login.value.orEmpty())
+                            } else {
+                                // Disconnected or logged out while Twitch answered: keeping the new token would
+                                // bring the login back. It goes the way of the old one.
+                                auth.revoke(t.accessToken)
+                            }
+                        }
                         .onFailure { e ->
                             DebugLog.warn(TAG, "TV login not refreshed (${e.javaClass.simpleName})")
                             // Expired and Twitch no longer takes it (revoked, password changed): drop it, so Settings

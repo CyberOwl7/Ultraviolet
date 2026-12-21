@@ -66,6 +66,7 @@ class DeviceCodeAuth(
      *
      * A failed connection doesn't end the wait: the user is approving in a browser meanwhile, and phones often cut a
      * background app's network (Samsung's battery saving does). The next poll tries again until the code expires.
+     * The same goes for a server error from Twitch (5xx) and for "too many requests" (429).
      */
     suspend fun awaitApproval(code: DeviceCode, scopes: List<String> = Scopes.requested): DeviceCodeResult {
         var interval = code.intervalSeconds.toLong()
@@ -89,6 +90,13 @@ class DeviceCodeAuth(
                 continue
             }
             if (response.isSuccessful) return DeviceCodeResult.Success(parseTokens(text))
+            // Twitch having trouble (5xx) is no answer about the code either: ask again at the next poll, and
+            // more slowly when it says the polls come too fast (429).
+            if (response.code >= 500) continue
+            if (response.code == 429) {
+                interval += 5
+                continue
+            }
             when (errorMessage(text)) {
                 "authorization_pending" -> Unit
                 "slow_down" -> interval += 5

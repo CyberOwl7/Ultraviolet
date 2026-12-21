@@ -59,14 +59,18 @@ class LoginWebIdentity private constructor(private val view: WebView) {
         @Volatile private var plainFromNowOn = false
 
         /**
-         * The settings both login web views share: JavaScript, storage, cookies (also the third-party ones of
-         * passport.twitch.tv), remote debugging in debug builds, and the identity.
+         * The settings both login web views share: JavaScript, storage, no file or content access, cookies (also the
+         * third-party ones of passport.twitch.tv), remote debugging in debug builds, and the identity.
          */
         @SuppressLint("SetJavaScriptEnabled")
         fun setUp(view: WebView): LoginWebIdentity {
             view.settings.javaScriptEnabled = true
             view.settings.domStorageEnabled = true
             view.settings.setSupportMultipleWindows(false)
+            // The page where the account's password is typed has no business with the phone's files or with other
+            // apps' content (file access is off by default on current Android already; said outright here).
+            view.settings.allowFileAccess = false
+            view.settings.allowContentAccess = false
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
             // chrome://inspect on a computer shows what the page did (debug builds only).
