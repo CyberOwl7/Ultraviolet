@@ -51,6 +51,28 @@ class DropsStateTest {
         assertEquals(7, unknown.currentMinutes)
     }
 
+    @Test fun `progress pops up in steps of five minutes, not when first seen`() {
+        val steps = DropSteps()
+        fun at(minutes: Int, id: String = "b") = steps.next(DropsState.channelDrop(inventory, id, minutes, 0)!!)?.drop?.currentMinutes
+        assertNull(at(12))
+        assertNull(at(16))
+        assertEquals(17, at(17))
+        assertNull(at(17))
+        assertNull(at(21))
+        assertEquals(30, at(30))
+        assertNull(at(3, id = "c"))
+        assertEquals(8, at(8, id = "c"))
+        // All minutes there: the claim's own pop-up follows.
+        assertNull(at(60))
+    }
+
+    @Test fun `an unlinked campaign's full drop still pops up, no claim follows`() {
+        val inv = DropsInventory(listOf(DropCampaign("u", "Unlinked", "g", "Game", accountLinked = false, drops = listOf(drop("x", 50, 60)))))
+        val steps = DropSteps()
+        assertNull(steps.next(DropsState.channelDrop(inv, "x", 50, 60)!!))
+        assertEquals(60, steps.next(DropsState.channelDrop(inv, "x", 60, 60)!!)?.drop?.currentMinutes)
+    }
+
     @Test fun `notes newest first, replaced by ID, capped`() {
         val n1 = DropNote("1", DropNote.Kind.Ready, "A", atMs = 1)
         val n2 = DropNote("2", DropNote.Kind.Claimed, "B", atMs = 2)
