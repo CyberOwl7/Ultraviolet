@@ -8,6 +8,23 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.36] – 2026-12-21
+
+### Changed
+- One login is enough: logging in inside the app now also keeps that twitch.tv sign-in for ad-free viewing with
+  Turbo or subs, Bits, subscribing, follows, channel points and drops. The "also use this twitch.tv login" checkbox
+  is gone, and Settings › twitch.tv login is only needed after logging in through the browser (or with an older
+  version). The sign-in is kept only when it belongs to the account that approved the login.
+- Turbo and subs play without ads whether or not Block ads is on; the login screen and Settings now say so.
+
+### Fixed
+- Opening a channel again (often your own) no longer crashes the app. When the channel was already known, its page started chat before it had finished setting itself up.
+
+### Developer
+- The app logo is now in the repository (`docs/logo.svg`, `docs/logo.png`, drawn from the launcher icon) and shown at the top of the README.
+- The README lists the newer features: Bits & subs, Gigantify, floating chat buttons, drops and drops farming,
+  multi-view chat extras, advanced go-live notifications, the fuller OBS remote, the intro and tips, and the update chip.
+
 ## [1.8.35] – 2026-12-21
 
 ### Added
