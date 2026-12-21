@@ -10,13 +10,19 @@ import app.ultraviolet.chat.rememberPronouns
 import app.ultraviolet.ui.settings.SwitchRow
 import kotlinx.coroutines.launch
 
-/** Settings › Chat: pronouns before names and on user cards. */
+/** Settings › Chat: pronouns on user cards, and optionally before names in chat. */
 @Composable
 fun PronounsSetting() {
     val pronouns = rememberPronouns()
     val on by pronouns.enabled.collectAsStateWithLifecycle()
+    val inChat by pronouns.inChat.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     SwitchRow(stringResource(R.string.pronouns_setting), stringResource(R.string.pronouns_setting_summary), on) {
         scope.launch { pronouns.setEnabled(it) }
+    }
+    if (on) {
+        SwitchRow(stringResource(R.string.pronouns_in_chat), stringResource(R.string.pronouns_in_chat_summary), inChat) {
+            scope.launch { pronouns.setInChat(it) }
+        }
     }
 }
