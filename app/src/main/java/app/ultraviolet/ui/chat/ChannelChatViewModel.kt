@@ -21,6 +21,7 @@ import app.ultraviolet.ui.channel.PowerUpPrice
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.streaks.KnownStreak
+import app.ultraviolet.streaks.StreakStatus
 import app.ultraviolet.streaks.StreakWorker
 import app.ultraviolet.streaks.WatchStreaks
 import app.ultraviolet.twitch.catching
@@ -72,6 +73,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -90,6 +92,11 @@ data class SharedChatUi(val key: String, val channels: List<ChatChannelTag>, val
 data class PointsUi(
     val balance: Long? = null,
     val streak: KnownStreak? = null,
+    /**
+     * This stream's watch streak status, worked out as on the Following page (StreakStatus): kept only once Twitch
+     * confirmed it for this stream, else not confirmed, at risk, missed or saving. Null: nothing known to show.
+     */
+    val status: StreakStatus? = null,
     /** The channel is on the watch streak list (reminders, lurk for the streak, missed streams saved). */
     val streakReminder: Boolean = false,
     /** The channel is on the auto-lurk list (lurked in the background by turns). */
@@ -278,20 +285,46 @@ class ChannelChatViewModel @Inject constructor(
         }
     }
 
+    /** Whether the channel is live now (streak status, rewards); null while unknown. Declared before its users. */
+    private val channelLive = MutableStateFlow<Boolean?>(null)
+
+    /** Once a minute, so time-based streak states (a missed stream's deadline) move on while the screen is open. */
+    private val minuteTick = flow {
+        while (true) {
+            emit(System.currentTimeMillis() / 60_000)
+            delay(60_000)
+        }
+    }
+
+    /**
+     * The streak status for this channel (StreakStatus, as on Following). Only once it is known whether the channel
+     * is live: worked out as "offline" too early, a live stream could read as missed.
+     */
+    private val streakStatus = _channel.flatMapLatest { u ->
+        if (u == null) {
+            flowOf(null)
+        } else {
+            combine(channelLive, streaks.isMarked(u.id), minuteTick) { live, marked, _ -> live to marked }
+                .flatMapLatest { (live, marked) -> if (live == null) flowOf(null) else streaks.statusFlow(u.id, live, marked) }
+        }
+    }.distinctUntilChanged()
+
     val points: StateFlow<PointsUi> = combine(
         _points,
         _channel.flatMapLatest { u -> if (u == null) flowOf(null) else streaks.streak(u.id) },
         _channel.flatMapLatest { u -> if (u == null) flowOf(false to false) else combine(streaks.isMarked(u.id), streaks.isLurkListed(u.id)) { a, b -> a to b } },
         pointsProblem,
-    ) { p, streak, (marked, lurkListed), problem ->
-        PointsUi(p?.balance, streak, marked, lurkListed = lurkListed, problem = problem, bonusReady = p?.claimId != null, streaksOff = p?.watchStreaks == false, canRedeem = p?.rewards?.values?.any { it.enabled } == true || p?.powerUps?.any { it.enabled && !it.bitsPriced } == true)
+        streakStatus,
+    ) { p, streak, (marked, lurkListed), problem, status ->
+        // Where the streamer turned streaks off there is nothing to keep: no status then.
+        val shownStatus = status.takeIf { p?.watchStreaks != false }
+        PointsUi(p?.balance, streak, shownStatus, marked, lurkListed = lurkListed, problem = problem, bonusReady = p?.claimId != null, streaksOff = p?.watchStreaks == false, canRedeem = p?.rewards?.values?.any { it.enabled } == true || p?.powerUps?.any { it.enabled && !it.bitsPriced } == true)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, PointsUi())
 
     // ---- Redeeming the channel's rewards (twitch.tv login; ui/chat/RewardsSheet.kt) ---------------------------
     private val rewardsOpen = MutableStateFlow(false)
     private val redeemState = MutableStateFlow<RedeemState>(RedeemState.Idle)
     /** The rewards sheet while it is open, else null. */
-    private val channelLive = MutableStateFlow<Boolean?>(null)
     private val bits = MutableStateFlow<Long?>(null)
     private val refusedOffline = MutableStateFlow<Set<String>>(emptySet())
     /** What this stream taught about the rewards (see RewardAvailability.kt); kept per channel while the app runs. */
@@ -718,6 +751,7 @@ class ChannelChatViewModel @Inject constructor(
      * "bonus ready" come as they happen, see [followPointsEvents]).
      */
     private suspend fun followPlayback(user: User) {
+        viewModelScope.launch { readLive(user) }
         refreshPoints() // reward names and the balance once, if there's a web login
         refreshStreak(user.id)
         nowPlaying.channel.map { it?.login == login }.collectLatest { playing ->
@@ -756,6 +790,7 @@ class ChannelChatViewModel @Inject constructor(
                     while (true) {
                         delay(POINTS_EVERY_MS)
                         refreshStreak(user.id)
+                        readLive(user) // a stream ending (or a new one starting) moves the streak status on
                     }
                 }
                 while (true) {
@@ -793,6 +828,20 @@ class ChannelChatViewModel @Inject constructor(
                         claimIfAllowed(user.id, claim)
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Whether the channel is live, for the streak status (and the rewards); a live stream is noted as the streak
+     * session, as the Following page and the streak check do, so its start bounds what counts as "kept".
+     */
+    private suspend fun readLive(user: User) {
+        catching { directory.stream(user) }.onSuccess { stream ->
+            channelLive.value = stream != null
+            if (stream != null && stream.id.isNotEmpty()) {
+                val started = runCatching { java.time.Instant.parse(stream.startedAt).toEpochMilli() }.getOrDefault(0L)
+                runCatching { streaks.sawLive(user.id, stream.id, started) }
             }
         }
     }

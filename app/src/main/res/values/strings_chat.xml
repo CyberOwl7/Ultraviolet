@@ -266,4 +266,23 @@
     <string name="settings_highlight_users">Highlight messages from these chatters</string>
     <string name="settings_hide_words">Hide messages with these words</string>
     <string name="settings_hide_users">Hide messages from these chatters</string>
+    <!-- Watch streak chip under the player and its sheet -->
+    <string name="streak_chip_description">Watch streak: %1$s. Tap for details</string>
+    <string name="streak_sheet_title">Watch streak</string>
+    <plurals name="streak_sheet_count">
+        <item quantity="one">%1$d stream in a row</item>
+        <item quantity="other">%1$d streams in a row</item>
+    </plurals>
+    <string name="streak_sheet_kept">Twitch counted this stream for your streak.</string>
+    <string name="streak_sheet_kept_at">Twitch paid the streak bonus at %1$s.</string>
+    <string name="streak_sheet_unconfirmed">You watched this stream here, but Twitch hasn\'t confirmed it yet (no bonus, and the count hasn\'t gone up). Watch a little longer to be sure.</string>
+    <string name="streak_sheet_at_risk">You haven\'t watched this stream yet: Twitch counts it after a few minutes of watching. Leave it playing, or lurk it.</string>
+    <string name="streak_sheet_missed">You missed the last stream. Watch 5 minutes of its past broadcast (or one of its clips to the end) by %1$s to save the streak: tap Save on the Following page.</string>
+    <string name="streak_sheet_saving">The missed stream\'s past broadcast was watched here; Twitch hasn\'t confirmed the save yet. Save by %1$s at the latest.</string>
+    <string name="streak_sheet_unknown">No streak known here yet. Twitch tells the app your count when you watch with your twitch.tv login.</string>
+    <string name="streak_sheet_source">Only \"kept\" is Twitch\'s word; the other states are what this app saw, and may be wrong if you watched somewhere else.</string>
+    <string name="streak_sheet_list">Watch streak list</string>
+    <string name="streak_sheet_list_summary">Reminded or lurked when it\'s live and you haven\'t watched; missed streams saved</string>
+    <string name="streak_sheet_lurk">Auto-lurk list</string>
+    <string name="streak_sheet_lurk_summary">Lurked in the background by turns while it\'s live</string>
 </resources>
