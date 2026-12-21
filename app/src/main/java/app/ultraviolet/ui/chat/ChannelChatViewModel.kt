@@ -9,6 +9,8 @@ import androidx.navigation.NavController
 import androidx.navigation.toRoute
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.channels.ChannelFavoriteRewards
+import app.ultraviolet.channels.FavoriteRewards
 import app.ultraviolet.chat.BadgeKinds
 import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
@@ -133,6 +135,8 @@ data class RewardsUi(
     val quickRedeemMax: Int = ChatDisplaySettings.DEFAULT_QUICK_REDEEM_MAX,
     /** The "no confirmation" switch (kept until turned off). */
     val quickRedeem: Boolean = false,
+    /** The user's favorite rewards in this channel, and whether only those are listed (kept per channel). */
+    val favorites: ChannelFavoriteRewards = ChannelFavoriteRewards(),
     /** The rewards aren't known yet (first read under way). */
     val loading: Boolean,
 )
@@ -224,6 +228,7 @@ class ChannelChatViewModel @Inject constructor(
     private val bonusClaimer: BonusClaimer,
     private val autoLurk: app.ultraviolet.streaks.AutoLurk,
     private val redeemStore: StreamRedeemStore,
+    private val favoriteRewards: FavoriteRewards,
 ) : ViewModel() {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val startLurking = savedState.get<Intent>(NavController.KEY_DEEP_LINK_INTENT)
@@ -338,7 +343,7 @@ class ChannelChatViewModel @Inject constructor(
     private val sheetExtras = combine(channelLive, bits, refusedOffline, prefs, streamRedeems) { live, b, refused, pr, sn ->
         SheetExtras(live, b, refused, pr.quickRedeemMax, pr.quickRedeem, sn)
     }
-    val rewards: StateFlow<RewardsUi?> = combine(rewardsOpen, _points, redeemState, sheetExtras) { open, p, r, x ->
+    val rewards: StateFlow<RewardsUi?> = combine(rewardsOpen, _points, redeemState, sheetExtras, favoriteRewards.all) { open, p, r, x, favorites ->
         if (!open) return@combine null
         RewardsUi(
             balance = p?.balance,
@@ -351,6 +356,7 @@ class ChannelChatViewModel @Inject constructor(
             seen = x.seen,
             quickRedeemMax = x.quickRedeemMax,
             quickRedeem = x.quickRedeem,
+            favorites = favorites[rewardsChannelId()] ?: ChannelFavoriteRewards(),
             loading = p == null,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -434,6 +440,14 @@ class ChannelChatViewModel @Inject constructor(
 
     fun setQuickRedeemMax(points: Int) = viewModelScope.launch { display.setQuickRedeemMax(points) }
     fun setQuickRedeem(on: Boolean) = viewModelScope.launch { display.setQuickRedeem(on) }
+    fun setFavoriteReward(rewardId: String, favorite: Boolean) {
+        val id = rewardsChannelId()
+        viewModelScope.launch { favoriteRewards.setFavorite(id, rewardId, favorite) }
+    }
+    fun setFavoriteRewardsOnly(only: Boolean) {
+        val id = rewardsChannelId()
+        viewModelScope.launch { favoriteRewards.setOnly(id, only) }
+    }
     /** Rewards and Bits & subs as floating buttons over the chat (true) or only in the points bar (false). */
     fun setFloatingChatButtons(on: Boolean) = viewModelScope.launch { display.setFloatingChatButtons(on) }
 

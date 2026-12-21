@@ -4,6 +4,11 @@
     <string name="rewards_title">Rewards</string>
     <string name="rewards_open">Channel point rewards</string>
     <string name="rewards_empty">This channel has no rewards right now</string>
+    <string name="rewards_favorites_only">Favorites only</string>
+    <string name="rewards_favorites_only_summary">Show just the rewards you starred in this channel</string>
+    <string name="rewards_favorites_empty">None of your favorites are here right now. Turn off Favorites only and tap the star on a reward to add it.</string>
+    <string name="rewards_favorite">Add %1$s to favorites</string>
+    <string name="rewards_unfavorite">Remove %1$s from favorites</string>
     <string name="rewards_redeem_paused">Paused</string>
     <string name="rewards_sold_out">Sold out for this stream</string>
     <string name="rewards_sub_only">Subscribers only</string>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +84,8 @@ import kotlinx.coroutines.delay
  *
  * The "redeem without asking" switch stays as the user left it (Settings store): on, a tap redeems rewards up to
  * [RewardsUi.quickRedeemMax] points (adjustable) at once, unless they ask for a text.
+ *
+ * The star on a reward makes it a favorite in this channel; "Favorites only" lists just those (both kept per channel).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,6 +104,10 @@ fun RewardsSheet(
     onPage: (() -> Unit)?,
     onQuickMax: (Int) -> Unit,
     onQuick: (Boolean) -> Unit,
+    /** The star on a reward: a favorite in this channel, or no longer one. */
+    onFavorite: (ChannelPoints.Reward, Boolean) -> Unit,
+    /** The "Favorites only" switch for this channel. */
+    onFavoritesOnly: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var asking by remember { mutableStateOf<ChannelPoints.Reward?>(null) }
@@ -136,6 +146,8 @@ fun RewardsSheet(
                 PowerUpsList(ui.powerUps, ui.loading, ui.balance, ui.bits, ui.state, onUse = { using = it }, onGigantify = { gigantifying = it }, onPage)
             } else {
                 QuickRow(quick, ui.quickRedeemMax, onToggle = onQuick, onEdit = { editingLimit = true })
+                if (ui.rewards.isNotEmpty()) FavoritesOnlyRow(ui.favorites.only, onFavoritesOnly)
+                val shown = ui.favorites.visible(ui.rewards)
                 if (ui.live == false) {
                     Text(
                         stringResource(R.string.rewards_offline_note),
@@ -152,8 +164,14 @@ fun RewardsSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
+                    shown.isEmpty() -> Text(
+                        stringResource(R.string.rewards_favorites_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
                     else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(ui.rewards, key = { it.id }) { r ->
+                        items(shown, key = { it.id }) { r ->
                             // Shown up front, greyed out: no tap that only ends in Twitch's "no".
                             val block = rewardBlock(r, ui.balance, now, ui.live, ui.refusedOffline, ui.seen)
                             // Offline, a cooldown or limit most likely means Twitch says no; it may still try (and learn).
@@ -161,6 +179,8 @@ fun RewardsSheet(
                             RewardRow(
                                 r, block?.let { blockText(it, now) }, dim = block != null,
                                 busy = (ui.state as? RedeemState.Sending)?.rewardId == r.id,
+                                favorite = r.id in ui.favorites.ids,
+                                onFavorite = { onFavorite(r, it) },
                                 onClick = if ((block == null || soft) && !sending) ({
                                     if (quick && !soft && canSkipAsking(r, ui.quickRedeemMax)) onRedeem(r, null) else asking = r
                                 }) else null,
@@ -215,6 +235,24 @@ private fun QuickRow(on: Boolean, max: Int, onToggle: (Boolean) -> Unit, onEdit:
         }
         IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, stringResource(R.string.rewards_quick_edit), Modifier.size(18.dp)) }
         Switch(checked = on, onCheckedChange = onToggle)
+    }
+}
+
+@Composable
+private fun FavoritesOnlyRow(on: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 4.dp).toggleable(value = on, role = Role.Switch, onValueChange = onToggle),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.rewards_favorites_only), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(R.string.rewards_favorites_only_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 
@@ -406,9 +444,33 @@ private fun blockText(block: RewardBlock, now: Long): String = when (block) {
 }
 
 @Composable
-private fun RewardRow(r: ChannelPoints.Reward, blocker: String?, dim: Boolean, busy: Boolean, onClick: (() -> Unit)?) {
+private fun RewardRow(
+    r: ChannelPoints.Reward,
+    blocker: String?,
+    dim: Boolean,
+    busy: Boolean,
+    favorite: Boolean,
+    onFavorite: (Boolean) -> Unit,
+    onClick: (() -> Unit)?,
+) {
+    // The star is apart from the rest: it works (and isn't greyed) while the reward can't be redeemed.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        RewardContent(Modifier.weight(1f), r, blocker, dim, busy, onClick)
+        IconButton(onClick = { onFavorite(!favorite) }) {
+            Icon(
+                if (favorite) Icons.Default.Star else Icons.Default.StarBorder,
+                stringResource(if (favorite) R.string.rewards_unfavorite else R.string.rewards_favorite, r.title),
+                Modifier.size(22.dp),
+                tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RewardContent(modifier: Modifier, r: ChannelPoints.Reward, blocker: String?, dim: Boolean, busy: Boolean, onClick: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        modifier.clip(RoundedCornerShape(12.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 8.dp, horizontal = 4.dp)
             .alpha(if (dim) 0.5f else 1f),
