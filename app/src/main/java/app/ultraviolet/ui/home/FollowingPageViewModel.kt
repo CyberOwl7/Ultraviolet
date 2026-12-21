@@ -73,7 +73,10 @@ class FollowingPageViewModel @Inject constructor(
         if (muted.isEmpty()) s else s.copy(feed = s.feed?.without(muted), activity = s.activity?.filter { it.channelId !in muted })
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, FollowingPageState())
     private var job: Job? = null
+    /** Counts the loads: a cancelled one finishes after the next has started and must leave its "loading" alone. */
+    private var refreshRun = 0
     private var activityJob: Job? = null
+    private var activityRun = 0
     private var activityAtMs = 0L
     private var streakJob: Job? = null
     /** When Twitch's streak count was last read per channel (one read per [STREAK_READ_EVERY_MS]). */
@@ -92,6 +95,7 @@ class FollowingPageViewModel @Inject constructor(
     /** [force]: also reload the followed-channel list (otherwise cached for 30 minutes). */
     fun refresh(force: Boolean = false) {
         job?.cancel()
+        val run = ++refreshRun
         _state.update { it.copy(refreshing = true, error = null) }
         job = viewModelScope.launch {
             try {
@@ -120,7 +124,7 @@ class FollowingPageViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.update { it.copy(error = NetworkDiagnostics.explain(context, e)) }
             } finally {
-                _state.update { it.copy(refreshing = false) }
+                if (run == refreshRun) _state.update { it.copy(refreshing = false) }
             }
         }
     }
@@ -132,6 +136,7 @@ class FollowingPageViewModel @Inject constructor(
     private fun loadActivity(feed: FollowingFeed) {
         activityJob?.cancel()
         val ids = (feed.live.map { it.stream.userId } + feed.offline.map { it.id }).distinct().take(MAX_SCHEDULES)
+        val run = ++activityRun
         _state.update { it.copy(activityLoading = true) }
         activityJob = viewModelScope.launch {
             try {
@@ -141,7 +146,7 @@ class FollowingPageViewModel @Inject constructor(
                 activityAtMs = System.currentTimeMillis()
                 _state.update { it.copy(activity = Activity.upcoming(schedules, activityAtMs)) }
             } finally {
-                _state.update { it.copy(activityLoading = false) }
+                if (run == activityRun) _state.update { it.copy(activityLoading = false) }
             }
         }
     }
