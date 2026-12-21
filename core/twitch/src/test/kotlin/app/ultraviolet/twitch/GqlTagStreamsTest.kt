@@ -72,6 +72,13 @@ class GqlTagStreamsTest {
     }
 
     @Test
+    fun `a stream listed twice is kept once`() {
+        val node = """{"node":{"id":"7","viewersCount":5,"broadcaster":{"id":"1","login":"one","displayName":"One"}}}"""
+        val page = GqlTagStreams.parse("""{"data":{"streams":{"edges":[$node,$node],"pageInfo":{"hasNextPage":false}}}}""")
+        assertEquals(listOf("7"), page.streams.map { it.id })
+    }
+
+    @Test
     fun `unknown tag is an empty list`() = runTest {
         respond("""{"data":{"streams":{"edges":[],"pageInfo":{"hasNextPage":false}}}}""")
         val page = gql.streams("zzqqxx")

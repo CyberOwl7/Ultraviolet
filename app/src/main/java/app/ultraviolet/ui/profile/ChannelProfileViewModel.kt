@@ -123,7 +123,7 @@ class ChannelProfileViewModel @Inject constructor(
                 val u = user.await()
                 val p = profile.await()
                 val s = stream.await()
-                p.exceptionOrNull()?.let { DebugLog.warn("profile", "Channel page details not available: ${it.javaClass.simpleName} ${it.message.orEmpty().take(120)}") }
+                p.exceptionOrNull()?.let { DebugLog.warn("profile", "Channel page details not available (${it.javaClass.simpleName})") }
                 val helixUser = u.getOrNull()
                 val gqlProfile = p.getOrNull()
                 val bothRead = u.isSuccess && p.isSuccess
@@ -154,7 +154,7 @@ class ChannelProfileViewModel @Inject constructor(
             catching { gql.channelSuggestions(login) }
                 .onSuccess { _suggestions.value = it }
                 .onFailure {
-                    DebugLog.warn("profile", "Suggestions not available: ${it.javaClass.simpleName} ${it.message.orEmpty().take(120)}")
+                    DebugLog.warn("profile", "Suggestions not available (${it.javaClass.simpleName})")
                     _suggestionsFailed.value = true
                     _suggestions.value = _suggestions.value ?: emptyList()
                 }

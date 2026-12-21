@@ -358,7 +358,7 @@ private fun LazyListScope.videos(vm: ChannelProfileViewModel) {
         val page by vm.videos.collectAsStateWithLifecycle()
         val ui by vm.ui.collectAsStateWithLifecycle()
         val actions = LocalAppActions.current
-        PagedList(page, R.string.profile_videos_none, onMore = { vm.loadVideos() }, onRetry = { vm.loadVideos(reset = page.items.isEmpty()) }) { v: Video ->
+        PagedList(page, R.string.profile_videos_none, onRetry = { vm.loadVideos(reset = page.items.isEmpty()) }) { v: Video ->
             MediaRow(
                 thumbnail = v.thumbnailUrl.replace("%{width}", "320").replace("%{height}", "180").ifBlank { null },
                 badge = videoDuration(v.duration),
@@ -368,6 +368,10 @@ private fun LazyListScope.videos(vm: ChannelProfileViewModel) {
                 onClick = { actions.openVideo(VideoRoute(VideoRoute.KIND_VIDEO, v.id, vm.login, ui.displayName, v.title.ifBlank { v.id }, v.createdAt, v.viewCount, ui.avatarUrl)) },
             )
         }
+    }
+    item(key = "videoMore") {
+        val page by vm.videos.collectAsStateWithLifecycle()
+        NextPage(page) { vm.loadVideos() }
     }
 }
 
@@ -391,7 +395,7 @@ private fun LazyListScope.clips(vm: ChannelProfileViewModel) {
         val page by vm.clips.collectAsStateWithLifecycle()
         val ui by vm.ui.collectAsStateWithLifecycle()
         val actions = LocalAppActions.current
-        PagedList(page, R.string.profile_clips_none, onMore = { vm.loadClips() }, onRetry = { vm.loadClips(reset = page.items.isEmpty()) }) { c: Clip ->
+        PagedList(page, R.string.profile_clips_none, onRetry = { vm.loadClips(reset = page.items.isEmpty()) }) { c: Clip ->
             MediaRow(
                 thumbnail = c.thumbnailUrl.ifBlank { null },
                 badge = clock(c.duration.toLong()),
@@ -405,23 +409,36 @@ private fun LazyListScope.clips(vm: ChannelProfileViewModel) {
             )
         }
     }
+    item(key = "clipMore") {
+        val page by vm.clips.collectAsStateWithLifecycle()
+        NextPage(page) { vm.loadClips() }
+    }
 }
 
 /**
- * A list read a page at a time, in one item (lists here are a page or a few long): the rows, then loading, "none",
- * a failure with a retry, or the next page read when the end shows.
+ * A list read a page at a time, in one item (lists here are a page or a few long): the rows, then loading, "none"
+ * or a failure with a retry. [NextPage], the item below it, reads the next page.
  */
 @Composable
-private fun <T> PagedList(page: Paged<T>, none: Int, onMore: () -> Unit, onRetry: () -> Unit, row: @Composable (T) -> Unit) {
+private fun <T> PagedList(page: Paged<T>, none: Int, onRetry: () -> Unit, row: @Composable (T) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         page.items.forEach { row(it) }
         when {
             page.loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             page.failed -> Message(stringResource(R.string.profile_load_failed), onRetry = onRetry)
             page.loaded && page.items.isEmpty() -> Message(stringResource(none))
-            page.more -> LaunchedEffect(page.items.size) { onMore() }
         }
     }
+}
+
+/**
+ * Reads the next page when the end of the list shows. A list item of its own: the rows' item is composed as a
+ * whole as soon as its top shows, so an effect in there read every page there is, one after the other.
+ */
+@Composable
+private fun <T> NextPage(page: Paged<T>, onMore: () -> Unit) {
+    Spacer(Modifier.height(1.dp))
+    if (page.more && !page.loading && !page.failed) LaunchedEffect(page.items.size) { onMore() }
 }
 
 @Composable

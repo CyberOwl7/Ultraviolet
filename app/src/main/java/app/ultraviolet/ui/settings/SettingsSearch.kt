@@ -9,10 +9,25 @@ internal object SettingsSearch {
     private val EXTRA: Map<SettingsPage, IntArray> = mapOf(
         SettingsPage.Appearance to intArrayOf(
             R.string.datetime_time, R.string.datetime_time_summary, R.string.datetime_date, R.string.datetime_24h, R.string.datetime_12h,
+            R.string.appearance_pure_black, R.string.appearance_pure_black_summary, R.string.appearance_font_sans, R.string.appearance_font_cursive,
         ),
         SettingsPage.Scripts to intArrayOf(
             R.string.scripts_rules, R.string.scripts_sources, R.string.scripts_sources_hint, R.string.scripts_explain, R.string.scripts_update,
+            R.string.scripts_warning,
         ),
+        SettingsPage.DataSaver to intArrayOf(R.string.data_cap_title, R.string.data_cap_summary, R.string.data_usage_title),
+        SettingsPage.Chat to intArrayOf(
+            R.string.settings_chat_filters_title, R.string.settings_chat_filters, R.string.settings_highlight_words,
+            R.string.settings_highlight_users, R.string.settings_hide_words, R.string.settings_hide_users,
+            R.string.settings_chat_text_size_title, R.string.emotes_7tv, R.string.emotes_bttv, R.string.emotes_ffz,
+            R.string.chat_history_on_open_summary,
+        ),
+        SettingsPage.WatchStreak to intArrayOf(R.string.settings_lurk_list, R.string.settings_lurk_list_summary),
+        SettingsPage.Notifications to intArrayOf(
+            R.string.notify_favorites_summary, R.string.notify_favorites_break_quiet_summary, R.string.alerts_categories, R.string.alerts_words,
+        ),
+        SettingsPage.Updates to intArrayOf(R.string.update_token_summary),
+        SettingsPage.Backup to intArrayOf(R.string.backup_title, R.string.backup_summary, R.string.backup_save, R.string.backup_restore),
     )
 
     /** Each page's texts in the app's language ([text] resolves a string resource): its name, summary and settings. */

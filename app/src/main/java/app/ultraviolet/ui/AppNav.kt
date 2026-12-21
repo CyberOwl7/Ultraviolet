@@ -224,7 +224,11 @@ private fun MainNav(guest: Boolean) {
             openChannel = { host.warm(it); navigateToChannel(nav, it) },
             followRaid = { login, from -> host.warm(login); navigateToChannel(nav, login, replacing = from) },
             openProfile = { navigateToProfile(nav, it) },
-            openVideo = { nav.navigate(it) },
+            // Unless that video's player is on top already (a second tap before the first one's screen is up).
+            openVideo = { route ->
+                val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<VideoRoute>() }?.toRoute<VideoRoute>()
+                if (top == null || top.kind != route.kind || top.id != route.id || top.startSeconds != route.startSeconds) nav.navigate(route)
+            },
             stopStream = host::close,
             watchChannel = { host.warm(it); openChannel(nav, it) },
             openSignedInPage = { login, id, purpose -> nav.navigate(ChannelPageRoute(login, false, purpose.name, id)) { launchSingleTop = true } },

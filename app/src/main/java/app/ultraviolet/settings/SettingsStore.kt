@@ -24,7 +24,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     private val supportedKey = stringSetPreferencesKey("support_mode_channels") // "id:login"
 
     /** Take Twitch's ads out of streams (off by default). */
-    val blockAds: Flow<Boolean> = context.settings.data.map { it[blockAdsKey] ?: false }
+    val blockAds: Flow<Boolean> = context.settings.data.map { it[blockAdsKey] ?: false }.distinctUntilChanged()
 
     suspend fun setBlockAds(on: Boolean) {
         context.settings.edit { it[blockAdsKey] = on }
@@ -33,7 +33,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     private val backupKey = booleanPreferencesKey("ad_backup_stream")
 
     /** During a blocked ad break, try to keep watching an ad-free copy of the stream instead of waiting. */
-    val keepPlayingDuringAds: Flow<Boolean> = context.settings.data.map { it[backupKey] ?: true }
+    val keepPlayingDuringAds: Flow<Boolean> = context.settings.data.map { it[backupKey] ?: true }.distinctUntilChanged()
 
     suspend fun setKeepPlayingDuringAds(on: Boolean) {
         context.settings.edit { it[backupKey] = on }
@@ -50,7 +50,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
 
     val proxy: Flow<Proxy> = context.settings.data.map {
         Proxy(it[proxyOnKey] ?: false, it[proxyUrlKey] ?: "", it[proxyRiskKey] ?: false)
-    }
+    }.distinctUntilChanged()
 
     suspend fun setProxyEnabled(on: Boolean, riskAccepted: Boolean) {
         context.settings.edit {
@@ -66,7 +66,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     /** Channels in Support mode, whose ads always play: channel ID -> login. */
     val supportedChannels: Flow<Map<String, String>> = context.settings.data.map { prefs ->
         prefs[supportedKey].orEmpty().associate { it.substringBefore(':') to it.substringAfter(':') }
-    }
+    }.distinctUntilChanged()
 
     suspend fun setSupported(channelId: String, login: String, on: Boolean) {
         context.settings.edit { prefs ->
@@ -86,7 +86,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
         context.settings.edit { it[emotesKey(provider)] = on }
     }
 
-    val goLiveNotifications: Flow<Boolean> =context.settings.data.map { it[goLive] ?: false }
+    val goLiveNotifications: Flow<Boolean> = context.settings.data.map { it[goLive] ?: false }.distinctUntilChanged()
 
     suspend fun setGoLiveNotifications(on: Boolean) {
         context.settings.edit {

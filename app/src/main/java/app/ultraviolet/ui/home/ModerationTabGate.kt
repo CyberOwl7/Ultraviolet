@@ -39,7 +39,7 @@ class ModerationTabGate @Inject constructor(
             DebugLog.log("home", "Moderation tab: ${if (visible) "shown" else "hidden"}")
             visible
         }.orElse { e ->
-            DebugLog.warn("home", "Moderation tab check failed: ${e.message}")
+            DebugLog.warn("home", "Moderation tab check failed (${e.javaClass.simpleName})")
             cached?.takeIf { it.anyTime == anyTime }?.visible ?: false
         }
     }
