@@ -123,6 +123,20 @@ class LiveEventsAppTest {
         assertFalse("pin:x" in second)
     }
 
+    @Test fun `a hidden banner can be brought back`() = runTest {
+        var stored = setOf<String>()
+        val banners = DismissedBanners({ stored }, { stored = it }, backgroundScope) { 0L }
+        runCurrent()
+        banners.add("modpin:m1")
+        runCurrent()
+        val before = banners.version.value
+        banners.remove("modpin:m1")
+        runCurrent()
+        assertFalse("modpin:m1" in banners)
+        assertTrue(stored.isEmpty())
+        assertTrue(banners.version.value > before)
+    }
+
     @Test fun `a dismissal made before the stored ones are read doesn't lose them`() = runTest {
         var stored = setOf(DismissedBanners.encode("old", Long.MAX_VALUE))
         val banners = DismissedBanners({ stored }, { stored = it }, backgroundScope) { 0L }
