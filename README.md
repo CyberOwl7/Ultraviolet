@@ -140,7 +140,7 @@ With your login (logging in inside the app covers these too):
   to keep them in the bar above chat instead.
 - **Drops:** a Drops window with every campaign in progress, a progress bar per drop, **Claim** / **Claim all**,
   rewards received and recent events. Progress moves live while you watch, earned drops are claimed by themselves,
-  and a bar under the chat shows the drop the stream is earning now. A reminder tells you when a campaign's game
+  and a bar pops up on the player for a moment as the drop the stream is earning moves on. A reminder tells you when a campaign's game
   account isn't linked yet.
 - **Farm drops with auto-lurk:** the app lurks a live channel that earns a campaign you've started, and swaps it for
   another if it doesn't. Watch streaks still come first.
