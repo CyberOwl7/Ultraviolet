@@ -115,6 +115,8 @@ class BrowseViewModel @Inject constructor(
     fun resetQuickFilters() = viewModelScope.launch { homePrefs.updateQuickFilters(null) }
     private var searchJob: Job? = null
     private var loadJob: Job? = null
+    /** Counts the loads: a cancelled one finishes after the next has started and must leave "refreshing" alone. */
+    private var loadRun = 0
     private var tagJob: Job? = null
     private var contacts: List<Contact> = emptyList()
 
@@ -146,6 +148,7 @@ class BrowseViewModel @Inject constructor(
     fun refresh() {
         _state.value.tag?.let(::searchTag)
         loadJob?.cancel()
+        val run = ++loadRun
         _state.update { it.copy(refreshing = true, error = null) }
         loadJob = viewModelScope.launch {
             try {
@@ -154,7 +157,9 @@ class BrowseViewModel @Inject constructor(
                     val categories = async { if (loggedIn) helix.getTopGames(first = 20).data else null }
                     val recommended = async { if (loggedIn) runCatching { recommend() }.getOrNull() else null }
                     if (loggedIn) launch { runCatching { loadNetworkLive() } }
-                    _state.update { it.copy(topStreams = top.await(), categories = categories.await()) }
+                    // Each stream once: the grid's keys are the stream ids, and a repeated key crashes it.
+                    val streams = top.await().distinctBy { it.id }
+                    _state.update { it.copy(topStreams = streams, categories = categories.await()) }
                     recommended.await()?.let { (from, streams) -> _state.update { it.copy(recommended = streams, recommendedFrom = from) } }
                 }
                 _state.update { it.copy(loadedAtMs = System.currentTimeMillis()) }
@@ -163,7 +168,7 @@ class BrowseViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.update { it.copy(error = NetworkDiagnostics.explain(context, e)) }
             } finally {
-                _state.update { it.copy(refreshing = false) }
+                if (run == loadRun) _state.update { it.copy(refreshing = false) }
             }
         }
     }

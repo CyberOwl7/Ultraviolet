@@ -97,6 +97,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
@@ -258,6 +259,8 @@ fun HomeScreen(
     LaunchedEffect(current) {
         while (true) {
             delay(LIST_MAX_AGE_MS)
+            // Not while the app is in the background (a stream or a lurk keeps it running): coming back reloads above.
+            if (!ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) continue
             Thumbnails.refreshIfOlderThan()
             when (current) {
                 HomePage.Following -> following.refresh()
