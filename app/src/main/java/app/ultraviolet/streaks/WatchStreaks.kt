@@ -226,6 +226,13 @@ class WatchStreaks @Inject constructor(
     suspend fun status(channelId: String, live: Boolean, marked: Boolean, now: Long = System.currentTimeMillis()): StreakStatus? =
         statusOf(context.watchStreaks.data.first(), channelId, live, marked, now)
 
+    /**
+     * [status] as it changes: on every change to the streak records (count, bonus, sighting, watch). Time-based
+     * moves (a missed stream's deadline passing) need the caller to collect it again now and then.
+     */
+    fun statusFlow(channelId: String, live: Boolean, marked: Boolean): Flow<StreakStatus?> =
+        context.watchStreaks.data.map { p -> statusOf(p, channelId, live, marked, System.currentTimeMillis()) }.distinctUntilChanged()
+
     private fun statusOf(p: Preferences, channelId: String, live: Boolean, marked: Boolean, now: Long): StreakStatus? =
         StreakStatus.of(
             live = live,
