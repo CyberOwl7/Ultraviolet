@@ -200,6 +200,7 @@ class ChannelViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val policyApplied = CompletableDeferred<Unit>()
     private var videoJob: Job? = null
+    private var loadJob: Job? = null
     private val shown = MutableStateFlow(false)
     private var wantBlock = false
     private var wantBackup = true
@@ -256,7 +257,7 @@ class ChannelViewModel @Inject constructor(
                 policyApplied.complete(Unit)
             }
         }
-        viewModelScope.launch { load() }
+        loadJob = viewModelScope.launch { load() }
         viewModelScope.launch {
             chatDisplay.prefs.collect { p ->
                 feed.reducer.stackRedemptions = p.stackRedemptions
@@ -303,7 +304,9 @@ class ChannelViewModel @Inject constructor(
 
     /** The retry button: reload the channel too if that failed, and the stream. */
     fun retry() {
-        if (_state.value.user == null && !_state.value.notFound) viewModelScope.launch { load() }
+        // Not while a lookup is still under way (it asks a few times): two of them would each join chat, start the
+        // emotes and keep their own stream info loop going.
+        if (_state.value.user == null && !_state.value.notFound && loadJob?.isActive != true) loadJob = viewModelScope.launch { load() }
         if (!_state.value.notFound) resolveVideo()
     }
 
