@@ -208,16 +208,17 @@ class DropsGql(
 
         fun parseInventory(data: JsonObject): DropsInventory {
             val inventory = data.obj("currentUser")?.obj("inventory") ?: return DropsInventory(emptyList())
-            val campaigns = inventory.arr("dropCampaignsInProgress").mapNotNull { campaign(it) }
+            // One entry per ID, here and below: the drops window keys its rows by them (a repeated key would crash it).
+            val campaigns = inventory.arr("dropCampaignsInProgress").mapNotNull { campaign(it) }.distinctBy { it.id }
             val earned = inventory.arr("gameEventDrops").mapNotNull { e ->
                 val id = e.str("id") ?: return@mapNotNull null
                 EarnedReward(id, e.str("name").orEmpty(), e.str("imageURL"), millis(e.str("lastAwardedAt")))
-            }.sortedByDescending { it.awardedAtMillis ?: 0L }
+            }.sortedByDescending { it.awardedAtMillis ?: 0L }.distinctBy { it.id }
             return DropsInventory(campaigns, earned = earned)
         }
 
         fun parseDashboard(data: JsonObject): List<DropCampaign> =
-            data.obj("currentUser")?.arr("dropCampaigns").orEmpty().mapNotNull { campaign(it) }
+            data.obj("currentUser")?.arr("dropCampaigns").orEmpty().mapNotNull { campaign(it) }.distinctBy { it.id }
 
         fun parseSession(data: JsonObject): DropSession? {
             val s = data.obj("currentUser")?.obj("dropCurrentSession") ?: return null
@@ -266,7 +267,7 @@ class DropsGql(
                         DropReward(b.str("id").orEmpty(), b.str("name").orEmpty(), b.str("imageAssetURL"))
                     },
                 )
-            }.sortedWith(compareBy<TimedDrop> { it.requiredMinutes }.thenBy { it.startAtMillis ?: 0L })
+            }.distinctBy { it.id }.sortedWith(compareBy<TimedDrop> { it.requiredMinutes }.thenBy { it.startAtMillis ?: 0L })
             return DropCampaign(
                 id = id,
                 name = c.str("name").orEmpty(),

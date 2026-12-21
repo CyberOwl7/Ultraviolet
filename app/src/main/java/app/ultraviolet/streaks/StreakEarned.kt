@@ -58,13 +58,16 @@ class StreakEarned @Inject constructor(
     private val session: SessionStore,
     private val notificationPrefs: NotificationPrefs,
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
+    reporter: WatchReporter,
     @AppScope scope: CoroutineScope,
 ) {
     private val notices = MutableSharedFlow<Pair<String, ChatEvent.Notice>>(extraBufferCapacity = 8)
 
     init {
         // Only while a stream plays (screen, mini player, background lurk or multi-view): that's when Twitch pays the bonus.
-        combine(nowPlaying.channel, multi.playing) { single, tiles -> single != null || tiles }.distinctUntilChanged()
+        // A background lurk goes through neither NowPlaying nor the multi-view; WatchReporter knows of every player.
+        combine(nowPlaying.channel, multi.playing, reporter.watching) { single, tiles, any -> single != null || tiles || any }
+            .distinctUntilChanged()
             .flatMapLatest { playing -> if (playing) live.userPoints() else emptyFlow() }
             .onEach { e -> if (e is LiveEvent.PointsEarned && isStreakBonus(e)) earned(e) }
             .launchIn(scope)
