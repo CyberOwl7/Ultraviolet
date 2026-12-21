@@ -8,6 +8,158 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.39] – 2026-12-21
+
+### Fixed
+- The background chat, multi-view and streak-save notifications each have their own slot: they shared one number,
+  so one could replace another's while both ran.
+- Multi-view: stopping it in the moment its background playback was starting could close the app (Android ends an
+  app whose service is stopped before it showed its notification).
+- Updates: closing Settings during a check no longer leaves "Checking…" with no button, and closing it during a
+  download no longer throws the finished download away; a failed download removes its half file, and install
+  sessions left by earlier tries are cleared.
+- Updates: the confirmation to install is only opened while the app is on screen; otherwise it comes as a
+  notification (Android dropped it without a word when the app was in the background).
+- "Live now" widget: shows followed channels also when Android started the app just to update it (the login was
+  still being read), and the go-live check fills it with what it just read instead of asking Twitch again.
+- Data usage: the day's file is written only when something was counted, not every minute while the app idles.
+- Go-live notifications: after a long stretch of failed checks (Twitch unreachable, the data saver cutting mobile
+  data) the next check comes within one interval again; it could be up to five hours away.
+- Watch streaks and auto-lurk: the same for the streak check. After a long stretch of failed checks the next one
+  comes within 15 minutes again instead of up to five hours later, so a stream in between is seen live.
+- Stream alerts: turning go-live notifications back on no longer announces every channel that already matches a
+  category or title alert; like the go-live check itself, the first check only takes note.
+- Go-live notifications: logging in to another account, or logging in after using the app without one, no longer
+  announces every followed channel that is already live as having just gone live.
+- "Remind me" on a scheduled stream: the bell and the reminder can no longer disagree when the list reloads in
+  the moment it is tapped.
+- Debug report: a crash while the app starts (before its first screen) is kept as the last crash too.
+- Chat no longer drops to read-only IRC for the rest of a visit when the network changed (Wi-Fi to mobile data, a
+  short dropout) at the moment chat was subscribing: the next connection subscribes again, so Shared Chat events and
+  your own channel's polls, predictions and redemptions keep coming.
+- With "Event cards" off in Settings › Chat, a sub or resub with a message that was already shown among the earlier
+  messages could crash the app after chat reconnected. It's now shown once.
+- "Blocked terms & bans" on your own channel: tapping "Load more" twice in the banned list could crash the app.
+- An emote tapped in a video's chat replay no longer opens its info sheet later, on the next channel you open.
+- A link in chat without `https://` in front that has another address inside it
+  (`web.archive.org/web/2020/https://…`) now opens.
+- After switching accounts, the moderator tools of a channel the new account moderates could be missing for a few
+  minutes when the account before moderated no channel.
+- Favorite and recently used emotes keep being saved after one failed write (a full disk), instead of not at all
+  until the app restarts.
+- Watch streaks: a stream you watch in the app is noted as watched even when the check ten minutes in fails (a
+  short dropout): it is asked again each minute. Before, such a stream could later be reminded about or lurked
+  although you had watched it.
+- Channel points: the bonus is claimed once when it is announced twice, instead of leaving "claim failed" under the
+  chat; the notes about points that couldn't be read or claimed go away once it works again.
+- Watch streaks: a streak kept by a background lurk is noticed as soon as Twitch pays its bonus. Before, the app
+  listened for it only while a stream played in the app itself, so a lurked stream stayed "not confirmed" and was
+  checked (or lurked) again.
+- Watch streaks: a background save of a missed stream that is cut short because Android ended the app (or the app
+  was updated meanwhile) is tried again on the next check, or you are told. Before, it stayed "missed" with no
+  further try and no notification.
+- Auto-lurk: a lurk ends as soon as its stream is over, instead of keeping its place and its notification until
+  its time was up; the next channel in line starts right away.
+- Drops: the Drops window can no longer crash when Twitch lists a campaign, a drop or a reward twice.
+- Battery: with "Report watched minutes" on, the app no longer wakes up every second while nothing plays.
+- Backup & restore: a restore is only put in place once you confirm it. Before, closing the app while the question
+  was showing restored the picked file at the next start anyway; and a backup file that breaks off halfway no
+  longer leaves part of itself waiting to be restored.
+- Login: after logging out (or Twitch ending the login) the login screen offers the login again instead of showing
+  a spinner; back from guest mode it starts over too.
+- Login: waiting for the approval goes on when Twitch answers a check with a server error or "too many requests",
+  instead of ending the login with an error.
+- A stream no longer waits forever to start when the stored twitch.tv login can't be read.
+- Logging out no longer waits for Twitch to answer before the TV login is gone from the phone, and a TV login
+  refreshed in that very moment doesn't come back.
+- Login: the app no longer logs you out by itself when a screen is closed in the very moment the login is being
+  renewed with Twitch (the renewed login was thrown away half-way, and Twitch accepts each renewal only once).
+- A stored login that can't be read at all shows the login screen instead of an endless loading screen.
+- Logging out (or logging in with another account) while a background lurk runs no longer leaves that lurk's
+  minutes in the watch streak records of the next account.
+- Settings › Scripts: a script list that isn't valid JavaScript no longer switches off your other rules for the
+  same pages, and saving rules while lists are still downloading keeps the rules you just saved.
+- A stream that was stopped on purpose (leaving the app or closing the picture-in-picture window with "stop" set,
+  the data saver) no longer starts playing again by itself when the network comes back, when a retry that was
+  waiting runs, or when the ad blocker changes copies or finishes a break.
+- Opening another channel while the app was fetching a fresh link for the last one no longer puts the last channel
+  back; a second player still loading a copy of the old stream is thrown away instead of taking over.
+- A retry after a playback error is dropped when the stream was already loaded again meanwhile (Try again, another
+  channel), instead of interrupting it.
+- A catch-up speed limit of 1.01 (Settings › Playback) no longer makes the stream reload each time it falls behind.
+- With ads filled by a backup copy, one failed check of the main stream no longer throws playback back into the
+  ads; it takes three in a row, or Twitch saying the stream is gone.
+- The ad blocker no longer keeps fetching the backup copy's playlist while the stream is paused, stopped or over
+  during an ad break.
+- Multi-view: a tile that was stopped (the notification's Stop, leaving the app set to stop, the data saver) no
+  longer starts again by itself when its ad break ends, a backup copy is found or its stream comes back.
+- Multi-view: two changes made at almost the same moment (removing two streams, adding one while a raid is
+  followed) no longer undo each other.
+- Multi-view: an ad break no longer shifts a tile's latency target for its duration.
+- Following and Browse: pulling to refresh while a load was running could end the "refreshing" sign of the new
+  load early (the cancelled one switched it off).
+- Browse: a stream Twitch lists twice among the top streams no longer crashes the grid.
+- Battery and data: the home lists are no longer reloaded every two minutes while the app is in the background
+  (a stream or a lurk keeps it running), and a channel's title, category and viewer count are only read while its
+  screen is shown and the app is on screen.
+- Opening the app from Recents after it was closed (or after the phone restarted) no longer opens the link or
+  notification it was first opened with again.
+- Two quick taps on a video or clip no longer open two players on top of each other.
+- Browse: a stream Twitch lists twice in a tag's results no longer crashes the grid.
+- Settings search now also finds: pure black, the sans serif and handwriting fonts, the daily data limit and data
+  use, chat highlights and filters, chat text size, 7TV / BetterTTV / FrankerFaceZ, the auto-lurk list, favorite
+  channels, stream alert lists, the update token and the backup page.
+- A channel's page: Videos and Clips load the next 20 when the end of the list shows, instead of reading every
+  page there is as soon as the tab opens.
+- Stream manager: ending a poll, or locking or resolving a prediction, while votes are coming in no longer
+  reports an error although it worked.
+- Stream manager: a channel Twitch lists twice among the followed live channels no longer crashes the Raid tab;
+  two taps on "Cancel raid" no longer show an error.
+- Settings › Scripts: tapping Save while a script list was still downloading, then leaving Settings, could lose the
+  edited list addresses. Both texts are now stored at once, before anything is downloaded.
+- Watch streaks: when a channel went offline about ten minutes after you opened it and came back a little later, the
+  new stream could be noted as watched although it had only just started.
+- Watch streaks: a background save that finished while a check was running could be taken as failed and played again.
+- Logging out while the Android TV login was being renewed could leave that login stored on the phone.
+
+### Security
+- Settings › twitch.tv login: leaving the sign-in page always removes what it stored, also when you leave while
+  the sign-in is still being checked.
+- Only web links (http, https) are handed to the browser.
+- The integrity token test: a token forgotten at logout (or when the test is turned off) is no longer written back
+  by a save that was still on its way.
+- The web views for the login and for the integrity check have no access to the phone's files or to other apps'
+  content.
+
+### Developer
+- The Twitch presence page's web view has file and content access switched off, like the login pages.
+- The go-live check's and the updater's debug log lines name the kind of failure, not its message.
+- The debug log no longer carries a channel name or an error's message from the chat log service, `/me`, Chat
+  Identity, chat replay and the watch streak count lines.
+- `ChatNetworkWatcher.acquire` / `release` are synchronized: a chat ending on one thread while another started on a
+  different one could unregister the new network callback and leave the old one registered.
+- `EventSubClient.createAll` skips entries whose session is gone or which aren't wanted any more, before the request
+  and when it fails.
+- Debug log: the minute-watched and after-stream lines no longer name the account or the channel (the channel's ID
+  where one is needed).
+- Bonus claim on Twitch's page: the hidden web profile is wiped also when the claim is cancelled while signing in
+  or the web view can't be made.
+- Debug log and reports: the piece of a server's answer that a JSON parse error quotes is hidden; a script list
+  that didn't load logs its status only (the error's text named its address); the integrity line names no channel;
+  the login result is spelled out (a class name is a letter in release builds).
+- The debug report is put together off the main thread; the login's refresh and validation log lines carry the
+  status or the kind of failure, not the error's text.
+- The debug log no longer includes the text of a playback error's cause or of a video's loading error (class names
+  only).
+- The debug log lines for a failed Moderation tab check, a failed avatar lookup and a failed channel page read no
+  longer carry the error's text.
+- Tapping Retry on a channel while its lookup is still running no longer starts a second one.
+- The TV-login approval page only keeps twitch.tv addresses inside the app.
+- The debug log line about an integrity check for playback no longer names the channel.
+- One `Player.stoppedOnPurpose`, `appOnScreen()` and `DebugLog.kind(e)` instead of a copy at each use; the
+  counters that guarded the loading flags in Browse and Following, and the count of emote info hosts, are gone.
+- The debug log's `/me` line names the outcome in release builds too (it showed a shortened class name).
+
 ## [1.8.38] – 2026-12-21
 
 ### Added
