@@ -26,6 +26,9 @@ was built or run (no SDK): every edit was checked by reading.
   ignores its interval (`WorkSpec.calculateNextRunTime`), so after hours of failing the next check was hours
   away. Its two log lines and `AppUpdates`' "Installer refused" line carry the exception's class (and Twitch's
   status), not its message.
+- `StreakWorker.doWork`: the same cap for the periodic streak check (`runAttemptCount >= MAX_RETRIES` gives
+  `Result.success()`; the "check again right after" run was never retried). After a long outage the next streak
+  check could be hours away, and a stream in between was not seen live.
 - `ScheduleReminders.set` runs in `NonCancellable`: the bell's scope (`rememberCoroutineScope` in a list row) could
   end between the WorkManager call and the key list's write, leaving a job without its key or the other way round.
 - `PresencePage.create`: `allowFileAccess` and `allowContentAccess` off (as the login pages).
@@ -86,11 +89,6 @@ drops, points and streaks audit covered it), the rest of `session/*`, and most o
   ask for the notification permission on Android 13+: without it the reminder posts nothing while the bell
   shows on.
 - The watch-streak check and the phone's sleep, in files of the streaks area (read, not edited):
-  - `StreakWorker.doWork` answers a failed check with `Result.retry()` without a limit (the "check again right
-    after" run excepted). As in the go-live check before this pass, WorkManager then waits longer each time (up
-    to 5 hours) and ignores the 15-minute interval until a check succeeds: after a long outage (the data saver
-    cutting mobile data, no DNS) the next streak check can be hours away, and a stream in between is not seen
-    live. Proposed: `if (NEXT_WORK_NAME in tags || runAttemptCount >= 3) Result.success() else Result.retry()`.
   - The go-live notifications' quiet hours also hold back the background lurk (`if (quiet) … else lurkStep(…)`),
     as the auto-lurk dialog says: a stream that starts and ends inside them is never lurked and depends on the
     save afterwards. If streaks should be gathered at night too, the lurk has to be taken out of the quiet hours.

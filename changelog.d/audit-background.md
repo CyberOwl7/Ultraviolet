@@ -13,6 +13,8 @@
 - Data usage: the day's file is written only when something was counted, not every minute while the app idles.
 - Go-live notifications: after a long stretch of failed checks (Twitch unreachable, the data saver cutting mobile
   data) the next check comes within one interval again; it could be up to five hours away.
+- Watch streaks and auto-lurk: the same for the streak check. After a long stretch of failed checks the next one
+  comes within 15 minutes again instead of up to five hours later, so a stream in between is seen live.
 - Stream alerts: turning go-live notifications back on no longer announces every channel that already matches a
   category or title alert; like the go-live check itself, the first check only takes note.
 - Go-live notifications: logging in to another account, or logging in after using the app without one, no longer

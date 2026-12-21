@@ -92,8 +92,11 @@ class StreakWorker @AssistedInject constructor(
         }.orElse { e ->
             DebugLog.warn("streaks", "Check failed: ${e.javaClass.simpleName}")
             // A "check again right after" run isn't retried: its backoff would hold up the next one (chained behind
-            // it), and the periodic check comes anyway.
-            return if (NEXT_WORK_NAME in tags) Result.success() else Result.retry()
+            // it), and the periodic check comes anyway. The periodic check is retried a few times close together,
+            // then left to the next regular one: WorkManager waits longer after every retry (up to 5 hours) and a
+            // periodic job in retry doesn't run on its interval, so retried without end, the first check after a
+            // long outage could be hours away and a stream in between would not be seen live.
+            return if (NEXT_WORK_NAME in tags || runAttemptCount >= MAX_RETRIES) Result.success() else Result.retry()
         }
         // Missed streams first: saving one in the background is muted, so quiet hours don't hold that back. With
         // auto-lurk on, missed streams are saved by themselves too (the auto-lurk list's as well as the streak list's);
@@ -413,6 +416,8 @@ class StreakWorker @AssistedInject constructor(
     companion object {
         private const val CHANNEL_ID = "watch_streak"
         private const val NEXT_WORK_NAME = "watch-streak-next"
+        /** Retries of a failed periodic check (30 s, 1 min and 2 min after it) before the next regular one. */
+        private const val MAX_RETRIES = 3
         private const val WORK_NAME = "watch-streak-check"
         /** Query parameter on the channel link that starts it in lurk mode (read by ChannelChatViewModel). */
         const val LURK_PARAM = "uv_lurk"
