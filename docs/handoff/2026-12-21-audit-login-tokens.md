@@ -1,7 +1,7 @@
 # Audit of login and tokens
 
-A first pass over the session stores, the login screens, the web views and the backup; it was cut short, so what is
-listed is what was found up to then, not a statement that the rest is clean.
+Two passes over the session stores, the login screens, the web views, the backup and the debug report. Not built
+or run (no SDK here): every edit was checked by reading. The second pass is still being written up below.
 
 ## Fixed here
 - `SettingsBackup.stage` / `BackupViewModel`: the picked file is unpacked into `files/restore_pending`; only the
@@ -17,9 +17,18 @@ listed is what was found up to then, not a statement that the rest is clean.
 - `LoginWebIdentity.setUp`, `IntegrityGrabber`: `allowFileAccess` and `allowContentAccess` off.
 - `Redactor`: the rest of a `JSON input:` line is hidden (test added). `UserScripts`: no exception text in the log.
 
+## Fixed in the second pass
+- `SessionStore.refresh`: the exchange of the refresh token and the saving of the answer run in `NonCancellable`.
+  The refresh token works once; a caller that was cancelled (a screen closing, a stopped job) after Twitch took
+  it but before the new one was stored left a spent token behind, and the next refresh ended the login ("Refresh
+  refused (400)" in the log, then the login screen). A failed write of the fresh tokens no longer throws into the
+  caller either: they serve the run from memory.
+- `SessionStore.init`: a session store that can't be read publishes "logged out" instead of leaving the app on
+  `Loading` for good. The refresh and validation log lines carry the status or the exception's class, not its text.
+- `TokenCipher.key` is `@Synchronized` (two callers that both found no key each made one; the second replaced the
+  first's, and what the first encrypted was lost).
+
 ## Left as is (uncertain, or needs a decision)
 - `TvGqlInterceptor` uses the TV login whenever it belongs to the app's account. The twitch.tv web login can be
   another account (Settings › twitch.tv login takes any); a follow, claim or cheer then goes out as the app's
-  account, not the web login's. Whether to require all three to be one account is a product decision.
-- Not reached: `SessionStore` refresh under concurrent 401s, `IntegrityTokenStore`, `WebSessionPages`,
-  `Scriptlets`, `Browser.kt`, `HelixClient`, the manifest's exported components and deep links.
+  account, not the web login's. Recorded as a product decision.

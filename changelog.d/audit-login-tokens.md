@@ -10,6 +10,10 @@
 - Logging out no longer waits for Twitch to answer before the TV login is gone from the phone, and a TV login
   refreshed in that very moment doesn't come back.
 
+- Login: the app no longer logs you out by itself when a screen is closed in the very moment the login is being
+  renewed with Twitch (the renewed login was thrown away half-way, and Twitch accepts each renewal only once).
+- A stored login that can't be read at all shows the login screen instead of an endless loading screen.
+
 ### Security
 - The web views for the login and for the integrity check have no access to the phone's files or to other apps'
   content.
