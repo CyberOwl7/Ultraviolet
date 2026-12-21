@@ -17,7 +17,18 @@ code, multi-view and downloads were written up, so this lists what was fixed up 
   when another item is set from outside. A second player loading a copy handed itself over with the old player's
   `playWhenReady`, which restarted a stopped stream or replaced a newly opened channel.
 
-## Left as is
-- All of the above is read from the code only; none of it ran on a phone. See the device checklist.
-- Not written up: `AdBlocker`, `AdFilter`, `LatencyGovernor`, `LiveSpeedControl`, `StreamPrefetch`, multi-view
-  tiles, downloads, the video player.
+## Fixed in the second pass
+- `AdBlocker.startBackup`: the backup copy's playlist is no longer polled (every 0.5 s during a break, 1.5 s
+  otherwise) while the player loads no playlists (`playerIdle`: none for `PLAYLIST_IDLE_MS` = 10 s). A stream paused,
+  stopped or ended during an ad break left `adBreak` set, so the poll ran until another channel was opened.
+- `AdBlocker.watchMainStream`: a check that was cancelled during its (blocking) request no longer acts on the
+  answer (it could switch back a backup that was switched to after a reload); a request that fails outright (no
+  answer at all) is tried again, and only `WATCH_FAILURES` = 3 in a row switch back. An HTTP error still switches
+  back at once (the main stream is gone or its token ran out).
+- `AdBlocker`: `watchJob`, `otherCopyJob` and `lingerJob` are `@Volatile` (set on loader and IO threads, cancelled
+  from the main thread).
+- `CatchUp.desiredSpeed`: `coerceIn(1.02, maxSpeed)` threw `IllegalArgumentException` for a maximum of 1.01 (the
+  Settings slider goes in hundredths), on Media3's playback thread, whenever playback fell behind: a player error
+  and a reload each time. The lower bound is now `min(1.02, maxSpeed)`. Test in `PlaybackTimingTest`.
+
+## Second pass: still being written
