@@ -127,6 +127,7 @@ fun SignedInPageNote(page: SignedInPage) {
                 WebSessionPurpose.Subscribe -> stringResource(R.string.websession_page_subscribe, who)
                 WebSessionPurpose.GiftSubs -> stringResource(R.string.websession_page_gift, who)
                 WebSessionPurpose.BuyBits -> stringResource(R.string.websession_page_bits, who)
+                WebSessionPurpose.Activate -> stringResource(R.string.websession_page_activate, who)
             }
         }
     }

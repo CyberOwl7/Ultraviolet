@@ -78,6 +78,9 @@ object ChannelPageLinks {
     /** The channel's chat on its own (Twitch's popout chat), with the channel points button under it. */
     fun chatUrl(login: String): String = "https://www.twitch.tv/popout/$login/chat"
 
+    /** Twitch's device activation page with [code] filled in (the Android TV login). */
+    fun activateUrl(code: String): String = "https://www.twitch.tv/activate?device-code=" + java.net.URLEncoder.encode(code, "UTF-8")
+
     /** Twitch's checkout for subscribing to the channel or gifting subs in it. */
     fun subsUrl(login: String): String = "https://www.twitch.tv/subs/$login"
 
@@ -129,6 +132,7 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
     val url = when (signedIn?.purpose) {
         WebSessionPurpose.Points, WebSessionPurpose.BuyBits -> ChannelPageLinks.chatUrl(route.login)
         WebSessionPurpose.Subscribe, WebSessionPurpose.GiftSubs -> ChannelPageLinks.subsUrl(route.login)
+        WebSessionPurpose.Activate -> ChannelPageLinks.activateUrl(route.login)
         else -> ChannelPageLinks.url(route.login, desktop, section)
     }
 
@@ -211,6 +215,8 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
                                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                         val uri: Uri = request.url
                                         if (uri.scheme == "https" && ChannelPageLinks.staysInside(uri.host, uri.path)) return false
+                                        // Approving the TV login: the activation page (a login page otherwise) stays too.
+                                        if (uri.scheme == "https" && signedIn?.purpose == WebSessionPurpose.Activate && uri.host?.endsWith("twitch.tv") == true) return false
                                         // Checkout: a payment provider's page (PayPal, a bank's card check) belongs to it.
                                         if (uri.scheme == "https" && signedIn?.purpose?.purchase == true) return false
                                         if (uri.scheme == "http" || uri.scheme == "https") {

@@ -32,7 +32,7 @@ object SettingsBackup {
      * (Settings › Scripts): they run inside twitch.tv pages where the user is signed in, so a backup file passed
      * around could otherwise carry in script lists that read the twitch.tv login.
      */
-    val NEVER = setOf("session", "web_session", "pending_login", "integrity_test", "live_seen", "update_token", "user_scripts")
+    val NEVER = setOf("session", "web_session", "tv_session", "pending_login", "integrity_test", "live_seen", "update_token", "user_scripts")
 
     /** Whether DataStore file [name] (e.g. "playback.preferences_pb") belongs in a backup. */
     fun included(name: String): Boolean =

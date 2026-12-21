@@ -230,6 +230,7 @@ fun SettingsScreen(
                     item { CommunityNote() }
                     // First: several features (ad-free playback, redeeming, auto-claim, follows, presence) need it.
                     item { WebLoginSection(webLogin, webLoginExpired, openWebLogin, onPaste = { pasteDialog = true }, onLogOut = vm::logOutWeb) }
+                    item { TvLoginSection() } // optional: follows, claims and cheers without Twitch's integrity check
                     items(SettingsPage.entries, key = { it.name }) { p -> SettingsPageRow(p) { page = p } }
                     debugSettings()
                     item(key = "version") { // version + build ID, as in the debug report (user rule: every build is told apart)
