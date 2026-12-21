@@ -29,6 +29,7 @@ class AccountCleanup @Inject constructor(
     @ApplicationContext private val context: Context,
     private val session: SessionStore,
     private val webLogin: WebLoginStore,
+    private val tvLogin: TvLoginStore,
     private val pending: PendingLoginStore,
     private val settings: SettingsStore,
     private val follows: Follows,
@@ -74,6 +75,7 @@ class AccountCleanup @Inject constructor(
             runCatching { context.stopService(android.content.Intent(context, app.ultraviolet.streaks.StreakSaveService::class.java)) }
         }
         webLogin.clear()
+        tvLogin.clear() // the optional Android TV login (Settings) is this account's too
         withContext(Dispatchers.Main) {
             presence.signOut() // the Twitch presence page and its web session
             WebLoginCleanup.clearWebView()

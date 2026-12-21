@@ -11,6 +11,7 @@ import app.ultraviolet.streaks.WatchReporter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -65,7 +66,15 @@ class WatchTime @Inject constructor(
     fun start() {
         scope.launch {
             load()
-            enabledFlow.collectLatest { on -> if (on) count() }
+            enabledFlow.collectLatest { on ->
+                if (!on) return@collectLatest
+                try {
+                    count()
+                } finally {
+                    // Turned off (or the app's scope ends): the seconds counted since the last save are kept.
+                    withContext(NonCancellable) { save() }
+                }
+            }
         }
     }
 

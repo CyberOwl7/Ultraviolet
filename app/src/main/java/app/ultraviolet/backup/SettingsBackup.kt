@@ -30,9 +30,10 @@ object SettingsBackup {
     /**
      * DataStores never exported or restored: logins, tokens and other secrets, and caches. Also the user scripts
      * (Settings › Scripts): they run inside twitch.tv pages where the user is signed in, so a backup file passed
-     * around could otherwise carry in script lists that read the twitch.tv login.
+     * around could otherwise carry in script lists that read the twitch.tv login. Schedule reminders neither: their
+     * notifications are WorkManager jobs, which a restore doesn't bring, so restored ones would show set and never come.
      */
-    val NEVER = setOf("session", "web_session", "tv_session", "pending_login", "integrity_test", "live_seen", "update_token", "user_scripts")
+    val NEVER = setOf("session", "web_session", "tv_session", "pending_login", "integrity_test", "live_seen", "update_token", "user_scripts", "schedule_reminders")
 
     /** Whether DataStore file [name] (e.g. "playback.preferences_pb") belongs in a backup. */
     fun included(name: String): Boolean =
