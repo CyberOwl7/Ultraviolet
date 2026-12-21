@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="translate_message">Translate</string>
+    <string name="translate_choose">Translate with</string>
+    <string name="translate_none">No translation app on this phone. Install Google Translate or DeepL to translate messages.</string>
+</resources>

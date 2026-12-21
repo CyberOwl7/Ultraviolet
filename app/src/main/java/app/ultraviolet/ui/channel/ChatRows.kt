@@ -401,6 +401,7 @@ fun chatLineText(
         canBlur = canBlur,
         stv = stvLook(rememberChatCosmetics(), m.userId, nameColor, LocalDensity.current.density, decor::showBadge),
         meStyle = decor.prefs.meStyle,
+        pronouns = app.ultraviolet.chat.pronounsOf(m.login),
     )
     val ownBadges = decor.badgesFor(m, badges)
     // Rebuilt only when something it draws changes (7TV state is read above, outside, so changes still show).
@@ -481,6 +482,13 @@ fun MessageMenuExtras(m: ChatMessage, onDismiss: () -> Unit, decor: ChatDecor, s
             scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.login, m.login))) }
         },
     )
+    if (m.text.isNotBlank()) {
+        val context = LocalContext.current
+        AppMenuItem(
+            text = { Text(stringResource(R.string.translate_message)) },
+            onClick = { onDismiss(); app.ultraviolet.ui.chat.TranslateText.open(context, m.text) },
+        )
+    }
     if (showUserCard) {
         decor.onUser?.let { open ->
             AppMenuItem(text = { Text(stringResource(R.string.chat_user_card)) }, onClick = { onDismiss(); open(m) })

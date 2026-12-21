@@ -34,6 +34,8 @@ data class ChatTextLook(
     val stv: StvLook? = null,
     /** How the text of a /me message looks. */
     val meStyle: MeStyle = MeStyle.Italic,
+    /** The chatter's pronouns ("He/Him"), drawn small before the name; null: none known or turned off. */
+    val pronouns: String? = null,
 )
 
 /** The style of a /me message's text: italic and/or in the chatter's [nameColor]. */

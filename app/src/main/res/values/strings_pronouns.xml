@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pronouns_setting">Pronouns</string>
+    <string name="pronouns_setting_summary">Show the pronouns chatters set at pronouns.alejo.io (as in Chatterino) before their name and on their user card. Only their username is sent there.</string>
+    <string name="pronouns_card">Pronouns: %1$s</string>
+</resources>

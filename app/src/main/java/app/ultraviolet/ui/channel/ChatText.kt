@@ -72,6 +72,10 @@ fun buildChatText(
             }
         }
         look.stv?.badge?.let { appendStvBadge(it, badgeSize, inline) }
+        look.pronouns?.let { p ->
+            withStyle(SpanStyle(color = muted, fontSize = (fontSize.value * 0.8f).sp)) { append(p) }
+            append(' ')
+        }
         withStyle(nameStyle(nameColor, look.stv?.paint)) { append(m.displayName) }
         // A /me message has no colon after the name (as on Twitch).
         append(if (m.action) " " else ": ")
