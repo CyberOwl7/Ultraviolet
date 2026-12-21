@@ -10,6 +10,7 @@ import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.NetworkDiagnostics
 import dagger.hilt.android.qualifiers.ApplicationContext
 import app.ultraviolet.session.Account
+import app.ultraviolet.session.AccountCleanup
 import app.ultraviolet.session.PendingLoginStore
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
@@ -62,6 +63,7 @@ class LoginViewModel @Inject constructor(
     private val session: SessionStore,
     private val pending: PendingLoginStore,
     private val webLogin: WebLoginStore,
+    private val cleanup: AccountCleanup,
     private val http: OkHttpClient,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -135,6 +137,9 @@ class LoginViewModel @Inject constructor(
                         override suspend fun refreshAfterRejection(rejected: String): String? = null
                     })
                     val user = helix.getUsers().first()
+                    // Another account than the one whose login expired: its web login and records go first, so
+                    // a browser approval (no cookie) doesn't leave the old twitch.tv login in place.
+                    cleanup.beforeLogin(user.id)
                     if (cookie != null) {
                         webLogin.save(cookie, expectedUserId = user.id)
                             .onSuccess { DebugLog.log("auth", "twitch.tv web login kept with the login") }

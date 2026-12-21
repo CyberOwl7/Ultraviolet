@@ -54,6 +54,11 @@ class SessionStore @Inject constructor(
     private val store = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("session") }
     private val key = stringPreferencesKey("session")
     private val guestKey = booleanPreferencesKey("guest")
+    /**
+     * The account whose data (web login, streaks, follows…) is on the phone. Kept when Twitch ends the login by
+     * itself ([expire]), so a login with another account afterwards can clear that data first; gone with [signOut].
+     */
+    private val lastUserKey = stringPreferencesKey("last_user_id")
     @Volatile private var guest = false
     private val mutex = Mutex()
     private var current: Stored? = null
@@ -84,6 +89,8 @@ class SessionStore @Inject constructor(
             guest = store.data.first()[guestKey] ?: false
             mutex.withLock { current = stored }
             publish(stored)
+            // Logins kept before lastUserKey existed: note the account now, so a later expiry still knows it.
+            if (stored != null && store.data.first()[lastUserKey] == null) store.edit { it[lastUserKey] = stored.account.userId }
             if (stored != null) validateEveryHour()
         }
     }
@@ -93,8 +100,15 @@ class SessionStore @Inject constructor(
         DebugLog.log("auth", "Logged in (${tokens.scopes.size} scopes, ${Scopes.missingFrom(tokens.scopes).size} missing)")
         setGuest(false)
         mutex.withLock { save(Stored(tokens, account)) }
+        store.edit { it[lastUserKey] = account.userId }
         validateEveryHour()
     }
+
+    /**
+     * The user ID of the account whose data is still on the phone: the logged-in one, or the last one when Twitch
+     * ended its login by itself (expired, revoked). Null after a logout or before the first login.
+     */
+    suspend fun lastUserId(): String? = mutex.withLock { current?.account?.userId } ?: store.data.first()[lastUserKey]
 
     /** Use the app without an account. Logging in later replaces this. */
     suspend fun continueAsGuest() {
@@ -120,6 +134,7 @@ class SessionStore @Inject constructor(
             save(null)
             t
         }
+        store.edit { it.remove(lastUserKey) }
         token?.let { auth.revoke(it) }
     }
 
@@ -164,11 +179,11 @@ class SessionStore @Inject constructor(
         save(null)
     }
 
-    private var validating = false
+    /** One hourly check at a time (signIn runs on another thread than the start-up's). */
+    private val validating = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun validateEveryHour() {
-        if (validating) return
-        validating = true
+        if (!validating.compareAndSet(false, true)) return
         scope.launch {
             while (true) {
                 val token = mutex.withLock { current?.tokens?.accessToken } ?: break
@@ -184,7 +199,7 @@ class SessionStore @Inject constructor(
                 }
                 delay(60 * 60 * 1000L)
             }
-            validating = false
+            validating.set(false)
         }
     }
 
