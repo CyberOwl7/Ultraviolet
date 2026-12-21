@@ -12,6 +12,8 @@
 - Settings search now also finds: pure black, the sans serif and handwriting fonts, the daily data limit and data
   use, chat highlights and filters, chat text size, 7TV / BetterTTV / FrankerFaceZ, the auto-lurk list, favorite
   channels, stream alert lists, the update token and the backup page.
+- A channel's page: Videos and Clips load the next 20 when the end of the list shows, instead of reading every
+  page there is as soon as the tab opens.
 
 ### Developer
 - The debug log lines for a failed Moderation tab check, a failed avatar lookup and a failed channel page read no

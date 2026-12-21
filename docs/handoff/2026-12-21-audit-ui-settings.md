@@ -37,6 +37,11 @@ reading. This note is kept up to date while the second pass runs.
   now its class name.
 - `ChannelPageScreen` (the TV-login approval page): the "stays inside" host check was `endsWith("twitch.tv")`,
   which a host such as `nottwitch.tv` passes too; now `twitch.tv` or `*.twitch.tv`.
+- `ChannelProfileScreen` Videos and Clips: the next page is read from a list item of its own below the rows
+  (`NextPage`). The effect used to sit inside the rows' item, which is composed as a whole once its top shows, so
+  opening the tab read every page there is, one after the other (Clips › All time on a big channel: about fifty
+  requests and a thousand rows with their pictures at once). To check on a phone: the tab loads 20, scrolling to
+  the end loads the next 20.
 
 ## Needs a device test
 - [ ] `AppNav.kt` `onNewIntent` listener (`handleDeepLink`): with a stream in the mini player and a few screens
@@ -68,7 +73,10 @@ reading. This note is kept up to date while the second pass runs.
   switching accounts.
 - `BrowseViewModel.refresh`: runs the tag search again every two minutes; a failed top-games read also hides
   top streams that did load (both are awaited inside one update); a search error stays until the next refresh.
-- `ChannelProfileViewModel.refresh`: a second refresh doesn't cancel the first; two answers can interleave.
+- `ChannelProfileScreen` Videos and Clips still draw every loaded row in one list item (not lazily). Fine for a
+  few pages; real lazy rows need the lists collected at the screen's top and keyed by ID (`distinctBy`).
+- `ChannelProfileScreen` paging stops quietly when Twitch answers an empty page that still has a cursor (the
+  effect is keyed by the row count).
 - Texts in code rather than in `strings.xml`: `SettingsViewModel` messages, "viewers" in `ChannelScreen`, the
   system lines of `ChannelViewModel`, `NetworkDiagnostics`.
 
@@ -87,5 +95,5 @@ reading. This note is kept up to date while the second pass runs.
   `distinctUntilChanged()`; any new `PlayingChannel` for the same login restarts the block.
 
 ## Not read yet (second pass still running)
-- `ChannelProfileScreen`, the stream manager and OBS remote, onboarding, theme, `AppearanceSection`,
+- The stream manager and OBS remote, onboarding, theme, `AppearanceSection`,
   `DateTimeSection`, `HelixStreamManager`, `HelixModels`, `StreamEvents`, `StreamPreset`, unused drawables.
