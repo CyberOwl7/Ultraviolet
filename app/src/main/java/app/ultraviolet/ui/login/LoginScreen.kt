@@ -2,7 +2,6 @@ package app.ultraviolet.ui.login
 
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -149,12 +147,15 @@ private fun StartButtons(vm: LoginViewModel, retry: Boolean = false) {
     Spacer(Modifier.height(4.dp))
     Hint(stringResource(R.string.nav_login_in_app_explained))
     TextButton(onClick = { vm.expiredNoticeShown(); vm.start(inApp = false) }) { Text(stringResource(R.string.nav_login_use_browser)) }
+    Hint(stringResource(R.string.nav_login_browser_note))
 }
 
-/** twitch.tv inside the app: sign in, tap Authorize. The opt-in for the web login sits above the page. */
+/**
+ * twitch.tv inside the app: sign in, tap Authorize. That one sign-in also becomes the twitch.tv web login (subs,
+ * Bits, Turbo; see LoginViewModel), which the line above the page says.
+ */
 @Composable
 private fun InAppApproval(s: LoginUiState.WaitingForApproval, vm: LoginViewModel, modifier: Modifier) {
-    val capture by vm.captureWebLogin.collectAsStateWithLifecycle()
     var blockedSignIn by remember { mutableStateOf(false) }
     Surface(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -165,20 +166,12 @@ private fun InAppApproval(s: LoginUiState.WaitingForApproval, vm: LoginViewModel
                     style = MaterialTheme.typography.bodySmall,
                     color = if (blockedSignIn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    Modifier.fillMaxWidth().clickable { vm.setCaptureWebLogin(!capture) }.padding(top = 4.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Checkbox(checked = capture, onCheckedChange = vm::setCaptureWebLogin)
-                    Column(Modifier.padding(top = 12.dp)) {
-                        Text(stringResource(R.string.nav_login_keep_web), style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            stringResource(R.string.nav_login_keep_web_explained),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                Text(
+                    stringResource(R.string.nav_login_one_login),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
             TwitchLoginWebView(
                 url = s.code.verificationUri,

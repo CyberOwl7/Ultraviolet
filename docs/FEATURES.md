@@ -8,10 +8,12 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
 
 - **Login inside the app** with Twitch's device-code flow: "Log in with Twitch" opens twitch.tv's activation page in
   the app with the code already filled in; sign in there if asked and tap Authorize, and the app finishes by itself.
-  Optionally (a checkbox, off by default) the same sign-in is kept as the twitch.tv web login (see "Ad-free with your
-  Twitch account" below); the login page's cookies and storage are wiped afterwards either way. **Use browser
+  One login covers everything: the same sign-in is kept as the twitch.tv web login (see "Ad-free with your Twitch
+  account" below; only when it belongs to the account that approved the code), so Turbo, subs, Bits, follows, points
+  and drops need no second sign-in; the login page's cookies and storage are wiped afterwards. **Use browser
   instead** shows the code to approve in the phone's browser (it always opens in a browser, even when Twitch's own
-  app is installed). Google and Apple sign-in don't work inside apps: use the Twitch username and password, or the
+  app is installed; the app can't keep the browser's twitch.tv sign-in, so Settings then asks for it once). Google
+  and Apple sign-in don't work inside apps: use the Twitch username and password, or the
   browser. The app keeps waiting if the phone closes it in the meantime. The login is stored encrypted with a key
   from the Android Keystore, refreshed and validated (hourly) automatically; an expired or revoked login brings you
   to the login screen with a note, and when a newer version needs permissions the login doesn't have (checked
@@ -384,9 +386,9 @@ taken. When no copy is ad-free, the stream pauses with a countdown until the ads
 servers are used. The techniques come from TwitchAdSolutions' `vaft` script; see
 [docs/ad-blocking.md](docs/ad-blocking.md) for details, what was adopted and what wasn't.
 
-**Ad-free with your Twitch account** (Settings, or the checkbox while logging in): log in to twitch.tv inside the
-app (or, under *Advanced*, paste the `auth-token` cookie from a computer). Streams are then requested as you, the way Twitch's own player does, so Turbo and
-channel subscriptions leave the ads out. That token has full access to the account: it is stored encrypted and
+**Ad-free with your Twitch account** (comes with logging in inside the app; otherwise Settings › twitch.tv login):
+log in to twitch.tv inside the app (or, under *Advanced*, paste the `auth-token` cookie from a computer). Streams are then requested as you, the way Twitch's own player does, so Turbo and
+channel subscriptions leave the ads out, whether or not *Block ads* is on. That token has full access to the account: it is stored encrypted and
 only sent to Twitch (`gql.twitch.tv`, and `id.twitch.tv` to check it). If Twitch refuses it for playback (it may
 ask for an integrity check only its website can pass), the app plays anonymously and says so in chat.
 Whether a stream is ad-free for you is read from the playback token Twitch hands out (its `subscriber`, `turbo`,

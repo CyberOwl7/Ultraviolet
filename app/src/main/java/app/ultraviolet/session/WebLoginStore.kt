@@ -92,8 +92,11 @@ class WebLoginStore @Inject constructor(
 
     suspend fun awaitLoaded() = loaded.await()
 
-    /** Checks [rawToken] with Twitch and keeps it. Returns the account name, or an error message. */
-    suspend fun save(rawToken: String): Result<String> {
+    /**
+     * Checks [rawToken] with Twitch and keeps it. Returns the account name, or an error message. With
+     * [expectedUserId] (the app login's account, when the token comes with it), a token of another account is not kept.
+     */
+    suspend fun save(rawToken: String, expectedUserId: String? = null): Result<String> {
         val value = rawToken.trim().removePrefix("OAuth ").removePrefix("auth-token=").trim().trim('"')
         if (value.length < 20 || value.any { it.isWhitespace() }) return Result.failure(IllegalArgumentException("That doesn't look like a token."))
         val owner = try {
@@ -101,6 +104,9 @@ class WebLoginStore @Inject constructor(
         } catch (e: Exception) {
             return Result.failure(IllegalStateException("Couldn't check it with Twitch: ${e.message}"))
         } ?: return Result.failure(IllegalArgumentException("Twitch didn't accept that token (expired or wrong)."))
+        if (expectedUserId != null && owner.userId != expectedUserId) {
+            return Result.failure(IllegalStateException("The twitch.tv sign-in belongs to another account."))
+        }
         store.edit {
             it[tokenKey] = cipher.encrypt(value)
             it[loginKey] = owner.login
