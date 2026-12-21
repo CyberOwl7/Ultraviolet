@@ -15,7 +15,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A line for the chat about how the stream is played (e.g. through the proxy, or ad-free). */
-data class StreamNote(val text: String, val important: Boolean = false)
+data class StreamNote(val text: String, val important: Boolean = false, val action: NoteAction? = null)
+
+/** A button a stream note offers under its text in chat. */
+enum class NoteAction {
+    /** Log in again in the app, which renews the twitch.tv web login too (single login). */
+    Relogin,
+}
 
 /** The stream to play, how it was found, and what to tell the user about it. */
 data class ResolvedStream(
@@ -75,7 +81,11 @@ object StreamSource {
             WebLoginHealth.report(!direct.authenticated && direct.loginRefusal == LoginRefusal.Expired)
             if (!direct.authenticated) {
                 DebugLog.warn(TAG, "Twitch didn't accept the twitch.tv login for playback (${direct.loginRefusal}); anonymous stream")
-                notes += StreamNote(refusalNote(direct.loginRefusal), important = true)
+                notes += StreamNote(
+                    refusalNote(direct.loginRefusal),
+                    important = true,
+                    action = NoteAction.Relogin.takeIf { direct.loginRefusal == LoginRefusal.Expired },
+                )
             }
             val fromToken = direct.adFree
             // The token's own answer doesn't wait for the website's; it is only logged when it's already there.
@@ -129,7 +139,7 @@ object StreamSource {
     /** What to tell the user when Twitch played the stream without their twitch.tv login, and what they can do. */
     fun refusalNote(refusal: LoginRefusal?): String = when (refusal) {
         LoginRefusal.Expired ->
-            "Your twitch.tv login has expired, so Turbo and subs don't apply: playing without it. Log in again under Settings › twitch.tv login"
+            "Your twitch.tv login has expired, so Turbo and subs don't apply: playing without it. Log in again to get them back"
         LoginRefusal.Integrity ->
             "Twitch wants an integrity check (only its own app can pass it) before it plays the stream as you: playing without your twitch.tv login, so ads are possible"
         LoginRefusal.TokenProxy ->
