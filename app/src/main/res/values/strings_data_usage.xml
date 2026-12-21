@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="data_usage_title">Data used by the app</string>
+    <string name="data_usage_today">Today: %1$s on mobile data, %2$s on Wi-Fi</string>
+    <string name="data_usage_month">This month: %1$s on mobile data, %2$s on Wi-Fi</string>
+    <string name="data_usage_reset">Reset the counts</string>
+    <string name="data_cap_title">Daily mobile data limit</string>
+    <string name="data_cap_none">No limit</string>
+    <string name="data_cap_action">When the limit is reached</string>
+    <string name="data_cap_lowest">Lowest quality</string>
+    <string name="data_cap_audio">Audio only</string>
+    <string name="data_cap_stop">Stop streams</string>
+    <string name="data_cap_summary">Counts everything the app sends and receives on mobile data or another metered network, from midnight. The limit applies until midnight or until you\'re on Wi-Fi; "Play anyway" steps over it too.</string>
+    <string name="data_cap_reached_lowest">Today\'s mobile data limit is reached: playing in the lowest quality</string>
+    <string name="data_cap_reached_audio">Today\'s mobile data limit is reached: playing audio only</string>
+</resources>

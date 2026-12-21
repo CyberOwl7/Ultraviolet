@@ -36,30 +36,64 @@ enum class MeteredAction {
     CutConnection,
 }
 
+/** What happens once the day's mobile data limit ([DataSaverPrefs.dailyCapMb]) is used up. */
+enum class CapAction {
+    /** Video kept to the lowest quality (about 160p). */
+    LowestQuality,
+    /** Sound only. */
+    AudioOnly,
+    /** Streams stop, as [MeteredAction.StopStreams]. */
+    StopStreams,
+}
+
 data class DataSaverPrefs(
     val action: MeteredAction = MeteredAction.Off,
     /** The video bitrate cap for [MeteredAction.LimitBandwidth], in kbit/s. */
     val maxVideoKbps: Int = DataSaverDecision.DEFAULT_KBPS,
     /** A stream stopped for metered data starts again by itself back on an unmetered network. */
     val resumeUnmetered: Boolean = true,
+    /** Mobile data (metered networks) the app may use per day before [capAction]; 0: no limit. */
+    val dailyCapMb: Int = 0,
+    val capAction: CapAction = CapAction.LowestQuality,
 )
 
 /** What the data saver asks for right now: pure, so it can be tested without Android. */
-data class DataSaverDecision(val stopStreams: Boolean, val blockAll: Boolean, val maxVideoBitrate: Int?) {
+data class DataSaverDecision(
+    val stopStreams: Boolean,
+    val blockAll: Boolean,
+    val maxVideoBitrate: Int?,
+    /** Streams play sound only (the day's mobile data limit is used up). */
+    val audioOnly: Boolean = false,
+    /** The day's mobile data limit is used up (and applies now: metered, not "Play anyway"). */
+    val capReached: Boolean = false,
+) {
     companion object {
         val NONE = DataSaverDecision(stopStreams = false, blockAll = false, maxVideoBitrate = null)
+        /** The bitrate cap for [CapAction.LowestQuality]: only the lowest rendition fits. */
+        const val LOWEST_BITRATE = 250_000
+        /** The daily limits offered in Settings, in MB (0: none). */
+        val CAP_CHOICES = listOf(0, 250, 500, 1_000, 2_000, 3_000, 5_000, 10_000)
         const val DEFAULT_KBPS = 1_500
         /** The caps offered in Settings: 160p is about 250, 480p about 1500, 1080p60 about 6000 kbit/s on Twitch. */
         val KBPS_CHOICES = listOf(250, 400, 700, 1_000, 1_500, 2_500, 3_500, 5_000)
 
-        /** [allowed]: "Play anyway" was tapped on this metered network. */
-        fun of(prefs: DataSaverPrefs, metered: Boolean, allowed: Boolean): DataSaverDecision {
+        /**
+         * [allowed]: "Play anyway" was tapped on this metered network. [mobileBytesToday]: what the app used on
+         * metered networks today, for the daily limit.
+         */
+        fun of(prefs: DataSaverPrefs, metered: Boolean, allowed: Boolean, mobileBytesToday: Long = 0): DataSaverDecision {
             if (!metered || allowed) return NONE
-            return when (prefs.action) {
+            val base = when (prefs.action) {
                 MeteredAction.Off -> NONE
                 MeteredAction.LimitBandwidth -> NONE.copy(maxVideoBitrate = prefs.maxVideoKbps.coerceAtLeast(100) * 1_000)
                 MeteredAction.StopStreams -> NONE.copy(stopStreams = true)
                 MeteredAction.CutConnection -> NONE.copy(stopStreams = true, blockAll = true)
+            }
+            if (prefs.dailyCapMb <= 0 || mobileBytesToday < prefs.dailyCapMb * 1_000_000L) return base
+            return when (prefs.capAction) {
+                CapAction.LowestQuality -> base.copy(maxVideoBitrate = minOf(base.maxVideoBitrate ?: Int.MAX_VALUE, LOWEST_BITRATE), capReached = true)
+                CapAction.AudioOnly -> base.copy(audioOnly = true, capReached = true)
+                CapAction.StopStreams -> base.copy(stopStreams = true, capReached = true)
             }
         }
     }
@@ -74,6 +108,8 @@ class DataSaverSettings @Inject constructor(@ApplicationContext private val cont
     private val actionKey = stringPreferencesKey("metered_action")
     private val kbpsKey = intPreferencesKey("max_video_kbps")
     private val resumeKey = booleanPreferencesKey("resume_unmetered")
+    private val capKey = intPreferencesKey("daily_cap_mb")
+    private val capActionKey = stringPreferencesKey("cap_action")
 
     val prefs: Flow<DataSaverPrefs> = context.dataSaverSettings.data.map { p ->
         val d = DataSaverPrefs()
@@ -81,12 +117,16 @@ class DataSaverSettings @Inject constructor(@ApplicationContext private val cont
             action = MeteredAction.entries.firstOrNull { it.name == p[actionKey] } ?: d.action,
             maxVideoKbps = p[kbpsKey] ?: d.maxVideoKbps,
             resumeUnmetered = p[resumeKey] ?: d.resumeUnmetered,
+            dailyCapMb = p[capKey] ?: d.dailyCapMb,
+            capAction = CapAction.entries.firstOrNull { it.name == p[capActionKey] } ?: d.capAction,
         )
     }.distinctUntilChanged()
 
     suspend fun setAction(a: MeteredAction) = context.dataSaverSettings.edit { it[actionKey] = a.name }
     suspend fun setMaxVideoKbps(kbps: Int) = context.dataSaverSettings.edit { it[kbpsKey] = kbps }
     suspend fun setResumeUnmetered(on: Boolean) = context.dataSaverSettings.edit { it[resumeKey] = on }
+    suspend fun setDailyCapMb(mb: Int) = context.dataSaverSettings.edit { it[capKey] = mb }
+    suspend fun setCapAction(a: CapAction) = context.dataSaverSettings.edit { it[capActionKey] = a.name }
 }
 
 /**
@@ -97,15 +137,16 @@ class DataSaverSettings @Inject constructor(@ApplicationContext private val cont
 class DataSaver @Inject constructor(
     settings: DataSaverSettings,
     private val network: NetworkMonitor,
+    usage: DataUsage,
     @AppScope scope: CoroutineScope,
 ) {
     val prefs: StateFlow<DataSaverPrefs> = settings.prefs.stateIn(scope, SharingStarted.Eagerly, DataSaverPrefs())
     private val allowed = MutableStateFlow(false)
 
-    val decisions: Flow<DataSaverDecision> = combine(prefs, network.onlineStates(), allowed) { p, net, ok ->
+    val decisions: Flow<DataSaverDecision> = combine(prefs, network.onlineStates(), allowed, usage.today) { p, net, ok, today ->
         // Back on an unmetered network: "Play anyway" is used up.
         if (!net.metered && ok) allowed.value = false
-        DataSaverDecision.of(p, net.metered, ok && net.metered)
+        DataSaverDecision.of(p, net.metered, ok && net.metered, today.mobileBytes)
     }.distinctUntilChanged()
 
     /** "Play anyway": the data saver steps aside on this metered network. */
