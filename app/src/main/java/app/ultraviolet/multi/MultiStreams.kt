@@ -1,6 +1,7 @@
 package app.ultraviolet.multi
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -63,9 +64,11 @@ class MultiStreams @Inject constructor(@ApplicationContext private val context: 
     /** The multi-view notification's Stop (MultiViewService): its view model stops the streams. Not stored. */
     val stopRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    val setup: Flow<MultiViewSetup> = context.multiView.data.map { p ->
+    val setup: Flow<MultiViewSetup> = context.multiView.data.map { read(it) }.distinctUntilChanged()
+
+    private fun read(p: Preferences): MultiViewSetup {
         val logins = p[loginsKey].orEmpty().split(',').filter { it.isNotBlank() }
-        MultiViewSetup(
+        return MultiViewSetup(
             logins = logins,
             layout = p[layoutKey]?.let { runCatching { MultiLayout.valueOf(it) }.getOrNull() } ?: MultiLayout.Grid,
             // -1: every stream muted.
@@ -73,7 +76,7 @@ class MultiStreams @Inject constructor(@ApplicationContext private val context: 
             alsoHeard = p[alsoHeardKey].orEmpty().split(',').filter { it in logins }.toSet(),
             ears = parseEars(p[earsKey]).filterKeys { it in logins },
         )
-    }.distinctUntilChanged()
+    }
 
     suspend fun current(): MultiViewSetup = setup.first()
 
@@ -141,16 +144,18 @@ class MultiStreams @Inject constructor(@ApplicationContext private val context: 
 
     /** Back to a fresh multi-view (no streams, the default layout); returns what it was, for an undo ([restore]). */
     suspend fun reset(): MultiViewSetup {
-        val before = current()
-        edit { MultiViewSetup() }
+        var before = MultiViewSetup()
+        edit { before = it; MultiViewSetup() }
         return before
     }
 
     suspend fun restore(setup: MultiViewSetup) = edit { setup }
 
     private suspend fun edit(change: (MultiViewSetup) -> MultiViewSetup) {
-        val next = change(current())
         context.multiView.edit {
+            // Read in the same transaction as the write: of two changes at once (two quick taps, a raid followed
+            // while a tile is added), the second starts from the first's result instead of undoing it.
+            val next = change(read(it))
             it[loginsKey] = next.logins.joinToString(",")
             it[layoutKey] = next.layout.name
             it[audioKey] = next.audio

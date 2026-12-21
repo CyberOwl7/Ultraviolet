@@ -348,6 +348,8 @@ class MultiViewModel @Inject constructor(
                     delay(4_000)
                     if (tile.player.isPlaying || !tile.player.playWhenReady) return@collect
                 }
+                // Stopped meanwhile, or over: it starts from live anyway once it is started again.
+                if (tile.ended || stoppedOnPurpose(tile.player)) return@collect
                 tile.player.seekToDefaultPosition()
                 tile.player.prepare()
                 if (started) tile.player.play()
@@ -357,11 +359,23 @@ class MultiViewModel @Inject constructor(
 
     /** Plays another copy of the stream (a backup during a break, the stream itself after it) from its live edge. */
     private fun switchTo(tile: Tile, url: String) {
+        if (tile.ended) return // the stream is over: load() brings it back, with its ad blocker reset
         tile.speed.forgetOffset() // the other copy's timeline: measured afresh at the live edge
+        // Stopped: the copy is only set, and loads when the tiles start again. Preparing it here would start it
+        // (a stop leaves the player's play-when-ready on).
+        val stopped = stoppedOnPurpose(tile.player)
         tile.player.setMediaItem(mediaItem(tile, url))
+        if (stopped) return
         tile.player.prepare()
         if (started) tile.player.play()
     }
+
+    /**
+     * Stopped with its stream kept (the notification's Stop, leaving the app set to stop, the data saver): [onBack]
+     * or the data saver start it again, and nothing else may (an ad break ending, a backup copy found).
+     */
+    private fun stoppedOnPurpose(player: Player): Boolean =
+        player.mediaItemCount > 0 && player.playbackState == Player.STATE_IDLE && player.playerError == null
 
     private fun mediaItem(tile: Tile, url: String): MediaItem = MediaItem.Builder()
         .setMediaId(tile.login)
@@ -563,8 +577,12 @@ class MultiViewModel @Inject constructor(
             return
         }
         tile.player.setMediaItem(mediaItem(tile, url))
-        tile.player.prepare()
-        if (started) tile.player.play()
+        // The tiles stopped or paused meanwhile (Stop, another screen on top, the data saver): the stream is set,
+        // and starts with the others (onBack, the data saver). Preparing it now would load it, and after a stop play it.
+        if (started && !stoppedForData) {
+            tile.player.prepare()
+            tile.player.play()
+        }
         setTile(tile.login) { it.copy(status = TileStatus.Playing) }
     }
 
@@ -587,7 +605,10 @@ class MultiViewModel @Inject constructor(
         val speed = LiveSpeedControl(clock, tile = true, drift = programTimes) { viewModelScope.launch { player.seekToDefaultPosition() } }
         val dataSources = PlaylistFilteringDataSource.Factory(
             DefaultDataSource.Factory(context, OkHttpDataSource.Factory(http)),
-        ) { url, text -> rewrite(ads, url, text, tail, programTimes).also { speed.observeMediaPlaylist(text) } }
+        ) { url, text ->
+            // As the single stream: an ad break's own playlists say nothing about how close to live the stream plays.
+            rewrite(ads, url, text, tail, programTimes).also { speed.observeMediaPlaylist(text, duringBreak = ads.adBreak.value != null) }
+        }
         // As the single stream: no network, an expired token, a broken stream are worked through (PlaybackResilience),
         // with "No connection" / "Reconnecting…" on the tile and "Try again" once it gives up.
         val tileScope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))

@@ -179,7 +179,8 @@ class VideoPlayerViewModel @Inject constructor(
                         ?: MediaItem.Builder().setUri(resolver.video(route.id).url).setMimeType(MimeTypes.APPLICATION_M3U8).build()
                 }
             }.getOrElse { e ->
-                DebugLog.warn("video", "Video ${route.id} not playable: ${e.javaClass.simpleName} ${e.message.orEmpty().take(120)}")
+                // The class only: the message can carry a URL or the server's own text.
+                DebugLog.warn("video", "Video ${route.id} not playable: ${e.javaClass.simpleName}")
                 val problem = when (e) {
                     is VideoPlaybackException.NotFound -> VideoProblem.NotFound
                     is VideoPlaybackException.SubscribersOnly -> VideoProblem.SubscribersOnly
