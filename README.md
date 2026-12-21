@@ -7,7 +7,8 @@
 Ultraviolet is a native Android app for watching Twitch, chatting, keeping your watch streaks and channel points
 ticking over, and moderating or running your own channel, all from your phone. It aims to do what the official app
 does, and a lot of what it doesn't: low-latency playback with optional ad blocking, multi-view, 7TV / BetterTTV /
-FrankerFaceZ emotes, a full moderation toolkit, background auto-lurk, offline downloads and much more.
+FrankerFaceZ emotes, Bits, subs and drops, a full moderation toolkit, background auto-lurk, offline downloads and
+much more.
 
 - Android 8.0 or newer
 - Free, no tracking, no Google Play Services needed
@@ -26,8 +27,9 @@ FrankerFaceZ emotes, a full moderation toolkit, background auto-lurk, offline do
 | 🚫 **Optional ad blocking** | Takes Twitch's stitched-in ads out of the stream, with a per-channel *Support mode* for streamers you want to support. |
 | 💬 **Power chat** | 7TV, BTTV and FFZ emotes (including personal emotes, paints and badges), user cards, highlights and filters, chat search, replies, whispers and chat history. |
 | 🔥 **Streaks & points** | Watch streak tracking and reminders, automatic bonus claiming, reward redemption and background auto-lurk so you never miss a streak. |
+| 💎 **Bits, subs & drops** | Cheer with Bits, Gigantify an emote, subscribe or gift subs, and follow and auto-claim Twitch drops, even farming them in the background. |
 | 🛡️ **Moderation** | Swipe to delete or time out, ban waves, AutoMod queue, mod log, raid and bot-flood detection with one-tap lockdown. |
-| 🎛️ **Run your channel** | A stream manager for your own channel and an OBS remote to switch scenes and sources from your phone. |
+| 🎛️ **Run your channel** | A stream manager for your own channel and an OBS remote with studio mode, sources, replay buffer and audio from your phone. |
 
 ---
 
@@ -81,7 +83,9 @@ FrankerFaceZ emotes, a full moderation toolkit, background auto-lurk, offline do
 - Up to **four streams** at once: grid, one large with the others beside it, or stacked. Hold a tile to rearrange.
 - Hear one stream, several, or put a stream in **one ear**.
 - A combined chat (each message tinted with its stream's colour) or one chat at a time, with a box that writes to
-  any of them.
+  any of them, the **emote picker and suggestions** of the channel you write to, and viewer cards.
+- Each channel's polls, predictions, hype trains and pinned message show above the chat.
+- Watched minutes count for up to two tiles, so drops, streaks and points keep moving while you watch in multi-view.
 - Ads are blocked per tile, and multi-view keeps playing in the background with the screen off.
 
 ### Ad blocking (optional)
@@ -124,6 +128,23 @@ FrankerFaceZ emotes, a full moderation toolkit, background auto-lurk, offline do
 - **Twitch presence (opt-in):** let Twitch's own page run hidden alongside the app's player, so Twitch sees you
   watching.
 
+### Bits, subs and drops
+
+With the optional twitch.tv login:
+
+- **Bits & subs:** the diamond next to your points balance shows your Bits and lets you **cheer** with a message
+  (after a confirmation). **Get Bits**, **Subscribe** and **Gift subs** open Twitch's own checkout in the app, signed
+  in for that page only, so the app never sees your payment details.
+- **Gigantify an emote** from the power-ups tab, right in the app.
+- **Floating Rewards and Bits & subs buttons** over the chat that keep clear of the newest messages; long-press one
+  to keep them in the bar above chat instead.
+- **Drops:** a Drops window with every campaign in progress, a progress bar per drop, **Claim** / **Claim all**,
+  rewards received and recent events. Progress moves live while you watch, earned drops are claimed by themselves,
+  and a bar under the chat shows the drop the stream is earning now. A reminder tells you when a campaign's game
+  account isn't linked yet.
+- **Farm drops with auto-lurk:** the app lurks a live channel that earns a campaign you've started, and swaps it for
+  another if it doesn't. Watch streaks still come first.
+
 ### Browsing and the home screen
 
 - **Following**, **Browse** and **Moderation** pages: live channels first, recommendations, top categories and
@@ -131,7 +152,8 @@ FrankerFaceZ emotes, a full moderation toolkit, background auto-lurk, offline do
 - **Saved channels** on the phone, with or without a Twitch login, and **mute** to hide a streamer everywhere.
 - **Channel pages** in the app: banner, bio, schedule, videos and clips, follow and the go-live bell.
 - **Go-live notifications** without a push server or Play Services, plus **category and title alerts** (e.g.
-  "drops", "subathon"), quiet hours and per-channel mute.
+  "drops", "subathon"), quiet hours and per-channel mute. Get them for **favorites only** (with their own sound),
+  hold them back for categories you don't care about, and don't repeat a channel that restarts its stream.
 - A **"Live now" home-screen widget** and **launcher shortcuts** for the channels you watched last.
 - Twitch links open in the app.
 
@@ -151,14 +173,17 @@ In channels you moderate (or your own):
 
 - **Stream manager:** live state, viewers, ads (snooze or run), markers, clips, stream info with presets, polls,
   predictions, rewards and redemptions, raids and an activity feed.
-- **OBS remote** (OBS 28 or newer): switch scenes and control sources from your phone over OBS's built-in
-  WebSocket server.
+- **OBS remote** (OBS 28 or newer) over OBS's built-in WebSocket server: start and stop streaming and recording,
+  switch scenes (with **studio mode** and your choice of transition), show and hide sources, save replays from the
+  replay buffer and set each audio input's volume.
 
 ### Make it yours
 
 - Light, dark or system theme, wallpaper colours, **pure black** for OLED screens, fonts, text and screen size.
 - A Settings search, **backup and restore** of settings and lists, and a debug report you can share (secrets
   removed).
+- A short **intro** on first start and **tips** at the end of the Following and Browse lists (both can be turned
+  off or shown again in Settings › Appearance).
 - **Continue without login:** watch, read chat and browse without a Twitch account.
 
 The full, detailed description of every feature (and how it works under the hood) is in
@@ -172,7 +197,8 @@ The full, detailed description of every feature (and how it works under the hood
    (allow installing from your browser or file manager if Android asks).
 2. Open the app and **Log in with Twitch**, or **Continue without login**.
 
-**Updates:** the app looks for new releases by itself and installs them after a tap (*Settings › Updates*). You can
+**Updates:** the app looks for new releases by itself and shows a small *Update* chip at the top right; tap it for
+the release notes and install with one more tap (*Settings › Updates*). You can
 also add `https://github.com/CyberOwl7/Ultraviolet` to [Obtainium](https://github.com/ImranR98/Obtainium) (turn on
 *Include prereleases* for beta builds).
 
