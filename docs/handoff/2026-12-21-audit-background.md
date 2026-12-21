@@ -15,11 +15,23 @@ was built or run (no SDK): every edit was checked by reading.
   draw the streams it read, instead of enqueueing a second read.
 - `DataUsage.run`: adds and saves only when the counter moved; `_log.update` so `clear()` isn't undone.
 
-## Second pass (in progress)
-Read so far: the manifest and `res/xml`, `UltravioletApp`, `notify/*`, `update/*`, `widget/*`, `presence/*`,
-`BackgroundChat`, `MentionAlerts`, `EmoteCacheWorker`, `BackgroundDownloads`, `MultiViewService`,
-`VideoDownloadService`, `DataUsage`, the notification, alert, mention and update settings sections, the build
-file and the R8 rules.
+## Fixed in the second pass
+- `UltravioletApp.onCreate`: `DebugLog.installCrashSaver` runs before `super.onCreate()`. Hilt builds the injected
+  singletons there; a crash in one of them at start was not kept as the last crash.
+- `LiveCheckWorker`: on the first check (no `known_live_ids`, i.e. after the switch was turned on) the stream
+  alerts are checked silently. `StreamAlerts`' `matched` outlives the switch being off, so turning it on again
+  announced every channel matching now (up to 5), while the go-live part deliberately only takes note.
+- `ScheduleReminders.set` runs in `NonCancellable`: the bell's scope (`rememberCoroutineScope` in a list row) could
+  end between the WorkManager call and the key list's write, leaving a job without its key or the other way round.
+- `PresencePage.create`: `allowFileAccess` and `allowContentAccess` off (as the login pages).
+  `PresenceController.pageRun` is `@Volatile` (read on WebView's request thread in `videoSeen`).
+
+Read in the second pass: the manifest and `res/xml`, `UltravioletApp`, `notify/*`, `update/*`, `widget/*`,
+`presence/*`, `BackgroundChat`, `MentionAlerts`, `EmoteCacheWorker`, `BackgroundDownloads`, `MultiViewService`,
+`VideoDownloadService`, `DataUsage`, the five settings sections, the build file and the R8 rules; and, without
+editing, `PlaybackService` (lifecycle, session, listeners, loops), `BackgroundLurk`, `BackgroundPlayer`,
+`StreakSaver`, `AutoLurk`, `AutoLurkTile`, the start of `StreakWorker` and its scheduling. `DropFarm` and the rest
+of `StreakWorker` were not read again (the drops, points and streaks audit covered them).
 
 ### Needs a decision
 - **Downloads never resume by themselves.** `VideoDownloadService.getScheduler()` returns Media3's

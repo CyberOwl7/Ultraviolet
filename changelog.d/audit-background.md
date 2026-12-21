@@ -11,3 +11,11 @@
 - "Live now" widget: shows followed channels also when Android started the app just to update it (the login was
   still being read), and the go-live check fills it with what it just read instead of asking Twitch again.
 - Data usage: the day's file is written only when something was counted, not every minute while the app idles.
+- Stream alerts: turning go-live notifications back on no longer announces every channel that already matches a
+  category or title alert; like the go-live check itself, the first check only takes note.
+- "Remind me" on a scheduled stream: the bell and the reminder can no longer disagree when the list reloads in
+  the moment it is tapped.
+- Debug report: a crash while the app starts (before its first screen) is kept as the last crash too.
+
+### Developer
+- The Twitch presence page's web view has file and content access switched off, like the login pages.
