@@ -507,6 +507,8 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
             onPage = onPage,
             onQuickMax = { max -> chatVm.setQuickRedeemMax(max) },
             onQuick = { on -> chatVm.setQuickRedeem(on) },
+            onFavorite = { reward, on -> chatVm.setFavoriteReward(reward.id, on) },
+            onFavoritesOnly = { on -> chatVm.setFavoriteRewardsOnly(on) },
             onDismiss = chatVm::closeRewards,
         )
     }
