@@ -360,6 +360,8 @@ fun ChannelScreen(
         // its share, so the chat and its box keep room; in landscape the chat panel narrows the same way.
         val videoMax = maxHeight * VIDEO_MAX_FRACTION
         val chatWidth = minOf(LANDSCAPE_CHAT_WIDTH, maxWidth * LANDSCAPE_CHAT_MAX_FRACTION)
+        val wideVideoMax = maxHeight * WIDE_VIDEO_MAX_FRACTION
+        val wideChatWidth = minOf(WIDE_CHAT_WIDTH, maxWidth * LANDSCAPE_CHAT_MAX_FRACTION)
         when {
             inPip -> playerBox(Modifier.fillMaxSize())
             lurkCollapsed -> Column(Modifier.fillMaxSize()) {
@@ -392,11 +394,11 @@ fun ChannelScreen(
             maxWidth >= WIDE_MIN_WIDTH -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.splitCard(fromTop = true).weight(1f).fillMaxHeight().background(surface).statusBarsPadding().navigationBarsPadding()) {
                     Box(Modifier.fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
-                        playerBox(Modifier.heightIn(max = maxHeight * WIDE_VIDEO_MAX_FRACTION).aspectRatio(16f / 9f))
+                        playerBox(Modifier.heightIn(max = wideVideoMax).aspectRatio(16f / 9f))
                     }
                     streamInfo()
                 }
-                Surface(Modifier.splitCard(fromTop = false).width(minOf(WIDE_CHAT_WIDTH, maxWidth * LANDSCAPE_CHAT_MAX_FRACTION)).fillMaxHeight()) {
+                Surface(Modifier.splitCard(fromTop = false).width(wideChatWidth).fillMaxHeight()) {
                     Column(Modifier.statusBarsPadding().navigationBarsPadding().imePadding()) {
                         chatPane({}, 14.sp)
                     }
