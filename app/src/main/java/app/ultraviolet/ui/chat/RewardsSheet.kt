@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
+import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.publicapi.EmoteVariant
 import app.ultraviolet.twitch.publicapi.RedeemResult
@@ -90,6 +91,10 @@ fun RewardsSheet(
     onLoadEmotes: () -> Unit,
     /** A points power-up used: (it, its title, the message, the emote's id, the emote's name). */
     onPowerUp: (ChannelPoints.PowerUp, String, String?, String?, String?) -> Unit,
+    /** The user's own Twitch emotes (null while unknown), for Gigantify an emote. */
+    ownEmotes: List<Emote>?,
+    /** Gigantify an emote used: (it, its title, the emote, the message). */
+    onGigantify: (ChannelPoints.PowerUp, String, Emote, String) -> Unit,
     onPage: (() -> Unit)?,
     onQuickMax: (Int) -> Unit,
     onQuick: (Boolean) -> Unit,
@@ -97,6 +102,7 @@ fun RewardsSheet(
 ) {
     var asking by remember { mutableStateOf<ChannelPoints.Reward?>(null) }
     var using by remember { mutableStateOf<ChannelPoints.PowerUp?>(null) }
+    var gigantifying by remember { mutableStateOf<ChannelPoints.PowerUp?>(null) }
     val quick = ui.quickRedeem
     var editingLimit by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(0) }
@@ -127,7 +133,7 @@ fun RewardsSheet(
             }
             RedeemStatus(ui.state, onPage)
             if (tab == 1) {
-                PowerUpsList(ui.powerUps, ui.loading, ui.balance, ui.state, onUse = { using = it }, onPage)
+                PowerUpsList(ui.powerUps, ui.loading, ui.balance, ui.bits, ui.state, onUse = { using = it }, onGigantify = { gigantifying = it }, onPage)
             } else {
                 QuickRow(quick, ui.quickRedeemMax, onToggle = onQuick, onEdit = { editingLimit = true })
                 if (ui.live == false) {
@@ -176,10 +182,22 @@ fun RewardsSheet(
             onDismiss = { using = null },
         )
     }
+    gigantifying?.let { p ->
+        val title = p.title?.takeIf { it.isNotBlank() } ?: powerUpTitle(p.type)
+        GigantifyDialog(
+            p, title, ownEmotes,
+            onConfirm = { emote, text -> gigantifying = null; onGigantify(p, title, emote, text) },
+            onDismiss = { gigantifying = null },
+        )
+    }
     if (editingLimit) {
         QuickLimitDialog(ui.quickRedeemMax, onSave = { editingLimit = false; onQuickMax(it) }, onDismiss = { editingLimit = false })
     }
 }
+
+/** Gigantify an emote can be used in the app: Twitch's own one, with its Bits price known (the mutation names it). */
+internal fun canGigantifyHere(p: ChannelPoints.PowerUp): Boolean =
+    p.type.uppercase() == "GIGANTIFY_AN_EMOTE" && (p.bits ?: 0) > 0
 
 /** With the switch on, [r] is redeemed at a tap: it costs at most [max] points and asks for no text. */
 internal fun canSkipAsking(r: ChannelPoints.Reward, max: Int): Boolean = !r.inputRequired && r.cost <= max
@@ -231,8 +249,10 @@ private fun ColumnScope.PowerUpsList(
     powerUps: List<ChannelPoints.PowerUp>,
     loading: Boolean,
     balance: Long?,
+    bits: Long?,
     state: RedeemState,
     onUse: (ChannelPoints.PowerUp) -> Unit,
+    onGigantify: (ChannelPoints.PowerUp) -> Unit,
     onPage: (() -> Unit)?,
 ) {
     val (bitsOnes, pointsOnes) = powerUps.partition { it.bitsPriced }
@@ -276,7 +296,24 @@ private fun ColumnScope.PowerUpsList(
             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
         )
         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            bitsOnes.forEach { p -> PowerUpRow(p, null, busy = false, onClick = onPage) }
+            bitsOnes.forEach { p ->
+                // Gigantify an emote works here when its price is known; the others (message effects,
+                // celebrations, custom ones) on Twitch's page.
+                val here = canGigantifyHere(p)
+                val price = p.bits
+                val blocker = if (here && bits != null && price != null && bits < price) {
+                    stringResource(R.string.bits_need_more, compactCount(bits.coerceAtLeast(0)))
+                } else null
+                PowerUpRow(
+                    p, blocker,
+                    busy = (state as? RedeemState.Sending)?.rewardId == p.type,
+                    onClick = when {
+                        !here -> onPage
+                        blocker != null || state is RedeemState.Sending -> onPage
+                        else -> ({ onGigantify(p) })
+                    },
+                )
+            }
         }
     } else Row(
         Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -352,7 +389,7 @@ private fun powerUpTitle(type: String): String = when (type.uppercase()) {
 }
 
 /** Twitch's colour for Bits. */
-private val BitsPurple = Color(0xFF9147FF)
+internal val BitsPurple = Color(0xFF9147FF)
 
 /** [block] as the row's short label. */
 @Composable
@@ -647,3 +684,51 @@ private fun modifierLabel(modifierId: String): String = when (modifierId.upperca
 
 /** Twitch's picture of emote [id] (animated when it is). */
 private fun emoteUrl(id: String) = "https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/2.0"
+
+/**
+ * Gigantify an emote: one of the user's own Twitch emotes (not animated: Twitch enlarges still ones) and an optional
+ * message before it, then the Bits price on the button.
+ */
+@Composable
+private fun GigantifyDialog(
+    p: ChannelPoints.PowerUp,
+    title: String,
+    ownEmotes: List<Emote>?,
+    onConfirm: (Emote, String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf<Emote?>(null) }
+    val offered = remember(ownEmotes) { ownEmotes.orEmpty().filter { !it.animated }.distinctBy { it.id } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.power_up_gigantify_summary), style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(MAX_TEXT - 50) },
+                    placeholder = { Text(stringResource(R.string.bits_cheer_message)) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                )
+                when {
+                    ownEmotes == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    offered.isEmpty() -> Text(stringResource(R.string.power_up_gigantify_none), modifier = Modifier.padding(top = 12.dp))
+                    else -> {
+                        Text(stringResource(R.string.power_up_gigantify_pick), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                        ChoiceGrid(offered, minCell = EMOTE_CELL) { e, cell ->
+                            EmoteChoice(e.id, e.name, label = null, selected = picked?.id == e.id, modifier = cell) { picked = e }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { picked?.let { onConfirm(it, text) } }, enabled = picked != null) {
+                Text(stringResource(R.string.power_up_bits_for, compactCount((p.bits ?: 0).coerceAtLeast(0))))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rewards_cancel)) } },
+    )
+}
