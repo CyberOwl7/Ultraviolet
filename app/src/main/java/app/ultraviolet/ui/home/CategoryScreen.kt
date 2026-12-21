@@ -125,6 +125,8 @@ fun CategoryScreen(
             TopAppBar(
                 title = { Text(vm.route.name) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                // Follow the category (a row on Following) and alerts when followed channels play it.
+                actions = { FollowCategoryActions(vm.route.id, vm.route.name) },
             )
         },
     ) { padding ->

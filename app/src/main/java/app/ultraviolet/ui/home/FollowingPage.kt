@@ -1,5 +1,9 @@
 package app.ultraviolet.ui.home
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.outlined.NotificationAdd
+import androidx.compose.material.icons.filled.NotificationsActive
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -109,6 +113,10 @@ fun FollowingPage(
                                 modifier = Modifier.animateItem(),
                             )
                         }
+                    }
+                    // Categories followed in the app (category screen's pin); takes no room when there are none.
+                    if (!guest) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "followedCategories") { FollowedCategoriesRow(Modifier.animateItem()) }
                     }
                     // Past broadcasts started and not finished (ui/continuewatching); takes no room when there are none.
                     if (continueWatching.isNotEmpty()) {
@@ -231,6 +239,10 @@ private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifi
         Column(Modifier.size(width = 72.dp, height = 40.dp), verticalArrangement = Arrangement.Center) {
             if (item is ActivityItem.Scheduled && item.at <= now) {
                 Text(stringResource(R.string.activity_now), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            } else if (item is ActivityItem.Scheduled && item.at - now <= STARTING_SOON_MS) {
+                // Starting soon: how long until, instead of the date.
+                Text(stringResource(R.string.activity_soon), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                Text(stringResource(R.string.activity_in_minutes, ((item.at - now) / 60_000).coerceAtLeast(1)), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             } else {
                 Text(date(item.at), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 Text(time(item.at), style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -250,6 +262,28 @@ private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifi
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (item is ActivityItem.Scheduled && item.at > now) ScheduleReminderBell(item.channelId, item.login, item.name, item.at, item.title)
+    }
+}
+
+/** A stream counts as starting soon this long before its scheduled start. */
+private const val STARTING_SOON_MS = 60 * 60_000L
+
+/** "Remind me" for a scheduled stream: a notification when it's due to start (ScheduleReminders). */
+@Composable
+internal fun ScheduleReminderBell(channelId: String, login: String, name: String, at: Long, title: String) {
+    val reminders = app.ultraviolet.notify.rememberScheduleReminders()
+    val keys by reminders.keys.collectAsStateWithLifecycle(emptySet())
+    val on = app.ultraviolet.notify.ScheduleReminders.key(channelId, at) in keys
+    val scope = rememberCoroutineScope()
+    androidx.compose.material3.IconButton(onClick = {
+        scope.launch { reminders.set(channelId, login, name, at, title, !on) }
+    }) {
+        Icon(
+            if (on) Icons.Default.NotificationsActive else Icons.Outlined.NotificationAdd,
+            stringResource(if (on) R.string.schedule_reminder_off else R.string.schedule_reminder_on),
+            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="schedule_reminder_channel">Schedule reminders</string>
+    <string name="schedule_reminder_title">%1$s is scheduled to go live now</string>
+    <string name="schedule_reminder_text">Tap to watch</string>
+    <string name="schedule_reminder_on">Remind me</string>
+    <string name="schedule_reminder_off">Don\'t remind me</string>
+    <string name="activity_soon">Soon</string>
+    <string name="activity_in_minutes">in %1$d min</string>
+    <string name="followed_categories_title">Your categories</string>
+    <string name="followed_categories_follow">Follow category</string>
+    <string name="followed_categories_unfollow">Unfollow category</string>
+    <string name="followed_categories_alert_on">Alert me when followed channels play this</string>
+    <string name="followed_categories_alert_off">Stop the alerts for this category</string>
+</resources>
