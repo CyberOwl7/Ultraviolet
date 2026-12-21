@@ -153,6 +153,8 @@ fun HomeScreen(
     val session by vm.sessionState.collectAsStateWithLifecycle()
     val account = (session as? SessionState.LoggedIn)?.account
     val missingScopes = (session as? SessionState.LoggedIn)?.missingScopes.orEmpty()
+    // Twitch called the twitch.tv web login expired: logging in again in the app renews it (single login).
+    val webExpired by app.ultraviolet.session.WebLoginHealth.expired.collectAsStateWithLifecycle()
     val barAtTop by vm.navBarAtTop.collectAsStateWithLifecycle()
     val modTab by vm.moderationTab.collectAsStateWithLifecycle()
     val zones by vm.swipeZones.collectAsStateWithLifecycle()
@@ -323,6 +325,19 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
                     Text(app.ultraviolet.ui.login.reloginBannerText(missingScopes), Modifier.padding(12.dp))
+                }
+            }
+            AnimatedVisibility(
+                missingScopes.isEmpty() && webExpired && session is SessionState.LoggedIn,
+                enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+                exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
+            ) {
+                Card(
+                    onClick = actions.openRelogin,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Text(stringResource(R.string.relogin_web_expired_banner), Modifier.padding(12.dp))
                 }
             }
             // Sideways swipes: which pager moves depends on where the finger lands (SwipeZones). Both pagers have

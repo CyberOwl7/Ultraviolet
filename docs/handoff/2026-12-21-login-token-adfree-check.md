@@ -24,8 +24,8 @@ and the watch streak UI. Checked in code only, not on a device.
   `process()` still looks for a backup if an ad shows up anyway.
 
 ## Leftovers (not changed)
-- `StreamSource.refusalNote(Expired)` still says "Log in again under Settings › twitch.tv login"; since the single
-  login, logging in again in the app renews it too. Could offer a one-tap "Log in again" instead.
+- ~~`StreamSource.refusalNote(Expired)` pointed to Settings~~: done, the chat note has a Log in again button
+  (`NoteAction.Relogin`) and the start screen a banner from `WebLoginHealth.expired`.
 - `BackupStreams` caches per (channel, player), not per web account; harmless now that a switch clears things,
   but a cache keyed by account would be cleaner.
 - `IntegrityTokenStore.current()` logs on every call (log noise while the test is on).

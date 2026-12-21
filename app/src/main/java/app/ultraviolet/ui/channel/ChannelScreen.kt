@@ -271,7 +271,15 @@ fun ChannelScreen(
                         insets = WindowInsets.displayCutout.only(if (prefs.chatInLandscape) WindowInsetsSides.Start else WindowInsetsSides.Horizontal),
                     ) {
                         // Tags, follow, go-live bell and the channel menu, as under the title in portrait.
-                        ChannelExtrasRow(state.user, state.stream, vm::onFollowChanged, overVideo = true)
+                        Column {
+                            ChannelExtrasRow(state.user, state.stream, vm::onFollowChanged, overVideo = true)
+                            // The bar under the player (and its streak chip) isn't shown with chat hidden: the chip comes here.
+                            if (!prefs.chatInLandscape) {
+                                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White) {
+                                    app.ultraviolet.ui.chat.VideoStreakChip(chatVm)
+                                }
+                            }
+                        }
                     }
                 }
             } else {

@@ -109,6 +109,8 @@ data class PointsUi(
     val streaksOff: Boolean = false,
     /** The channel has rewards the viewer can redeem here (twitch.tv login): the balance opens them. */
     val canRedeem: Boolean = false,
+    /** When this channel started playing here (main player), for the streak chip's ring; null: not playing. */
+    val playingSinceMillis: Long? = null,
 )
 
 /** The channel's rewards sheet (see RewardsSheet). */
@@ -309,6 +311,9 @@ class ChannelChatViewModel @Inject constructor(
         }
     }.distinctUntilChanged()
 
+    /** When this channel started playing in the main player (see [PointsUi.playingSinceMillis]). */
+    private val playingSince = MutableStateFlow<Long?>(null)
+
     val points: StateFlow<PointsUi> = combine(
         _points,
         _channel.flatMapLatest { u -> if (u == null) flowOf(null) else streaks.streak(u.id) },
@@ -319,7 +324,8 @@ class ChannelChatViewModel @Inject constructor(
         // Where the streamer turned streaks off there is nothing to keep: no status then.
         val shownStatus = status.takeIf { p?.watchStreaks != false }
         PointsUi(p?.balance, streak, shownStatus, marked, lurkListed = lurkListed, problem = problem, bonusReady = p?.claimId != null, streaksOff = p?.watchStreaks == false, canRedeem = p?.rewards?.values?.any { it.enabled } == true || p?.powerUps?.any { it.enabled && !it.bitsPriced } == true)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, PointsUi())
+    }.combine(playingSince) { ui, since -> ui.copy(playingSinceMillis = since) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PointsUi())
 
     // ---- Redeeming the channel's rewards (twitch.tv login; ui/chat/RewardsSheet.kt) ---------------------------
     private val rewardsOpen = MutableStateFlow(false)
@@ -755,6 +761,7 @@ class ChannelChatViewModel @Inject constructor(
         refreshPoints() // reward names and the balance once, if there's a web login
         refreshStreak(user.id)
         nowPlaying.channel.map { it?.login == login }.collectLatest { playing ->
+            playingSince.value = if (playing) playingSince.value ?: System.currentTimeMillis() else null
             if (!playing) return@collectLatest
             coroutineScope {
                 // Stops with the playback (collectLatest cancels this block and its children).

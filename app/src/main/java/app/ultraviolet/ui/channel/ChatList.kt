@@ -208,13 +208,7 @@ fun ChatList(
                     is ChatLine.Message -> MessageRow(line, badges, fontSize, onReply, mod, decor)
                     is ChatEventLine -> EventRow(line, fontSize, decor)
                     is ChatRedemptionLine -> RedemptionRow(line, fontSize, decor)
-                    is ChatLine.System -> Text(
-                        line.text,
-                        fontSize = fontSize,
-                        fontStyle = FontStyle.Italic,
-                        color = if (line.important) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(vertical = 2.dp),
-                    )
+                    is ChatLine.System -> SystemRow(line, fontSize)
                 }
             }
         }
@@ -482,4 +476,25 @@ private fun badgeAt(text: AnnotatedString, l: TextLayoutResult, p: Offset, slop:
         }
     }
     return best
+}
+
+/** A note from the app in chat, with its button (such as "Log in again") when it offers one. */
+@Composable
+private fun SystemRow(line: ChatLine.System, fontSize: TextUnit) {
+    val actions = app.ultraviolet.ui.nav.LocalAppActions.current
+    Column(Modifier.padding(vertical = 2.dp)) {
+        Text(
+            line.text,
+            fontSize = fontSize,
+            fontStyle = FontStyle.Italic,
+            color = if (line.important) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        )
+        when (line.action) {
+            app.ultraviolet.playback.NoteAction.Relogin ->
+                androidx.compose.material3.TextButton(onClick = actions.openRelogin) {
+                    Text(stringResource(R.string.relogin_note_action))
+                }
+            null -> Unit
+        }
+    }
 }

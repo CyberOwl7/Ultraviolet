@@ -89,7 +89,13 @@ sealed interface ChatLine {
         override val key get() = "m:" + message.id
     }
 
-    data class System(override val key: String, val text: String, val important: Boolean = false) : ChatLine
+    data class System(
+        override val key: String,
+        val text: String,
+        val important: Boolean = false,
+        /** A button under the text (see [app.ultraviolet.playback.NoteAction]); null: text only. */
+        val action: app.ultraviolet.playback.NoteAction? = null,
+    ) : ChatLine
 }
 
 /** "Load earlier messages" at the top of a chat: ready, loading, the log service unreachable, or nothing older. */
@@ -326,7 +332,7 @@ class ChannelViewModel @Inject constructor(
     private suspend fun resolveStream(): LivePlayback {
         webLogin.awaitLoaded()
         val resolved = streamPrefetch.resolve(login)
-        resolved.notes.forEach { system(it.text, it.important) }
+        resolved.notes.forEach { system(it.text, it.important, it.action) }
         adBlocker.setAdFree(login, resolved.adFree)
         return resolved.playback
     }
@@ -491,8 +497,8 @@ class ChannelViewModel @Inject constructor(
             m.reply?.parentUserLogin.equals(me, ignoreCase = true)
         )
 
-    private fun system(text: String, important: Boolean = false) {
-        incoming.add(ChatLine.System("s:" + counter++, text, important))
+    private fun system(text: String, important: Boolean = false, action: app.ultraviolet.playback.NoteAction? = null) {
+        incoming.add(ChatLine.System("s:" + counter++, text, important, action))
     }
 
     fun setSupportMode(on: Boolean) {

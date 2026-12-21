@@ -1,6 +1,20 @@
 package app.ultraviolet.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.scale
+import app.ultraviolet.streaks.WatchStreaks
+import app.ultraviolet.ui.common.Motion
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +63,17 @@ private val Flame = Color(0xFFFF7A3D)
  * amber not confirmed / saving, red at risk / missed), with the count. Tap: [StreakSheet].
  */
 @Composable
-internal fun StreakChip(status: StreakStatus, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StreakChip(
+    status: StreakStatus,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Minutes watched here this stream toward Twitch's watch (0..1), drawn as a ring; null: the plain dot. */
+    progress: Float? = null,
+    /** Twitch just confirmed the streak: a flame pops in and "Streak kept" shows for a moment. */
+    celebrate: Boolean = false,
+    /** Twitch offers to share the streak: a small dot on the chip says there's something to do in the sheet. */
+    shareDot: Boolean = false,
+) {
     val color = streakColor(status)
     val text = streakText(status)
     val description = stringResource(R.string.streak_chip_description, text)
@@ -64,11 +88,78 @@ internal fun StreakChip(status: StreakStatus, onClick: () -> Unit, modifier: Mod
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        when {
+            celebrate -> {
+                // A short pop (none with animations off: the flame is just there).
+                val context = LocalContext.current
+                val scale = remember { Animatable(if (Motion.animationsOff(context)) 1f else 0.3f) }
+                LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+                Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(16.dp).scale(scale.value), tint = Flame)
+            }
+            progress != null -> CircularProgressIndicator(
+                progress = { progress.coerceIn(0f, 1f) },
+                modifier = Modifier.size(12.dp),
+                color = color,
+                trackColor = color.copy(alpha = 0.25f),
+                strokeWidth = 2.dp,
+            )
+            else -> Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        }
         Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            if (celebrate) stringResource(R.string.streak_chip_kept_now, text) else text,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (shareDot) {
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+        }
     }
 }
+
+/**
+ * The streak chip as the player shows it (bar under it, or over the video in landscape): a ring for the minutes
+ * watched here while the stream isn't counted yet, and a short "kept" moment when Twitch confirms it on screen.
+ */
+@Composable
+internal fun LiveStreakChip(
+    status: StreakStatus,
+    playingSinceMillis: Long?,
+    shareOffered: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // The ring moves every 15 s while it matters (not kept, playing here).
+    val counting = playingSinceMillis != null && (status is StreakStatus.AtRisk || status is StreakStatus.Unconfirmed)
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(counting) {
+        while (counting) {
+            now = System.currentTimeMillis()
+            delay(15_000)
+        }
+    }
+    val progress = if (counting && playingSinceMillis != null) {
+        if (status is StreakStatus.Unconfirmed) 1f
+        else ((now - playingSinceMillis).toFloat() / WatchStreaks.WATCHED_AFTER_MS).coerceIn(0f, 1f)
+    } else null
+    // Kept while this chip is on screen (not when it opens already kept): celebrate for a few seconds.
+    var previous by remember { mutableStateOf(status) }
+    var celebrate by remember { mutableStateOf(false) }
+    LaunchedEffect(status) {
+        val was = previous
+        previous = status
+        if (status is StreakStatus.Kept && was !is StreakStatus.Kept) {
+            celebrate = true
+            delay(CELEBRATE_MS)
+            celebrate = false
+        }
+    }
+    StreakChip(status, onClick, modifier, progress = progress, celebrate = celebrate, shareDot = shareOffered)
+}
+
+private const val CELEBRATE_MS = 4_000L
 
 /**
  * The watch streak in detail: count, this stream's status and why, the two lists (switches, labelled), and Share

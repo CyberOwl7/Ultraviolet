@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="relogin_note_action">Log in again</string>
+    <string name="relogin_web_expired_banner">Your twitch.tv login has expired, so Turbo, subs, Bits and follows don\'t work. Tap to log in again.</string>
+    <string name="streak_chip_kept_now">Streak kept! %1$s</string>
+</resources>
