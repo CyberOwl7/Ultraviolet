@@ -47,6 +47,13 @@ class HomeLogicTest {
         assertEquals(listOf("7", "8"), picks.map { it.userId })
     }
 
+    @Test fun `watched categories come first, two at most, then the follows' ones`() {
+        val watched = listOf("w1" to "W1", "w2" to "W2", "w3" to "W3")
+        val followed = listOf("w2" to "W2", "f1" to "F1")
+        assertEquals(listOf("w1", "w2", "f1"), Recommendations.merge(watched, followed).map { it.first })
+        assertEquals(listOf("f1"), Recommendations.merge(emptyList(), listOf("f1" to "F1")).map { it.first })
+    }
+
     @Test fun `active means within 30 days`() {
         val now = Instant.parse("2026-11-25T12:00:00Z").toEpochMilli()
         assertTrue(ModerationTabGate.isRecent("2026-11-20T10:00:00Z", now))

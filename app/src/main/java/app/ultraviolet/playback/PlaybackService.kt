@@ -654,12 +654,23 @@ class PlaybackService : MediaSessionService() {
      * A moment without a network doesn't count as a change of network.
      */
     private var lastLimits: QualityLimits? = null
+    /** The day's mobile data limit was last seen reached (told once per time it's reached). */
+    private var capToldAbout = false
 
     private suspend fun followChoices() {
         combine(nowPlaying.choices, network.onlineStates(), uiSettings.prefs, dataSaver.decisions) { choices, net, ui, saver ->
-            Triple(choices, QualityPreference.forNetwork(net.metered, ui.wifiQuality, ui.mobileQuality), saver.maxVideoBitrate)
-        }.collect { (choices, quality, maxBitrate) ->
-            val limits = quality.limits.copy(maxBitrate = maxBitrate)
+            Triple(choices, QualityPreference.forNetwork(net.metered, ui.wifiQuality, ui.mobileQuality), saver)
+        }.collect { (choices, quality, saver) ->
+            val maxBitrate = saver.maxVideoBitrate
+            if (saver.capReached != capToldAbout) {
+                capToldAbout = saver.capReached
+                if (saver.capReached && !saver.stopStreams) {
+                    DebugLog.log("playback", "Data saver: today's mobile data limit reached")
+                    android.widget.Toast.makeText(applicationContext, if (saver.audioOnly) app.ultraviolet.R.string.data_cap_reached_audio else app.ultraviolet.R.string.data_cap_reached_lowest, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            // The day's mobile data limit can ask for sound only (Settings › Data saver).
+            val limits = quality.limits.copy(maxBitrate = maxBitrate).let { if (saver.audioOnly) it.copy(audioOnly = true) else it }
             val wanted = when {
                 choices.restriction != VariantRestriction.None -> choices.restriction
                 limits.audioOnly -> VariantRestriction.AudioOnly

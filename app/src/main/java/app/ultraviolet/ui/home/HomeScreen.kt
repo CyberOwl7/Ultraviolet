@@ -155,6 +155,8 @@ fun HomeScreen(
     val session by vm.sessionState.collectAsStateWithLifecycle()
     val account = (session as? SessionState.LoggedIn)?.account
     val missingScopes = (session as? SessionState.LoggedIn)?.missingScopes.orEmpty()
+    // Twitch called the twitch.tv web login expired: logging in again in the app renews it (single login).
+    val webExpired by app.ultraviolet.session.WebLoginHealth.expired.collectAsStateWithLifecycle()
     val barAtTop by vm.navBarAtTop.collectAsStateWithLifecycle()
     val modTab by vm.moderationTab.collectAsStateWithLifecycle()
     val zones by vm.swipeZones.collectAsStateWithLifecycle()
@@ -169,6 +171,8 @@ fun HomeScreen(
     var menu by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
     if (showDownloads) app.ultraviolet.ui.downloads.DownloadsDialog(onDismiss = { showDownloads = false })
+    var showStats by remember { mutableStateOf(false) }
+    if (showStats) app.ultraviolet.ui.stats.WatchStatsDialog(onDismiss = { showStats = false })
     var focusSearch by rememberSaveable { mutableIntStateOf(0) }
     // Browse's search box shows only after the search button (or while it holds text).
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -325,6 +329,19 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
                     Text(app.ultraviolet.ui.login.reloginBannerText(missingScopes), Modifier.padding(12.dp))
+                }
+            }
+            AnimatedVisibility(
+                missingScopes.isEmpty() && webExpired && session is SessionState.LoggedIn,
+                enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+                exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
+            ) {
+                Card(
+                    onClick = actions.openRelogin,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Text(stringResource(R.string.relogin_web_expired_banner), Modifier.padding(12.dp))
                 }
             }
             // Sideways swipes: which pager moves depends on where the finger lands (SwipeZones). Both pagers have
@@ -484,6 +501,7 @@ fun HomeScreen(
                                             )
                                         }
                                         app.ultraviolet.ui.downloads.DownloadsMenuItem(close = { menu = false }, onOpen = { showDownloads = true })
+                                        app.ultraviolet.ui.stats.WatchStatsMenuItem(close = { menu = false }, onOpen = { showStats = true })
                                         if (!guest) app.ultraviolet.ui.whispers.WhispersMenuItem { menu = false }
                                         app.ultraviolet.ui.drops.DropsMenuItem { menu = false }
                                         // Background lurk without opening a channel (streak channels first).

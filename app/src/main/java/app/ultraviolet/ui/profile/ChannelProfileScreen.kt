@@ -256,7 +256,8 @@ private fun Schedule(schedule: ChannelSchedule?) {
         }
         segments.forEach { s ->
             val start = epochMillis(s.startTime) ?: return@forEach
-            Column(Modifier.padding(vertical = 6.dp)) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                 Text(
                     AppDateTime.dayAndDate(context, start) + " · " + AppDateTime.time(context, start) +
                         (s.endTime?.let(::epochMillis)?.let { " – " + AppDateTime.time(context, it) }.orEmpty()),
@@ -266,6 +267,11 @@ private fun Schedule(schedule: ChannelSchedule?) {
                 val line = listOfNotNull(s.title.ifBlank { null }, s.category?.name?.ifBlank { null }).joinToString(" · ")
                 if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (s.canceledUntil != null) Text(stringResource(R.string.profile_schedule_cancelled), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            // "Remind me" (ScheduleReminders), for streams still to come.
+            if (schedule != null && s.canceledUntil == null && start > System.currentTimeMillis()) {
+                app.ultraviolet.ui.home.ScheduleReminderBell(schedule.broadcasterId, schedule.broadcasterLogin, schedule.broadcasterName, start, s.title)
+            }
             }
         }
     }

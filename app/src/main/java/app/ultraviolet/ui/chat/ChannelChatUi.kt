@@ -122,6 +122,28 @@ fun ChatInsertsEffect(inserts: ChatInserts, onInsert: (String) -> Unit) {
     LaunchedEffect(inserts) { inserts.texts.collect(onInsert) }
 }
 
+/**
+ * The streak chip over the video (landscape with chat hidden, where the bar under the player isn't shown): the same
+ * chip, ring and "kept" moment; tap for the streak sheet.
+ */
+@Composable
+fun VideoStreakChip(chatVm: ChannelChatViewModel) {
+    val points by chatVm.points.collectAsStateWithLifecycle()
+    val shareable by chatVm.shareableStreak.collectAsStateWithLifecycle()
+    var details by rememberSaveable { mutableStateOf(false) }
+    val status = points.status ?: return
+    LiveStreakChip(status, points.playingSinceMillis, shareable != null, onClick = { details = true })
+    if (details) {
+        StreakSheet(
+            points,
+            onReminder = chatVm::setStreakReminder,
+            onLurkList = chatVm::setLurkListed,
+            onShare = null,
+            onDismiss = { details = false },
+        )
+    }
+}
+
 /** Above the chat: connection state, Shared Chat, polls/predictions, channel points and streak. */
 @Composable
 fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Modifier = Modifier) {
@@ -382,7 +404,7 @@ private fun PointsRow(
             // at risk, not confirmed, missed, saving), tap for details. Without a status: the count or "kept".
             val status = points.status
             if (status != null) {
-                Box(Modifier.weight(1f)) { StreakChip(status, onClick = onStreakDetails) }
+                Box(Modifier.weight(1f)) { LiveStreakChip(status, points.playingSinceMillis, onShareStreak != null, onClick = onStreakDetails) }
             } else points.streak?.let {
                 val kept = it.keptRecently() && !points.streaksOff
                 val count = it.count

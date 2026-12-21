@@ -61,7 +61,11 @@ object AppModule {
     fun serverClock(): ServerClock = ServerClock(monotonicMs = SystemClock::elapsedRealtime)
 
     @Provides @Singleton
-    fun okHttp(clock: ServerClock, dataSaver: app.ultraviolet.settings.DataSaver): OkHttpClient = OkHttpClient.Builder()
+    fun okHttp(
+        clock: ServerClock,
+        dataSaver: app.ultraviolet.settings.DataSaver,
+        tvLogin: dagger.Lazy<app.ultraviolet.session.TvLoginStore>,
+    ): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .pingInterval(0, TimeUnit.SECONDS) // EventSub has its own keepalive
@@ -70,6 +74,8 @@ object AppModule {
             if (dataSaver.blocksAll()) throw app.ultraviolet.settings.DataSaverBlocked()
             chain.proceed(chain.request().newBuilder().header("User-Agent", "Ultraviolet/${BuildConfig.VERSION_NAME} (Android)").build())
         }
+        // Integrity-guarded GQL mutations try the Android TV login first, when there is one (TvGqlInterceptor).
+        .addInterceptor(app.ultraviolet.session.TvGqlInterceptor(tvLogin))
         .addNetworkInterceptor(ClockSampling(clock))
         .build()
 
