@@ -196,6 +196,19 @@ class ChannelViewModel @Inject constructor(
     private var wantBlock = false
     private var wantBackup = true
 
+    // Everything init touches is declared above it: load() can run to the end inside init (a launch on
+    // Dispatchers.Main.immediate that doesn't suspend when the channel is cached), before later fields exist.
+    /** The live viewer count from Hermes (ui/live/ChannelLiveViewModel) and when it came: newer than Helix's. */
+    @Volatile private var liveViewers: Pair<Int, Long>? = null
+    @Volatile private var keepLog = false
+
+    private val _earlier = MutableStateFlow(EarlierState.Idle)
+    /** The "Load earlier messages" row at the top of chat. */
+    val earlier: StateFlow<EarlierState> = _earlier.asStateFlow()
+    private var earlierCursor = EarlierCursor()
+    /** Lines added by "Load earlier messages": the chat keeps that many more, so they aren't trimmed right away. */
+    private var extraLines = 0
+
     init {
         // Chat stays connected in the background for as long as Settings › Chat says (BackgroundChat).
         backgroundChat.policy.opened()
@@ -326,9 +339,6 @@ class ChannelViewModel @Inject constructor(
         }
     }
 
-    /** The live viewer count from Hermes (ui/live/ChannelLiveViewModel) and when it came: newer than Helix's. */
-    @Volatile private var liveViewers: Pair<Int, Long>? = null
-
     private fun Stream.withLiveViewers(): Stream =
         liveViewers?.takeIf { System.currentTimeMillis() - it.second < LIVE_VIEWERS_FRESH_MS }?.let { copy(viewerCount = it.first) } ?: this
 
@@ -355,15 +365,6 @@ class ChannelViewModel @Inject constructor(
 
     /** Messages from before the channel opened, for [flush] to put above the live ones. */
     private class History(val lines: List<ChatLine.Message>, val sources: Set<PastChat.Source>, val failed: Boolean)
-
-    @Volatile private var keepLog = false
-
-    private val _earlier = MutableStateFlow(EarlierState.Idle)
-    /** The "Load earlier messages" row at the top of chat. */
-    val earlier: StateFlow<EarlierState> = _earlier.asStateFlow()
-    private var earlierCursor = EarlierCursor()
-    /** Lines added by "Load earlier messages": the chat keeps that many more, so they aren't trimmed right away. */
-    private var extraLines = 0
 
     /** A page of older chat, for [flush] to put at the very top. */
     private class Earlier(val lines: List<ChatLine.Message>, val page: EarlierChat)
