@@ -8,6 +8,21 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.40] – 2026-12-21
+
+### Added
+- Search shows the app creator's channel first, with an "App developer" badge, until you type something that isn't
+  its name. Settings › Creator support › "Show the creator in search" turns it off.
+- Search results show a tick on Twitch Partners.
+
+### Changed
+- Channel search puts larger and verified channels first instead of small channels with a similar name. The exact
+  name you typed still comes first, and live channels still get a boost.
+- Drop progress no longer has a bar of its own above the chat. It pops up at the bottom edge of the player, under the
+  controls, for 3 seconds when a drop moves on by at least 5 minutes and when it finishes (it is claimed by itself
+  while "Claim automatically" is on). Swipe it left or right to send it away. The Drops window's settings have "Pop-up
+  time" and "Keep the progress bar on screen" (off).
+
 ## [1.8.39] – 2026-12-21
 
 ### Fixed
