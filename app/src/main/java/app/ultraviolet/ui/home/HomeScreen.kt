@@ -145,6 +145,8 @@ fun HomeScreen(
     openStreamManager: () -> Unit,
     openCategory: (Category) -> Unit,
     openMultiView: () -> Unit = {},
+    /** Shown beside a channel on a wide screen: back belongs to the channel, so the page's own back steps are off. */
+    sidePane: Boolean = false,
     vm: HomeViewModel = hiltViewModel(),
     following: FollowingPageViewModel = hiltViewModel(),
     browse: BrowseViewModel = hiltViewModel(),
@@ -226,12 +228,12 @@ fun HomeScreen(
         }
     }
     LaunchedEffect(pager.currentPage) { barVisible = true }
-    BackHandler(enabled = pager.currentPage != 0) { select(HomePage.Following) }
+    BackHandler(enabled = !sidePane && pager.currentPage != 0) { select(HomePage.Following) }
     // Back first returns to the page's first category.
-    BackHandler(enabled = sectionPager(current).currentPage != 0) { selectSection(current, 0) }
+    BackHandler(enabled = !sidePane && sectionPager(current).currentPage != 0) { selectSection(current, 0) }
     // On Browse, back first leaves a tag search, then closes the search box.
-    BackHandler(enabled = current == HomePage.Browse && browseTag == null && searchOpen) { searchOpen = false; browse.search("") }
-    BackHandler(enabled = current == HomePage.Browse && browseTag != null) { browse.clearTag() }
+    BackHandler(enabled = !sidePane && current == HomePage.Browse && browseTag == null && searchOpen) { searchOpen = false; browse.search("") }
+    BackHandler(enabled = !sidePane && current == HomePage.Browse && browseTag != null) { browse.clearTag() }
 
     fun refreshCurrent() {
         Thumbnails.refresh()
