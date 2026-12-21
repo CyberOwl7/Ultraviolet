@@ -93,8 +93,8 @@ much more.
 - **Settings › Block ads** takes Twitch's stitched-in ads out of the stream. During an ad break the app switches to
   an ad-free backup copy of the stream when Twitch offers one, or pauses behind a countdown.
 - **Support mode:** tap the heart on a channel's player to let its ads play as usual.
-- **Ad-free with your account:** with the optional twitch.tv login, channels you're subscribed to (or all, with
-  Turbo) play without ads, also in multi-view.
+- **Ad-free with your account:** logging in is enough: channels you're subscribed to (or all, with Turbo) play
+  without ads, also in multi-view, with no ad blocker needed.
 - **Scripts:** uBlock Origin–style rules for Twitch's pages inside the app.
 
 ### Chat
@@ -130,7 +130,7 @@ much more.
 
 ### Bits, subs and drops
 
-With the optional twitch.tv login:
+With your login (logging in inside the app covers these too):
 
 - **Bits & subs:** the diamond next to your points balance shows your Bits and lets you **cheer** with a message
   (after a confirmation). **Get Bits**, **Subscribe** and **Gift subs** open Twitch's own checkout in the app, signed

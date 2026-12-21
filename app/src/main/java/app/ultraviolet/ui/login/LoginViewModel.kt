@@ -50,8 +50,11 @@ sealed interface LoginUiState {
  * either inside the app, in a web view on twitch.tv's own pages, or in the browser. Either way the app polls Twitch
  * (DeviceCodeAuth.awaitApproval) and keeps the code (PendingLoginStore) in case the phone closes the app meanwhile.
  *
- * In-app, the user can opt in to keeping twitch.tv's own login cookie as the web login (WebLoginStore: ad-free
- * subs/Turbo, follows, sent only to gql.twitch.tv). Afterwards the web view's cookies and storage are wiped.
+ * One login for everything: approved in-app, the twitch.tv sign-in the user just made in the web view (its
+ * "auth-token" cookie) is kept as the web login too (WebLoginStore: ad-free subs/Turbo, Bits, follows, points, drops;
+ * sent only to Twitch), so no second sign-in is needed. It is kept only when it belongs to the account that approved
+ * the code. Afterwards the web view's cookies and storage are wiped. Approved in the browser, the app can't see that
+ * sign-in: the web login is then left as it was (Settings offers the one extra sign-in).
  */
 @HiltViewModel
 class LoginViewModel @Inject constructor(
@@ -66,11 +69,6 @@ class LoginViewModel @Inject constructor(
         if (BuildConfig.TWITCH_CLIENT_ID.isBlank()) LoginUiState.MissingClientId else LoginUiState.Idle,
     )
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
-
-    private val _captureWebLogin = MutableStateFlow(false)
-    /** Opt-in: also keep the twitch.tv login for ad-free playback and follows. Off unless ticked. */
-    val captureWebLogin: StateFlow<Boolean> = _captureWebLogin.asStateFlow()
-    fun setCaptureWebLogin(on: Boolean) { _captureWebLogin.value = on }
 
     /** Name of an account whose login expired or was revoked (the login screen explains). */
     val expiredAccount: StateFlow<String?> = session.expiredAccount
@@ -124,8 +122,11 @@ class LoginViewModel @Inject constructor(
                 DeviceCodeResult.Denied -> fail("Login was declined on Twitch.")
                 DeviceCodeResult.Expired -> fail("The code expired. Try again.")
                 is DeviceCodeResult.Success -> {
-                    // Read the twitch.tv cookie before the screen (and its web view) goes away.
-                    val cookie = if (_captureWebLogin.value) WebLoginCleanup.authTokenCookie() else null
+                    // Read the twitch.tv cookie before the screen (and its web view) goes away. The cookies were wiped
+                    // when this login started, so one found now is from a sign-in made for it (also when the user
+                    // switched to the browser after signing in here).
+                    val approvedInApp = (_state.value as? LoginUiState.WaitingForApproval)?.inApp ?: inApp
+                    val cookie = if (webViewWorks) WebLoginCleanup.authTokenCookie() else null
                     _state.value = LoginUiState.Finishing
                     val token = result.tokens.accessToken
                     // The session isn't stored yet, so look the user up with this token directly.
@@ -135,11 +136,11 @@ class LoginViewModel @Inject constructor(
                     })
                     val user = helix.getUsers().first()
                     if (cookie != null) {
-                        webLogin.save(cookie)
-                            .onSuccess { DebugLog.log("auth", "twitch.tv web login kept") }
-                            .onFailure { DebugLog.warn("auth", "twitch.tv web login not kept: ${it.message}") }
-                    } else if (_captureWebLogin.value) {
-                        DebugLog.warn("auth", "twitch.tv web login wanted, but no cookie found")
+                        webLogin.save(cookie, expectedUserId = user.id)
+                            .onSuccess { DebugLog.log("auth", "twitch.tv web login kept with the login") }
+                            .onFailure { DebugLog.warn("auth", "twitch.tv web login not kept (${it.javaClass.simpleName})") }
+                    } else if (approvedInApp) {
+                        DebugLog.warn("auth", "Approved in the app, but no twitch.tv cookie found: web login unchanged")
                     }
                     WebLoginCleanup.clearWebView()
                     session.signIn(result.tokens, Account(user.id, user.login, user.displayName, user.profileImageUrl))

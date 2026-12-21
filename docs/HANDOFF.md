@@ -145,7 +145,9 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   resumed after the app is killed. No automatic return after approval in the browser (Android blocks background
   activity starts). Twitch's assetlinks verify its app for all twitch.tv URLs, so `Browser.kt` opens a browser by
   package; non-channel twitch.tv routes are sent to the browser, not opened as channels.
-- Web-login capture (opt-in checkbox) reads `auth-token` only after approval, then wipes all WebView storage.
+- One login: the in-app approval always keeps the WebView's `auth-token` as the web login (read only after approval,
+  kept only if `/oauth2/validate` names the same user ID as the device-code login), then wipes all WebView storage.
+  Browser approvals can't bring it: Settings › twitch.tv login asks for it once.
   Android has one cookie store per process: login, channel page and signed-in pages wipe on open and close, plus a
   marker file swept at start (crash). Presence uses its own androidx.webkit profile when `MULTI_PROFILE` exists.
   Never log out inside a signed-in page (Twitch would revoke the app's web token).
