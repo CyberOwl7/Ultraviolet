@@ -38,6 +38,11 @@ or run (no SDK here): every edit was checked by reading. The second pass is stil
 - `WebLoginStore`: the flow that empties the ad-free answers on an account change skips `Loading`, so "loading,
   then logged in" at every start is no longer taken for a change (a needless clear and a misleading log line).
 - `DebugReport.build`: the crash file is read and the text redacted off the main thread.
+- `IntegrityTokenStore.pageRequest`: the write stores what is copied when it runs. It was launched with the token
+  of the moment, so one that ran after `forget()` or after the test was turned off put the token back in the store.
+- `Browser.open`: only `http` and `https` go to the browser (links also come from Twitch's data: panels, a drop's
+  account page).
+- `LoginViewModel`: the "Login failed" line carries the status or the exception's class, not its text.
 
 ## Left as is (uncertain, or needs a decision)
 - `TvGqlInterceptor` uses the TV login whenever it belongs to the app's account. The twitch.tv web login can be

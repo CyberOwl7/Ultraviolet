@@ -19,6 +19,9 @@
   same pages, and saving rules while lists are still downloading keeps the rules you just saved.
 
 ### Security
+- Only web links (http, https) are handed to the browser.
+- The integrity token test: a token forgotten at logout (or when the test is turned off) is no longer written back
+  by a save that was still on its way.
 - The web views for the login and for the integrity check have no access to the phone's files or to other apps'
   content.
 
