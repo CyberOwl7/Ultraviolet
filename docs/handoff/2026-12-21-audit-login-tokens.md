@@ -27,6 +27,10 @@ or run (no SDK here): every edit was checked by reading. The second pass is stil
   `Loading` for good. The refresh and validation log lines carry the status or the exception's class, not its text.
 - `TokenCipher.key` is `@Synchronized` (two callers that both found no key each made one; the second replaced the
   first's, and what the first encrypted was lost).
+- `AccountCleanup.clearAccountData`: waits (up to 3 s) for the lurks it told to stop to end, and steps behind the
+  last one on the main thread, before the streak records are wiped. `BackgroundLurk.stopAll` only sets a flag; the
+  lane noticed it up to a second later and then wrote `addLurked` into the freshly wiped records, so the next
+  account found that stream "already lurked".
 
 ## Left as is (uncertain, or needs a decision)
 - `TvGqlInterceptor` uses the TV login whenever it belongs to the app's account. The twitch.tv web login can be

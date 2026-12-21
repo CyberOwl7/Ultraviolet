@@ -13,6 +13,8 @@
 - Login: the app no longer logs you out by itself when a screen is closed in the very moment the login is being
   renewed with Twitch (the renewed login was thrown away half-way, and Twitch accepts each renewal only once).
 - A stored login that can't be read at all shows the login screen instead of an endless loading screen.
+- Logging out (or logging in with another account) while a background lurk runs no longer leaves that lurk's
+  minutes in the watch streak records of the next account.
 
 ### Security
 - The web views for the login and for the integrity check have no access to the phone's files or to other apps'
