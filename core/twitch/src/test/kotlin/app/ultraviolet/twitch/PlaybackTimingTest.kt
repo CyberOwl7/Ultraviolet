@@ -117,6 +117,15 @@ class PlaybackTimingTest {
         assertEquals(1f, c.update(1_200, 800, 4_000).speed)
     }
 
+    @Test fun `a maximum just above normal speed is used as it is`() {
+        // The setting's slider goes in hundredths: 1.01 is below the least catch-up step (1.02).
+        val c = CatchUp(LatencyMode.Low, 1.01f)
+        val d = c.update(3_000, 2_000, 0)
+        assertEquals(1.01f, d.desiredSpeed)
+        assertEquals(1.01f, d.speed)
+        assertEquals(CatchUpState.CatchingUp, d.state)
+    }
+
     @Test fun `normal mode is more relaxed`() {
         val c = CatchUp(LatencyMode.Normal, 1.1f)
         assertEquals(1f, c.update(7_000, 3_000, 0).speed)
