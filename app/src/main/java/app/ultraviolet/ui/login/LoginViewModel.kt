@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import android.content.Context
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.debug.DebugLog
-import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.NetworkDiagnostics
@@ -129,17 +128,18 @@ class LoginViewModel @Inject constructor(
             _state.value = LoginUiState.WaitingForApproval(code, inApp)
             val result = auth.awaitApproval(code)
             pending.clear()
-            // Spelled out: a class name reads as a letter in a release build (names are shortened there).
-            val outcome = when (result) {
-                is DeviceCodeResult.Success -> "approved"
-                DeviceCodeResult.Denied -> "denied"
-                DeviceCodeResult.Expired -> "expired"
-            }
-            DebugLog.log("auth", "Login result: $outcome")
+            // The log spells the result out: a class name reads as a letter in a release build (names are shortened).
             when (result) {
-                DeviceCodeResult.Denied -> fail("Login was declined on Twitch.")
-                DeviceCodeResult.Expired -> fail("The code expired. Try again.")
+                DeviceCodeResult.Denied -> {
+                    DebugLog.log("auth", "Login result: denied")
+                    fail("Login was declined on Twitch.")
+                }
+                DeviceCodeResult.Expired -> {
+                    DebugLog.log("auth", "Login result: expired")
+                    fail("The code expired. Try again.")
+                }
                 is DeviceCodeResult.Success -> {
+                    DebugLog.log("auth", "Login result: approved")
                     // Read the twitch.tv cookie before the screen (and its web view) goes away. The cookies were wiped
                     // when this login started, so one found now is from a sign-in made for it (also when the user
                     // switched to the browser after signing in here).
@@ -170,8 +170,7 @@ class LoginViewModel @Inject constructor(
             }
         }.orElse { e ->
             pending.clear()
-            // The status or the kind of failure only: an exception's text can quote Twitch's answer.
-            DebugLog.error("auth", "Login failed (${if (e is TwitchApiException) "HTTP ${e.status}" else e.javaClass.simpleName})")
+            DebugLog.error("auth", "Login failed (${DebugLog.kind(e)})")
             fail(NetworkDiagnostics.explain(context, e))
         }
     }

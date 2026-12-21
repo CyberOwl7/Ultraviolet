@@ -32,7 +32,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -59,11 +58,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun EmoteInfoHost(emotes: ChatEmotes) {
-    // Taps count only while a host is there to show them (see EmoteTaps.tap).
-    DisposableEffect(Unit) {
-        EmoteTaps.hostShown(true)
-        onDispose { EmoteTaps.hostShown(false) }
-    }
+    // Collecting is also what tells EmoteTaps.tap that there is a host to show the tap.
     val tap by EmoteTaps.tapped.collectAsStateWithLifecycle()
     tap?.let { EmoteInfoSheet(it, emotes, onDismiss = EmoteTaps::dismiss) }
 }

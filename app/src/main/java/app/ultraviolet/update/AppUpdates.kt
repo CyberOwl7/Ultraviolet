@@ -242,9 +242,14 @@ class AppUpdates @Inject constructor(
         // To its end even when the screen that started it goes away (Settings closed during the download): the
         // download can't be stopped half-way anyway, and cancelled, its finished file was thrown away as "failed".
         withContext<Unit>(NonCancellable) {
-            abandonSessions()
             _state.value = UpdateState.Downloading(update, null)
-            val apk = runCatching { withContext(Dispatchers.IO) { downloadOrCleanUp(update) } }.getOrElse { e ->
+            val apk = runCatching {
+                withContext(Dispatchers.IO) {
+                    abandonSessions()
+                    download(update)
+                }
+            }.getOrElse { e ->
+                apkFile.delete() // half-loaded or not the right one: it would sit in the cache until the next try
                 val reason = (e as? Refused)?.reason ?: UpdateFailure.Network
                 DebugLog.log("update", "Download failed: $reason")
                 _state.value = UpdateState.Failed(reason, update)
@@ -271,10 +276,14 @@ class AppUpdates @Inject constructor(
         runCatching { installer.mySessions.forEach { s -> runCatching { installer.abandonSession(s.sessionId) } } }
     }
 
+    private val apkFile get() = File(context.cacheDir, "updates/update.apk")
+
     private suspend fun download(update: AvailableUpdate): File {
-        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() } // an earlier, unfinished one
-        val file = File(dir, "update.apk")
+        val file = apkFile
+        file.parentFile?.run {
+            mkdirs()
+            listFiles()?.forEach { it.delete() } // an earlier, unfinished one
+        }
         // GitHub answers with a redirect to a signed link on its file host; OkHttp drops the token on the way there.
         val request = github("$API/releases/assets/${update.assetId}").header("Accept", "application/octet-stream").build()
         val digest = MessageDigest.getInstance("SHA-256")
@@ -302,19 +311,8 @@ class AppUpdates @Inject constructor(
             }
         }
         val got = digest.digest().joinToString("") { "%02x".format(it) }
-        if (update.sha256 != null && got != update.sha256) {
-            file.delete()
-            throw Refused(UpdateFailure.Corrupt)
-        }
+        if (update.sha256 != null && got != update.sha256) throw Refused(UpdateFailure.Corrupt)
         return file
-    }
-
-    /** [download], with a half-loaded file removed when it fails (it would sit in the cache until the next try). */
-    private suspend fun downloadOrCleanUp(update: AvailableUpdate): File = try {
-        download(update)
-    } catch (e: Exception) {
-        runCatching { File(File(context.cacheDir, "updates"), "update.apk").delete() }
-        throw e
     }
 
     private fun installApk(apk: File) {

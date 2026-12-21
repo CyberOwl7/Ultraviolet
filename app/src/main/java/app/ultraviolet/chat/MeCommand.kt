@@ -37,7 +37,14 @@ class MeCommand @Inject constructor(
                 IrcActionSender.Result.Failed(e.message ?: e.javaClass.simpleName)
             }
             // The outcome's kind only: its text is Twitch's notice or an error's message, and the channel is a name.
-            DebugLog.log("chat", "/me: ${result.javaClass.simpleName}")
+            // Spelled out: a class name reads as a letter in a release build (names are shortened there).
+            val outcome = when (result) {
+                IrcActionSender.Result.Sent -> "sent"
+                IrcActionSender.Result.LoginRefused -> "login refused"
+                is IrcActionSender.Result.Refused -> "refused by Twitch"
+                is IrcActionSender.Result.Failed -> "failed"
+            }
+            DebugLog.log("chat", "/me: $outcome")
             when (result) {
                 IrcActionSender.Result.Sent -> return null
                 IrcActionSender.Result.LoginRefused -> continue

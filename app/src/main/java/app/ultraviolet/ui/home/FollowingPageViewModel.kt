@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -73,10 +74,7 @@ class FollowingPageViewModel @Inject constructor(
         if (muted.isEmpty()) s else s.copy(feed = s.feed?.without(muted), activity = s.activity?.filter { it.channelId !in muted })
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, FollowingPageState())
     private var job: Job? = null
-    /** Counts the loads: a cancelled one finishes after the next has started and must leave its "loading" alone. */
-    private var refreshRun = 0
     private var activityJob: Job? = null
-    private var activityRun = 0
     private var activityAtMs = 0L
     private var streakJob: Job? = null
     /** When Twitch's streak count was last read per channel (one read per [STREAK_READ_EVERY_MS]). */
@@ -95,7 +93,6 @@ class FollowingPageViewModel @Inject constructor(
     /** [force]: also reload the followed-channel list (otherwise cached for 30 minutes). */
     fun refresh(force: Boolean = false) {
         job?.cancel()
-        val run = ++refreshRun
         _state.update { it.copy(refreshing = true, error = null) }
         job = viewModelScope.launch {
             try {
@@ -124,7 +121,8 @@ class FollowingPageViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.update { it.copy(error = NetworkDiagnostics.explain(context, e)) }
             } finally {
-                if (run == refreshRun) _state.update { it.copy(refreshing = false) }
+                // Cancelled: the next load has started, and "refreshing" is its to clear.
+                if (isActive) _state.update { it.copy(refreshing = false) }
             }
         }
     }
@@ -136,7 +134,6 @@ class FollowingPageViewModel @Inject constructor(
     private fun loadActivity(feed: FollowingFeed) {
         activityJob?.cancel()
         val ids = (feed.live.map { it.stream.userId } + feed.offline.map { it.id }).distinct().take(MAX_SCHEDULES)
-        val run = ++activityRun
         _state.update { it.copy(activityLoading = true) }
         activityJob = viewModelScope.launch {
             try {
@@ -146,7 +143,8 @@ class FollowingPageViewModel @Inject constructor(
                 activityAtMs = System.currentTimeMillis()
                 _state.update { it.copy(activity = Activity.upcoming(schedules, activityAtMs)) }
             } finally {
-                if (run == activityRun) _state.update { it.copy(activityLoading = false) }
+                // Cancelled: the next load has started, and "activityLoading" is its to clear.
+                if (isActive) _state.update { it.copy(activityLoading = false) }
             }
         }
     }
@@ -182,8 +180,7 @@ class FollowingPageViewModel @Inject constructor(
                                 val session = sessions[id]
                                 if (id !in liveIds && session != null) {
                                     // Offline after a stream: Twitch tells an intact, a suspended (savable) and a lost streak apart.
-                                    val login = feed.offline.firstOrNull { it.id == id }?.login ?: id
-                                    if (streaks.readAfterStream(gql, id, session, login) != null) streakReadAt[id] = System.currentTimeMillis()
+                                    if (streaks.readAfterStream(gql, id, session) != null) streakReadAt[id] = System.currentTimeMillis()
                                     return@async
                                 }
                                 val count = runCatching { gql.watchStreak(id)?.count }.getOrNull() ?: return@async
