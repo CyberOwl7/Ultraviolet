@@ -22,14 +22,19 @@ import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.follows.Follows
+import app.ultraviolet.session.SessionState
+import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.helix.Stream
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The "Live now" home-screen widget: up to [ROWS] live channels you follow or saved, most viewers first; a tap on one
  * opens its channel, the title opens the app, ⟳ refreshes. Android updates it every 30 minutes (the least it allows
- * for a widget) and the app's go-live check refreshes it too; each update is a [LiveWidgetWorker] run.
+ * for a widget), each update a [LiveWidgetWorker] run; the app's go-live check draws what it found into it too
+ * ([LiveWidget.showFresh]).
  */
 class LiveWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) = LiveWidget.refresh(context)
@@ -71,6 +76,15 @@ object LiveWidget {
             OneTimeWorkRequestBuilder<LiveWidgetWorker>().setInitialDelay(3650, java.util.concurrent.TimeUnit.DAYS).build(),
         )
         wm.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<LiveWidgetWorker>().build())
+    }
+
+    /**
+     * The go-live check just read who is live ([streams]: followed and saved, each once): drawn into the widgets (if
+     * any are placed) as they are, most viewers first, instead of a [refresh] that would ask Twitch for the same again.
+     */
+    fun showFresh(context: Context, streams: List<Stream>) {
+        if (ids(context).isEmpty()) return
+        show(context, streams.sortedByDescending { it.viewerCount })
     }
 
     /** One row's text: "Name · Game · 1.2K". Pure. */
@@ -138,8 +152,12 @@ class LiveWidgetWorker @AssistedInject constructor(
     private val follows: Follows,
     private val saved: SavedChannels,
     private val directory: ChannelDirectory,
+    private val session: SessionStore,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        // Android's half-hourly update usually starts the app's process for this: the stored login is still being
+        // read then, and without it the followed channels would be missing (only saved ones, or "nobody live").
+        withTimeoutOrNull(LOGIN_WAIT_MS) { session.state.first { it !is SessionState.Loading } }
         val streams = runCatching {
             val followed = follows.liveStreams()
             val savedLive = directory.liveStreams(saved.current().map { it.id }.filter { id -> followed.none { it.userId == id } })
@@ -147,5 +165,10 @@ class LiveWidgetWorker @AssistedInject constructor(
         }.onFailure { DebugLog.warn("widget", "Live widget update failed (${it.javaClass.simpleName})") }.getOrNull()
         LiveWidget.show(applicationContext, streams)
         return Result.success()
+    }
+
+    private companion object {
+        /** The stored login is read within a moment of the process starting; this only bounds a broken store. */
+        const val LOGIN_WAIT_MS = 10_000L
     }
 }

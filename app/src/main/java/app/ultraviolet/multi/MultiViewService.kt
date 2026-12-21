@@ -50,7 +50,11 @@ class MultiViewService : Service() {
         // Foreground first: Android wants it within seconds of the start, also when the service ends right away.
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
         val started = runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(this, MultiViewSetup()), type) }
-        if (started.isFailure || !store.playing.value) {
+        // A stop asked for while this start was on its way (see stop()) ends the service here, now that it may.
+        val stopNow = stopWhenStarted
+        starting = false
+        stopWhenStarted = false
+        if (started.isFailure || stopNow || !store.playing.value) {
             started.exceptionOrNull()?.let { DebugLog.warn("multi", "Multi-view: no background playback (${it.javaClass.simpleName})") }
             stopSelf()
             return START_NOT_STICKY
@@ -73,14 +77,32 @@ class MultiViewService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "multi_view"
-        private const val NOTIFICATION_ID = 7178
+        /** Its own number: one shared with another foreground service (the streak save has 7178) would replace that one's notification. */
+        private const val NOTIFICATION_ID = 7180
+
+        /**
+         * A start is on its way and the service hasn't gone into the foreground for it yet (onStartCommand). Android
+         * closes the app when a service started with startForegroundService() is stopped before that, so a [stop]
+         * in that moment is left to onStartCommand ([stopWhenStarted]). Main thread, like [start] and [stop].
+         */
+        private var starting = false
+        private var stopWhenStarted = false
 
         fun start(context: Context) {
+            starting = true
+            stopWhenStarted = false
             runCatching { ContextCompat.startForegroundService(context, Intent(context, MultiViewService::class.java)) }
-                .onFailure { DebugLog.warn("multi", "Multi-view: background playback didn't start (${it.javaClass.simpleName})") }
+                .onFailure {
+                    starting = false
+                    DebugLog.warn("multi", "Multi-view: background playback didn't start (${it.javaClass.simpleName})")
+                }
         }
 
         fun stop(context: Context) {
+            if (starting) {
+                stopWhenStarted = true
+                return
+            }
             context.stopService(Intent(context, MultiViewService::class.java))
         }
 
