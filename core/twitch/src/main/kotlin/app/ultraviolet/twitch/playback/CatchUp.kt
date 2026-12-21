@@ -203,7 +203,9 @@ class CatchUp(
         // Just above the minimum buffer, don't use the full speed yet: it would drain what's left.
         val bufferRoom = (bufferedMs.toFloat() / (2 * minBuffer)).coerceIn(0.5f, 1f)
         val proportional = 1f + (maxSpeed - 1f) * fraction * bufferRoom
-        return proportional.coerceIn(1f + MIN_CATCH_UP, maxSpeed)
+        // A maximum below the least catch-up step (the setting goes in hundredths: 1.01) is used as it is; an
+        // empty range would throw, on the player's thread, every time playback falls behind.
+        return proportional.coerceIn(minOf(1f + MIN_CATCH_UP, maxSpeed), maxSpeed)
     }
 
     /** Moves [speed] towards [desired] in small, spaced-out steps (see the class comment). */
