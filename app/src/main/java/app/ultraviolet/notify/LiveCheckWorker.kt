@@ -82,7 +82,8 @@ class LiveCheckWorker @AssistedInject constructor(
             return Result.retry()
         }
         runCatching { liveSeen.record(streams) } // for pre-loading emotes of channels live in the last 7 days
-        runCatching { app.ultraviolet.widget.LiveWidget.refresh(applicationContext) } // the "Live now" widget, if placed
+        // The "Live now" widget, if placed: it shows the same streams, so it gets them from here (no second request).
+        runCatching { app.ultraviolet.widget.LiveWidget.showFresh(applicationContext, streams) }
         val known = settings.knownLive()
         val nowLive = streams.map { it.userId }.toSet()
         settings.setKnownLive(nowLive)

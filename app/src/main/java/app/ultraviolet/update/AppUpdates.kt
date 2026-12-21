@@ -16,6 +16,7 @@ import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.session.TokenCipher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -187,23 +188,27 @@ class AppUpdates @Inject constructor(
         if (!force && now - p.lastCheckMillis < RECHECK_MS && busy !is UpdateState.Idle) {
             return (busy as? UpdateState.Available)?.update
         }
-        _state.value = UpdateState.Checking
-        val result = withContext(Dispatchers.IO) { fetch() }
-        store.edit { it[lastCheckKey] = now }
-        result.fold(
-            onSuccess = { releases ->
-                val found = UpdateCheck.newest(releases, BuildConfig.VERSION_CODE, p.includeBetas, p.skipped)
-                DebugLog.log("update", "${releases.size} releases, " + (found?.let { "newer: ${it.version}" } ?: "up to date"))
-                _state.value = found?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
-                found
-            },
-            onFailure = { e ->
-                val reason = (e as? Refused)?.reason ?: UpdateFailure.Network
-                DebugLog.log("update", "Check failed: $reason")
-                _state.value = UpdateState.Failed(reason)
-                null
-            },
-        )
+        // To its end even when the screen that asked goes away (Settings closed mid-check): cancelled half-way, the
+        // state would stay "Checking", with no button to check again.
+        withContext(NonCancellable) {
+            _state.value = UpdateState.Checking
+            val result = withContext(Dispatchers.IO) { fetch() }
+            store.edit { it[lastCheckKey] = now }
+            result.fold(
+                onSuccess = { releases ->
+                    val found = UpdateCheck.newest(releases, BuildConfig.VERSION_CODE, p.includeBetas, p.skipped)
+                    DebugLog.log("update", "${releases.size} releases, " + (found?.let { "newer: ${it.version}" } ?: "up to date"))
+                    _state.value = found?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
+                    found
+                },
+                onFailure = { e ->
+                    val reason = (e as? Refused)?.reason ?: UpdateFailure.Network
+                    DebugLog.log("update", "Check failed: $reason")
+                    _state.value = UpdateState.Failed(reason)
+                    null
+                },
+            )
+        }
     }
 
     private class Refused(val reason: UpdateFailure) : IOException(reason.name)
@@ -234,22 +239,36 @@ class AppUpdates @Inject constructor(
     suspend fun install(update: AvailableUpdate) {
         if (!supported) return
         if (_state.value is UpdateState.Downloading) return
-        session?.let { id -> runCatching { context.packageManager.packageInstaller.abandonSession(id) } }
+        // To its end even when the screen that started it goes away (Settings closed during the download): the
+        // download can't be stopped half-way anyway, and cancelled, its finished file was thrown away as "failed".
+        withContext<Unit>(NonCancellable) {
+            abandonSessions()
+            _state.value = UpdateState.Downloading(update, null)
+            val apk = runCatching { withContext(Dispatchers.IO) { downloadOrCleanUp(update) } }.getOrElse { e ->
+                val reason = (e as? Refused)?.reason ?: UpdateFailure.Network
+                DebugLog.log("update", "Download failed: $reason")
+                _state.value = UpdateState.Failed(reason, update)
+                return@withContext
+            }
+            _state.value = UpdateState.Installing(update)
+            store.edit { it[installingKey] = update.version }
+            runCatching { withContext(Dispatchers.IO) { installApk(apk) } }.onFailure {
+                DebugLog.error("update", "Installer refused the session", it)
+                _state.value = UpdateState.Failed(UpdateFailure.InstallFailed, update)
+            }
+            apk.delete()
+        }
+    }
+
+    /**
+     * Abandons the install sessions this app still has open: the one waiting for the user ([session]), and any left
+     * by an earlier run of the app (one that failed half-way, or whose confirmation never came): each holds a copy
+     * of the APK until Android clears it out days later.
+     */
+    private fun abandonSessions() {
+        val installer = context.packageManager.packageInstaller
         session = null
-        _state.value = UpdateState.Downloading(update, null)
-        val apk = runCatching { withContext(Dispatchers.IO) { download(update) } }.getOrElse { e ->
-            val reason = (e as? Refused)?.reason ?: UpdateFailure.Network
-            DebugLog.log("update", "Download failed: $reason")
-            _state.value = UpdateState.Failed(reason, update)
-            return
-        }
-        _state.value = UpdateState.Installing(update)
-        store.edit { it[installingKey] = update.version }
-        runCatching { withContext(Dispatchers.IO) { installApk(apk) } }.onFailure {
-            DebugLog.error("update", "Installer refused the session", it)
-            _state.value = UpdateState.Failed(UpdateFailure.InstallFailed, update)
-        }
-        apk.delete()
+        runCatching { installer.mySessions.forEach { s -> runCatching { installer.abandonSession(s.sessionId) } } }
     }
 
     private suspend fun download(update: AvailableUpdate): File {
@@ -288,6 +307,14 @@ class AppUpdates @Inject constructor(
             throw Refused(UpdateFailure.Corrupt)
         }
         return file
+    }
+
+    /** [download], with a half-loaded file removed when it fails (it would sit in the cache until the next try). */
+    private suspend fun downloadOrCleanUp(update: AvailableUpdate): File = try {
+        download(update)
+    } catch (e: Exception) {
+        runCatching { File(File(context.cacheDir, "updates"), "update.apk").delete() }
+        throw e
     }
 
     private fun installApk(apk: File) {

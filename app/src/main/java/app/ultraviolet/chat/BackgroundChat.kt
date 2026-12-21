@@ -283,6 +283,7 @@ class ChatKeepAliveService : Service() {
         private const val ACTION_DISCONNECT = "app.ultraviolet.chat.DISCONNECT"
         const val ACTION_STOP = "app.ultraviolet.chat.STOP"
         private const val CHANNEL_ID = "chat_background"
-        private const val NOTIFICATION_ID = 7178
+        /** Its own number: one shared with another foreground service (the streak save has 7178) would replace that one's notification. */
+        private const val NOTIFICATION_ID = 7179
     }
 }
