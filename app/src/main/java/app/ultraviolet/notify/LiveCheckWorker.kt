@@ -90,10 +90,16 @@ class LiveCheckWorker @AssistedInject constructor(
         runCatching { liveSeen.record(streams) } // for pre-loading emotes of channels live in the last 7 days
         // The "Live now" widget, if placed: it shows the same streams, so it gets them from here (no second request).
         runCatching { app.ultraviolet.widget.LiveWidget.showFresh(applicationContext, streams) }
-        val known = settings.knownLive()
+        // The channels remembered as live are one account's follows (or, without one, the saved channels): after
+        // another account logged in, or a guest did, they are no baseline. Checked against them, everything that
+        // account follows and is live would be announced as having just gone live.
+        val owner = account?.userId ?: NotificationPrefs.GUEST_OWNER
+        val lastOwner = notificationPrefs.knownLiveOwner()
+        val known = settings.knownLive().takeIf { lastOwner == null || lastOwner == owner }
         val nowLive = streams.map { it.userId }.toSet()
         settings.setKnownLive(nowLive)
-        if (known == null) { // first check: just remember who is live already
+        if (lastOwner != owner) notificationPrefs.setKnownLiveOwner(owner)
+        if (known == null) { // first check (also for this account): just remember who is live already
             // The alerts too: their memory of what matched outlives the switch being off, and what matches now
             // would otherwise all be announced at once, as the old news this first check is there to hold back.
             alerts(streams, quiet = true)
