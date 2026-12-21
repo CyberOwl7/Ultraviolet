@@ -73,8 +73,9 @@ reading. This note is kept up to date while the second pass runs.
 ## Needs a decision
 - Logging out disposes `MainNav`, but its back-stack entries' view model stores stay in the activity's
   `NavControllerViewModel`: the old `FollowingPageViewModel`, `BrowseViewModel` and the like keep collecting
-  `follows.changes` and saved channels until the activity ends. Either give the `NavHost` an owner that is
-  cleared on dispose, or pop the stack before logging out.
+  `follows.changes` and saved channels until the activity ends, and a stream manager left in the stack keeps
+  its EventSub subscriptions and OBS socket. Either give the `NavHost` an owner that is cleared on dispose, or
+  pop the stack before logging out.
 - `Thumbnails`: the disk cache key carries the refresh epoch, so each refresh stores new preview files in
   Coil's disk cache, which the emotes share. Either a memory-only policy for previews or their own small cache.
 - `NetworkContacts` (Browse › Networking) isn't tied to the account: the list survives logging out and
@@ -83,8 +84,22 @@ reading. This note is kept up to date while the second pass runs.
   top streams that did load (both are awaited inside one update); a search error stays until the next refresh.
 - `ChannelProfileScreen` Videos and Clips still draw every loaded row in one list item (not lazily). Fine for a
   few pages; real lazy rows need the lists collected at the screen's top and keyed by ID (`distinctBy`).
-- `ChannelProfileScreen` paging stops quietly when Twitch answers an empty page that still has a cursor (the
-  effect is keyed by the row count).
+- Stream manager, channel points: saving, pausing and deleting a reward have no "busy" state. Two taps on Delete
+  show an error for the second; `loadRewards` reads the first 50 open redemptions of each reward only.
+- Stream presets (`StreamPresetStore`) aren't tied to the account (the OBS connection rightly isn't).
+- OBS remote: the socket (a ping every 10 s) stays up for as long as the stream manager is in the back stack,
+  also with the app in the background; `rememberNow` ticks every second on the Overview and Polls tabs then too.
+  Disconnect on `ON_STOP` after a while, or leave it (a streamer may want it that way).
+- `ObsTab` settings form: `[fe80::1]:4455` (an IPv6 address in brackets with its port) is kept whole as the
+  host, which gives `ws://[fe80::1]:4455:4455`. Plain IPv6 and `host:port` are handled.
+- `ObsViewModel.loadAll`: when the first read after connecting fails, the tab stays connected but empty (a
+  snackbar only); Disconnect and Connect reads again.
+- `ObsClient`: the reading loop waits in `_events.emit` once 256 events are queued, while the collector
+  (`ObsViewModel.onEvent`) may itself be waiting for an answer that loop reads. Heals after the 10 s request
+  timeout; only reachable with a flood of events.
+- `UltravioletTheme`: Material You colours and the season are worked out when the appearance changes or the app
+  starts; a new wallpaper or a new month shows after a restart.
+- `DateTimeSection`: the summary's sample day (18 November 2026) isn't the day in the options' examples (28th).
 - Texts in code rather than in `strings.xml`: `SettingsViewModel` messages, "viewers" in `ChannelScreen`, the
   system lines of `ChannelViewModel`, `NetworkDiagnostics`.
 
@@ -102,6 +117,7 @@ reading. This note is kept up to date while the second pass runs.
 - `ui/chat/ChannelChatViewModel.kt:777`: `nowPlaying.channel.map { it?.login == login }.collectLatest` has no
   `distinctUntilChanged()`; any new `PlayingChannel` for the same login restarts the block.
 
-## Not read yet (second pass still running)
-- The stream manager and OBS remote, onboarding, theme, `AppearanceSection`,
-  `DateTimeSection`, `HelixStreamManager`, `HelixModels`, `StreamEvents`, `StreamPreset`, unused drawables.
+## Coverage
+Every file of the area was read in full in one of the two passes, apart from `SettingsSearchIndex.kt` (generated;
+checked by script against the string resources). Resources: no unused string, plural, colour, style, drawable or
+layout. Not run or built: every edit was checked by reading only.
