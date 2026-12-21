@@ -78,6 +78,9 @@ object ChannelPageLinks {
     /** The channel's chat on its own (Twitch's popout chat), with the channel points button under it. */
     fun chatUrl(login: String): String = "https://www.twitch.tv/popout/$login/chat"
 
+    /** Twitch's checkout for subscribing to the channel or gifting subs in it. */
+    fun subsUrl(login: String): String = "https://www.twitch.tv/subs/$login"
+
     /** twitch.tv pages stay in the view (login pages excepted); everything else opens in the browser. */
     fun staysInside(host: String?, path: String?): Boolean {
         val h = host?.lowercase() ?: return false
@@ -116,14 +119,18 @@ object ChannelPageLinks {
 fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
     val context = LocalContext.current
     val signedIn = rememberSignedInPage(route)
-    var desktop by rememberSaveable { mutableStateOf(route.desktop || signedIn?.purpose == WebSessionPurpose.Points) }
+    // Twitch's chat and checkout pages: the desktop site (the mobile one has no Bits or subscribe buttons).
+    var desktop by rememberSaveable { mutableStateOf(route.desktop || signedIn?.purpose?.let { it.chat || it.purchase } == true) }
     var section by rememberSaveable { mutableStateOf(ChannelPageLinks.Section.Home) }
     var progress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    val url = if (signedIn?.purpose == WebSessionPurpose.Points) ChannelPageLinks.chatUrl(route.login)
-    else ChannelPageLinks.url(route.login, desktop, section)
+    val url = when (signedIn?.purpose) {
+        WebSessionPurpose.Points, WebSessionPurpose.BuyBits -> ChannelPageLinks.chatUrl(route.login)
+        WebSessionPurpose.Subscribe, WebSessionPurpose.GiftSubs -> ChannelPageLinks.subsUrl(route.login)
+        else -> ChannelPageLinks.url(route.login, desktop, section)
+    }
 
     if (signedIn == null) {
         DisposableEffect(Unit) {
@@ -160,7 +167,7 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             signedIn?.let { SignedInPageNote(it) }
-            if (signedIn?.purpose != WebSessionPurpose.Points) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            if (signedIn?.purpose?.chat != true) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 SegmentedButton(
                     selected = !desktop, onClick = { desktop = false },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
@@ -190,7 +197,7 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
                                 settings.userAgentString = if (desktop) ChannelPageLinks.desktopUserAgent(mobileUa) else mobileUa
                                 val pageUa = settings.userAgentString
                                 // Twitch's popout chat is a narrow page already: desktop agent, phone viewport.
-                                val wide = desktop && signedIn?.purpose != WebSessionPurpose.Points
+                                val wide = desktop && signedIn?.purpose?.chat != true
                                 settings.useWideViewPort = wide
                                 settings.loadWithOverviewMode = wide
                                 settings.builtInZoomControls = wide
@@ -204,6 +211,8 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
                                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                         val uri: Uri = request.url
                                         if (uri.scheme == "https" && ChannelPageLinks.staysInside(uri.host, uri.path)) return false
+                                        // Checkout: a payment provider's page (PayPal, a bank's card check) belongs to it.
+                                        if (uri.scheme == "https" && signedIn?.purpose?.purchase == true) return false
                                         if (uri.scheme == "http" || uri.scheme == "https") {
                                             if (!Browser.open(view.context, uri)) Toast.makeText(view.context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
                                         }

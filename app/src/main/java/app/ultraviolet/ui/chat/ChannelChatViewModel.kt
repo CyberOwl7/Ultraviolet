@@ -42,6 +42,9 @@ import app.ultraviolet.twitch.helix.getPredictions
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.publicapi.ShareResult
 import app.ultraviolet.twitch.publicapi.WatchStreakInfo
+import app.ultraviolet.twitch.emotes.Emote
+import app.ultraviolet.twitch.publicapi.BitsResult
+import app.ultraviolet.twitch.publicapi.BitsSpend
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.publicapi.ClaimResult
 import app.ultraviolet.twitch.publicapi.EmoteVariant
@@ -130,6 +133,15 @@ sealed interface RedeemState {
     /** [rewardId]: a reward's id, or a power-up's type. */
     data class Sending(val rewardId: String, val title: String) : RedeemState
     data class Done(val title: String, val result: RedeemResult) : RedeemState
+}
+
+/** The Bits & subs sheet (see BitsSheet): the viewer's Bits when Twitch says, and the last cheer. */
+data class BitsSheetUi(val bits: Long?, val cheer: CheerState)
+
+sealed interface CheerState {
+    data object Idle : CheerState
+    data class Sending(val bits: Int) : CheerState
+    data class Done(val bits: Int, val result: BitsResult) : CheerState
 }
 
 /** The channel's sub emotes for the emote power-ups (loaded when one of their pickers opens). */
@@ -378,9 +390,7 @@ class ChannelChatViewModel @Inject constructor(
             }
             viewModelScope.launch { refreshStreak(user.id) }
         }
-        if (gql.hasLogin) viewModelScope.launch {
-            catching { gql.bitsBalance() }.onSuccess { bits.value = it }.onFailure { DebugLog.warn("points", "Bits balance not available: ${it.javaClass.simpleName}") }
-        }
+        refreshBits()
     }
 
     fun setQuickRedeemMax(points: Int) = viewModelScope.launch { display.setQuickRedeemMax(points) }
@@ -493,6 +503,81 @@ class ChannelChatViewModel @Inject constructor(
                     refreshPoints()
                 }
                 is RedeemResult.Failed -> DebugLog.warn("points", "Power-up ${powerUp.type} failed: ${result.reason.take(120)}")
+            }
+        }
+    }
+
+    // ---- Bits & subs (twitch.tv login; ui/chat/BitsSheet.kt) -------------------------------------------------
+    private val bitsOpen = MutableStateFlow(false)
+    private val cheerState = MutableStateFlow<CheerState>(CheerState.Idle)
+    /** The Bits & subs sheet while it is open, else null. */
+    val bitsSheet: StateFlow<BitsSheetUi?> = combine(bitsOpen, bits, cheerState) { open, b, c ->
+        if (open) BitsSheetUi(b, c) else null
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun openBits() {
+        if (cheerState.value !is CheerState.Sending) cheerState.value = CheerState.Idle
+        bitsOpen.value = true
+        refreshBits()
+    }
+
+    fun closeBits() {
+        bitsOpen.value = false
+    }
+
+    /** The viewer's Bits again (the sheets open; back from Twitch's checkout). */
+    fun refreshBits() {
+        if (gql.hasLogin) viewModelScope.launch {
+            catching { gql.bitsBalance() }.onSuccess { bits.value = it }.onFailure { DebugLog.warn("bits", "Bits balance not available: ${it.javaClass.simpleName}") }
+        }
+    }
+
+    /** Cheers [amount] Bits in this channel with [message]; the outcome shows in the sheet. One at a time. */
+    fun cheer(amount: Int, message: String) {
+        val channelId = rewardsChannelId()
+        if (channelId.isEmpty() || amount < BitsSpend.MIN_CHEER || cheerState.value is CheerState.Sending) return
+        cheerState.value = CheerState.Sending(amount)
+        viewModelScope.launch {
+            val result = gql.sendCheer(channelId, amount, message)
+            cheerState.value = CheerState.Done(amount, result)
+            when (result) {
+                is BitsResult.Sent -> {
+                    DebugLog.log("bits", "Cheered $amount Bits")
+                    bits.value = result.balance ?: bits.value?.minus(amount)?.coerceAtLeast(0)
+                }
+                BitsResult.IntegrityRequired -> DebugLog.warn("bits", "Cheer refused: Twitch asks for an integrity check")
+                is BitsResult.Refused -> DebugLog.warn("bits", "Cheer refused: ${result.code}")
+                is BitsResult.Failed -> DebugLog.warn("bits", "Cheer failed: ${result.reason.take(120)}")
+            }
+        }
+    }
+
+    /**
+     * Gigantify an emote (Bits power-up [powerUp], named [title]): the user's own Twitch emote [emote] at the end of
+     * [message]. Its price must be known (Twitch checks it). The outcome shows in the rewards sheet.
+     */
+    fun gigantify(powerUp: ChannelPoints.PowerUp, title: String, emote: Emote, message: String) {
+        val price = powerUp.bits ?: return
+        val channelId = rewardsChannelId()
+        if (channelId.isEmpty() || redeemState.value is RedeemState.Sending) return
+        redeemState.value = RedeemState.Sending(powerUp.type, title)
+        viewModelScope.launch {
+            val result = gql.gigantifyEmote(channelId, price, emote.id, emote.name, message)
+            redeemState.value = RedeemState.Done(
+                title,
+                when (result) {
+                    is BitsResult.Sent -> RedeemResult.Redeemed
+                    BitsResult.IntegrityRequired -> RedeemResult.IntegrityRequired
+                    is BitsResult.Refused -> RedeemResult.Refused(result.code)
+                    is BitsResult.Failed -> RedeemResult.Failed(result.reason)
+                },
+            )
+            if (result is BitsResult.Sent) {
+                DebugLog.log("bits", "Gigantified an emote for $price Bits")
+                bits.value = bits.value?.minus(price)?.coerceAtLeast(0)
+                refreshBits()
+            } else {
+                DebugLog.warn("bits", "Gigantify didn't go through: ${result.javaClass.simpleName}")
             }
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.twitch.publicapi.RedeemResult
 import app.ultraviolet.R
+import app.ultraviolet.websession.WebSessionPurpose
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
@@ -144,6 +146,8 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
             // Claiming presses Twitch's button on its page in the background; the page only opens if that fails.
             points, onReminder = chatVm::setStreakReminder, onLurkList = chatVm::setLurkListed, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
             onRewards = if (points.canRedeem) chatVm::openRewards else null,
+            // The balance comes from the twitch.tv login, which Bits and the checkout pages need too.
+            onBits = if (points.balance != null) chatVm::openBits else null,
             onShareStreak = shareable?.let { { sharing = true } },
         )
     }
@@ -316,6 +320,8 @@ private fun PointsRow(
     onLurkList: (Boolean) -> Unit,
     onClaimOnPage: (() -> Unit)? = null,
     onRewards: (() -> Unit)? = null,
+    /** Opens the Bits & subs sheet (cheer, Get Bits, subscribe, gift subs). */
+    onBits: (() -> Unit)? = null,
     /** Twitch offers to share the watch streak in chat: opens the share dialog. */
     onShareStreak: (() -> Unit)? = null,
 ) {
@@ -343,6 +349,12 @@ private fun PointsRow(
                     if (onRewards != null) Icon(Icons.Default.ExpandMore, rewardsLabel, Modifier.size(16.dp))
                 }
                 Spacer(Modifier.width(4.dp))
+            }
+            if (onBits != null) {
+                val bitsLabel = stringResource(R.string.bits_open)
+                IconButton(onClick = onBits, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Diamond, bitsLabel, Modifier.size(18.dp), tint = BitsPurple)
+                }
             }
             // A bonus chest waits (live points events or the last read); tap: claim it with Twitch's own button.
             if (points.bonusReady) app.ultraviolet.ui.live.BonusReadyChip(onClaimOnPage)
@@ -436,6 +448,7 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
     // An emote unlocked with a power-up: the user's emotes again, so it is in the picker and works in messages.
     val unlocked = ((rewards?.state as? RedeemState.Done)?.result as? RedeemResult.Unlocked)?.emoteId
     LaunchedEffect(unlocked) { if (unlocked != null) vm.emotes.refreshTwitch() }
+    val ownEmotes by vm.emotes.twitch.collectAsStateWithLifecycle()
     rewards?.let {
         RewardsSheet(
             it,
@@ -443,10 +456,25 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
             emotes = powerUpEmotes,
             onLoadEmotes = chatVm::loadPowerUpEmotes,
             onPowerUp = chatVm::redeemPowerUp,
+            ownEmotes = ownEmotes,
+            onGigantify = chatVm::gigantify,
             onPage = onPage,
             onQuickMax = { max -> chatVm.setQuickRedeemMax(max) },
             onQuick = { on -> chatVm.setQuickRedeem(on) },
             onDismiss = chatVm::closeRewards,
+        )
+    }
+    val bitsSheet by chatVm.bitsSheet.collectAsStateWithLifecycle()
+    val openPage = rememberSignedInPageFor(vm)
+    bitsSheet?.let {
+        val state by vm.state.collectAsStateWithLifecycle()
+        BitsSheet(
+            it,
+            channel = state.user?.displayName.orEmpty(),
+            onCheer = chatVm::cheer,
+            // The sheet closes for Twitch's page: opened again, it reads the Bits bought there.
+            onPage = openPage?.let { open -> { purpose: WebSessionPurpose -> chatVm.closeBits(); open(purpose) } },
+            onDismiss = chatVm::closeBits,
         )
     }
     badge?.let { BadgeSheet(it, chatVm) }

@@ -38,7 +38,7 @@
     <string name="rewards_offline_note">Offline: rewards with a cooldown or a limit per stream wait for the stream; the others work now.</string>
     <string name="rewards_live_only">Only while live</string>
     <string name="rewards_live_likely">Probably only while live (cooldown or limit)</string>
-    <string name="rewards_power_ups_note">Power-ups are Twitch\'s own rewards. The ones for points work here; Bits ones open Twitch\'s page.</string>
+    <string name="rewards_power_ups_note">Power-ups are Twitch\'s own rewards. The ones for points and Gigantify an emote work here; the other Bits ones open Twitch\'s page.</string>
     <string name="rewards_power_ups_bits">Bits power-ups (Gigantify an emote, message effects, on-screen celebrations)</string>
     <string name="rewards_power_ups_empty">No power-ups for points in this channel</string>
     <string name="rewards_power_up_open">Open Twitch\'s page</string>

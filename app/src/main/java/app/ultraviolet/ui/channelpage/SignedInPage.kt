@@ -124,6 +124,9 @@ fun SignedInPageNote(page: SignedInPage) {
                 WebSessionPurpose.Follow -> stringResource(R.string.websession_page_follow, who)
                 WebSessionPurpose.Unfollow -> stringResource(R.string.websession_page_unfollow, who)
                 WebSessionPurpose.Points -> stringResource(R.string.websession_page_points, who)
+                WebSessionPurpose.Subscribe -> stringResource(R.string.websession_page_subscribe, who)
+                WebSessionPurpose.GiftSubs -> stringResource(R.string.websession_page_gift, who)
+                WebSessionPurpose.BuyBits -> stringResource(R.string.websession_page_bits, who)
             }
         }
     }
