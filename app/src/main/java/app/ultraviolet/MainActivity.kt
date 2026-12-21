@@ -50,6 +50,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Reopened from Recents after the activity was gone (closed with back on Android 8-11, or the phone was
+        // restarted): Android starts it with the intent it was first started with. That link or notification was
+        // dealt with then, so the app just opens.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
+            intent = Intent(intent).setData(null).replaceExtras(Bundle())
+        }
         if (savedInstanceState == null) intent = sendWebPagesToBrowser(takeVideoLinks(intent))
         if (savedInstanceState == null) whispers.handle(intent) // a whisper notification tapped
         if (savedInstanceState == null) drops.handle(intent) // a drops notification tapped

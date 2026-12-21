@@ -67,7 +67,8 @@ class GqlTagStreams(
             val streams = (root["data"] as? JsonObject)?.obj("streams")
                 ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
             val edges = (streams["edges"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-            val list = edges.mapNotNull { edge -> edge.obj("node")?.let(::stream) }
+            // Each stream once: the grid showing them is keyed by stream ID, and a repeated key crashes it.
+            val list = edges.mapNotNull { edge -> edge.obj("node")?.let(::stream) }.distinctBy { it.id }
             val more = streams.obj("pageInfo")?.str("hasNextPage") == "true"
             return TagStreamsPage(list, more)
         }
