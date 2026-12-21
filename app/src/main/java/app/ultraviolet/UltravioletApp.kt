@@ -41,10 +41,12 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         val restored = runCatching {
             app.ultraviolet.backup.SettingsBackup.applyStaged(java.io.File(filesDir, "restore"), java.io.File(filesDir, "datastore"))
         }.getOrDefault(0)
+        // Settings › Debug: keep the last crash. Before super.onCreate(), where Hilt builds the singletons injected
+        // above: a crash in one of them at start is kept too.
+        DebugLog.installCrashSaver(this)
         super.onCreate()
         if (restored > 0) DebugLog.log("backup", "Restored $restored settings stores from a backup")
-        // Settings › Debug: keep the last crash, log network changes (see debug/DebugLog).
-        DebugLog.installCrashSaver(this)
+        // Settings › Debug: log network changes (see debug/DebugLog).
         DebugLog.watchNetwork(this)
         // Bandwidth and latency learned in earlier launches: the first stream starts where the network left off.
         app.ultraviolet.playback.PlaybackMemoryStore.install(this)

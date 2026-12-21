@@ -88,7 +88,9 @@ class LiveCheckWorker @AssistedInject constructor(
         val nowLive = streams.map { it.userId }.toSet()
         settings.setKnownLive(nowLive)
         if (known == null) { // first check: just remember who is live already
-            alerts(streams, quiet)
+            // The alerts too: their memory of what matched outlives the switch being off, and what matches now
+            // would otherwise all be announced at once, as the old news this first check is there to hold back.
+            alerts(streams, quiet = true)
             return Result.success()
         }
 

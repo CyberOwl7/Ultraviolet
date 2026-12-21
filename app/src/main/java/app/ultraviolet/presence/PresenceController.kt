@@ -96,8 +96,9 @@ class PresenceController @Inject constructor(
     private var last: Pair<Base, NetworkState>? = null
     private var checkedProfile = false
 
-    // The current page (main thread, except the @Volatile ones, which WebView's threads write).
-    private var pageRun = -1
+    // The current page (main thread, except the @Volatile ones, which WebView's threads read or write).
+    /** Read by [PresencePage.Events.videoSeen] on WebView's request thread. */
+    @Volatile private var pageRun = -1
     private var view: WebView? = null
     private var viewRun = -1
     @Volatile private var pageStartedAt = 0L
