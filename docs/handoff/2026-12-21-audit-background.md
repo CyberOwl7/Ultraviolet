@@ -21,6 +21,11 @@ was built or run (no SDK): every edit was checked by reading.
 - `LiveCheckWorker`: on the first check (no `known_live_ids`, i.e. after the switch was turned on) the stream
   alerts are checked silently. `StreamAlerts`' `matched` outlives the switch being off, so turning it on again
   announced every channel matching now (up to 5), while the go-live part deliberately only takes note.
+- `LiveCheckWorker`: a failed check returns `Result.retry()` three times (`MAX_RETRIES`, `runAttemptCount`), then
+  `Result.success()`. WorkManager doubles the wait after each retry up to 5 hours, and a periodic job in retry
+  ignores its interval (`WorkSpec.calculateNextRunTime`), so after hours of failing the next check was hours
+  away. Its two log lines and `AppUpdates`' "Installer refused" line carry the exception's class (and Twitch's
+  status), not its message.
 - `ScheduleReminders.set` runs in `NonCancellable`: the bell's scope (`rememberCoroutineScope` in a list row) could
   end between the WorkManager call and the key list's write, leaving a job without its key or the other way round.
 - `PresencePage.create`: `allowFileAccess` and `allowContentAccess` off (as the login pages).

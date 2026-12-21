@@ -11,6 +11,8 @@
 - "Live now" widget: shows followed channels also when Android started the app just to update it (the login was
   still being read), and the go-live check fills it with what it just read instead of asking Twitch again.
 - Data usage: the day's file is written only when something was counted, not every minute while the app idles.
+- Go-live notifications: after a long stretch of failed checks (Twitch unreachable, the data saver cutting mobile
+  data) the next check comes within one interval again; it could be up to five hours away.
 - Stream alerts: turning go-live notifications back on no longer announces every channel that already matches a
   category or title alert; like the go-live check itself, the first check only takes note.
 - "Remind me" on a scheduled stream: the bell and the reminder can no longer disagree when the list reloads in
@@ -19,3 +21,4 @@
 
 ### Developer
 - The Twitch presence page's web view has file and content access switched off, like the login pages.
+- The go-live check's and the updater's debug log lines name the kind of failure, not its message.
