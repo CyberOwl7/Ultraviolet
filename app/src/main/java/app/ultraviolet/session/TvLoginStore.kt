@@ -120,11 +120,28 @@ class TvLoginStore @Inject constructor(
                 if (left < REFRESH_BEFORE_MS) {
                     runCatching { auth.refresh(refresh) }
                         .onSuccess { t -> save(t.accessToken, t.refreshToken ?: refresh, t.expiresAtEpochSeconds, userId.orEmpty(), _login.value.orEmpty()) }
-                        .onFailure { DebugLog.warn(TAG, "TV login not refreshed (${it.javaClass.simpleName})") }
+                        .onFailure { e ->
+                            DebugLog.warn(TAG, "TV login not refreshed (${e.javaClass.simpleName})")
+                            // Expired and Twitch no longer takes it (revoked, password changed): drop it, so Settings
+                            // doesn't show it as connected and mutations stop trying it first.
+                            if (left <= 0) dropIfRejected()
+                        }
                 }
             }
             delay(CHECK_EVERY_MS)
         }
+    }
+
+    /** Forgets the TV login when Twitch says its token is no good (a network error keeps it). */
+    private suspend fun dropIfRejected() {
+        val t = token ?: return
+        val owner = runCatching { auth.validate(t) }.getOrElse { return }
+        if (owner != null) return
+        DebugLog.warn(TAG, "TV login no longer accepted by Twitch: dropped")
+        store.edit { it.clear() }
+        token = null
+        userId = null
+        _login.value = null
     }
 
     private companion object {
