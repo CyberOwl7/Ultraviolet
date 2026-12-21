@@ -2,7 +2,7 @@
 
 Two passes over the home screen, navigation, Settings, the channel screen's shell, the profile screen, the stream
 manager and OBS remote, onboarding and the theme. Nothing was built or run here (no SDK): every edit was checked by
-reading. This note is kept up to date while the second pass runs.
+reading, so the fixes below still want one build and a look on a phone.
 
 ## Fixed in the first pass
 - `BrowseViewModel.refresh`, `FollowingPageViewModel.refresh` / `loadActivity`: a run counter; only the newest
