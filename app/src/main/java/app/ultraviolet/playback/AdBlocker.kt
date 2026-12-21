@@ -124,9 +124,10 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
     /** Playlist URLs (master and qualities) of the backup copies switched to: which player's copy, and its quality. */
     private val copies = ConcurrentHashMap<String, CopyOf>()
     private class CopyOf(val player: PlayerIdentity, val quality: String?)
-    private var otherCopyJob: Job? = null
+    // Set on the player's loading threads and on this scope's, cancelled from the main thread ([reset]).
+    @Volatile private var otherCopyJob: Job? = null
     @Volatile private var lastOtherCopySearch = 0L
-    private var watchJob: Job? = null
+    @Volatile private var watchJob: Job? = null
     @Volatile private var misses = 0
     @Volatile private var lastBreakEnd = 0L
     private val requestedAds: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -203,6 +204,12 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         if (!idle) return
         val name = synchronized(this) { preparedFor.takeIf { prepareJob?.isActive == true } } ?: return
         scope.launch { backups.prepare(name) }
+    }
+
+    /** The player has loaded playlists of this stream, but none for [PLAYLIST_IDLE_MS]: it isn't loading (any more). */
+    private fun playerIdle(): Boolean {
+        val last = lastPlaylistAt
+        return last != 0L && System.currentTimeMillis() - last > PLAYLIST_IDLE_MS
     }
 
     @Synchronized
@@ -480,13 +487,23 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         val mainMedia = variants.values.filterNot { it.audioOnly }.minByOrNull { it.bandwidth }?.uri ?: primaryMediaUrl ?: return
         watchJob?.cancel()
         watchJob = scope.launch {
+            var failures = 0
             while (isActive) {
                 delay(WATCH_MS)
+                var unreachable = false
                 val text = catching {
                     http.newCall(Request.Builder().url(mainMedia).build()).execute().use { if (it.isSuccessful) it.body.string() else null }
                 }.orElse { _ ->
+                    unreachable = true
                     null
                 }
+                // Cancelled during the request (a reload, another stream, a switch back): what it brought is about
+                // a watch that is over, and must not switch a backup back that was switched to since.
+                if (!isActive) break
+                // The request itself failed (the network for a moment), which says nothing about the ads: going
+                // back now would land in the middle of them. Only a main stream that stays out of reach is left.
+                if (unreachable && ++failures < WATCH_FAILURES) continue
+                failures = 0
                 val scan = text?.let { AdFilter.filter(it, remove = false) }
                 if (scan != null && scan.isAdBreak && scan.rollType != "MIDROLL") requestOnePrerollSegment(scan.adSegmentUris)
                 // Gone (expired or stream restarted) or ad-free again: back to the main stream.
@@ -565,6 +582,13 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
             // The main stream's quality the backup was picked for.
             var pickedFor: String? = null
             while (isActive) {
+                // The player loads no playlists (paused, stopped, the stream over): the slots this would fill
+                // aren't asked for, so nothing is fetched until they are (the first playlist then gets the
+                // backup's at once, see [process]).
+                if (playerIdle()) {
+                    delay(REFRESH_MS)
+                    continue
+                }
                 // A plain try: [current] is a var changed here, which a lambda would keep from smart-casting.
                 try {
                     val wanted = currentVariant
@@ -605,7 +629,7 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         }
     }
 
-    private var lingerJob: Job? = null
+    @Volatile private var lingerJob: Job? = null
 
     /** A break ended: keep the backup a while in case another follows straight away, then let it go. */
     private fun stopBackupLater() {
@@ -638,6 +662,10 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         const val RETRY_FIND_MS = 5_000L
         const val KEEP_MS = 3 * 60_000L
         const val WATCH_MS = 2_000L
+        /** This many checks of the main stream in a row that got no answer at all: back to it (it may be gone). */
+        const val WATCH_FAILURES = 3
+        /** Without a playlist from the player for this long, the backup's playlist isn't polled. */
+        const val PLAYLIST_IDLE_MS = 10_000L
         const val MISSES_BEFORE_SWITCH = 2
         const val QUIET_AFTER_BREAK_MS = 60_000L
         /** An announced break must reach the playlist within its length plus this to count as that break. */
