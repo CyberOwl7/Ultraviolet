@@ -64,6 +64,29 @@ class DropsTest {
         assertEquals("Hat", inv.drop("d2")?.second?.name)
     }
 
+    @Test fun `an ID Twitch sends twice is kept once`() {
+        val inv = DropsGql.parseInventory(
+            data(
+                """{"data":{"currentUser":{"inventory":{
+                  "dropCampaignsInProgress":[
+                    {"id":"c1","name":"First","timeBasedDrops":[
+                      {"id":"d1","name":"Cape","requiredMinutesWatched":60},
+                      {"id":"d1","name":"Cape again","requiredMinutesWatched":60}]},
+                    {"id":"c1","name":"Second","timeBasedDrops":[]}],
+                  "gameEventDrops":[
+                    {"id":"e1","name":"Old","lastAwardedAt":"2026-11-01T00:00:00Z"},
+                    {"id":"e1","name":"New","lastAwardedAt":"2026-12-02T00:00:00Z"}]}}}}""",
+            ),
+        )
+        assertEquals("First", inv.inProgress.single().name)
+        assertEquals("Cape", inv.inProgress.single().drops.single().name)
+        assertEquals("New", inv.earned.single().name) // the newest award of it
+        val dash = DropsGql.parseDashboard(
+            data("""{"data":{"currentUser":{"dropCampaigns":[{"id":"c2","name":"Spring"},{"id":"c2","name":"Spring twice"}]}}}"""),
+        )
+        assertEquals("Spring", dash.single().name)
+    }
+
     @Test fun `dashboard campaigns and the current session`() {
         val dash = DropsGql.parseDashboard(
             data("""{"data":{"currentUser":{"dropCampaigns":[{"id":"c2","name":"Spring","status":"UPCOMING","game":{"id":"g2","name":"Other"}},{"id":"c3","name":"Now","status":"ACTIVE","game":{"id":"g3","displayName":"Third"}}]}}}"""),

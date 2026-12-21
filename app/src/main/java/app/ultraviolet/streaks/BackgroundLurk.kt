@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -249,7 +250,7 @@ class BackgroundLurk @Inject constructor(
         }
     }
 
-    private enum class End { TimeUp, Watched, Stopped, TakenOver, Failed }
+    private enum class End { TimeUp, Watched, Stopped, TakenOver, Failed, StreamOver }
 
     /** Main thread: plays [lane] until it is done, counting the time its picture moved. */
     private suspend fun run(lane: Lane) {
@@ -273,6 +274,9 @@ class BackgroundLurk @Inject constructor(
                     exo.prepare()
                     continue
                 }
+                // The stream is over (its playlist closed): nothing more plays here, so the lane, the service and
+                // the notification aren't held until the lurk's time is up.
+                if (exo.playbackState == Player.STATE_ENDED) { end = End.StreamOver; break }
                 if (!exo.isPlaying) continue
                 played += TICK_MS
                 if (!counted && played >= WatchStreaks.WATCHED_AFTER_MS) {
@@ -283,7 +287,8 @@ class BackgroundLurk @Inject constructor(
                 if (s.purpose == LurkPurpose.Streak && played >= LurkPlan.STREAK_LURK_MS) { end = End.Watched; break }
             }
             DebugLog.log(TAG, "Auto-lurk ended: ${end.name.lowercase()} after ${played / 60_000} min played")
-            if (end == End.Failed || (end == End.TimeUp && s.purpose == LurkPurpose.Streak && !counted)) {
+            // A stream that is over isn't tried again either: Twitch can list it as live for a few minutes more.
+            if (end == End.Failed || end == End.StreamOver || (end == End.TimeUp && s.purpose == LurkPurpose.Streak && !counted)) {
                 failed[s.streamId] = System.currentTimeMillis() + FAILED_PAUSE_MS
             }
         } finally {

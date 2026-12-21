@@ -235,7 +235,7 @@ private fun DropsContent(vm: DropsViewModel) {
             header(R.string.drops_section_ready) {
                 if (ready.size > 1) TextButton(onClick = drops::claimAll) { Text(stringResource(R.string.drops_claim_all)) }
             }
-            items(ready, key = { "ready:" + it.second.id }) { (c, d) ->
+            items(ready, key = { "ready:${it.first.id}:" + it.second.id }) { (c, d) ->
                 DropRow(c, d, claiming = d.id in claiming, onClaim = { drops.claimNow(c, d) })
             }
         }

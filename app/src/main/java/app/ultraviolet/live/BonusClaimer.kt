@@ -85,33 +85,35 @@ class BonusClaimer @Inject constructor(
             val token = webLogin.token
             if (token == null || !supported()) return@withContext false
             val signedIn = CompletableDeferred<Boolean>()
-            WebSessionCookies.restoreInProfile(context, PROFILE, token) { signedIn.complete(it) }
-            if (!signedIn.await()) {
-                WebSessionCookies.wipeProfile(context, PROFILE)
-                return@withContext false
-            }
-            val clicked = CompletableDeferred<Unit>()
-            val view = createView(clicked)
-            val host = app.ultraviolet.web.HiddenWebView.attach(view, WIDTH_PX, HEIGHT_PX)
+            // The profile is wiped however this ends (cancelled while signing in, no web view to be had): the login's
+            // cookie never stays behind in it.
             try {
-                DebugLog.log("points", "Pressing the bonus button on Twitch's page (accessibility)")
-                view.loadUrl(ChannelPageLinks.chatUrl(login))
-                val ok = withTimeoutOrNull(TIMEOUT_MS) {
-                    coroutineScope {
-                        // In case the page was ready before the script went in (or reloaded itself).
-                        val again = launch { while (true) { delay(5_000); view.evaluateJavascript(BonusClickScript.SOURCE, null) } }
-                        clicked.await()
-                        again.cancel()
-                    }
-                    true
-                } ?: false
-                // Let Twitch's page send the claim before it goes.
-                if (ok) delay(3_000)
-                DebugLog.log("points", if (ok) "Bonus button pressed on Twitch's page" else "No bonus button on Twitch's page in time")
-                ok
+                WebSessionCookies.restoreInProfile(context, PROFILE, token) { signedIn.complete(it) }
+                if (!signedIn.await()) return@withContext false
+                val clicked = CompletableDeferred<Unit>()
+                val view = createView(clicked)
+                val host = app.ultraviolet.web.HiddenWebView.attach(view, WIDTH_PX, HEIGHT_PX)
+                try {
+                    DebugLog.log("points", "Pressing the bonus button on Twitch's page (accessibility)")
+                    view.loadUrl(ChannelPageLinks.chatUrl(login))
+                    val ok = withTimeoutOrNull(TIMEOUT_MS) {
+                        coroutineScope {
+                            // In case the page was ready before the script went in (or reloaded itself).
+                            val again = launch { while (true) { delay(5_000); view.evaluateJavascript(BonusClickScript.SOURCE, null) } }
+                            clicked.await()
+                            again.cancel()
+                        }
+                        true
+                    } ?: false
+                    // Let Twitch's page send the claim before it goes.
+                    if (ok) delay(3_000)
+                    DebugLog.log("points", if (ok) "Bonus button pressed on Twitch's page" else "No bonus button on Twitch's page in time")
+                    ok
+                } finally {
+                    runCatching { host?.removeView(view) }
+                    runCatching { view.stopLoading(); view.destroy() }
+                }
             } finally {
-                runCatching { host?.removeView(view) }
-                runCatching { view.stopLoading(); view.destroy() }
                 WebSessionCookies.wipeProfile(context, PROFILE)
             }
         }

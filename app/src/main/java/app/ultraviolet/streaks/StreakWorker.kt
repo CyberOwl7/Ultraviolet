@@ -285,6 +285,8 @@ class StreakWorker @AssistedInject constructor(
         streaks.session(channel.id)?.let { streaks.sawOffline(channel.id, it) }
         var missed = streaks.missedStream(channel.id)
         if (missed?.handled == true) return
+        // Its save is playing right now (it reads as not saved until it played through): left to that save.
+        if (saver.savingChannel == channel.id) return
         // Watched here: Twitch may still have suspended the streak (that watch didn't count), which its answer tells.
         val session = missed?.session ?: streaks.session(channel.id)?.takeIf {
             WatchStreaks.asksAfterStream(streaks.status(channel.id, live = false, marked = true), it)

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -84,7 +85,7 @@ class WatchReporter @Inject constructor(
         .stateIn(scope, SharingStarted.Eagerly, false)
 
     /** The web login's user ID, per account (Twitch's validate endpoint; asked once per account and run). */
-    private var account: Pair<String, String>? = null
+    @Volatile private var account: Pair<String, String>? = null
     /** Channel login → (read at, its stream or null), re-read every [STREAM_REREAD_MS] (a restart gets a new ID). */
     private val streams = ConcurrentHashMap<String, Pair<Long, Stream?>>()
     private val sent = AtomicInteger()
@@ -119,9 +120,11 @@ class WatchReporter @Inject constructor(
 
     /** Runs until the account or the setting changes (collectLatest cancels it). */
     private suspend fun count(account: String): Unit = coroutineScope {
-        DebugLog.log("streaks", "Minute-watched reports on (as $account)")
+        DebugLog.log("streaks", "Minute-watched reports on")
         val perMinute = (MinuteWatched.EVERY_MS / 1000).toInt()
         while (true) {
+            // Nothing plays anywhere (no player, tile or lurk registered): waits for one instead of waking every second.
+            if (watches.value.isEmpty()) watches.first { it.isNotEmpty() }
             // Count the seconds the picture moved; report once a full minute of them is together.
             delay(1_000)
             val credited = withContext(Dispatchers.Main.immediate) {
@@ -144,14 +147,14 @@ class WatchReporter @Inject constructor(
         val userId = userId(account) ?: return
         val s = w.stream ?: stream(w.login)
         if (s == null) {
-            DebugLog.log("streaks", "Minute watched not reported: ${w.login} isn't live (or couldn't be read)")
+            DebugLog.log("streaks", "Minute watched not reported: the channel isn't live (or couldn't be read)")
             return
         }
         when (val result = spade.send(MinuteWatched.Watch(userId, s.userId, s.userLogin.ifEmpty { w.login }, s.id, s.gameId, s.gameName))) {
             is MinuteWatched.Result.Sent -> {
                 val n = sent.incrementAndGet()
                 // The first one and then every 10th, so the log shows it working without filling up.
-                if (n == 1 || n % 10 == 0) DebugLog.log("streaks", "Minute watched reported to Twitch for ${w.login} ($n so far, HTTP ${result.status})")
+                if (n == 1 || n % 10 == 0) DebugLog.log("streaks", "Minute watched reported to Twitch ($n so far, HTTP ${result.status})")
             }
             is MinuteWatched.Result.Refused -> DebugLog.warn("streaks", "Twitch refused the minute-watched report (HTTP ${result.status})")
             is MinuteWatched.Result.Failed -> {
