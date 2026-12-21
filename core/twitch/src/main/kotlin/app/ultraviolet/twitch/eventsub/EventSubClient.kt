@@ -170,12 +170,15 @@ class EventSubClient(
 
     private suspend fun createAll(session: String, list: List<Entry>) {
         for (entry in list) {
+            // The session was left meanwhile (the socket dropped), or the entry isn't wanted any more: nothing to
+            // create. The next session creates what is still wanted.
+            if (!mutex.withLock { isCurrent(session, entry) }) continue
             catching {
                 val created = helix.createWebSocketSubscription(
                     entry.spec.type, entry.spec.version, entry.spec.condition, session,
                 )
                 val kept = mutex.withLock {
-                    (sessionId == session && entries[entry.spec] === entry).also {
+                    isCurrent(session, entry).also {
                         if (it) {
                             entry.id = created.id
                             failed.remove(entry.spec)
@@ -190,11 +193,17 @@ class EventSubClient(
             }.orElse { e ->
                 val reason = (e as? TwitchApiException)?.message ?: e.toString()
                 if ((e as? TwitchApiException)?.status == 409) continue // already subscribed on this session
-                mutex.withLock { failed += entry.spec }
-                problems.emit(EventSubEvent.Failed(entry.spec, reason))
+                // A request that failed because its session went away while it was out (the network dropped, so the
+                // socket and this request went together) is no refusal: the next session subscribes again. Reported
+                // as one, chat fell back to anonymous IRC for the rest of its time on screen.
+                val refused = mutex.withLock { isCurrent(session, entry).also { if (it) failed += entry.spec } }
+                if (refused) problems.emit(EventSubEvent.Failed(entry.spec, reason))
             }
         }
     }
+
+    /** Whether [session] is still the live session and [entry] still the wanted subscription. Call with [mutex] held. */
+    private fun isCurrent(session: String, entry: Entry): Boolean = sessionId == session && entries[entry.spec] === entry
 
     // ---- Connection --------------------------------------------------------------------------------------------
 

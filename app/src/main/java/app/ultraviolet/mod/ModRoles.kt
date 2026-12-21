@@ -40,7 +40,7 @@ class ModRoles @Inject constructor(
         val cached = dao.moderatedChannelsNow(me.userId)
         val listed = cached.any { it.channelId == channelId }
         // Listed: recheck now and then (mod status can be taken away). Not listed: recheck sooner.
-        if (age(cached) <= if (listed) MAX_AGE_MS else RECHECK_MS) return listed
+        if (age(me.userId, cached) <= if (listed) MAX_AGE_MS else RECHECK_MS) return listed
         // Offline or failing: keep the cached answer.
         if (runCatching { refresh() }.isFailure) return listed
         return dao.moderatedChannelsNow(me.userId).any { it.channelId == channelId }
@@ -55,13 +55,14 @@ class ModRoles @Inject constructor(
         }
         // An empty list leaves no row to carry the time, so remember it here (until the app restarts).
         dao.replaceModeratedChannels(me.userId, rows)
-        if (rows.isEmpty()) lastEmptyRefresh = now
+        if (rows.isEmpty()) lastEmptyRefresh = me.userId to now
     }
 
-    @Volatile private var lastEmptyRefresh = 0L
+    /** The account whose list came back empty, and when: another account's empty list says nothing about this one. */
+    @Volatile private var lastEmptyRefresh: Pair<String, Long>? = null
 
-    private fun age(rows: List<ModeratedChannelRow>): Long {
-        val fetched = rows.maxOfOrNull { it.fetchedAt } ?: lastEmptyRefresh
+    private fun age(ownerId: String, rows: List<ModeratedChannelRow>): Long {
+        val fetched = rows.maxOfOrNull { it.fetchedAt } ?: lastEmptyRefresh?.takeIf { it.first == ownerId }?.second ?: 0L
         return System.currentTimeMillis() - fetched
     }
 

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteUsage
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -60,14 +61,15 @@ class EmoteUsageStore @Inject constructor(
             for (signal in usageDirty) {
                 delay(WRITE_DELAY_MS)
                 val snapshot = _usage.value
-                context.emoteUsageStore.edit { it[usageKey] = TwitchJson.encodeToString(StoredUsage.serializer(), StoredUsage.of(snapshot)) }
+                // A write that fails (disk full) is tried again with the next change, instead of ending this loop.
+                catching { context.emoteUsageStore.edit { it[usageKey] = TwitchJson.encodeToString(StoredUsage.serializer(), StoredUsage.of(snapshot)) } }
             }
         }
         scope.launch {
             for (signal in roomsDirty) {
                 delay(ROOMS_WRITE_DELAY_MS)
                 val snapshot = synchronized(rooms) { trimmedRooms() }
-                context.emoteUsageStore.edit { it[roomsKey] = TwitchJson.encodeToString(StoredRooms.serializer(), snapshot) }
+                catching { context.emoteUsageStore.edit { it[roomsKey] = TwitchJson.encodeToString(StoredRooms.serializer(), snapshot) } }
             }
         }
     }

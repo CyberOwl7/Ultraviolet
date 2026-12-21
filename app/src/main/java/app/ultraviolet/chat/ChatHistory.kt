@@ -103,10 +103,10 @@ class ChatHistory @Inject constructor(
         return catching {
             withTimeoutOrNull(ARCHIVE_TIMEOUT_MS) { fromArchive(prefs.archiveUrl, login, before, cursor) }
                 ?: EarlierChat(emptyList(), done = false, failed = true).also {
-                    DebugLog.warn(TAG, "Chat log service: no answer within ${ARCHIVE_TIMEOUT_MS / 1000} s for $login (the next tap goes on)")
+                    DebugLog.warn(TAG, "Chat log service: no answer within ${ARCHIVE_TIMEOUT_MS / 1000} s (the next tap goes on)")
                 }
         }.orElse { e ->
-            DebugLog.warn(TAG, "Chat log service failed for $login: ${e.javaClass.simpleName}: ${e.message}")
+            DebugLog.warn(TAG, "Chat log service failed: ${e.javaClass.simpleName}")
             EarlierChat(emptyList(), done = false, failed = true)
         }
     }

@@ -38,7 +38,10 @@ object ChatLinks {
             }
             val raw = text.substring(m.range.first, end)
             if (raw.isEmpty() || '.' !in raw) return@mapNotNull null
-            Found(m.range.first, end, if (raw.contains("://")) raw else "https://$raw")
+            // Only a link that starts with its scheme has one: "://" further in (web.archive.org/web/2020/https://…)
+            // is part of a bare address, which still needs https:// in front.
+            val hasScheme = raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)
+            Found(m.range.first, end, if (hasScheme) raw else "https://$raw")
         }.toList()
     }
 

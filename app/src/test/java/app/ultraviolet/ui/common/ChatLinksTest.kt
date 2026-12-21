@@ -19,6 +19,16 @@ class ChatLinksTest {
     }
 
     @Test
+    fun `a bare address with another address inside still gets its scheme`() {
+        assertEquals(
+            listOf("https://web.archive.org/web/2020/https://example.com/a"),
+            urls("web.archive.org/web/2020/https://example.com/a"),
+        )
+        assertEquals(listOf("https://example.com/?u=http://x.io/y"), urls("see example.com/?u=http://x.io/y now"))
+        assertEquals(listOf("HTTPS://Example.com/x"), urls("HTTPS://Example.com/x"))
+    }
+
+    @Test
     fun chatWordsAreNotLinks() {
         assertTrue(urls("e.g. file.txt Mr.Me go.to v1.2.3").isEmpty())
         assertTrue(urls("mail me@example.com").isEmpty())
