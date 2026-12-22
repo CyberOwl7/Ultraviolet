@@ -15,9 +15,9 @@ import app.ultraviolet.mod.ModRoles
 import app.ultraviolet.mod.db.ModNote
 import app.ultraviolet.mod.db.StoredMessage
 import app.ultraviolet.session.SessionStore
-import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.helix.ChatSettings
 import app.ultraviolet.twitch.helix.ChatSettingsUpdate
@@ -33,7 +33,6 @@ import app.ultraviolet.twitch.moderation.SpikeDetector
 import app.ultraviolet.twitch.moderation.SpikeLevel
 import app.ultraviolet.twitch.moderation.SpikeStats
 import app.ultraviolet.twitch.moderation.after
-import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.ChannelRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -190,11 +189,7 @@ class ChannelModViewModel @Inject constructor(
 
     private suspend fun start() {
         val me = session.account ?: return
-        val channel = catching {
-            directory.user(login) // shared with the rest of the channel screen
-        }.orElse { _ ->
-            null
-        } ?: return
+        val channel = directory.userOnceReachable(login) ?: return // shared with the rest of the channel screen
         if (!roles.canModerate(channel.id)) return
         _channelId.value = channel.id
         _isMod.value = true
@@ -253,7 +248,8 @@ class ChannelModViewModel @Inject constructor(
                     pendingHistory += m
                 }
             }
-            is ChatEvent.Notice -> if (event.kind == "raid") synchronized(lock) { detector.onRaid(now, event.text) }
+            // By category: a raid on another channel of a Shared Chat session (a kind of its own) fills this chat too.
+            is ChatEvent.Notice -> if (event.info.category == NoticeCategory.RAID) synchronized(lock) { detector.onRaid(now, event.text) }
             is ChatEvent.MessageDeleted -> history.markDeleted(event.messageId)
             is ChatEvent.UserCleared -> _channelId.value?.let { history.markUserCleared(it, event.userId) }
             else -> Unit
@@ -537,10 +533,19 @@ class ChannelModViewModel @Inject constructor(
         }
     }
 
+    private var lockdownJob: Job? = null
+
     /** Followers-only (10 min) plus emote-only in one tap; [liftLockdown] restores exactly what was there. */
     fun lockdown() {
-        val before = _bar.value.settings ?: ChatSettings()
-        act { ch ->
+        val ch = channel() ?: return
+        // A second tap mustn't take the locked modes for the ones to go back to.
+        if (lockdownJob?.isActive == true || _bar.value.lockdownBefore != null) return
+        lockdownJob = viewModelScope.launch {
+            // Not loaded yet: read them first, or lifting the lockdown would switch off modes that were on.
+            val before = _bar.value.settings ?: when (val r = actions.chatSettings(ch)) {
+                is ModResult.Ok -> r.value
+                is ModResult.Failed -> return@launch failed(r.error, R.string.mod_modes_failed)
+            }
             when (val r = actions.updateChatSettings(ch, Lockdown.apply())) {
                 is ModResult.Ok -> {
                     _bar.update { it.copy(settings = r.value, lockdownBefore = before) }

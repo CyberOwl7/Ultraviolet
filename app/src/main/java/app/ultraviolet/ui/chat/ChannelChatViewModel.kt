@@ -672,7 +672,7 @@ class ChannelChatViewModel @Inject constructor(
     }
 
     private suspend fun start() {
-        val user = runCatching { directory.user(login) }.getOrNull() ?: return
+        val user = directory.userOnceReachable(login) ?: return
         _channel.value = user
         _channels.update { it + (user.id to user.tag()) }
         viewModelScope.launch { loadBadges(user) }

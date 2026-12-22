@@ -188,7 +188,7 @@ class MultiStreams @Inject constructor(@ApplicationContext private val context: 
 
         /**
          * [s] with [new] in [old]'s place, keeping whether it was heard and its ear. When [new] is already in the
-         * view, [old] just goes (as [remove] would), so no channel shows twice.
+         * view, [old] just goes, so no channel shows twice; [new] is heard then if [old] was the only one heard.
          */
         internal fun withReplaced(s: MultiViewSetup, old: String, new: String): MultiViewSetup {
             val index = s.logins.indexOf(old)
@@ -197,6 +197,8 @@ class MultiStreams @Inject constructor(@ApplicationContext private val context: 
                 val list = s.logins - old
                 val heard = s.logins.getOrNull(s.audio)?.takeIf { it != old }
                     ?: s.logins.firstOrNull { it in s.alsoHeard && it != old }
+                    // Only the raider was heard: the sound goes on with the channel it raided.
+                    ?: new.takeIf { old in s.heard }
                 return s.copy(
                     logins = list,
                     audio = heard?.let { list.indexOf(it) } ?: -1,

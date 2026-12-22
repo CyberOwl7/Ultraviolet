@@ -51,20 +51,22 @@ import kotlinx.coroutines.delay
  * The channel screen's side of [ChannelLiveViewModel], outside any layout (so it also works in PiP): the live viewer
  * count into the stream info, following a raid when the setting asks for it, and ending playback gracefully when the
  * stream went offline (the player plays out what it has buffered first, then stops instead of retrying).
+ * [mayFollow] false: a raid waits (as long as following it still makes sense) until the user is done where they are.
  */
 @Composable
-fun ChannelLiveEffects(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltViewModel()) {
+fun ChannelLiveEffects(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltViewModel(), mayFollow: Boolean = true) {
     val viewers by live.viewers.collectAsStateWithLifecycle()
     LaunchedEffect(viewers) { viewers?.let(vm::onLiveViewers) }
 
     val follow by live.follow.collectAsStateWithLifecycle()
     val actions = LocalAppActions.current
-    LaunchedEffect(follow) {
-        val f = follow ?: return@LaunchedEffect
+    LaunchedEffect(follow, mayFollow) {
+        val f = follow?.takeIf { mayFollow } ?: return@LaunchedEffect
         live.followed()
         // Held while the screen was stopped (app in the background): too late to jump now; the banner stays.
         if (System.currentTimeMillis() - f.atMillis > StreamLive.FOLLOW_WITHIN_MS) return@LaunchedEffect
         // The current stream goes into the mini player or stops, as when opening any channel (ChannelScreen).
+        vm.carryChoicesTo(f.login)
         actions.followRaid(f.login, vm.state.value.login)
     }
 
@@ -99,15 +101,16 @@ fun ChannelLiveEffects(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltVi
 /**
  * The channel screen's live effects for its stream playing on in the mini player without the screen: a raid followed
  * (Settings › Live events › Follow raids) opens the raided channel, a stream that ended plays out and stops. [owner]:
- * the screen's kept view models (ChannelScreenStores.existing); nothing happens if it never made them.
+ * the screen's kept view models (ChannelScreenStores.existing); nothing happens if it never made them. [mayFollow]
+ * false: the screen on top mustn't be covered now (a twitch.tv page with a purchase or a login under way).
  */
 @Composable
-fun MiniPlayerLiveEffects(owner: androidx.lifecycle.ViewModelStoreOwner) {
+fun MiniPlayerLiveEffects(owner: androidx.lifecycle.ViewModelStoreOwner, mayFollow: Boolean) {
     val models = remember(owner) {
         val provider = androidx.lifecycle.ViewModelProvider(owner.viewModelStore, NoNewViewModels)
         runCatching { provider[ChannelViewModel::class.java] to provider[ChannelLiveViewModel::class.java] }.getOrNull()
     } ?: return
-    ChannelLiveEffects(models.first, models.second)
+    ChannelLiveEffects(models.first, models.second, mayFollow)
 }
 
 /** Only view models that already exist are read (the mini player must not start a channel screen's work). */

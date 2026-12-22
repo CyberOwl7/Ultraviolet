@@ -79,7 +79,7 @@ class LiveBannersViewModel @Inject constructor(
     }
 
     private suspend fun start() {
-        val user = runCatching { directory.user(login) }.getOrNull() ?: return
+        val user = directory.userOnceReachable(login) ?: return
         val own = session.account?.userId == user.id
         state.skipPollsAndPredictions = own
         state.skipPins = own || (session.account != null && runCatching { modRoles.canModerate(user.id) }.getOrDefault(false))

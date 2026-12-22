@@ -55,6 +55,18 @@ class ChannelDirectory @Inject constructor(
     /** The user [login], or null when there's none; asks up to three times. Throws when Twitch can't be asked. */
     suspend fun user(login: String): User? = users.get(login.lowercase() to loggedIn)
 
+    /**
+     * As [user], for what listens as long as its screen is open: while Twitch can't be asked (no network yet), it
+     * asks again, less and less often, instead of throwing.
+     */
+    suspend fun userOnceReachable(login: String): User? {
+        var wait = USER_AGAIN_MS
+        while (true) {
+            catching { return user(login) }.orElse { _ -> delay(wait) }
+            wait = (wait * 2).coerceAtMost(USER_AGAIN_MAX_MS)
+        }
+    }
+
     suspend fun users(logins: List<String>): List<User> = when {
         logins.isEmpty() -> emptyList()
         loggedIn -> logins.chunked(100).flatMap { helix.getUsers(logins = it) }
@@ -110,6 +122,8 @@ class ChannelDirectory @Inject constructor(
         const val USER_TTL_MS = 30_000L
         const val USER_ATTEMPTS = 3
         const val USER_RETRY_MS = 1_000L
+        const val USER_AGAIN_MS = 5_000L
+        const val USER_AGAIN_MAX_MS = 60_000L
         const val GLOBAL_BADGES_TTL_MS = 6 * 60 * 60_000L
     }
 }
