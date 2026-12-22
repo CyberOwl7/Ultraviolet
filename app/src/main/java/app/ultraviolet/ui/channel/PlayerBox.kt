@@ -3,6 +3,7 @@ package app.ultraviolet.ui.channel
 import android.widget.Toast
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -176,8 +177,10 @@ fun PlayerBox(
     var controls by remember { mutableStateOf(true) }
     var tick by remember { mutableIntStateOf(0) }
     fun poke() { tick++ } // restarts the controls' hide timer
-    LaunchedEffect(controls, tick) {
-        if (controls) {
+    // The player's menu belongs to the controls and would close with them: they stay while it's open.
+    var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(controls, tick, menuOpen) {
+        if (controls && !menuOpen) {
             delay(3500)
             controls = false
         }
@@ -370,7 +373,7 @@ fun PlayerBox(
                         IconButton(onClick = { onRefresh(); poke() }) {
                             Icon(Icons.Default.Refresh, stringResource(R.string.refresh_stream), tint = Color.White)
                         }
-                        PlayerMenuButton(player, menu) { poke() }
+                        PlayerMenuButton(player, menu) { menuOpen = it }
                     }
                 }
                 if (video is VideoState.Ready && player != null && !adNoteShown) {
@@ -642,14 +645,20 @@ private fun NeedsTwitchMessage(login: String, onRetry: () -> Unit) {
 
 /** Auto, each video quality the stream offers, audio only, then the low-latency / stats / lurk switches. */
 @Composable
-private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onUse: () -> Unit) {
+private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    if (open) {
+        DisposableEffect(Unit) {
+            onOpen(true)
+            onDispose { onOpen(false) }
+        }
+    }
     Box {
-        IconButton(onClick = { open = true; onUse() }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
+        IconButton(onClick = { open = true }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
         AppDropdownMenu(open, onDismissRequest = { open = false }) {
             val params = player.trackSelectionParameters
             val auto = !menu.audioOnly && params.overrides.isEmpty()
-            ChoiceMenuItem(stringResource(R.string.quality_auto), auto, onClick = {
+            ChoiceMenuItem(stringResource(R.string.quality_auto), auto, indent = true, onClick = {
                 player.trackSelectionParameters = params.buildUpon().clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
                 menu.onAudioOnly(false)
                 open = false
@@ -667,7 +676,7 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onUse: () -> Unit
                 val codec = VideoCodec.of(group.getTrackFormat(i).codecs)
                 val label = if (name in repeated && codec != VideoCodec.Unknown) "$name · ${codec.label}" else name
                 val selected = !menu.audioOnly && params.overrides[group.mediaTrackGroup]?.trackIndices?.contains(i) == true
-                ChoiceMenuItem(label, selected, onClick = {
+                ChoiceMenuItem(label, selected, indent = true, onClick = {
                     player.trackSelectionParameters = params.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
                         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
@@ -676,7 +685,7 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onUse: () -> Unit
                 })
             }
             // Only Twitch's audio rendition is loaded (not just the picture hidden), so it really saves data.
-            ChoiceMenuItem(stringResource(R.string.audio_only), menu.audioOnly, onClick = {
+            ChoiceMenuItem(stringResource(R.string.audio_only), menu.audioOnly, icon = Icons.Default.Headphones, onClick = {
                 player.trackSelectionParameters = params.buildUpon().clearOverrides().build()
                 menu.onAudioOnly(!menu.audioOnly)
                 open = false

@@ -3,6 +3,7 @@ package app.ultraviolet.ui.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
@@ -328,6 +329,7 @@ fun HomeScreen(
                         }
                     }
                 }
+                val lift by animateDpAsState(if (barAtTop || !barVisible) 0.dp else BAR_SPACE - 16.dp, Motion.move(), label = "together")
                 ExtendedFloatingActionButton(
                     onClick = { if (held) held = false else openMultiView() },
                     interactionSource = fabInteractions,
@@ -335,8 +337,8 @@ fun HomeScreen(
                     expanded = barVisible,
                     icon = { Icon(Icons.Default.GridView, if (barVisible) null else together) },
                     text = { Text(together) },
-                    // Above the tab bar when that is at the bottom.
-                    modifier = Modifier.padding(bottom = if (barAtTop) 0.dp else BAR_SPACE - 16.dp),
+                    // Above the tab bar when that is at the bottom; down in the corner while the bar is away.
+                    modifier = Modifier.padding(bottom = lift),
                 )
             }
         },
@@ -462,7 +464,7 @@ fun HomeScreen(
                 val page = MaterialTheme.colorScheme.background
                 val fade = remember(page) { Brush.verticalGradient(0f to page, 0.7f to page.copy(alpha = 0.92f), 1f to page.copy(alpha = 0f)) }
                 HidingBar(barVisible && current != HomePage.Settings, top = true, gap = 0.dp, Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-                  BoxWithConstraints(Modifier.fillMaxWidth().background(fade).padding(horizontal = 12.dp, vertical = HEADER_PAD)) {
+                  BoxWithConstraints(Modifier.fillMaxWidth().background(fade).padding(horizontal = 16.dp, vertical = HEADER_PAD)) {
                     // Narrow screens (or big text) with categories: the categories keep the room, the name goes.
                     val showName = sections.size <= 1 || maxWidth >= NAME_MIN_WIDTH
                     val nameMax = maxWidth * NAME_MAX_FRACTION
@@ -474,7 +476,7 @@ fun HomeScreen(
                         if (showName) {
                             Text(
                                 stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp).widthIn(max = nameMax),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = nameMax),
                             )
                         }
                         // The pills drop labels to fit the room they get (PillTabBar).

@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.channel
 
-import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.scaleIn
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
@@ -70,8 +68,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -211,7 +207,7 @@ fun ChatList(
     Box(modifier) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             if (earlier != null && header == 1) {
@@ -343,12 +339,7 @@ private fun MessageRow(
             if (m.rewardId != null) RedemptionHeader(m, line.count, decor, fontSize)
             else powerUpOf(m.messageType)?.let { PowerUpHeader(it, m, decor, fontSize) }
             m.reply?.let { r ->
-                Text(
-                    "↪ @${r.parentUserLogin}: ${r.parentText}",
-                    fontSize = (fontSize.value * 0.85f).sp,
-                    color = muted,
-                    maxLines = 1,
-                )
+                ChatLabel(AnnotatedString("↪ @${r.parentUserLogin}: ${r.parentText}"), fontSize, muted)
             }
             ChatLineBody(text, inline, fontSize, onTextLayout = { layout = it }, modifier = Modifier.onPlaced { textTop = it.positionInParent().y })
             if (!line.deleted) decor.messageExtra?.invoke(m)
@@ -377,16 +368,8 @@ private fun MessageMenu(
     canAct: Boolean,
     decor: ChatDecor = ChatDecor(),
 ) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        MessageMenuExtras(m, onDismiss, decor, showUserCard = mod == null)
-        // Only where one can write: not for guests, nor in a past video's chat.
-        if (decor.onMention != null) MenuEntry(R.string.chat_reply, Icons.AutoMirrored.Filled.Reply) { onDismiss(); onReply(m) }
-        MenuEntry(R.string.chat_copy, Icons.Default.ContentCopy) {
-            onDismiss()
-            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.displayName, m.text))) }
-        }
+        MessageMenuExtras(m, onDismiss, onReply, decor, showUserCard = mod == null)
         if (mod == null) return@AppDropdownMenu
         HorizontalDivider()
         MenuEntry(R.string.mod_user_card, Icons.Default.AccountBox) { onDismiss(); mod.onUser(m) }

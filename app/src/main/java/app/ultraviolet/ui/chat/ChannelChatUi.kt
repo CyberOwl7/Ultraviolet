@@ -66,10 +66,11 @@ import app.ultraviolet.twitch.publicapi.RedeemResult
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.VoteRow
+import app.ultraviolet.ui.common.percent
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.PredictionBlue
 import app.ultraviolet.ui.theme.PredictionPink
-import app.ultraviolet.ui.theme.TwitchPurple
+import app.ultraviolet.ui.theme.twitchPurpleText
 import app.ultraviolet.websession.WebSessionPurpose
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.twitch.helix.Poll
@@ -305,7 +306,7 @@ internal fun PollBanner(poll: Poll, onDismiss: () -> Unit) {
             val top = if (poll.isActive || poll.totalVotes == 0) -1 else poll.choices.maxOf { it.votes }
             poll.choices.forEach { c ->
                 VoteRow(
-                    c.title, "${c.votes * 100 / total}% · ${compactCount(c.votes)}", c.votes / total.toFloat(),
+                    c.title, "${percent(c.votes.toLong(), total.toLong())}% · ${compactCount(c.votes)}", c.votes / total.toFloat(),
                     won = c.votes == top, style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -334,7 +335,7 @@ internal fun PredictionBanner(p: Prediction, onDismiss: () -> Unit) {
             val total = p.outcomes.sumOf { it.channelPoints }.coerceAtLeast(1)
             p.outcomes.forEach { o ->
                 VoteRow(
-                    o.title, "${o.channelPoints * 100 / total}% · ${compactCount(o.users)}", o.channelPoints / total.toFloat(),
+                    o.title, "${percent(o.channelPoints, total)}% · ${compactCount(o.users)}", o.channelPoints / total.toFloat(),
                     won = p.status == "RESOLVED" && o.id == p.winningOutcomeId,
                     color = if (o.color.equals("PINK", ignoreCase = true)) PredictionPink else PredictionBlue,
                     style = MaterialTheme.typography.bodySmall,
@@ -409,7 +410,7 @@ private fun PointsRow(
             if (onBits != null) {
                 val bitsLabel = stringResource(R.string.bits_open)
                 IconButton(onClick = onBits, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Diamond, bitsLabel, Modifier.size(18.dp), tint = TwitchPurple)
+                    Icon(Icons.Default.Diamond, bitsLabel, Modifier.size(18.dp), tint = twitchPurpleText)
                 }
             }
             // A bonus chest waits (live points events or the last read); tap: claim it with Twitch's own button.
@@ -623,7 +624,7 @@ private fun ViewerActions(
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(CHIP_LINES)) {
         app.ultraviolet.ui.live.GiftedSubsLine(lines, userId) // "Gifted N subs here", when chat said so
         if (!isMe && chatVm.loggedIn) {
             AssistChip(onClick = { vm.inserts.insert("@$login "); onDone() }, label = { Text(stringResource(R.string.chat_mention)) })

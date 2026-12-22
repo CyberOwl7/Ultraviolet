@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * A bar filled up to [progress] (0 to 1), as wide as its place: votes, drops, downloads. Without the dot Material puts
@@ -38,7 +39,7 @@ fun ProgressBar(progress: () -> Float, modifier: Modifier = Modifier, color: Col
 /** One choice of a poll or prediction: its name (ticked and bold if it [won]), its numbers, and its [share] as a bar. */
 @Composable
 fun VoteRow(name: String, numbers: String, share: Float, won: Boolean, color: Color = MaterialTheme.colorScheme.primary, style: TextStyle = LocalTextStyle.current) {
-    Column {
+    Column(Modifier.padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (won) "✓ $name" else name,
@@ -54,3 +55,6 @@ fun VoteRow(name: String, numbers: String, share: Float, won: Boolean, color: Co
         ProgressBar({ shown }, Modifier.padding(top = 1.dp), color)
     }
 }
+
+/** [part] of [total] in whole percent, rounded; 0 of nothing. */
+fun percent(part: Long, total: Long): Int = if (total <= 0) 0 else (part * 100.0 / total).roundToInt()

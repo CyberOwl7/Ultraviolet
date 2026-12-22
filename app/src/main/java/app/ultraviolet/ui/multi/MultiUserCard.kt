@@ -31,6 +31,7 @@ import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatLine
+import app.ultraviolet.ui.chat.CHIP_LINES
 import app.ultraviolet.ui.chat.CardHistoryText
 import app.ultraviolet.ui.chat.ViewerCardFacts
 import app.ultraviolet.ui.chat.ViewerCardHeader
@@ -80,7 +81,7 @@ internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: Ch
             item {
                 val login = m.login
                 val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(CHIP_LINES)) {
                     if (!card.isMe && vm.canSend) {
                         AssistChip(onClick = { vm.inserts.insert("@$login "); done() }, label = { Text(stringResource(R.string.chat_mention)) })
                         val last = lines.lastOrNull { it is ChatLine.Message && it.message.userId == m.userId && it.message.channelId == m.channelId && !it.deleted } as? ChatLine.Message

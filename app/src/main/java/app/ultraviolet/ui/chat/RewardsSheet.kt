@@ -70,6 +70,7 @@ import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
 import app.ultraviolet.ui.theme.TwitchPurple
+import app.ultraviolet.ui.theme.twitchPurpleText
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
@@ -128,7 +129,7 @@ fun RewardsSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.rewards_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 ui.bits?.let {
-                    Icon(Icons.Default.Diamond, stringResource(R.string.rewards_bits, compactCount(it.coerceAtLeast(0))), Modifier.size(16.dp), tint = TwitchPurple)
+                    Icon(Icons.Default.Diamond, stringResource(R.string.rewards_bits, compactCount(it.coerceAtLeast(0))), Modifier.size(16.dp), tint = twitchPurpleText)
                     Text(" " + compactCount(it.coerceAtLeast(0)), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 12.dp))
                 }
                 ui.balance?.let {
@@ -307,7 +308,7 @@ private fun ColumnScope.PowerUpsList(
         Text(
             stringResource(R.string.rewards_power_ups_bits_title),
             style = MaterialTheme.typography.labelLarge,
-            color = TwitchPurple,
+            color = twitchPurpleText,
             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
         )
         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -338,7 +339,7 @@ private fun ColumnScope.PowerUpsList(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(TwitchPurple.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Diamond, null, Modifier.size(22.dp), tint = TwitchPurple)
+            Icon(Icons.Default.Diamond, null, Modifier.size(22.dp), tint = twitchPurpleText)
         }
         Text(
             stringResource(R.string.rewards_power_ups_bits),
@@ -378,7 +379,7 @@ private fun PowerUpRow(p: ChannelPoints.PowerUp, blocker: String?, busy: Boolean
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         } else if (p.bitsPriced) {
-            Icon(Icons.Default.Diamond, null, Modifier.size(16.dp), tint = TwitchPurple)
+            Icon(Icons.Default.Diamond, null, Modifier.size(16.dp), tint = twitchPurpleText)
             Spacer(Modifier.width(2.dp))
             // Twitch doesn't always say a Bits price: then just "Bits", never a made-up number.
             Text(p.bits?.let { compactCount(it.coerceAtLeast(0)) } ?: stringResource(R.string.rewards_bits_price_unknown), style = MaterialTheme.typography.labelLarge)

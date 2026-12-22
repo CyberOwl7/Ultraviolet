@@ -36,6 +36,7 @@ import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.PredictionEnd
+import app.ultraviolet.ui.common.percent
 import app.ultraviolet.ui.theme.PredictionBlue
 import app.ultraviolet.ui.theme.PredictionPink
 
@@ -181,7 +182,6 @@ private fun PredictionView(p: Prediction, now: Long) {
     }
 }
 
-private fun percent(part: Long, total: Long): Int = if (total <= 0) 0 else (part * 100 / total).toInt()
 
 @Composable
 private fun PollForm(enabled: Boolean, onCreate: (String, List<String>, Int, Int?) -> Unit) {

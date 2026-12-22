@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -33,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.twitch.live.HypeTrain
 import app.ultraviolet.twitch.live.PinnedChat
+import app.ultraviolet.ui.channel.readableNameColor
 import app.ultraviolet.ui.chat.BannerFrame
 import app.ultraviolet.ui.chat.PollBanner
 import app.ultraviolet.ui.chat.PredictionBanner
@@ -41,7 +43,6 @@ import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
-import app.ultraviolet.ui.common.parseHexColor
 import app.ultraviolet.ui.theme.Flame
 import kotlinx.coroutines.delay
 
@@ -79,7 +80,7 @@ private fun PinBanner(pin: PinnedChat, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            val nameColor = parseHexColor(pin.senderColor) ?: MaterialTheme.colorScheme.onSurface
+            val nameColor = readableNameColor(pin.senderColor, pin.senderId, dark = MaterialTheme.colorScheme.background.luminance() < 0.5f)
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = nameColor, fontWeight = FontWeight.Bold)) { append(pin.senderName) }

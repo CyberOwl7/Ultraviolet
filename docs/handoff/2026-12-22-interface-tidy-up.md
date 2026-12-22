@@ -23,6 +23,10 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
   `weight(1f, fill = false)` beside a tiny spacer doesn't hand on the room the text leaves, and the buttons bunch up.
 - `BrowseViewModel.typed` is the search box's text; `state` arrives a moment later, which lost letters.
 - A message's menu has Mention and Reply only where `ChatDecor.onMention` is set (not for guests or past videos).
+- `ChatLabel` (ChatHighlight.kt) is the small line in or over a chat message. Text with only a `fontSize` keeps the theme's
+  24 sp line height, which leaves a gap over small text: give it a `lineHeight` too (`LINE_HEIGHT`).
+- `twitchPurpleText` (Theme.kt) for text and small icons in Twitch's purple; `TwitchPurple` is for areas.
+- The controls over the video stay while the player's menu is open (`menuOpen` in PlayerBox): the menu closes with them.
 - Left alone on purpose: the points bar and its buttons above chat, the stats boxes, the category grid, the animations.
 
 ## To check on a phone
@@ -35,4 +39,5 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - [ ] Light theme: open and leave a channel; the clock is light over the player and dark again after.
 - [ ] Browse: scroll down, tap search, type fast; come back from a channel (the keyboard stays closed).
 - [ ] Following with streams in the multi-view: scroll down and up, the button folds and unfolds.
+- [ ] Player menu: open it and wait ten seconds; it stays, and the buttons go a few seconds after it is closed.
 - [ ] Drops window while it reads: the spinner takes the refresh button's place.

@@ -18,6 +18,9 @@
 - Settings: the twitch.tv login card is short, with its details under Advanced, and the TV login card shows once there is a
   twitch.tv login to add it to. Long explanations on the Watch streak page are shorter.
 - Polls, predictions and drops use the same bars, with the names of a prediction's sides in the normal text color.
+- A message's menu starts with Reply and Mention, then copying, then the author; the player menu's rows line up.
+- Chat: small labels over messages (first message, redeemed rewards, replies) take less height, text lines up with the
+  stream info above, and highlighted messages have a quieter background.
 - App text uses American spelling throughout (color, gray, canceled).
 
 ### Fixed
@@ -36,12 +39,18 @@
 - Multi-view: live banners leave most of the chat's room to the chat in landscape too.
 - Past videos: the last chat line ran under the navigation bar.
 - Settings search shows each result by the setting's name with its explanation under it, finds the third-party proxy, and
-  opens the right page for the stream token settings. The date format shows
-  today's date as its example.
+  opens the right page for the stream token settings. The date
+  format shows today's date as its example.
 - Long poll and prediction titles, category names and conversation names end in "…" instead of being cut off.
+- The player's menu closed by itself after a few seconds, along with the buttons over the video.
+- Dark names in pinned messages and Twitch's purple in small text are lighter in the dark theme (darker in the light one).
+- The colored edge of sub, raid and announcement cards runs along the whole card, and percentages of polls and predictions
+  are rounded instead of cut (64% and 35% now read 65% and 35%).
+- Times under a minute say "now" instead of "0 min. ago".
 - Browse no longer says that nobody is live with a tag when the search for it failed.
 
 ### Developer
 
 - Shared interface parts in `ui/common` (`ChannelRow`, `Avatar`, `SectionTitle`, `LabelBadge`, `LiveBadge`, `ErrorNote`,
-  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`, `EdgeRow`) and `ui/settings/SettingsRows.kt` replace each screen's own copies.
+  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`, `EdgeRow`) and `ui/settings/SettingsRows.kt` replace each
+  screen's own copies.

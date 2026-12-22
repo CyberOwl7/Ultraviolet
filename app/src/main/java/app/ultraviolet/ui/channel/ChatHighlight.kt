@@ -6,12 +6,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.ui.theme.TwitchPurple
+import app.ultraviolet.ui.theme.twitchPurpleText
 
 /** Why a chat message stands out, most important first (one per message). */
 enum class ChatHighlight {
@@ -63,7 +65,7 @@ fun ChatHighlight?.background(): Color {
     return when (this) {
         ChatHighlight.Mention -> c.primaryContainer.copy(alpha = 0.5f)
         ChatHighlight.FirstTime -> TwitchPurple.copy(alpha = 0.22f)
-        ChatHighlight.Highlighted, ChatHighlight.PowerUp -> c.tertiaryContainer.copy(alpha = 0.5f)
+        ChatHighlight.Highlighted, ChatHighlight.PowerUp -> c.tertiaryContainer.copy(alpha = 0.3f)
         ChatHighlight.Returning -> c.secondaryContainer.copy(alpha = 0.4f)
         ChatHighlight.Reward -> c.tertiaryContainer.copy(alpha = 0.25f)
         ChatHighlight.Cheer -> c.secondaryContainer.copy(alpha = 0.25f)
@@ -75,9 +77,21 @@ fun ChatHighlight?.background(): Color {
 @Composable
 fun ChatterHeader(m: ChatMessage, fontSize: TextUnit) {
     val (label, color) = when {
-        m.isFirstTimeChat -> stringResource(R.string.chat_first_time) to TwitchPurple
+        m.isFirstTimeChat -> stringResource(R.string.chat_first_time) to twitchPurpleText
         m.returningChatter -> stringResource(R.string.chat_returning) to MaterialTheme.colorScheme.secondary
         else -> return
     }
-    Text(label, fontSize = (fontSize.value * 0.85f).sp, fontWeight = FontWeight.Medium, color = color, maxLines = 1)
+    ChatLabel(AnnotatedString(label), fontSize, color, FontWeight.Medium)
 }
+
+/** A small line in or over a chat message: its labels, what it answers. [fontSize] is the chat's text size. */
+@Composable
+internal fun ChatLabel(text: AnnotatedString, fontSize: TextUnit, color: Color, fontWeight: FontWeight? = null, maxLines: Int = 1) {
+    val size = fontSize * LABEL_SIZE
+    // With its own line height: otherwise a line is as tall as the theme's body text, which leaves a gap over small text.
+    Text(text, fontSize = size, lineHeight = size * LINE_HEIGHT, fontWeight = fontWeight, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+}
+
+/** A [ChatLabel]'s size against the chat's text, and a chat line's height against its text's size. */
+internal const val LABEL_SIZE = 0.85f
+internal const val LINE_HEIGHT = 1.45f
