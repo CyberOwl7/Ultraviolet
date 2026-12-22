@@ -78,6 +78,14 @@ object WebSessionCookies {
         }
     }
 
+    /**
+     * The login screen's web view stays signed in for one more step (LoginViewModel): noted, so a killed process
+     * doesn't leave its cookies behind. [wipe] ends it.
+     */
+    fun keepSignedIn(context: Context) {
+        runCatching { marker(context).writeText("1") }
+    }
+
     /** Main thread. The page closed: everything the WebView holds goes. */
     fun wipe(context: Context) {
         WebLoginCleanup.clearWebView()
