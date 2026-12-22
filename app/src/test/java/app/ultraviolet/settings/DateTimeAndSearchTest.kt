@@ -29,6 +29,9 @@ class DateTimeAndSearchTest {
         assertEquals(SettingsPage.Chat to "Chat", SettingsSearch.find("cha", texts).first())
         assertTrue(SettingsSearch.find(" ", texts).isEmpty())
         assertEquals("Up to … points", SettingsSearch.clean("Up to %1\$s points"))
+        // A summary goes with its setting's name; a match in a name comes before one in a summary.
+        val named = mapOf(SettingsPage.Playback to listOf("Playback", "Block ads\nWithout a proxy", "Third-party proxy\nFor playlists"))
+        assertEquals(listOf("Third-party proxy\nFor playlists", "Block ads\nWithout a proxy"), SettingsSearch.find("proxy", named).map { it.second })
     }
 
     @Test fun `suggestions without a prefix only when asked`() {

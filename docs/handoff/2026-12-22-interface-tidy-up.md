@@ -4,7 +4,8 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 
 - Settings pages are built from `ui/settings/SettingsRows.kt` only: `Heading` (group), `SwitchRow`, `PickRow` /
   `ChoiceRow` / `ChoiceMenuRow` (menu), `Label` + `ChipChoices` or `Choices`, `LinkRow`, `ListedChannelRow`, `Hint`. A new
-  setting uses these; its strings go into `SettingsSearchIndex`. Group titles are in `strings_settings.xml`.
+  setting uses these; its strings go into `SettingsSearchIndex` as
+  one `SearchEntry` (name, summary). Group titles are in `strings_settings.xml`.
 - The latency settings moved from the Player page to Playback (page summary and search already said so).
 - `ui/common/ChannelRow.kt`: `ChannelRow` for a channel in a list, `Modifier.listRow` for other rows in such a list,
   `Avatar`, `SectionTitle`. `ui/common/Badges.kt`: `LabelBadge`, `LiveBadge`. `EmptyState` takes no title where one

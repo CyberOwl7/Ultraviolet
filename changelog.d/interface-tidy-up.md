@@ -35,7 +35,8 @@
   margin.
 - Multi-view: live banners leave most of the chat's room to the chat in landscape too.
 - Past videos: the last chat line ran under the navigation bar.
-- Settings search finds the third-party proxy, and opens the right page for the stream token settings. The date format shows
+- Settings search shows each result by the setting's name with its explanation under it, finds the third-party proxy, and
+  opens the right page for the stream token settings. The date format shows
   today's date as its example.
 - Long poll and prediction titles, category names and conversation names end in "…" instead of being cut off.
 - Browse no longer says that nobody is live with a tag when the search for it failed.

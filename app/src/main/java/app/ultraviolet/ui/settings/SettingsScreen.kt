@@ -214,8 +214,10 @@ fun SettingsScreen(
                         }
                         items(hits, key = { "hit:" + it.first.name + ":" + it.second }) { (p, text) ->
                             ListItem(
-                                headlineContent = { Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                supportingContent = { Text(stringResource(p.title)) },
+                                // The page it is on, the setting's name and, where it has one, its summary.
+                                overlineContent = { Text(stringResource(p.title)) },
+                                headlineContent = { Text(text.substringBefore('\n'), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                supportingContent = text.substringAfter('\n', "").ifEmpty { null }?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                                 leadingContent = { Icon(p.icon, null, tint = MaterialTheme.colorScheme.primary) },
                                 modifier = Modifier.clickable { page = p; search = "" },
                             )
