@@ -114,5 +114,5 @@
     <string name="settings_page_support">Supporting streamers</string>
     <string name="settings_page_support_summary">Channels whose ads you let play, Twitch presence</string>
     <string name="settings_page_appearance">Appearance and start screen</string>
-    <string name="settings_page_appearance_summary">Theme, colours, tab bar, swipe zones</string>
+    <string name="settings_page_appearance_summary">Theme, colors, tab bar, swipe zones</string>
 </resources>

@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.channelpage
 
+import androidx.compose.ui.text.style.TextOverflow
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.ui.common.fillParent
 import android.annotation.SuppressLint
@@ -148,7 +149,7 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(route.login) },
+                title = { Text(route.login, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
                     IconButton(onClick = { webView?.reload() }) { Icon(Icons.Default.Refresh, stringResource(R.string.nav_refresh)) }

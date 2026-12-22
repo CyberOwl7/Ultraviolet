@@ -152,7 +152,6 @@
     <string name="multi_chat_send_to">Message %1$s</string>
 
     <!-- Settings › Chat -->
-    <string name="settings_chat">Chat</string>
     <string name="settings_timestamps">Message times</string>
     <string name="timestamps_none">None</string>
     <string name="timestamps_minutes">Hours and minutes</string>
@@ -160,7 +159,7 @@
     <string name="timestamps_date">With the date</string>
     <string name="settings_deleted">Deleted messages</string>
     <string name="settings_deleted_summary">Also messages of timed-out or banned users. Tap one to see it, tap again to hide it.</string>
-    <string name="deleted_greyed">Greyed out</string>
+    <string name="deleted_greyed">Grayed out</string>
     <string name="deleted_strike">Struck through</string>
     <string name="deleted_blurred">Blurred</string>
     <string name="deleted_hidden">Hidden (\"message deleted\")</string>
@@ -177,7 +176,7 @@
     <string name="me_style_both">Both</string>
     <string name="settings_keep_keyboard">Keep keyboard open after sending a message</string>
     <string name="settings_keep_keyboard_summary">Off: the keyboard closes once a message is sent</string>
-    <string name="settings_event_cards_summary">Subs, gifts, raids, announcements and watch streaks as coloured cards that can be dismissed</string>
+    <string name="settings_event_cards_summary">Subs, gifts, raids, announcements and watch streaks as colored cards that can be dismissed</string>
     <string name="settings_stack">Stack redemptions</string>
     <string name="settings_stack_summary">The same channel point reward redeemed again by the same viewer within a minute and a half shows once, ×N</string>
     <string name="settings_badges">Badges</string>
@@ -198,7 +197,7 @@
     <string name="settings_claim_on_page_summary">Accessibility: when Twitch refuses the app\'s claim, the app opens Twitch\'s own chat out of sight, signed in, and presses its bonus button for you; the page closes again right after. Also presses it when you open the chat page from the bonus chip. Needs a device whose WebView keeps pages apart (most do).</string>
     <string name="settings_auto_claim_needs_login">Needs the twitch.tv login: turning it on opens it.</string>
     <string name="settings_streaks">Watch streak list</string>
-    <string name="settings_streaks_summary">For the channels you pick (the flame above a channel\'s chat), a check every ~15 minutes tells you when one is live and you haven\'t watched this stream; with auto-lurk on, the app lurks it instead, these channels first. Twitch doesn\'t say how it counts a streak, nor whether it counts viewing in this app.</string>
+    <string name="settings_streaks_summary">For the channels you pick (the flame above a channel\'s chat): a check about every 15 minutes tells you when one is live and you haven\'t watched it yet. With auto-lurk on, the app lurks it instead.</string>
     <string name="settings_streaks_none">No channels picked.</string>
     <string name="settings_streak_remove">Take %1$s off the watch streak list</string>
     <string name="settings_lurk_list">Auto-lurk list</string>
@@ -208,10 +207,10 @@
     <string name="settings_streak_kept">Notify me when I keep a watch streak</string>
     <string name="settings_streak_kept_summary">Twitch pays a bonus when your streak continues; the app hears it while a stream plays, with the twitch.tv login. A card shows in that chat either way.</string>
     <string name="settings_streak_feed">Show watch streaks on Following</string>
-    <string name="settings_streak_feed_summary">Live channels get a badge: green \"kept\" only once Twitch confirmed it (its bonus came, or your streak count went up), amber \"not confirmed\" when you watched here but Twitch hasn\'t said so, red \"at risk\" while you haven\'t watched. Missed streams Twitch still lets you save are listed on top, with a Save button. With the twitch.tv login, your streak count is read from Twitch.</string>
+    <string name="settings_streak_feed_summary">Live channels get a badge: green \"kept\" once Twitch confirmed it, amber \"not confirmed\" when you watched here but Twitch hasn\'t said so, red \"at risk\" while you haven\'t watched. Missed streams that can still be saved are listed on top.</string>
     <string name="settings_streak_auto_save">Save missed streaks by themselves</string>
-    <string name="settings_streak_auto_save_summary">When you missed a stream of a channel on the watch streak list, the app plays its past broadcast in the background, muted in the lowest quality, for 6 minutes (Twitch asks for 5 within 24 hours of the stream, for streaks of 3 or more); without one, the stream\'s clips. Always on while auto-lurk is on. Off, or when it can\'t start, you get a notification with a Save button. Whether Twitch counts the app\'s player isn\'t documented.</string>
-    <string name="settings_streak_auto_save_needs_exemption">It needs the app excluded from battery optimisation to start by itself (see Auto-lurk below); until then you get the notification.</string>
+    <string name="settings_streak_auto_save_summary">Plays a missed stream\'s past broadcast (or its clips) in the background for 6 minutes, muted in the lowest quality. Twitch takes it within 24 hours, for streaks of 3 or more. Always on with auto-lurk; when it can\'t start, you get a notification with a Save button.</string>
+    <string name="settings_streak_auto_save_needs_exemption">It needs the app excluded from battery optimization to start by itself (see Auto-lurk below); until then you get the notification.</string>
     <string name="settings_streak_lurk">Offer lurk in the reminder</string>
     <string name="settings_streak_lurk_summary">Adds a Lurk button: the stream plays muted in the lowest quality. It still uses data and battery for as long as it plays, and Android doesn\'t let it start without your tap.</string>
     <string name="chat_first_time">✦ First-time chat</string>
@@ -230,7 +229,7 @@
     <string name="chat_input_hide">Hide the message box</string>
     <string name="chat_input_show">Show the message box</string>
     <string name="identity_title">Chat identity</string>
-    <string name="identity_needs_web_login">Your badge and name colour are changed through twitch.tv: log in to twitch.tv at the top of Settings first.</string>
+    <string name="identity_needs_web_login">Your badge and name color are changed through twitch.tv: log in to twitch.tv at the top of Settings first.</string>
     <string name="identity_load_failed">Couldn\'t read your chat identity from Twitch. Try again in a moment.</string>
     <string name="identity_preview">Identity preview</string>
     <string name="identity_preview_summary">How your name shows in chat on %1$s\'s channel:</string>
@@ -244,13 +243,13 @@
     <string name="identity_not_subscribed">You aren\'t subscribed to this channel.</string>
     <string name="identity_custom_channel">Use a custom badge for this channel</string>
     <string name="identity_custom_channel_summary">Show a different badge from your global one on %1$s\'s channel.</string>
-    <string name="identity_color">Name colour</string>
-    <string name="identity_color_summary">Your colour in every chat. It can take a few minutes to show in chat.</string>
-    <string name="identity_more_colors">More colours</string>
-    <string name="identity_more_colors_note">Any colour needs Twitch Turbo or Prime; without them, Twitch keeps your colour.</string>
+    <string name="identity_color">Name color</string>
+    <string name="identity_color_summary">Your color in every chat. It can take a few minutes to show in chat.</string>
+    <string name="identity_more_colors">More colors</string>
+    <string name="identity_more_colors_note">Any color needs Twitch Turbo or Prime; without them, Twitch keeps your color.</string>
     <string name="identity_apply">Apply</string>
     <string name="identity_done">Changed</string>
-    <string name="identity_color_not_taken">Twitch kept your colour: custom colours need Turbo or Prime.</string>
+    <string name="identity_color_not_taken">Twitch kept your color: custom colors need Turbo or Prime.</string>
     <string name="identity_integrity">Twitch wants a security check only its own apps pass. Change it on Twitch\'s page.</string>
     <string name="identity_on_page">Open Twitch\'s page</string>
     <string name="identity_failed">Not changed: %1$s</string>

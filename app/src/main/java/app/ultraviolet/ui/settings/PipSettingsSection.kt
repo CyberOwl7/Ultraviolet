@@ -2,15 +2,10 @@ package app.ultraviolet.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
@@ -29,33 +24,23 @@ internal fun LazyListScope.pipSettings() {
 private fun PipSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     Column {
-        Title(R.string.settings_pip_back)
-        ChoiceRow(R.string.player_back, prefs.playerBack, PlayerBackAction.entries, ::playerBackLabel, vm::setPlayerBack)
-        Hint(R.string.player_back_summary)
+        Heading(stringResource(R.string.settings_pip_back))
+        ChoiceRow(R.string.player_back, prefs.playerBack, PlayerBackAction.entries, ::playerBackLabel, vm::setPlayerBack, R.string.player_back_summary)
         SwitchRow(stringResource(R.string.back_to_pip), stringResource(R.string.back_to_pip_summary), prefs.backToPip, vm::setBackToPip)
 
-        Title(R.string.settings_pip_leaving)
+        Heading(stringResource(R.string.settings_pip_leaving))
         SwitchRow(stringResource(R.string.pip_leaving_player), stringResource(R.string.pip_leaving_player_summary), prefs.pipLeavingPlayer, vm::setPipLeavingPlayer)
         SwitchRow(stringResource(R.string.pip_leaving_mini), stringResource(R.string.pip_leaving_mini_summary), prefs.pipLeavingMini, vm::setPipLeavingMini)
         SwitchRow(stringResource(R.string.pip_while_lurking), stringResource(R.string.pip_while_lurking_summary), prefs.pipWhileLurking, vm::setPipWhileLurking)
         SwitchRow(stringResource(R.string.lurk_in_pip), stringResource(R.string.lurk_in_pip_summary), prefs.lurkInPip, vm::setLurkInPip)
         ChoiceRow(R.string.pip_closed, prefs.pipClosed, AwayAction.entries, ::awayLabel, vm::setPipClosed)
 
-        Title(R.string.settings_pip_away)
-        ChoiceRow(R.string.away_action, prefs.away, AwayAction.entries, ::awayLabel, vm::setAway)
-        Hint(R.string.away_action_summary)
+        Heading(stringResource(R.string.settings_pip_away))
+        ChoiceRow(R.string.away_action, prefs.away, AwayAction.entries, ::awayLabel, vm::setAway, R.string.away_action_summary)
         ChoiceRow(R.string.screen_off_action, prefs.screenOff, listOf<AwayAction?>(null) + AwayAction.entries, { a -> a?.let(::awayLabel) ?: R.string.away_same }, vm::setScreenOff)
         SwitchRow(stringResource(R.string.end_auto_lurk), stringResource(R.string.end_auto_lurk_summary), prefs.endAutoLurk, vm::setEndAutoLurk)
     }
 }
-
-@Composable
-private fun Title(@StringRes text: Int) = Text(
-    stringResource(text),
-    style = MaterialTheme.typography.titleSmall,
-    color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-)
 
 @StringRes
 private fun playerBackLabel(a: PlayerBackAction): Int = when (a) {

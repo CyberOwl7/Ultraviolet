@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LiveTv
@@ -23,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,13 +36,13 @@ import androidx.compose.runtime.remember
 import app.ultraviolet.ui.channel.ChannelViewModel
 import app.ultraviolet.ui.channel.VideoState
 import app.ultraviolet.ui.chat.BannerFrame
+import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.player.LocalPlayer
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
 /**
@@ -183,7 +181,7 @@ private fun RaidBanner(r: RaidUi, onGo: () -> Unit, onDismiss: () -> Unit) {
     BannerFrame(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (r.raid.targetAvatar.isNotBlank()) {
-                AsyncImage(r.raid.targetAvatar, null, Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+                Avatar(r.raid.targetAvatar, 24.dp)
             } else {
                 Icon(Icons.Default.Groups, null, Modifier.size(20.dp), tint = RAID_COLOR)
             }

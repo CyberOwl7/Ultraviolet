@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import app.ultraviolet.streaks.StreakStatus
+import app.ultraviolet.ui.common.BadgeShade
+import app.ultraviolet.ui.common.LabelBadge
+import app.ultraviolet.ui.common.LiveBadge
+import app.ultraviolet.ui.common.Thumbnails
+import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.nav.LocalAppActions
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -46,7 +53,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -59,7 +65,6 @@ import app.ultraviolet.ui.common.uptime
 import app.ultraviolet.ui.follow.ChannelMenuItems
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
-import app.ultraviolet.ui.theme.LiveRed
 import coil3.compose.AsyncImage
 import app.ultraviolet.ui.common.AppDropdownMenu
 
@@ -95,7 +100,7 @@ internal fun shownTagCount(fit: Int, total: Int, plusWidth: (Int) -> Int, gap: I
 }
 
 /**
- * A live stream (hold it, or ⋮, for the menu, e.g. "Add to multi-view"): preview (refreshed with [app.ultraviolet.ui.common.Thumbnails]), viewers, uptime, name, title,
+ * A live stream (hold it, or ⋮, for the menu, e.g. "Add to multi-view"): preview (refreshed with [Thumbnails]), viewers, uptime, name, title,
  * category, a few tags and a menu (channel page, follow, save). [followed]: known follow state, null = ask when the
  * menu opens.
  */
@@ -111,7 +116,7 @@ fun StreamCard(
     onUnfollowRequest: (ChannelRef) -> Unit,
     modifier: Modifier = Modifier,
     /** The user's watch streak here (Following page), shown below the picture with the tags ([TagsAndStreak]). */
-    streak: app.ultraviolet.streaks.StreakStatus? = null,
+    streak: StreakStatus? = null,
 ) {
     val channel = ChannelRef(stream.userId, stream.userLogin, stream.userName)
     val menu = remember { mutableStateOf(false) }
@@ -145,18 +150,19 @@ fun StreamCard(
             val url = avatars[stream.userId]
             // Each corner: its badges, with the avatar on the outer side when it sits there.
             CornerRow(Alignment.TopStart, corner == AvatarCorner.TopStart, url, start = true) {
-                Badge(stringResource(R.string.live), LiveRed)
-                Badge(compactCount(stream.viewerCount), Color.Black.copy(alpha = 0.7f))
+                LiveBadge()
+                LabelBadge(compactCount(stream.viewerCount), BadgeShade)
             }
             CornerRow(Alignment.TopEnd, corner == AvatarCorner.TopEnd, url, start = false) {}
             CornerRow(Alignment.BottomStart, corner == AvatarCorner.BottomStart, url, start = true) {}
             CornerRow(Alignment.BottomEnd, corner == AvatarCorner.BottomEnd, url, start = false) {
-                uptime(stream.startedAt).takeIf { it.isNotEmpty() }?.let { Badge(it, Color.Black.copy(alpha = 0.7f)) }
+                uptime(stream.startedAt).takeIf { it.isNotEmpty() }?.let { LabelBadge(it, BadgeShade) }
             }
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
+            // In from the edge and up from the bottom, or the card's round corner cuts into the last line.
+            Column(Modifier.weight(1f).padding(start = 4.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stream.userName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (followed == true) Icon(Icons.Default.Favorite, stringResource(R.string.nav_followed_short), Modifier.padding(start = 4.dp).size(14.dp), tint = MaterialTheme.colorScheme.primary)
@@ -164,7 +170,7 @@ fun StreamCard(
                 }
                 Text(stream.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (stream.gameName.isNotBlank()) {
-                    Text(stream.gameName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    Text(stream.gameName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TagsAndStreak(stream.tags, onTag, streak)
             }
@@ -175,7 +181,7 @@ fun StreamCard(
 
 /** One corner of the preview: [content] (badges) and, with [avatar], the channel's picture on its outer side ([start]: left). */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.CornerRow(
+private fun BoxScope.CornerRow(
     alignment: Alignment,
     avatar: Boolean,
     avatarUrl: String?,
@@ -197,7 +203,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CornerRow(
 @Composable
 private fun CardAvatar(url: String?) {
     AsyncImage(
-        model = app.ultraviolet.ui.common.rememberCrossfadeImage(url.orEmpty()),
+        model = rememberCrossfadeImage(url),
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f))
@@ -256,9 +262,9 @@ private val STREAK_BESIDE_TAGS = 300.dp
  * the watch [streak]: beside the tags on a wide card, under them on a narrow one (two per row).
  */
 @Composable
-private fun TagsAndStreak(tags: List<String>, onTag: (String) -> Unit, streak: app.ultraviolet.streaks.StreakStatus?) {
+private fun TagsAndStreak(tags: List<String>, onTag: (String) -> Unit, streak: StreakStatus?) {
     if (streak == null) return CardTags(tags, onTag)
-    val badge = @Composable { Box(Modifier.padding(top = 4.dp)) { Badge(streakText(streak), streakColor(streak)) } }
+    val badge = @Composable { Box(Modifier.padding(top = 4.dp)) { LabelBadge(streakText(streak), streakColor(streak)) } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (tags.isNotEmpty() && maxWidth >= STREAK_BESIDE_TAGS) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -319,16 +325,5 @@ fun TagChip(text: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier)
         modifier = modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 8.dp, vertical = 3.dp),
-    )
-}
-
-@Composable
-private fun Badge(text: String, background: Color) {
-    Text(
-        text,
-        color = Color.White,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(background).padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }

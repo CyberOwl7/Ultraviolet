@@ -1,6 +1,12 @@
 package app.ultraviolet.ui.channel
 
 import android.widget.Toast
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.QueryStats
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -76,7 +82,10 @@ import app.ultraviolet.settings.ResizeMode
 import app.ultraviolet.twitch.playback.VideoCodec
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.LocalPip
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.WhileOpen
+import app.ultraviolet.ui.common.canTurnScreen
 import app.ultraviolet.ui.player.ClipDialog
 import app.ultraviolet.ui.player.ClipViewModel
 import app.ultraviolet.ui.player.PlaybackStatusOverlay
@@ -90,8 +99,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ultraviolet.ui.theme.SupportPink
 import kotlinx.coroutines.delay
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -115,7 +124,6 @@ import androidx.compose.ui.semantics.semantics
 import app.ultraviolet.ui.theme.LiveRed
 import kotlin.math.roundToInt
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.ChoiceMenuItem
 
 /** The player menu's switches (besides the qualities). */
@@ -171,8 +179,10 @@ fun PlayerBox(
     var controls by remember { mutableStateOf(true) }
     var tick by remember { mutableIntStateOf(0) }
     fun poke() { tick++ } // restarts the controls' hide timer
-    LaunchedEffect(controls, tick) {
-        if (controls) {
+    // The player's menu belongs to the controls and would close with them: they stay while it's open.
+    var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(controls, tick, menuOpen) {
+        if (controls && !menuOpen) {
             delay(3500)
             controls = false
         }
@@ -183,6 +193,7 @@ fun PlayerBox(
     val clips: ClipViewModel = hiltViewModel()
     var volumeBeforeMute by remember { mutableFloatStateOf(1f) }
     val haptics = LocalHapticFeedback.current
+    val canTurn = canTurnScreen()
     val onGesture: (GestureAction) -> Unit = { action ->
         if (uiPrefs.gestureHaptics && action != GestureAction.None) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         when (action) {
@@ -190,7 +201,8 @@ fun PlayerBox(
             GestureAction.ToggleControls -> { controls = !controls; poke() }
             // Chat is always under the video in portrait: there, "hide chat" means fullscreen.
             GestureAction.ToggleChat -> if (landscape) onToggleChat() else onToggleFullscreen()
-            GestureAction.ToggleFullscreen -> onToggleFullscreen()
+            // Where the app can't turn the screen, hiding the chat is what makes the video larger.
+            GestureAction.ToggleFullscreen -> if (landscape && !canTurn) onToggleChat() else onToggleFullscreen()
             GestureAction.PlayPause -> player?.let { if (it.isPlaying) it.pause() else { it.seekToDefaultPosition(); it.play() } }
             GestureAction.Mute -> player?.let {
                 if (it.volume > 0f) { volumeBeforeMute = it.volume; it.volume = 0f } else it.volume = volumeBeforeMute
@@ -339,23 +351,25 @@ fun PlayerBox(
                     } else {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White) }
                     }
-                    Text(
-                        title,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (video is VideoState.Ready) LivePill(viewers, Modifier.padding(start = 8.dp))
-                    Spacer(Modifier.weight(0.01f))
+                    // Takes all the room there is, so the buttons after it sit at the edge.
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            title,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (video is VideoState.Ready) LivePill(viewers, Modifier.padding(start = 8.dp))
+                    }
                     if (showSupportToggle) {
                         IconButton(onClick = { onSupportMode(!supportMode); poke() }) {
                             Icon(
                                 if (supportMode) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 stringResource(if (supportMode) R.string.support_mode_on else R.string.support_mode_off),
-                                tint = if (supportMode) Color(0xFFFF6B9A) else Color.White,
+                                tint = if (supportMode) SupportPink else Color.White,
                             )
                         }
                     }
@@ -363,7 +377,7 @@ fun PlayerBox(
                         IconButton(onClick = { onRefresh(); poke() }) {
                             Icon(Icons.Default.Refresh, stringResource(R.string.refresh_stream), tint = Color.White)
                         }
-                        PlayerMenuButton(player, menu) { poke() }
+                        PlayerMenuButton(player, menu) { menuOpen = it }
                     }
                 }
                 if (video is VideoState.Ready && player != null && !adNoteShown) {
@@ -384,19 +398,12 @@ fun PlayerBox(
                 }
                 Row(
                     // Measured with its padding: the notes keep above it.
-                    Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(bottom = overlayRoom).onSizeChanged { bottomRowHeight = it.height }.padding(bottom = 2.dp),
+                    Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(bottom = overlayRoom).onSizeChanged { bottomRowHeight = it.height }.padding(bottom = 2.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (player != null) {
-                        VolumeControl(
-                            player = player,
-                            ui = ps,
-                            onUse = { poke() },
-                            onVolumeChosen = onVolumeChosen,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
+                    Box(Modifier.weight(1f)) {
+                        if (player != null) VolumeControl(player = player, ui = ps, onUse = { poke() }, onVolumeChosen = onVolumeChosen)
                     }
-                    Spacer(Modifier.weight(0.01f))
                     // Lurk at hand (the same incognito icon as the media notification's, struck through when off).
                     if (video is VideoState.Ready) {
                         IconButton(onClick = { menu.onLurk(!menu.lurking); poke() }) {
@@ -415,12 +422,14 @@ fun PlayerBox(
                             Icon(Icons.AutoMirrored.Filled.Chat, stringResource(if (chatVisible) R.string.hide_chat else R.string.show_chat), tint = Color.White)
                         }
                     }
-                    IconButton(onClick = onToggleFullscreen) {
-                        Icon(
-                            if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                            stringResource(R.string.fullscreen),
-                            tint = Color.White,
-                        )
+                    if (canTurn) {
+                        IconButton(onClick = onToggleFullscreen) {
+                            Icon(
+                                if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                stringResource(if (landscape) R.string.video_exit_fullscreen else R.string.fullscreen),
+                                tint = Color.White,
+                            )
+                        }
                     }
                 }
             }
@@ -525,12 +534,15 @@ internal fun VolumeControl(
                     thumbTrackGapSize = 2.dp,
                 )
             },
-            modifier = Modifier.widthIn(max = 120.dp).semantics { contentDescription = volumeLabel },
+            // After the button and the number have their room: a narrow player shortens the slider, not the number.
+            modifier = Modifier.weight(1f, fill = false).widthIn(max = 120.dp).semantics { contentDescription = volumeLabel },
         )
         Text(
             "${(shown * 100).roundToInt()}%",
             color = Color.White.copy(alpha = 0.85f),
             style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(start = 6.dp).widthIn(min = 32.dp),
         )
     }
@@ -594,7 +606,7 @@ private fun AdBlockedNote(
         }
         if (showSupport) {
             TextButton(onClick = onSupport) {
-                Icon(Icons.Default.Favorite, null, tint = Color(0xFFFF6B9A), modifier = Modifier.padding(end = 6.dp))
+                Icon(Icons.Default.Favorite, null, tint = SupportPink, modifier = Modifier.padding(end = 6.dp))
                 Text(stringResource(R.string.ad_watch_to_support, channel), color = Color.White)
             }
         }
@@ -639,14 +651,15 @@ private fun NeedsTwitchMessage(login: String, onRetry: () -> Unit) {
 
 /** Auto, each video quality the stream offers, audio only, then the low-latency / stats / lurk switches. */
 @Composable
-private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onUse: () -> Unit) {
+private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    WhileOpen(open, onOpen)
     Box {
-        IconButton(onClick = { open = true; onUse() }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
-        AppDropdownMenu(open, onDismissRequest = { open = false }) {
+        IconButton(onClick = { open = true }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
+        AppDropdownMenu(open, onDismissRequest = { open = false }, fromEdge = 4.dp) {
             val params = player.trackSelectionParameters
             val auto = !menu.audioOnly && params.overrides.isEmpty()
-            ChoiceMenuItem(stringResource(R.string.quality_auto), auto, onClick = {
+            ChoiceMenuItem(stringResource(R.string.quality_auto), auto, indent = true, onClick = {
                 player.trackSelectionParameters = params.buildUpon().clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
                 menu.onAudioOnly(false)
                 open = false
@@ -664,7 +677,7 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onUse: () -> Unit
                 val codec = VideoCodec.of(group.getTrackFormat(i).codecs)
                 val label = if (name in repeated && codec != VideoCodec.Unknown) "$name · ${codec.label}" else name
                 val selected = !menu.audioOnly && params.overrides[group.mediaTrackGroup]?.trackIndices?.contains(i) == true
-                ChoiceMenuItem(label, selected, onClick = {
+                ChoiceMenuItem(label, selected, indent = true, onClick = {
                     player.trackSelectionParameters = params.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
                         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
@@ -673,38 +686,38 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onUse: () -> Unit
                 })
             }
             // Only Twitch's audio rendition is loaded (not just the picture hidden), so it really saves data.
-            ChoiceMenuItem(stringResource(R.string.audio_only), menu.audioOnly, onClick = {
+            ChoiceMenuItem(stringResource(R.string.audio_only), menu.audioOnly, icon = Icons.Default.Headphones, onClick = {
                 player.trackSelectionParameters = params.buildUpon().clearOverrides().build()
                 menu.onAudioOnly(!menu.audioOnly)
                 open = false
             })
             HorizontalDivider()
-            ChoiceMenuItem(stringResource(R.string.low_latency), menu.lowLatency, onClick = {
+            ChoiceMenuItem(stringResource(R.string.low_latency), menu.lowLatency, icon = Icons.Default.Speed, onClick = {
                 menu.onLowLatency(!menu.lowLatency)
                 open = false
             })
-            ChoiceMenuItem(stringResource(R.string.playback_stats), menu.showStats, onClick = {
+            ChoiceMenuItem(stringResource(R.string.playback_stats), menu.showStats, icon = Icons.Default.QueryStats, onClick = {
                 menu.onShowStats(!menu.showStats)
                 open = false
             })
-            ChoiceMenuItem(stringResource(R.string.lurk_mode), menu.lurking, onClick = {
+            ChoiceMenuItem(stringResource(R.string.lurk_mode), menu.lurking, icon = Icons.Default.VisibilityOff, onClick = {
                 menu.onLurk(!menu.lurking)
                 open = false
             })
             app.ultraviolet.ui.player.NightModeMenuItem(onPicked = { open = false })
             app.ultraviolet.ui.player.SleepTimerMenuItem(onPicked = { open = false })
             menu.onRewind?.let { rewind ->
-                AppMenuItem(text = { Text(stringResource(R.string.rewind_menu)) }, onClick = {
+                MenuEntry(R.string.rewind_menu, Icons.Default.FastRewind) {
                     open = false
                     rewind()
-                })
+                }
             }
             menu.onMultiView?.let { multi ->
                 HorizontalDivider()
-                AppMenuItem(text = { Text(stringResource(R.string.multi_add_to)) }, onClick = {
+                MenuEntry(R.string.multi_add_to, Icons.Default.GridView) {
                     open = false
                     multi()
-                })
+                }
             }
         }
     }

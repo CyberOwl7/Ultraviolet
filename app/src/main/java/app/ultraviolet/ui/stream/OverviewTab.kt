@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.obs.ObsClient
+import app.ultraviolet.ui.common.LiveBadge
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.uptime
 import app.ultraviolet.ui.theme.LiveRed
@@ -58,7 +60,7 @@ internal fun OverviewTab(vm: StreamManagerViewModel, obsVm: ObsViewModel, openOb
                     state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     stream != null -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.live), color = LiveRed, fontWeight = FontWeight.Bold)
+                            LiveBadge()
                             Text(pluralStringResource(R.plurals.overview_viewers, stream.viewerCount, compactCount(stream.viewerCount)))
                             uptime(stream.startedAt).takeIf { it.isNotEmpty() }?.let { Text(stringResource(R.string.overview_uptime, it)) }
                         }
@@ -179,14 +181,14 @@ private fun RunAdDialog(onRun: (Int) -> Unit, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.overview_run_ad_title)) },
         text = {
             Column {
-                Text(stringResource(R.string.overview_run_ad_text))
+                Text(stringResource(R.string.overview_run_ad_text), Modifier.padding(bottom = 8.dp))
                 AD_LENGTHS.forEach { seconds ->
                     Row(
                         Modifier.fillMaxWidth().selectable(selected = length == seconds, role = Role.RadioButton) { length = seconds },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = length == seconds, onClick = null)
-                        Text(clock(seconds.toLong()))
+                        Text(clock(seconds.toLong()), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp))
                     }
                 }
             }

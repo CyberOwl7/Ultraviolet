@@ -1,32 +1,26 @@
 package app.ultraviolet.ui.continuewatching
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,9 +28,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.playback.ContinueWatching
-import app.ultraviolet.ui.common.rememberCrossfadeImage
+import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.EdgeRow
+import app.ultraviolet.ui.common.ProgressBar
+import app.ultraviolet.ui.common.SectionTitle
 import app.ultraviolet.ui.nav.LocalAppActions
-import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -56,8 +52,8 @@ fun ContinueWatchingRow(vm: ContinueWatchingViewModel, modifier: Modifier = Modi
     if (entries.isEmpty()) return
     val openVideo = LocalAppActions.current.openVideo
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.continue_watching), style = MaterialTheme.typography.titleSmall)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 8.dp)) {
+        SectionTitle(stringResource(R.string.continue_watching))
+        EdgeRow {
             items(entries, key = { it.route.id }) { e ->
                 EntryCard(e, onOpen = { openVideo(e.route) }, onRemove = { vm.remove(e.route.id) })
             }
@@ -73,10 +69,7 @@ private fun EntryCard(e: ContinueWatching.Entry, onOpen: () -> Unit, onRemove: (
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(Modifier.padding(start = 10.dp, top = 8.dp), verticalAlignment = Alignment.Top) {
-            AsyncImage(
-                rememberCrossfadeImage(e.route.avatarUrl.ifBlank { null }), null,
-                Modifier.padding(top = 2.dp).size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-            )
+            Avatar(e.route.avatarUrl, 32.dp, Modifier.padding(top = 2.dp))
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(
                     e.route.title.ifBlank { stringResource(R.string.continue_watching_untitled) },
@@ -84,13 +77,14 @@ private fun EntryCard(e: ContinueWatching.Entry, onOpen: () -> Unit, onRemove: (
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    listOfNotNull(e.route.channelName.ifBlank { null }, left(e)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // The channel's name gives way to the time left, not the other way round.
+                Row {
+                    val style = MaterialTheme.typography.bodySmall
+                    val color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val left = left(e)
+                    Text(e.route.channelName, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (left != null) Text(if (e.route.channelName.isBlank()) left else " · $left", style = style, color = color, maxLines = 1)
+                }
             }
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                 IconButton(onClick = onRemove) {
@@ -98,11 +92,7 @@ private fun EntryCard(e: ContinueWatching.Entry, onOpen: () -> Unit, onRemove: (
                 }
             }
         }
-        LinearProgressIndicator(
-            progress = { e.progress },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            drawStopIndicator = {},
-        )
+        ProgressBar({ e.progress }, Modifier.padding(top = 8.dp))
     }
 }
 

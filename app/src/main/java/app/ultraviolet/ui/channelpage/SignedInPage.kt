@@ -133,7 +133,7 @@ fun SignedInPageNote(page: SignedInPage) {
     }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Top) {
-            Icon(Icons.Default.Lock, null, Modifier.size(18.dp).padding(top = 2.dp))
+            Icon(Icons.Default.Lock, null, Modifier.padding(top = 1.dp).size(18.dp))
             Text(
                 text + if (page.failed) "" else "\n" + stringResource(R.string.websession_page_privacy),
                 style = MaterialTheme.typography.bodySmall,

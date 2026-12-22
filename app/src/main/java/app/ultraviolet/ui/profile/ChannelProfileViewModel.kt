@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.ChannelSchedule
 import app.ultraviolet.twitch.helix.Clip
@@ -82,7 +83,10 @@ class ChannelProfileViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val helix: HelixClient,
     private val gql: ViewerGql,
+    session: SessionStore,
 ) : ViewModel() {
+    /** Videos and clips come from Twitch's API, which guests can't use. */
+    val loggedIn = session.account != null
     val login = savedState.toRoute<ChannelProfileRoute>().login.lowercase()
 
     private val _ui = MutableStateFlow(ProfileUi(login))

@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
+import app.ultraviolet.ui.common.ProgressBar
 
 /**
  * "Ban everyone who sent this": the accounts that posted the same text in the last minute (bot copies with
@@ -65,10 +65,7 @@ fun BotWaveDialog(state: BotWaveState, vm: ChannelModViewModel) {
                         }
                     }
                     progress != null -> {
-                        LinearProgressIndicator(
-                            progress = { if (progress.total == 0) 0f else progress.done / progress.total.toFloat() },
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                        )
+                        ProgressBar({ if (progress.total == 0) 0f else progress.done / progress.total.toFloat() }, Modifier.padding(top = 12.dp))
                         Text(
                             if (progress.waitingForRateLimit) stringResource(R.string.mod_wave_rate_limited, progress.done, progress.total)
                             else stringResource(R.string.mod_wave_progress, progress.done, progress.total),

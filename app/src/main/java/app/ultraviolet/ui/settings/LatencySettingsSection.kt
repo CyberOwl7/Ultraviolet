@@ -1,14 +1,9 @@
 package app.ultraviolet.ui.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,19 +25,13 @@ class LatencySettingsViewModel @Inject constructor(private val settings: Latency
     fun setFloor(floor: LatencyFloor) = viewModelScope.launch { settings.setFloor(floor) }
 }
 
-/** Settings › Player: whether the latency target adapts to the connection, and the lowest one allowed. */
+/** Settings › Playback: whether the latency target adapts to the connection, and the lowest one allowed. */
 @Composable
 internal fun LatencySettingsRows(vm: LatencySettingsViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     Column {
         SwitchRow(stringResource(R.string.latency_adapt), stringResource(R.string.latency_adapt_summary), prefs.adapt, vm::setAdapt)
-        ChoiceRow(R.string.latency_floor, prefs.floor, LatencyFloor.entries, ::floorLabel, vm::setFloor)
-        Text(
-            stringResource(R.string.latency_floor_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-        )
+        ChoiceRow(R.string.latency_floor, prefs.floor, LatencyFloor.entries, ::floorLabel, vm::setFloor, R.string.latency_floor_summary)
     }
 }
 

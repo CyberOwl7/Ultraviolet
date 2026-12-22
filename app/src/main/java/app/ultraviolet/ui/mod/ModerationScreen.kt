@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -159,7 +160,7 @@ fun ModChannelScreen(onBack: () -> Unit, openChat: (String) -> Unit, vm: ModQueu
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(vm.route.name) },
+                title = { Text(vm.route.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
                     IconButton(onClick = { openChat(vm.route.login) }) { Icon(Icons.Default.LiveTv, stringResource(R.string.mod_open_chat)) }

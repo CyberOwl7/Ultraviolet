@@ -1,22 +1,14 @@
 package app.ultraviolet.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,16 +17,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.chat.BackgroundChatPolicy
 import app.ultraviolet.chat.BadgeCategory
 import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
@@ -43,7 +34,9 @@ import app.ultraviolet.chat.MeStyle
 import app.ultraviolet.chat.SharedMarker
 import app.ultraviolet.chat.TimestampStyle
 import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.ui.common.ChipRow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.math.abs
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -83,15 +76,13 @@ internal fun LazyListScope.chatDisplaySettings() {
     item { ChatDisplaySection() }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val webLogin by vm.webLogin.collectAsStateWithLifecycle()
     val openWebLogin = app.ultraviolet.ui.nav.LocalAppActions.current.openWebLogin
     Column {
-        Heading(stringResource(R.string.settings_chat))
-
+        Heading(stringResource(R.string.settings_heading_messages))
         Label(stringResource(R.string.settings_timestamps))
         Choices(
             TimestampStyle.entries, prefs.timestamps, vm::setTimestamps,
@@ -145,19 +136,15 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         app.ultraviolet.ui.chat.PronounsSetting()
 
         Label(stringResource(R.string.settings_badges), stringResource(R.string.settings_badges_summary))
-        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ChipRow(Modifier.padding(horizontal = 16.dp)) {
             BadgeCategory.entries.forEach { c ->
                 val shown = c !in prefs.hiddenBadgeCategories
                 FilterChip(selected = shown, onClick = { vm.setCategory(c, !shown) }, label = { Text(stringResource(c.label)) })
             }
         }
         if (prefs.hiddenBadgeSets.isNotEmpty()) {
-            Text(
-                stringResource(R.string.settings_hidden_badges),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Hint(stringResource(R.string.settings_hidden_badges))
+            ChipRow(Modifier.padding(horizontal = 16.dp)) {
                 prefs.hiddenBadgeSets.sorted().forEach { set ->
                     InputChip(
                         selected = false,
@@ -169,42 +156,16 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
             }
         }
         Label(stringResource(R.string.settings_chat_text_size_title))
-        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CHAT_TEXT_SCALES.forEach { s ->
-                FilterChip(
-                    selected = kotlin.math.abs(prefs.textScale - s) < 0.01f,
-                    onClick = { vm.setTextScale(s) },
-                    label = { Text(stringResource(R.string.settings_badge_size, (s * 100).toInt())) },
-                )
-            }
-        }
+        ScaleChoices(CHAT_TEXT_SCALES, prefs.textScale, vm::setTextScale)
         Label(stringResource(R.string.settings_badge_size_title))
-        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BADGE_SCALES.forEach { s ->
-                FilterChip(
-                    selected = kotlin.math.abs(prefs.badgeScale - s) < 0.01f,
-                    onClick = { vm.setBadgeScale(s) },
-                    label = { Text(stringResource(R.string.settings_badge_size, (s * 100).toInt())) },
-                )
-            }
-        }
+        ScaleChoices(BADGE_SCALES, prefs.badgeScale, vm::setBadgeScale)
         StvPaintsSwitch(prefs, vm)
 
         // How long chat stays connected with the app in the background (BackgroundChat).
         Label(stringResource(R.string.settings_chat_background), stringResource(R.string.settings_chat_background_summary))
-        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (app.ultraviolet.chat.BackgroundChatPolicy.CHOICES + app.ultraviolet.chat.BackgroundChatPolicy.ALWAYS).forEach { m ->
-                FilterChip(
-                    selected = prefs.backgroundMinutes == m,
-                    onClick = { vm.setBackgroundMinutes(m) },
-                    label = {
-                        Text(
-                            if (m == app.ultraviolet.chat.BackgroundChatPolicy.ALWAYS) stringResource(R.string.settings_chat_background_always)
-                            else stringResource(R.string.settings_chat_background_minutes, m),
-                        )
-                    },
-                )
-            }
+        ChipChoices(BackgroundChatPolicy.CHOICES + BackgroundChatPolicy.ALWAYS, prefs.backgroundMinutes, vm::setBackgroundMinutes) { m ->
+            if (m == BackgroundChatPolicy.ALWAYS) stringResource(R.string.settings_chat_background_always)
+            else stringResource(R.string.settings_chat_background_minutes, m)
         }
 
         // Off: a dialog says where the buttons went (the bar above chat) and what they do there.
@@ -237,6 +198,11 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
     }
 }
 
+/** Sizes in percent; the stored one is picked with some room for rounding. */
+@Composable
+private fun ScaleChoices(scales: List<Float>, current: Float, onPick: (Float) -> Unit) =
+    ChipChoices(scales, scales.firstOrNull { abs(it - current) < 0.01f }, onPick) { stringResource(R.string.settings_badge_size, (it * 100).toInt()) }
+
 private val BADGE_SCALES = listOf(ChatDisplaySettings.MIN_BADGE_SCALE, 0.85f, 1f, 1.2f, 1.4f, ChatDisplaySettings.MAX_BADGE_SCALE)
 
 private val BadgeCategory.label: Int
@@ -249,39 +215,6 @@ private val BadgeCategory.label: Int
         BadgeCategory.Other -> R.string.badges_other
         BadgeCategory.SevenTv -> R.string.badges_seventv
     }
-
-@Composable
-internal fun Heading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-}
-
-@Composable
-internal fun Label(title: String, summary: String? = null) {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-internal fun <T> Choices(options: List<T>, selected: T, onPick: (T) -> Unit, label: @Composable (T) -> String) {
-    Column(Modifier.padding(horizontal = 4.dp)) {
-        options.forEach { o ->
-            Row(
-                Modifier.fillMaxWidth().selectable(o == selected, role = Role.RadioButton, onClick = { onPick(o) }).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = o == selected, onClick = null)
-                Text(label(o), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
-            }
-        }
-    }
-}
 
 /** Settings › Chat › Text size steps. */
 private val CHAT_TEXT_SCALES = listOf(0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.4f, 1.6f, 1.8f)

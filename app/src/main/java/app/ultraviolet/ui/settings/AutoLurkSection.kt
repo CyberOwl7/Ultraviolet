@@ -4,10 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -77,7 +74,6 @@ class AutoLurkViewModel @Inject constructor(
  * first ([LurkSetup]). Without the exemption from battery optimisation nothing starts while the app is closed (streak
  * channels get the reminder instead), without notifications nothing starts at all; a row says so.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AutoLurkSettings(vm: AutoLurkViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -95,42 +91,34 @@ fun AutoLurkSettings(vm: AutoLurkViewModel = hiltViewModel()) {
         if (on) setup.start { vm.setEnabled(true) } else vm.setEnabled(false)
     }
     if (prefs.enabled) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            if (!canNotify) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.NotificationsOff, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                    Text(
-                        stringResource(R.string.autolurk_notifications_missing),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 8.dp).weight(1f),
-                    )
-                    TextButton(onClick = { openNotificationSettings(context) }) { Text(stringResource(R.string.autolurk_exempt_fix)) }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    if (exempt) Icons.Default.CheckCircle else Icons.Default.BatteryAlert, null,
-                    Modifier.size(18.dp),
-                    tint = if (exempt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                )
-                Text(
-                    stringResource(if (exempt) R.string.autolurk_exempt_ok else R.string.autolurk_exempt_missing),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 8.dp).weight(1f),
-                )
-                if (!exempt) TextButton(onClick = { requestAutoLurkExemption(context) }) { Text(stringResource(R.string.autolurk_exempt_fix)) }
-            }
-            Text(stringResource(R.string.autolurk_duration), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AutoLurk.MINUTES.forEach { m ->
-                    FilterChip(
-                        selected = prefs.minutes == m,
-                        onClick = { vm.setMinutes(m) },
-                        label = { Text(pluralStringResource(R.plurals.autolurk_minutes, m, m)) },
-                    )
-                }
-            }
+        if (!canNotify) {
+            StatusRow(Icons.Default.NotificationsOff, stringResource(R.string.autolurk_notifications_missing), ok = false) { openNotificationSettings(context) }
         }
+        BatteryStatusRow(exempt, R.string.autolurk_exempt_missing)
+        Label(stringResource(R.string.autolurk_duration))
+        ChipChoices(AutoLurk.MINUTES, prefs.minutes, vm::setMinutes) { m -> pluralStringResource(R.plurals.autolurk_minutes, m, m) }
+    }
+}
+
+/** Whether Android lets the app work in the background ([exempt]), or [missing] with a button to allow it. */
+@Composable
+internal fun BatteryStatusRow(exempt: Boolean, @StringRes missing: Int) {
+    val context = LocalContext.current
+    StatusRow(
+        if (exempt) Icons.Default.CheckCircle else Icons.Default.BatteryAlert,
+        stringResource(if (exempt) R.string.autolurk_exempt_ok else missing),
+        ok = exempt,
+    ) { requestAutoLurkExemption(context) }
+}
+
+/** What a setting needs from Android: there ([ok]), or missing, with a button to fix it. */
+@Composable
+private fun StatusRow(icon: ImageVector, text: String, ok: Boolean, onFix: () -> Unit) {
+    val color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(18.dp), tint = color)
+        Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 8.dp).weight(1f))
+        if (!ok) TextButton(onClick = onFix) { Text(stringResource(R.string.autolurk_exempt_fix)) }
     }
 }
 

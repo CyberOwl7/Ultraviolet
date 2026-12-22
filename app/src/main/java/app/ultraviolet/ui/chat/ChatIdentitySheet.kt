@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -55,6 +54,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.publicapi.ChatIdentity
 import app.ultraviolet.twitch.publicapi.IdentityBadge
 import app.ultraviolet.twitch.publicapi.NamedChatColor
+import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.common.parseHexColor
 import coil3.compose.AsyncImage
 
@@ -241,24 +241,16 @@ private fun ChannelBadges(identity: ChatIdentity, channelName: String, busy: Str
     // On while a badge is picked for the channel, or while the user is picking one.
     var picking by remember { mutableStateOf(false) }
     val on = identity.selectedChannel != null || picking
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.identity_custom_channel), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                stringResource(R.string.identity_custom_channel_summary, channelName),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(
-            checked = on,
-            enabled = busy == null && identity.channelId != null,
-            onCheckedChange = { checked ->
-                picking = checked
-                if (!checked && identity.selectedChannel != null) onPick(null)
-            },
-        )
-    }
+    SwitchLine(
+        stringResource(R.string.identity_custom_channel),
+        checked = on,
+        onChange = { checked ->
+            picking = checked
+            if (!checked && identity.selectedChannel != null) onPick(null)
+        },
+        summary = stringResource(R.string.identity_custom_channel_summary, channelName),
+        enabled = busy == null && identity.channelId != null,
+    )
     if (on) {
         // The channel's own badges, then the global ones not among them: any of them can stand in for the global one.
         val choices = (identity.channelBadges + identity.globalBadges).distinctBy { it.key }

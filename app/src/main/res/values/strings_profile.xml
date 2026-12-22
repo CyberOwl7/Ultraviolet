@@ -5,7 +5,6 @@
     <string name="profile_partner">Twitch Partner</string>
     <string name="profile_followers">%1$s followers</string>
     <string name="profile_joined">Joined %1$s</string>
-    <string name="profile_live_now">Live · %1$s viewers</string>
     <string name="profile_watch_live">Watch live</string>
     <string name="profile_open_chat">Open chat</string>
     <string name="profile_tab_about">About</string>
@@ -20,7 +19,7 @@
     <string name="profile_schedule">Schedule</string>
     <string name="profile_schedule_tz">Times in your time zone</string>
     <string name="profile_schedule_none">No upcoming streams published.</string>
-    <string name="profile_schedule_cancelled">Cancelled</string>
+    <string name="profile_schedule_cancelled">Canceled</string>
     <string name="profile_vacation">On a break until %1$s</string>
     <string name="profile_videos_all">All</string>
     <string name="profile_videos_broadcasts">Past broadcasts</string>
@@ -33,9 +32,9 @@
     <string name="profile_clips_none">No clips here.</string>
     <string name="profile_views">%1$s views</string>
     <string name="profile_clip_by">Clipped by %1$s</string>
+    <string name="profile_media_guest">Log in to see this channel\'s past streams, uploads and clips.</string>
     <string name="profile_load_failed">Couldn\'t load this.</string>
     <string name="profile_not_found">There\'s no channel called %1$s.</string>
     <string name="profile_failed">Couldn\'t load this channel.</string>
-    <string name="profile_retry">Try again</string>
     <string name="profile_open">Channel page</string>
 </resources>

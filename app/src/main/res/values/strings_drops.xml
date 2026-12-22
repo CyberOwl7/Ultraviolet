@@ -2,7 +2,6 @@
 <resources>
     <string name="drops_title">Drops</string>
     <string name="drops_refresh">Refresh drops</string>
-    <string name="drops_close">Close</string>
     <string name="drops_channel">Drops</string>
     <string name="drops_unavailable">Twitch\'s drops could not be read. Try again later.</string>
     <string name="drops_need_web_login">Drops need the twitch.tv login: Twitch keeps drop progress with that account.</string>

@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,12 +102,7 @@ private fun ChatHistorySection(vm: ChatHistorySettingsViewModel = hiltViewModel(
     val stored by vm.stored.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshCount() }
     Column {
-        Text(
-            stringResource(R.string.settings_chat_history),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Heading(stringResource(R.string.settings_chat_history))
         SwitchRow(stringResource(R.string.chat_history_keep), stringResource(R.string.chat_history_keep_summary), prefs.keepLocal, vm::setKeepLocal)
         SwitchRow(stringResource(R.string.chat_history_recent), stringResource(R.string.chat_history_recent_summary), prefs.loadRecent, vm::setLoadRecent)
         PickRow(
@@ -135,10 +129,7 @@ private fun ChatHistorySection(vm: ChatHistorySettingsViewModel = hiltViewModel(
         )
         if (prefs.loadArchive) {
             var editing by remember { mutableStateOf(false) }
-            Column(Modifier.fillMaxWidth().clickable { editing = true }.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(stringResource(R.string.chat_history_archive_url), style = MaterialTheme.typography.titleMedium)
-                Text(prefs.archiveUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            LinkRow(stringResource(R.string.chat_history_archive_url), prefs.archiveUrl) { editing = true }
             if (editing) {
                 ArchiveUrlDialog(
                     current = prefs.archiveUrl,

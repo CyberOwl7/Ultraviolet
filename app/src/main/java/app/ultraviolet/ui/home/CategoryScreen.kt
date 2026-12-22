@@ -10,11 +10,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -37,6 +38,8 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.getStreamsByGames
+import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.NetworkDiagnostics
 import app.ultraviolet.ui.common.Thumbnails
@@ -123,7 +126,7 @@ fun CategoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(vm.route.name) },
+                title = { Text(vm.route.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 // Follow the category (a row on Following) and alerts when followed channels play it.
                 actions = { FollowCategoryActions(vm.route.id, vm.route.name) },
@@ -137,7 +140,10 @@ fun CategoryScreen(
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             StreamGrid(pinch, PaddingValues(16.dp)) {
-                state.error?.let { item(span = { GridItemSpan(maxLineSpan) }) { Text(it, color = MaterialTheme.colorScheme.error) } }
+                state.error?.let { item(span = { GridItemSpan(maxLineSpan) }) { ErrorNote(it, onRetry = { vm.load(reset = state.cursor == null) }) } }
+                if (state.streams?.isEmpty() == true && state.cursor == null && !state.loading) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.category_nobody_live)) }
+                }
                 items(state.streams.orEmpty(), key = { it.id }) { s ->
                     StreamCard(
                         modifier = Modifier.animateItem(),

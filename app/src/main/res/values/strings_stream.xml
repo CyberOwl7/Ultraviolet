@@ -114,7 +114,7 @@
     <string name="prediction_locks_in">Closes in %1$s</string>
     <string name="prediction_locked">Closed, waiting for the result</string>
     <string name="prediction_resolved">Paid out</string>
-    <string name="prediction_canceled">Cancelled, points refunded</string>
+    <string name="prediction_canceled">Canceled, points refunded</string>
     <string name="prediction_outcome_stats">%1$d · %2$d pts · %3$d%%</string>
     <string name="prediction_lock">Close predictions</string>
     <string name="prediction_lock_text">Stop taking predictions now? You pick the winner afterwards.</string>
@@ -176,7 +176,7 @@
     <string name="raid_pending">Raiding %1$s…</string>
     <string name="raid_pending_hint">Twitch counts down 90 seconds. To go sooner, press “Raid now” on twitch.tv.</string>
     <string name="raid_cancel">Cancel raid</string>
-    <string name="raid_cancelled">Raid cancelled</string>
+    <string name="raid_cancelled">Raid canceled</string>
 
     <!-- Activity feed -->
     <string name="activity_empty">Follows, subs, cheers, raids, redemptions, polls, predictions and ad breaks show up here while the stream manager is open.</string>
@@ -211,7 +211,7 @@
     <string name="activity_prediction_begin">Prediction started: %1$s</string>
     <string name="activity_prediction_lock">Prediction closed: %1$s</string>
     <string name="activity_prediction_resolved">Prediction paid out: %1$s · %2$s</string>
-    <string name="activity_prediction_canceled">Prediction cancelled: %1$s</string>
+    <string name="activity_prediction_canceled">Prediction canceled: %1$s</string>
     <string name="activity_online">You went live</string>
     <string name="activity_offline">Stream ended</string>
 

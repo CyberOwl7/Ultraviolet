@@ -36,6 +36,7 @@ import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.ui.common.ChatLinks
 import coil3.compose.AsyncImage
+import kotlin.math.cbrt
 
 /**
  * The text of one chat message: badges, name, and the message with emotes as inline images. Kept apart from
@@ -304,6 +305,9 @@ private fun EmoteStack(layers: List<EmoteImage>, roomId: String) {
     }
 }
 
+/** The lightest a name may be on a light theme: a contrast of about 4.5 to white. */
+private const val LIGHT_NAME_LUMINANCE = 0.18f
+
 private val fallbackColors = listOf(
     Color(0xFFFF4A80), Color(0xFF00C8AF), Color(0xFF5CB3FF), Color(0xFFFFB31A), Color(0xFFB98CFF),
     Color(0xFF7CDA56), Color(0xFFFF7A3D), Color(0xFF3DDBFF),
@@ -317,7 +321,8 @@ fun readableNameColor(hex: String, userId: String, dark: Boolean): Color {
     val l = base.luminance()
     return when {
         dark && l < 0.25f -> lerp(base, Color.White, 0.45f)
-        !dark && l > 0.6f -> lerp(base, Color.Black, 0.45f)
+        // Darkened just as far as it takes to stand out from a white background (the blend to black goes by the cube).
+        !dark && l > LIGHT_NAME_LUMINANCE -> lerp(base, Color.Black, 1f - cbrt(LIGHT_NAME_LUMINANCE / l))
         else -> base
     }
 }

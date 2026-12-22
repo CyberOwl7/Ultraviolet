@@ -1,27 +1,16 @@
 package app.ultraviolet.ui.settings
 
 import android.content.Context
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,10 +39,7 @@ import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.ui.home.AvatarCorner
 import app.ultraviolet.ui.home.HomePrefs
 import app.ultraviolet.ui.home.SwipeZones
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.roundToInt
 import app.ultraviolet.ui.nav.LocalAppActions
@@ -107,43 +93,31 @@ internal fun LazyListScope.notificationTimerSettings(enabled: Boolean) {
     item(key = "notify-interval") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val p by vm.notify.collectAsStateWithLifecycle()
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(stringResource(R.string.nav_notify_interval), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.nav_notify_interval_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NotifyPrefs.INTERVALS.forEach { m ->
-                    FilterChip(
-                        selected = p.intervalMinutes == m,
-                        onClick = { vm.setInterval(m) },
-                        label = { Text(if (m < 60) stringResource(R.string.nav_minutes, m) else stringResource(R.string.nav_hours, m / 60)) },
-                    )
-                }
-            }
+        Label(stringResource(R.string.nav_notify_interval), stringResource(R.string.nav_notify_interval_summary))
+        ChipChoices(NotifyPrefs.INTERVALS, p.intervalMinutes, vm::setInterval) { m ->
+            if (m < 60) stringResource(R.string.nav_minutes, m) else stringResource(R.string.nav_hours, m / 60)
         }
     }
     item(key = "notify-quiet") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val p by vm.notify.collectAsStateWithLifecycle()
         var editing by remember { mutableStateOf<Boolean?>(null) } // true = start, false = end
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(stringResource(R.string.nav_quiet_hours), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.nav_quiet_hours_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    QuietMode.Off to R.string.nav_quiet_off,
-                    QuietMode.NoNotifications to R.string.nav_quiet_silent,
-                    QuietMode.NoChecks to R.string.nav_quiet_no_checks,
-                ).forEach { (mode, label) ->
-                    FilterChip(selected = p.quietMode == mode, onClick = { vm.setQuietMode(mode) }, label = { Text(stringResource(label)) })
-                }
-            }
-            if (p.quietMode != QuietMode.Off) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.nav_quiet_from))
-                    OutlinedButton(onClick = { editing = true }) { Text(QuietHours.format(p.quietStart)) }
-                    Text(stringResource(R.string.nav_quiet_to))
-                    OutlinedButton(onClick = { editing = false }) { Text(QuietHours.format(p.quietEnd)) }
-                }
+        Label(stringResource(R.string.nav_quiet_hours), stringResource(R.string.nav_quiet_hours_summary))
+        ChipChoices(QuietMode.entries, p.quietMode, vm::setQuietMode) {
+            stringResource(
+                when (it) {
+                    QuietMode.Off -> R.string.nav_quiet_off
+                    QuietMode.NoNotifications -> R.string.nav_quiet_silent
+                    QuietMode.NoChecks -> R.string.nav_quiet_no_checks
+                },
+            )
+        }
+        if (p.quietMode != QuietMode.Off) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.nav_quiet_from))
+                OutlinedButton(onClick = { editing = true }) { Text(QuietHours.format(p.quietStart)) }
+                Text(stringResource(R.string.nav_quiet_to))
+                OutlinedButton(onClick = { editing = false }) { Text(QuietHours.format(p.quietEnd)) }
             }
         }
         editing?.let { start ->
@@ -157,20 +131,9 @@ internal fun LazyListScope.notificationTimerSettings(enabled: Boolean) {
     item(key = "notify-muted") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val p by vm.notify.collectAsStateWithLifecycle()
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(stringResource(R.string.nav_muted_channels), style = MaterialTheme.typography.bodyLarge)
-            if (p.muted.isEmpty()) {
-                Text(stringResource(R.string.nav_muted_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            p.muted.entries.sortedBy { it.value }.forEach { (id, login) ->
-                ListItem(
-                    leadingContent = { Icon(Icons.Default.NotificationsOff, null) },
-                    trailingContent = {
-                        IconButton(onClick = { vm.unmute(id, login) }) { Icon(Icons.Default.Close, stringResource(R.string.nav_unmute, login)) }
-                    },
-                    headlineContent = { Text(login) },
-                )
-            }
+        Label(stringResource(R.string.nav_muted_channels), if (p.muted.isEmpty()) stringResource(R.string.nav_muted_none) else null)
+        p.muted.entries.sortedBy { it.value }.forEach { (id, login) ->
+            ListedChannelRow(Icons.Default.NotificationsOff, login, stringResource(R.string.nav_unmute, login)) { vm.unmute(id, login) }
         }
     }
 }
@@ -188,21 +151,13 @@ private fun TimeDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Uni
 }
 
 /** Settings › Start screen: where the floating tab bar sits, the swipe zones, card avatars, the Mod tab. */
-@OptIn(ExperimentalLayoutApi::class)
 internal fun LazyListScope.startScreenSettings() {
-    item(key = "home-divider") { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item(key = "home-bar") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val top by vm.navBarAtTop.collectAsStateWithLifecycle()
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(stringResource(R.string.nav_settings_start), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.nav_bar_position), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
-            Text(stringResource(R.string.nav_bar_position_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !top, onClick = { vm.setNavBarAtTop(false) }, label = { Text(stringResource(R.string.nav_bar_bottom)) })
-                FilterChip(selected = top, onClick = { vm.setNavBarAtTop(true) }, label = { Text(stringResource(R.string.nav_bar_top)) })
-            }
-        }
+        Heading(stringResource(R.string.nav_settings_start))
+        Label(stringResource(R.string.nav_bar_position), stringResource(R.string.nav_bar_position_summary))
+        ChipChoices(listOf(false, true), top, vm::setNavBarAtTop) { stringResource(if (it) R.string.nav_bar_top else R.string.nav_bar_bottom) }
     }
     item(key = "home-bar-labels") {
         val vm: NavSettingsViewModel = hiltViewModel()
@@ -216,73 +171,48 @@ internal fun LazyListScope.startScreenSettings() {
         // Dragged locally, saved when let go.
         var split by remember(zones.split) { mutableFloatStateOf(zones.split) }
         val percent = (split * 100).roundToInt()
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(stringResource(R.string.nav_swipe_zones), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(if (zones.pagesOnTop(barTop)) R.string.nav_swipe_pages_top else R.string.nav_swipe_categories_top, percent),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Slider(
-                value = split,
-                onValueChange = { split = it },
-                onValueChangeFinished = { vm.setSwipeSplit(split) },
-                valueRange = SwipeZones.MIN_SPLIT..SwipeZones.MAX_SPLIT,
-                steps = 11,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.nav_swipe_invert))
-                    Text(stringResource(R.string.nav_swipe_invert_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = zones.inverted, onCheckedChange = { vm.setSwipeInverted(it) })
-            }
-        }
+        Label(
+            stringResource(R.string.nav_swipe_zones),
+            stringResource(if (zones.pagesOnTop(barTop)) R.string.nav_swipe_pages_top else R.string.nav_swipe_categories_top, percent),
+        )
+        Slider(
+            value = split,
+            onValueChange = { split = it },
+            onValueChangeFinished = { vm.setSwipeSplit(split) },
+            valueRange = SwipeZones.MIN_SPLIT..SwipeZones.MAX_SPLIT,
+            steps = 11,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        SwitchRow(stringResource(R.string.nav_swipe_invert), stringResource(R.string.nav_swipe_invert_summary), zones.inverted) { vm.setSwipeInverted(it) }
     }
     item(key = "home-avatar") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val corner by vm.avatarCorner.collectAsStateWithLifecycle()
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(stringResource(R.string.nav_card_avatar), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.nav_card_avatar_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    AvatarCorner.BottomStart to R.string.nav_avatar_bottom_start,
-                    AvatarCorner.BottomEnd to R.string.nav_avatar_bottom_end,
-                    AvatarCorner.TopStart to R.string.nav_avatar_top_start,
-                    AvatarCorner.TopEnd to R.string.nav_avatar_top_end,
-                    AvatarCorner.Off to R.string.nav_avatar_off,
-                ).forEach { (c, label) ->
-                    FilterChip(selected = corner == c, onClick = { vm.setAvatarCorner(c) }, label = { Text(stringResource(label)) })
-                }
-            }
+        Label(stringResource(R.string.nav_card_avatar), stringResource(R.string.nav_card_avatar_summary))
+        val corners = listOf(AvatarCorner.BottomStart, AvatarCorner.BottomEnd, AvatarCorner.TopStart, AvatarCorner.TopEnd, AvatarCorner.Off)
+        ChipChoices(corners, corner, vm::setAvatarCorner) {
+            stringResource(
+                when (it) {
+                    AvatarCorner.BottomStart -> R.string.nav_avatar_bottom_start
+                    AvatarCorner.BottomEnd -> R.string.nav_avatar_bottom_end
+                    AvatarCorner.TopStart -> R.string.nav_avatar_top_start
+                    AvatarCorner.TopEnd -> R.string.nav_avatar_top_end
+                    AvatarCorner.Off -> R.string.nav_avatar_off
+                },
+            )
         }
     }
     item(key = "home-mod-tab") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val anyTime by vm.modTabAnyTime.collectAsStateWithLifecycle()
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.nav_mod_any_time), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.nav_mod_any_time_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked = anyTime, onCheckedChange = { vm.setModTabAnyTime(it) })
-        }
+        SwitchRow(stringResource(R.string.nav_mod_any_time), stringResource(R.string.nav_mod_any_time_summary), anyTime) { vm.setModTabAnyTime(it) }
     }
     item(key = "home-muted") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val hidden by vm.hidden.collectAsStateWithLifecycle()
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(stringResource(R.string.nav_hidden_channels), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(if (hidden.isEmpty()) R.string.nav_hidden_none else R.string.nav_hidden_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            hidden.entries.sortedBy { it.value }.forEach { (id, login) ->
-                ListItem(
-                    leadingContent = { Icon(Icons.Default.VisibilityOff, null) },
-                    trailingContent = {
-                        IconButton(onClick = { vm.unhide(id, login) }) { Icon(Icons.Default.Close, stringResource(R.string.nav_unhide, login)) }
-                    },
-                    headlineContent = { Text(login) },
-                )
-            }
+        Label(stringResource(R.string.nav_hidden_channels), stringResource(if (hidden.isEmpty()) R.string.nav_hidden_none else R.string.nav_hidden_summary))
+        hidden.entries.sortedBy { it.value }.forEach { (id, login) ->
+            ListedChannelRow(Icons.Default.VisibilityOff, login, stringResource(R.string.nav_unhide, login)) { vm.unhide(id, login) }
         }
     }
 }
@@ -290,17 +220,6 @@ internal fun LazyListScope.startScreenSettings() {
 /** Settings › Debug: opens the debug screen (log, report to share). */
 internal fun LazyListScope.debugSettings() {
     item(key = "debug") {
-        val actions = LocalAppActions.current
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = actions.openDebug).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Default.BugReport, null, Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.nav_debug), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.nav_debug_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-        }
+        LinkRow(stringResource(R.string.nav_debug), stringResource(R.string.nav_debug_summary), Icons.Default.BugReport, LocalAppActions.current.openDebug)
     }
 }

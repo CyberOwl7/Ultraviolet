@@ -379,7 +379,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                     // it takes the current channel's place.
                     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                         val homeEntry = remember(nav, screen) { runCatching { nav.getBackStackEntry<FollowingRoute>() }.getOrNull() }
-                        if (!inPip && homeEntry != null && maxWidth >= SIDE_PANE_MIN_WIDTH) {
+                        if (!inPip && homeEntry != null && maxWidth >= SIDE_PANE_MIN_WIDTH && maxHeight >= SIDE_PANE_MIN_HEIGHT) {
                             val sideOpen = remember(nav, actions) {
                                 { login: String ->
                                     host.warm(login)
@@ -533,5 +533,7 @@ private val MINI_ORIGIN = TransformOrigin(0.92f, 0.92f)
 
 /** From this window width up, the start screen stays beside an open channel. */
 private val SIDE_PANE_MIN_WIDTH = 840.dp
+/** And this height: a phone on its side is as wide, but the video would be a small strip there. */
+private val SIDE_PANE_MIN_HEIGHT = 480.dp
 /** The start screen's width beside a channel (a phone's). */
 private val SIDE_PANE_WIDTH = 360.dp

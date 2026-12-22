@@ -25,6 +25,7 @@ import app.ultraviolet.ui.channel.ChatInserts
 import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.channel.resolveEach
+import app.ultraviolet.ui.theme.TwitchPurple
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -49,7 +50,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The multi-view's tile colours, by position; chat marks each channel's messages with the same colour. */
-val MULTI_COLORS = listOf(Color(0xFF9147FF), Color(0xFF00C8AF), Color(0xFFFFB31A), Color(0xFFFF4A80))
+val MULTI_COLORS = listOf(TwitchPurple, Color(0xFF00C8AF), Color(0xFFFFB31A), Color(0xFFFF4A80))
 
 fun multiColor(index: Int): Color = MULTI_COLORS[index.coerceAtLeast(0) % MULTI_COLORS.size]
 

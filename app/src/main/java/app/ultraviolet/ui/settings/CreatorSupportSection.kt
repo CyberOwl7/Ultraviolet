@@ -1,19 +1,15 @@
 package app.ultraviolet.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +37,7 @@ import app.ultraviolet.streaks.CreatorSupport
 import app.ultraviolet.streaks.CreatorSupportPrefs
 import app.ultraviolet.follows.Follows
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.ui.common.CheckLine
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.follow.FollowDialogs
@@ -150,33 +147,18 @@ private fun CreatorSupportSection(vm: CreatorSupportViewModel = hiltViewModel())
             SwitchRow(stringResource(R.string.creator_support_priority), stringResource(R.string.creator_support_priority_summary), prefs.priority) {
                 vm.setPriority(it)
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    if (exempt) Icons.Default.CheckCircle else Icons.Default.BatteryAlert, null,
-                    Modifier.size(18.dp),
-                    tint = if (exempt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                )
-                Text(
-                    stringResource(if (exempt) R.string.autolurk_exempt_ok else R.string.creator_support_exempt_missing),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 8.dp).weight(1f),
-                )
-                if (!exempt) TextButton(onClick = { requestAutoLurkExemption(context) }) { Text(stringResource(R.string.autolurk_exempt_fix)) }
-            }
+            BatteryStatusRow(exempt, R.string.creator_support_exempt_missing)
         }
         SwitchRow(stringResource(R.string.creator_support_pin), stringResource(R.string.creator_support_pin_summary, login), prefs.pinInSearch) {
             vm.setPinInSearch(it)
         }
         if (vm.loggedIn) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.creator_support_follow, login), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(if (following == true) R.string.creator_support_following else R.string.creator_support_follow_summary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                SettingText(
+                    stringResource(R.string.creator_support_follow, login),
+                    stringResource(if (following == true) R.string.creator_support_following else R.string.creator_support_follow_summary),
+                    Modifier.weight(1f),
+                )
                 when (following) {
                     true -> Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                     false -> TextButton(onClick = { followVm.setFollowing(vm.channelRef(), true) }) { Text(stringResource(R.string.nav_follow)) }
@@ -216,9 +198,9 @@ fun CreatorSupportPrompt(vm: CreatorSupportViewModel = hiltViewModel()): Boolean
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(if (offerFollow) R.string.creator_support_prompt_text_follow else R.string.creator_support_prompt_text, login))
-                PromptCheck(stringResource(R.string.creator_support_prompt_lurk), lurk) { lurk = it }
-                if (lurk) PromptCheck(stringResource(R.string.creator_support_prompt_priority), priority, indent = true) { priority = it }
-                if (offerFollow) PromptCheck(stringResource(R.string.creator_support_prompt_follow, login), follow) { follow = it }
+                CheckLine(stringResource(R.string.creator_support_prompt_lurk), lurk, { lurk = it })
+                if (lurk) CheckLine(stringResource(R.string.creator_support_prompt_priority), priority, { priority = it }, Modifier.padding(start = 24.dp))
+                if (offerFollow) CheckLine(stringResource(R.string.creator_support_prompt_follow, login), follow, { follow = it })
             }
         },
         confirmButton = {
@@ -234,16 +216,4 @@ fun CreatorSupportPrompt(vm: CreatorSupportViewModel = hiltViewModel()): Boolean
         dismissButton = { TextButton(onClick = { vm.answer(lurk = false, priority = false) }) { Text(stringResource(R.string.creator_support_prompt_no)) } },
     )
     return true
-}
-
-/** A ticked choice in the creator support question; the whole row toggles it. */
-@Composable
-private fun PromptCheck(label: String, checked: Boolean, indent: Boolean = false, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp, start = if (indent) 24.dp else 0.dp).clickable { onChange(!checked) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-    }
 }

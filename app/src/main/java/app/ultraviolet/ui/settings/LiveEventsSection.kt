@@ -1,15 +1,10 @@
 package app.ultraviolet.ui.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,12 +32,7 @@ internal fun LazyListScope.liveEventsSettings() {
 private fun LiveEventsSection(vm: LiveEventsSettingsViewModel = hiltViewModel()) {
     val enabled by vm.enabled.collectAsStateWithLifecycle()
     Column {
-        Text(
-            stringResource(R.string.settings_live_events),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Heading(stringResource(R.string.settings_live_events))
         SwitchRow(stringResource(R.string.settings_live_hermes), stringResource(R.string.settings_live_hermes_summary), enabled) { vm.setEnabled(it) }
         if (enabled) app.ultraviolet.ui.live.FollowRaidsSetting()
     }

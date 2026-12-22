@@ -49,6 +49,7 @@ import app.ultraviolet.twitch.obs.ObsAuth
 import app.ultraviolet.twitch.obs.ObsClient
 import app.ultraviolet.twitch.obs.ObsConfig
 import app.ultraviolet.twitch.obs.StreamHealth
+import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.theme.LiveRed
 
 /** Something in OBS that needs a "Sure?" first. */
@@ -173,7 +174,7 @@ internal fun ObsTab(vm: ObsViewModel) {
 
         item {
             SectionCard(stringResource(R.string.obs_scenes)) {
-                SwitchRow(stringResource(R.string.obs_studio_mode), state.studioMode) { vm.setStudioMode(it) }
+                SwitchLine(stringResource(R.string.obs_studio_mode), state.studioMode, { vm.setStudioMode(it) })
                 if (state.studioMode) {
                     LabeledValue(stringResource(R.string.obs_program_scene), state.currentScene.orEmpty())
                     LabeledValue(stringResource(R.string.obs_preview_scene), state.previewScene.orEmpty())
@@ -199,7 +200,7 @@ internal fun ObsTab(vm: ObsViewModel) {
                         enabled = "transition" !in state.busy && state.previewScene != null && state.previewScene != state.currentScene,
                     ) { Text(stringResource(R.string.obs_transition_now)) }
                 }
-                SwitchRow(stringResource(R.string.obs_confirm_scenes), state.confirmScenesWhileLive) { vm.setConfirmScenesWhileLive(it) }
+                SwitchLine(stringResource(R.string.obs_confirm_scenes), state.confirmScenesWhileLive, { vm.setConfirmScenesWhileLive(it) })
             }
         }
 

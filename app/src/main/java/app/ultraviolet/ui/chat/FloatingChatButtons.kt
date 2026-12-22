@@ -20,8 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,6 +45,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.ui.common.AppDropdownMenu
+import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.theme.TwitchPurple
 import kotlinx.coroutines.delay
 
 /**
@@ -97,13 +98,13 @@ fun BoxScope.FloatingChatButtons(chatVm: ChannelChatViewModel, roomBelow: () -> 
             onBits?.let {
                 FloatingChatButton(
                     Icons.Default.Diamond, stringResource(R.string.floating_bits), stringResource(R.string.bits_open), named,
-                    container = BitsPurple, content = Color.White,
+                    container = TwitchPurple, content = Color.White,
                     onClick = it, onLongClick = { menu = true },
                 )
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(
+        AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            AppMenuItem(
                 text = { Text(stringResource(R.string.floating_move_to_bar)) },
                 onClick = {
                     menu = false

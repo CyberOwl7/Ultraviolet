@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
+import app.ultraviolet.ui.common.EdgeRow
 
 /**
  * Browse's quick filters: tags one tap away under the search box (the same live tag search as a tapped tag). The
@@ -77,7 +76,7 @@ fun QuickFilterRow(
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    EdgeRow(modifier) {
         items(filters, key = { it.lowercase() }) { tag ->
             val on = activeTag.equals(tag, ignoreCase = true)
             FilterChip(selected = on, onClick = { if (on) onClear() else onPick(tag) }, label = { Text(tag) })

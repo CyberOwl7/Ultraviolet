@@ -22,7 +22,6 @@
     <string name="clip_failed">No clip</string>
 
     <!-- Settings › Player -->
-    <string name="settings_player">Player</string>
     <string name="quality_wifi">Quality on Wi-Fi</string>
     <string name="quality_mobile">Quality on mobile data</string>
     <string name="quality_network_summary">Used when a stream starts and when the device changes network; switching doesn\'t reload the stream (except to or from audio only). A quality picked in the player wins.</string>

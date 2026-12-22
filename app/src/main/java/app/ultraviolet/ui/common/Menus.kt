@@ -1,10 +1,12 @@
 package app.ultraviolet.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -18,29 +20,38 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 /**
  * The app's dropdown menu: a rounded panel in the theme's raised surface with a hairline edge and a soft shadow
- * (Material's default is a nearly square box), items as rounded rows inside it ([AppMenuItem]).
+ * (Material's default is a nearly square box), items as rounded rows inside it ([AppMenuItem]). For a button at the
+ * screen's right edge, [fromEdge] keeps the menu that far from it.
  */
 @Composable
 fun AppDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    fromEdge: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) = DropdownMenu(
     expanded = expanded,
     onDismissRequest = onDismissRequest,
     modifier = modifier.widthIn(min = 180.dp),
+    offset = DpOffset(-fromEdge, 0.dp),
     shape = MaterialTheme.shapes.large,
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     tonalElevation = 0.dp,
@@ -48,6 +59,17 @@ fun AppDropdownMenu(
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     content = content,
 )
+
+/** Tells [onOpen] whether a menu is [open], also when its button goes: what the menu is part of stays meanwhile. */
+@Composable
+fun WhileOpen(open: Boolean, onOpen: (Boolean) -> Unit) {
+    if (open) {
+        DisposableEffect(Unit) {
+            onOpen(true)
+            onDispose { onOpen(false) }
+        }
+    }
+}
 
 /** One row of an [AppDropdownMenu]: inset from the edges and rounded, so its press highlight is a pill, not a bar. */
 @Composable
@@ -67,9 +89,17 @@ fun AppMenuItem(
     enabled = enabled,
 )
 
-/** An option of a choice menu: the chosen one ([selected]) tinted, in the accent colour and with a check mark. */
+/** [AppMenuItem] for a plain action: its name with an icon in front. */
 @Composable
-fun ChoiceMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
+fun MenuEntry(@StringRes label: Int, icon: ImageVector, onClick: () -> Unit) =
+    AppMenuItem(text = { Text(stringResource(label)) }, onClick = onClick, leadingIcon = { Icon(icon, null) })
+
+/**
+ * An option of a choice menu: the chosen one ([selected]) tinted, in the accent colour and with a check mark. In a menu
+ * whose other rows have an icon, [indent] lines up one without.
+ */
+@Composable
+fun ChoiceMenuItem(label: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null, indent: Boolean = false) {
     val accent = MaterialTheme.colorScheme.primary
     AppMenuItem(
         text = {
@@ -81,6 +111,11 @@ fun ChoiceMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
         },
         onClick = onClick,
         modifier = if (selected) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), MaterialTheme.shapes.small) else Modifier,
+        leadingIcon = when {
+            icon != null -> ({ Icon(icon, null) })
+            indent -> ({ Spacer(Modifier.size(24.dp)) })
+            else -> null
+        },
         trailingIcon = if (selected) {
             { Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) }
         } else {
@@ -100,7 +135,15 @@ fun MenuValue(text: String, open: Boolean, modifier: Modifier = Modifier) {
             .padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        // The text gives way first where the pill's width is limited: the arrow always shows.
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         Icon(
             Icons.Default.ExpandMore,
             contentDescription = null,

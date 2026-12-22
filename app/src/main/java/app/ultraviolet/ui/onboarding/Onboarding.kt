@@ -5,9 +5,9 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +59,7 @@ import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.onboarding.OnboardingPrefs
 import app.ultraviolet.onboarding.Tips
+import app.ultraviolet.ui.settings.LinkRow
 import app.ultraviolet.ui.settings.SwitchRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -219,7 +220,7 @@ private fun IntroDialog(onDone: () -> Unit) {
                 PageDots(count = PAGES.size, current = pager.currentPage, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp))
                 Button(
                     onClick = { if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 480.dp).fillMaxWidth(),
                 ) { Text(stringResource(if (last) R.string.intro_start else R.string.intro_next)) }
             }
         }
@@ -227,11 +228,11 @@ private fun IntroDialog(onDone: () -> Unit) {
 }
 
 @Composable
-private fun IntroPageContent(page: IntroPage) {
+private fun IntroPageContent(page: IntroPage) = BoxWithConstraints(Modifier.fillMaxSize()) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        // From the same height on every page, however long its text is: the picture and title don't jump on a swipe.
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = maxHeight * INTRO_TOP),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
         Box(
             Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
@@ -254,6 +255,9 @@ private fun IntroPageContent(page: IntroPage) {
         )
     }
 }
+
+/** How far down the intro's pages start. */
+private const val INTRO_TOP = 0.18f
 
 @Composable
 private fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
@@ -321,11 +325,6 @@ internal fun LazyListScope.onboardingSettings() {
         SwitchRow(stringResource(R.string.tips_setting), stringResource(R.string.tips_setting_summary), on) { vm.setTipsOn(it) }
     }
     item(key = "onboarding-intro") {
-        Column(
-            Modifier.fillMaxWidth().clickable { Intro.requested.value = true }.padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(stringResource(R.string.intro_again), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.intro_again_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        LinkRow(stringResource(R.string.intro_again), stringResource(R.string.intro_again_summary)) { Intro.requested.value = true }
     }
 }

@@ -1,36 +1,31 @@
 package app.ultraviolet.ui.stats
 
 import android.content.Intent
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,11 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,7 +53,12 @@ import app.ultraviolet.stats.WatchLog
 import app.ultraviolet.stats.WatchSummary
 import app.ultraviolet.stats.WatchTime
 import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.FullScreenDialog
 import app.ultraviolet.ui.nav.LocalAppActions
+import app.ultraviolet.ui.settings.ChipChoices
+import app.ultraviolet.ui.settings.Heading
+import app.ultraviolet.ui.settings.SwitchRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -113,75 +114,58 @@ fun WatchStatsDialog(onDismiss: () -> Unit, vm: WatchStatsViewModel = hiltViewMo
     var confirmClear by remember { mutableStateOf(false) }
     val actions = LocalAppActions.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val today = LocalDate.now()
     val summary = remember(log, range, today) {
         log?.let { WatchSummary.of(it, range.from(today, it), today) }
     }
     val recapTitle = stringResource(R.string.stats_recap_title, stringResource(range.label))
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                    if (summary != null && summary.totalSeconds > 0) {
-                        IconButton(onClick = {
-                            val text = recapText(recapTitle, summary)
-                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-                        }) { Icon(Icons.Default.Share, stringResource(R.string.stats_share)) }
-                    }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.downloads_close)) }
+    FullScreenDialog(
+        stringResource(R.string.stats_title),
+        onDismiss,
+        actions = {
+            if (summary != null && summary.totalSeconds > 0) {
+                IconButton(onClick = {
+                    val text = recapText(resources, recapTitle, summary)
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+                }) { Icon(Icons.Default.Share, stringResource(R.string.stats_share)) }
+            }
+        },
+    ) {
+        ChipChoices(StatsRange.entries, range, { range = it }) { stringResource(it.label) }
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (summary == null || summary.totalSeconds == 0L) {
+                item {
+                    EmptyState(Icons.Default.BarChart, null, stringResource(if (enabled) R.string.stats_empty else R.string.stats_off))
                 }
-                Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatsRange.entries.forEach { r ->
-                        FilterChip(selected = range == r, onClick = { range = r }, label = { Text(stringResource(r.label)) })
-                    }
-                }
-                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (summary == null || summary.totalSeconds == 0L) {
-                        item {
-                            Text(
-                                stringResource(if (enabled) R.string.stats_empty else R.string.stats_off),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        }
-                    } else {
-                        item {
-                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Big(hoursText(summary.totalSeconds), stringResource(R.string.stats_watched))
-                                Big(summary.daysWatched.toString(), stringResource(R.string.stats_days))
-                                Big(summary.longestRun.toString(), stringResource(R.string.stats_run))
-                            }
-                        }
-                        item { Section(stringResource(R.string.stats_weekdays)) }
-                        item { Weekdays(summary.byWeekday) }
-                        item { Section(stringResource(R.string.stats_top_channels)) }
-                        val maxChannel = summary.channels.firstOrNull()?.seconds ?: 1
-                        items(summary.channels.take(10), key = { "c:" + it.login }) { c ->
-                            BarRow(c.name, hoursText(c.seconds), c.seconds.toFloat() / maxChannel) { onDismiss(); actions.openProfile(c.login) }
-                        }
-                        if (summary.categories.isNotEmpty()) {
-                            item { Section(stringResource(R.string.stats_top_categories)) }
-                            val maxCategory = summary.categories.first().seconds
-                            items(summary.categories.take(5), key = { "g:" + it.id }) { g ->
-                                BarRow(g.name.ifBlank { g.id }, hoursText(g.seconds), g.seconds.toFloat() / maxCategory) { onDismiss(); actions.openCategory(g.id, g.name) }
-                            }
-                        }
-                    }
-                    item {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.stats_keep), style = MaterialTheme.typography.bodyLarge)
-                                Text(stringResource(R.string.stats_keep_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(checked = enabled, onCheckedChange = { vm.setEnabled(it) })
-                        }
-                    }
-                    item {
-                        TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.stats_clear)) }
+            } else {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Big(hoursText(summary.totalSeconds), stringResource(R.string.stats_watched))
+                        Big(summary.daysWatched.toString(), pluralStringResource(R.plurals.stats_days, summary.daysWatched))
+                        Big(summary.longestRun.toString(), pluralStringResource(R.plurals.stats_run, summary.longestRun))
                     }
                 }
+                item { Heading(stringResource(R.string.stats_weekdays)) }
+                item { Weekdays(summary.byWeekday) }
+                item { Heading(stringResource(R.string.stats_top_channels)) }
+                val maxChannel = summary.channels.firstOrNull()?.seconds ?: 1
+                items(summary.channels.take(10), key = { "c:" + it.login }) { c ->
+                    BarRow(c.name, hoursText(c.seconds), c.seconds.toFloat() / maxChannel) { onDismiss(); actions.openProfile(c.login) }
+                }
+                if (summary.categories.isNotEmpty()) {
+                    item { Heading(stringResource(R.string.stats_top_categories)) }
+                    val maxCategory = summary.categories.first().seconds
+                    items(summary.categories.take(5), key = { "g:" + it.id }) { g ->
+                        BarRow(g.name.ifBlank { g.id }, hoursText(g.seconds), g.seconds.toFloat() / maxCategory) { onDismiss(); actions.openCategory(g.id, g.name) }
+                    }
+                }
+            }
+            item {
+                SwitchRow(stringResource(R.string.stats_keep), stringResource(R.string.stats_keep_summary), enabled) { vm.setEnabled(it) }
+            }
+            item {
+                TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.stats_clear)) }
             }
         }
     }
@@ -196,33 +180,29 @@ fun WatchStatsDialog(onDismiss: () -> Unit, vm: WatchStatsViewModel = hiltViewMo
     }
 }
 
-private fun recapText(title: String, s: WatchSummary): String = buildString {
+private fun recapText(res: Resources, title: String, s: WatchSummary): String = buildString {
     appendLine(title)
-    appendLine("${hoursText(s.totalSeconds)} watched on ${s.daysWatched} days (longest run: ${s.longestRun} days in a row)")
+    appendLine(res.getQuantityString(R.plurals.stats_recap_watched, s.daysWatched, hoursText(s.totalSeconds), s.daysWatched))
+    appendLine(res.getQuantityString(R.plurals.stats_recap_run, s.longestRun, s.longestRun))
     if (s.channels.isNotEmpty()) {
         appendLine()
-        appendLine("Most watched:")
+        appendLine(res.getString(R.string.stats_recap_channels))
         s.channels.take(5).forEachIndexed { i, c -> appendLine("${i + 1}. ${c.name} · ${hoursText(c.seconds)}") }
     }
     if (s.categories.isNotEmpty()) {
         appendLine()
-        appendLine("Top categories: " + s.categories.take(3).joinToString { it.name })
+        appendLine(res.getString(R.string.stats_recap_categories, s.categories.take(3).joinToString { it.name }))
     }
     appendLine()
     append("#Ultraviolet")
 }
 
 @Composable
-private fun Big(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun RowScope.Big(value: String, label: String) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.headlineSmall)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
-}
-
-@Composable
-private fun Section(title: String) {
-    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
 }
 
 @Composable

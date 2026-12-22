@@ -69,7 +69,7 @@
     <string name="mod_announced">Announcement sent</string>
     <string name="mod_cmd_own_channel">Only the broadcaster can do that, in their own channel.</string>
     <string name="mod_raid_started">Raiding %1$s: Twitch counts down 90 seconds (/unraid stops it)</string>
-    <string name="mod_raid_cancelled">Raid cancelled</string>
+    <string name="mod_raid_cancelled">Raid canceled</string>
     <string name="mod_vip_added">%1$s is a VIP now</string>
     <string name="mod_vip_removed">%1$s isn\'t a VIP any more</string>
     <string name="mod_mod_added">%1$s is a moderator now</string>
@@ -216,7 +216,7 @@
     <string name="mod_log_mod">%1$s made %2$s a moderator</string>
     <string name="mod_log_unmod">%1$s removed %2$s as moderator</string>
     <string name="mod_log_raid">%1$s started a raid to %2$s</string>
-    <string name="mod_log_unraid">%1$s cancelled the raid</string>
+    <string name="mod_log_unraid">%1$s canceled the raid</string>
     <string name="mod_log_blocked_add">%1$s blocked: %2$s</string>
     <string name="mod_log_blocked_remove">%1$s unblocked: %2$s</string>
     <string name="mod_log_permitted_add">%1$s permitted: %2$s</string>

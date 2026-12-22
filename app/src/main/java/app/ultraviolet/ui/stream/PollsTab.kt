@@ -1,7 +1,6 @@
 package app.ultraviolet.ui.stream
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,20 +27,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.Poll
+import app.ultraviolet.ui.common.CheckLine
+import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.PredictionEnd
+import app.ultraviolet.ui.common.percent
+import app.ultraviolet.ui.theme.PredictionBlue
+import app.ultraviolet.ui.theme.PredictionPink
 
 private val POLL_DURATIONS = listOf(60, 120, 180, 300, 600)
 private val PREDICTION_WINDOWS = listOf(30, 60, 120, 300, 600)
-private val PredictionBlue = Color(0xFF387AFF)
-private val PredictionPink = Color(0xFFF5009B)
 
 /** The running (or last) poll and prediction, and forms to start new ones. */
 @Composable
@@ -148,13 +147,10 @@ private fun PollView(poll: Poll, now: Long) {
     Hint(status)
     val total = poll.totalVotes
     poll.choices.forEach { c ->
-        Column {
-            Row(Modifier.fillMaxWidth()) {
-                Text(c.title, Modifier.weight(1f))
-                Text(stringResource(R.string.poll_votes, c.votes, percent(c.votes.toLong(), total.toLong())))
-            }
-            LinearProgressIndicator(progress = { if (total == 0) 0f else c.votes.toFloat() / total }, modifier = Modifier.fillMaxWidth())
-        }
+        VoteRow(
+            c.title, stringResource(R.string.poll_votes, c.votes, percent(c.votes.toLong(), total.toLong())),
+            if (total == 0) 0f else c.votes.toFloat() / total, won = false,
+        )
     }
 }
 
@@ -178,26 +174,14 @@ private fun PredictionView(p: Prediction, now: Long) {
             i == 0 -> PredictionBlue
             else -> PredictionPink
         }
-        Column {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (o.id == p.winningOutcomeId) "✓ ${o.title}" else o.title,
-                    Modifier.weight(1f),
-                    color = color,
-                    fontWeight = if (o.id == p.winningOutcomeId) FontWeight.Bold else null,
-                )
-                Text(stringResource(R.string.prediction_outcome_stats, o.users, o.channelPoints, percent(o.channelPoints, totalPoints)))
-            }
-            LinearProgressIndicator(
-                progress = { if (totalPoints == 0L) 0f else o.channelPoints.toFloat() / totalPoints },
-                color = color,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        VoteRow(
+            o.title, stringResource(R.string.prediction_outcome_stats, o.users, o.channelPoints, percent(o.channelPoints, totalPoints)),
+            if (totalPoints == 0L) 0f else o.channelPoints.toFloat() / totalPoints,
+            won = o.id == p.winningOutcomeId, color = color,
+        )
     }
 }
 
-private fun percent(part: Long, total: Long): Int = if (total <= 0) 0 else (part * 100 / total).toInt()
 
 @Composable
 private fun PollForm(enabled: Boolean, onCreate: (String, List<String>, Int, Int?) -> Unit) {
@@ -220,10 +204,7 @@ private fun PollForm(enabled: Boolean, onCreate: (String, List<String>, Int, Int
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         POLL_DURATIONS.forEach { s -> FilterChip(selected = duration == s, onClick = { duration = s }, label = { Text(clock(s.toLong())) }) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = pointsOn, onCheckedChange = { pointsOn = it })
-        Text(stringResource(R.string.poll_points_voting), Modifier.weight(1f))
-    }
+    CheckLine(stringResource(R.string.poll_points_voting), pointsOn, { pointsOn = it })
     if (pointsOn) NumberField(points, { points = it }, stringResource(R.string.poll_points_per_vote))
     val filled = choices.map { it.trim() }.filter { it.isNotEmpty() }
     Button(

@@ -8,6 +8,7 @@
     <string name="start_nobody_live_title">Nobody is live right now</string>
     <string name="start_nobody_live_text">Your channels are under Offline, at the top. Browse shows who else is streaming.</string>
     <string name="start_browse">Browse live streams</string>
+    <string name="category_nobody_live">Nobody is live in this category right now.</string>
     <string name="start_search_none">Nothing found for \"%1$s\". Check the spelling, or try part of the name.</string>
 
     <string name="tip_stats">Curious how far behind live you are? The gear on the player shows latency and stats boxes under the video.</string>

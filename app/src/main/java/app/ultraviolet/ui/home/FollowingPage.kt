@@ -1,14 +1,29 @@
 package app.ultraviolet.ui.home
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import app.ultraviolet.notify.ScheduleReminders
+import app.ultraviolet.notify.rememberScheduleReminders
+import app.ultraviolet.settings.AppDateTime
+import app.ultraviolet.streaks.StreakStatus
+import app.ultraviolet.ui.common.ChannelRow
+import app.ultraviolet.ui.common.ErrorNote
+import app.ultraviolet.ui.common.listRow
+import app.ultraviolet.ui.continuewatching.ContinueWatchingRow
+import app.ultraviolet.ui.continuewatching.ContinueWatchingViewModel
+import app.ultraviolet.ui.nav.LocalAppActions
+import app.ultraviolet.ui.onboarding.TipCard
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.filled.NotificationsActive
 import android.text.format.DateUtils
-import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +32,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
@@ -45,7 +57,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,11 +67,9 @@ import app.ultraviolet.R
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.Thumbnails
-import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.common.StreamGrid
-import coil3.compose.AsyncImage
 
 /**
  * Followed (and saved) channels, one [section] at a time: [HomeSection.Live] as cards, [HomeSection.Offline] as rows
@@ -82,15 +91,16 @@ fun FollowingPage(
     val state by vm.state.collectAsStateWithLifecycle()
     val changes by follow.changes.collectAsStateWithLifecycle()
     // Offline channels and the activity list open the channel's page; live streams open the stream.
-    val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
+    val openProfile = LocalAppActions.current.openProfile
     var adding by rememberSaveable { mutableStateOf(false) }
     val feed = state.feed
     val pinch = rememberStreamGrid()
-    val continueWatchingVm: app.ultraviolet.ui.continuewatching.ContinueWatchingViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+    val categories = followedCategoryList()
+    val continueWatchingVm: ContinueWatchingViewModel = hiltViewModel()
     val continueWatching by continueWatchingVm.entries.collectAsStateWithLifecycle()
     // Saving a missed streak: its past broadcast, once found.
-    val openVideo = app.ultraviolet.ui.nav.LocalAppActions.current.openVideo
-    androidx.compose.runtime.LaunchedEffect(state.openVideo) {
+    val openVideo = LocalAppActions.current.openVideo
+    LaunchedEffect(state.openVideo) {
         state.openVideo?.let { route ->
             vm.videoOpened()
             openVideo(route)
@@ -104,37 +114,37 @@ fun FollowingPage(
     ) {
         StreamGrid(pinch, contentPadding) {
             state.error?.let { error ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "error") { Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.animateItem()) }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "error") { ErrorNote(error, onRetry = { vm.refresh(force = true) }, Modifier.animateItem()) }
             }
             when (section) {
                 HomeSection.Offline -> offlineItems(feed, state.streaks, changes, follow, openProfile, onUnfollowRequest, onSaveStreak)
                 HomeSection.Activity -> activityItems(state, openProfile)
                 else -> {
                     if (feed != null && feed.live.isEmpty() && feed.offline.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "noChannels") { NoChannels(guest, onBrowse, Modifier.animateItem()) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "noChannels") { NoChannels(guest, onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
                     } else if (feed != null && feed.live.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "nobodyLive") { NobodyLive(onBrowse, Modifier.animateItem()) }
                     }
-                    // Categories followed in the app (category screen's pin); takes no room when there are none.
-                    if (!guest) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "followedCategories") { FollowedCategoriesRow(Modifier.animateItem()) }
+                    // Categories followed in the app (category screen's pin).
+                    if (!guest && categories.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "followedCategories") { FollowedCategoriesRow(categories, Modifier.animateItem()) }
                     }
                     // Past broadcasts started and not finished (ui/continuewatching); takes no room when there are none.
                     if (continueWatching.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "continueWatching") {
-                            app.ultraviolet.ui.continuewatching.ContinueWatchingRow(continueWatchingVm, Modifier.animateItem())
+                            ContinueWatchingRow(continueWatchingVm, Modifier.animateItem())
                         }
                     }
                     // Missed streaks Twitch still lets be saved: on top, where they're seen (also under Offline).
                     val missed = feed?.offline.orEmpty().filter {
                         val st = state.streaks[it.id]
-                        st is app.ultraviolet.streaks.StreakStatus.Missed || st is app.ultraviolet.streaks.StreakStatus.Saving
+                        st is StreakStatus.Missed || st is StreakStatus.Saving
                     }
                     if (missed.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "missedHeader") {
                             Text(
                                 stringResource(R.string.streak_missed_header),
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.animateItem(),
                             )
@@ -167,9 +177,14 @@ fun FollowingPage(
                     }
                     // Adding channels saved on the phone: at the end of the list, out of the way.
                     if (feed != null) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "add") { AddChannelsButton(onAdd = { adding = true }, Modifier.animateItem()) }
+                        // (An empty page has the button with its others.)
+                        if (feed.live.isNotEmpty() || feed.offline.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "add") {
+                                Box(Modifier.fillMaxWidth().animateItem(), contentAlignment = Alignment.Center) { AddChannelsButton(onAdd = { adding = true }) }
+                            }
+                        }
                         // A tip, last of all (ui/onboarding); nothing when tips are off.
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { app.ultraviolet.ui.onboarding.TipCard(guest, Modifier.animateItem()) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { TipCard(guest, Modifier.animateItem()) }
                     }
                 }
             }
@@ -180,7 +195,7 @@ fun FollowingPage(
 
 private fun LazyGridScope.offlineItems(
     feed: FollowingFeed?,
-    streaks: Map<String, app.ultraviolet.streaks.StreakStatus>,
+    streaks: Map<String, StreakStatus>,
     changes: Map<String, Boolean>,
     follow: FollowActionsViewModel,
     openProfile: (String) -> Unit,
@@ -189,7 +204,7 @@ private fun LazyGridScope.offlineItems(
 ) {
     val offline = feed?.offline ?: return
     if (offline.isEmpty()) {
-        item(span = { GridItemSpan(maxLineSpan) }, key = "offlineEmpty") { HintText(stringResource(R.string.offline_empty)) }
+        item(span = { GridItemSpan(maxLineSpan) }, key = "offlineEmpty") { EmptyState(Icons.Default.History, null, stringResource(R.string.offline_empty)) }
     }
     items(offline, key = { "offline:" + it.id }, span = { GridItemSpan(maxLineSpan) }) { c ->
         OfflineRow(
@@ -214,7 +229,7 @@ private fun LazyGridScope.activityItems(state: FollowingPageState, openProfile: 
     }
     val list = state.activity ?: return
     if (list.isEmpty()) {
-        item(span = { GridItemSpan(maxLineSpan) }, key = "activityEmpty") { HintText(stringResource(R.string.home_activity_empty)) }
+        item(span = { GridItemSpan(maxLineSpan) }, key = "activityEmpty") { EmptyState(Icons.Default.EventBusy, null, stringResource(R.string.home_activity_empty)) }
     }
     items(list, key = { "act:" + it.channelId + ":" + it.at + ":" + (it as? ActivityItem.Scheduled)?.title }, span = { GridItemSpan(maxLineSpan) }) { a ->
         ActivityRow(a, onOpen = { openProfile(a.login) }, Modifier.animateItem())
@@ -231,13 +246,13 @@ private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifi
     val context = LocalContext.current
     val now = System.currentTimeMillis()
     // Settings › Appearance › Date and time (the phone's formats by default).
-    fun date(ms: Long) = app.ultraviolet.settings.AppDateTime.dayAndDate(context, ms)
-    fun time(ms: Long) = app.ultraviolet.settings.AppDateTime.time(context, ms)
+    fun date(ms: Long) = AppDateTime.dayAndDate(context, ms)
+    fun time(ms: Long) = AppDateTime.time(context, ms)
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpen).padding(vertical = 6.dp),
+        modifier.listRow(onOpen),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.size(width = 72.dp, height = 40.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.width(80.dp).heightIn(min = 40.dp).padding(start = 8.dp), verticalArrangement = Arrangement.Center) {
             if (item is ActivityItem.Scheduled && item.at <= now) {
                 Text(stringResource(R.string.activity_now), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             } else if (item is ActivityItem.Scheduled && item.at - now <= STARTING_SOON_MS) {
@@ -250,7 +265,7 @@ private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifi
             }
         }
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
-            Text(item.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val line = when (item) {
                 is ActivityItem.Scheduled -> listOfNotNull(
                     item.title.ifBlank { null },
@@ -273,11 +288,11 @@ private const val STARTING_SOON_MS = 60 * 60_000L
 /** "Remind me" for a scheduled stream: a notification when it's due to start (ScheduleReminders). */
 @Composable
 internal fun ScheduleReminderBell(channelId: String, login: String, name: String, at: Long, title: String) {
-    val reminders = app.ultraviolet.notify.rememberScheduleReminders()
+    val reminders = rememberScheduleReminders()
     val keys by reminders.keys.collectAsStateWithLifecycle(emptySet())
-    val on = app.ultraviolet.notify.ScheduleReminders.key(channelId, at) in keys
+    val on = ScheduleReminders.key(channelId, at) in keys
     val scope = rememberCoroutineScope()
-    androidx.compose.material3.IconButton(onClick = {
+    IconButton(onClick = {
         scope.launch { reminders.set(channelId, login, name, at, title, !on) }
     }) {
         Icon(
@@ -290,8 +305,8 @@ internal fun ScheduleReminderBell(channelId: String, login: String, name: String
 
 /** Nothing followed or saved yet: what the page is for, and where to start. */
 @Composable
-private fun NoChannels(guest: Boolean, onBrowse: () -> Unit, modifier: Modifier = Modifier) {
-    val logIn = app.ultraviolet.ui.nav.LocalAppActions.current.logIn
+private fun NoChannels(guest: Boolean, onBrowse: () -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    val logIn = LocalAppActions.current.logIn
     EmptyState(
         Icons.Default.FavoriteBorder,
         stringResource(R.string.start_empty_title),
@@ -304,6 +319,7 @@ private fun NoChannels(guest: Boolean, onBrowse: () -> Unit, modifier: Modifier 
         } else {
             Button(onClick = onBrowse) { Text(stringResource(R.string.start_browse)) }
         }
+        AddChannelsButton(onAdd)
     }
 }
 
@@ -322,17 +338,14 @@ private fun NobodyLive(onBrowse: () -> Unit, modifier: Modifier = Modifier) {
 
 /** Adds channels saved on the phone (at the bottom of the live list). */
 @Composable
-private fun AddChannelsButton(onAdd: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        OutlinedButton(onClick = onAdd) {
-            Icon(Icons.Default.Add, null, Modifier.padding(end = 6.dp))
-            Text(stringResource(R.string.saved_add))
-        }
+private fun AddChannelsButton(onAdd: () -> Unit) {
+    OutlinedButton(onClick = onAdd) {
+        Icon(Icons.Default.Add, null, Modifier.padding(end = 6.dp).size(18.dp))
+        Text(stringResource(R.string.saved_add))
     }
 }
 
 /** An offline channel; hold it (or ⋮) for the menu, as on the live cards. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OfflineRow(
     channel: OfflineEntry,
@@ -341,40 +354,32 @@ private fun OfflineRow(
     onOpen: () -> Unit,
     onUnfollowRequest: (ChannelRef) -> Unit,
     modifier: Modifier = Modifier,
-    streak: app.ultraviolet.streaks.StreakStatus? = null,
+    streak: StreakStatus? = null,
     onSaveStreak: () -> Unit = {},
 ) {
     val menu = remember { mutableStateOf(false) }
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .combinedClickable(onClick = onOpen, onLongClickLabel = stringResource(R.string.menu), onLongClick = { menu.value = true })
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            rememberCrossfadeImage(channel.avatarUrl), null,
-            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer),
-        )
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(channel.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val seen = channel.lastLive.takeIf { it > 0 }?.let {
-                stringResource(R.string.offline_seen, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
-            }
-            Text(
-                listOfNotNull(
-                    seen ?: stringResource(R.string.offline_short),
-                    stringResource(R.string.nav_followed_short).takeIf { followed },
-                    stringResource(R.string.nav_saved_short).takeIf { channel.saved },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val seen = channel.lastLive.takeIf { it > 0 }?.let {
+        stringResource(R.string.offline_seen, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
+    }
+    ChannelRow(
+        name = channel.displayName,
+        line = listOfNotNull(
+            seen ?: stringResource(R.string.offline_short),
+            stringResource(R.string.nav_followed_short).takeIf { followed },
+            stringResource(R.string.nav_saved_short).takeIf { channel.saved },
+        ).joinToString(" · "),
+        avatarUrl = channel.avatarUrl,
+        onClick = onOpen,
+        modifier = modifier,
+        onLongClick = { menu.value = true },
+        below = {
             if (streak != null) {
                 Text(streakText(streak), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = streakColor(streak))
             }
-        }
+        },
+    ) {
         // A missed streak Twitch still lets be saved: its past broadcast, one tap away (again while not confirmed).
-        if (streak is app.ultraviolet.streaks.StreakStatus.Missed || streak is app.ultraviolet.streaks.StreakStatus.Saving) {
+        if (streak is StreakStatus.Missed || streak is StreakStatus.Saving) {
             TextButton(onClick = onSaveStreak) { Text(stringResource(R.string.streak_save_action)) }
         }
         ChannelMenuButton(

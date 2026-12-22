@@ -85,6 +85,7 @@ internal fun TvLoginSection(vm: TvLoginViewModel = hiltViewModel()) {
     val login by vm.login.collectAsStateWithLifecycle()
     val web by vm.webLogin.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
+    if (login == null && web == null) return // it goes with a twitch.tv login: nothing to do here before that one
     val actions = LocalAppActions.current
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
@@ -102,7 +103,6 @@ internal fun TvLoginSection(vm: TvLoginViewModel = hiltViewModel()) {
                     Text(stringResource(R.string.tv_login_as, current), style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = { vm.disconnect() }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.tv_login_disconnect)) }
                 }
-                web == null -> Text(stringResource(R.string.tv_login_needs_web), style = MaterialTheme.typography.bodySmall)
                 else -> {
                     (state as? TvLoginState.Waiting)?.let { Text(stringResource(R.string.tv_login_waiting, it.code), style = MaterialTheme.typography.bodyMedium) }
                     (state as? TvLoginState.Failed)?.let { Text(stringResource(R.string.tv_login_failed, it.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
