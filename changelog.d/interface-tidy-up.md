@@ -31,6 +31,8 @@
   number stays on one line in a narrow player.
 - Browse: the search button goes to the search box when the list was scrolled down, and fast typing no longer loses letters.
 - Light theme: the clock and battery were dark on the player's black strip.
+- Rows of tags, categories and unfinished videos on the start screen scroll to the screen's edge instead of being cut at the
+  margin.
 - Multi-view: live banners leave most of the chat's room to the chat in landscape too.
 - Past videos: the last chat line ran under the navigation bar.
 - Settings search finds the third-party proxy, and opens the right page for the stream token settings. The date format shows
@@ -41,4 +43,4 @@
 ### Developer
 
 - Shared interface parts in `ui/common` (`ChannelRow`, `Avatar`, `SectionTitle`, `LabelBadge`, `LiveBadge`, `ErrorNote`,
-  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`) and `ui/settings/SettingsRows.kt` replace each screen's own copies.
+  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`, `EdgeRow`) and `ui/settings/SettingsRows.kt` replace each screen's own copies.

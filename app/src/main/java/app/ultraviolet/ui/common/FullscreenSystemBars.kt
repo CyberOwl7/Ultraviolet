@@ -6,6 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
@@ -19,6 +21,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 @Composable
 fun LightStatusBarIcons(activity: Activity?) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val darkNow by rememberUpdatedState(dark)
     fun set(lightBar: Boolean) {
         activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = lightBar }
     }
@@ -26,8 +29,14 @@ fun LightStatusBarIcons(activity: Activity?) {
         withFrameNanos {} // after the theme's own choice (MainActivity), made in the same frame
         set(false)
     }
-    DisposableEffect(dark) { onDispose { set(!dark) } }
+    DisposableEffect(Unit) {
+        screensOverBlack++
+        onDispose { if (--screensOverBlack == 0) set(!darkNow) }
+    }
 }
+
+/** Screens with [LightStatusBarIcons] now: from one to the next both are there for a moment, and only the last one to go undoes it. */
+private var screensOverBlack = 0
 
 /**
  * Landscape is full screen: system bars hidden, back on a swipe. Bars come back on leaving landscape or the screen,

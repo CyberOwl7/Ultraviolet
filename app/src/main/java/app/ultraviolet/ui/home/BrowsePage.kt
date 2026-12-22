@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
@@ -67,6 +66,7 @@ import app.ultraviolet.twitch.helix.Category
 import app.ultraviolet.twitch.helix.ChannelSearchResult
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.ui.common.ChannelRow
+import app.ultraviolet.ui.common.EdgeRow
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.LabelBadge
@@ -344,7 +344,7 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun CategoryRow(categories: List<Category>, onClick: (Category) -> Unit, modifier: Modifier = Modifier) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.padding(top = 6.dp)) {
+    EdgeRow(modifier.padding(top = 6.dp), gap = 10.dp) {
         items(categories, key = { it.id }) { c -> CategoryTile(c, onClick) }
     }
 }

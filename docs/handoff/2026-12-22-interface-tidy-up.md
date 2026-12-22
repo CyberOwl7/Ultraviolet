@@ -14,7 +14,7 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - `ChannelExtrasRow` has the channel's name before the tags (not over the video, not on the channel's page, and not when
   offline, where the line above is the name). Its height did not change.
 - `ProgressBar` / `VoteRow` (ui/common/ProgressBar.kt) for every bar with a known share; `TextTab` for tab rows;
-  `MenuEntry` for a menu action with its icon.
+  `MenuEntry` for a menu action with its icon; `EdgeRow` for a row that scrolls sideways in a list with 16 dp margins.
 - Side pane (AppNav): 840 dp wide and 480 dp high. By width alone every larger phone on its side got it.
 - `LightStatusBarIcons` where the status bar lies over black (channel in portrait, multi-view). It waits a frame, because
   MainActivity sets the icons for the theme in the same one.

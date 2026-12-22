@@ -3,13 +3,11 @@ package app.ultraviolet.ui.continuewatching
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -31,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.playback.ContinueWatching
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.EdgeRow
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.SectionTitle
 import app.ultraviolet.ui.nav.LocalAppActions
@@ -54,7 +53,7 @@ fun ContinueWatchingRow(vm: ContinueWatchingViewModel, modifier: Modifier = Modi
     val openVideo = LocalAppActions.current.openVideo
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionTitle(stringResource(R.string.continue_watching))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 8.dp)) {
+        EdgeRow {
             items(entries, key = { it.route.id }) { e ->
                 EntryCard(e, onOpen = { openVideo(e.route) }, onRemove = { vm.remove(e.route.id) })
             }

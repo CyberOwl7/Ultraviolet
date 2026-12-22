@@ -1,10 +1,7 @@
 package app.ultraviolet.ui.home
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PushPin
@@ -20,12 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.channels.FollowedCategory
 import app.ultraviolet.channels.rememberFollowedCategories
 import app.ultraviolet.notify.StreamAlerts
+import app.ultraviolet.ui.common.EdgeRow
 import app.ultraviolet.ui.common.SectionTitle
 import app.ultraviolet.ui.nav.LocalAppActions
 import kotlinx.coroutines.flow.first
@@ -42,8 +39,8 @@ internal fun FollowedCategoriesRow(list: List<FollowedCategory>, modifier: Modif
     val actions = LocalAppActions.current
     Column(modifier) {
         SectionTitle(stringResource(R.string.followed_categories_title))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            list.forEach { c ->
+        EdgeRow {
+            items(list, key = { it.id }) { c ->
                 AssistChip(onClick = { actions.openCategory(c.id, c.name) }, label = { Text(c.name) })
             }
         }
