@@ -6,7 +6,9 @@ import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.filled.NotificationsActive
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -328,6 +331,8 @@ private fun AddChannelsButton(onAdd: () -> Unit, modifier: Modifier = Modifier) 
     }
 }
 
+/** An offline channel; hold it (or ⋮) for the menu, as on the live cards. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OfflineRow(
     channel: OfflineEntry,
@@ -339,8 +344,11 @@ private fun OfflineRow(
     streak: app.ultraviolet.streaks.StreakStatus? = null,
     onSaveStreak: () -> Unit = {},
 ) {
+    val menu = remember { mutableStateOf(false) }
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpen).padding(vertical = 4.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .combinedClickable(onClick = onOpen, onLongClickLabel = stringResource(R.string.menu), onLongClick = { menu.value = true })
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -375,6 +383,7 @@ private fun OfflineRow(
             saved = channel.saved,
             follow = follow,
             onUnfollowRequest = onUnfollowRequest,
+            open = menu,
         )
     }
 }

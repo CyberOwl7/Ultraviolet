@@ -295,16 +295,19 @@ of its usual 2,000 lines (up to 8,000 more).
   past broadcast, one clip of that stream played to its end: Helix clips made between the stream's start and the
   app first seeing the channel offline, without a `video_id`, so never another stream's; Save does the same in the
   clip player), else the check notifies once.
-- **Auto-lurk** (Settings › Watch streak, off; `streaks/BackgroundLurk.kt`, order in `streaks/LurkPlan.kt`): the
-  **auto-lurk list** is picked with the headphones above a channel's chat. Order: streams not yet watched for the
+- **Auto-lurk** (Settings › Watch streak, on; it only ever plays channels you picked; `streaks/BackgroundLurk.kt`, order in `streaks/LurkPlan.kt`): the
+  **auto-lurk list** is picked with the headphones above a channel's chat, or by holding a channel on
+  Following (live or offline; the ⋮ menu and Browse's cards have it too). Order: streams not yet watched for the
   streak (watch streak list first, then the auto-lurk list; longest running first), each for 11 minutes; then the
   auto-lurk list by turns, the stream lurked least first, for the chosen time each; a channel only on the watch
   streak list isn't lurked once its streak is watched. A lurk for a streak cuts a turn short; when one ends by
   itself the check runs again at once. Stop in its notification leaves that stream alone. Android 12+ only lets an app
   start playback (a media foreground service) from the background with a documented exemption; the one that fits is
-  the user excluding the app from battery optimisation. Turning this on explains the cost (a whole stream in the
-  lowest quality, ~100-250 MB an hour) and then asks Android for that exemption
-  (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). With it, the streak check may start lurk mode by itself (muted, lowest
+  the user excluding the app from battery optimisation. The first pick (or starting auto-lurk by hand) asks for
+  notifications if they aren't allowed (a lurk always shows one), explains the cost (a whole stream in the lowest
+  quality, ~100-250 MB an hour) and then asks Android for that exemption (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`,
+  `ui/settings/LurkSetup.kt`). A lost connection is waited out; other playback errors are retried for about two
+  minutes with a fresh stream link before the stream is left alone for half an hour (`streaks/LurkRetry.kt`). With it, the streak check may start lurk mode by itself (muted, lowest
   quality, a notification with Stop and Watch) for one channel at a time, turns lasting 15/20/30/60 minutes, and
   marks the stream watched after 10 minutes as the channel screen does. Quiet hours hold back only the reminders.
   Never on low battery or battery saver, on mobile data while background downloads are Wi-Fi only, or while the

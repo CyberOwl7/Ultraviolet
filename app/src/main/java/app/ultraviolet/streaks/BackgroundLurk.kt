@@ -28,7 +28,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.playback.NetworkMonitor
 import app.ultraviolet.playback.NowPlaying
+import app.ultraviolet.playback.ResilientLoadErrorPolicy
 import app.ultraviolet.playback.ResolvedStream
 import app.ultraviolet.playback.StreamSource
 import app.ultraviolet.session.WebLoginStore
@@ -86,6 +88,7 @@ class BackgroundLurk @Inject constructor(
     private val webLogin: WebLoginStore,
     private val http: OkHttpClient,
     private val reporter: WatchReporter,
+    private val network: NetworkMonitor,
     @AppScope private val scope: CoroutineScope,
 ) {
     data class Session(
@@ -170,15 +173,23 @@ class BackgroundLurk @Inject constructor(
         return started
     }
 
-    /** [stream]'s playback, or null (logged) when it can't be had. */
-    private suspend fun resolve(stream: Stream): ResolvedStream? = catching {
+    /** [stream]'s playback, or null (logged) when it can't be had; [pauseOnFailure]: it then isn't tried again for a while. */
+    private suspend fun resolve(stream: Stream, pauseOnFailure: Boolean = true): ResolvedStream? = catching {
         webLogin.awaitLoaded()
         StreamSource.resolve(stream.userLogin.lowercase(), resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
     }.orElse { e ->
         DebugLog.warn(TAG, "Auto-lurk: no stream (${e.javaClass.simpleName})")
-        failed[stream.id] = System.currentTimeMillis() + FAILED_PAUSE_MS
+        // The connection's fault, not the stream's: the next check may try it again. A lurk already playing retries by itself.
+        val connection = !network.current().online || ResilientLoadErrorPolicy.isNetworkError(e)
+        if (pauseOnFailure && !connection) failed[stream.id] = System.currentTimeMillis() + FAILED_PAUSE_MS
         null
     }
+
+    private fun mediaItem(resolved: ResolvedStream): MediaItem =
+        MediaItem.Builder().setUri(resolved.playback.masterPlaylistUrl).setMimeType(MimeTypes.APPLICATION_M3U8).build()
+
+    /** Whether [login]'s stream is the one the user has in the app's player: not lurked as well. */
+    fun userHas(login: String): Boolean = nowPlaying.channel.value?.login.equals(login, ignoreCase = true)
 
     /** Main thread, not suspending: plays [stream] in a player of its own and notes it as running. True when it plays. */
     private fun play(stream: Stream, prefs: AutoLurkPrefs, purpose: LurkPurpose, resolved: ResolvedStream, tag: String?): Boolean {
@@ -192,15 +203,14 @@ class BackgroundLurk @Inject constructor(
         val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose, tag = tag)
         val exo = catching {
             ExoPlayer.Builder(context)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+                // A lost connection is waited out instead of ending the lurk (see LurkRetry for real errors).
+                .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)).setLoadErrorHandlingPolicy(ResilientLoadErrorPolicy()))
                 .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays
                 .build()
                 .apply {
                     volume = 0f
                     trackSelectionParameters = trackSelectionParameters.buildUpon().setForceLowestBitrate(true).build()
-                    setMediaItem(
-                        MediaItem.Builder().setUri(resolved.playback.masterPlaylistUrl).setMimeType(MimeTypes.APPLICATION_M3U8).build(),
-                    )
+                    setMediaItem(mediaItem(resolved))
                     prepare()
                     playWhenReady = true
                 }
@@ -258,7 +268,7 @@ class BackgroundLurk @Inject constructor(
         var end = End.TimeUp
         var played = 0L
         var counted = false
-        var errors = 0
+        val retry = LurkRetry()
         // Its minutes are reported (and credited after what the user watches) by WatchReporter.
         val watch = reporter.track(s.login, { WatchReporter.RANK_LURK }, lane.stream) { lane.exo.isPlaying }
         try {
@@ -266,19 +276,28 @@ class BackgroundLurk @Inject constructor(
                 delay(TICK_MS)
                 if (lane.stop) { end = End.Stopped; break }
                 // The user opened this channel in the app: the stream is theirs now (the app's player has it).
-                if (nowPlaying.channel.value?.login == s.login) { end = End.TakenOver; break }
+                if (userHas(s.login)) { end = End.TakenOver; break }
                 val exo = lane.exo
                 if (exo.playerError != null) {
-                    if (++errors > MAX_ERRORS) { end = End.Failed; break }
+                    val step = retry.onError(network.current().online, TICK_MS)
+                    if (step == LurkRetry.Step.GiveUp) { end = End.Failed; break }
+                    if (step == LurkRetry.Step.Wait) continue
                     DebugLog.warn(TAG, "Auto-lurk: playback error (${exo.playerError?.errorCodeName}), retrying")
+                    if (step == LurkRetry.Step.Reload) {
+                        // Not to be had now: the error stands, and the next try comes after its pause.
+                        val fresh = withTimeoutOrNull(FRESH_STREAM_WAIT_MS) { resolve(lane.stream, pauseOnFailure = false) } ?: continue
+                        exo.setMediaItem(mediaItem(fresh))
+                    }
+                    exo.seekToDefaultPosition() // the live edge: the old position may be gone from the playlist
                     exo.prepare()
                     continue
                 }
                 // The stream is over (its playlist closed): nothing more plays here, so the lane, the service and
                 // the notification aren't held until the lurk's time is up.
                 if (exo.playbackState == Player.STATE_ENDED) { end = End.StreamOver; break }
-                if (!exo.isPlaying) continue
+                if (!exo.isPlaying) { retry.onStalled(network.current().online); continue }
                 played += TICK_MS
+                retry.onPlayed(TICK_MS)
                 if (!counted && played >= WatchStreaks.WATCHED_AFTER_MS) {
                     counted = true
                     scope.launch { streaks.recordWatched(s.channelId, s.streamId) }
@@ -288,7 +307,9 @@ class BackgroundLurk @Inject constructor(
             }
             DebugLog.log(TAG, "Auto-lurk ended: ${end.name.lowercase()} after ${played / 60_000} min played")
             // A stream that is over isn't tried again either: Twitch can list it as live for a few minutes more.
-            if (end == End.Failed || end == End.StreamOver || (end == End.TimeUp && s.purpose == LurkPurpose.Streak && !counted)) {
+            if (end == End.Failed || end == End.StreamOver ||
+                (end == End.TimeUp && s.purpose == LurkPurpose.Streak && !counted && !retry.wasOffline)
+            ) {
                 failed[s.streamId] = System.currentTimeMillis() + FAILED_PAUSE_MS
             }
         } finally {
@@ -372,8 +393,8 @@ class BackgroundLurk @Inject constructor(
         /** How long a lurk being replaced gets to end. */
         const val SWITCH_WAIT_MS = 10_000L
         const val TICK_MS = 1_000L
-        /** Playback errors a lurk retries before it gives up. */
-        const val MAX_ERRORS = 3
+        /** How long a lurk waits for a fresh stream link after an error before it counts as not to be had. */
+        const val FRESH_STREAM_WAIT_MS = 20_000L
         /** A stream that couldn't be played (or never counted) isn't tried again for this long. */
         const val FAILED_PAUSE_MS = 30 * 60_000L
         /** A drops lurk plays this long before the check looks again (and usually goes on with it). */
