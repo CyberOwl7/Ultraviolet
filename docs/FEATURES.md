@@ -210,12 +210,15 @@ of its usual 2,000 lines (up to 8,000 more).
   Hermes `raid.<id>` and `video-playback-by-id.<id>`, both anonymous): a banner "Raiding X in 0:42 · N viewers going
   along", then "Raided X" with Go now (only raids *out of* the channel; incoming raids stay chat cards); Settings ›
   Live events › **Follow raids automatically** (off) opens the target when the raid goes, through the normal
-  channel navigation (mini player or stop, as for any channel; not on your own channel, not in the multi-view, not
-  more than a minute late). The viewer count (`viewcount`, ~every 30 s) updates the stream info and the LIVE pill.
+  channel navigation (mini player or stop, as for any channel; not on your own channel, not more than a minute late;
+  not over a twitch.tv purchase or login page, until it's closed). A lurking or audio-only stream goes on that way in
+  the raided channel. In the multi-view the raided channel takes the raider's tile. The stream manager shows a raid
+  out of your own channel however it was started. The viewer count (`viewcount`, ~every 30 s) updates the stream info
+  and the LIVE pill.
   `stream-down`: the player plays out its buffer (until it stalls, at most 30 s), then stops instead of retrying,
   and a banner offers the channel page or to stay in chat; `stream-up` on an open channel that isn't playing offers
-  Play. `commercial` (the broadcaster's ad break, with its length) goes to the ad blocker (see playback). All of it
-  only while the channel screen is open (not in the mini player).
+  Play. `commercial` (the broadcaster's ad break, with its length) goes to the ad blocker (see playback). The banners
+  need the channel screen; following a raid and the stream's end also work in the mini player.
 - **Clip previews** (Settings › Chat, on; `chat/ClipCards.kt`, `ui/live/ClipPreviews.kt`, core `gql/ClipCards.kt`):
   links to `clips.twitch.tv/<slug>` or `twitch.tv/<channel>/clip/<slug>` get a card under the message (thumbnail,
   title, length, channel, who clipped it, views; tap opens it in the browser). Details from Helix `GET /clips?id=`

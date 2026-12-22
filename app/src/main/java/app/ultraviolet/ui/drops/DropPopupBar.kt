@@ -119,9 +119,7 @@ class DropPopupViewModel @Inject constructor(
     val popups: Flow<DropPopup> = merge(drop.mapNotNull { d -> d?.let(steps::next) }, drops.finished)
 
     init {
-        viewModelScope.launch {
-            channelId.value = runCatching { directory.user(login)?.id }.getOrNull() ?: return@launch
-        }
+        viewModelScope.launch { channelId.value = directory.userOnceReachable(login)?.id }
     }
 
     private companion object {

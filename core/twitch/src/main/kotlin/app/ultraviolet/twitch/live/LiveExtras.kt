@@ -67,6 +67,17 @@ sealed interface RaidEvent {
     data class Cancelled(override val raid: Raid) : RaidEvent
 }
 
+/** This event with its raid's start in the time of a device whose clock is [aheadMs] ahead of Twitch's, for a countdown. */
+fun RaidEvent.onDeviceClock(aheadMs: Long): RaidEvent {
+    if (aheadMs == 0L) return this
+    val shifted = raid.copy(createdAtMillis = raid.createdAtMillis?.plus(aheadMs))
+    return when (this) {
+        is RaidEvent.Update -> copy(raid = shifted)
+        is RaidEvent.Go -> copy(raid = shifted)
+        is RaidEvent.Cancelled -> copy(raid = shifted)
+    }
+}
+
 /** What `video-playback-by-id` says about the stream. [serverTimeMillis] is Twitch's clock. */
 sealed interface PlaybackEvent {
     val serverTimeMillis: Long?

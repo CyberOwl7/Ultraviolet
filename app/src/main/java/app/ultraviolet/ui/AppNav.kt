@@ -426,7 +426,9 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             // Raids and stream end keep being heard for the channel in the mini player (its screen's view models).
             if (player != null && channel != null && !channelOnScreen) {
                 val liveOwner = remember(channel.login, backStack) { host.channelScreens.existing(channel.login) }
-                if (liveOwner != null) androidx.compose.runtime.key(liveOwner) { app.ultraviolet.ui.live.MiniPlayerLiveEffects(liveOwner) }
+                // A raid doesn't take the user off a purchase or a login half way (the page's state would be lost).
+                val busy = entry?.destination?.let { it.hasRoute<ChannelPageRoute>() || it.hasRoute<WebLoginRoute>() || it.hasRoute<ReloginRoute>() } == true
+                if (liveOwner != null) androidx.compose.runtime.key(liveOwner) { app.ultraviolet.ui.live.MiniPlayerLiveEffects(liveOwner, mayFollow = !busy) }
             }
             val miniShown = player != null && channel != null && !channelOnScreen
             // Picked as it comes or goes and kept until it has: what they depend on changes on the way.

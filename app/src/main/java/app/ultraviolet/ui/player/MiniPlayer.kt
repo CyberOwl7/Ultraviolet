@@ -92,6 +92,7 @@ class PlayerHostViewModel @Inject constructor(
     val uiPrefs = uiSettings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, app.ultraviolet.settings.PlayerUiPrefs())
 
     fun setLurking(on: Boolean, sound: Boolean = false, auto: Boolean = false) = nowPlaying.setLurking(on, sound, auto)
+    fun endAutoLurk() = nowPlaying.endAutoLurk()
 
     /** The stream loaded again at live (after it was stopped on leaving the app). */
     fun restart() = nowPlaying.send(PlayerCommand.Restart)

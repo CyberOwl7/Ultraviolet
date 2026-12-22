@@ -28,6 +28,15 @@ class MultiReplaceTest {
         assertEquals(setOf("c"), s.heard)
     }
 
+    @Test fun `the raided channel already in the view is heard when only the raider was`() {
+        val s = MultiStreams.withReplaced(setup.copy(alsoHeard = emptySet()), "b", "c")
+        assertEquals(listOf("a", "c"), s.logins)
+        assertEquals(setOf("c"), s.heard)
+        // All muted stays muted.
+        val muted = MultiStreams.withReplaced(setup.copy(audio = -1, alsoHeard = emptySet()), "b", "c")
+        assertEquals(emptySet<String>(), muted.heard)
+    }
+
     @Test fun `unknown or invalid names change nothing`() {
         assertEquals(setup, MultiStreams.withReplaced(setup, "zz", "x"))
         assertEquals(setup, MultiStreams.withReplaced(setup, "a", "not valid!"))

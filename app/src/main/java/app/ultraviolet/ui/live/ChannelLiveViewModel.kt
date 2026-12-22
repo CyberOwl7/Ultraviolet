@@ -10,11 +10,9 @@ import app.ultraviolet.live.LiveExtrasPrefs
 import app.ultraviolet.live.LiveStreamEvents
 import app.ultraviolet.playback.AdBlocker
 import app.ultraviolet.session.SessionStore
-import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.live.PlaybackEvent
 import app.ultraviolet.twitch.live.Raid
 import app.ultraviolet.twitch.live.RaidEvent
-import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.chat.DismissedBanners
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -156,12 +154,7 @@ class ChannelLiveViewModel @Inject constructor(
     }
 
     private suspend fun start() {
-        val user = catching {
-            directory.user(login)
-        }.orElse { _ ->
-            null
-        } ?: return
-        val id = user.id
+        val id = directory.userOnceReachable(login)?.id ?: return
         channelId = id
         viewModelScope.launch {
             events.raids(id).collect { e ->

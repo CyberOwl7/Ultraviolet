@@ -22,13 +22,12 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   Internet may still hand /activate to it. Next step if so: an in-app WebView for /activate (the in-app login).
 - **Multi-view tiles** lack: `PlaybackResilience`, backup copies / `AdBlocker`, arrival measurement, latency
   settings, `ProgramTimeDrift` correction, banners, history, user card, clip cards, presence.
-- **Mini player / multi-view** don't hear raids, stream-down or `commercial` (needs an app-level follower of
-  `NowPlaying.channel` with the channel ID); the mini player has no ad-break overlay.
+- **Mini player / multi-view:** raids are followed there, but without a banner; the mini player has no ad-break overlay.
 - **Background:** chat, chat history and mod feeds run only while their screen is open; OBS connection and stream
   activity feed are not kept in the background. `BackgroundLurk` doesn't notice Media3 refusing the foreground start
   (`MediaSessionService.Listener` → fall back to the reminder); logout doesn't stop a running background lurk.
-- **Moderation gaps:** shield mode settings, blocked terms, banned list, VIP/mod management, `/raid` `/vip` `/mod`
-  `/pin` commands; user card doesn't show current ban/timeout (`GET /moderation/banned`, scope already granted);
+- **Moderation gaps:** shield mode settings, blocked terms, banned list, VIP/mod management, a `/pin`
+  command; user card doesn't show current ban/timeout (`GET /moderation/banned`, scope already granted);
   unknown commands like `/me` get the command list (Helix send-chat runs no commands); no "clear chat history" setting.
 - **Ad blocking:** switch back waits for the main playlist to drop "stitched"; whether ads reach a viewer's playlist
   soon after Hermes `commercial` is unknown (the container gets no ads). See `docs/ad-blocking.md`.

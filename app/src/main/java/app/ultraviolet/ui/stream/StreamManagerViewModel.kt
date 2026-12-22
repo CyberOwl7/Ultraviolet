@@ -3,6 +3,7 @@ package app.ultraviolet.ui.stream
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.live.LiveStreamEvents
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.stream.StreamPresetStore
 import app.ultraviolet.twitch.TwitchApiException
@@ -126,7 +127,7 @@ data class RaidState(
     val followed: List<Stream>? = null,
     val query: String = "",
     val results: List<ChannelSearchResult> = emptyList(),
-    /** A raid we started that hasn't gone out yet (Twitch counts down 90 s). */
+    /** A raid out of the channel that hasn't gone yet (Twitch counts down 90 s), started here or elsewhere. */
     val pending: RaidTarget? = null,
     val busy: Boolean = false,
 )
@@ -148,6 +149,7 @@ class StreamManagerViewModel @Inject constructor(
     session: SessionStore,
     private val presetStore: StreamPresetStore,
     private val network: app.ultraviolet.channels.NetworkContacts,
+    private val liveStream: LiveStreamEvents,
 ) : ViewModel() {
     private val me: String = session.account?.userId.orEmpty()
     val login: String = session.account?.login.orEmpty()
@@ -191,6 +193,7 @@ class StreamManagerViewModel @Inject constructor(
     private var nextActivityId = 0L
     private var polling: Job? = null
     private var raidTimeout: Job? = null
+    private val ownRaid = OwnRaid(me)
 
     init {
         viewModelScope.launch {
@@ -199,6 +202,16 @@ class StreamManagerViewModel @Inject constructor(
                     is EventSubEvent.Notification -> StreamEvents.parse(e.message)?.let(::onEvent)
                     is EventSubEvent.Failed -> _missingEvents.update { it + e.spec.type }
                     EventSubEvent.Subscribed -> Unit
+                }
+            }
+        }
+        // A raid started before this screen was opened (again), with /raid or on twitch.tv can be cancelled here too.
+        viewModelScope.launch {
+            liveStream.raids(me).collect { e ->
+                when (val change = ownRaid.next(e)) {
+                    is OwnRaid.Pending -> raidPending(change.target, RAID_SILENT_MS)
+                    OwnRaid.Over -> raidOver()
+                    OwnRaid.Unchanged -> Unit
                 }
             }
         }
@@ -465,24 +478,39 @@ class StreamManagerViewModel @Inject constructor(
         _raid.update { it.copy(busy = true) }
         act(done = { _raid.update { it.copy(busy = false) } }) {
             helix.startRaid(me, target.id)
-            _raid.update { it.copy(pending = target) }
-            say(uiText(R.string.raid_started, target.name))
-            raidTimeout?.cancel()
             // Twitch counts down 90 s; if no channel.raid event came by then, assume it was cancelled elsewhere.
-            raidTimeout = launch {
-                delay(120_000)
-                _raid.update { if (it.pending == target) it.copy(pending = null) else it }
-            }
+            raidPending(target, RAID_KEEP_MS)
+            say(uiText(R.string.raid_started, target.name))
         }
+    }
+
+    /** The raid to [target] counts down; forgotten after [keepMs] without news of it. */
+    private fun raidPending(target: RaidTarget, keepMs: Long) {
+        _raid.update { it.copy(pending = target) }
+        raidTimeout?.cancel()
+        raidTimeout = viewModelScope.launch {
+            delay(keepMs)
+            _raid.update { it.copy(pending = null) }
+        }
+    }
+
+    /** No raid is under way any more: it went, or was called off. */
+    private fun raidOver() {
+        raidTimeout?.cancel()
+        ownRaid.ended()
+        _raid.update { it.copy(pending = null) }
     }
 
     fun cancelRaid() {
         if (_raid.value.busy) return
         _raid.update { it.copy(busy = true) }
         act(done = { _raid.update { it.copy(busy = false) } }) {
-            helix.cancelRaid(me)
-            raidTimeout?.cancel()
-            _raid.update { it.copy(pending = null) }
+            catching { helix.cancelRaid(me) }.orElse { e ->
+                // 404: nothing to cancel any more (it went, or was called off elsewhere). Twitch's words say so.
+                if (e is TwitchApiException && e.status == 404) raidOver()
+                throw e
+            }
+            raidOver()
             say(uiText(R.string.raid_cancelled))
         }
     }
@@ -505,8 +533,7 @@ class StreamManagerViewModel @Inject constructor(
                 }
             }
             is StreamEvent.RaidSent -> {
-                raidTimeout?.cancel()
-                _raid.update { it.copy(pending = null) }
+                raidOver()
                 viewModelScope.launch { runCatching { network.recordRaid(incoming = false, event.to.id, event.to.login, event.to.name) } }
             }
             is StreamEvent.RaidReceived ->
@@ -556,5 +583,8 @@ class StreamManagerViewModel @Inject constructor(
     private companion object {
         const val TITLE_MAX = 140
         const val ACTIVITY_MAX = 300
+        const val RAID_KEEP_MS = 120_000L
+        /** Twitch sends a raid's countdown about once a second: silent this long, it is over. */
+        const val RAID_SILENT_MS = 60_000L
     }
 }

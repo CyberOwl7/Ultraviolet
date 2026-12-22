@@ -538,6 +538,9 @@ class ChannelViewModel @Inject constructor(
         nowPlaying.started(PlayingChannel(login, user?.displayName ?: login, user?.profileImageUrl?.ifBlank { null }))
     }
 
+    /** The raid to [login] is followed by itself: its stream starts lurking (or audio only) if this one plays so. */
+    fun carryChoicesTo(login: String) = nowPlaying.carryChoices(from = this.login, to = login)
+
     fun toggleSaved() {
         val user = _state.value.user ?: return
         viewModelScope.launch { if (saved.value) savedChannels.remove(user.id) else savedChannels.save(user) }
@@ -562,11 +565,11 @@ class ChannelViewModel @Inject constructor(
 
     fun replyTo(message: ChatMessage?) = _state.update { it.copy(replyTo = message) }
 
-    /** Someone raided the user's own channel: remembered for Browse › Networking. */
+    /** Someone raided the user's own channel (not a Shared Chat partner's): remembered for Browse › Networking. */
     private fun noteRaid(notice: ChatEvent.Notice) {
         val me = session.account?.userId ?: return
         val info = notice.info
-        if (notice.kind != "raid" || info.channelId != me || info.userId.isBlank() || info.userId == me) return
+        if (notice.kind != "raid" || info.channelId != me || info.originChannelId != me || info.userId.isBlank() || info.userId == me) return
         viewModelScope.launch { runCatching { network.recordRaid(incoming = true, info.userId, info.login, info.displayName) } }
     }
 

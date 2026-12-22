@@ -9,7 +9,9 @@ import app.ultraviolet.twitch.live.PlaybackEvent
 import app.ultraviolet.twitch.live.RaidEvent
 import app.ultraviolet.twitch.live.Shoutout
 import app.ultraviolet.twitch.live.TopicSignal
+import app.ultraviolet.twitch.live.onDeviceClock
 import app.ultraviolet.twitch.live.watch
+import app.ultraviolet.twitch.playback.ServerClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -29,10 +31,12 @@ import javax.inject.Singleton
 class LiveStreamEvents @Inject constructor(
     private val hermes: HermesClient,
     private val prefs: LiveEventsPrefs,
+    private val clock: ServerClock,
 ) {
+    /** Raids out of [channelId], their start in the phone's time (Twitch's, where the phone's clock is off). */
     fun raids(channelId: String): Flow<RaidEvent> = topic(LiveExtraTopics.raid(channelId)).mapNotNull { s ->
         val m = s as? TopicSignal.Message ?: return@mapNotNull null
-        LiveExtrasParser.raid(m.type, m.payload).also { if (it == null) unhandled("raid", m.type) }
+        LiveExtrasParser.raid(m.type, m.payload).also { if (it == null) unhandled("raid", m.type) }?.onDeviceClock(clock.deviceAheadMs ?: 0L)
     }
 
     /** Shoutouts given in [channelId], for chat (see LiveExtraTopics.shoutout). */

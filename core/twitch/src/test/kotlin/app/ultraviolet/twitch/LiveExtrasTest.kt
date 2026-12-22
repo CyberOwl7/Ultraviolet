@@ -10,6 +10,7 @@ import app.ultraviolet.twitch.live.LiveExtrasParser
 import app.ultraviolet.twitch.live.PlaybackEvent
 import app.ultraviolet.twitch.live.RaidEvent
 import app.ultraviolet.twitch.live.TopicSignal
+import app.ultraviolet.twitch.live.onDeviceClock
 import app.ultraviolet.twitch.live.watch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,14 @@ class LiveExtrasTest {
         val go = LiveExtrasParser.raid(goType, goPayload) as RaidEvent.Go
         assertEquals(378, go.raid.viewers)
         assertEquals(update.raid.id, go.raid.id)
+    }
+
+    @Test fun `a raid's start in the time of a phone whose clock is off`() {
+        val (type, payload) = captured("hermes-raid-update.json")
+        val update = LiveExtrasParser.raid(type, payload)!!
+        assertEquals(1_795_657_305_000L + 20_000, update.onDeviceClock(20_000).raid.createdAtMillis)
+        assertTrue(update.onDeviceClock(-5_000) is RaidEvent.Update)
+        assertEquals(update, update.onDeviceClock(0))
     }
 
     @Test fun `raid cancel (twitch4j's shape) and malformed raids`() {
