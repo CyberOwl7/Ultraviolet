@@ -655,7 +655,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /** Settings › Player: adapt the latency target to the connection, and the lowest latency allowed. */
+    /** Settings › Playback: adapt the latency target to the connection, and the lowest latency allowed. */
     private suspend fun followLatencySettings() {
         latencySettings.prefs.collect { p: LatencyPrefs ->
             speedControl.configureGovernor(p.adapt, p.floor)

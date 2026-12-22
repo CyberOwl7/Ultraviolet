@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,9 +64,13 @@ import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.publicapi.EmoteVariant
 import app.ultraviolet.twitch.publicapi.RedeemResult
+import app.ultraviolet.ui.common.SwitchLine
+import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
+import app.ultraviolet.ui.theme.TwitchPurple
+import app.ultraviolet.ui.theme.twitchPurpleText
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
@@ -129,7 +129,7 @@ fun RewardsSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.rewards_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 ui.bits?.let {
-                    Icon(Icons.Default.Diamond, stringResource(R.string.rewards_bits, compactCount(it.coerceAtLeast(0))), Modifier.size(16.dp), tint = BitsPurple)
+                    Icon(Icons.Default.Diamond, stringResource(R.string.rewards_bits, compactCount(it.coerceAtLeast(0))), Modifier.size(16.dp), tint = twitchPurpleText)
                     Text(" " + compactCount(it.coerceAtLeast(0)), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 12.dp))
                 }
                 ui.balance?.let {
@@ -138,8 +138,8 @@ fun RewardsSheet(
                 }
             }
             SecondaryTabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.rewards_tab_rewards)) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.rewards_tab_power_ups)) })
+                TextTab(R.string.rewards_tab_rewards, selected = tab == 0) { tab = 0 }
+                TextTab(R.string.rewards_tab_power_ups, selected = tab == 1) { tab = 1 }
             }
             RedeemStatus(ui.state, onPage)
             if (tab == 1) {
@@ -224,36 +224,14 @@ internal fun canSkipAsking(r: ChannelPoints.Reward, max: Int): Boolean = !r.inpu
 
 @Composable
 private fun QuickRow(on: Boolean, max: Int, onToggle: (Boolean) -> Unit, onEdit: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.rewards_quick), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                stringResource(R.string.rewards_quick_summary, compactCount(max)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    SwitchLine(stringResource(R.string.rewards_quick), on, onToggle, summary = stringResource(R.string.rewards_quick_summary, compactCount(max))) {
         IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, stringResource(R.string.rewards_quick_edit), Modifier.size(18.dp)) }
-        Switch(checked = on, onCheckedChange = onToggle)
     }
 }
 
 @Composable
 private fun FavoritesOnlyRow(on: Boolean, onToggle: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 4.dp).toggleable(value = on, role = Role.Switch, onValueChange = onToggle),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.rewards_favorites_only), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                stringResource(R.string.rewards_favorites_only_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = on, onCheckedChange = null)
-    }
+    SwitchLine(stringResource(R.string.rewards_favorites_only), on, onToggle, summary = stringResource(R.string.rewards_favorites_only_summary))
 }
 
 @Composable
@@ -330,7 +308,7 @@ private fun ColumnScope.PowerUpsList(
         Text(
             stringResource(R.string.rewards_power_ups_bits_title),
             style = MaterialTheme.typography.labelLarge,
-            color = BitsPurple,
+            color = twitchPurpleText,
             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
         )
         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -360,8 +338,8 @@ private fun ColumnScope.PowerUpsList(
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(BitsPurple.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Diamond, null, Modifier.size(22.dp), tint = BitsPurple)
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(TwitchPurple.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Diamond, null, Modifier.size(22.dp), tint = twitchPurpleText)
         }
         Text(
             stringResource(R.string.rewards_power_ups_bits),
@@ -401,7 +379,7 @@ private fun PowerUpRow(p: ChannelPoints.PowerUp, blocker: String?, busy: Boolean
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         } else if (p.bitsPriced) {
-            Icon(Icons.Default.Diamond, null, Modifier.size(16.dp), tint = BitsPurple)
+            Icon(Icons.Default.Diamond, null, Modifier.size(16.dp), tint = twitchPurpleText)
             Spacer(Modifier.width(2.dp))
             // Twitch doesn't always say a Bits price: then just "Bits", never a made-up number.
             Text(p.bits?.let { compactCount(it.coerceAtLeast(0)) } ?: stringResource(R.string.rewards_bits_price_unknown), style = MaterialTheme.typography.labelLarge)
@@ -425,9 +403,6 @@ private fun powerUpTitle(type: String): String = when (type.uppercase()) {
     "CELEBRATION", "ON_SCREEN_CELEBRATION" -> stringResource(R.string.power_up_celebration)
     else -> type.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
-
-/** Twitch's colour for Bits. */
-internal val BitsPurple = Color(0xFF9147FF)
 
 /** [block] as the row's short label. */
 @Composable

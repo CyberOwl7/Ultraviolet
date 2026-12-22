@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Settings › Appearance (colour themes from Slimstream) -->
-    <string name="settings_appearance">Appearance</string>
     <string name="appearance_mode">Light or dark</string>
     <string name="appearance_mode_system">Use system theme</string>
     <string name="appearance_mode_light">Light</string>
@@ -9,16 +8,16 @@
     <string name="appearance_black">Black background in dark mode</string>
     <string name="appearance_pure_black">Pure black</string>
     <string name="appearance_pure_black_summary">True black (#000) behind screens and chat, so an OLED screen\'s pixels are off there. Cards and sheets stay a shade lighter.</string>
-    <string name="appearance_black_summary">Near-black surfaces with a hint of the theme\'s colour: video and emotes stand out, and OLED screens use less power. Off: the theme\'s own dark grey.</string>
-    <string name="appearance_colour">Colour theme</string>
+    <string name="appearance_black_summary">Near-black surfaces with a hint of the theme\'s color: video and emotes stand out, and OLED screens use less power. Off: the theme\'s own dark gray.</string>
+    <string name="appearance_colour">Color theme</string>
     <string name="appearance_group_app">Ultraviolet</string>
     <string name="appearance_group_seasons">Seasons</string>
-    <string name="appearance_group_colours">Colours</string>
+    <string name="appearance_group_colours">Colors</string>
     <string name="appearance_hemisphere">Hemisphere</string>
     <string name="appearance_hemisphere_auto">Detect from time zone</string>
     <string name="appearance_hemisphere_north">Northern</string>
     <string name="appearance_hemisphere_south">Southern</string>
-    <string name="colour_dynamic">Wallpaper colours</string>
+    <string name="colour_dynamic">Wallpaper colors</string>
     <string name="colour_ultraviolet">Ultraviolet</string>
     <string name="colour_seasonal">Change with the seasons</string>
     <string name="colour_winter">Winter</string>

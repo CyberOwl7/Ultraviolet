@@ -1,20 +1,10 @@
 package app.ultraviolet.emotes
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +12,9 @@ import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.background.BackgroundDownloads
 import app.ultraviolet.twitch.emotes.EmoteProvider
+import app.ultraviolet.ui.settings.Heading
+import app.ultraviolet.ui.settings.Hint
+import app.ultraviolet.ui.settings.PickRow
 import app.ultraviolet.ui.settings.SwitchRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,26 +33,13 @@ private val providers = listOf(
  * one-line call.
  */
 fun LazyListScope.emoteSettings(enabled: Set<EmoteProvider>, onChange: (EmoteProvider, Boolean) -> Unit) {
-    item(key = "emotes-divider") { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item(key = "emotes-header") {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(stringResource(R.string.emotes_section), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            Text(
-                stringResource(R.string.emotes_section_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Heading(stringResource(R.string.emotes_section))
+        Hint(stringResource(R.string.emotes_section_summary))
     }
     providers.forEach { (provider, label) ->
         item(key = "emotes-${provider.name}") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Switch(checked = provider in enabled, onCheckedChange = { onChange(provider, it) })
-            }
+            SwitchRow(stringResource(label), null, provider in enabled) { onChange(provider, it) }
         }
     }
     item(key = "emotes-downloads") { EmoteDownloadSettings() }
@@ -100,7 +80,7 @@ private fun EmoteDownloadSettings(vm: EmoteSettingsViewModel = hiltViewModel()) 
     val plainWords by vm.plainWords.collectAsStateWithLifecycle()
     val avatars by vm.avatars.collectAsStateWithLifecycle()
     Column {
-        app.ultraviolet.ui.settings.PickRow(
+        PickRow(
             stringResource(R.string.emotes_recent_count), stringResource(R.string.emotes_recent_count_summary), recentCount,
             (EmotePrefs.RECENT_CHOICES + recentCount).distinct().sorted().map { it to it.toString() },
         ) { vm.setRecentCount(it) }

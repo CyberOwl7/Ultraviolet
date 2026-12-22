@@ -131,7 +131,7 @@ private fun PinnedCard(pin: PinnedChatMessage, onUnpin: () -> Unit, onExtend: ()
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).clickable { expanded = !expanded },
     ) {
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
-            Icon(Icons.Default.PushPin, null, Modifier.size(18.dp).padding(top = 2.dp))
+            Icon(Icons.Default.PushPin, null, Modifier.padding(top = 2.dp).size(18.dp))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

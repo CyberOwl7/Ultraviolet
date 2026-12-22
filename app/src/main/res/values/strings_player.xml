@@ -67,7 +67,6 @@
     <string name="mini_player_close">Close player</string>
 
     <!-- Settings › Playback -->
-    <string name="settings_playback">Playback</string>
     <string name="low_latency_summary">Twitch\'s low-latency mode: starts 1.5 s behind the broadcaster and comes down to 1 s once the connection has proved it can; moves further out (up to 5 s) when it stalls. Off: 6 s, a bigger cushion for slow connections.</string>
     <string name="catch_up_speed">Maximum catch-up speed</string>
     <string name="catch_up_speed_summary">When playback falls behind, it plays faster until it\'s back, without reloading: just a touch when slightly behind, up to this speed when further back. The speed glides; it never jumps. Never faster on a nearly empty buffer.</string>
@@ -77,7 +76,7 @@
     <string name="pause_for_other_audio">Pause when other apps play sound</string>
     <string name="pause_for_other_audio_summary">Off: the stream keeps playing alongside music, videos or other apps (and doesn\'t pause them either). Calls still pause it on Android 12 and newer.</string>
     <string name="lurk_collapses">Hide the video while lurking</string>
-    <string name="experimental_token">Stream Token</string>
+    <string name="experimental_token">Stream token</string>
     <string name="experimental_token_summary">Ask for streams as Twitch\'s website player, from Twitch\'s newer playlist address, and if Twitch refuses the token for your login, once more without it. Applies to the next stream you open.</string>
     <string name="experimental_av1">Ask for AV1 too</string>
     <string name="experimental_av1_summary">Twitch doesn\'t serve AV1 at the moment; for testing whether it does.</string>
@@ -98,7 +97,7 @@
     <string name="settings_page_experimental_summary">For testing what Twitch accepts. Best left alone unless something is refused</string>
     <string name="experimental_note">For testing: these may stop working whenever Twitch changes something. Each says what it sends.</string>
     <string name="minutes_watched">Report minutes watched</string>
-    <string name="minutes_watched_summary">While a stream plays in the app, tell Twitch once a minute that your twitch.tv account watches it, as Twitch\'s website player does, to see whether watch streaks (and watch time) then count without Twitch presence. Only minutes in which the stream actually played are reported (background lurks included); multi-view tiles report nothing. Needs the twitch.tv login.</string>
+    <string name="minutes_watched_summary">Tells Twitch once a minute that your twitch.tv account watches the stream, as Twitch\'s own player does, so watch streaks and watch time can count. Only while a stream really plays, background lurks and multi-view included. Needs the twitch.tv login.</string>
     <string name="minutes_watched_no_login">Log in to twitch.tv (Settings, at the top) for this to send anything.</string>
     <string name="settings_page_scripts_summary">For experts: rules that change Twitch\'s own pages in the app (uBlock Origin style)</string>
     <string name="scripts_explain">One rule per line, as in uBlock Origin: domain##+js(name, arguments). They run at the start of Twitch\'s pages the app shows itself (Twitch presence, a channel\'s page, the bonus claim page), never on login pages. Built in: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; anything else comes from a resource list below.</string>

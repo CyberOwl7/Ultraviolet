@@ -14,7 +14,9 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -33,6 +35,22 @@ import java.util.Calendar
 
 val Ultraviolet = Color(0xFF7C4DFF)
 val LiveRed = Color(0xFFE91916)
+
+/** Twitch's own purple: Bits, subs and shoutouts. */
+val TwitchPurple = Color(0xFF9147FF)
+/** [TwitchPurple] for text and small icons: lighter on a dark theme and darker on a light one, so they can be read. */
+val twitchPurpleText: Color
+    @Composable @ReadOnlyComposable get() =
+        if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFBF94FF) else Color(0xFF772CE8)
+/** The two sides of a prediction, as on twitch.tv. */
+val PredictionBlue = Color(0xFF387AFF)
+val PredictionPink = Color(0xFFF5009B)
+
+/** Watch streaks and hype trains. */
+val Flame = Color(0xFFFF7A3D)
+
+/** The heart of support mode (ads left playing for a channel). */
+val SupportPink = Color(0xFFFF6B9A)
 
 private val Dark = darkColorScheme(
     primary = Color(0xFFCBB8FF),

@@ -1,6 +1,9 @@
 package app.ultraviolet.ui.player
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Snooze
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,6 +30,7 @@ fun SleepTimerMenuItem(onPicked: () -> Unit) {
     Box {
         AppMenuItem(
             text = { Text(if (left != null) stringResource(R.string.sleep_timer_left, left) else stringResource(R.string.sleep_timer)) },
+            leadingIcon = { Icon(Icons.Default.Snooze, null) },
             onClick = { choose = true },
         )
         AppDropdownMenu(choose, onDismissRequest = { choose = false }) {

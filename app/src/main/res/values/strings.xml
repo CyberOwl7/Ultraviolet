@@ -23,6 +23,7 @@
     <string name="live">LIVE</string>
     <string name="offline">This channel is offline.</string>
     <string name="back">Back</string>
+    <string name="close">Close</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="mute">Mute</string>
@@ -52,8 +53,8 @@
     <string name="ad_replaced">Ad break skipped · backup stream %1$s</string>
     <string name="save">Save</string>
     <string name="web_login_section">twitch.tv login</string>
-    <string name="web_login_summary">Logging in to Ultraviolet inside the app signs you in here too. If you skipped the last step of a browser login, or logged in with an older version, sign in to twitch.tv once here: the player then asks for streams as you, the way Twitch\'s own player does, so Turbo and subs play without ads even with ad blocking off. This gives Ultraviolet full access to your Twitch account (like being logged in on twitch.tv); it is stored encrypted on this device and only ever sent to Twitch, never to a proxy.</string>
-    <string name="web_login_features">Needed for ad-free playback with Turbo or subs, Bits and subscribing, redeeming channel point rewards, claiming bonus points automatically, drops, following when Twitch asks for it, Twitch presence, and your whisper history.</string>
+    <string name="web_login_summary">Logging in to Ultraviolet inside the app signs you in here too. If you skipped the last step of a browser login, or logged in with an older version, sign in once here: the player then asks for streams as you, the way Twitch\'s own player does, so Turbo and subs play without ads even with ad blocking off. The login is never sent to a proxy.</string>
+    <string name="web_login_features">For ad-free playback with Turbo or subs, Bits, subscribing, channel point rewards, drops and whisper history. It gives Ultraviolet full access to your Twitch account; it is stored encrypted on this device and only ever sent to Twitch.</string>
     <string name="web_login_button">Log in to twitch.tv</string>
     <string name="web_login_paste">Paste a token</string>
     <string name="web_login_paste_help">On a computer: open twitch.tv logged in, press F12, go to Application (Chrome) or Storage (Firefox) › Cookies › https://www.twitch.tv and copy the value of auth-token. Anyone with this value can use your account: paste it only here.</string>
@@ -108,7 +109,7 @@
     <string name="settings_page_backup">Backup &amp; restore</string>
     <string name="settings_page_backup_summary">Save your settings and lists to a file, or put them back from one</string>
     <string name="backup_title">Settings backup</string>
-    <string name="backup_summary">One file with your settings, saved channels, multi-view, watch streak and auto-lurk lists, muted channels, chat filters, emote favourites and the like. Not in it: your Twitch and twitch.tv logins (log in again after a restore), passwords, which only this install can read, and user scripts. Restoring replaces those settings and restarts the app.</string>
+    <string name="backup_summary">One file with your settings, saved channels, multi-view, watch streak and auto-lurk lists, muted channels, chat filters, emote favorites and the like. Not in it: your Twitch and twitch.tv logins (log in again after a restore), passwords, which only this install can read, and user scripts. Restoring replaces those settings and restarts the app.</string>
     <string name="backup_save">Save a backup</string>
     <string name="backup_restore">Restore…</string>
     <string name="backup_saved">Backup saved (%1$d settings groups).</string>

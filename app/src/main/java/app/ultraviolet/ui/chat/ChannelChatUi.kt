@@ -2,7 +2,6 @@ package app.ultraviolet.ui.chat
 
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -36,7 +34,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -55,17 +52,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.twitch.publicapi.RedeemResult
 import app.ultraviolet.R
+import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.VoteRow
+import app.ultraviolet.ui.common.percent
+import app.ultraviolet.ui.theme.Flame
+import app.ultraviolet.ui.theme.PredictionBlue
+import app.ultraviolet.ui.theme.PredictionPink
+import app.ultraviolet.ui.theme.twitchPurpleText
 import app.ultraviolet.websession.WebSessionPurpose
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.twitch.helix.Poll
@@ -77,7 +83,6 @@ import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.Leaving
-import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.settings.LurkSetup
 import app.ultraviolet.ui.settings.rememberLurkSetup
@@ -114,7 +119,8 @@ fun rememberChatDecor(chatVm: ChannelChatViewModel, vm: ChannelViewModel): ChatD
             onBadge = chatVm::showBadge,
             onDismiss = vm::dismissLine,
             onUnknownChannel = chatVm::channelSeen,
-            onMention = { m -> vm.inserts.insert("@${m.login} ") },
+            // Guests can't write: no Mention or Reply in a message's menu.
+            onMention = if (chatVm.loggedIn) ({ m -> vm.inserts.insert("@${m.login} ") }) else null,
             messageExtra = clipCards,
         )
     }
@@ -242,8 +248,9 @@ private fun ConnectionPill(status: ChatStatus) {
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (waiting) Icon(Icons.Default.SyncProblem, null, Modifier.size(16.dp).padding(end = 4.dp))
-            Text(shown, style = MaterialTheme.typography.labelMedium)
+            val color = if (waiting) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+            if (waiting) Icon(Icons.Default.SyncProblem, null, Modifier.padding(end = 6.dp).size(16.dp), tint = color)
+            Text(shown, style = MaterialTheme.typography.labelMedium, color = color)
         }
     }
 }
@@ -272,7 +279,7 @@ private fun SharedChatBanner(shared: SharedChatUi, onDismiss: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 shared.channels.take(6).forEach { c ->
-                    AsyncImage(c.avatarUrl, null, Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+                    Avatar(c.avatarUrl, 20.dp)
                 }
                 Text(
                     shared.channels.joinToString(", ") { it.name },
@@ -293,24 +300,16 @@ internal fun PollBanner(poll: Poll, onDismiss: () -> Unit) {
                 stringResource(if (poll.isActive) R.string.banner_poll else R.string.live_poll_ended, poll.title),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             val total = poll.totalVotes.coerceAtLeast(1)
             // Once it's over, the choice(s) with the most votes are marked.
             val top = if (poll.isActive || poll.totalVotes == 0) -1 else poll.choices.maxOf { it.votes }
             poll.choices.forEach { c ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (c.votes == top) "✓ " + c.title else c.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = if (c.votes == top) FontWeight.Bold else null,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text("${c.votes * 100 / total}% · ${compactCount(c.votes)}", style = MaterialTheme.typography.labelSmall)
-                }
-                val share by animateFloatAsState(c.votes / total.toFloat(), Motion.move(), label = "votes")
-                LinearProgressIndicator(progress = { share }, modifier = Modifier.fillMaxWidth().height(3.dp))
+                VoteRow(
+                    c.title, "${percent(c.votes.toLong(), total.toLong())}% · ${compactCount(c.votes)}", c.votes / total.toFloat(),
+                    won = c.votes == top, style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
@@ -332,24 +331,16 @@ internal fun PredictionBanner(p: Prediction, onDismiss: () -> Unit) {
                 ),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             val total = p.outcomes.sumOf { it.channelPoints }.coerceAtLeast(1)
             p.outcomes.forEach { o ->
-                val color = if (o.color.equals("PINK", ignoreCase = true)) Color(0xFFF5009B) else Color(0xFF387AFF)
-                val won = p.status == "RESOLVED" && o.id == p.winningOutcomeId
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (won) "✓ " + o.title else o.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = color,
-                        fontWeight = if (won) FontWeight.Bold else null,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                    )
-                    Text("${o.channelPoints * 100 / total}% · ${compactCount(o.users)}", style = MaterialTheme.typography.labelSmall)
-                }
-                val share by animateFloatAsState(o.channelPoints / total.toFloat(), Motion.move(), label = "points")
-                LinearProgressIndicator(progress = { share }, color = color, modifier = Modifier.fillMaxWidth().height(3.dp))
+                VoteRow(
+                    o.title, "${percent(o.channelPoints, total)}% · ${compactCount(o.users)}", o.channelPoints / total.toFloat(),
+                    won = p.status == "RESOLVED" && o.id == p.winningOutcomeId,
+                    color = if (o.color.equals("PINK", ignoreCase = true)) PredictionPink else PredictionBlue,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
@@ -359,8 +350,8 @@ internal fun PredictionBanner(p: Prediction, onDismiss: () -> Unit) {
 @Composable
 private fun ListToggle(
     on: Boolean,
-    onIcon: androidx.compose.ui.graphics.vector.ImageVector,
-    offIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    onIcon: ImageVector,
+    offIcon: ImageVector,
     onTint: Color,
     label: String,
     onClick: () -> Unit,
@@ -420,7 +411,7 @@ private fun PointsRow(
             if (onBits != null) {
                 val bitsLabel = stringResource(R.string.bits_open)
                 IconButton(onClick = onBits, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Diamond, bitsLabel, Modifier.size(18.dp), tint = BitsPurple)
+                    Icon(Icons.Default.Diamond, bitsLabel, Modifier.size(18.dp), tint = twitchPurpleText)
                 }
             }
             // A bonus chest waits (live points events or the last read); tap: claim it with Twitch's own button.
@@ -434,7 +425,7 @@ private fun PointsRow(
                 val kept = it.keptRecently() && !points.streaksOff
                 val count = it.count
                 if (count != null || kept) {
-                    Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(16.dp), tint = Color(0xFFFF7A3D))
+                    Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(16.dp), tint = Flame)
                     val text = when {
                         count == null -> stringResource(R.string.points_streak_kept)
                         kept -> stringResource(R.string.points_streak_count_kept, pluralStringResource(R.plurals.points_streak, count, count))
@@ -450,7 +441,7 @@ private fun PointsRow(
                 on = points.streakReminder,
                 onIcon = Icons.Default.LocalFireDepartment,
                 offIcon = Icons.Outlined.LocalFireDepartment,
-                onTint = Color(0xFFFF7A3D),
+                onTint = Flame,
                 label = stringResource(if (points.streakReminder) R.string.streak_reminder_turn_off else R.string.streak_reminder_turn_on),
                 onClick = { onReminder(!points.streakReminder) },
             )
@@ -496,7 +487,7 @@ private fun PointsRow(
                 }
                 if (onShareStreak != null) {
                     TextButton(onClick = onShareStreak) {
-                        Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(14.dp), tint = Color(0xFFFF7A3D))
+                        Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(14.dp), tint = Flame)
                         Text(" " + stringResource(R.string.streak_share_button), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                     }
                 }
@@ -559,9 +550,9 @@ private fun BadgeSheet(badge: BadgeInfoUi, chatVm: ChannelChatViewModel) {
     ModalBottomSheet(onDismissRequest = chatVm::closeBadge) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             AsyncImage(badge.imageUrl, null, Modifier.size(56.dp))
-            Text(badge.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            Text(badge.title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
             if (badge.description.isNotBlank() && badge.description != badge.title) {
-                Text(badge.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(badge.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
             Text(badge.setId, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             TextButton(onClick = { chatVm.hideBadgeSet(badge.setId) }, modifier = Modifier.padding(vertical = 8.dp)) {
@@ -634,7 +625,7 @@ private fun ViewerActions(
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    ChipRow {
         app.ultraviolet.ui.live.GiftedSubsLine(lines, userId) // "Gifted N subs here", when chat said so
         if (!isMe && chatVm.loggedIn) {
             AssistChip(onClick = { vm.inserts.insert("@$login "); onDone() }, label = { Text(stringResource(R.string.chat_mention)) })

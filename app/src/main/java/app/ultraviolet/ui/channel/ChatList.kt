@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.channel
 
-import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.scaleIn
@@ -27,10 +26,16 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -52,7 +57,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -60,8 +68,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -73,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.ui.common.MenuEntry
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -80,7 +87,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.Motion
 
 /**
@@ -201,7 +207,7 @@ fun ChatList(
     Box(modifier) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             if (earlier != null && header == 1) {
@@ -324,7 +330,7 @@ private fun MessageRow(
                         onLongPress = { menu = true },
                     )
                 }
-                .background(highlight)
+                .highlightCard(highlight)
                 .channelStripe(decor, m.channelId)
                 .alpha(if (line.historical) HISTORICAL_ALPHA else 1f)
                 .padding(vertical = 2.dp),
@@ -333,12 +339,7 @@ private fun MessageRow(
             if (m.rewardId != null) RedemptionHeader(m, line.count, decor, fontSize)
             else powerUpOf(m.messageType)?.let { PowerUpHeader(it, m, decor, fontSize) }
             m.reply?.let { r ->
-                Text(
-                    "↪ @${r.parentUserLogin}: ${r.parentText}",
-                    fontSize = (fontSize.value * 0.85f).sp,
-                    color = muted,
-                    maxLines = 1,
-                )
+                ChatLabel(AnnotatedString("↪ @${r.parentUserLogin}: ${r.parentText}"), fontSize, muted)
             }
             ChatLineBody(text, inline, fontSize, onTextLayout = { layout = it }, modifier = Modifier.onPlaced { textTop = it.positionInParent().y })
             if (!line.deleted) decor.messageExtra?.invoke(m)
@@ -346,6 +347,16 @@ private fun MessageRow(
         MessageMenu(menu, { menu = false }, m, onReply, mod, canAct, decor)
     }
 }
+
+/**
+ * A highlighted message's [color] behind it, rounded and drawn out into the list's side margins, so its text keeps a
+ * distance from the edges and still lines up with the other messages.
+ */
+private fun Modifier.highlightCard(color: Color): Modifier =
+    if (color == Color.Transparent) this else drawBehind {
+        val out = 6.dp.toPx()
+        drawRoundRect(color, Offset(-out, 0f), Size(size.width + 2 * out, size.height), CornerRadius(6.dp.toPx()))
+    }
 
 @Composable
 private fun MessageMenu(
@@ -357,28 +368,18 @@ private fun MessageMenu(
     canAct: Boolean,
     decor: ChatDecor = ChatDecor(),
 ) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        MessageMenuExtras(m, onDismiss, decor, showUserCard = mod == null)
-        AppMenuItem(text = { Text(stringResource(R.string.chat_reply)) }, onClick = { onDismiss(); onReply(m) })
-        AppMenuItem(
-            text = { Text(stringResource(R.string.chat_copy)) },
-            onClick = {
-                onDismiss()
-                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.displayName, m.text))) }
-            },
-        )
+        MessageMenuExtras(m, onDismiss, onReply, decor, showUserCard = mod == null)
         if (mod == null) return@AppDropdownMenu
         HorizontalDivider()
-        AppMenuItem(text = { Text(stringResource(R.string.mod_user_card)) }, onClick = { onDismiss(); mod.onUser(m) })
-        AppMenuItem(text = { Text(stringResource(R.string.mod_pin_ellipsis)) }, onClick = { onDismiss(); mod.onPin(m) })
+        MenuEntry(R.string.mod_user_card, Icons.Default.AccountBox) { onDismiss(); mod.onUser(m) }
+        MenuEntry(R.string.mod_pin_ellipsis, Icons.Default.PushPin) { onDismiss(); mod.onPin(m) }
         if (!canAct) return@AppDropdownMenu
-        AppMenuItem(text = { Text(stringResource(R.string.mod_warn_ellipsis)) }, onClick = { onDismiss(); mod.onWarn(m) })
-        AppMenuItem(text = { Text(stringResource(R.string.mod_delete_message)) }, onClick = { onDismiss(); mod.onDelete(m) })
-        AppMenuItem(text = { Text(stringResource(R.string.mod_timeout_10m)) }, onClick = { onDismiss(); mod.onTimeout(m) })
-        AppMenuItem(text = { Text(stringResource(R.string.mod_ban_ellipsis)) }, onClick = { onDismiss(); mod.onBan(m) })
-        AppMenuItem(text = { Text(stringResource(R.string.mod_wave_menu)) }, onClick = { onDismiss(); mod.onBotWave(m) })
+        MenuEntry(R.string.mod_warn_ellipsis, Icons.Default.Warning) { onDismiss(); mod.onWarn(m) }
+        MenuEntry(R.string.mod_delete_message, Icons.Default.Delete) { onDismiss(); mod.onDelete(m) }
+        MenuEntry(R.string.mod_timeout_10m, Icons.Default.Timer) { onDismiss(); mod.onTimeout(m) }
+        MenuEntry(R.string.mod_ban_ellipsis, Icons.Default.Block) { onDismiss(); mod.onBan(m) }
+        MenuEntry(R.string.mod_wave_menu, Icons.Default.Groups) { onDismiss(); mod.onBotWave(m) }
     }
 }
 

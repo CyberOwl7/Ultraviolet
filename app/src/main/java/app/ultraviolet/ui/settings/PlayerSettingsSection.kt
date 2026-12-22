@@ -1,24 +1,12 @@
 package app.ultraviolet.ui.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,9 +30,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.ChoiceMenuItem
-import app.ultraviolet.ui.common.MenuValue
 
 @HiltViewModel
 class PlayerSettingsViewModel @Inject constructor(private val settings: PlayerUiSettings) : ViewModel() {
@@ -81,34 +66,27 @@ internal fun LazyListScope.playerSettings() {
 private fun PlayerSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     Column {
-        Text(
-            stringResource(R.string.settings_player),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        LatencySettingsRows()
+        Heading(stringResource(R.string.settings_heading_quality))
+        Hint(stringResource(R.string.quality_network_summary))
         ChoiceRow(R.string.quality_wifi, prefs.wifiQuality, QualityPreference.entries, ::qualityLabel, vm::setWifiQuality)
         ChoiceRow(R.string.quality_mobile, prefs.mobileQuality, QualityPreference.entries, ::qualityLabel, vm::setMobileQuality)
-        Hint(R.string.quality_network_summary)
-        ChoiceRow(R.string.resize_mode, prefs.resizeMode, ResizeMode.entries, ::resizeLabel, vm::setResizeMode)
-        Hint(R.string.resize_summary)
-        ChoiceRow(R.string.cutout_mode, prefs.cutout, CutoutMode.entries, ::cutoutLabel, vm::setCutout)
-        Hint(R.string.cutout_summary)
-        Text(
-            stringResource(R.string.gestures_title),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+
+        Heading(stringResource(R.string.settings_heading_picture))
+        ChoiceRow(R.string.resize_mode, prefs.resizeMode, ResizeMode.entries, ::resizeLabel, vm::setResizeMode, R.string.resize_summary)
+        ChoiceRow(R.string.cutout_mode, prefs.cutout, CutoutMode.entries, ::cutoutLabel, vm::setCutout, R.string.cutout_summary)
+        ChoiceRow(
+            R.string.notification_artwork, prefs.notificationArtwork, NotificationArtwork.entries, ::artworkLabel, vm::setNotificationArtwork,
+            R.string.notification_artwork_summary,
         )
-        Hint(R.string.gestures_summary)
+
+        Heading(stringResource(R.string.gestures_title))
+        Hint(stringResource(R.string.gestures_summary))
         for (gesture in Gesture.entries) {
-            ChoiceRow(gestureLabel(gesture), prefs.actionFor(gesture), GestureAction.entries, ::actionLabel) { vm.setGesture(gesture, it) }
+            ChoiceRow(gestureLabel(gesture), prefs.actionFor(gesture), GestureAction.entries, ::actionLabel, { vm.setGesture(gesture, it) })
         }
-        DelayRow(R.string.gesture_tap_window, prefs.tapWindowMs, GestureTiming.TAP_WINDOWS, vm::setTapWindow)
-        Hint(R.string.gesture_tap_window_summary)
+        DelayRow(R.string.gesture_tap_window, prefs.tapWindowMs, GestureTiming.TAP_WINDOWS, vm::setTapWindow, R.string.gesture_tap_window_summary)
         DelayRow(R.string.gesture_long_press_time, prefs.longPressMs, GestureTiming.LONG_PRESSES, vm::setLongPressTime)
-        ChoiceRow(R.string.gesture_tap_area, prefs.tapArea, TapArea.entries, ::tapAreaLabel, vm::setTapArea)
-        Hint(R.string.gesture_tap_area_summary)
+        ChoiceRow(R.string.gesture_tap_area, prefs.tapArea, TapArea.entries, ::tapAreaLabel, vm::setTapArea, R.string.gesture_tap_area_summary)
         SwitchRow(
             stringResource(R.string.gesture_haptics),
             stringResource(R.string.gesture_haptics_summary),
@@ -121,54 +99,21 @@ private fun PlayerSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel())
             prefs.videoSwipes,
             vm::setVideoSwipes,
         )
-        ChoiceRow(R.string.notification_artwork, prefs.notificationArtwork, NotificationArtwork.entries, ::artworkLabel, vm::setNotificationArtwork)
-        Hint(R.string.notification_artwork_summary)
     }
 }
 
 /** A delay setting: "Android default" for 0, else the milliseconds. */
 @Composable
-private fun DelayRow(@StringRes title: Int, current: Int, options: List<Int>, onChoose: (Int) -> Unit) =
+private fun DelayRow(@StringRes title: Int, current: Int, options: List<Int>, onChoose: (Int) -> Unit, @StringRes summary: Int? = null) =
     ChoiceMenuRow(title, current, options, {
         if (it <= 0) stringResource(R.string.gesture_delay_default) else stringResource(R.string.gesture_delay_ms, it)
-    }, onChoose)
+    }, onChoose, summary)
 
 @StringRes
 private fun tapAreaLabel(area: TapArea): Int = when (area) {
     TapArea.Small -> R.string.tap_area_small
     TapArea.Normal -> R.string.tap_area_normal
     TapArea.Large -> R.string.tap_area_large
-}
-
-@Composable
-internal fun Hint(@StringRes text: Int) = Hint(stringResource(text))
-
-/** A setting with a few options: its name, the current choice; tap for the list. */
-@Composable
-internal fun <T> ChoiceRow(@StringRes title: Int, current: T, options: List<T>, label: (T) -> Int, onChoose: (T) -> Unit) =
-    ChoiceMenuRow(title, current, options, { stringResource(label(it)) }, onChoose)
-
-/** A setting with a few options, labelled by [label]: its name, the current choice; tap for the list. */
-@Composable
-internal fun <T> ChoiceMenuRow(@StringRes title: Int, current: T, options: List<T>, label: @Composable (T) -> String, onChoose: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            MenuValue(label(current), open)
-        }
-        AppDropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
-            options.forEach { option ->
-                ChoiceMenuItem(label(option), option == current, onClick = {
-                    open = false
-                    onChoose(option)
-                })
-            }
-        }
-    }
 }
 
 @StringRes

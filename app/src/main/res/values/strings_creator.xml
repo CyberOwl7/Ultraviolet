@@ -7,7 +7,7 @@
     <string name="creator_support_switch_summary">Works with auto-lurk on or off. Quiet hours, low battery and battery saver pause it like auto-lurk.</string>
     <string name="creator_support_priority">With priority</string>
     <string name="creator_support_priority_summary">Lurked ahead of your auto-lurk list. Channels whose watch streak is still to keep still come first.</string>
-    <string name="creator_support_exempt_missing">Not excluded from battery optimisation: the app can\'t start lurking by itself yet.</string>
+    <string name="creator_support_exempt_missing">Not excluded from battery optimization: the app can\'t start lurking by itself yet.</string>
     <string name="creator_support_prompt_title">Support the creator of Ultraviolet?</string>
     <string name="creator_support_prompt_text">You\'ve been using Ultraviolet for about a week. If you like it, you can support its creator by letting the app lurk their Twitch channel (%1$s) while it is live: in the background, muted and in the lowest quality, like auto-lurk. It uses data and battery while it plays.\n\nYou won\'t be asked again. You can change this any time in Settings › Creator support.</string>
     <string name="creator_support_prompt_text_follow">You\'ve been using Ultraviolet for about a week. If you like it, you can support its creator by following their Twitch channel (%1$s) and by letting the app lurk it while it is live: in the background, muted and in the lowest quality, like auto-lurk. Lurking uses data and battery while it plays.\n\nYou won\'t be asked again. You can change this any time in Settings › Creator support.</string>

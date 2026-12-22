@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -33,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
+import app.ultraviolet.ui.common.Avatar
 import kotlinx.coroutines.delay
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -63,7 +62,6 @@ import app.ultraviolet.settings.PlaybackPrefs
 import app.ultraviolet.settings.PlaybackSettings
 import app.ultraviolet.ui.channel.rememberPlayerUiState
 import app.ultraviolet.ui.common.LocalPip
-import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -177,11 +175,11 @@ fun MiniPlayer(
         ) {
             if (compact) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(MiniDock.COMPACT_HEIGHT).padding(start = 8.dp)) {
-                    AsyncImage(channel.avatarUrl, null, Modifier.size(36.dp).clip(CircleShape))
+                    Avatar(channel.avatarUrl, 36.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         Text(channel.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (choices.lurking) Icon(Icons.Default.VisibilityOff, null, Modifier.size(14.dp).padding(end = 4.dp))
+                            if (choices.lurking) Icon(Icons.Default.VisibilityOff, null, Modifier.padding(end = 4.dp).size(14.dp))
                             Text(
                                 if (adCut != null) miniAdText(adCut) else stringResource(if (choices.lurking) R.string.lurking else R.string.audio_only),
                                 style = MaterialTheme.typography.labelSmall,

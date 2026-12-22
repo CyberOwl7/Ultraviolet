@@ -6,13 +6,31 @@
     <string name="stats_range_year">This year</string>
     <string name="stats_range_all">All time</string>
     <string name="stats_watched">watched</string>
-    <string name="stats_days">days</string>
-    <string name="stats_run">days in a row</string>
+    <!-- Under the number. -->
+    <plurals name="stats_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="stats_run">
+        <item quantity="one">day in a row</item>
+        <item quantity="other">days in a row</item>
+    </plurals>
     <string name="stats_weekdays">By day of the week</string>
     <string name="stats_top_channels">Most watched channels</string>
     <string name="stats_top_categories">Top categories</string>
     <string name="stats_share">Share recap</string>
     <string name="stats_recap_title">My Twitch recap (%1$s)</string>
+    <!-- The recap's lines: "3 h 20 min watched on 4 days", then the longest run. -->
+    <plurals name="stats_recap_watched">
+        <item quantity="one">%1$s watched on %2$d day</item>
+        <item quantity="other">%1$s watched on %2$d days</item>
+    </plurals>
+    <plurals name="stats_recap_run">
+        <item quantity="one">Longest run: %1$d day</item>
+        <item quantity="other">Longest run: %1$d days in a row</item>
+    </plurals>
+    <string name="stats_recap_channels">Most watched:</string>
+    <string name="stats_recap_categories">Top categories: %1$s</string>
     <string name="stats_empty">Nothing watched in this time yet. Time counts while a stream plays here: the player, the mini player, multi-view and background lurks.</string>
     <string name="stats_off">Watch stats are turned off.</string>
     <string name="stats_keep">Keep watch stats</string>

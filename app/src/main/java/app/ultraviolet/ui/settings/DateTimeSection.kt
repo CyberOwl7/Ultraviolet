@@ -3,6 +3,7 @@ package app.ultraviolet.ui.settings
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -37,7 +38,8 @@ internal fun LazyListScope.dateTimeSettings() {
 private fun DateTimeRows(vm: DateTimeSettingsViewModel = hiltViewModel()) {
     val p by vm.prefs.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val sample = 1_795_000_000_000L // an afternoon, to show what each choice looks like
+    val now = remember { System.currentTimeMillis() } // to show what the choice looks like
+    Heading(stringResource(R.string.settings_heading_date_time))
     PickRow(
         stringResource(R.string.datetime_time), stringResource(R.string.datetime_time_summary), p.time,
         listOf(
@@ -47,7 +49,7 @@ private fun DateTimeRows(vm: DateTimeSettingsViewModel = hiltViewModel()) {
         ),
     ) { vm.setTime(it) }
     PickRow(
-        stringResource(R.string.datetime_date), stringResource(R.string.datetime_date_summary, AppDateTime.dayAndDate(context, sample)), p.date,
+        stringResource(R.string.datetime_date), stringResource(R.string.datetime_date_summary, AppDateTime.dayAndDate(context, now)), p.date,
         listOf(
             DateOrder.System to stringResource(R.string.datetime_system),
             DateOrder.Iso to "2026-11-28",

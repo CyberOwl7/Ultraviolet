@@ -1,13 +1,16 @@
 package app.ultraviolet.ui.settings
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,11 +41,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.settings.AppFont
 import app.ultraviolet.settings.AppearancePrefs
 import app.ultraviolet.settings.AppearanceSettings
 import app.ultraviolet.settings.ColourTheme
 import app.ultraviolet.settings.Hemisphere
 import app.ultraviolet.settings.ThemeMode
+import app.ultraviolet.settings.UiScales
 import app.ultraviolet.ui.theme.swatchOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,7 +64,7 @@ class AppearanceViewModel @Inject constructor(private val settings: AppearanceSe
     fun setBlackDark(on: Boolean) = viewModelScope.launch { settings.setBlackDark(on) }
     fun setPureBlack(on: Boolean) = viewModelScope.launch { settings.setPureBlack(on) }
     fun setHemisphere(h: Hemisphere) = viewModelScope.launch { settings.setHemisphere(h) }
-    fun setFont(f: app.ultraviolet.settings.AppFont) = viewModelScope.launch { settings.setFont(f) }
+    fun setFont(f: AppFont) = viewModelScope.launch { settings.setFont(f) }
     fun setTextScale(percent: Int) = viewModelScope.launch { settings.setTextScale(percent) }
     fun setDisplayScale(percent: Int) = viewModelScope.launch { settings.setDisplayScale(percent) }
 }
@@ -73,8 +78,7 @@ internal fun LazyListScope.appearanceSettings() {
 private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     Column {
-        Heading(stringResource(R.string.settings_appearance))
-
+        Heading(stringResource(R.string.settings_heading_theme))
         Label(stringResource(R.string.appearance_mode))
         Choices(ThemeMode.entries, prefs.mode, vm::setMode) {
             stringResource(
@@ -97,22 +101,6 @@ private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
         SwatchGroup(stringResource(R.string.appearance_group_seasons), listOf(ColourTheme.Seasonal) + ColourTheme.SEASONS, picked, prefs, vm::setColour)
         SwatchGroup(stringResource(R.string.appearance_group_colours), ColourTheme.COLOURS, picked, prefs, vm::setColour)
 
-        Label(stringResource(R.string.appearance_font))
-        Choices(app.ultraviolet.settings.AppFont.entries, prefs.font, vm::setFont) {
-            stringResource(
-                when (it) {
-                    app.ultraviolet.settings.AppFont.System -> R.string.appearance_font_system
-                    app.ultraviolet.settings.AppFont.SansSerif -> R.string.appearance_font_sans
-                    app.ultraviolet.settings.AppFont.Serif -> R.string.appearance_font_serif
-                    app.ultraviolet.settings.AppFont.Monospace -> R.string.appearance_font_mono
-                    app.ultraviolet.settings.AppFont.Cursive -> R.string.appearance_font_cursive
-                },
-            )
-        }
-        PercentRow(R.string.appearance_text_size, prefs.textScale, app.ultraviolet.settings.UiScales.TEXT, vm::setTextScale)
-        PercentRow(R.string.appearance_display_size, prefs.displayScale, app.ultraviolet.settings.UiScales.DISPLAY, vm::setDisplayScale)
-        Hint(stringResource(R.string.appearance_size_summary))
-
         if (prefs.colour == ColourTheme.Seasonal) {
             Label(stringResource(R.string.appearance_hemisphere))
             Choices(Hemisphere.entries, prefs.hemisphere, vm::setHemisphere) {
@@ -125,6 +113,23 @@ private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
                 )
             }
         }
+
+        Heading(stringResource(R.string.settings_heading_text))
+        Label(stringResource(R.string.appearance_font))
+        Choices(AppFont.entries, prefs.font, vm::setFont) {
+            stringResource(
+                when (it) {
+                    AppFont.System -> R.string.appearance_font_system
+                    AppFont.SansSerif -> R.string.appearance_font_sans
+                    AppFont.Serif -> R.string.appearance_font_serif
+                    AppFont.Monospace -> R.string.appearance_font_mono
+                    AppFont.Cursive -> R.string.appearance_font_cursive
+                },
+            )
+        }
+        PercentRow(R.string.appearance_text_size, prefs.textScale, UiScales.TEXT, vm::setTextScale)
+        PercentRow(R.string.appearance_display_size, prefs.displayScale, UiScales.DISPLAY, vm::setDisplayScale)
+        Hint(stringResource(R.string.appearance_size_summary))
     }
 }
 
@@ -137,23 +142,25 @@ private fun SwatchGroup(title: String, colours: List<ColourTheme>, picked: Colou
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
     )
-    FlowRow(
-        Modifier.padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        colours.forEach { c -> Swatch(c, c == picked, prefs) { onPick(c) } }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        // As many as fit, sharing the row's whole width (less a rounding pixel, so the last one stays on it).
+        val gap = 4.dp
+        val columns = ((maxWidth + gap) / (SWATCH_MIN_WIDTH + gap)).toInt().coerceAtLeast(1)
+        val width = (maxWidth - gap * (columns - 1)) / columns - 0.5.dp
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+            colours.forEach { c -> Swatch(c, c == picked, prefs, Modifier.width(width)) { onPick(c) } }
+        }
     }
 }
 
 /** A circle in the theme's accent (for this light/dark), its name below; the picked one ringed and ticked. */
 @Composable
-private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePrefs, onClick: () -> Unit) {
+private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePrefs, modifier: Modifier, onClick: () -> Unit) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val fill = swatchOf(colour, dark, LocalContext.current, prefs)
     val mark = if (fill.luminance() > 0.5f) Color.Black else Color.White
     Column(
-        Modifier.width(68.dp).clip(MaterialTheme.shapes.small)
+        modifier.clip(MaterialTheme.shapes.small)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -181,6 +188,8 @@ private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePref
         )
     }
 }
+
+private val SWATCH_MIN_WIDTH = 68.dp
 
 private val ColourTheme.label: Int
     get() = when (this) {
@@ -210,7 +219,7 @@ private val ColourTheme.label: Int
 
 /** A size in percent of the phone's own ("Default" at 100); tap for the list. */
 @Composable
-private fun PercentRow(@androidx.annotation.StringRes title: Int, current: Int, options: List<Int>, onChoose: (Int) -> Unit) =
+private fun PercentRow(@StringRes title: Int, current: Int, options: List<Int>, onChoose: (Int) -> Unit) =
     ChoiceMenuRow(title, current, if (current in options) options else (options + current).sorted(), {
         if (it == 100) stringResource(R.string.appearance_size_default) else stringResource(R.string.appearance_size_percent, it)
     }, onChoose)

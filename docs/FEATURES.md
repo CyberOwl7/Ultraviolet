@@ -454,13 +454,13 @@ reloaded every 2 s (with Low latency off too).
 does), which is what makes the prefetch segments appear, and the player is tuned for them. Measured at source
 quality, a prefetch segment's video arrives about 0.3-0.5 s after it happens. Without Low latency the target is 6 s.
 
-**The latency target adapts** (`LatencyGovernor`, Settings › Player › Adapt to connection, on by default). Below
+**The latency target adapts** (`LatencyGovernor`, Settings › Playback › Adapt to connection, on by default). Below
 about a second the buffer is too thin for a phone's connection, so:
 - **Floor** (never below): what the stream allows, from its timing rather than a fixed number: half a segment with
   Twitch's prefetch (1 s for its 2 s segments), 1.75 segments without (3.5 s: a channel with low latency off; the
   info boxes say why), three parts or the server's hold-back for standard low-latency HLS. During an ad break the
   floor is that of complete segments (prefetch is off around ads); a stream through a proxy and a multi-view tile
-  get 0.5 s more. Settings › Player › Lowest latency (Auto / 1 / 2 / 3 s) can raise it.
+  get 0.5 s more. Settings › Playback › Lowest latency (Auto / 1 / 2 / 3 s) can raise it.
 - **Start** half a second above the floor (1.5 s), and come down 0.25 s at a time after 2 minutes without trouble.
 - **Raise** after a stall (+0.5 s; +1 s for a second stall within a minute), when a segment loaded at the live edge
   arrives later than the target leaves room for (to that delay + 0.4 s), when the measured connection is slower

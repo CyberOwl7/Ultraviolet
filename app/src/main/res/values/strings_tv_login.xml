@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tv_login_section">TV login (follows, claims and cheers)</string>
-    <string name="tv_login_summary">Twitch\'s own Android TV app isn\'t asked for an integrity check. Logging in sets this up as its last step; if you skipped that, or logged in with an older version, approve it here once. Then follows, bonus claims, redeems, cheers and drop claims are tried with that login first, without opening Twitch\'s page. If Twitch refuses it, the app goes the usual way.</string>
+    <string name="tv_login_summary">Lets follows, bonus claims, redeems, cheers and drop claims skip Twitch\'s integrity check. Logging in sets it up as its last step; if you skipped that, approve it here once. If Twitch refuses it, the app goes the usual way.</string>
     <string name="tv_login_as">Connected as %1$s</string>
     <string name="tv_login_disconnect">Disconnect</string>
-    <string name="tv_login_needs_web">Log in to twitch.tv above first.</string>
     <string name="tv_login_connect">Connect TV login</string>
     <string name="tv_login_reopen">Open Twitch\'s page again</string>
     <string name="tv_login_waiting">Waiting for Authorize on Twitch\'s page (code %1$s). Come back here afterwards.</string>

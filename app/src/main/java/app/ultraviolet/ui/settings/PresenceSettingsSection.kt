@@ -1,18 +1,14 @@
 package app.ultraviolet.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,22 +70,8 @@ private fun PresenceSettingsSection(vm: PresenceSettingsViewModel = hiltViewMode
     val state by vm.state.collectAsStateWithLifecycle()
     val actions = LocalAppActions.current
     Column {
-        Text(
-            stringResource(R.string.presence_settings_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        Row(
-            Modifier.fillMaxWidth().clickable { vm.setEnabled(!s.enabled) }.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.presence_enable), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.presence_enable_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(checked = s.enabled, onCheckedChange = { vm.setEnabled(it) })
-        }
+        Heading(stringResource(R.string.presence_settings_title))
+        SwitchRow(stringResource(R.string.presence_enable), stringResource(R.string.presence_enable_summary), s.enabled, vm::setEnabled)
         Hint(stringResource(R.string.presence_explain))
         if (webLogin == null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -109,10 +91,7 @@ private fun PresenceSettingsSection(vm: PresenceSettingsViewModel = hiltViewMode
             Hint(stringResource(R.string.presence_picked_hint))
             if (s.picked.isEmpty()) Hint(stringResource(R.string.presence_picked_empty))
             s.picked.sorted().forEach { login ->
-                Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(login, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { vm.unpick(login) }) { Icon(Icons.Default.Close, stringResource(R.string.presence_remove, login)) }
-                }
+                ListedChannelRow(Icons.Default.Person, login, stringResource(R.string.presence_remove, login)) { vm.unpick(login) }
             }
         }
         ChoiceMenuRow(R.string.presence_when, s.whenToRun, PresenceWhen.entries, { whenLabel(it) }, { vm.setWhen(it) })
@@ -150,17 +129,6 @@ private fun nowText(decision: PresenceDecision, runMs: Long): String = when (dec
             IdleReason.OtherWebPage -> R.string.presence_idle_other_page
             IdleReason.Paused -> R.string.presence_idle_paused
         },
-    )
-}
-
-/** Small grey text under a setting, explaining it. */
-@Composable
-internal fun Hint(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
     )
 }
 

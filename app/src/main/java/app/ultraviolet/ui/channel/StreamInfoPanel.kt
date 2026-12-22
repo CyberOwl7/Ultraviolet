@@ -155,10 +155,10 @@ fun BoxScope.StreamInfoOverlay(
             .background(OVERLAY_SCRIM)
             .padding(top = CONTROLS_ROW)
             .windowInsetsPadding(insets)
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 20.dp), // its menu under the player's gear
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(
                 rememberCrossfadeImage(avatarUrl), null,
                 Modifier.padding(end = 10.dp).size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f)),
