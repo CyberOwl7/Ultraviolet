@@ -48,8 +48,7 @@ class AwayBehaviour(private val host: PlayerHostViewModel) {
             stopped = false
             if (host.channel.value != null) host.restart()
         }
-        val choices = host.choices.value
-        if (choices.lurking && choices.lurkAuto && host.uiPrefs.value.endAutoLurk) host.setLurking(false)
+        if (host.uiPrefs.value.endAutoLurk) host.endAutoLurk()
     }
 
     private fun apply(action: AwayAction, why: String) {

@@ -81,18 +81,41 @@ class NowPlaying @Inject constructor() {
             field = value?.takeIf { it.text.isNotEmpty() }
         }
 
-    /** A channel screen started (or resumed) [channel]'s stream. Choices (and the chat draft) carry over only for the same channel. */
-    fun started(channel: PlayingChannel) {
+    /** The choices the stream of a raided channel starts with, and until when (see [carryChoices]). */
+    private data class Carried(val login: String, val choices: StreamChoices, val untilMs: Long)
+
+    private var carried: Carried? = null
+
+    /**
+     * A raid out of [from] to [to] is followed by itself: if [from] is what plays, [to] starts with its choices, so a
+     * muted lurk doesn't turn into a stream at full volume (and full quality) without anyone touching the phone.
+     */
+    fun carryChoices(from: String, to: String, now: Long = System.currentTimeMillis()) {
+        carried = if (_channel.value?.login == from) Carried(to.lowercase(), _choices.value, now + CARRY_MS) else null
+    }
+
+    /**
+     * A channel screen started (or resumed) [channel]'s stream. Choices carry over only for the same channel or a raid
+     * followed ([carryChoices]), the chat draft only for the same channel.
+     */
+    fun started(channel: PlayingChannel, now: Long = System.currentTimeMillis()) {
         if (_channel.value?.login != channel.login) {
-            _choices.value = StreamChoices()
+            _choices.value = carried?.takeIf { it.login == channel.login && now <= it.untilMs }?.choices ?: StreamChoices()
             chatDraft = null
         }
+        carried = null
         _channel.value = channel
     }
 
     /** Lurk on (muted unless [sound]) or off; [auto]: the app did it (see [StreamChoices.lurkAuto]). */
     fun setLurking(on: Boolean, sound: Boolean = false, auto: Boolean = false) =
         _choices.update { it.copy(lurking = on, lurkSound = on && sound, lurkAuto = on && auto) }
+
+    /** Ends a lurk the app switched on by itself ([StreamChoices.lurkAuto]), also one a followed raid would take along. */
+    fun endAutoLurk() {
+        if (_choices.value.lurking && _choices.value.lurkAuto) setLurking(false)
+        carried = carried?.let { if (it.choices.lurkAuto) it.copy(choices = StreamChoices(audioOnly = it.choices.audioOnly)) else it }
+    }
 
     fun setAudioOnly(on: Boolean) = _choices.update { it.copy(audioOnly = on) }
 
@@ -119,6 +142,11 @@ class NowPlaying @Inject constructor() {
 
     internal fun publishConnection(status: ConnectionStatus) {
         _connection.value = status
+    }
+
+    private companion object {
+        /** A raided channel that starts later than this (it was offline) starts like any other. */
+        const val CARRY_MS = 60_000L
     }
 }
 

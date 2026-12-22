@@ -476,7 +476,7 @@ class MultiViewModel @Inject constructor(
 
     /** Name, avatar, title and viewers of [login], kept up to date while its tile is there. */
     private suspend fun followInfo(login: String) {
-        val user = runCatching { directory.user(login) }.getOrNull() ?: return
+        val user = directory.userOnceReachable(login) ?: return
         setTile(login) { it.copy(displayName = user.displayName, avatarUrl = user.profileImageUrl.ifBlank { null }) }
         // Twitch announces ad breaks the broadcaster runs: the tile's backup search starts then (as the single
         // stream's does, ChannelLiveViewModel), not only once the ads reach the playlist.
@@ -502,10 +502,11 @@ class MultiViewModel @Inject constructor(
                 }
             }
             // A raid out of this channel (Settings › Live events › Follow raids): the raided channel takes its tile.
+            // Never on the user's own channel (they are the one raiding), as the single stream (StreamLive.follow).
             launch {
                 streamEvents.raids(user.id).collect { e ->
                     val raid = e.raid
-                    if (e !is app.ultraviolet.twitch.live.RaidEvent.Go) return@collect
+                    if (e !is app.ultraviolet.twitch.live.RaidEvent.Go || session.account?.userId == user.id) return@collect
                     if (raid.sourceId.isNotEmpty() && raid.sourceId != user.id) return@collect
                     if (raid.targetLogin.isBlank() || !liveExtras.followRaids.first()) return@collect
                     DebugLog.log("multi", "Tile followed a raid")
