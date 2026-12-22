@@ -202,7 +202,7 @@ fun ChannelScreen(
     // Back while the stream plays, as Settings › Picture-in-picture & background says. With the mini player: the same
     // shrink into it, instead of the screen sliding off first.
     val uiPrefs by rememberPlayerUiViewModel().prefs.collectAsStateWithLifecycle()
-    val backPlaying = !inPip && state.video is VideoState.Ready
+    val backPlaying = !inPip && state.video is VideoState.Ready && !minimize.leaving // on its way out: back is for the screen under it
     val pipAllowed = pip?.supported == true && uiPrefs.pipAllowed(choices.lurking, choices.lurkSound)
     BackHandler(enabled = canMinimize && keepInMiniPlayer && !landscape && uiPrefs.playerBack == PlayerBackAction.MiniPlayer) {
         minimize.collapse(onMinimize)

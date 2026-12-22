@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.live
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,8 @@ import app.ultraviolet.twitch.live.PinnedChat
 import app.ultraviolet.ui.chat.BannerFrame
 import app.ultraviolet.ui.chat.PollBanner
 import app.ultraviolet.ui.chat.PredictionBanner
+import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
@@ -53,14 +56,13 @@ fun LiveEventBanners(vm: LiveBannersViewModel = hiltViewModel()) {
 /** [banners] drawn one under the other (also the multi-view chat's, per channel). */
 @Composable
 fun LiveBannerList(banners: List<LiveBanner>, onDismiss: (String) -> Unit) {
-    banners.forEach { b ->
-        when (b) {
-            is LiveBanner.PinBanner -> PinBanner(b.pin, onDismiss = { onDismiss(b.key) })
-            is LiveBanner.HypeTrainBanner -> HypeTrainBanner(b.train, onDismiss = { onDismiss(b.key) })
-            is LiveBanner.PredictionBanner -> PredictionBanner(b.prediction, onDismiss = { onDismiss(b.key) })
-            is LiveBanner.PollBanner -> PollBanner(b.poll, onDismiss = { onDismiss(b.key) })
-        }
+    // At most one of each, always in this order (LiveBannerState); one that goes fades out where it was.
+    Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.PinBanner }) { b -> PinBanner(b.pin, onDismiss = { onDismiss(b.key) }) }
+    Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.HypeTrainBanner }) { b -> HypeTrainBanner(b.train, onDismiss = { onDismiss(b.key) }) }
+    Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.PredictionBanner }) { b ->
+        PredictionBanner(b.prediction, onDismiss = { onDismiss(b.key) })
     }
+    Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.PollBanner }) { b -> PollBanner(b.poll, onDismiss = { onDismiss(b.key) }) }
 }
 
 @Composable
@@ -116,8 +118,9 @@ private fun HypeTrainBanner(train: HypeTrain, onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val done by animateFloatAsState((train.progress.toFloat() / train.goal).coerceIn(0f, 1f), Motion.move(), label = "hype")
                 LinearProgressIndicator(
-                    progress = { (train.progress.toFloat() / train.goal).coerceIn(0f, 1f) },
+                    progress = { done },
                     color = HYPE_COLOR,
                     modifier = Modifier.fillMaxWidth().height(3.dp),
                 )
