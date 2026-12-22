@@ -94,12 +94,14 @@ import app.ultraviolet.ui.mod.moderationGraph
 import app.ultraviolet.ui.player.LocalPlayer
 import app.ultraviolet.ui.player.MiniPlayer
 import app.ultraviolet.ui.player.MiniDock
+import app.ultraviolet.ui.player.VideoStill
 import app.ultraviolet.ui.player.LocalMiniDock
 import app.ultraviolet.ui.player.PlayerHostViewModel
 import app.ultraviolet.ui.stream.StreamManagerRoute
 import app.ultraviolet.ui.stream.streamManagerGraph
 import app.ultraviolet.ui.settings.SettingsScreen
 import app.ultraviolet.ui.weblogin.WebLoginScreen
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -433,6 +435,8 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                 if (dock.handoff) fadeIn(tween(Motion.SHORT)) else fadeIn(Motion.enter()) + scaleIn(Motion.enter(), initialScale = 0.85f, transformOrigin = MINI_ORIGIN)
             }
             val density = LocalDensity.current
+            val expandScope = rememberCoroutineScope()
+            val opening = remember { arrayOfNulls<Job>(1) }
             val miniExit = remember(miniShown) {
                 when {
                     // Tapped: the channel screen grows out of it, so it just fades away on top.
@@ -456,10 +460,16 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                         channel = shown,
                         choices = lastChoices[0],
                         onExpand = {
-                            dock.handoff = false
-                            dock.handoffReady = false
-                            dock.expanding = true
-                            openChannel(nav, shown.login)
+                            if (opening[0]?.isActive != true) opening[0] = expandScope.launch {
+                                // Its picture first (a frame or so), for the channel screen's new video surface.
+                                dock.still = if (dock.compact) null else VideoStill.of(player, view)
+                                // Closed, or a channel opened some other way meanwhile.
+                                if (latestPlaying?.login != shown.login || latestOnChannel) return@launch
+                                dock.handoff = false
+                                dock.handoffReady = false
+                                dock.expanding = true
+                                openChannel(nav, shown.login)
+                            }
                         },
                         onClose = host::close,
                         // Above the start screen's floating tab bar (not in the PiP window).

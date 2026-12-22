@@ -2,6 +2,8 @@ package app.ultraviolet.ui.player
 
 import android.graphics.Rect
 import androidx.annotation.OptIn
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -20,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -79,6 +82,18 @@ fun VideoSurface(
         val rect = Rect(shown.left.roundToInt(), shown.top.roundToInt(), shown.right.roundToInt(), shown.bottom.roundToInt())
         pip?.setSourceRect(rect.takeUnless { it.isEmpty })
     }
+    val scaling = when (resizeMode) {
+        ResizeMode.Fit -> ContentScale.Fit
+        ResizeMode.Fill -> ContentScale.Crop
+        ResizeMode.Stretch -> ContentScale.FillBounds
+    }
+    // Handed over from the mini window or the channel screen: its last picture, until this surface has one.
+    val dock = LocalMiniDock.current
+    var still by remember {
+        val handed = dock.still?.takeIf { it.fits(player.currentMediaItem?.mediaId) }
+        dock.still = null
+        mutableStateOf(handed)
+    }
     Box(
         modifier
             .clipToBounds()
@@ -102,12 +117,15 @@ fun VideoSurface(
                 translationX = zoom.offset.x
                 translationY = zoom.offset.y
             },
-            contentScale = when (resizeMode) {
-                ResizeMode.Fit -> ContentScale.Fit
-                ResizeMode.Fill -> ContentScale.Crop
-                ResizeMode.Stretch -> ContentScale.FillBounds
-            },
+            contentScale = scaling,
             keepContentOnReset = true,
+            shutter = {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    still?.let { Image(it.image, null, Modifier.fillMaxSize(), contentScale = scaling) }
+                }
+                // Uncovered: it has done its job, and a later cover is plain black again.
+                DisposableEffect(Unit) { onDispose { still = null } }
+            },
         )
     }
 }

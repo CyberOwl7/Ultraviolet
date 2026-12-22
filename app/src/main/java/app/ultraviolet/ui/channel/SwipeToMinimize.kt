@@ -31,13 +31,16 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.player.LocalMiniDock
+import app.ultraviolet.ui.player.LocalPlayer
 import app.ultraviolet.ui.player.MiniDock
+import app.ultraviolet.ui.player.VideoStill
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -64,6 +67,9 @@ class MinimizeState internal constructor(
     /** Down to 0 once the mini window has taken over; the screen itself goes a little later (NavMotion). */
     internal var alpha by mutableFloatStateOf(1f)
         private set
+
+    /** Takes the video's picture for the mini window ([MiniDock.still]). */
+    internal var takeStill: suspend () -> Unit = {}
     internal var width = 1f
     internal var height = 1f
     internal var density: Density = Density(1f)
@@ -168,6 +174,7 @@ class MinimizeState internal constructor(
                     progress = lerp(from, 1f, t)
                     back = fromBack * (1f - t)
                 }
+                takeStill()
             } finally {
                 dock.handoffReady = true
             }
@@ -213,6 +220,8 @@ fun rememberMinimizeState(): MinimizeState {
             state.expand()
         }
     }
+    val player = LocalPlayer.current
+    val view = LocalView.current
     val density = LocalDensity.current
     val dir = LocalLayoutDirection.current
     val nav = WindowInsets.navigationBars
@@ -222,6 +231,8 @@ fun rememberMinimizeState(): MinimizeState {
     val navBottom = nav.getBottom(density).toFloat()
     val statusTop = status.getTop(density).toFloat()
     SideEffect {
+        // The pill has no video to hand over to.
+        state.takeStill = { dock.still = if (dock.compact) null else VideoStill.of(player, view) }
         state.density = density
         state.navLeft = if (dir == LayoutDirection.Ltr) navLeft else navRight
         state.navRight = if (dir == LayoutDirection.Ltr) navRight else navLeft

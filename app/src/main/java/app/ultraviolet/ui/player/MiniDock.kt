@@ -42,6 +42,9 @@ class MiniDock(fx: Float = 1f, fy: Float = 1f) {
      */
     var handoffReady by mutableStateOf(false)
 
+    /** The video's last picture on the surface it is leaving, for the one it goes to ([VideoStill]). */
+    internal var still: VideoStill? = null
+
     /** The window was tapped: the channel screen starts at the window's place and grows from there. */
     var expanding by mutableStateOf(false)
 
