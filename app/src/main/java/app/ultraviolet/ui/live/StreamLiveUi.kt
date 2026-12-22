@@ -1,5 +1,8 @@
 package app.ultraviolet.ui.live
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +38,8 @@ import androidx.compose.runtime.remember
 import app.ultraviolet.ui.channel.ChannelViewModel
 import app.ultraviolet.ui.channel.VideoState
 import app.ultraviolet.ui.chat.BannerFrame
+import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.nav.LocalAppActions
@@ -131,9 +136,9 @@ fun LiveStreamBanners(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltVie
     val actions = LocalAppActions.current
     val name = state.user?.displayName ?: state.login
 
-    raid?.let { r -> RaidBanner(r, onGo = { live.dismissRaid(); actions.followRaid(r.raid.targetLogin, state.login) }, onDismiss = live::dismissRaid) }
+    Leaving(raid) { r -> RaidBanner(r, onGo = { live.dismissRaid(); actions.followRaid(r.raid.targetLogin, state.login) }, onDismiss = live::dismissRaid) }
     // Only once the screen shows it as offline (the player played out what it had).
-    if (ended && raid == null && state.video is VideoState.Offline) {
+    AnimatedVisibility(ended && raid == null && state.video is VideoState.Offline, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) {
         BannerFrame(onDismiss = live::dismissEnded) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.TvOff, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -150,7 +155,10 @@ fun LiveStreamBanners(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltVie
         }
     }
     // The stream came up while this screen doesn't play it: offer to start.
-    if (up && state.video !is VideoState.Ready && state.video !is VideoState.Loading) {
+    AnimatedVisibility(
+        up && state.video !is VideoState.Ready && state.video !is VideoState.Loading,
+        enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit()),
+    ) {
         BannerFrame(onDismiss = live::dismissUp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.LiveTv, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)

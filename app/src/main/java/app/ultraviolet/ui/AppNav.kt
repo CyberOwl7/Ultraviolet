@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.core.util.Consumer
@@ -267,7 +269,10 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
     // it's there, fading in over the channel screen.
     val channelOnScreen = onChannelScreen || (!(dock.handoff && dock.handoffReady) && visibleEntries.any { it.destination.hasRoute<ChannelRoute>() })
     LaunchedEffect(onChannelScreen, visibleEntries) {
-        if (!onChannelScreen && visibleEntries.none { it.destination.hasRoute<ChannelRoute>() }) {
+        // Also once a channel screen stands alone (opened again before the last one was gone, or the one under it):
+        // left on, the next closing passed for a shrink, and the screen went without moving.
+        val settled = if (onChannelScreen) visibleEntries.size == 1 else visibleEntries.none { it.destination.hasRoute<ChannelRoute>() }
+        if (settled) {
             dock.handoff = false
             dock.handoffReady = false
         }
@@ -410,18 +415,37 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             val channel = playing
             // While it fades out after the stream ended, it keeps showing the last channel.
             val lastChannel = remember { arrayOfNulls<PlayingChannel>(1) }
-            if (channel != null) lastChannel[0] = channel
+            // And its form: the choices are reset with the stream, which turned the small pill into the big window.
+            val lastChoices = remember { arrayOf(choices) }
+            if (channel != null) {
+                lastChannel[0] = channel
+                lastChoices[0] = choices
+            }
             // Raids and stream end keep being heard for the channel in the mini player (its screen's view models).
             if (player != null && channel != null && !channelOnScreen) {
                 val liveOwner = remember(channel.login, backStack) { host.channelScreens.existing(channel.login) }
                 if (liveOwner != null) androidx.compose.runtime.key(liveOwner) { app.ultraviolet.ui.live.MiniPlayerLiveEffects(liveOwner) }
             }
-            AnimatedVisibility(
-                visible = player != null && channel != null && !channelOnScreen,
+            val miniShown = player != null && channel != null && !channelOnScreen
+            // Picked as it comes or goes and kept until it has: what they depend on changes on the way.
+            val miniEnter = remember(miniShown) {
                 // Handed over by the channel screen that shrank into its place and size: only a quick fade.
-                enter = if (dock.handoff) fadeIn(tween(Motion.SHORT)) else fadeIn(Motion.enter()) + scaleIn(Motion.enter(), initialScale = 0.85f, transformOrigin = MINI_ORIGIN),
-                // Tapped: the channel screen grows out of it, so it just fades away on top.
-                exit = if (dock.expanding) fadeOut(tween(Motion.SHORT)) else fadeOut(Motion.exit()) + scaleOut(Motion.exit(), targetScale = 0.85f, transformOrigin = MINI_ORIGIN),
+                if (dock.handoff) fadeIn(tween(Motion.SHORT)) else fadeIn(Motion.enter()) + scaleIn(Motion.enter(), initialScale = 0.85f, transformOrigin = MINI_ORIGIN)
+            }
+            val density = LocalDensity.current
+            val miniExit = remember(miniShown) {
+                when {
+                    // Tapped: the channel screen grows out of it, so it just fades away on top.
+                    dock.expanding -> fadeOut(tween(Motion.SHORT))
+                    // Closed, or the stream ended: off over the nearer edge, all the way.
+                    channel == null -> slideOutHorizontally(Motion.slide()) { width -> dock.wayOut(width, density) }
+                    else -> fadeOut(Motion.exit()) + scaleOut(Motion.exit(), targetScale = 0.85f, transformOrigin = MINI_ORIGIN)
+                }
+            }
+            AnimatedVisibility(
+                visible = miniShown,
+                enter = miniEnter,
+                exit = miniExit,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 val shown = channel ?: lastChannel[0]
@@ -430,8 +454,10 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                     MiniPlayer(
                         player = player,
                         channel = shown,
-                        choices = choices,
+                        choices = lastChoices[0],
                         onExpand = {
+                            dock.handoff = false
+                            dock.handoffReady = false
                             dock.expanding = true
                             openChannel(nav, shown.login)
                         },

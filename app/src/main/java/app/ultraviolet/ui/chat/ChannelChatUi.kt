@@ -2,7 +2,7 @@ package app.ultraviolet.ui.chat
 
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +76,8 @@ import app.ultraviolet.ui.channel.ChatInserts
 import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.settings.LurkSetup
 import app.ultraviolet.ui.settings.rememberLurkSetup
@@ -179,12 +181,11 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
     var streakDetails by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         ConnectionPill(status)
-        shared?.let { SharedChatBanner(it, onDismiss = { chatVm.dismiss(it.key) }) }
-        banners.forEach { b ->
-            when (b) {
-                is ChatBanner.PollBanner -> PollBanner(b.poll, onDismiss = { chatVm.dismiss(b.key) })
-                is ChatBanner.PredictionBanner -> PredictionBanner(b.prediction, onDismiss = { chatVm.dismiss(b.key) })
-            }
+        Leaving(shared) { SharedChatBanner(it, onDismiss = { chatVm.dismiss(it.key) }) }
+        // At most one of each (Twitch runs one poll and one prediction at a time).
+        Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PollBanner }) { b -> PollBanner(b.poll, onDismiss = { chatVm.dismiss(b.key) }) }
+        Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PredictionBanner }) { b ->
+            PredictionBanner(b.prediction, onDismiss = { chatVm.dismiss(b.key) })
         }
         app.ultraviolet.ui.live.LiveEventBanners()
         PointsRow(
@@ -233,16 +234,16 @@ private fun ConnectionPill(status: ChatStatus) {
         }
         else -> null
     }
-    AnimatedVisibility(text != null) {
-        val reconnecting = status is ChatStatus.Reconnecting
+    val reconnecting = status is ChatStatus.Reconnecting
+    Leaving(text?.let { it to reconnecting }) { (shown, waiting) ->
         Row(
             Modifier.fillMaxWidth()
-                .background(if (reconnecting) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer)
+                .background(if (waiting) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (reconnecting) Icon(Icons.Default.SyncProblem, null, Modifier.size(16.dp).padding(end = 4.dp))
-            Text(text.orEmpty(), style = MaterialTheme.typography.labelMedium)
+            if (waiting) Icon(Icons.Default.SyncProblem, null, Modifier.size(16.dp).padding(end = 4.dp))
+            Text(shown, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -308,7 +309,8 @@ internal fun PollBanner(poll: Poll, onDismiss: () -> Unit) {
                     )
                     Text("${c.votes * 100 / total}% · ${compactCount(c.votes)}", style = MaterialTheme.typography.labelSmall)
                 }
-                LinearProgressIndicator(progress = { c.votes / total.toFloat() }, modifier = Modifier.fillMaxWidth().height(3.dp))
+                val share by animateFloatAsState(c.votes / total.toFloat(), Motion.move(), label = "votes")
+                LinearProgressIndicator(progress = { share }, modifier = Modifier.fillMaxWidth().height(3.dp))
             }
         }
     }
@@ -346,7 +348,8 @@ internal fun PredictionBanner(p: Prediction, onDismiss: () -> Unit) {
                     )
                     Text("${o.channelPoints * 100 / total}% · ${compactCount(o.users)}", style = MaterialTheme.typography.labelSmall)
                 }
-                LinearProgressIndicator(progress = { o.channelPoints / total.toFloat() }, color = color, modifier = Modifier.fillMaxWidth().height(3.dp))
+                val share by animateFloatAsState(o.channelPoints / total.toFloat(), Motion.move(), label = "points")
+                LinearProgressIndicator(progress = { share }, color = color, modifier = Modifier.fillMaxWidth().height(3.dp))
             }
         }
     }

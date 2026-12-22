@@ -20,7 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -43,7 +50,7 @@ import app.ultraviolet.ui.common.Motion
  *   one drifts a quarter of the way left, under a shadow the card casts ([CardFrame]), so it reads as underneath.
  *   Back reverses it exactly: the top card slides off and the one under it drifts back as the shadow lifts.
  * - A channel screen comes in as two cards over the screen it was opened from (which stays put under it): the
- *   player from the top, the chat from the bottom, meeting where they belong ([ChannelSplit], [splitCard]). Leaving,
+ *   player from the top, the chat from the bottom, meeting where they belong ([ChannelMove], [splitCard]). Leaving,
  *   they part the same way, the player up and the chat down, uncovering the screen under them.
  * Nothing fades: a screen is always whole, moving or still. Both ways use the same duration and easing, so the two
  * screens stay in step and a predictive back gesture (which drives these transitions with the finger, Android 14+)
@@ -62,10 +69,10 @@ class NavMotion(
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when {
-            toChannel && expanding() -> EnterTransition.None.also { ChannelSplit.active = false }
+            toChannel && expanding() -> EnterTransition.None.also { ChannelMove.current = ChannelMove.Mini }
             // The screen itself stays put: its player and chat slide in as cards (splitCard), for as long as the
             // card's own animation runs (CardFrame), which keeps this transition going.
-            toChannel -> EnterTransition.None.also { ChannelSplit.active = true }
+            toChannel -> EnterTransition.None.also { ChannelMove.current = ChannelMove.Split }
             else -> cardIn()
         }
     }
@@ -75,24 +82,27 @@ class NavMotion(
             // The channel cards cover this screen: it stays where it is until they are in place.
             toChannel -> ExitTransition.KeepUntilTransitionsFinished
             // A screen opened over the channel screen: the channel screen drifts left whole.
-            else -> underOut().also { if (fromChannel) ChannelSplit.active = false }
+            else -> underOut().also { if (fromChannel) ChannelMove.current = ChannelMove.Whole }
         }
     }
 
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when {
             fromChannel -> EnterTransition.None // it was under the channel cards all along
-            else -> underIn().also { if (toChannel) ChannelSplit.active = false }
+            else -> underIn().also { if (toChannel) ChannelMove.current = ChannelMove.Whole }
         }
     }
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when {
             // Shrinking into the mini window's place (the screen under it is back): once there, it hands over to the
-            // mini window, which fades in on top.
-            fromChannel && handoff() -> fadeOut(tween(Motion.SHORT, delayMillis = handoffDelay() + Motion.SHORT / 2)).also { ChannelSplit.active = false }
+            // mini window, which fades in on top. It shrinks and fades by itself (MinimizeState), which late frames
+            // hold up, so this only keeps it on screen, with time to spare: cut to the shrink's own length, a slow
+            // start made the screen go before it had arrived.
+            fromChannel && handoff() ->
+                fadeOut(tween(1, delayMillis = handoffDelay() + Motion.SHORT * 2 + HANDOFF_SPARE_MS)).also { ChannelMove.current = ChannelMove.Mini }
             // Player up, chat down (splitCard); the screen stays until they are off.
-            fromChannel -> ExitTransition.KeepUntilTransitionsFinished.also { ChannelSplit.active = true }
+            fromChannel -> ExitTransition.KeepUntilTransitionsFinished.also { ChannelMove.current = ChannelMove.Split }
             else -> cardOut()
         }
     }
@@ -112,6 +122,9 @@ class NavMotion(
     private companion object {
         /** How far the covered screen drifts (a quarter of the width): parallax, so the card reads as on top. */
         const val UNDER_SHIFT = 0.25f
+
+        /** How far late frames may hold up the shrink into the mini window before the screen goes anyway. */
+        const val HANDOFF_SPARE_MS = 400
     }
 }
 
@@ -145,13 +158,14 @@ fun AnimatedVisibilityScope.CardFrame(fromBottom: Boolean = false, content: @Com
                 if (a <= 0f) return@drawBehind
                 when {
                     // Behind the parts, over the screen they uncover.
-                    fromBottom && ChannelSplit.active -> drawRect(scrim.copy(alpha = a))
+                    fromBottom && ChannelMove.current == ChannelMove.Split -> drawRect(scrim.copy(alpha = a))
                     fromBottom -> drawRect(scrim.copy(alpha = a), Offset(0f, -size.height), size)
                     else -> drawRect(scrim.copy(alpha = a), Offset(-size.width, 0f), size)
                 }
             }
             .graphicsLayer {
-                val moving = if (fromBottom && ChannelSplit.active) 0f else 1f - shown.value
+                // The channel's parts, or the shrinking window, have corners and a shadow of their own.
+                val moving = if (fromBottom && ChannelMove.current != ChannelMove.Whole) 0f else 1f - shown.value
                 val r = corner * (moving * 4f).coerceAtMost(1f) // round as soon as it moves, square once in place
                 shape = RoundedCornerShape(r)
                 clip = r > 0f
@@ -173,12 +187,19 @@ fun AnimatedVisibilityScope.CardFrame(fromBottom: Boolean = false, content: @Com
     }
 }
 
-/**
- * Whether the channel screen's coming or going right now is the split one (player and chat as two cards, see
- * [splitCard]); set by [NavMotion] with the transition it picks, read while drawing. Main thread.
- */
-object ChannelSplit {
-    var active = false
+/** How the channel screen comes or goes right now. */
+enum class ChannelMove {
+    /** As one card, like any other screen. */
+    Whole,
+    /** Player and chat as two cards ([splitCard]). */
+    Split,
+    /** Into or out of the mini window (MinimizeState). */
+    Mini;
+
+    companion object {
+        /** Set by [NavMotion] with the transition it picks, read while drawing. Main thread. */
+        var current = Whole
+    }
 }
 
 /** How far the channel screen's cards are in: 1 in place, 0 off screen. */
@@ -206,13 +227,25 @@ fun Modifier.splitCard(fromTop: Boolean): Modifier {
             travel.floatValue = if (fromTop) top + c.size.height else root.size.height - top
         }
         .graphicsLayer {
-            val moving = if (ChannelSplit.active) (1f - arrival.progress()).coerceIn(0f, 1f) else 0f
+            val moving = if (ChannelMove.current == ChannelMove.Split) (1f - arrival.progress()).coerceIn(0f, 1f) else 0f
             translationY = travel.floatValue * moving * if (fromTop) -1f else 1f
             val r = corner * (moving * 4f).coerceAtMost(1f)
-            shape = if (fromTop) RoundedCornerShape(bottomStart = r, bottomEnd = r) else RoundedCornerShape(topStart = r, topEnd = r)
+            shape = EdgeCard(r, fromTop)
             clip = r > 0f
             shadowElevation = if (moving > 0f) elevation else 0f
         }
+}
+
+/**
+ * Rounded with [r] on the edge that moves only: the other two corners are pushed out past the card. That keeps all four
+ * the same, which the system clips by itself; with two of them square it was a path, cut out anew on every frame.
+ */
+private class EdgeCard(private val r: Float, private val fromTop: Boolean) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val top = if (fromTop) -r else 0f
+        val bottom = if (fromTop) size.height else size.height + r
+        return Outline.Rounded(RoundRect(0f, top, size.width, bottom, CornerRadius(r, r)))
+    }
 }
 
 /**

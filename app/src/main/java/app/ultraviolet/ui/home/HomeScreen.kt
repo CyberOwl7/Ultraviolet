@@ -7,6 +7,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -16,6 +18,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,6 +111,7 @@ import app.ultraviolet.R
 import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.twitch.helix.Category
+import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.common.rememberCrossfadeImage
@@ -290,7 +296,11 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             // Not on Settings: there it would sit over the rows' text, and there is nothing to watch.
-            if (multi.isNotEmpty() && current != HomePage.Settings) {
+            Leaving(
+                multi.size.takeIf { it > 0 && current != HomePage.Settings },
+                // Scales only: a fade would clip the button's shadow to a box while it lasts.
+                enter = scaleIn(Motion.enter()), exit = scaleOut(Motion.exit()),
+            ) { count ->
                 // Tap: open the multi-view. Hold: clear its channels (with Undo), instead of removing each one there.
                 // The button has no long press of its own: a press held past the long-press time clears, and the
                 // click that its release then sends is skipped.
@@ -319,7 +329,7 @@ fun HomeScreen(
                     onClick = { if (held) held = false else openMultiView() },
                     interactionSource = fabInteractions,
                     icon = { Icon(Icons.Default.GridView, null) },
-                    text = { Text(pluralStringResource(R.plurals.multi_watch_together, multi.size, multi.size)) },
+                    text = { Text(pluralStringResource(R.plurals.multi_watch_together, count, count)) },
                     // Above the tab bar when that is at the bottom.
                     modifier = Modifier.padding(bottom = if (barAtTop) 0.dp else BAR_SPACE - 16.dp),
                 )
@@ -441,7 +451,7 @@ fun HomeScreen(
                 // actions. It slides away while scrolling down, like the tab bar; Settings has a title bar of its own.
                 val sections = sectionsFor(current)
                 val inner = sectionPager(current)
-                HidingBar(barVisible && current != HomePage.Settings, top = true, Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = HEADER_PAD)) {
+                HidingBar(barVisible && current != HomePage.Settings, top = true, gap = HEADER_PAD, Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = HEADER_PAD)) {
                   BoxWithConstraints(Modifier.fillMaxWidth()) {
                     // Narrow screens (or big text) with categories: the categories keep the room, the name goes.
                     val showName = sections.size <= 1 || maxWidth >= NAME_MIN_WIDTH
@@ -557,13 +567,13 @@ fun HomeScreen(
                 // The page tabs on top (Settings › Start screen): just under the header row.
                 if (barAtTop) {
                     HidingBar(
-                        barVisible, top = true,
+                        barVisible, top = true, gap = if (current == HomePage.Settings) HEADER_PAD else headerSpace,
                         Modifier.align(Alignment.TopCenter).padding(top = if (current == HomePage.Settings) HEADER_PAD else headerSpace)
                             // (0 while slid away: keeps the room it had.)
                             .onSizeChanged { if (it.height > 0) topTabsSpace = maxOf(TOP_TABS_SPACE, with(density) { it.height.toDp() }) },
                     ) { tabs() }
                 } else {
-                    HidingBar(barVisible, top = false, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { tabs() }
+                    HidingBar(barVisible, top = false, gap = 12.dp, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { tabs() }
                 }
             }
         }
@@ -572,6 +582,8 @@ fun HomeScreen(
 }
 
 private val BAR_SPACE = 84.dp
+/** Room for the bars' shadow past the screen's edge (HidingBar). */
+private val BAR_SHADOW = 12.dp
 private val HEADER_PAD = 6.dp
 /** The header row: the compact pills' height and its padding. */
 private val HEADER_SPACE = 60.dp
@@ -600,13 +612,18 @@ private fun LogOutDialog(onLogOut: () -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun MenuDivider() = HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
-/** Slides the tab bar out towards its edge and back. */
+/**
+ * Slides a bar out over its edge of the screen and back, [gap] being its distance from that edge (the system bar there
+ * comes on top). All the way, so it doesn't need to fade, which would clip its shadow.
+ */
 @Composable
-private fun HidingBar(visible: Boolean, top: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+private fun HidingBar(visible: Boolean, top: Boolean, gap: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    val out = with(LocalDensity.current) { (gap + BAR_SHADOW + if (top) bars.calculateTopPadding() else bars.calculateBottomPadding()).roundToPx() }
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(Motion.enter()) + slideInVertically(Motion.enter()) { if (top) -it else it },
-        exit = fadeOut(Motion.exit()) + slideOutVertically(Motion.exit()) { if (top) -it else it },
+        enter = slideInVertically(Motion.enter()) { if (top) -(it + out) else it + out },
+        exit = slideOutVertically(Motion.move()) { if (top) -(it + out) else it + out },
         modifier = modifier,
     ) { content() }
 }

@@ -1,7 +1,10 @@
 package app.ultraviolet.ui.channel
 
 import android.content.ClipData
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -78,6 +81,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.Motion
 
 /**
  * What a moderator can do from a chat row (see ui/mod/ChannelModTools.kt). Null for everyone else, who keep the
@@ -212,12 +216,12 @@ fun ChatList(
                 }
             }
         }
-        if (!follow) {
+        // Scales only: a fade would clip the button's shadow to a box while it lasts.
+        AnimatedVisibility(!follow, Modifier.align(Alignment.BottomCenter).padding(8.dp), enter = scaleIn(Motion.enter()), exit = scaleOut(Motion.exit())) {
             ExtendedFloatingActionButton(
                 onClick = { follow = true; jumpToNewest() },
                 icon = { Icon(Icons.Default.ArrowDownward, null) },
                 text = { Text(stringResource(R.string.chat_paused)) },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
             )
         }
         overlay?.let { draw ->

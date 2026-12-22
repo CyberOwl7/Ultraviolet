@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * Where the mini player sits, shared by the mini player and the channel screen, so pulling a channel down shrinks
@@ -32,7 +33,7 @@ class MiniDock(fx: Float = 1f, fy: Float = 1f) {
     /** The channel screen is shrinking into the window itself: no exit slide, the window takes over once it's there. */
     var handoff by mutableStateOf(false)
 
-    /** How long the shrink under way still takes (ms): the channel screen fades out after it. */
+    /** How long the shrink under way should take (ms): the channel screen is kept for longer than that (NavMotion). */
     var handoffDelayMs: Int = 0
 
     /**
@@ -59,6 +60,18 @@ class MiniDock(fx: Float = 1f, fy: Float = 1f) {
         if (room.freeY > 0f) fy = ((top - room.top) / room.freeY).coerceIn(0f, 1f)
     }
 
+    /**
+     * How far (px, to the right; negative: to the left) the window has to go to be off a [width] px wide screen, over
+     * the edge it is nearer to: where it goes when closed.
+     */
+    fun wayOut(width: Int, density: Density): Int = with(density) {
+        val pad = PAD.toPx()
+        val w = (if (compact) COMPACT_WIDTH else WIDTH).toPx()
+        val left = pad + fx * (width - w - pad * 2).coerceAtLeast(0f)
+        val clear = OUT_CLEAR.toPx()
+        (if (fx >= 0.5f) width - left + clear else -(left + w + clear)).roundToInt()
+    }
+
     private class Room(val left: Float, val top: Float, val w: Float, val h: Float, val freeX: Float, val freeY: Float)
 
     private fun room(width: Float, height: Float, density: Density, navLeft: Float, navRight: Float, navBottom: Float): Room =
@@ -81,6 +94,8 @@ class MiniDock(fx: Float = 1f, fy: Float = 1f) {
         /** The name and buttons under the video. */
         val BAR = 40.dp
         val CORNER = 18.dp
+        /** Past the edge: its shadow, and navigation bars at a side, which move the window in ([wayOut] ignores them). */
+        private val OUT_CLEAR = 64.dp
         val Saver = listSaver<MiniDock, Float>({ listOf(it.fx, it.fy) }, { MiniDock(it[0], it[1]) })
     }
 }

@@ -61,10 +61,11 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
 - **Intro and tips:** a fresh install opens with a five-page intro (start screen, watching, chat, settings; Skip ends
   it, Settings › Appearance shows it again). A tip sits at the end of the Following and Browse lists, a new one each
   app start, with Next tip and Hide tips (Settings › Appearance › Tips). `ui/onboarding/`, `onboarding/`.
-- **Motion:** screens slide and fade into each other (a short shared-axis move; a channel rises from below and sinks
-  back into the mini player, which then grows out of its corner), list items move to their new places, previews,
-  avatars and box art fade in, banners and the stream info grow and shrink instead of jumping. 150-250 ms; with
-  Android's *Remove animations* (or an animator scale of 0) everything jumps to its end (`ui/common/Motion.kt`,
+- **Motion:** screens slide over each other as cards; a channel comes in as two (player from the top, chat from the
+  bottom) and leaves the same way, or shrinks into the mini player, which slides off over the nearer edge when closed.
+  List items move to their new places, previews, avatars and box art fade in, banners fade and the space around them
+  glides, poll and hype train bars move to their new values. 150-360 ms; with Android's *Remove animations* (or an
+  animator scale of 0) everything jumps to its end (`ui/common/Motion.kt`, `ui/common/Leaving.kt`,
   `ui/nav/NavMotion.kt`).
 - **Follow / unfollow:** a Follow button on the channel screen and in stream card menus; unfollowing asks first. The
   follow state comes from Helix (`GET /channels/followed?broadcaster_id=`). Helix has had no follow/unfollow endpoint
