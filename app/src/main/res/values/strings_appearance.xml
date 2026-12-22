@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Settings › Appearance (colour themes from Slimstream) -->
-    <string name="settings_appearance">Appearance</string>
     <string name="appearance_mode">Light or dark</string>
     <string name="appearance_mode_system">Use system theme</string>
     <string name="appearance_mode_light">Light</string>

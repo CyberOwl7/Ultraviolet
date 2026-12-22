@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.continuewatching
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
@@ -26,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,9 +31,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.playback.ContinueWatching
-import app.ultraviolet.ui.common.rememberCrossfadeImage
+import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.SectionTitle
 import app.ultraviolet.ui.nav.LocalAppActions
-import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -56,7 +53,7 @@ fun ContinueWatchingRow(vm: ContinueWatchingViewModel, modifier: Modifier = Modi
     if (entries.isEmpty()) return
     val openVideo = LocalAppActions.current.openVideo
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.continue_watching), style = MaterialTheme.typography.titleSmall)
+        SectionTitle(stringResource(R.string.continue_watching))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 8.dp)) {
             items(entries, key = { it.route.id }) { e ->
                 EntryCard(e, onOpen = { openVideo(e.route) }, onRemove = { vm.remove(e.route.id) })
@@ -73,10 +70,7 @@ private fun EntryCard(e: ContinueWatching.Entry, onOpen: () -> Unit, onRemove: (
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(Modifier.padding(start = 10.dp, top = 8.dp), verticalAlignment = Alignment.Top) {
-            AsyncImage(
-                rememberCrossfadeImage(e.route.avatarUrl.ifBlank { null }), null,
-                Modifier.padding(top = 2.dp).size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-            )
+            Avatar(e.route.avatarUrl, 32.dp, Modifier.padding(top = 2.dp))
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(
                     e.route.title.ifBlank { stringResource(R.string.continue_watching_untitled) },

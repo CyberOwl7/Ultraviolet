@@ -3,19 +3,12 @@ package app.ultraviolet.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,40 +67,28 @@ internal fun LazyListScope.notificationRuleSettings(enabled: Boolean) {
 private fun NotificationRulesSection(vm: NotificationRulesViewModel = hiltViewModel()) {
     val p = vm.notify.collectAsStateWithLifecycle().value ?: return
     val context = LocalContext.current
-    Column(Modifier.padding(vertical = 4.dp)) {
-        Text(
-            stringResource(R.string.notify_rules_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    Column {
+        Heading(stringResource(R.string.notify_rules_title))
+        Label(stringResource(R.string.notify_scope), stringResource(R.string.notify_scope_summary))
+        ChipChoices(NotifyScope.entries, p.scope, vm::setScope) {
+            stringResource(
+                when (it) {
+                    NotifyScope.All -> R.string.notify_scope_all
+                    NotifyScope.Favorites -> R.string.notify_scope_favorites
+                },
+            )
+        }
+        Label(
+            stringResource(R.string.notify_favorites),
+            stringResource(if (p.favorites.isEmpty()) R.string.notify_favorites_none else R.string.notify_favorites_summary),
         )
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(stringResource(R.string.notify_scope), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.notify_scope_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = p.scope == NotifyScope.All, onClick = { vm.setScope(NotifyScope.All) }, label = { Text(stringResource(R.string.notify_scope_all)) })
-                FilterChip(selected = p.scope == NotifyScope.Favorites, onClick = { vm.setScope(NotifyScope.Favorites) }, label = { Text(stringResource(R.string.notify_scope_favorites)) })
+        p.favorites.entries.sortedBy { it.value }.forEach { (id, login) ->
+            ListedChannelRow(Icons.Default.Star, login, stringResource(R.string.notify_favorite_remove, login), MaterialTheme.colorScheme.primary) {
+                vm.removeFavorite(id, login)
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(stringResource(R.string.notify_favorites), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(if (p.favorites.isEmpty()) R.string.notify_favorites_none else R.string.notify_favorites_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            p.favorites.entries.sortedBy { it.value }.forEach { (id, login) ->
-                ListItem(
-                    leadingContent = { Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary) },
-                    trailingContent = {
-                        IconButton(onClick = { vm.removeFavorite(id, login) }) { Icon(Icons.Default.Close, stringResource(R.string.notify_favorite_remove, login)) }
-                    },
-                    headlineContent = { Text(login) },
-                )
-            }
-            OutlinedButton(onClick = { openFavoritesChannelSettings(context) }, modifier = Modifier.padding(top = 4.dp)) {
-                Text(stringResource(R.string.notify_favorites_sound))
-            }
+        OutlinedButton(onClick = { openFavoritesChannelSettings(context) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Text(stringResource(R.string.notify_favorites_sound))
         }
         if (p.quietMode == QuietMode.NoNotifications) {
             SwitchRow(
@@ -118,18 +99,9 @@ private fun NotificationRulesSection(vm: NotificationRulesViewModel = hiltViewMo
             )
         }
         SkipCategoriesBox(p.skipCategories, vm::setSkipCategories)
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(stringResource(R.string.notify_cooldown), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.notify_cooldown_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NotifyPrefs.COOLDOWNS.forEach { m ->
-                    FilterChip(
-                        selected = p.cooldownMinutes == m,
-                        onClick = { vm.setCooldown(m) },
-                        label = { Text(if (m == 0) stringResource(R.string.notify_cooldown_off) else stringResource(R.string.nav_hours, m / 60)) },
-                    )
-                }
-            }
+        Label(stringResource(R.string.notify_cooldown), stringResource(R.string.notify_cooldown_summary))
+        ChipChoices(NotifyPrefs.COOLDOWNS, p.cooldownMinutes, vm::setCooldown) { m ->
+            if (m == 0) stringResource(R.string.notify_cooldown_off) else stringResource(R.string.nav_hours, m / 60)
         }
     }
 }

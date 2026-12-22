@@ -26,19 +26,22 @@ import app.ultraviolet.R
 import app.ultraviolet.channels.FollowedCategory
 import app.ultraviolet.channels.rememberFollowedCategories
 import app.ultraviolet.notify.StreamAlerts
+import app.ultraviolet.ui.common.SectionTitle
 import app.ultraviolet.ui.nav.LocalAppActions
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Following: the followed categories as a row of chips (tap opens the category). Nothing when there are none. */
+/** The categories followed in the app. */
 @Composable
-fun FollowedCategoriesRow(modifier: Modifier = Modifier) {
-    val deps = rememberFollowedCategories()
-    val list by deps.followedCategories().list.collectAsStateWithLifecycle(emptyList())
-    if (list.isEmpty()) return
+internal fun followedCategoryList(): List<FollowedCategory> =
+    rememberFollowedCategories().followedCategories().list.collectAsStateWithLifecycle(emptyList()).value
+
+/** Following: the followed categories ([list]) as a row of chips; a tap opens the category. */
+@Composable
+internal fun FollowedCategoriesRow(list: List<FollowedCategory>, modifier: Modifier = Modifier) {
     val actions = LocalAppActions.current
     Column(modifier) {
-        Text(stringResource(R.string.followed_categories_title), style = MaterialTheme.typography.titleSmall)
+        SectionTitle(stringResource(R.string.followed_categories_title))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             list.forEach { c ->
                 AssistChip(onClick = { actions.openCategory(c.id, c.name) }, label = { Text(c.name) })

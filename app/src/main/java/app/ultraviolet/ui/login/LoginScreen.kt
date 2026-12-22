@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -121,7 +122,7 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
                 }) { Text(stringResource(R.string.login_copy_code)) }
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.padding(end = 12.dp))
+                    CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
                     Text(stringResource(R.string.login_waiting))
                 }
                 Spacer(Modifier.height(12.dp))
@@ -184,7 +185,7 @@ private fun InAppApproval(s: LoginUiState.WaitingForApproval, vm: LoginViewModel
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.padding(8.dp).height(20.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.padding(8.dp).size(20.dp), strokeWidth = 2.dp)
                 Text(stringResource(R.string.login_waiting), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { vm.useBrowser(true) }) { Text(stringResource(R.string.nav_login_use_browser)) }
                 TextButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) }

@@ -152,7 +152,6 @@
     <string name="multi_chat_send_to">Message %1$s</string>
 
     <!-- Settings › Chat -->
-    <string name="settings_chat">Chat</string>
     <string name="settings_timestamps">Message times</string>
     <string name="timestamps_none">None</string>
     <string name="timestamps_minutes">Hours and minutes</string>

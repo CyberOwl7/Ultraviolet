@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +58,7 @@ import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.onboarding.OnboardingPrefs
 import app.ultraviolet.onboarding.Tips
+import app.ultraviolet.ui.settings.LinkRow
 import app.ultraviolet.ui.settings.SwitchRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -219,7 +219,7 @@ private fun IntroDialog(onDone: () -> Unit) {
                 PageDots(count = PAGES.size, current = pager.currentPage, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp))
                 Button(
                     onClick = { if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 480.dp).fillMaxWidth(),
                 ) { Text(stringResource(if (last) R.string.intro_start else R.string.intro_next)) }
             }
         }
@@ -321,11 +321,6 @@ internal fun LazyListScope.onboardingSettings() {
         SwitchRow(stringResource(R.string.tips_setting), stringResource(R.string.tips_setting_summary), on) { vm.setTipsOn(it) }
     }
     item(key = "onboarding-intro") {
-        Column(
-            Modifier.fillMaxWidth().clickable { Intro.requested.value = true }.padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(stringResource(R.string.intro_again), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.intro_again_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        LinkRow(stringResource(R.string.intro_again), stringResource(R.string.intro_again_summary)) { Intro.requested.value = true }
     }
 }

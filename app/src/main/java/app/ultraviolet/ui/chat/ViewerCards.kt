@@ -1,18 +1,14 @@
 package app.ultraviolet.ui.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -29,10 +25,9 @@ import app.ultraviolet.twitch.helix.unblockUser
 import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.channel.formatFullTime
 import app.ultraviolet.ui.channel.sentAtMillis
-import app.ultraviolet.ui.common.rememberCrossfadeImage
+import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.mod.ageOf
 import app.ultraviolet.ui.mod.relativeTime
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -124,7 +119,7 @@ class ViewerCards @Inject constructor(
 internal fun ViewerCardHeader(card: ViewerCardUi, below: @Composable () -> Unit = {}) {
     val m = card.message
     Row(verticalAlignment = Alignment.CenterVertically) {
-        AsyncImage(rememberCrossfadeImage(card.user?.profileImageUrl), null, Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+        Avatar(card.user?.profileImageUrl, 56.dp)
         Column(Modifier.padding(start = 12.dp)) {
             app.ultraviolet.ui.channel.StvName(m.userId, m.displayName, MaterialTheme.typography.titleLarge)
             if (!m.displayName.equals(m.login, ignoreCase = true)) {

@@ -34,6 +34,15 @@ import java.util.Calendar
 val Ultraviolet = Color(0xFF7C4DFF)
 val LiveRed = Color(0xFFE91916)
 
+/** Twitch's own purple: Bits, subs and shoutouts. */
+val TwitchPurple = Color(0xFF9147FF)
+
+/** Watch streaks and hype trains. */
+val Flame = Color(0xFFFF7A3D)
+
+/** The heart of support mode (ads left playing for a channel). */
+val SupportPink = Color(0xFFFF6B9A)
+
 private val Dark = darkColorScheme(
     primary = Color(0xFFCBB8FF),
     onPrimary = Color(0xFF32008A),

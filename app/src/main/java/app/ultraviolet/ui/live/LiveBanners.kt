@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -44,6 +43,7 @@ import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
+import app.ultraviolet.ui.theme.Flame
 import kotlinx.coroutines.delay
 
 /** The viewer's live banners over the chat (inside ChatBanners): pinned message, hype train, prediction, poll. */
@@ -100,7 +100,7 @@ private fun HypeTrainBanner(train: HypeTrain, onDismiss: () -> Unit) {
     BannerFrame(onDismiss) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Train, null, Modifier.size(16.dp), tint = HYPE_COLOR)
+                Icon(Icons.Default.Train, null, Modifier.size(16.dp), tint = Flame)
                 val title = if (train.ended) {
                     stringResource(R.string.live_hype_ended, train.level)
                 } else {
@@ -121,7 +121,7 @@ private fun HypeTrainBanner(train: HypeTrain, onDismiss: () -> Unit) {
                 val done by animateFloatAsState((train.progress.toFloat() / train.goal).coerceIn(0f, 1f), Motion.move(), label = "hype")
                 LinearProgressIndicator(
                     progress = { done },
-                    color = HYPE_COLOR,
+                    color = Flame,
                     modifier = Modifier.fillMaxWidth().height(3.dp),
                 )
             }
@@ -141,4 +141,3 @@ private fun rememberSecondsLeft(atMillis: Long?): Int? {
     return left
 }
 
-private val HYPE_COLOR = Color(0xFFFF7A3D)

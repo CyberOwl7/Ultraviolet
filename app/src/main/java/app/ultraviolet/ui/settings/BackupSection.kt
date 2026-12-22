@@ -8,12 +8,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -121,22 +121,23 @@ internal fun LazyListScope.backupSettings() {
     item { BackupSection() }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
     val status by vm.status.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> uri?.let(vm::export) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::stage) }
-    Column(Modifier.padding(vertical = 8.dp)) {
+    Column {
         Label(stringResource(R.string.backup_title), stringResource(R.string.backup_summary))
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { save.launch(vm.fileName()) }) { Text(stringResource(R.string.backup_save)) }
             OutlinedButton(onClick = { open.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) { Text(stringResource(R.string.backup_restore)) }
         }
         when (val s = status) {
-            is BackupViewModel.Status.Saved -> Note(stringResource(R.string.backup_saved, s.count))
-            BackupViewModel.Status.NotABackup -> Note(stringResource(R.string.backup_not_a_backup), error = true)
-            is BackupViewModel.Status.Failed -> Note(stringResource(R.string.backup_failed, s.message), error = true)
+            is BackupViewModel.Status.Saved -> Hint(stringResource(R.string.backup_saved, s.count))
+            BackupViewModel.Status.NotABackup -> Hint(stringResource(R.string.backup_not_a_backup), error = true)
+            is BackupViewModel.Status.Failed -> Hint(stringResource(R.string.backup_failed, s.message), error = true)
             else -> Unit
         }
     }
@@ -149,16 +150,6 @@ private fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
-}
-
-@Composable
-private fun Note(text: String, error: Boolean = false) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
 }
 
 /** Starts the app anew, so the staged restore goes in before any setting is read (UltravioletApp.onCreate). */

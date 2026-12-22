@@ -42,6 +42,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.publicapi.BitsResult
 import app.ultraviolet.twitch.publicapi.BitsSpend
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.theme.TwitchPurple
 import app.ultraviolet.websession.WebSessionPurpose
 
 /**
@@ -69,18 +70,18 @@ fun BitsSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.bits_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 ui.bits?.let {
-                    Icon(Icons.Default.Diamond, stringResource(R.string.rewards_bits, compactCount(it.coerceAtLeast(0))), Modifier.size(16.dp), tint = BitsPurple)
+                    Icon(Icons.Default.Diamond, stringResource(R.string.rewards_bits, compactCount(it.coerceAtLeast(0))), Modifier.size(16.dp), tint = TwitchPurple)
                     Text(" " + compactCount(it.coerceAtLeast(0)), style = MaterialTheme.typography.titleSmall)
                 }
             }
-            Text(stringResource(R.string.bits_cheer_title), style = MaterialTheme.typography.labelLarge, color = BitsPurple, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            Text(stringResource(R.string.bits_cheer_title), style = MaterialTheme.typography.labelLarge, color = TwitchPurple, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CHEER_AMOUNTS.forEach { a ->
                     FilterChip(
                         selected = amount == a,
                         onClick = { amountText = a.toString() },
                         label = { Text(compactCount(a.toLong())) },
-                        leadingIcon = { Icon(Icons.Default.Diamond, null, Modifier.size(14.dp), tint = BitsPurple) },
+                        leadingIcon = { Icon(Icons.Default.Diamond, null, Modifier.size(14.dp), tint = TwitchPurple) },
                     )
                 }
             }
@@ -111,7 +112,7 @@ fun BitsSheet(
             Button(
                 onClick = { confirming = true },
                 enabled = amount != null && !short && !sending,
-                colors = ButtonDefaults.buttonColors(containerColor = BitsPurple),
+                colors = ButtonDefaults.buttonColors(containerColor = TwitchPurple),
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             ) {
                 Icon(Icons.Default.Diamond, null, Modifier.size(16.dp))
@@ -121,7 +122,7 @@ fun BitsSheet(
             Text(stringResource(R.string.bits_buy_title), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { onPage?.invoke(WebSessionPurpose.BuyBits) }, enabled = onPage != null) {
-                    Icon(Icons.Default.Diamond, null, Modifier.size(16.dp), tint = BitsPurple)
+                    Icon(Icons.Default.Diamond, null, Modifier.size(16.dp), tint = TwitchPurple)
                     Text(" " + stringResource(R.string.bits_get))
                 }
                 OutlinedButton(onClick = { onPage?.invoke(WebSessionPurpose.Subscribe) }, enabled = onPage != null) {

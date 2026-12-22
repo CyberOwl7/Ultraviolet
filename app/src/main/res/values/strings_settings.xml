@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The titles of the groups on the Settings pages. -->
+<resources>
+    <string name="settings_heading_latency">Delay behind live</string>
+    <string name="settings_heading_watching">While watching</string>
+    <string name="settings_heading_ads">Ads</string>
+    <string name="settings_heading_token">Stream token</string>
+    <string name="settings_heading_quality">Quality</string>
+    <string name="settings_heading_picture">Picture</string>
+    <string name="settings_heading_messages">Messages</string>
+    <string name="settings_heading_theme">Theme</string>
+    <string name="settings_heading_text">Text and size</string>
+    <string name="settings_heading_date_time">Date and time</string>
+</resources>

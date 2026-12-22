@@ -11,23 +11,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -37,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,11 +49,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,6 +60,10 @@ import app.ultraviolet.R
 import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.User
+import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.FullScreenDialog
 import app.ultraviolet.whispers.Whispers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -72,7 +72,7 @@ import javax.inject.Inject
 @HiltViewModel
 class WhispersViewModel @Inject constructor(val whispers: Whispers, private val helix: HelixClient) : ViewModel() {
     /** A new conversation by login: the user, or null when there's no such user. */
-    suspend fun find(login: String): app.ultraviolet.twitch.helix.User? =
+    suspend fun find(login: String): User? =
         catching { helix.getUsers(logins = listOf(login.trim().removePrefix("@").lowercase())).firstOrNull() }.getOrNull()
 }
 
@@ -84,15 +84,28 @@ class WhispersViewModel @Inject constructor(val whispers: Whispers, private val 
 fun WhispersHost(vm: WhispersViewModel = hiltViewModel()) {
     val open by vm.whispers.ui.collectAsStateWithLifecycle()
     val current = open ?: return
-    Dialog(
-        onDismissRequest = vm.whispers::close,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-                if (current.isEmpty()) ConversationList(vm) else ConversationView(vm, current)
-            }
-        }
+    val list = current.isEmpty()
+    val conversations by vm.whispers.conversations.collectAsStateWithLifecycle()
+    val name = conversations.firstOrNull { it.userId == current }?.let { it.displayName.ifBlank { it.login } }.orEmpty()
+    var deleting by remember(current) { mutableStateOf(false) }
+    FullScreenDialog(
+        if (list) stringResource(R.string.whispers_title) else name,
+        onDismiss = vm.whispers::close,
+        onBack = if (list) null else vm.whispers::openList,
+        actions = {
+            if (!list) IconButton(onClick = { deleting = true }) { Icon(Icons.Default.Delete, stringResource(R.string.whispers_delete)) }
+        },
+    ) { if (list) ConversationList(vm) else ConversationView(vm, current) }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.whispers_delete_title)) },
+            text = { Text(stringResource(R.string.whispers_delete_text, name)) },
+            confirmButton = {
+                TextButton(onClick = { vm.whispers.delete(current); vm.whispers.openList() }) { Text(stringResource(R.string.whispers_delete_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 
@@ -103,7 +116,16 @@ private fun ColumnScope.ConversationList(vm: WhispersViewModel) {
     var login by rememberSaveable { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     val notFound = stringResource(R.string.whispers_no_such_user)
-    TopRow(stringResource(R.string.whispers_title), onBack = null, onClose = vm.whispers::close)
+    val start: () -> Unit = {
+        scope.launch {
+            val user = vm.find(login)
+            if (user == null) problem = notFound
+            else {
+                login = ""
+                vm.whispers.openWith(user.id, user.login, user.displayName)
+            }
+        }
+    }
     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             login, { login = it.take(25); problem = null },
@@ -111,30 +133,15 @@ private fun ColumnScope.ConversationList(vm: WhispersViewModel) {
             singleLine = true,
             isError = problem != null,
             supportingText = problem?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (login.isNotBlank()) start() }),
             modifier = Modifier.weight(1f),
         )
-        IconButton(
-            enabled = login.isNotBlank(),
-            onClick = {
-                scope.launch {
-                    val user = vm.find(login)
-                    if (user == null) problem = notFound
-                    else {
-                        login = ""
-                        vm.whispers.openWith(user.id, user.login, user.displayName)
-                    }
-                }
-            },
-        ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.whispers_start)) }
+        IconButton(enabled = login.isNotBlank(), onClick = start) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.whispers_start)) }
     }
     HistoryStatusRow(vm)
     if (conversations.isEmpty()) {
-        Text(
-            stringResource(R.string.whispers_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(16.dp),
-        )
+        EmptyState(Icons.Default.Mail, null, stringResource(R.string.whispers_empty))
     }
     LazyColumn(Modifier.fillMaxSize()) {
         items(conversations, key = { it.userId }) { c ->
@@ -143,7 +150,7 @@ private fun ColumnScope.ConversationList(vm: WhispersViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(c.displayName.ifBlank { c.login }, style = MaterialTheme.typography.titleSmall)
+                    Text(c.displayName.ifBlank { c.login }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     c.lines.lastOrNull()?.let { last ->
                         Text(
                             (if (last.fromMe) stringResource(R.string.whispers_you) + " " else "") + last.text,
@@ -175,12 +182,6 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String) 
     var text by rememberSaveable(userId) { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { TopRow(c?.displayName?.ifBlank { c.login } ?: "", onBack = vm.whispers::openList, onClose = vm.whispers::close) }
-        IconButton(onClick = { vm.whispers.delete(userId); vm.whispers.openList() }) {
-            Icon(Icons.Default.Delete, stringResource(R.string.whispers_delete))
-        }
-    }
     val lines = c?.lines.orEmpty()
     val older by vm.whispers.older.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
@@ -222,7 +223,7 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String) 
                     modifier = Modifier.widthIn(max = 300.dp)
                         .background(
                             if (line.fromMe) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            RoundedCornerShape(12.dp),
+                            MaterialTheme.shapes.medium,
                         )
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
@@ -277,7 +278,7 @@ private fun StatusText(text: String, retry: (() -> Unit)?) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        if (retry != null) TextButton(onClick = retry) { Text(stringResource(R.string.whispers_history_retry)) }
+        if (retry != null) TextButton(onClick = retry) { Text(stringResource(R.string.try_again)) }
     }
 }
 
@@ -296,26 +297,11 @@ private fun OlderRow(older: Whispers.Older?, onLoad: () -> Unit) {
 
 private const val TIME_GAP_MS = 60 * 60_000L
 
-@Composable
-private fun TopRow(title: String, onBack: (() -> Unit)?, onClose: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.whispers_back)) }
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = if (onBack == null) 12.dp else 0.dp),
-        )
-        IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.whispers_close)) }
-    }
-}
-
 /** The home screen menu's Whispers entry, with the unread count. */
 @Composable
 fun WhispersMenuItem(vm: WhispersViewModel = hiltViewModel(), close: () -> Unit) {
     val unread by vm.whispers.unread.collectAsStateWithLifecycle(0)
-    app.ultraviolet.ui.common.AppMenuItem(
+    AppMenuItem(
         text = { Text(stringResource(R.string.whispers_title) + if (unread > 0) " ($unread)" else "") },
         leadingIcon = { Icon(Icons.Default.Mail, null) },
         onClick = { close(); vm.whispers.openList() },
@@ -325,7 +311,7 @@ fun WhispersMenuItem(vm: WhispersViewModel = hiltViewModel(), close: () -> Unit)
 /** A user card's Whisper chip. */
 @Composable
 fun WhisperChip(userId: String, login: String, onDone: () -> Unit, vm: WhispersViewModel = hiltViewModel()) {
-    androidx.compose.material3.AssistChip(
+    AssistChip(
         onClick = { onDone(); vm.whispers.openWith(userId, login, login) },
         label = { Text(stringResource(R.string.whispers_card_action)) },
     )

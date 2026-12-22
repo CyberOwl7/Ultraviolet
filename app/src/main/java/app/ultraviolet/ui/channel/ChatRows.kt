@@ -42,6 +42,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.TextLayoutResult
+import app.ultraviolet.ui.theme.Flame
+import app.ultraviolet.ui.theme.TwitchPurple
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -271,13 +273,13 @@ private fun eventAccent(line: ChatEventLine): Color {
     val info = line.info
     return when (info.category) {
         NoticeCategory.ANNOUNCEMENT -> NoticeKinds.announcementColor(info.params["color"])?.let { Color(it) } ?: scheme.primary
-        NoticeCategory.SUB, NoticeCategory.RESUB, NoticeCategory.UPGRADE -> Color(0xFF9147FF)
+        NoticeCategory.SUB, NoticeCategory.RESUB, NoticeCategory.UPGRADE -> TwitchPurple
         NoticeCategory.GIFT, NoticeCategory.COMMUNITY_GIFT, NoticeCategory.PAY_IT_FORWARD -> Color(0xFFFF75E6)
         NoticeCategory.RAID, NoticeCategory.UNRAID -> Color(0xFFFFB31A)
         NoticeCategory.BITS_BADGE -> Color(0xFFB98CFF)
         NoticeCategory.CHARITY -> Color(0xFF00DB84)
-        NoticeCategory.WATCH_STREAK -> Color(0xFFFF7A3D)
-        NoticeCategory.SHOUTOUT -> Color(0xFF9147FF)
+        NoticeCategory.WATCH_STREAK -> Flame
+        NoticeCategory.SHOUTOUT -> TwitchPurple
         NoticeCategory.OTHER -> runCatching { Color(info.color.toColorInt()) }.getOrDefault(scheme.tertiary)
     }
 }
@@ -363,14 +365,13 @@ fun PowerUpHeader(type: String, m: ChatMessage, decor: ChatDecor, fontSize: Text
             if (bits) Icons.Default.Diamond else Icons.Default.Stars,
             stringResource(if (bits) R.string.chat_bits else R.string.chat_points),
             Modifier.size(with(LocalDensity.current) { small.toDp() }),
-            tint = if (bits) BitsColor else MaterialTheme.colorScheme.tertiary,
+            tint = if (bits) TwitchPurple else MaterialTheme.colorScheme.tertiary,
         )
         if (amount != null) Text(" $amount", fontSize = small, color = MaterialTheme.colorScheme.tertiary, maxLines = 1)
     }
 }
 
 /** Twitch's colour for Bits. */
-private val BitsColor = androidx.compose.ui.graphics.Color(0xFF9147FF)
 
 /**
  * A message's whole text: time and channel marker (see [chatPrefix]), then [buildChatText] with the badges of

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Settings › Player: the latency target (LatencyGovernor) -->
+    <!-- Settings › Playback: the latency target (LatencyGovernor) -->
     <string name="latency_adapt">Adapt to connection</string>
     <string name="latency_adapt_summary">Moves the latency target further from live as soon as the stream stalls, arrives late or the connection is too slow, and adds buffer, so it doesn\'t stall again; back closer only after a few minutes without trouble. Off: always the lowest target.</string>
     <string name="latency_floor">Lowest latency</string>

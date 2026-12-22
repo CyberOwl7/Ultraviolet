@@ -2,24 +2,23 @@ package app.ultraviolet.ui.drops
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Redeem
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -30,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,8 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,10 +61,12 @@ import app.ultraviolet.twitch.gql.TimedDrop
 import app.ultraviolet.twitch.helix.sizedBoxArt
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.FullScreenDialog
 import app.ultraviolet.ui.common.parseHexColor
 import app.ultraviolet.ui.mod.relativeTime
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.settings.PickRow
+import app.ultraviolet.ui.settings.Hint as SettingHint
 import app.ultraviolet.ui.settings.SwitchRow
 import coil3.compose.AsyncImage
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -125,16 +123,17 @@ class DropsViewModel @Inject constructor(
 fun DropsHost(vm: DropsViewModel = hiltViewModel()) {
     val open by vm.drops.open.collectAsStateWithLifecycle()
     if (open) {
-        Dialog(
-            onDismissRequest = vm.drops::closeWindow,
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            Surface(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                    DropsContent(vm)
-                }
-            }
-        }
+        val loading by vm.drops.loading.collectAsStateWithLifecycle()
+        val hasLogin by vm.drops.hasLogin.collectAsStateWithLifecycle()
+        FullScreenDialog(
+            stringResource(R.string.drops_title),
+            onDismiss = vm.drops::closeWindow,
+            actions = {
+                // The spinner takes the button's place, so the row doesn't move while it reads.
+                if (loading) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                else IconButton(onClick = { vm.drops.refresh() }, enabled = hasLogin) { Icon(Icons.Default.Refresh, stringResource(R.string.drops_refresh)) }
+            },
+        ) { DropsContent(vm) }
     }
     val reminder by vm.drops.linkReminder.collectAsStateWithLifecycle()
     reminder?.let { LinkReminder(it, vm.drops) }
@@ -183,7 +182,6 @@ private fun LinkReminder(c: DropCampaign, drops: Drops) {
 private fun DropsContent(vm: DropsViewModel) {
     val drops = vm.drops
     val view by drops.view.collectAsStateWithLifecycle()
-    val loading by drops.loading.collectAsStateWithLifecycle()
     val problem by drops.problem.collectAsStateWithLifecycle()
     val notes by drops.notes.collectAsStateWithLifecycle()
     val claiming by drops.claiming.collectAsStateWithLifecycle()
@@ -193,16 +191,6 @@ private fun DropsContent(vm: DropsViewModel) {
     val context = LocalContext.current
     val actions = LocalAppActions.current
 
-    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.drops_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-        )
-        if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        IconButton(onClick = { drops.refresh() }, enabled = hasLogin && !loading) { Icon(Icons.Default.Refresh, stringResource(R.string.drops_refresh)) }
-        IconButton(onClick = drops::closeWindow) { Icon(Icons.Default.Close, stringResource(R.string.drops_close)) }
-    }
     LazyColumn(Modifier.fillMaxSize()) {
         if (!hasLogin) {
             item {
@@ -296,12 +284,7 @@ private fun DropsContent(vm: DropsViewModel) {
             SwitchRow(stringResource(R.string.drops_link_reminders), stringResource(R.string.drops_link_reminders_summary), settings.linkReminders, vm::setLinkReminders)
             val autoLurkOn by vm.autoLurkOn.collectAsStateWithLifecycle()
             if (settings.farm && !autoLurkOn) {
-                Text(
-                    stringResource(R.string.drops_farm_needs_autolurk),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                SettingHint(stringResource(R.string.drops_farm_needs_autolurk), error = true)
             }
             TextButton(onClick = { Browser.open(context, DropsGql.INVENTORY_PAGE) }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Text(stringResource(R.string.drops_open_twitch))
@@ -360,7 +343,7 @@ private fun NoteRow(note: DropNote) {
             val sub = listOf(note.gameName, relativeTime(note.atMs)).filter { it.isNotBlank() }.joinToString(" · ")
             Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (!note.read) Spacer(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(DropColor))
+        if (!note.read) Spacer(Modifier.padding(start = 8.dp).size(8.dp).clip(CircleShape).background(DropColor))
     }
 }
 
@@ -437,7 +420,7 @@ private fun RewardImage(url: String?) {
     if (url != null) {
         AsyncImage(url, null, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)))
     } else {
-        Icon(Icons.Default.Redeem, null, Modifier.size(40.dp).padding(8.dp), tint = DropColor)
+        Icon(Icons.Default.Redeem, null, Modifier.padding(8.dp).size(24.dp), tint = DropColor)
     }
 }
 

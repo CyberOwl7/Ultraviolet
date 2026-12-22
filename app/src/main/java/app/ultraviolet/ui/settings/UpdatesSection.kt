@@ -122,12 +122,7 @@ private fun UpdatesSection(vm: UpdatesViewModel = hiltViewModel()) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         if (!AppUpdates.supported) {
-            Text(
-                stringResource(R.string.update_debug_build),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            Hint(stringResource(R.string.update_debug_build))
             return@Column
         }
         UpdateStatus(state, canInstall, onCheck = vm::checkNow, onInstall = { vm.install(it) }, context = context)
@@ -138,15 +133,12 @@ private fun UpdatesSection(vm: UpdatesViewModel = hiltViewModel()) {
         SwitchRow(stringResource(R.string.update_betas), stringResource(R.string.update_betas_summary), prefs.includeBetas) {
             vm.setIncludeBetas(it)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.update_token), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(if (prefs.hasToken) R.string.update_token_set else R.string.update_token_summary),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            SettingText(
+                stringResource(R.string.update_token),
+                stringResource(if (prefs.hasToken) R.string.update_token_set else R.string.update_token_summary),
+                Modifier.weight(1f),
+            )
             TextButton(onClick = { tokenDialog = true }) {
                 Text(stringResource(if (prefs.hasToken) R.string.update_token_change else R.string.update_token_add))
             }

@@ -1,14 +1,8 @@
 package app.ultraviolet.ui.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.material.icons.filled.DataSaverOn
@@ -22,15 +16,9 @@ import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VolunteerActivism
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 
 /** The headings of the main Settings list, in its order: everyday settings first. */
@@ -62,16 +50,5 @@ enum class SettingsPage(val icon: ImageVector, @StringRes val title: Int, @Strin
 
 /** A row on the main Settings list that opens [page]. */
 @Composable
-internal fun SettingsPageRow(page: SettingsPage, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(page.icon, null, Modifier.padding(end = 16.dp), tint = MaterialTheme.colorScheme.primary)
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(page.title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(page.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-    }
-}
+internal fun SettingsPageRow(page: SettingsPage, onClick: () -> Unit) =
+    LinkRow(stringResource(page.title), stringResource(page.summary), page.icon, onClick)

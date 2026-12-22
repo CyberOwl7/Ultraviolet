@@ -67,7 +67,6 @@
     <string name="mini_player_close">Close player</string>
 
     <!-- Settings › Playback -->
-    <string name="settings_playback">Playback</string>
     <string name="low_latency_summary">Twitch\'s low-latency mode: starts 1.5 s behind the broadcaster and comes down to 1 s once the connection has proved it can; moves further out (up to 5 s) when it stalls. Off: 6 s, a bigger cushion for slow connections.</string>
     <string name="catch_up_speed">Maximum catch-up speed</string>
     <string name="catch_up_speed_summary">When playback falls behind, it plays faster until it\'s back, without reloading: just a touch when slightly behind, up to this speed when further back. The speed glides; it never jumps. Never faster on a nearly empty buffer.</string>

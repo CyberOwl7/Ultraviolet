@@ -89,7 +89,7 @@ class LiveSpeedControl(
         syncTarget()
     }
 
-    /** Settings › Player: adapt to the connection, and the lowest latency allowed. */
+    /** Settings › Playback: adapt to the connection, and the lowest latency allowed. */
     @Synchronized
     fun configureGovernor(adapt: Boolean, floor: LatencyFloor) {
         governor.setPreferences(adapt, floor, now())

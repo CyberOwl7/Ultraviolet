@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.ui.theme.TwitchPurple
 
 /** Why a chat message stands out, most important first (one per message). */
 enum class ChatHighlight {
@@ -54,7 +55,6 @@ fun powerUpPrice(type: String, messageBits: Int, prices: Map<String, PowerUpPric
 }
 
 /** Twitch's purple, for first-time chatters (as on twitch.tv). */
-private val FirstTimePurple = Color(0xFF9147FF)
 
 @Composable
 @ReadOnlyComposable
@@ -62,7 +62,7 @@ fun ChatHighlight?.background(): Color {
     val c = MaterialTheme.colorScheme
     return when (this) {
         ChatHighlight.Mention -> c.primaryContainer.copy(alpha = 0.5f)
-        ChatHighlight.FirstTime -> FirstTimePurple.copy(alpha = 0.22f)
+        ChatHighlight.FirstTime -> TwitchPurple.copy(alpha = 0.22f)
         ChatHighlight.Highlighted, ChatHighlight.PowerUp -> c.tertiaryContainer.copy(alpha = 0.5f)
         ChatHighlight.Returning -> c.secondaryContainer.copy(alpha = 0.4f)
         ChatHighlight.Reward -> c.tertiaryContainer.copy(alpha = 0.25f)
@@ -75,7 +75,7 @@ fun ChatHighlight?.background(): Color {
 @Composable
 fun ChatterHeader(m: ChatMessage, fontSize: TextUnit) {
     val (label, color) = when {
-        m.isFirstTimeChat -> stringResource(R.string.chat_first_time) to FirstTimePurple
+        m.isFirstTimeChat -> stringResource(R.string.chat_first_time) to TwitchPurple
         m.returningChatter -> stringResource(R.string.chat_returning) to MaterialTheme.colorScheme.secondary
         else -> return
     }

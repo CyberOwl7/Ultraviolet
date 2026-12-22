@@ -20,7 +20,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.CustomReward
 import app.ultraviolet.twitch.helix.Redemption
 import app.ultraviolet.twitch.helix.RewardDraft
+import app.ultraviolet.ui.common.SwitchLine
 import java.time.Instant
 
 /** Which reward the editor dialog is open for. */
@@ -244,9 +244,9 @@ private fun RewardEditor(target: EditorTarget, onSave: (RewardDraft) -> Unit, on
                     onValueChange = { prompt = it.take(200) },
                     label = { Text(stringResource(R.string.rewards_field_prompt)) },
                 )
-                SwitchRow(stringResource(R.string.rewards_field_input), input) { input = it }
-                SwitchRow(stringResource(R.string.rewards_field_enabled), enabled) { enabled = it }
-                SwitchRow(stringResource(R.string.rewards_field_skip_queue), skipQueue) { skipQueue = it }
+                SwitchLine(stringResource(R.string.rewards_field_input), input, { input = it })
+                SwitchLine(stringResource(R.string.rewards_field_enabled), enabled, { enabled = it })
+                SwitchLine(stringResource(R.string.rewards_field_skip_queue), skipQueue, { skipQueue = it })
                 NumberField(cooldown, { cooldown = it }, stringResource(R.string.rewards_field_cooldown))
                 NumberField(perStream, { perStream = it }, stringResource(R.string.rewards_field_per_stream))
                 NumberField(perUser, { perUser = it }, stringResource(R.string.rewards_field_per_user))
@@ -276,12 +276,4 @@ private fun RewardEditor(target: EditorTarget, onSave: (RewardDraft) -> Unit, on
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
-}
-
-@Composable
-internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
 }

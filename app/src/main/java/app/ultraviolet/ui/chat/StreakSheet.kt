@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.scale
 import app.ultraviolet.streaks.WatchStreaks
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.SwitchLine
+import app.ultraviolet.ui.theme.Flame
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,13 +38,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,8 +56,6 @@ import app.ultraviolet.streaks.StreakStatus
 import app.ultraviolet.ui.home.streakColor
 import app.ultraviolet.ui.home.streakText
 
-private val Flame = Color(0xFFFF7A3D)
-
 /**
  * The watch streak under the player as one chip: the same status and colours as the Following page (green kept,
  * amber not confirmed / saving, red at risk / missed), with the count. Tap: [StreakSheet].
@@ -65,7 +63,8 @@ private val Flame = Color(0xFFFF7A3D)
 @Composable
 internal fun StreakChip(
     status: StreakStatus,
-    onClick: () -> Unit,
+    /** Null: just the status (in the sheet itself). */
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** Minutes watched here this stream toward Twitch's watch (0..1), drawn as a ring; null: the plain dot. */
     progress: Float? = null,
@@ -83,7 +82,7 @@ internal fun StreakChip(
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = 0.16f))
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -189,7 +188,7 @@ internal fun StreakSheet(
                     }
                 }
             }
-            if (status != null) StreakChip(status, onClick = {})
+            if (status != null) StreakChip(status, onClick = null)
             val explain = when {
                 points.streaksOff -> stringResource(R.string.streak_off)
                 status is StreakStatus.Kept -> points.streak?.keptAtMillis
@@ -208,25 +207,10 @@ internal fun StreakSheet(
                     Text(" " + stringResource(R.string.streak_share_button))
                 }
             }
-            ListSwitch(stringResource(R.string.streak_sheet_list), stringResource(R.string.streak_sheet_list_summary), points.streakReminder, onReminder)
-            ListSwitch(stringResource(R.string.streak_sheet_lurk), stringResource(R.string.streak_sheet_lurk_summary), points.lurkListed, onLurkList)
+            SwitchLine(stringResource(R.string.streak_sheet_list), points.streakReminder, onReminder, summary = stringResource(R.string.streak_sheet_list_summary))
+            SwitchLine(stringResource(R.string.streak_sheet_lurk), points.lurkListed, onLurkList, summary = stringResource(R.string.streak_sheet_lurk_summary))
             Text(stringResource(R.string.streak_sheet_source), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             Spacer(Modifier.height(16.dp))
         }
-    }
-}
-
-@Composable
-private fun ListSwitch(title: String, summary: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onChange(!on) }.padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = on, onCheckedChange = onChange)
     }
 }

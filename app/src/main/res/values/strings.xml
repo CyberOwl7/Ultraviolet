@@ -23,6 +23,7 @@
     <string name="live">LIVE</string>
     <string name="offline">This channel is offline.</string>
     <string name="back">Back</string>
+    <string name="close">Close</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="mute">Mute</string>

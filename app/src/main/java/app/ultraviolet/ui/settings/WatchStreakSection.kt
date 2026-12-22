@@ -1,5 +1,9 @@
 package app.ultraviolet.ui.settings
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +17,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,12 +69,7 @@ internal fun LazyListScope.watchStreakSettings(playback: PlaybackPrefs, vm: Sett
     }
     if (playback.reportMinutesWatched && webLogin == null) {
         item {
-            Text(
-                stringResource(R.string.minutes_watched_no_login),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            Hint(stringResource(R.string.minutes_watched_no_login), error = true)
         }
     }
 }
@@ -83,9 +81,7 @@ private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
     // Granted in Android's dialog or settings: looked at again on coming back (as AutoLurkSettings does).
     var exempt by remember { mutableStateOf(vm.exempt()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = vm.exempt() }
-    val askNotifyKept = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted -> vm.setNotifyKept(granted) }
+    val askNotifyKept = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> vm.setNotifyKept(granted) }
     Column {
         SwitchRow(stringResource(R.string.settings_streak_feed), stringResource(R.string.settings_streak_feed_summary), streaks.showOnFeed, vm::setShowOnFeed)
 
@@ -93,17 +89,12 @@ private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
         ChannelChips(streaks.channels, R.string.settings_streaks_none, R.string.settings_streak_remove, vm::removeChannel)
         SwitchRow(stringResource(R.string.settings_streak_lurk), stringResource(R.string.settings_streak_lurk_summary), streaks.offerLurk, vm::setOfferLurk)
         SwitchRow(stringResource(R.string.settings_streak_kept), stringResource(R.string.settings_streak_kept_summary), streaks.notifyKept) { on ->
-            if (on && android.os.Build.VERSION.SDK_INT >= 33) askNotifyKept.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            if (on && Build.VERSION.SDK_INT >= 33) askNotifyKept.launch(Manifest.permission.POST_NOTIFICATIONS)
             else vm.setNotifyKept(on)
         }
         SwitchRow(stringResource(R.string.settings_streak_auto_save), stringResource(R.string.settings_streak_auto_save_summary), streaks.autoSave, vm::setAutoSave)
         if (streaks.autoSave && !exempt) {
-            Text(
-                stringResource(R.string.settings_streak_auto_save_needs_exemption),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            Hint(stringResource(R.string.settings_streak_auto_save_needs_exemption), error = true)
         }
         AutoLurkSettings()
         Label(stringResource(R.string.settings_lurk_list), stringResource(R.string.settings_lurk_list_summary))
@@ -116,10 +107,10 @@ private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
 @Composable
 private fun ChannelChips(channels: List<StreakChannel>, @StringRes none: Int, @StringRes removeLabel: Int, remove: (String, String) -> Unit) {
     if (channels.isEmpty()) {
-        Text(stringResource(none), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+        Hint(stringResource(none))
         return
     }
-    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         channels.forEach { c ->
             InputChip(
                 selected = false,

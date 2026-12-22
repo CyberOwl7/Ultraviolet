@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.TextUnit
 import coil3.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
@@ -471,7 +472,7 @@ private fun StreamInfo(
             if (stream != null) {
                 GameAndStats(
                     stream.gameName,
-                    listOf("${compactCount(stream.viewerCount)} viewers", uptime(stream.startedAt)),
+                    listOf(pluralStringResource(R.plurals.overview_viewers, stream.viewerCount, compactCount(stream.viewerCount)), uptime(stream.startedAt)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

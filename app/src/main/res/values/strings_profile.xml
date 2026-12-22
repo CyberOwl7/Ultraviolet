@@ -5,7 +5,6 @@
     <string name="profile_partner">Twitch Partner</string>
     <string name="profile_followers">%1$s followers</string>
     <string name="profile_joined">Joined %1$s</string>
-    <string name="profile_live_now">Live · %1$s viewers</string>
     <string name="profile_watch_live">Watch live</string>
     <string name="profile_open_chat">Open chat</string>
     <string name="profile_tab_about">About</string>
@@ -36,6 +35,5 @@
     <string name="profile_load_failed">Couldn\'t load this.</string>
     <string name="profile_not_found">There\'s no channel called %1$s.</string>
     <string name="profile_failed">Couldn\'t load this channel.</string>
-    <string name="profile_retry">Try again</string>
     <string name="profile_open">Channel page</string>
 </resources>

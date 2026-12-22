@@ -18,13 +18,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Surface
@@ -62,7 +60,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,9 +71,6 @@ import androidx.compose.material3.OutlinedSecureTextField
 import app.ultraviolet.emotes.emoteSettings
 import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.playback.PlaybackResolver
-import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.ChoiceMenuItem
-import app.ultraviolet.ui.common.MenuValue
 
 @Composable
 private fun RiskDialog(onAccept: () -> Unit, onDismiss: () -> Unit) {
@@ -233,7 +227,7 @@ fun SettingsScreen(
                     item { TvLoginSection() } // optional: follows, claims and cheers without Twitch's integrity check
                     SettingsGroup.entries.forEach { group ->
                         item(key = "group:" + group.name) {
-                            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) { SectionTitle(stringResource(group.title)) }
+                            Heading(stringResource(group.title))
                         }
                         items(SettingsPage.entries.filter { it.group == group }, key = { it.name }) { p -> SettingsPageRow(p) { page = p } }
                     }
@@ -248,11 +242,9 @@ fun SettingsScreen(
                     }
                 }
                 SettingsPage.Playback -> {
-                    playbackSettings(playback, vm)
-                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-                    streamTokenSettings(playback, vm, webLogin) // ExperimentalSection.kt
-                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+                    playbackSettings(playback, vm) // delay behind live, then what goes on around the picture
                     item {
+                        Heading(stringResource(R.string.settings_heading_ads))
                         SwitchRow(stringResource(R.string.block_ads), stringResource(R.string.block_ads_summary), blockAds) {
                             vm.setBlockAds(it)
                         }
@@ -264,7 +256,6 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                     item {
                         ProxySection(
                             proxy = proxy,
@@ -274,6 +265,7 @@ fun SettingsScreen(
                             onSave = vm::setProxyTemplate,
                         )
                     }
+                    streamTokenSettings(playback, vm) // ExperimentalSection.kt
                 }
                 SettingsPage.Player -> playerSettings()
                 SettingsPage.Pip -> pipSettings() // PiP, back and leaving the app (PipSettingsSection.kt)
@@ -283,7 +275,6 @@ fun SettingsScreen(
                     chatFilterSettings() // highlights and filters (ChatFiltersSection.kt)
                     mentionAlertSettings() // mention alerts while away (MentionAlertsSection.kt)
                     emoteSettings(emoteProviders, vm::setEmoteProvider)
-                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                     chatHistorySettings()
                 }
                 SettingsPage.WatchStreak -> watchStreakSettings(playback, vm, webLogin) // WatchStreakSection.kt
@@ -297,43 +288,25 @@ fun SettingsScreen(
                     notificationTimerSettings(notifications) // interval, quiet hours, muted channels (NavLoginSettings.kt)
                     notificationRuleSettings(notifications) // favorites, skipped categories, cooldown (NotificationRulesSection.kt)
                     streamAlertSettings(notifications) // category and title alerts (StreamAlertsSection.kt)
-                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                     liveEventsSettings()
                 }
                 SettingsPage.Support -> {
                     item {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Text(stringResource(R.string.support_mode), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                            Text(stringResource(R.string.support_mode_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    if (supported.isEmpty()) {
-                        item {
-                            Text(
-                                stringResource(R.string.support_mode_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                        }
+                        Heading(stringResource(R.string.support_mode))
+                        Hint(stringResource(R.string.support_mode_summary))
+                        if (supported.isEmpty()) Hint(stringResource(R.string.support_mode_empty))
                     }
                     items(supported.entries.sortedBy { it.value }, key = { it.key }) { (id, login) ->
-                        ListItem(
-                            leadingContent = { Icon(Icons.Default.Favorite, null, tint = MaterialTheme.colorScheme.primary) },
-                            trailingContent = {
-                                IconButton(onClick = { vm.removeSupported(id, login) }) {
-                                    Icon(Icons.Default.Close, stringResource(R.string.remove_support, login))
-                                }
-                            },
-                        ) { Text(login) }
+                        ListedChannelRow(Icons.Default.Favorite, login, stringResource(R.string.remove_support, login), MaterialTheme.colorScheme.primary) {
+                            vm.removeSupported(id, login)
+                        }
                     }
-                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                     presenceSettings() // Twitch presence companion (PresenceSettingsSection.kt)
                 }
                 SettingsPage.CreatorSupport -> creatorSupportSettings() // CreatorSupportSection.kt
                 SettingsPage.Updates -> updatesSettings() // UpdatesSection.kt
                 SettingsPage.Appearance -> {
                     appearanceSettings() // colour themes (AppearanceSection.kt)
-                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                     dateTimeSettings() // date and time formats (DateTimeSection.kt)
                     startScreenSettings()
                     onboardingSettings() // tips, intro again (ui/onboarding)
@@ -345,11 +318,6 @@ fun SettingsScreen(
         }
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
@@ -402,17 +370,9 @@ private fun WebLoginSection(login: String?, expired: Boolean, onLogIn: () -> Uni
 private fun ProxySection(proxy: SettingsStore.Proxy, onToggle: (Boolean) -> Unit, onSave: (String) -> Unit) {
     var text by remember(proxy.template) { mutableStateOf(proxy.template) }
     val valid = PlaybackResolver.isValidProxyTemplate(text)
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                SectionTitle(stringResource(R.string.proxy_section))
-                Text(stringResource(R.string.proxy_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(12.dp))
-            Switch(checked = proxy.enabled && proxy.riskAccepted, onCheckedChange = onToggle)
-        }
-        if (proxy.enabled && proxy.riskAccepted) {
-            Spacer(Modifier.height(8.dp))
+    SwitchRow(stringResource(R.string.proxy_section), stringResource(R.string.proxy_summary), proxy.enabled && proxy.riskAccepted, onToggle)
+    if (proxy.enabled && proxy.riskAccepted) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -430,42 +390,6 @@ private fun ProxySection(proxy: SettingsStore.Proxy, onToggle: (Boolean) -> Unit
                 if (proxy.template.isBlank()) {
                     Text(stringResource(R.string.proxy_not_set), style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterVertically))
                 }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-/** A setting with a list of choices: its name and summary, the current choice; tap for the list. */
-@Composable
-internal fun <T> PickRow(title: String, summary: String?, current: T, options: List<Pair<T, String>>, onChoose: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(12.dp))
-            MenuValue(options.firstOrNull { it.first == current }?.second.orEmpty(), open)
-        }
-        AppDropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
-            options.forEach { (value, label) ->
-                ChoiceMenuItem(label, value == current, onClick = { open = false; onChoose(value) })
             }
         }
     }

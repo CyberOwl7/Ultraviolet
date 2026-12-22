@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,13 +53,12 @@ import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatList
 import app.ultraviolet.ui.channel.rememberPlayerUiState
+import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.compactCount
-import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.common.rememberIsInPip
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.player.VideoSurface
-import coil3.compose.AsyncImage
 import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.common.FullscreenSystemBars
 
@@ -202,10 +200,7 @@ private fun Details(route: VideoRoute, onProfile: (() -> Unit)?) {
             Modifier.padding(top = 12.dp).clip(CircleShape).then(if (onProfile != null) Modifier.clickable(onClick = onProfile) else Modifier).padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(
-                rememberCrossfadeImage(route.avatarUrl.ifBlank { null }), null,
-                Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            )
+            Avatar(route.avatarUrl, 36.dp)
             Text(route.channelName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 10.dp))
         }
     }

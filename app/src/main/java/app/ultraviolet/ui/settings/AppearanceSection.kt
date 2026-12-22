@@ -1,6 +1,7 @@
 package app.ultraviolet.ui.settings
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -38,11 +39,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.settings.AppFont
 import app.ultraviolet.settings.AppearancePrefs
 import app.ultraviolet.settings.AppearanceSettings
 import app.ultraviolet.settings.ColourTheme
 import app.ultraviolet.settings.Hemisphere
 import app.ultraviolet.settings.ThemeMode
+import app.ultraviolet.settings.UiScales
 import app.ultraviolet.ui.theme.swatchOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,7 +62,7 @@ class AppearanceViewModel @Inject constructor(private val settings: AppearanceSe
     fun setBlackDark(on: Boolean) = viewModelScope.launch { settings.setBlackDark(on) }
     fun setPureBlack(on: Boolean) = viewModelScope.launch { settings.setPureBlack(on) }
     fun setHemisphere(h: Hemisphere) = viewModelScope.launch { settings.setHemisphere(h) }
-    fun setFont(f: app.ultraviolet.settings.AppFont) = viewModelScope.launch { settings.setFont(f) }
+    fun setFont(f: AppFont) = viewModelScope.launch { settings.setFont(f) }
     fun setTextScale(percent: Int) = viewModelScope.launch { settings.setTextScale(percent) }
     fun setDisplayScale(percent: Int) = viewModelScope.launch { settings.setDisplayScale(percent) }
 }
@@ -73,8 +76,7 @@ internal fun LazyListScope.appearanceSettings() {
 private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     Column {
-        Heading(stringResource(R.string.settings_appearance))
-
+        Heading(stringResource(R.string.settings_heading_theme))
         Label(stringResource(R.string.appearance_mode))
         Choices(ThemeMode.entries, prefs.mode, vm::setMode) {
             stringResource(
@@ -97,22 +99,6 @@ private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
         SwatchGroup(stringResource(R.string.appearance_group_seasons), listOf(ColourTheme.Seasonal) + ColourTheme.SEASONS, picked, prefs, vm::setColour)
         SwatchGroup(stringResource(R.string.appearance_group_colours), ColourTheme.COLOURS, picked, prefs, vm::setColour)
 
-        Label(stringResource(R.string.appearance_font))
-        Choices(app.ultraviolet.settings.AppFont.entries, prefs.font, vm::setFont) {
-            stringResource(
-                when (it) {
-                    app.ultraviolet.settings.AppFont.System -> R.string.appearance_font_system
-                    app.ultraviolet.settings.AppFont.SansSerif -> R.string.appearance_font_sans
-                    app.ultraviolet.settings.AppFont.Serif -> R.string.appearance_font_serif
-                    app.ultraviolet.settings.AppFont.Monospace -> R.string.appearance_font_mono
-                    app.ultraviolet.settings.AppFont.Cursive -> R.string.appearance_font_cursive
-                },
-            )
-        }
-        PercentRow(R.string.appearance_text_size, prefs.textScale, app.ultraviolet.settings.UiScales.TEXT, vm::setTextScale)
-        PercentRow(R.string.appearance_display_size, prefs.displayScale, app.ultraviolet.settings.UiScales.DISPLAY, vm::setDisplayScale)
-        Hint(stringResource(R.string.appearance_size_summary))
-
         if (prefs.colour == ColourTheme.Seasonal) {
             Label(stringResource(R.string.appearance_hemisphere))
             Choices(Hemisphere.entries, prefs.hemisphere, vm::setHemisphere) {
@@ -125,6 +111,23 @@ private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
                 )
             }
         }
+
+        Heading(stringResource(R.string.settings_heading_text))
+        Label(stringResource(R.string.appearance_font))
+        Choices(AppFont.entries, prefs.font, vm::setFont) {
+            stringResource(
+                when (it) {
+                    AppFont.System -> R.string.appearance_font_system
+                    AppFont.SansSerif -> R.string.appearance_font_sans
+                    AppFont.Serif -> R.string.appearance_font_serif
+                    AppFont.Monospace -> R.string.appearance_font_mono
+                    AppFont.Cursive -> R.string.appearance_font_cursive
+                },
+            )
+        }
+        PercentRow(R.string.appearance_text_size, prefs.textScale, UiScales.TEXT, vm::setTextScale)
+        PercentRow(R.string.appearance_display_size, prefs.displayScale, UiScales.DISPLAY, vm::setDisplayScale)
+        Hint(stringResource(R.string.appearance_size_summary))
     }
 }
 
@@ -210,7 +213,7 @@ private val ColourTheme.label: Int
 
 /** A size in percent of the phone's own ("Default" at 100); tap for the list. */
 @Composable
-private fun PercentRow(@androidx.annotation.StringRes title: Int, current: Int, options: List<Int>, onChoose: (Int) -> Unit) =
+private fun PercentRow(@StringRes title: Int, current: Int, options: List<Int>, onChoose: (Int) -> Unit) =
     ChoiceMenuRow(title, current, if (current in options) options else (options + current).sorted(), {
         if (it == 100) stringResource(R.string.appearance_size_default) else stringResource(R.string.appearance_size_percent, it)
     }, onChoose)

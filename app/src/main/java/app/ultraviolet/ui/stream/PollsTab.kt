@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.Poll
+import app.ultraviolet.ui.common.CheckLine
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.PredictionEnd
@@ -220,10 +220,7 @@ private fun PollForm(enabled: Boolean, onCreate: (String, List<String>, Int, Int
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         POLL_DURATIONS.forEach { s -> FilterChip(selected = duration == s, onClick = { duration = s }, label = { Text(clock(s.toLong())) }) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = pointsOn, onCheckedChange = { pointsOn = it })
-        Text(stringResource(R.string.poll_points_voting), Modifier.weight(1f))
-    }
+    CheckLine(stringResource(R.string.poll_points_voting), pointsOn, { pointsOn = it })
     if (pointsOn) NumberField(points, { points = it }, stringResource(R.string.poll_points_per_vote))
     val filled = choices.map { it.trim() }.filter { it.isNotEmpty() }
     Button(

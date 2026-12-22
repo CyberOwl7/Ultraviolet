@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -32,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -44,7 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.mod.db.StoredMessage
 import app.ultraviolet.twitch.moderation.ChatCommands
-import coil3.compose.AsyncImage
+import app.ultraviolet.ui.common.Avatar
 
 /**
  * The user card a moderator gets by tapping a name: who this is (account and follow age), what they said here
@@ -72,11 +69,7 @@ fun UserCardSheet(
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(
-                        card.user?.profileImageUrl,
-                        null,
-                        Modifier.size(56.dp).clip(CircleShape),
-                    )
+                    Avatar(card.user?.profileImageUrl, 56.dp)
                     Column(Modifier.padding(start = 12.dp)) {
                         app.ultraviolet.ui.channel.StvName(card.userId, name, MaterialTheme.typography.titleLarge)
                         if (!name.equals(card.login, ignoreCase = true)) {

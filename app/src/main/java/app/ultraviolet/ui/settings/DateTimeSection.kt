@@ -38,6 +38,7 @@ private fun DateTimeRows(vm: DateTimeSettingsViewModel = hiltViewModel()) {
     val p by vm.prefs.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val sample = 1_795_000_000_000L // an afternoon, to show what each choice looks like
+    Heading(stringResource(R.string.settings_heading_date_time))
     PickRow(
         stringResource(R.string.datetime_time), stringResource(R.string.datetime_time_summary), p.time,
         listOf(

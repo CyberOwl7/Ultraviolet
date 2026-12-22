@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -116,9 +115,10 @@ import app.ultraviolet.R
 import app.ultraviolet.multi.MultiLayout
 import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.playback.Ear
+import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.LabelBadge
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.theme.LiveRed
-import coil3.compose.AsyncImage
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
 
@@ -447,7 +447,7 @@ private fun StreamTile(
                 .padding(start = 8.dp, top = 4.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(tile.avatarUrl, null, Modifier.size(20.dp).clip(CircleShape))
+            Avatar(tile.avatarUrl, 20.dp)
             Text(
                 tile.displayName,
                 color = Color.White,
@@ -458,12 +458,7 @@ private fun StreamTile(
                 modifier = Modifier.padding(horizontal = 6.dp).weight(1f, fill = false),
             )
             tile.viewers?.let {
-                Text(
-                    compactCount(it),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(LiveRed).padding(horizontal = 4.dp, vertical = 1.dp),
-                )
+                LabelBadge(compactCount(it), LiveRed)
             }
             Box(Modifier.weight(0.01f))
             // Heard in one ear: which one.

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,13 +19,15 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,7 +51,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,13 +62,20 @@ import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.twitch.helix.Category
 import app.ultraviolet.twitch.helix.ChannelSearchResult
 import app.ultraviolet.twitch.helix.Stream
+import app.ultraviolet.ui.common.ChannelRow
+import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.ErrorNote
+import app.ultraviolet.ui.common.LabelBadge
+import app.ultraviolet.ui.common.LiveBadge
+import app.ultraviolet.ui.common.SectionTitle
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.login.GuestLoginRow
-import app.ultraviolet.ui.theme.LiveRed
+import app.ultraviolet.ui.nav.LocalAppActions
+import app.ultraviolet.ui.onboarding.TipCard
 import app.ultraviolet.ui.common.StreamGrid
 import coil3.compose.AsyncImage
 
@@ -92,10 +99,10 @@ fun BrowsePage(
     onUnfollowRequest: (ChannelRef) -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
+    val openProfile = LocalAppActions.current.openProfile
     val saved by follow.savedIds.collectAsStateWithLifecycle()
     val changes by follow.changes.collectAsStateWithLifecycle()
-    val focus = androidx.compose.runtime.remember { FocusRequester() }
+    val focus = remember { FocusRequester() }
     LaunchedEffect(searchOpen) { if (searchOpen) vm.loadCreator() }
     LaunchedEffect(focusSearch) { if (focusSearch > 0) runCatching { focus.requestFocus() } }
 
@@ -161,19 +168,20 @@ fun BrowsePage(
                 }
             }
             state.error?.let { error ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "error") { Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.animateItem()) }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "error") { ErrorNote(error, onRetry = { vm.refresh() }, Modifier.animateItem()) }
             }
             state.tag?.let { tag ->
                 // Live streams with the tag (TagSearch.kt), replacing the page while the tag is picked.
                 val results = state.tagResults
-                if (results != null) {
+                if (results != null && results.streams.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "tagNote") {
                         Hint(tagNote(results), Modifier.animateItem())
                     }
                     card(results.streams, "tag:")
-                }
-                if (results == null && !state.tagLoading) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "tagNone") { Hint(stringResource(R.string.motion_tag_none, tag)) }
+                } else if (!state.tagLoading && state.error == null) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "tagNone") {
+                        EmptyState(Icons.AutoMirrored.Filled.Label, null, stringResource(R.string.motion_tag_none, tag), Modifier.animateItem())
+                    }
                 }
                 return@StreamGrid
             }
@@ -195,7 +203,7 @@ fun BrowsePage(
                     SearchRow(c, onClick = { if (c.isLive) openChannel(c.login) else openProfile(c.login) }, Modifier.animateItem(), verified = c.id in state.verified)
                 }
                 if (state.nothingFound) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "searchNone") { Hint(stringResource(R.string.start_search_none, state.query.trim())) }
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "searchNone") { EmptyState(Icons.Default.SearchOff, null, stringResource(R.string.start_search_none, state.query.trim()), Modifier.animateItem()) }
                 }
                 return@StreamGrid
             }
@@ -203,18 +211,18 @@ fun BrowsePage(
                 HomeSection.Recommendations -> {
                     if (state.recommended.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "recommendedTitle") {
-                            SectionTitle(stringResource(R.string.nav_recommended), stringResource(R.string.nav_recommended_from, state.recommendedFrom.joinToString()), Modifier.animateItem())
+                            SectionTitle(stringResource(R.string.nav_recommended), Modifier.animateItem(), stringResource(R.string.nav_recommended_from, state.recommendedFrom.joinToString()))
                         }
                         card(state.recommended, "r:")
                     } else if (state.loadedAtMs > 0) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "recommendedNone") { Hint(stringResource(R.string.recommendations_empty)) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "recommendedNone") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.recommendations_empty), Modifier.animateItem()) }
                     }
                 }
                 HomeSection.Networking -> {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "networkHint") { Hint(stringResource(R.string.network_hint)) }
                     val entries = state.network.orEmpty()
                     if (state.network != null && entries.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "networkEmpty") { Hint(stringResource(R.string.network_empty)) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "networkEmpty") { EmptyState(Icons.Default.Group, null, stringResource(R.string.network_empty), Modifier.animateItem()) }
                     }
                     card(entries.mapNotNull { it.stream }, "n:")
                     items(entries.filter { it.stream == null }, key = { "no:" + it.contact.id }, span = { GridItemSpan(maxLineSpan) }) { e ->
@@ -225,7 +233,7 @@ fun BrowsePage(
                     state.categories?.takeIf { it.isNotEmpty() }?.let { categories ->
                         item(span = { GridItemSpan(maxLineSpan) }, key = "categories") {
                             Column(Modifier.animateItem()) {
-                                SectionTitle(stringResource(R.string.nav_top_categories), null)
+                                SectionTitle(stringResource(R.string.nav_top_categories))
                                 CategoryGrid(categories, openCategory)
                             }
                         }
@@ -234,11 +242,11 @@ fun BrowsePage(
                         item(span = { GridItemSpan(maxLineSpan) }, key = "guestBrowse") { GuestLoginRow(stringResource(R.string.nav_browse_guest)) }
                     }
                     state.topStreams?.let { streams ->
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "topTitle") { SectionTitle(stringResource(R.string.nav_top_streams), null, Modifier.animateItem()) }
-                        if (streams.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "topEmpty") { Hint(stringResource(R.string.nothing_here)) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "topTitle") { SectionTitle(stringResource(R.string.nav_top_streams), Modifier.animateItem()) }
+                        if (streams.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "topEmpty") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.nothing_here), Modifier.animateItem()) }
                         card(streams, "s:")
                         // A tip, last of all (ui/onboarding); nothing when tips are off.
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { app.ultraviolet.ui.onboarding.TipCard(!vm.loggedIn, Modifier.animateItem()) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { TipCard(!vm.loggedIn, Modifier.animateItem()) }
                     }
                 }
             }
@@ -280,16 +288,16 @@ private fun CategoryGrid(categories: List<Category>, onClick: (Category) -> Unit
 
 @Composable
 private fun CategoryTile(c: Category, onClick: (Category) -> Unit) {
-    Column(Modifier.width(TILE_WIDTH).clip(RoundedCornerShape(8.dp)).clickable { onClick(c) }) {
+    Column(Modifier.width(TILE_WIDTH).clip(MaterialTheme.shapes.small).clickable { onClick(c) }) {
         AsyncImage(
             rememberCrossfadeImage(c.boxArt(144, 192)), c.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(8.dp))
+            modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainer),
         )
         Text(
             c.name, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
         )
     }
 }
@@ -299,38 +307,20 @@ private fun CategoryTile(c: Category, onClick: (Category) -> Unit) {
 private fun NetworkRow(c: Contact, follow: FollowActionsViewModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val avatars by follow.avatarUrls.collectAsStateWithLifecycle()
     LaunchedEffect(c.id) { follow.wantAvatar(c.id, c.login) }
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(rememberCrossfadeImage(avatars[c.id]), null, Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(c.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val why = listOfNotNull(
-                stringResource(R.string.network_replies, c.replies).takeIf { c.replies > 0 },
-                stringResource(R.string.network_raided_you, c.raidsIn).takeIf { c.raidsIn > 0 },
-                stringResource(R.string.network_you_raided, c.raidsOut).takeIf { c.raidsOut > 0 },
-            ).joinToString(" · ")
-            Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    val why = listOfNotNull(
+        stringResource(R.string.network_replies, c.replies).takeIf { c.replies > 0 },
+        stringResource(R.string.network_raided_you, c.raidsIn).takeIf { c.raidsIn > 0 },
+        stringResource(R.string.network_you_raided, c.raidsOut).takeIf { c.raidsOut > 0 },
+    ).joinToString(" · ")
+    ChannelRow(c.displayName, why, avatars[c.id], onClick, modifier)
 }
 
 @Composable
 private fun tagNote(results: TagResults): String = when {
-    results.streams.isEmpty() -> stringResource(R.string.motion_tag_none, results.tag)
     results.source == TagSource.Directory && results.more -> pluralStringResource(R.plurals.motion_tag_top, results.streams.size, results.streams.size)
     results.source == TagSource.Directory -> stringResource(R.string.motion_tag_all)
     results.source == TagSource.ChannelSearch -> stringResource(R.string.motion_tag_from_search)
     else -> stringResource(R.string.motion_tag_from_loaded)
-}
-
-@Composable
-private fun SectionTitle(title: String, subtitle: String?, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
 }
 
 @Composable
@@ -348,35 +338,17 @@ fun CategoryRow(categories: List<Category>, onClick: (Category) -> Unit, modifie
 /** A channel found: [verified] adds the Partner tick, [creator] the "App developer" badge. */
 @Composable
 private fun SearchRow(c: ChannelSearchResult, onClick: () -> Unit, modifier: Modifier = Modifier, verified: Boolean = false, creator: Boolean = false) {
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    ChannelRow(
+        name = c.displayName,
+        line = listOf(c.gameName, c.title).filter { it.isNotBlank() }.joinToString(" · "),
+        avatarUrl = c.thumbnailUrl,
+        onClick = onClick,
+        modifier = modifier,
+        badges = {
+            if (verified) Icon(Icons.Default.Verified, stringResource(R.string.profile_partner), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            if (creator) LabelBadge(stringResource(R.string.creator_badge), MaterialTheme.colorScheme.primaryContainer, content = MaterialTheme.colorScheme.onPrimaryContainer)
+        },
     ) {
-        AsyncImage(rememberCrossfadeImage(c.thumbnailUrl), null, Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(c.displayName, Modifier.weight(1f, fill = false), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (verified) Icon(Icons.Default.Verified, stringResource(R.string.profile_partner), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                if (creator) {
-                    Text(
-                        stringResource(R.string.creator_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 1,
-                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
-            val line = listOf(c.gameName, c.title).filter { it.isNotBlank() }.joinToString(" · ")
-            if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (c.isLive) {
-            Text(
-                stringResource(R.string.live),
-                style = MaterialTheme.typography.labelSmall,
-                color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(LiveRed).padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-        }
+        if (c.isLive) LiveBadge(Modifier.padding(end = 8.dp))
     }
 }

@@ -90,6 +90,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ultraviolet.ui.theme.SupportPink
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -355,7 +356,7 @@ fun PlayerBox(
                             Icon(
                                 if (supportMode) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 stringResource(if (supportMode) R.string.support_mode_on else R.string.support_mode_off),
-                                tint = if (supportMode) Color(0xFFFF6B9A) else Color.White,
+                                tint = if (supportMode) SupportPink else Color.White,
                             )
                         }
                     }
@@ -594,7 +595,7 @@ private fun AdBlockedNote(
         }
         if (showSupport) {
             TextButton(onClick = onSupport) {
-                Icon(Icons.Default.Favorite, null, tint = Color(0xFFFF6B9A), modifier = Modifier.padding(end = 6.dp))
+                Icon(Icons.Default.Favorite, null, tint = SupportPink, modifier = Modifier.padding(end = 6.dp))
                 Text(stringResource(R.string.ad_watch_to_support, channel), color = Color.White)
             }
         }

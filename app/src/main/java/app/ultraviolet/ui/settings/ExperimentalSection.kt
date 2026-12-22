@@ -34,12 +34,7 @@ import app.ultraviolet.twitch.playback.HttpProxy
  */
 internal fun LazyListScope.experimentalSettings(prefs: PlaybackPrefs, vm: SettingsViewModel, webLogin: String?) {
     item {
-        Text(
-            stringResource(R.string.experimental_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Hint(stringResource(R.string.experimental_note))
     }
     item {
         SwitchRow(stringResource(R.string.auto_integrity), stringResource(R.string.auto_integrity_summary), prefs.autoIntegrity, vm::setAutoIntegrity)
@@ -51,8 +46,9 @@ internal fun LazyListScope.experimentalSettings(prefs: PlaybackPrefs, vm: Settin
 }
 
 /** Settings › Playback: the stream token (with AV1 and the token proxy) and minute-watched reports, both on by default. */
-internal fun LazyListScope.streamTokenSettings(prefs: PlaybackPrefs, vm: SettingsViewModel, webLogin: String?) {
+internal fun LazyListScope.streamTokenSettings(prefs: PlaybackPrefs, vm: SettingsViewModel) {
     item {
+        Heading(stringResource(R.string.settings_heading_token))
         SwitchRow(stringResource(R.string.experimental_token), stringResource(R.string.experimental_token_summary), prefs.experimentalToken, vm::setExperimentalToken)
     }
     if (prefs.experimentalToken) {

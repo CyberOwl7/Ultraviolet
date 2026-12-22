@@ -69,6 +69,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -84,13 +85,18 @@ import app.ultraviolet.twitch.helix.Video
 import app.ultraviolet.twitch.publicapi.ChannelProfile
 import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.channelextras.ChannelExtrasRow
+import app.ultraviolet.ui.common.BadgeShade
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.ChatLinks
+import app.ultraviolet.ui.common.LabelBadge
+import app.ultraviolet.ui.common.LiveBadge
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberCrossfadeImage
+import app.ultraviolet.ui.home.ScheduleReminderBell
 import app.ultraviolet.ui.mod.lastLiveText
 import app.ultraviolet.ui.nav.LocalAppActions
+import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.video.VideoRoute
 import coil3.compose.AsyncImage
 import app.ultraviolet.ui.common.epochMillis
@@ -176,7 +182,7 @@ private fun Header(ui: ProfileUi) {
             AsyncImage(
                 rememberCrossfadeImage(p?.profileImageUrl ?: ui.user?.profileImageUrl?.ifBlank { null }), null,
                 Modifier.align(Alignment.BottomStart).padding(start = 12.dp).size(AVATAR).clip(CircleShape)
-                    .border(3.dp, if (ui.live) LIVE_RED else MaterialTheme.colorScheme.surface, CircleShape)
+                    .border(3.dp, if (ui.live) LiveRed else MaterialTheme.colorScheme.surface, CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             )
         }
@@ -192,15 +198,8 @@ private fun Header(ui: ProfileUi) {
         val live = p?.live
         val lastAt = p?.lastBroadcastAt
         when {
-            live != null -> Text(
-                listOfNotNull(stringResource(R.string.profile_live_now, compactCount(live.viewers)), live.game).joinToString(" · ") +
-                    live.title.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LIVE_RED,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            ui.live -> Text(stringResource(R.string.profile_live_now, compactCount(ui.stream?.viewerCount ?: 0)), style = MaterialTheme.typography.bodyMedium, color = LIVE_RED)
+            live != null -> LiveNow(live.viewers, live.game, live.title)
+            ui.live -> LiveNow(ui.stream?.viewerCount ?: 0, ui.stream?.gameName, ui.stream?.title)
             lastAt != null -> lastLiveText(context, ViewerGql.LastLive(false, lastAt))?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -213,6 +212,25 @@ private fun Header(ui: ProfileUi) {
         if (ui.loading && p == null && ui.user == null) {
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
+    }
+}
+
+/** What the channel streams right now: LIVE, the viewers and the category, then the stream's title. */
+@Composable
+private fun LiveNow(viewers: Int, game: String?, title: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        LiveBadge()
+        Text(
+            listOfNotNull(stringResource(R.string.profile_viewers, compactCount(viewers)), game?.ifBlank { null }).joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+    if (!title.isNullOrBlank()) {
+        Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -256,7 +274,7 @@ private fun Schedule(schedule: ChannelSchedule?) {
         }
         segments.forEach { s ->
             val start = epochMillis(s.startTime) ?: return@forEach
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                 Text(
                     AppDateTime.dayAndDate(context, start) + " · " + AppDateTime.time(context, start) +
@@ -270,7 +288,7 @@ private fun Schedule(schedule: ChannelSchedule?) {
             }
             // "Remind me" (ScheduleReminders), for streams still to come.
             if (schedule != null && s.canceledUntil == null && start > System.currentTimeMillis()) {
-                app.ultraviolet.ui.home.ScheduleReminderBell(schedule.broadcasterId, schedule.broadcasterLogin, schedule.broadcasterName, start, s.title)
+                ScheduleReminderBell(schedule.broadcasterId, schedule.broadcasterLogin, schedule.broadcasterName, start, s.title)
             }
             }
         }
@@ -317,10 +335,10 @@ private fun LazyListScope.suggestions(vm: ChannelProfileViewModel) {
                     ) {
                         AsyncImage(
                             rememberCrossfadeImage(s.profileImageUrl), null,
-                            Modifier.size(44.dp).clip(CircleShape).border(2.dp, LIVE_RED, CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            Modifier.size(44.dp).clip(CircleShape).border(2.dp, LiveRed, CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         )
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(s.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(s.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (s.title.isNotBlank()) Text(s.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 listOfNotNull(s.game, stringResource(R.string.profile_viewers, compactCount(s.viewers))).joinToString(" · "),
@@ -447,15 +465,10 @@ private fun MediaRow(thumbnail: String?, badge: String?, title: String, line: St
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(THUMB_WIDTH).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Box(Modifier.width(THUMB_WIDTH).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             AsyncImage(rememberCrossfadeImage(thumbnail), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (badge != null) {
-                Text(
-                    badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
-                )
+                LabelBadge(badge, BadgeShade, Modifier.align(Alignment.BottomEnd).padding(4.dp))
             }
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -473,7 +486,7 @@ private fun Section(title: String?, summary: String? = null, content: @Composabl
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(Modifier.padding(16.dp)) {
-            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
             if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (title != null || summary != null) Spacer(Modifier.height(8.dp))
             content()
@@ -484,8 +497,8 @@ private fun Section(title: String?, summary: String? = null, content: @Composabl
 @Composable
 private fun Message(text: String, onRetry: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.profile_retry)) }
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
     }
 }
 
@@ -550,4 +563,3 @@ internal fun videoDuration(twitch: String): String? {
 private val AVATAR = 84.dp
 private val THUMB_WIDTH = 128.dp
 private val PANEL_IMAGE_MAX = 420.dp
-private val LIVE_RED = Color(0xFFE91916)
