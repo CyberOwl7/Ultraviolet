@@ -231,7 +231,12 @@ fun SettingsScreen(
                     // First: several features (ad-free playback, redeeming, auto-claim, follows, presence) need it.
                     item { WebLoginSection(webLogin, webLoginExpired, openWebLogin, onPaste = { pasteDialog = true }, onLogOut = vm::logOutWeb) }
                     item { TvLoginSection() } // optional: follows, claims and cheers without Twitch's integrity check
-                    items(SettingsPage.entries, key = { it.name }) { p -> SettingsPageRow(p) { page = p } }
+                    SettingsGroup.entries.forEach { group ->
+                        item(key = "group:" + group.name) {
+                            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) { SectionTitle(stringResource(group.title)) }
+                        }
+                        items(SettingsPage.entries.filter { it.group == group }, key = { it.name }) { p -> SettingsPageRow(p) { page = p } }
+                    }
                     debugSettings()
                     item(key = "version") { // version + build ID, as in the debug report (user rule: every build is told apart)
                         Text(

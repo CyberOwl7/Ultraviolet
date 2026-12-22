@@ -51,6 +51,8 @@ data class BrowseState(
     val searchChannels: List<ChannelSearchResult> = emptyList(),
     /** The Partners (verified) among [searchChannels], by ID. */
     val verified: Set<String> = emptySet(),
+    /** The text the search results shown are for (null until a search has answered). */
+    val searchedFor: String? = null,
     /** The app creator's channel while it tops the search ([withCreator]); then it isn't in [searchChannels]. */
     val creator: ChannelSearchResult? = null,
     val searchCategories: List<Category> = emptyList(),
@@ -65,7 +67,12 @@ data class BrowseState(
     val tagLoading: Boolean = false,
     /** Browse › Networking (see [NetworkContacts]); null until loaded. */
     val network: List<NetworkEntry>? = null,
-)
+) {
+    /** Twitch answered the search for the text typed now, with no channel and no category. */
+    val nothingFound: Boolean
+        get() = !searching && query.isNotBlank() && searchedFor == query.trim() &&
+            searchChannels.isEmpty() && searchCategories.isEmpty() && creator == null
+}
 
 /** A Networking contact and, if they are live, their stream. */
 data class NetworkEntry(val contact: Contact, val stream: Stream?)
@@ -289,7 +296,7 @@ class BrowseViewModel @Inject constructor(
                     val categories = async { runCatching { helix.searchCategories(q, first = 10) }.getOrDefault(emptyList()) }
                     val (ranked, verified) = channels.await()
                     val foundCategories = categories.await()
-                    _state.update { it.copy(searchChannels = ranked, verified = verified, searchCategories = foundCategories) }
+                    _state.update { it.copy(searchChannels = ranked, verified = verified, searchCategories = foundCategories, searchedFor = q) }
                 }
             } catch (e: CancellationException) {
                 throw e

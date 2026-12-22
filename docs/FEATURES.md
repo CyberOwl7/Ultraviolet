@@ -23,7 +23,8 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
 - **Saved channels** (with or without a login): bookmark a channel to keep it in the **Saved** tab, live ones
   first; add several by name or twitch.tv link. Go-live notifications include them.
 - **Start screen:** **Following**, **Browse** and **Moderation** pages; swipe between them or use the floating tab bar
-  (bottom by default, top in *Settings › Start screen*), which hides while you scroll down. The tab bar's highlight
+  (bottom by default, top in *Settings › Start screen*), which hides while you scroll down. New installs show the
+  tabs' names, others icons only (*Names on the tab bar*). The tab bar's highlight
   slides along with the swipe. Tap your account picture (top bar) to open your own channel; hold it for the menu.
   - *Following:* channels you follow on Twitch (`GET /channels/followed`, all pages, cached 30 min) and channels saved
     on the phone, merged: live ones first (by viewers, with uptime), then the offline ones by name.

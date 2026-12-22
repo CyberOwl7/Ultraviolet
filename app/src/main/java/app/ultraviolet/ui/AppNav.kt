@@ -27,6 +27,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -97,6 +98,7 @@ import app.ultraviolet.ui.stream.StreamManagerRoute
 import app.ultraviolet.ui.stream.streamManagerGraph
 import app.ultraviolet.ui.settings.SettingsScreen
 import app.ultraviolet.ui.weblogin.WebLoginScreen
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable data object FollowingRoute
@@ -112,12 +114,13 @@ fun AppNav(session: SessionStore) {
     // app that handles them (ChatLinks).
     val context = LocalContext.current
     val links = remember(context) { ChatLinks.Handler(context) }
+    val scope = rememberCoroutineScope() // outlives MainNav, which goes when the guest session ends
     CompositionLocalProvider(LocalUriHandler provides links) {
         Surface(Modifier.fillMaxSize()) {
             when (state) {
                 SessionState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 SessionState.LoggedOut -> LoginScreen()
-                is SessionState.LoggedIn, SessionState.Guest -> MainNav(guest = state == SessionState.Guest)
+                is SessionState.LoggedIn, SessionState.Guest -> MainNav(guest = state == SessionState.Guest, logIn = { scope.launch { session.leaveGuest() } })
             }
         }
     }
@@ -125,7 +128,7 @@ fun AppNav(session: SessionStore) {
 
 /** The app once logged in (or as a guest): screens, plus the one player and its mini window / PiP. */
 @Composable
-private fun MainNav(guest: Boolean) {
+private fun MainNav(guest: Boolean, logIn: () -> Unit) {
     val nav = rememberNavController()
     val player = rememberPlayer()
     val host: PlayerHostViewModel = hiltViewModel()
@@ -234,6 +237,7 @@ private fun MainNav(guest: Boolean) {
             openSignedInPage = { login, id, purpose -> nav.navigate(ChannelPageRoute(login, false, purpose.name, id)) { launchSingleTop = true } },
             openCategory = { id, name -> nav.navigate(CategoryRoute(id, name)) { launchSingleTop = true } },
             openRelogin = { nav.navigate(ReloginRoute) { launchSingleTop = true } },
+            logIn = logIn,
             openDebug = { nav.navigate(DebugRoute) { launchSingleTop = true } },
             openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
             // Back to the start screen (where it is in the back stack), whose Browse page then searches the tag.

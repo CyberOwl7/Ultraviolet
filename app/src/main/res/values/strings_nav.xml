@@ -7,8 +7,6 @@
     <string name="nav_clear">Clear</string>
     <string name="nav_close">Close</string>
     <string name="nav_relogin_banner">This version needs more Twitch permissions. Tap to log in again: you stay logged in until it\'s done.</string>
-    <string name="nav_nobody_live">Nobody you follow or saved is live right now.</string>
-    <string name="nav_following_empty">Channels you follow on Twitch and channels you save on this device (the bookmark on a channel) are listed here, live ones first.</string>
     <string name="nav_followed_short">Followed</string>
     <string name="nav_saved_short">Saved on device</string>
     <string name="nav_tag_filter">Tagged \"%1$s\"</string>
@@ -100,21 +98,21 @@
     <string name="nav_debug_clear">Clear log</string>
     <!-- Settings pages -->
     <string name="settings_page_playback">Playback</string>
-    <string name="settings_page_playback_summary">Latency, ad blocking, mini player, proxy</string>
+    <string name="settings_page_playback_summary">Ad blocking, delay behind live (latency), mini player, proxy</string>
     <string name="settings_page_player">Player controls</string>
-    <string name="settings_page_player_summary">Gestures and swipes on the video</string>
+    <string name="settings_page_player_summary">Video quality, gestures and swipes on the video</string>
     <string name="settings_page_pip">Picture-in-picture &amp; background</string>
-    <string name="settings_page_pip_summary">Back on the player, leaving the app, auto lurk</string>
+    <string name="settings_page_pip_summary">What the stream does when you go back or leave the app</string>
     <string name="settings_page_data_saver">Data saver</string>
     <string name="settings_page_data_saver_summary">Limit or cut the app on mobile data</string>
     <string name="settings_page_chat">Chat</string>
     <string name="settings_page_chat_summary">Look, emotes, history</string>
     <string name="settings_page_watch_streak">Watch streak</string>
-    <string name="settings_page_watch_streak_summary">Status on Following, reminders, saving missed streaks</string>
+    <string name="settings_page_watch_streak_summary">Reminders, auto-lurk, saving missed streaks</string>
     <string name="settings_page_notifications">Notifications and live events</string>
     <string name="settings_page_notifications_summary">Go-live alerts, quiet hours, raids and stream updates</string>
     <string name="settings_page_support">Supporting streamers</string>
-    <string name="settings_page_support_summary">Support mode, Twitch presence</string>
+    <string name="settings_page_support_summary">Channels whose ads you let play, Twitch presence</string>
     <string name="settings_page_appearance">Appearance and start screen</string>
     <string name="settings_page_appearance_summary">Theme, colours, tab bar, swipe zones</string>
 </resources>

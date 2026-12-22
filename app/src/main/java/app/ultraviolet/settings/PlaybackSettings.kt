@@ -127,6 +127,9 @@ class PlaybackSettings @Inject constructor(
     suspend fun setCatchUpSpeed(speed: Float) =
         context.playbackSettings.edit { it[speedKey] = CatchUp.quantize(speed.coerceIn(1f, CatchUp.MAX_SPEED_LIMIT)) }
     suspend fun setShowStats(on: Boolean) = context.playbackSettings.edit { it[statsKey] = on }
+
+    /** A new install: no stats boxes under the video, unless that was already chosen. */
+    suspend fun startWithoutStats() = context.playbackSettings.edit { if (statsKey !in it) it[statsKey] = false }
     suspend fun setChatInLandscape(on: Boolean) = context.playbackSettings.edit { it[chatInLandscapeKey] = on }
     suspend fun setMiniPlayer(on: Boolean) = context.playbackSettings.edit { it[miniKey] = on }
     suspend fun setVolume(volume: Float) = context.playbackSettings.edit { it[volumeKey] = volume.coerceIn(0.05f, 1f) }
