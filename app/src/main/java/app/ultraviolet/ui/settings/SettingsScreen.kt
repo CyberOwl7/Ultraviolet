@@ -212,14 +212,14 @@ fun SettingsScreen(
                         if (hits.isEmpty()) item(key = "search-none") {
                             Text(stringResource(R.string.settings_search_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        items(hits, key = { "hit:" + it.first.name + ":" + it.second }) { (p, text) ->
-                            val name = text.substringBefore('\n')
+                        items(hits, key = { "hit:" + it.first.name + ":" + it.second.title + ":" + it.second.summary }) { (p, text) ->
+                            val name = text.title
                             val pageName = stringResource(p.title)
                             ListItem(
                                 // The page it is on (unless it is the page itself), the setting's name and, where it has one, its summary.
                                 overlineContent = if (pageName != name) ({ Text(pageName) }) else null,
                                 headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                supportingContent = text.substringAfter('\n', "").ifEmpty { null }?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
+                                supportingContent = text.summary?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                                 leadingContent = { Icon(p.icon, null, tint = MaterialTheme.colorScheme.primary) },
                                 modifier = Modifier.clickable { page = p; search = "" },
                             )

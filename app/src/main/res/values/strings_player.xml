@@ -76,7 +76,7 @@
     <string name="pause_for_other_audio">Pause when other apps play sound</string>
     <string name="pause_for_other_audio_summary">Off: the stream keeps playing alongside music, videos or other apps (and doesn\'t pause them either). Calls still pause it on Android 12 and newer.</string>
     <string name="lurk_collapses">Hide the video while lurking</string>
-    <string name="experimental_token">Stream Token</string>
+    <string name="experimental_token">Stream token</string>
     <string name="experimental_token_summary">Ask for streams as Twitch\'s website player, from Twitch\'s newer playlist address, and if Twitch refuses the token for your login, once more without it. Applies to the next stream you open.</string>
     <string name="experimental_av1">Ask for AV1 too</string>
     <string name="experimental_av1_summary">Twitch doesn\'t serve AV1 at the moment; for testing whether it does.</string>

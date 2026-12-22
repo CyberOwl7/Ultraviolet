@@ -333,7 +333,8 @@ fun HomeScreen(
                 ExtendedFloatingActionButton(
                     onClick = { if (held) held = false else openMultiView() },
                     interactionSource = fabInteractions,
-                    // The icon has the name for screen readers (the button leaves its text out for them). Just the icon while the bars are away: the lists under it have more to show then.
+                    // Just its icon while the bars are away: the lists under it have more to show then. The icon has
+                    // the name for screen readers, as the button leaves its text out for them.
                     expanded = barVisible,
                     icon = { Icon(Icons.Default.GridView, together) },
                     text = { Text(together) },
@@ -688,6 +689,7 @@ fun PillTabBar(
                 drawRoundRect(highlight, Offset(left, 0f), Size(width, size.height), CornerRadius(size.height / 2f))
             },
             horizontalArrangement = Arrangement.spacedBy(TAB_SPACING),
+            verticalAlignment = Alignment.CenterVertically, // with big text the one with its name is taller
         ) {
             items.forEachIndexed { index, (icon, _) ->
                 val isSelected = index == selected

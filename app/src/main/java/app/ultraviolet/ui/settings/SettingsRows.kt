@@ -2,11 +2,8 @@ package app.ultraviolet.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.ui.common.AppDropdownMenu
+import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.ChoiceMenuItem
 import app.ultraviolet.ui.common.MenuValue
 
@@ -164,10 +162,9 @@ internal fun <T> Choices(options: List<T>, selected: T, onPick: (T) -> Unit, lab
 }
 
 /** A few short choices as chips, which wrap onto more lines on a narrow screen or with large text. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> ChipChoices(options: List<T>, selected: T?, onPick: (T) -> Unit, label: @Composable (T) -> String) {
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ChipRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         options.forEach { o -> FilterChip(selected = o == selected, onClick = { onPick(o) }, label = { Text(label(o)) }) }
     }
 }

@@ -77,13 +77,14 @@ private fun EntryCard(e: ContinueWatching.Entry, onOpen: () -> Unit, onRemove: (
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    listOfNotNull(e.route.channelName.ifBlank { null }, left(e)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // The channel's name gives way to the time left, not the other way round.
+                Row {
+                    val style = MaterialTheme.typography.bodySmall
+                    val color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val left = left(e)
+                    Text(e.route.channelName, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (left != null) Text(if (e.route.channelName.isBlank()) left else " · $left", style = style, color = color, maxLines = 1)
+                }
             }
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                 IconButton(onClick = onRemove) {

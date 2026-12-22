@@ -3,8 +3,6 @@ package app.ultraviolet.ui.multi
 import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,7 +29,6 @@ import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatLine
-import app.ultraviolet.ui.chat.CHIP_LINES
 import app.ultraviolet.ui.chat.CardHistoryText
 import app.ultraviolet.ui.chat.ViewerCardFacts
 import app.ultraviolet.ui.chat.ViewerCardHeader
@@ -39,6 +36,7 @@ import app.ultraviolet.ui.chat.ViewerCardHistoryRow
 import app.ultraviolet.ui.chat.ViewerCardHistoryTitle
 import app.ultraviolet.ui.chat.ViewerCardUi
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.ChipRow
 import kotlinx.coroutines.launch
 
 /**
@@ -47,7 +45,7 @@ import kotlinx.coroutines.launch
  * block, report), and their messages in that channel kept on the phone. The single stream's card without the
  * moderator tools (those need the channel open on its own).
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: ChatDecor, badges: Map<String, Map<String, String>>) {
     val context = LocalContext.current
@@ -81,7 +79,7 @@ internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: Ch
             item {
                 val login = m.login
                 val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(CHIP_LINES)) {
+                ChipRow {
                     if (!card.isMe && vm.canSend) {
                         AssistChip(onClick = { vm.inserts.insert("@$login "); done() }, label = { Text(stringResource(R.string.chat_mention)) })
                         val last = lines.lastOrNull { it is ChatLine.Message && it.message.userId == m.userId && it.message.channelId == m.channelId && !it.deleted } as? ChatLine.Message

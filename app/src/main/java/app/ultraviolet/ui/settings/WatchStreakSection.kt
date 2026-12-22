@@ -5,10 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -38,6 +35,7 @@ import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.StreakChannel
 import app.ultraviolet.streaks.StreakPrefs
 import app.ultraviolet.streaks.WatchStreaks
+import app.ultraviolet.ui.common.ChipRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -74,7 +72,6 @@ internal fun LazyListScope.watchStreakSettings(playback: PlaybackPrefs, vm: Sett
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
     val streaks by vm.prefs.collectAsStateWithLifecycle()
@@ -103,14 +100,13 @@ private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
 }
 
 /** A channel list as chips; tapping one takes it off ([remove], labelled by [removeLabel]). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChannelChips(channels: List<StreakChannel>, @StringRes none: Int, @StringRes removeLabel: Int, remove: (String, String) -> Unit) {
     if (channels.isEmpty()) {
         Hint(stringResource(none))
         return
     }
-    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ChipRow(Modifier.padding(horizontal = 16.dp)) {
         channels.forEach { c ->
             InputChip(
                 selected = false,

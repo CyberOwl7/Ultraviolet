@@ -55,6 +55,7 @@ import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatList
 import app.ultraviolet.ui.channel.rememberPlayerUiState
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.LightStatusBarIcons
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberIsInPip
@@ -138,8 +139,10 @@ fun VideoPlayerScreen(onBack: () -> Unit, vm: VideoPlayerViewModel = hiltViewMod
             video(Modifier.weight(1f).fillMaxHeight(), true)
             if (replay != null && chatShown) ReplayPanel(replay, vm, Modifier.width(LANDSCAPE_CHAT_WIDTH).fillMaxHeight())
         }
-        else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding()) {
-            video(Modifier.fillMaxWidth().aspectRatio(16f / 9f), true)
+        else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
+            // Black behind the clock, as on the channel screen.
+            LightStatusBarIcons(activity)
+            Box(Modifier.background(Color.Black).statusBarsPadding()) { video(Modifier.fillMaxWidth().aspectRatio(16f / 9f), true) }
             Details(route, openProfile)
             if (replay != null) ReplayPanel(replay, vm, Modifier.weight(1f).fillMaxWidth())
         }

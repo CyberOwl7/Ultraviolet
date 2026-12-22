@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -203,7 +204,7 @@ private fun LazyGridScope.offlineItems(
 ) {
     val offline = feed?.offline ?: return
     if (offline.isEmpty()) {
-        item(span = { GridItemSpan(maxLineSpan) }, key = "offlineEmpty") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.offline_empty)) }
+        item(span = { GridItemSpan(maxLineSpan) }, key = "offlineEmpty") { EmptyState(Icons.Default.History, null, stringResource(R.string.offline_empty)) }
     }
     items(offline, key = { "offline:" + it.id }, span = { GridItemSpan(maxLineSpan) }) { c ->
         OfflineRow(

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.publicapi.BitsResult
 import app.ultraviolet.twitch.publicapi.BitsSpend
+import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.theme.TwitchPurple
 import app.ultraviolet.ui.theme.twitchPurpleText
@@ -76,7 +77,7 @@ fun BitsSheet(
                 }
             }
             Text(stringResource(R.string.bits_cheer_title), style = MaterialTheme.typography.labelLarge, color = twitchPurpleText, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChipRow {
                 CHEER_AMOUNTS.forEach { a ->
                     FilterChip(
                         selected = amount == a,

@@ -5,7 +5,7 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - Settings pages are built from `ui/settings/SettingsRows.kt` only: `Heading` (group), `SwitchRow`, `PickRow` /
   `ChoiceRow` / `ChoiceMenuRow` (menu), `Label` + `ChipChoices` or `Choices`, `LinkRow`, `ListedChannelRow`, `Hint`. A new
   setting uses these; its strings go into `SettingsSearchIndex` as
-  one `SearchEntry` (name, summary). Group titles are in `strings_settings.xml`.
+  one `SearchEntry` (name, summary; a choice with the setting it is `of`). Group titles are in `strings_settings.xml`.
 - The latency settings moved from the Player page to Playback (page summary and search already said so).
 - `ui/common/ChannelRow.kt`: `ChannelRow` for a channel in a list, `Modifier.listRow` for other rows in such a list,
   `Avatar`, `SectionTitle`. `ui/common/Badges.kt`: `LabelBadge`, `LiveBadge`. `EmptyState` takes no title where one
@@ -15,7 +15,8 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - `ChannelExtrasRow` has the channel's name before the tags (not over the video, not on the channel's page, and not when
   offline, where the line above is the name). Its height did not change.
 - `ProgressBar` / `VoteRow` (ui/common/ProgressBar.kt) for every bar with a known share; `TextTab` for tab rows;
-  `MenuEntry` for a menu action with its icon; `EdgeRow` for a row that scrolls sideways in a list with 16 dp margins.
+  `MenuEntry` for a menu action with its icon; `EdgeRow` for a row that scrolls sideways in a list with 16 dp margins;
+  `ChipRow` for chips on several lines.
 - Side pane (AppNav): 840 dp wide and 480 dp high. By width alone every larger phone on its side got it.
 - `LightStatusBarIcons` where the status bar lies over black (channel in portrait, multi-view). It waits a frame, because
   MainActivity sets the icons for the theme in the same one.
@@ -40,6 +41,7 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - [ ] A whisper conversation: back, delete with its question, the keyboard over the message box.
 - [ ] Landscape on a phone: full-screen video with chat; on a tablet still the start screen beside the channel.
 - [ ] Light theme: open and leave a channel; the clock is light over the player and dark again after.
+- [ ] Light theme: names in a busy chat; a past video's top.
 - [ ] Browse: scroll down, tap search, type fast; come back from a channel (the keyboard stays closed).
 - [ ] Following with streams in the multi-view: scroll down and up, the button folds and unfolds.
 - [ ] Player menu: open it and wait ten seconds; it stays, and the buttons go a few seconds after it is closed.

@@ -185,6 +185,3 @@ internal fun ViewerCardHistoryRow(m: ChatMessage, text: @Composable () -> Unit) 
         text()
     }
 }
-
-/** Between two lines of the card's chips: they come with room for the finger above and below, so less than nothing. */
-internal val CHIP_LINES = (-8).dp

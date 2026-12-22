@@ -1,9 +1,6 @@
 package app.ultraviolet.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -37,6 +34,7 @@ import app.ultraviolet.chat.MeStyle
 import app.ultraviolet.chat.SharedMarker
 import app.ultraviolet.chat.TimestampStyle
 import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.ui.common.ChipRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.math.abs
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,7 +76,6 @@ internal fun LazyListScope.chatDisplaySettings() {
     item { ChatDisplaySection() }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -139,7 +136,7 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         app.ultraviolet.ui.chat.PronounsSetting()
 
         Label(stringResource(R.string.settings_badges), stringResource(R.string.settings_badges_summary))
-        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipRow(Modifier.padding(horizontal = 16.dp)) {
             BadgeCategory.entries.forEach { c ->
                 val shown = c !in prefs.hiddenBadgeCategories
                 FilterChip(selected = shown, onClick = { vm.setCategory(c, !shown) }, label = { Text(stringResource(c.label)) })
@@ -147,7 +144,7 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         }
         if (prefs.hiddenBadgeSets.isNotEmpty()) {
             Hint(stringResource(R.string.settings_hidden_badges))
-            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipRow(Modifier.padding(horizontal = 16.dp)) {
                 prefs.hiddenBadgeSets.sorted().forEach { set ->
                     InputChip(
                         selected = false,

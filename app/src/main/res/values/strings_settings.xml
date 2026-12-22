@@ -4,7 +4,7 @@
     <string name="settings_heading_latency">Delay behind live</string>
     <string name="settings_heading_watching">While watching</string>
     <string name="settings_heading_ads">Ads</string>
-    <string name="settings_heading_token">Stream token</string>
+    <string name="settings_heading_token">How streams are requested</string>
     <string name="settings_heading_quality">Quality</string>
     <string name="settings_heading_picture">Picture</string>
     <string name="settings_heading_messages">Messages</string>

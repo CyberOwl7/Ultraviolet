@@ -42,6 +42,7 @@ import app.ultraviolet.R
 import app.ultraviolet.mod.db.StoredMessage
 import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.ChipRow
 
 /**
  * The user card a moderator gets by tapping a name: who this is (account and follow age), what they said here
@@ -111,7 +112,7 @@ fun UserCardSheet(
             }
             item { extras(card) }
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     TIMEOUT_PRESETS.forEach { seconds ->
                         AssistChip(
                             onClick = { vm.timeout(card.userId, name, seconds) },

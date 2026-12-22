@@ -33,14 +33,14 @@
 - The buttons over the player, on multi-view tiles and at the top of Following and Browse sit at the edge, and the volume's
   number stays on one line in a narrow player.
 - Browse: the search button goes to the search box when the list was scrolled down, and fast typing no longer loses letters.
-- Light theme: the clock and battery were dark on the player's black strip.
+- Light theme: the clock and battery were dark on the player's black strip. Past videos have that strip too.
 - Rows of tags, categories and unfinished videos on the start screen scroll to the screen's edge instead of being cut at the
   margin.
 - Multi-view: live banners leave most of the chat's room to the chat in landscape too.
 - Past videos: the last chat line ran under the navigation bar.
-- Settings search shows each result by the setting's name with its explanation under it, finds the third-party proxy, puts
-  matches at the start of a word first, and opens the right page for the stream token settings. The date
-  format shows today's date as its example.
+- Settings search shows each result by the setting's name with its explanation under it, and a choice with the setting it
+  belongs to. It finds the third-party proxy, puts matches at the start of a word first, and opens the right page for the
+  stream token settings. The date format shows today's date as its example.
 - Long poll and prediction titles, category names and conversation names end in "…" instead of being cut off.
 - The player's menu closed by itself after a few seconds, along with the buttons over the video; also in past videos.
 - Multi-view: the streams jumped up when the bar above them went; they now move with it.
@@ -49,6 +49,8 @@
 - Menus of buttons at the screen's edge touched the edge.
 - Screen readers say what the "Watch together" button is, and watch stats say "1 day" instead of "1 days".
 - Dark names in pinned messages and Twitch's purple in small text are lighter in the dark theme (darker in the light one).
+  In the light theme, pale names in chat and the latency's amber and green are darker, so they can be read.
+- Unfinished videos show the time left also when the channel's name is long.
 - The colored edge of sub, raid and announcement cards runs along the whole card, and percentages of polls and predictions
   are rounded instead of cut (64% and 35% now read 65% and 35%).
 - Times under a minute say "now" instead of "0 min. ago".
@@ -57,5 +59,5 @@
 ### Developer
 
 - Shared interface parts in `ui/common` (`ChannelRow`, `Avatar`, `SectionTitle`, `LabelBadge`, `LiveBadge`, `ErrorNote`,
-  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`, `EdgeRow`) and
+  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`, `EdgeRow`, `ChipRow`) and
   `ui/settings/SettingsRows.kt` replace each screen's own copies.

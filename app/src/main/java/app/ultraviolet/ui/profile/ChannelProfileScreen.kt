@@ -88,6 +88,7 @@ import app.ultraviolet.ui.channelextras.ChannelMenuButton
 import app.ultraviolet.ui.common.BadgeShade
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.ChatLinks
+import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.LabelBadge
 import app.ultraviolet.ui.common.LiveBadge
 import app.ultraviolet.ui.common.TextTab
@@ -365,7 +366,7 @@ private fun LazyListScope.suggestions(vm: ChannelProfileViewModel) {
 private fun LazyListScope.videos(vm: ChannelProfileViewModel) {
     item(key = "videoFilters") {
         val filter by vm.videoFilter.collectAsStateWithLifecycle()
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        ChipRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             VideoFilter.entries.forEach { f ->
                 FilterChip(selected = filter == f, onClick = { vm.setVideoFilter(f) }, label = {
                     Text(stringResource(when (f) {
@@ -403,7 +404,7 @@ private fun LazyListScope.videos(vm: ChannelProfileViewModel) {
 private fun LazyListScope.clips(vm: ChannelProfileViewModel) {
     item(key = "clipPeriods") {
         val period by vm.clipPeriod.collectAsStateWithLifecycle()
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        ChipRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             ClipPeriod.entries.forEach { c ->
                 FilterChip(selected = period == c, onClick = { vm.setClipPeriod(c) }, label = {
                     Text(stringResource(when (c) {

@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.twitch.publicapi.RedeemResult
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.common.percent
 import app.ultraviolet.ui.theme.Flame
@@ -624,7 +625,7 @@ private fun ViewerActions(
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(CHIP_LINES)) {
+    ChipRow {
         app.ultraviolet.ui.live.GiftedSubsLine(lines, userId) // "Gifted N subs here", when chat said so
         if (!isMe && chatVm.loggedIn) {
             AssistChip(onClick = { vm.inserts.insert("@$login "); onDone() }, label = { Text(stringResource(R.string.chat_mention)) })

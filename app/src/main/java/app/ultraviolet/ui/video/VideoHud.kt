@@ -328,13 +328,14 @@ private fun GearMenu(player: Player, vm: VideoPlayerViewModel, state: VideoUiSta
         IconButton(onClick = { open = true }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
         AppDropdownMenu(open, onDismissRequest = { open = false }) {
             Header(stringResource(R.string.video_quality))
+            val indent = !vm.route.isClip // in line with the download rows, which have icons
             if (state.clipQualities.isNotEmpty()) {
                 state.clipQualities.forEachIndexed { i, q ->
-                    ChoiceMenuItem(q.label, i == state.clipQuality, onClick = { vm.setClipQuality(i); open = false })
+                    ChoiceMenuItem(q.label, i == state.clipQuality, indent = indent, onClick = { vm.setClipQuality(i); open = false })
                 }
             } else {
                 val params = player.trackSelectionParameters
-                ChoiceMenuItem(stringResource(R.string.quality_auto), params.overrides.isEmpty(), onClick = {
+                ChoiceMenuItem(stringResource(R.string.quality_auto), params.overrides.isEmpty(), indent = indent, onClick = {
                     player.trackSelectionParameters = params.buildUpon().clearOverrides().build()
                     open = false
                 })
@@ -347,7 +348,7 @@ private fun GearMenu(player: Player, vm: VideoPlayerViewModel, state: VideoUiSta
                 }.sortedByDescending { (group, i, _) -> group.getTrackFormat(i).height }.distinctBy { it.third }
                 tracks.forEach { (group, i, name) ->
                     val selected = params.overrides[group.mediaTrackGroup]?.trackIndices?.contains(i) == true
-                    ChoiceMenuItem(name, selected, onClick = {
+                    ChoiceMenuItem(name, selected, indent = indent, onClick = {
                         player.trackSelectionParameters = params.buildUpon().setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i)).build()
                         open = false
                     })
@@ -356,7 +357,7 @@ private fun GearMenu(player: Player, vm: VideoPlayerViewModel, state: VideoUiSta
             HorizontalDivider()
             Header(stringResource(R.string.video_speed))
             SPEEDS.forEach { s ->
-                ChoiceMenuItem(speedLabel(s), s == state.speed, onClick = { vm.setSpeed(s); open = false })
+                ChoiceMenuItem(speedLabel(s), s == state.speed, indent = indent, onClick = { vm.setSpeed(s); open = false })
             }
             // Saving it on the phone (downloads/VideoDownloads): videos only.
             if (!vm.route.isClip) app.ultraviolet.ui.downloads.DownloadMenuSection(vm, close = { open = false })
