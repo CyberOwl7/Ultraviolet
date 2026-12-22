@@ -79,6 +79,7 @@ class NavSettingsViewModel @Inject constructor(
     fun unhide(id: String, login: String) = viewModelScope.launch { mutedChannels.setMuted(id, login, false) }
     val notify = notifications.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, NotifyPrefs())
     val navBarAtTop = home.navBarAtTop.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val navBarLabels = home.navBarLabels.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val avatarCorner = home.avatarCorner.stateIn(viewModelScope, SharingStarted.Eagerly, AvatarCorner.BottomStart)
     val swipeZones = home.swipeZones.stateIn(viewModelScope, SharingStarted.Eagerly, SwipeZones())
     val modTabAnyTime = home.modTabAnyTime.stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -93,6 +94,7 @@ class NavSettingsViewModel @Inject constructor(
     fun setQuietEnd(minute: Int) = viewModelScope.launch { notifications.setQuietEnd(minute) }
     fun unmute(id: String, login: String) = viewModelScope.launch { notifications.setMuted(id, login, false) }
     fun setNavBarAtTop(top: Boolean) = viewModelScope.launch { home.setNavBarAtTop(top) }
+    fun setNavBarLabels(on: Boolean) = viewModelScope.launch { home.setNavBarLabels(on) }
     fun setAvatarCorner(corner: AvatarCorner) = viewModelScope.launch { home.setAvatarCorner(corner) }
     fun setSwipeSplit(split: Float) = viewModelScope.launch { home.setSwipeSplit(split) }
     fun setSwipeInverted(inverted: Boolean) = viewModelScope.launch { home.setSwipeInverted(inverted) }
@@ -202,6 +204,11 @@ internal fun LazyListScope.startScreenSettings() {
             }
         }
     }
+    item(key = "home-bar-labels") {
+        val vm: NavSettingsViewModel = hiltViewModel()
+        val labels by vm.navBarLabels.collectAsStateWithLifecycle()
+        SwitchRow(stringResource(R.string.nav_bar_labels), stringResource(R.string.nav_bar_labels_summary), labels) { vm.setNavBarLabels(it) }
+    }
     item(key = "home-swipe") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val zones by vm.swipeZones.collectAsStateWithLifecycle()
@@ -282,7 +289,6 @@ internal fun LazyListScope.startScreenSettings() {
 
 /** Settings › Debug: opens the debug screen (log, report to share). */
 internal fun LazyListScope.debugSettings() {
-    item(key = "debug-divider") { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
     item(key = "debug") {
         val actions = LocalAppActions.current
         Row(

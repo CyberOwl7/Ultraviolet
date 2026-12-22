@@ -187,10 +187,9 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
         if (vm.canSend) {
             MultiChatInput(vm, rooms, default = current)
         } else {
-            Text(
+            app.ultraviolet.ui.login.GuestLoginRow(
                 stringResource(R.string.guest_chat_read_only),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
+                Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 12.dp, end = 4.dp),
             )
         }
     }

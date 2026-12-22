@@ -113,17 +113,30 @@ private val TIPS = listOf(
     Tip(R.string.tip_refresh),
     Tip(R.string.tip_earlier_chat),
     Tip(R.string.tip_floating_buttons, needsLogin = true),
+    Tip(R.string.tip_stats),
 )
 
 @HiltViewModel
-class OnboardingViewModel @Inject constructor(private val prefs: OnboardingPrefs) : ViewModel() {
+class OnboardingViewModel @Inject constructor(
+    private val prefs: OnboardingPrefs,
+    private val home: app.ultraviolet.ui.home.HomePrefs,
+    private val playback: app.ultraviolet.settings.PlaybackSettings,
+) : ViewModel() {
     private val _intro = MutableStateFlow(false)
     val intro: StateFlow<Boolean> = _intro.asStateFlow()
 
     val tipsOn: StateFlow<Boolean> = prefs.tipsOn.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** App start: show the intro on a fresh install; an app already in use counts as having seen it. */
-    fun checkIntro() = viewModelScope.launch { _intro.value = prefs.introDue() }
+    fun checkIntro() = viewModelScope.launch {
+        val due = prefs.introDue()
+        _intro.value = due
+        // A new install starts simpler: named tabs, no stats boxes. Apps already in use keep what they show.
+        if (due) {
+            home.startWithNavBarLabels()
+            playback.startWithoutStats()
+        }
+    }
 
     fun showAgain() {
         _intro.value = true

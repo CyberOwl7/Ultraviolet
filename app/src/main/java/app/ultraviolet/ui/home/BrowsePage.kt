@@ -67,6 +67,7 @@ import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
+import app.ultraviolet.ui.login.GuestLoginRow
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.StreamGrid
 import coil3.compose.AsyncImage
@@ -184,7 +185,7 @@ fun BrowsePage(
             }
             if (state.query.isNotBlank()) {
                 if (!vm.loggedIn) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "guestSearch") { Hint(stringResource(R.string.nav_search_guest)) }
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "guestSearch") { GuestLoginRow(stringResource(R.string.nav_search_guest)) }
                 }
                 if (state.searchCategories.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "searchCategories") { CategoryRow(state.searchCategories, openCategory, Modifier.animateItem()) }
@@ -192,6 +193,9 @@ fun BrowsePage(
                 items(state.searchChannels, key = { "sc:" + it.id }, span = { GridItemSpan(maxLineSpan) }) { c ->
                     // Live: the stream; offline: the channel's page.
                     SearchRow(c, onClick = { if (c.isLive) openChannel(c.login) else openProfile(c.login) }, Modifier.animateItem(), verified = c.id in state.verified)
+                }
+                if (state.nothingFound) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "searchNone") { Hint(stringResource(R.string.start_search_none, state.query.trim())) }
                 }
                 return@StreamGrid
             }
@@ -227,7 +231,7 @@ fun BrowsePage(
                         }
                     }
                     if (!vm.loggedIn) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "guestBrowse") { Hint(stringResource(R.string.nav_browse_guest)) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "guestBrowse") { GuestLoginRow(stringResource(R.string.nav_browse_guest)) }
                     }
                     state.topStreams?.let { streams ->
                         item(span = { GridItemSpan(maxLineSpan) }, key = "topTitle") { SectionTitle(stringResource(R.string.nav_top_streams), null, Modifier.animateItem()) }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Finding your way: empty lists, login prompts for guests, the start screen's menu, Settings' headings. -->
+<resources>
+    <!-- Empty lists on the start screen -->
+    <string name="start_empty_title">No channels here yet</string>
+    <string name="start_empty_text">Channels you follow show up here, live ones first. Find some in Browse, or search with the magnifying glass at the top.</string>
+    <string name="start_empty_text_guest">Log in to see the channels you follow. Without an account, tap the bookmark on a channel to keep it here on this device.</string>
+    <string name="start_nobody_live_title">Nobody is live right now</string>
+    <string name="start_nobody_live_text">Your channels are under Offline, at the top. Browse shows who else is streaming.</string>
+    <string name="start_browse">Browse live streams</string>
+    <string name="start_search_none">Nothing found for \"%1$s\". Check the spelling, or try part of the name.</string>
+
+    <string name="tip_stats">Curious how far behind live you are? The gear on the player shows latency and stats boxes under the video.</string>
+
+    <!-- Logging out -->
+    <string name="log_out_title">Log out?</string>
+    <string name="log_out_text">Go-live notifications are turned off, and your watch streak records and auto-lurk list are removed from this device. Your other settings and saved channels stay.</string>
+
+    <!-- Tab bar -->
+    <string name="nav_bar_labels">Names on the tab bar</string>
+    <string name="nav_bar_labels_summary">Show each tab\'s name next to its icon. When they don\'t all fit, only the open tab shows its name.</string>
+
+    <!-- Settings\' headings -->
+    <string name="settings_group_watching">Watching</string>
+    <string name="settings_group_chat">Chat and notifications</string>
+    <string name="settings_group_streamers">Streaks and streamers</string>
+    <string name="settings_group_app">The app</string>
+    <string name="settings_group_advanced">Advanced</string>
+</resources>
