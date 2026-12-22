@@ -185,6 +185,7 @@ internal object SettingsSearchIndex {
             R.string.autolurk_exempt_ok,
             R.string.autolurk_exempt_missing,
             R.string.autolurk_exempt_fix,
+            R.string.autolurk_notifications_missing,
             R.string.autolurk_duration,
             R.string.autolurk_explain_title,
             R.string.autolurk_explain_text,

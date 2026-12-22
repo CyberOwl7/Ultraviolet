@@ -219,6 +219,7 @@ fun ChannelMenuButton(
 ) {
     val multi by follow.multi.collectAsStateWithLifecycle()
     val mutedIds by follow.mutedIds.collectAsStateWithLifecycle()
+    val lurkIds by follow.lurkIds.collectAsStateWithLifecycle()
     var open by open
     var known by remember(channel.id, followed) { mutableStateOf(followed) }
     if (open && known == null && follow.loggedIn) {
@@ -240,6 +241,8 @@ fun ChannelMenuButton(
                 onSaved = { follow.setSaved(channel, it) },
                 muted = channel.id in mutedIds,
                 onMuted = { follow.setMuted(channel, it) },
+                lurked = channel.id in lurkIds,
+                onLurked = { follow.setLurkListed(channel, it) },
             )
         }
     }

@@ -10,6 +10,8 @@ import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.HeadsetOff
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
@@ -39,6 +41,7 @@ import app.ultraviolet.twitch.gql.FollowResult
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.nav.LocalAppActions
+import app.ultraviolet.ui.settings.rememberLurkSetup
 import app.ultraviolet.ui.stream.ConfirmDialog
 import app.ultraviolet.websession.WebSessionPurpose
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,6 +59,9 @@ import app.ultraviolet.ui.common.AppMenuItem
 data class ChannelRef(val id: String, val login: String, val displayName: String, val avatarUrl: String = "") {
     fun toUser() = User(id = id, login = login, displayName = displayName, profileImageUrl = avatarUrl)
 }
+
+/** A change to the auto-lurk list and the [message] (string resource) for it. */
+data class LurkListed(val on: Boolean, val message: Int)
 
 /** What happened when the user tapped Follow / Unfollow. */
 sealed interface FollowProblem {
@@ -82,7 +88,25 @@ class FollowActionsViewModel @Inject constructor(
     private val avatars: app.ultraviolet.channels.ChannelAvatars,
     homePrefs: app.ultraviolet.ui.home.HomePrefs,
     private val mutedChannels: app.ultraviolet.channels.MutedChannels,
+    private val streaks: app.ultraviolet.streaks.WatchStreaks,
+    private val autoLurk: app.ultraviolet.streaks.AutoLurk,
 ) : ViewModel() {
+    /** The channels on the auto-lurk list. */
+    val lurkIds: StateFlow<Set<String>> = streaks.prefs.map { p -> p.lurkChannels.map { it.id }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    private val _lurkListed = MutableStateFlow<LurkListed?>(null)
+    /** A channel just put on the auto-lurk list or taken off it. */
+    val lurkListed: StateFlow<LurkListed?> = _lurkListed.asStateFlow()
+
+    fun setLurkListed(channel: ChannelRef, on: Boolean) {
+        viewModelScope.launch {
+            streaks.setLurkListed(channel.id, channel.login, on)
+            _lurkListed.value = LurkListed(on, autoLurk.listedMessage(on))
+        }
+    }
+
+    fun lurkListedShown() { _lurkListed.value = null }
+
     /** Muted channels (MutedChannels): still followed, but in no feed or notification. */
     val mutedIds: StateFlow<Set<String>> = mutedChannels.ids.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
@@ -161,7 +185,7 @@ class FollowActionsViewModel @Inject constructor(
 }
 
 /**
- * Menu entries for a channel: its twitch.tv page (mobile / desktop), Follow or Unfollow (with an account) and
+ * Menu entries for a channel: its twitch.tv page (mobile / desktop), Follow or Unfollow and auto-lurk (with an account) and
  * saving it on the phone. [following] null = not known yet. Unfollowing asks first (via [onUnfollowRequest]).
  */
 @Composable
@@ -180,6 +204,9 @@ fun ChannelMenuItems(
     /** Null: no Mute entry. True: muted now. */
     muted: Boolean? = null,
     onMuted: (Boolean) -> Unit = {},
+    /** On the auto-lurk list (offered with an account only, as lurking needs one). */
+    lurked: Boolean = false,
+    onLurked: (Boolean) -> Unit = {},
 ) {
     val actions = LocalAppActions.current
     if (inMulti != null) {
@@ -216,6 +243,13 @@ fun ChannelMenuItems(
             },
         )
     }
+    if (loggedIn) {
+        AppMenuItem(
+            text = { Text(stringResource(if (lurked) R.string.lurk_list_turn_off else R.string.lurk_list_turn_on)) },
+            leadingIcon = { Icon(if (lurked) Icons.Default.HeadsetOff else Icons.Default.Headphones, null) },
+            onClick = { onDismiss(); onLurked(!lurked) },
+        )
+    }
     AppMenuItem(
         text = { Text(stringResource(if (saved) R.string.channel_unsave else R.string.channel_save)) },
         leadingIcon = { Icon(if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null) },
@@ -243,6 +277,15 @@ fun FollowDialogs(vm: FollowActionsViewModel, confirmUnfollow: ChannelRef?, onCo
         if (multiFull) {
             Toast.makeText(context, resources.getString(R.string.multi_full), Toast.LENGTH_SHORT).show()
             vm.multiFullShown()
+        }
+    }
+    val lurkListed by vm.lurkListed.collectAsStateWithLifecycle()
+    val lurkSetup = rememberLurkSetup()
+    LaunchedEffect(lurkListed) {
+        lurkListed?.let {
+            Toast.makeText(context, resources.getString(it.message), Toast.LENGTH_LONG).show()
+            if (it.on) lurkSetup.added()
+            vm.lurkListedShown()
         }
     }
     LaunchedEffect(done) {

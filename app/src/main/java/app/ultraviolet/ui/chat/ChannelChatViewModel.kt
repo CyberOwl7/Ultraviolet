@@ -993,30 +993,26 @@ class ChannelChatViewModel @Inject constructor(
         pressOnPage(claim, asked = true, onFailed = { _toasts.tryEmit(R.string.points_claim_page); openPage() })
     }
 
-    fun setStreakReminder(on: Boolean) {
-        val user = _channel.value ?: return
+    /** False when nothing was changed. */
+    fun setStreakReminder(on: Boolean): Boolean {
+        val user = _channel.value ?: return false
         // Nothing to keep here: say so instead of reminding for a streak that can't grow.
         if (on && _points.value?.watchStreaks == false) {
             _toasts.tryEmit(R.string.streak_off_no_reminder)
-            return
+            return false
         }
         viewModelScope.launch {
             streaks.setMarked(user.id, user.login, on)
             _toasts.tryEmit(if (on) R.string.streak_reminder_on else R.string.streak_reminder_off)
         }
+        return true
     }
 
     fun setLurkListed(on: Boolean) {
         val user = _channel.value ?: return
         viewModelScope.launch {
             streaks.setLurkListed(user.id, user.login, on)
-            _toasts.tryEmit(
-                when {
-                    !on -> R.string.lurk_list_off
-                    autoLurk.current().enabled -> R.string.lurk_list_on
-                    else -> R.string.lurk_list_on_off
-                },
-            )
+            _toasts.tryEmit(autoLurk.listedMessage(on))
         }
     }
 

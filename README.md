@@ -123,7 +123,7 @@ much more.
   rewards and power-ups from the app. Star your favorite rewards per channel and show only those.
 - **Watch streaks:** your streak count, "kept / not confirmed / at risk" on the Following page, reminders, and help
   saving a **missed streak** by watching the past broadcast (or a clip) in time.
-- **Auto-lurk:** let the app watch chosen channels in the background (muted, lowest quality) so streaks and points
+- **Auto-lurk:** hold a channel on the Following page to let the app watch it in the background (muted, lowest quality) so streaks and points
   keep counting, with a Quick Settings tile and home-screen controls.
 - **Twitch presence (opt-in):** let Twitch's own page run hidden alongside the app's player, so Twitch sees you
   watching.
@@ -214,7 +214,7 @@ also add `https://github.com/CyberOwl7/Ultraviolet` to [Obtainium](https://githu
 - Twitch has no official API for third-party players, chat extras, follows or channel points for viewers. Ultraviolet
   uses the same routes as Twitch's own website, so some features can stop working when Twitch changes things.
   [docs/FEATURES.md](docs/FEATURES.md) explains which features depend on what.
-- Background auto-lurk needs the app to be excluded from battery optimisation, and a lurked stream uses about
+- Background auto-lurk needs notifications and the app excluded from battery optimisation (it asks), and a lurked stream uses about
   100–250 MB an hour.
 
 ## Building from source

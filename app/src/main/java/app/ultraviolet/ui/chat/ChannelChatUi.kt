@@ -77,6 +77,8 @@ import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.settings.LurkSetup
+import app.ultraviolet.ui.settings.rememberLurkSetup
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
@@ -122,12 +124,32 @@ fun ChatInsertsEffect(inserts: ChatInserts, onInsert: (String) -> Unit) {
     LaunchedEffect(inserts) { inserts.texts.collect(onInsert) }
 }
 
+/** Picking the channel for watch streaks or auto-lurk; the first pick asks for what lurking needs ([LurkSetup]). */
+private class ChannelPicks(private val chatVm: ChannelChatViewModel, private val setup: LurkSetup) {
+    fun reminder(on: Boolean) {
+        // Not picked where the channel has no watch streaks (setStreakReminder says so).
+        if (chatVm.setStreakReminder(on) && on) setup.added()
+    }
+
+    fun lurkList(on: Boolean) {
+        chatVm.setLurkListed(on)
+        if (on) setup.added()
+    }
+}
+
+@Composable
+private fun rememberChannelPicks(chatVm: ChannelChatViewModel): ChannelPicks {
+    val setup = rememberLurkSetup()
+    return remember(chatVm, setup) { ChannelPicks(chatVm, setup) }
+}
+
 /**
  * The streak chip over the video (landscape with chat hidden, where the bar under the player isn't shown): the same
  * chip, ring and "kept" moment; tap for the streak sheet.
  */
 @Composable
 fun VideoStreakChip(chatVm: ChannelChatViewModel) {
+    val picks = rememberChannelPicks(chatVm)
     val points by chatVm.points.collectAsStateWithLifecycle()
     val shareable by chatVm.shareableStreak.collectAsStateWithLifecycle()
     var details by rememberSaveable { mutableStateOf(false) }
@@ -136,8 +158,8 @@ fun VideoStreakChip(chatVm: ChannelChatViewModel) {
     if (details) {
         StreakSheet(
             points,
-            onReminder = chatVm::setStreakReminder,
-            onLurkList = chatVm::setLurkListed,
+            onReminder = picks::reminder,
+            onLurkList = picks::lurkList,
             onShare = null,
             onDismiss = { details = false },
         )
@@ -147,6 +169,7 @@ fun VideoStreakChip(chatVm: ChannelChatViewModel) {
 /** Above the chat: connection state, Shared Chat, polls/predictions, channel points and streak. */
 @Composable
 fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Modifier = Modifier) {
+    val picks = rememberChannelPicks(chatVm)
     val status by vm.chatStatus.collectAsStateWithLifecycle()
     val shared by chatVm.shared.collectAsStateWithLifecycle()
     val banners by chatVm.banners.collectAsStateWithLifecycle()
@@ -166,7 +189,7 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
         app.ultraviolet.ui.live.LiveEventBanners()
         PointsRow(
             // Claiming presses Twitch's button on its page in the background; the page only opens if that fails.
-            points, onReminder = chatVm::setStreakReminder, onLurkList = chatVm::setLurkListed, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
+            points, onReminder = picks::reminder, onLurkList = picks::lurkList, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
             onRewards = if (points.canRedeem) chatVm::openRewards else null,
             // The balance comes from the twitch.tv login, which Bits and the checkout pages need too.
             onBits = if (points.balance != null) chatVm::openBits else null,
@@ -177,8 +200,8 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
     if (streakDetails) {
         StreakSheet(
             points,
-            onReminder = chatVm::setStreakReminder,
-            onLurkList = chatVm::setLurkListed,
+            onReminder = picks::reminder,
+            onLurkList = picks::lurkList,
             onShare = shareable?.let {
                 {
                     streakDetails = false

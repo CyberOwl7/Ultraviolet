@@ -139,6 +139,8 @@ class WebSessionAppTest {
         assertEquals(3, fake.asked.size)
     }
 
+    @Test fun `auto-lurk is on until turned off`() = assertTrue(app.ultraviolet.streaks.AutoLurkPrefs().enabled)
+
     @Test fun `background lurk only when everything allows it`() {
         fun blocked(
             enabled: Boolean = true,

@@ -166,8 +166,8 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 - Shared Chat: `channelId` = room it arrived in, `sourceChannelId` = room it was written in; emotes resolve per room.
 - Polls/predictions/redemptions via EventSub need the broadcaster's token → own channel only; viewers get them from
   Hermes. Pinned messages via Helix need a moderator scope. Watch streaks: "watched" after 10 min (a guess); the
-  reminder offers one-tap Lurk, never automatic (Android 12+ blocks background playback starts) unless the opt-in
-  background lurk (battery-optimisation exemption) is on; respects quiet hours.
+  reminder offers one-tap Lurk, never automatic (Android 12+ blocks background playback starts) unless the
+  background lurk (on by default, needs the battery-optimisation exemption) can start; respects quiet hours.
 - Channel points: balance/claims via website GQL with the web login (claims may need Client-Integrity →
   "Claim on Twitch's page"; opt-in accessibility auto-click `BonusClaimer` in an unattached WebView — may need a 1 px
   attached view; `.claimable-bonus__icon` not re-checked). Redeem via raw `RedeemCustomReward` (error codes other

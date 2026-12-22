@@ -20,7 +20,8 @@
     <string name="autolurk_explain_title">Let the app lurk in the background?</string>
     <string name="autolurk_explain_text">Android only lets an app start playing on its own, without your tap, when you exclude it from battery optimisation. The next screen asks for exactly that.\n\nWhat it costs: each lurk plays a whole stream in the lowest quality (about 100–250 MB an hour with video, depending on the channel) and keeps the device\'s network awake for as long as it runs, for every picked channel that goes live while you haven\'t watched. Lurks stop after the time you choose, not during quiet hours, not on low battery, and not on mobile data while background downloads are Wi-Fi only.\n\nWhether it keeps your streak is up to Twitch: it doesn\'t say how it counts streaks, nor whether viewing in another app counts. You can undo the exemption any time in Android\'s battery settings.</string>
     <string name="autolurk_explain_continue">Continue</string>
-    <string name="autolurk_exempt_missing">Not excluded from battery optimisation: you get the reminder with its Lurk button instead.</string>
+    <string name="autolurk_exempt_missing">Not excluded from battery optimisation: lurks only start while the app is open. For channels on the watch streak list you get the reminder instead.</string>
+    <string name="autolurk_notifications_missing">Notifications are not allowed: a lurk always shows one, so none starts.</string>
     <string name="autolurk_exempt_fix">Allow</string>
     <string name="autolurk_exempt_ok">Excluded from battery optimisation: the app may start lurking by itself.</string>
     <string name="autolurk_duration">Lurk for</string>
@@ -35,7 +36,7 @@
     <string name="autolurk_menu_stop">Stop auto-lurk</string>
     <string name="autolurk_menu_started">Auto-lurk on: checking your channels now</string>
     <string name="autolurk_menu_stopped">Auto-lurk off</string>
-    <string name="autolurk_menu_no_channels">Mark channels for watch streaks or auto-lurk first (the flame or headphones in a channel)</string>
+    <string name="autolurk_menu_no_channels">Mark channels for watch streaks or auto-lurk first (the flame or headphones in a channel, or hold a channel on the Following page)</string>
     <string name="autolurk_notify_text">For your watch streak, muted in the lowest quality, until %1$s.</string>
     <string name="autolurk_notify_text_turns">Auto-lurk by turns, muted in the lowest quality, until %1$s.</string>
     <string name="autolurk_notify_stop">Stop</string>

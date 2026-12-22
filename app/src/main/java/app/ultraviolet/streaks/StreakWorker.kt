@@ -150,9 +150,10 @@ class StreakWorker @AssistedInject constructor(
             for (plan in plans) {
                 val stream = plan.stream
                 if (stream.userId !in streakIds || plan.action == StreakReminder.None) continue
-                if (stream.userId in lurking || queued) continue
+                // Being watched in the app right now: nothing to remind of (looked at again on the next check).
+                if (stream.userId in lurking || queued || lurk.userHas(stream.userLogin)) continue
                 val recheck = plan.action == StreakReminder.Recheck
-                // Muted (MutedChannels): no reminder; the opt-in background lurk still keeps the streak. Posted before
+                // Muted (MutedChannels): no reminder; the background lurk still keeps the streak. Posted before
                 // it is marked: a check stopped in between reminds once more rather than never.
                 val shown = stream.userId !in muted
                 if (shown) notify(stream.userLogin, stream.userName, prefs.offerLurk, recheck)
@@ -191,7 +192,8 @@ class StreakWorker @AssistedInject constructor(
         priorityIds: Set<String>,
         lurkable: Set<String>?,
     ): List<LurkPurpose> {
-        val plans = if (lurkable == null) livePlans else livePlans.filter { it.stream.userId in lurkable }
+        // The user's own stream in the app isn't lurked as well: that lurk would end at once and the check run again, over and over.
+        val plans = livePlans.filter { (lurkable == null || it.stream.userId in lurkable) && !lurk.userHas(it.stream.userLogin) }
         if (!canNotify() || plans.isEmpty()) return lurk.sessions.value.map { it.purpose }
         val lurkedMs = streaks.lurked(plans.associate { it.stream.userId to it.stream.id })
         val candidates = plans.map { p ->
