@@ -21,6 +21,7 @@ private val Context.homePrefs by preferencesDataStore("home")
 @Singleton
 class HomePrefs @Inject constructor(@ApplicationContext private val context: Context) {
     private val barTopKey = booleanPreferencesKey("nav_bar_top")
+    private val barLabelsKey = booleanPreferencesKey("nav_bar_labels")
     private val modUserKey = stringPreferencesKey("mod_tab_user")
     private val modVisibleKey = booleanPreferencesKey("mod_tab_visible")
     private val modCheckedKey = longPreferencesKey("mod_tab_checked_at")
@@ -36,6 +37,14 @@ class HomePrefs @Inject constructor(@ApplicationContext private val context: Con
     val navBarAtTop: Flow<Boolean> = context.homePrefs.data.map { it[barTopKey] ?: false }.distinctUntilChanged()
 
     suspend fun setNavBarAtTop(top: Boolean) = context.homePrefs.edit { it[barTopKey] = top }
+
+    /** The tab bar shows the tabs' names (default: icons only; new installs start with names, see [startWithNavBarLabels]). */
+    val navBarLabels: Flow<Boolean> = context.homePrefs.data.map { it[barLabelsKey] ?: false }.distinctUntilChanged()
+
+    suspend fun setNavBarLabels(on: Boolean) = context.homePrefs.edit { it[barLabelsKey] = on }
+
+    /** A new install: names on, unless that was already chosen. */
+    suspend fun startWithNavBarLabels() = context.homePrefs.edit { if (barLabelsKey !in it) it[barLabelsKey] = true }
 
     /** Browse's quick filter tags, in the user's order (QuickFilters.DEFAULTS until changed). */
     val quickFilters: Flow<List<String>> = context.homePrefs.data.map { QuickFilters.parse(it[quickFiltersKey]) }.distinctUntilChanged()

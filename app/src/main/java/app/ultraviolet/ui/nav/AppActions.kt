@@ -27,6 +27,8 @@ data class AppActions(
     val openCategory: (id: String, name: String) -> Unit = { _, _ -> },
     /** Log in again (missing permissions) without logging out first. */
     val openRelogin: () -> Unit = {},
+    /** A guest logs in: back to the login screen (the stream playing ends). */
+    val logIn: () -> Unit = {},
     val openDebug: () -> Unit = {},
     val openWebLogin: () -> Unit = {},
     /** The start screen's Browse page searching live streams with this tag (from a tag on any stream). */

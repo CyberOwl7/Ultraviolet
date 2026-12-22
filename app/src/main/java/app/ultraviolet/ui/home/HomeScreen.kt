@@ -47,10 +47,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -58,6 +60,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -159,6 +162,7 @@ fun HomeScreen(
     // Twitch called the twitch.tv web login expired: logging in again in the app renews it (single login).
     val webExpired by app.ultraviolet.session.WebLoginHealth.expired.collectAsStateWithLifecycle()
     val barAtTop by vm.navBarAtTop.collectAsStateWithLifecycle()
+    val barLabels by vm.navBarLabels.collectAsStateWithLifecycle()
     val modTab by vm.moderationTab.collectAsStateWithLifecycle()
     val zones by vm.swipeZones.collectAsStateWithLifecycle()
     val browseTag by browse.activeTag.collectAsStateWithLifecycle()
@@ -169,6 +173,8 @@ fun HomeScreen(
     val snackbar = remember { SnackbarHostState() }
     val autoLurkMenu = rememberAutoLurkMenu()
     val unfollow = rememberUnfollowConfirmation()
+    var loggingOut by remember { mutableStateOf(false) }
+    if (loggingOut) LogOutDialog(onLogOut = { loggingOut = false; vm.signOut() }, onDismiss = { loggingOut = false })
     var menu by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
     if (showDownloads) app.ultraviolet.ui.downloads.DownloadsDialog(onDismiss = { showDownloads = false })
@@ -408,6 +414,7 @@ fun HomeScreen(
                                 HomeSection.Live, HomeSection.Activity, HomeSection.Offline -> FollowingPage(
                                     vm = following, follow = follow, guest = guest, section = section, contentPadding = contentPadding,
                                     openChannel = openChannel, onTag = ::searchTag, onUnfollowRequest = { unfollow.channel = it },
+                                    onBrowse = { select(HomePage.Browse) },
                                 )
                                 HomeSection.TopCategories, HomeSection.Recommendations, HomeSection.Networking -> BrowsePage(
                                     vm = browse, follow = follow, section = section,
@@ -484,14 +491,35 @@ fun HomeScreen(
                                 Box {
                                     BarButton(Icons.Default.MoreVert, stringResource(R.string.menu)) { menu = true }
                                     AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        // Everyday things first, a moderator's or streamer's tools after them, logging out last.
+                                        if (guest) {
+                                            AppMenuItem(
+                                                text = { Text(stringResource(R.string.log_in)) },
+                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Login, null) },
+                                                onClick = { menu = false; actions.logIn() },
+                                            )
+                                            MenuDivider()
+                                        }
                                         // Lists also refresh by pulling them down.
                                         AppMenuItem(
                                             text = { Text(stringResource(R.string.nav_refresh)) },
                                             leadingIcon = { Icon(Icons.Default.Refresh, null) },
                                             onClick = { menu = false; refreshCurrent() },
                                         )
+                                        AppMenuItem(
+                                            text = { Text(stringResource(R.string.multi_title)) },
+                                            leadingIcon = { Icon(Icons.Default.GridView, null) },
+                                            onClick = { menu = false; openMultiView() },
+                                        )
+                                        app.ultraviolet.ui.drops.DropsMenuItem { menu = false }
+                                        // Background lurk without opening a channel (streak channels first).
+                                        if (!guest) AutoLurkMenuItem(autoLurkMenu) { menu = false }
+                                        if (!guest) app.ultraviolet.ui.whispers.WhispersMenuItem { menu = false }
+                                        app.ultraviolet.ui.downloads.DownloadsMenuItem(close = { menu = false }, onOpen = { showDownloads = true })
+                                        app.ultraviolet.ui.stats.WatchStatsMenuItem(close = { menu = false }, onOpen = { showStats = true })
                                         // Moderating and running a channel need an account.
                                         if (!guest) {
+                                            MenuDivider()
                                             AppMenuItem(
                                                 text = { Text(stringResource(R.string.moderation_title)) },
                                                 leadingIcon = { Icon(Icons.Default.Shield, null) },
@@ -502,29 +530,11 @@ fun HomeScreen(
                                                 leadingIcon = { Icon(Icons.Default.Videocam, null) },
                                                 onClick = { menu = false; openStreamManager() },
                                             )
-                                        }
-                                        app.ultraviolet.ui.downloads.DownloadsMenuItem(close = { menu = false }, onOpen = { showDownloads = true })
-                                        app.ultraviolet.ui.stats.WatchStatsMenuItem(close = { menu = false }, onOpen = { showStats = true })
-                                        if (!guest) app.ultraviolet.ui.whispers.WhispersMenuItem { menu = false }
-                                        app.ultraviolet.ui.drops.DropsMenuItem { menu = false }
-                                        // Background lurk without opening a channel (streak channels first).
-                                        if (!guest) AutoLurkMenuItem(autoLurkMenu) { menu = false }
-                                        AppMenuItem(
-                                            text = { Text(stringResource(R.string.multi_title)) },
-                                            leadingIcon = { Icon(Icons.Default.GridView, null) },
-                                            onClick = { menu = false; openMultiView() },
-                                        )
-                                        if (guest) {
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.log_in)) },
-                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Login, null) },
-                                                onClick = { menu = false; vm.logIn() },
-                                            )
-                                        } else {
+                                            MenuDivider()
                                             AppMenuItem(
                                                 text = { Text(stringResource(R.string.log_out)) },
                                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
-                                                onClick = { menu = false; vm.signOut() },
+                                                onClick = { menu = false; loggingOut = true },
                                             )
                                         }
                                     }
@@ -534,14 +544,14 @@ fun HomeScreen(
                     }
                   }
                 }
-                // Icons only (their names are read out by accessibility services): compact, Settings last.
+                // Settings last. Without names (Settings › Start screen) accessibility services still read them out.
                 val tabs: @Composable () -> Unit = {
                     PillTabBar(
                         items = pages.map { it.look() },
                         selected = pages.indexOf(current),
                         onSelect = { select(pages[it]) },
                         position = { pager.currentPage + pager.currentPageOffsetFraction },
-                        showLabels = false,
+                        showLabels = barLabels,
                     )
                 }
                 // The page tabs on top (Settings › Start screen): just under the header row.
@@ -573,6 +583,22 @@ private val NAME_MIN_WIDTH = 380.dp
 private val FLING_VELOCITY = 400.dp
 private const val SCROLL_SLOP = 6f
 private const val LIST_MAX_AGE_MS = 120_000L
+
+/** Logging out takes records off the phone and needs a new login: asked first. */
+@Composable
+private fun LogOutDialog(onLogOut: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.log_out_title)) },
+        text = { Text(stringResource(R.string.log_out_text)) },
+        confirmButton = { TextButton(onClick = onLogOut) { Text(stringResource(R.string.log_out)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Between the ⋮ menu's groups. */
+@Composable
+private fun MenuDivider() = HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 /** Slides the tab bar out towards its edge and back. */
 @Composable

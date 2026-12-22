@@ -5,7 +5,7 @@
     <string name="login_continue_as_guest">Continue without login</string>
     <string name="login_guest_explained">Watch streams and read chat without a Twitch account. Channels you save stay on this device. Chatting, following and moderating need a login.</string>
     <string name="log_in">Log in</string>
-    <string name="guest_chat_read_only">Reading chat as a guest. Log in (menu on the start screen) to chat.</string>
+    <string name="guest_chat_read_only">You\'re reading chat as a guest.</string>
 
     <!-- Saved channels -->
     <string name="channel_save">Save channel</string>
@@ -16,7 +16,6 @@
     <string name="channel_unsave">Remove from saved</string>
     <string name="saved_add">Add channels</string>
     <string name="saved_add_hint">Channel names or twitch.tv links, separated by spaces, commas or new lines.</string>
-    <string name="saved_empty_guest">Save channels to find them here: tap the bookmark on a channel, or add them by name. They stay on this device.</string>
     <string name="saved_not_found">Not found on Twitch: %1$s</string>
     <string name="offline_short">Offline</string>
     <string name="add">Add</string>
@@ -96,12 +95,12 @@
     <string name="player_watch_on_twitch">Watch on twitch.tv</string>
     <string name="settings_page_scripts">Scripts</string>
     <string name="settings_page_experimental">Experimental</string>
-    <string name="settings_page_experimental_summary">Tests of what Twitch accepts: integrity tokens</string>
+    <string name="settings_page_experimental_summary">For testing what Twitch accepts. Best left alone unless something is refused</string>
     <string name="experimental_note">For testing: these may stop working whenever Twitch changes something. Each says what it sends.</string>
     <string name="minutes_watched">Report minutes watched</string>
     <string name="minutes_watched_summary">While a stream plays in the app, tell Twitch once a minute that your twitch.tv account watches it, as Twitch\'s website player does, to see whether watch streaks (and watch time) then count without Twitch presence. Only minutes in which the stream actually played are reported (background lurks included); multi-view tiles report nothing. Needs the twitch.tv login.</string>
     <string name="minutes_watched_no_login">Log in to twitch.tv (Settings, at the top) for this to send anything.</string>
-    <string name="settings_page_scripts_summary">Scriptlet rules for Twitch\'s pages in the app (uBlock Origin style)</string>
+    <string name="settings_page_scripts_summary">For experts: rules that change Twitch\'s own pages in the app (uBlock Origin style)</string>
     <string name="scripts_explain">One rule per line, as in uBlock Origin: domain##+js(name, arguments). They run at the start of Twitch\'s pages the app shows itself (Twitch presence, a channel\'s page, the bonus claim page), never on login pages. Built in: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; anything else comes from a resource list below.</string>
     <string name="scripts_warning">Scripts run on Twitch\'s pages while you\'re signed in there: only add lists you trust.</string>
     <string name="scripts_rules">Rules</string>

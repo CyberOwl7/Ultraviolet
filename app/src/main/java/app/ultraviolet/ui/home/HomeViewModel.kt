@@ -21,13 +21,14 @@ enum class HomePage { Following, Browse, Moderation, Settings }
 /** The start screen around the pages: which pages there are, the tab bar's place, the menu. (Tags: BrowseViewModel.) */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val session: SessionStore,
+    session: SessionStore,
     private val gate: ModerationTabGate,
     private val cleanup: AccountCleanup,
     prefs: HomePrefs,
 ) : ViewModel() {
     val sessionState: StateFlow<SessionState> = session.state
     val navBarAtTop: StateFlow<Boolean> = prefs.navBarAtTop.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val navBarLabels: StateFlow<Boolean> = prefs.navBarLabels.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val swipeZones: StateFlow<SwipeZones> = prefs.swipeZones.stateIn(viewModelScope, SharingStarted.Eagerly, SwipeZones())
 
     private val _moderationTab = MutableStateFlow(false)
@@ -37,11 +38,6 @@ class HomeViewModel @Inject constructor(
     init {
         // Checked again when "any time" is switched in Settings.
         viewModelScope.launch { prefs.modTabAnyTime.collectLatest { _moderationTab.value = gate.visible(anyTime = it) } }
-    }
-
-    /** Guest mode: back to the login screen. */
-    fun logIn() {
-        viewModelScope.launch { session.leaveGuest() }
     }
 
     fun signOut() {

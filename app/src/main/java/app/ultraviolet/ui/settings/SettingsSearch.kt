@@ -10,6 +10,7 @@ internal object SettingsSearch {
         SettingsPage.Appearance to intArrayOf(
             R.string.datetime_time, R.string.datetime_time_summary, R.string.datetime_date, R.string.datetime_24h, R.string.datetime_12h,
             R.string.appearance_pure_black, R.string.appearance_pure_black_summary, R.string.appearance_font_sans, R.string.appearance_font_cursive,
+            R.string.nav_bar_labels, R.string.nav_bar_labels_summary,
         ),
         SettingsPage.Scripts to intArrayOf(
             R.string.scripts_rules, R.string.scripts_sources, R.string.scripts_sources_hint, R.string.scripts_explain, R.string.scripts_update,

@@ -541,11 +541,9 @@ private fun Modifier.foldedAway(folded: Boolean): Modifier =
 /** Guests can read chat but not write: in place of the input box. */
 @Composable
 private fun GuestChatNotice() {
-    Text(
+    app.ultraviolet.ui.login.GuestLoginRow(
         stringResource(R.string.guest_chat_read_only),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
+        Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 12.dp, end = 4.dp),
     )
 }
 

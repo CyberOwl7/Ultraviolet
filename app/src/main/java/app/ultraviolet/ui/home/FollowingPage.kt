@@ -25,7 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.common.rememberCrossfadeImage
@@ -72,6 +76,8 @@ fun FollowingPage(
     openChannel: (String) -> Unit,
     onTag: (String) -> Unit,
     onUnfollowRequest: (ChannelRef) -> Unit,
+    /** To the Browse page, from an empty list. */
+    onBrowse: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val changes by follow.changes.collectAsStateWithLifecycle()
@@ -105,17 +111,9 @@ fun FollowingPage(
                 HomeSection.Activity -> activityItems(state, openProfile)
                 else -> {
                     if (feed != null && feed.live.isEmpty() && feed.offline.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "header") { EmptyNote(guest) }
-                    }
-                    if (feed != null && feed.live.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "nobodyLive") {
-                            Text(
-                                stringResource(R.string.nav_nobody_live),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "noChannels") { NoChannels(guest, onBrowse, Modifier.animateItem()) }
+                    } else if (feed != null && feed.live.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "nobodyLive") { NobodyLive(onBrowse, Modifier.animateItem()) }
                     }
                     // Categories followed in the app (category screen's pin); takes no room when there are none.
                     if (!guest) {
@@ -290,14 +288,36 @@ internal fun ScheduleReminderBell(channelId: String, login: String, name: String
     }
 }
 
-/** What the page lists, while it lists nothing. */
+/** Nothing followed or saved yet: what the page is for, and where to start. */
 @Composable
-private fun EmptyNote(guest: Boolean) {
-    Text(
-        stringResource(if (guest) R.string.saved_empty_guest else R.string.nav_following_empty),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+private fun NoChannels(guest: Boolean, onBrowse: () -> Unit, modifier: Modifier = Modifier) {
+    val logIn = app.ultraviolet.ui.nav.LocalAppActions.current.logIn
+    EmptyState(
+        Icons.Default.FavoriteBorder,
+        stringResource(R.string.start_empty_title),
+        stringResource(if (guest) R.string.start_empty_text_guest else R.string.start_empty_text),
+        modifier,
+    ) {
+        if (guest) {
+            Button(onClick = logIn) { Text(stringResource(R.string.log_in)) }
+            OutlinedButton(onClick = onBrowse) { Text(stringResource(R.string.start_browse)) }
+        } else {
+            Button(onClick = onBrowse) { Text(stringResource(R.string.start_browse)) }
+        }
+    }
+}
+
+/** There are channels, all of them offline. */
+@Composable
+private fun NobodyLive(onBrowse: () -> Unit, modifier: Modifier = Modifier) {
+    EmptyState(
+        Icons.Default.Bedtime,
+        stringResource(R.string.start_nobody_live_title),
+        stringResource(R.string.start_nobody_live_text),
+        modifier,
+    ) {
+        OutlinedButton(onClick = onBrowse) { Text(stringResource(R.string.start_browse)) }
+    }
 }
 
 /** Adds channels saved on the phone (at the bottom of the live list). */
