@@ -8,6 +8,36 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.41] – 2026-12-22
+
+### Added
+- Hold a channel on the Following page (live or offline) to put it on the auto-lurk list or take it off. The menu behind ⋮ has it too.
+- Settings › Watch streak says when notifications aren't allowed, which auto-lurk needs.
+- **Names on the tab bar** (Settings › Appearance and start screen): each tab's name next to its icon. On for new
+  installs, off for apps already in use.
+- **Empty lists say what to do:** Following without channels, or with nobody live, explains itself and has a button to
+  Browse (guests also get Log in). A search that finds nothing says so.
+- **Log in where it's needed:** guests get a Log in button in place of the chat box, in Browse and in search.
+- A tip about the latency and stats boxes.
+
+### Changed
+- Auto-lurk is on from the start. It only plays channels you picked for watch streaks or auto-lurk, and it stays off if you had turned it off. The first channel you pick asks for the Android permissions it needs.
+- **Settings** is grouped under headings (Watching, Chat and notifications, Streaks and streamers, The app,
+  Advanced), with plainer descriptions; Scripts, Experimental and Debug are last.
+- **Start screen menu** in groups: everyday things first, then the moderation and streaming tools, logging out last.
+- **Logging out asks first** and says what is removed from the device.
+- New installs start without the latency and stats boxes under the video (the gear on the player shows them). Apps
+  already in use keep them.
+- **One login sets up everything.** Right after logging in, one more tap on Twitch's Authorize also connects the TV
+  login, so redeems, bonus and drop claims, follows and cheers don't ask for anything later. After a login through the
+  browser, the same step takes the twitch.tv sign-in that streaks, drops and ad-free viewing need. It can be skipped.
+
+### Fixed
+- A short loss of connection no longer ends a background lurk and skips that stream for half an hour: the lurk waits and picks up again.
+- The channel you're watching in the app is no longer started as a background lurk over and over, nor do you get a reminder for it.
+- A request Twitch refuses for another reason than an expired login no longer uses up the login's refresh token, which
+  works only once: one less way to be logged out.
+
 ## [1.8.40] – 2026-12-21
 
 ### Added
