@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,8 +69,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -117,6 +116,7 @@ import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.playback.Ear
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.LabelBadge
+import app.ultraviolet.ui.common.LightStatusBarIcons
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
@@ -160,6 +160,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
         onDispose { view.keepScreenOn = false }
     }
 
+    LightStatusBarIcons(activity)
     Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().imePadding()
             // Landscape: the camera cutout sits at a side; keep the tiles' names and the chat box clear of it.
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
@@ -436,8 +437,7 @@ private fun StreamTile(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (backupNote != null) TileNote(backupNote, Modifier.weight(1f, fill = false))
-                Spacer(Modifier.weight(0.01f))
-                if (statusNote != null) TileNote(statusNote, Modifier.weight(1f, fill = false))
+                if (statusNote != null) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { TileNote(statusNote) }
             }
         }
         // Name, live viewers and whether it's the one heard, over a soft gradient.
@@ -448,19 +448,18 @@ private fun StreamTile(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Avatar(tile.avatarUrl, 20.dp)
-            Text(
-                tile.displayName,
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 6.dp).weight(1f, fill = false),
-            )
-            tile.viewers?.let {
-                LabelBadge(compactCount(it), LiveRed)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    tile.displayName,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 6.dp).weight(1f, fill = false),
+                )
+                tile.viewers?.let { LabelBadge(compactCount(it), LiveRed) }
             }
-            Box(Modifier.weight(0.01f))
             // Heard in one ear: which one.
             if (heard && ear != Ear.Both) {
                 Text(
@@ -631,6 +630,8 @@ private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismis
                                     headlineContent = { Text(s.userName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     supportingContent = { Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     trailingContent = { Text(compactCount(s.viewerCount), style = MaterialTheme.typography.labelMedium) },
+                                    // On the dialog itself, not in boxes of the page's colour.
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { add(s.userLogin) },
                                 )
                             }
@@ -640,7 +641,7 @@ private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismis
             }
         },
         confirmButton = { TextButton(onClick = { add(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.add)) } },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

@@ -17,14 +17,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stars
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +46,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.TextLayoutResult
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.TwitchPurple
 import kotlinx.coroutines.launch
@@ -474,25 +479,22 @@ fun MessageMenuExtras(m: ChatMessage, onDismiss: () -> Unit, decor: ChatDecor, s
         enabled = false,
     )
     decor.onMention?.let { mention ->
-        AppMenuItem(text = { Text(stringResource(R.string.chat_mention)) }, onClick = { onDismiss(); mention(m) })
+        MenuEntry(R.string.chat_mention, Icons.Default.AlternateEmail) { onDismiss(); mention(m) }
     }
-    AppMenuItem(
-        text = { Text(stringResource(R.string.chat_copy_name)) },
-        onClick = {
-            onDismiss()
-            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.login, m.login))) }
-        },
-    )
+    MenuEntry(R.string.chat_copy_name, Icons.Default.Person) {
+        onDismiss()
+        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.login, m.login))) }
+    }
     if (m.text.isNotBlank()) {
         val context = LocalContext.current
-        AppMenuItem(
-            text = { Text(stringResource(R.string.translate_message)) },
-            onClick = { onDismiss(); app.ultraviolet.ui.chat.TranslateText.open(context, m.text) },
-        )
+        MenuEntry(R.string.translate_message, Icons.Default.Translate) {
+            onDismiss()
+            app.ultraviolet.ui.chat.TranslateText.open(context, m.text)
+        }
     }
     if (showUserCard) {
         decor.onUser?.let { open ->
-            AppMenuItem(text = { Text(stringResource(R.string.chat_user_card)) }, onClick = { onDismiss(); open(m) })
+            MenuEntry(R.string.chat_user_card, Icons.Default.AccountBox) { onDismiss(); open(m) }
         }
     }
 }

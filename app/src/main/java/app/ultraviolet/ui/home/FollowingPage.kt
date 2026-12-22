@@ -1,6 +1,7 @@
 package app.ultraviolet.ui.home
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material3.IconButton
@@ -119,7 +120,7 @@ fun FollowingPage(
                 HomeSection.Activity -> activityItems(state, openProfile)
                 else -> {
                     if (feed != null && feed.live.isEmpty() && feed.offline.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "noChannels") { NoChannels(guest, onBrowse, Modifier.animateItem()) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "noChannels") { NoChannels(guest, onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
                     } else if (feed != null && feed.live.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "nobodyLive") { NobodyLive(onBrowse, Modifier.animateItem()) }
                     }
@@ -175,7 +176,12 @@ fun FollowingPage(
                     }
                     // Adding channels saved on the phone: at the end of the list, out of the way.
                     if (feed != null) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "add") { AddChannelsButton(onAdd = { adding = true }, Modifier.animateItem()) }
+                        // (An empty page has the button with its others.)
+                        if (feed.live.isNotEmpty() || feed.offline.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "add") {
+                                Box(Modifier.fillMaxWidth().animateItem(), contentAlignment = Alignment.Center) { AddChannelsButton(onAdd = { adding = true }) }
+                            }
+                        }
                         // A tip, last of all (ui/onboarding); nothing when tips are off.
                         item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { TipCard(guest, Modifier.animateItem()) }
                     }
@@ -298,7 +304,7 @@ internal fun ScheduleReminderBell(channelId: String, login: String, name: String
 
 /** Nothing followed or saved yet: what the page is for, and where to start. */
 @Composable
-private fun NoChannels(guest: Boolean, onBrowse: () -> Unit, modifier: Modifier = Modifier) {
+private fun NoChannels(guest: Boolean, onBrowse: () -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val logIn = LocalAppActions.current.logIn
     EmptyState(
         Icons.Default.FavoriteBorder,
@@ -312,6 +318,7 @@ private fun NoChannels(guest: Boolean, onBrowse: () -> Unit, modifier: Modifier 
         } else {
             Button(onClick = onBrowse) { Text(stringResource(R.string.start_browse)) }
         }
+        AddChannelsButton(onAdd)
     }
 }
 
@@ -330,12 +337,10 @@ private fun NobodyLive(onBrowse: () -> Unit, modifier: Modifier = Modifier) {
 
 /** Adds channels saved on the phone (at the bottom of the live list). */
 @Composable
-private fun AddChannelsButton(onAdd: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        OutlinedButton(onClick = onAdd) {
-            Icon(Icons.Default.Add, null, Modifier.padding(end = 6.dp))
-            Text(stringResource(R.string.saved_add))
-        }
+private fun AddChannelsButton(onAdd: () -> Unit) {
+    OutlinedButton(onClick = onAdd) {
+        Icon(Icons.Default.Add, null, Modifier.padding(end = 6.dp).size(18.dp))
+        Text(stringResource(R.string.saved_add))
     }
 }
 

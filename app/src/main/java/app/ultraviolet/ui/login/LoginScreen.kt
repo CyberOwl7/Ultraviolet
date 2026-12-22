@@ -138,7 +138,7 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
         }
         if (allowGuest && s !is LoginUiState.WaitingForApproval && s != LoginUiState.Finishing && s != LoginUiState.Done) {
             Spacer(Modifier.height(24.dp))
-            TextButton(onClick = vm::continueAsGuest) { Text(stringResource(R.string.login_continue_as_guest)) }
+            OutlinedButton(onClick = vm::continueAsGuest) { Text(stringResource(R.string.login_continue_as_guest)) }
             Hint(stringResource(R.string.login_guest_explained))
         }
     }
@@ -152,7 +152,8 @@ private fun StartButtons(vm: LoginViewModel, retry: Boolean = false) {
     }
     Spacer(Modifier.height(4.dp))
     Hint(stringResource(R.string.nav_login_in_app_explained))
-    TextButton(onClick = { vm.expiredNoticeShown(); vm.start(inApp = false) }) { Text(stringResource(R.string.nav_login_use_browser)) }
+    Spacer(Modifier.height(24.dp))
+    OutlinedButton(onClick = { vm.expiredNoticeShown(); vm.start(inApp = false) }) { Text(stringResource(R.string.nav_login_use_browser)) }
     Hint(stringResource(R.string.nav_login_browser_note))
 }
 

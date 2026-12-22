@@ -6,9 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -140,23 +142,25 @@ private fun SwatchGroup(title: String, colours: List<ColourTheme>, picked: Colou
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
     )
-    FlowRow(
-        Modifier.padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        colours.forEach { c -> Swatch(c, c == picked, prefs) { onPick(c) } }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        // As many as fit, sharing the row's whole width (less a rounding pixel, so the last one stays on it).
+        val gap = 4.dp
+        val columns = ((maxWidth + gap) / (SWATCH_MIN_WIDTH + gap)).toInt().coerceAtLeast(1)
+        val width = (maxWidth - gap * (columns - 1)) / columns - 0.5.dp
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+            colours.forEach { c -> Swatch(c, c == picked, prefs, Modifier.width(width)) { onPick(c) } }
+        }
     }
 }
 
 /** A circle in the theme's accent (for this light/dark), its name below; the picked one ringed and ticked. */
 @Composable
-private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePrefs, onClick: () -> Unit) {
+private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePrefs, modifier: Modifier, onClick: () -> Unit) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val fill = swatchOf(colour, dark, LocalContext.current, prefs)
     val mark = if (fill.luminance() > 0.5f) Color.Black else Color.White
     Column(
-        Modifier.width(68.dp).clip(MaterialTheme.shapes.small)
+        modifier.clip(MaterialTheme.shapes.small)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -184,6 +188,8 @@ private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePref
         )
     }
 }
+
+private val SWATCH_MIN_WIDTH = 68.dp
 
 private val ColourTheme.label: Int
     get() = when (this) {

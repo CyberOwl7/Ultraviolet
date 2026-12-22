@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -24,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,9 +71,14 @@ fun AppMenuItem(
     enabled = enabled,
 )
 
+/** [AppMenuItem] for a plain action: its name with an icon in front. */
+@Composable
+fun MenuEntry(@StringRes label: Int, icon: ImageVector, onClick: () -> Unit) =
+    AppMenuItem(text = { Text(stringResource(label)) }, onClick = onClick, leadingIcon = { Icon(icon, null) })
+
 /** An option of a choice menu: the chosen one ([selected]) tinted, in the accent colour and with a check mark. */
 @Composable
-fun ChoiceMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
+fun ChoiceMenuItem(label: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null) {
     val accent = MaterialTheme.colorScheme.primary
     AppMenuItem(
         text = {
@@ -82,6 +90,7 @@ fun ChoiceMenuItem(label: String, selected: Boolean, onClick: () -> Unit) {
         },
         onClick = onClick,
         modifier = if (selected) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), MaterialTheme.shapes.small) else Modifier,
+        leadingIcon = icon?.let { { Icon(it, null) } },
         trailingIcon = if (selected) {
             { Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) }
         } else {

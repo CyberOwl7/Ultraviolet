@@ -36,6 +36,9 @@ val LiveRed = Color(0xFFE91916)
 
 /** Twitch's own purple: Bits, subs and shoutouts. */
 val TwitchPurple = Color(0xFF9147FF)
+/** The two sides of a prediction, as on twitch.tv. */
+val PredictionBlue = Color(0xFF387AFF)
+val PredictionPink = Color(0xFFF5009B)
 
 /** Watch streaks and hype trains. */
 val Flame = Color(0xFFFF7A3D)

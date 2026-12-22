@@ -27,7 +27,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +61,7 @@ import app.ultraviolet.twitch.helix.sizedBoxArt
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.FullScreenDialog
+import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.parseHexColor
 import app.ultraviolet.ui.mod.relativeTime
 import app.ultraviolet.ui.nav.LocalAppActions
@@ -385,11 +385,7 @@ private fun DropRow(c: DropCampaign, d: TimedDrop, claiming: Boolean, onClaim: (
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(d.name.ifBlank { c.name }, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            LinearProgressIndicator(
-                progress = { d.fraction },
-                color = DropColor,
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-            )
+            ProgressBar({ d.fraction }, color = DropColor, height = 6.dp)
             Text(
                 when {
                     d.claimed -> stringResource(R.string.drops_claimed)

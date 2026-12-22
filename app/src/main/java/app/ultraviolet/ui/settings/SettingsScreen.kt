@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -213,7 +214,7 @@ fun SettingsScreen(
                         }
                         items(hits, key = { "hit:" + it.first.name + ":" + it.second }) { (p, text) ->
                             ListItem(
-                                headlineContent = { Text(text, maxLines = 2) },
+                                headlineContent = { Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = { Text(stringResource(p.title)) },
                                 leadingContent = { Icon(p.icon, null, tint = MaterialTheme.colorScheme.primary) },
                                 modifier = Modifier.clickable { page = p; search = "" },
@@ -347,13 +348,13 @@ private fun WebLoginSection(login: String?, expired: Boolean, onLogIn: () -> Uni
                 Spacer(Modifier.height(4.dp))
                 TextButton(onClick = onLogOut, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.web_login_log_out)) }
             } else {
+                var advanced by rememberSaveable { mutableStateOf(false) }
                 Text(
-                    stringResource(R.string.web_login_features) + "\n\n" + stringResource(R.string.web_login_summary),
+                    stringResource(R.string.web_login_features) + (if (advanced) "\n\n" + stringResource(R.string.web_login_summary) else ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onPrimaryContainer,
                 )
                 Spacer(Modifier.height(12.dp))
-                var advanced by remember { mutableStateOf(false) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = onLogIn) { Text(stringResource(R.string.web_login_button)) }
                     Spacer(Modifier.width(8.dp))

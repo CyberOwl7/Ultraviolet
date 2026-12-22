@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -75,6 +76,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Brush
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
@@ -310,6 +312,7 @@ fun HomeScreen(
                 val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
                 val cleared = stringResource(R.string.multi_cleared)
                 val undo = stringResource(R.string.multi_reset_undo)
+                val together = pluralStringResource(R.plurals.multi_watch_together, count, count)
                 LaunchedEffect(fabInteractions) {
                     fabInteractions.interactions.collectLatest { interaction ->
                         if (interaction !is PressInteraction.Press) return@collectLatest
@@ -328,8 +331,10 @@ fun HomeScreen(
                 ExtendedFloatingActionButton(
                     onClick = { if (held) held = false else openMultiView() },
                     interactionSource = fabInteractions,
-                    icon = { Icon(Icons.Default.GridView, null) },
-                    text = { Text(pluralStringResource(R.plurals.multi_watch_together, count, count)) },
+                    // Just its icon while the bars are away: the lists under it have more to show then.
+                    expanded = barVisible,
+                    icon = { Icon(Icons.Default.GridView, if (barVisible) null else together) },
+                    text = { Text(together) },
                     // Above the tab bar when that is at the bottom.
                     modifier = Modifier.padding(bottom = if (barAtTop) 0.dp else BAR_SPACE - 16.dp),
                 )
@@ -411,7 +416,9 @@ fun HomeScreen(
                     // The lists start under the header row (and the tab bar, when that is on top) and scroll under them.
                     val topInset = headerSpace + if (barAtTop) topTabsSpace else 0.dp
                     val bottomInset = if (barAtTop) 16.dp else BAR_SPACE
-                    val contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset)
+                    // The last cards scroll clear of the "Watch together" button too.
+                    val fabSpace = if (multi.size > 0) FAB_SPACE else 0.dp
+                    val contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset + fabSpace)
                     Column(Modifier.fillMaxSize()) {
                         HorizontalPager(
                             state = inner,
@@ -449,12 +456,16 @@ fun HomeScreen(
                 }
                 // One row at the very top instead of an app bar: the app's name, the page's categories and the app's
                 // actions. It slides away while scrolling down, like the tab bar; Settings has a title bar of its own.
+                // The page's colour behind it fades out by where the lists start, so the name reads over a list scrolled under it.
                 val sections = sectionsFor(current)
                 val inner = sectionPager(current)
-                HidingBar(barVisible && current != HomePage.Settings, top = true, gap = HEADER_PAD, Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = HEADER_PAD)) {
-                  BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val page = MaterialTheme.colorScheme.background
+                val fade = remember(page) { Brush.verticalGradient(0f to page, 0.7f to page.copy(alpha = 0.92f), 1f to page.copy(alpha = 0f)) }
+                HidingBar(barVisible && current != HomePage.Settings, top = true, gap = 0.dp, Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                  BoxWithConstraints(Modifier.fillMaxWidth().background(fade).padding(horizontal = 12.dp, vertical = HEADER_PAD)) {
                     // Narrow screens (or big text) with categories: the categories keep the room, the name goes.
                     val showName = sections.size <= 1 || maxWidth >= NAME_MIN_WIDTH
+                    val nameMax = maxWidth * NAME_MAX_FRACTION
                     Row(
                         Modifier.onSizeChanged { headerSpace = maxOf(HEADER_SPACE, with(density) { it.height.toDp() } + HEADER_PAD * 2) },
                         verticalAlignment = Alignment.CenterVertically,
@@ -463,7 +474,7 @@ fun HomeScreen(
                         if (showName) {
                             Text(
                                 stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp).weight(1f, fill = false),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp).widthIn(max = nameMax),
                             )
                         }
                         // The pills drop labels to fit the room they get (PillTabBar).
@@ -584,6 +595,8 @@ fun HomeScreen(
 private val BAR_SPACE = 84.dp
 /** Room for the bars' shadow past the screen's edge (HidingBar). */
 private val BAR_SHADOW = 12.dp
+/** The "Watch together" button above the tab bar, and a little air. */
+private val FAB_SPACE = 72.dp
 private val HEADER_PAD = 6.dp
 /** The header row: the compact pills' height and its padding. */
 private val HEADER_SPACE = 60.dp
@@ -591,6 +604,8 @@ private val HEADER_SPACE = 60.dp
 private val TOP_TABS_SPACE = 60.dp
 /** Narrower than this, the header row leaves out the app's name when it shows categories. */
 private val NAME_MIN_WIDTH = 380.dp
+/** The most of the header row the app's name takes (big text). */
+private const val NAME_MAX_FRACTION = 0.4f
 /** A swipe this fast (per second) moves on a page however far it got. */
 private val FLING_VELOCITY = 400.dp
 private const val SCROLL_SLOP = 6f

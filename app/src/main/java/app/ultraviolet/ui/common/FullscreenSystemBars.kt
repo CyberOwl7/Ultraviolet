@@ -2,11 +2,32 @@ package app.ultraviolet.ui.common
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+
+/**
+ * The status bar lies over black here (the player's strip, multi-view): light icons while it does, whatever the app's
+ * theme. The light theme's dark ones made the clock and the battery disappear.
+ */
+@Composable
+fun LightStatusBarIcons(activity: Activity?) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    fun set(lightBar: Boolean) {
+        activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = lightBar }
+    }
+    LaunchedEffect(dark) {
+        withFrameNanos {} // after the theme's own choice (MainActivity), made in the same frame
+        set(false)
+    }
+    DisposableEffect(dark) { onDispose { set(!dark) } }
+}
 
 /**
  * Landscape is full screen: system bars hidden, back on a swipe. Bars come back on leaving landscape or the screen,

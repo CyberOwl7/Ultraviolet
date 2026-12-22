@@ -2,7 +2,6 @@ package app.ultraviolet.ui.chat
 
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +34,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -60,7 +58,6 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,7 +65,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.twitch.publicapi.RedeemResult
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.theme.Flame
+import app.ultraviolet.ui.theme.PredictionBlue
+import app.ultraviolet.ui.theme.PredictionPink
 import app.ultraviolet.ui.theme.TwitchPurple
 import app.ultraviolet.websession.WebSessionPurpose
 import app.ultraviolet.channels.twitchChannelUrl
@@ -81,7 +81,6 @@ import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.Leaving
-import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.settings.LurkSetup
 import app.ultraviolet.ui.settings.rememberLurkSetup
@@ -118,7 +117,8 @@ fun rememberChatDecor(chatVm: ChannelChatViewModel, vm: ChannelViewModel): ChatD
             onBadge = chatVm::showBadge,
             onDismiss = vm::dismissLine,
             onUnknownChannel = chatVm::channelSeen,
-            onMention = { m -> vm.inserts.insert("@${m.login} ") },
+            // Guests can't write: no Mention or Reply in a message's menu.
+            onMention = if (chatVm.loggedIn) ({ m -> vm.inserts.insert("@${m.login} ") }) else null,
             messageExtra = clipCards,
         )
     }
@@ -304,19 +304,10 @@ internal fun PollBanner(poll: Poll, onDismiss: () -> Unit) {
             // Once it's over, the choice(s) with the most votes are marked.
             val top = if (poll.isActive || poll.totalVotes == 0) -1 else poll.choices.maxOf { it.votes }
             poll.choices.forEach { c ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (c.votes == top) "✓ " + c.title else c.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = if (c.votes == top) FontWeight.Bold else null,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text("${c.votes * 100 / total}% · ${compactCount(c.votes)}", style = MaterialTheme.typography.labelSmall)
-                }
-                val share by animateFloatAsState(c.votes / total.toFloat(), Motion.move(), label = "votes")
-                LinearProgressIndicator(progress = { share }, modifier = Modifier.fillMaxWidth().height(3.dp))
+                VoteRow(
+                    c.title, "${c.votes * 100 / total}% · ${compactCount(c.votes)}", c.votes / total.toFloat(),
+                    won = c.votes == top, style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
@@ -342,22 +333,12 @@ internal fun PredictionBanner(p: Prediction, onDismiss: () -> Unit) {
             )
             val total = p.outcomes.sumOf { it.channelPoints }.coerceAtLeast(1)
             p.outcomes.forEach { o ->
-                val color = if (o.color.equals("PINK", ignoreCase = true)) Color(0xFFF5009B) else Color(0xFF387AFF)
-                val won = p.status == "RESOLVED" && o.id == p.winningOutcomeId
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (won) "✓ " + o.title else o.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = color,
-                        fontWeight = if (won) FontWeight.Bold else null,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text("${o.channelPoints * 100 / total}% · ${compactCount(o.users)}", style = MaterialTheme.typography.labelSmall)
-                }
-                val share by animateFloatAsState(o.channelPoints / total.toFloat(), Motion.move(), label = "points")
-                LinearProgressIndicator(progress = { share }, color = color, modifier = Modifier.fillMaxWidth().height(3.dp))
+                VoteRow(
+                    o.title, "${o.channelPoints * 100 / total}% · ${compactCount(o.users)}", o.channelPoints / total.toFloat(),
+                    won = p.status == "RESOLVED" && o.id == p.winningOutcomeId,
+                    color = if (o.color.equals("PINK", ignoreCase = true)) PredictionPink else PredictionBlue,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

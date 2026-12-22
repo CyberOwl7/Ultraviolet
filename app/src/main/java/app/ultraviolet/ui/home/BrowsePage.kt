@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,9 +40,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
@@ -104,7 +108,17 @@ fun BrowsePage(
     val changes by follow.changes.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
     LaunchedEffect(searchOpen) { if (searchOpen) vm.loadCreator() }
-    LaunchedEffect(focusSearch) { if (focusSearch > 0) runCatching { focus.requestFocus() } }
+    val scroll = rememberLazyGridState()
+    // The search button: the box is the list's first item, so the list goes there first. Each press once, not again
+    // when the page comes back.
+    var focused by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(focusSearch) {
+        if (focusSearch == 0 || focusSearch == focused) return@LaunchedEffect
+        focused = focusSearch
+        scroll.scrollToItem(0)
+        withFrameNanos {} // the box is there by the next frame, also when Browse is only just opening
+        runCatching { focus.requestFocus() }
+    }
 
     val card: LazyGridScope.(List<Stream>, String) -> Unit = { streams, prefix ->
         items(streams, key = { prefix + it.id }) { s ->
@@ -132,25 +146,25 @@ fun BrowsePage(
         onRefresh = { Thumbnails.refresh(); vm.refresh() },
         modifier = Modifier.fillMaxSize(),
     ) {
-        StreamGrid(pinch, contentPadding) {
+        StreamGrid(pinch, contentPadding, scroll) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "search") {
                 Column {
-                    if (searchOpen || state.query.isNotEmpty()) OutlinedTextField(
-                        value = state.query,
+                    if (searchOpen || vm.typed.isNotEmpty()) OutlinedTextField(
+                        value = vm.typed,
                         onValueChange = vm::search,
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                         placeholder = { Text(stringResource(if (vm.loggedIn) R.string.nav_search_hint else R.string.open_channel_hint)) },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = {
                             // Clears the text; with nothing typed, closes the box.
-                            IconButton(onClick = { if (state.query.isNotEmpty()) vm.search("") else onCloseSearch() }) {
+                            IconButton(onClick = { if (vm.typed.isNotEmpty()) vm.search("") else onCloseSearch() }) {
                                 Icon(Icons.Default.Clear, stringResource(R.string.nav_clear))
                             }
                         },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = {
-                            SavedChannels.parseLogins(state.query).singleOrNull()?.let { login ->
+                            SavedChannels.parseLogins(vm.typed).singleOrNull()?.let { login ->
                                 vm.openTyped(login) { l, live -> if (live) openChannel(l) else openProfile(l) }
                             }
                         }),

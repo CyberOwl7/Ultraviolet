@@ -22,7 +22,7 @@ import app.ultraviolet.ui.common.ChoiceMenuItem
 @Composable
 fun NightModeMenuItem(onPicked: () -> Unit) {
     val on by NightMode.on.collectAsState()
-    ChoiceMenuItem(stringResource(R.string.night_mode), on, onClick = {
+    ChoiceMenuItem(stringResource(R.string.night_mode), on, icon = Icons.Filled.Bedtime, onClick = {
         NightMode.toggle()
         onPicked()
     })

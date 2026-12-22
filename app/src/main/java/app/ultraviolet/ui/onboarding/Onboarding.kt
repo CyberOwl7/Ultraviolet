@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -227,11 +228,11 @@ private fun IntroDialog(onDone: () -> Unit) {
 }
 
 @Composable
-private fun IntroPageContent(page: IntroPage) {
+private fun IntroPageContent(page: IntroPage) = BoxWithConstraints(Modifier.fillMaxSize()) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        // From the same height on every page, however long its text is: the picture and title don't jump on a swipe.
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = maxHeight * INTRO_TOP),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
         Box(
             Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
@@ -254,6 +255,9 @@ private fun IntroPageContent(page: IntroPage) {
         )
     }
 }
+
+/** How far down the intro's pages start. */
+private const val INTRO_TOP = 0.18f
 
 @Composable
 private fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {

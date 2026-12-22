@@ -97,7 +97,7 @@
     <string name="settings_page_experimental_summary">For testing what Twitch accepts. Best left alone unless something is refused</string>
     <string name="experimental_note">For testing: these may stop working whenever Twitch changes something. Each says what it sends.</string>
     <string name="minutes_watched">Report minutes watched</string>
-    <string name="minutes_watched_summary">While a stream plays in the app, tell Twitch once a minute that your twitch.tv account watches it, as Twitch\'s website player does, to see whether watch streaks (and watch time) then count without Twitch presence. Only minutes in which the stream actually played are reported (background lurks included); multi-view tiles report nothing. Needs the twitch.tv login.</string>
+    <string name="minutes_watched_summary">Tells Twitch once a minute that your twitch.tv account watches the stream, as Twitch\'s own player does, so watch streaks and watch time can count. Only while a stream really plays, background lurks and multi-view included. Needs the twitch.tv login.</string>
     <string name="minutes_watched_no_login">Log in to twitch.tv (Settings, at the top) for this to send anything.</string>
     <string name="settings_page_scripts_summary">For experts: rules that change Twitch\'s own pages in the app (uBlock Origin style)</string>
     <string name="scripts_explain">One rule per line, as in uBlock Origin: domain##+js(name, arguments). They run at the start of Twitch\'s pages the app shows itself (Twitch presence, a channel\'s page, the bonus claim page), never on login pages. Built in: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; anything else comes from a resource list below.</string>

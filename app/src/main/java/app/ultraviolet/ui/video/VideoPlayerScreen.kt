@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -137,7 +138,7 @@ fun VideoPlayerScreen(onBack: () -> Unit, vm: VideoPlayerViewModel = hiltViewMod
             video(Modifier.weight(1f).fillMaxHeight(), true)
             if (replay != null && chatShown) ReplayPanel(replay, vm, Modifier.width(LANDSCAPE_CHAT_WIDTH).fillMaxHeight())
         }
-        else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
+        else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding()) {
             video(Modifier.fillMaxWidth().aspectRatio(16f / 9f), true)
             Details(route, openProfile)
             if (replay != null) ReplayPanel(replay, vm, Modifier.weight(1f).fillMaxWidth())

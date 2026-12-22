@@ -1,6 +1,11 @@
 package app.ultraviolet.ui.channel
 
 import android.widget.Toast
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.QueryStats
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -76,6 +81,7 @@ import app.ultraviolet.settings.ResizeMode
 import app.ultraviolet.twitch.playback.VideoCodec
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.LocalPip
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.player.ClipDialog
 import app.ultraviolet.ui.player.ClipViewModel
@@ -92,7 +98,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.ui.theme.SupportPink
 import kotlinx.coroutines.delay
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -116,7 +121,6 @@ import androidx.compose.ui.semantics.semantics
 import app.ultraviolet.ui.theme.LiveRed
 import kotlin.math.roundToInt
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.ChoiceMenuItem
 
 /** The player menu's switches (besides the qualities). */
@@ -340,17 +344,19 @@ fun PlayerBox(
                     } else {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White) }
                     }
-                    Text(
-                        title,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (video is VideoState.Ready) LivePill(viewers, Modifier.padding(start = 8.dp))
-                    Spacer(Modifier.weight(0.01f))
+                    // Takes all the room there is, so the buttons after it sit at the edge.
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            title,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (video is VideoState.Ready) LivePill(viewers, Modifier.padding(start = 8.dp))
+                    }
                     if (showSupportToggle) {
                         IconButton(onClick = { onSupportMode(!supportMode); poke() }) {
                             Icon(
@@ -388,16 +394,9 @@ fun PlayerBox(
                     Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(bottom = overlayRoom).onSizeChanged { bottomRowHeight = it.height }.padding(bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (player != null) {
-                        VolumeControl(
-                            player = player,
-                            ui = ps,
-                            onUse = { poke() },
-                            onVolumeChosen = onVolumeChosen,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
+                    Box(Modifier.weight(1f)) {
+                        if (player != null) VolumeControl(player = player, ui = ps, onUse = { poke() }, onVolumeChosen = onVolumeChosen)
                     }
-                    Spacer(Modifier.weight(0.01f))
                     // Lurk at hand (the same incognito icon as the media notification's, struck through when off).
                     if (video is VideoState.Ready) {
                         IconButton(onClick = { menu.onLurk(!menu.lurking); poke() }) {
@@ -526,12 +525,15 @@ internal fun VolumeControl(
                     thumbTrackGapSize = 2.dp,
                 )
             },
-            modifier = Modifier.widthIn(max = 120.dp).semantics { contentDescription = volumeLabel },
+            // After the button and the number have their room: a narrow player shortens the slider, not the number.
+            modifier = Modifier.weight(1f, fill = false).widthIn(max = 120.dp).semantics { contentDescription = volumeLabel },
         )
         Text(
             "${(shown * 100).roundToInt()}%",
             color = Color.White.copy(alpha = 0.85f),
             style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(start = 6.dp).widthIn(min = 32.dp),
         )
     }
@@ -680,32 +682,32 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onUse: () -> Unit
                 open = false
             })
             HorizontalDivider()
-            ChoiceMenuItem(stringResource(R.string.low_latency), menu.lowLatency, onClick = {
+            ChoiceMenuItem(stringResource(R.string.low_latency), menu.lowLatency, icon = Icons.Default.Speed, onClick = {
                 menu.onLowLatency(!menu.lowLatency)
                 open = false
             })
-            ChoiceMenuItem(stringResource(R.string.playback_stats), menu.showStats, onClick = {
+            ChoiceMenuItem(stringResource(R.string.playback_stats), menu.showStats, icon = Icons.Default.QueryStats, onClick = {
                 menu.onShowStats(!menu.showStats)
                 open = false
             })
-            ChoiceMenuItem(stringResource(R.string.lurk_mode), menu.lurking, onClick = {
+            ChoiceMenuItem(stringResource(R.string.lurk_mode), menu.lurking, icon = Icons.Default.VisibilityOff, onClick = {
                 menu.onLurk(!menu.lurking)
                 open = false
             })
             app.ultraviolet.ui.player.NightModeMenuItem(onPicked = { open = false })
             app.ultraviolet.ui.player.SleepTimerMenuItem(onPicked = { open = false })
             menu.onRewind?.let { rewind ->
-                AppMenuItem(text = { Text(stringResource(R.string.rewind_menu)) }, onClick = {
+                MenuEntry(R.string.rewind_menu, Icons.Default.FastRewind) {
                     open = false
                     rewind()
-                })
+                }
             }
             menu.onMultiView?.let { multi ->
                 HorizontalDivider()
-                AppMenuItem(text = { Text(stringResource(R.string.multi_add_to)) }, onClick = {
+                MenuEntry(R.string.multi_add_to, Icons.Default.GridView) {
                     open = false
                     multi()
-                })
+                }
             }
         }
     }

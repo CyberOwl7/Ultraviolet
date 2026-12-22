@@ -14,7 +14,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.nav.cardScreen
 import app.ultraviolet.R
 import kotlinx.serialization.Serializable
@@ -105,7 +105,7 @@ fun StreamManagerScreen(
         Column(Modifier.padding(padding).fillMaxSize()) {
             PrimaryScrollableTabRow(selectedTabIndex = tab) {
                 StreamTab.entries.forEachIndexed { i, t ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(stringResource(t.label)) })
+                    TextTab(t.label, selected = tab == i) { tab = i }
                 }
             }
             val current = StreamTab.entries[tab]

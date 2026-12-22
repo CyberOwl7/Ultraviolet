@@ -162,7 +162,7 @@ fun WatchStatsDialog(onDismiss: () -> Unit, vm: WatchStatsViewModel = hiltViewMo
                 SwitchRow(stringResource(R.string.stats_keep), stringResource(R.string.stats_keep_summary), enabled) { vm.setEnabled(it) }
             }
             item {
-                TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.stats_clear)) }
+                TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.stats_clear)) }
             }
         }
     }

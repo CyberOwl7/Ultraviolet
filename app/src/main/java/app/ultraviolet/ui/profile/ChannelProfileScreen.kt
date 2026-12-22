@@ -46,7 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -85,15 +84,18 @@ import app.ultraviolet.twitch.helix.Video
 import app.ultraviolet.twitch.publicapi.ChannelProfile
 import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.channelextras.ChannelExtrasRow
+import app.ultraviolet.ui.channelextras.ChannelMenuButton
 import app.ultraviolet.ui.common.BadgeShade
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.ChatLinks
 import app.ultraviolet.ui.common.LabelBadge
 import app.ultraviolet.ui.common.LiveBadge
+import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.home.ScheduleReminderBell
+import app.ultraviolet.ui.login.GuestLoginRow
 import app.ultraviolet.ui.mod.lastLiveText
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.theme.LiveRed
@@ -127,17 +129,18 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
                 actions = {
                     IconButton(onClick = vm::refresh, enabled = !ui.loading) { Icon(Icons.Default.Refresh, stringResource(R.string.profile_refresh)) }
                     IconButton(onClick = { share(context, vm.login) }) { Icon(Icons.Default.Share, stringResource(R.string.profile_share)) }
+                    ui.user?.let { ChannelMenuButton(it, showProfile = false) } // mute, favorite, twitch.tv page...
                 },
             )
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item(key = "header") { Header(ui) }
-            item(key = "extras") { ChannelExtrasRow(ui.user, ui.stream, showProfile = false) } // follow, go-live bell, menu (twitch.tv page...)
+            item(key = "extras") { ChannelExtrasRow(ui.user, ui.stream, showProfile = false) } // tags, follow, go-live bell
             stickyHeader(key = "tabs") {
                 PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp) {
                     ProfileTab.entries.forEach { t ->
-                        Tab(selected = tab == t, onClick = { tab = t }, text = { Text(stringResource(t.label)) })
+                        TextTab(t.label, selected = tab == t) { tab = t }
                     }
                 }
             }
@@ -146,6 +149,8 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
                 ui.failed -> item(key = "failed") { Message(stringResource(R.string.profile_failed), onRetry = vm::refresh) }
                 tab == ProfileTab.About -> about(ui)
                 tab == ProfileTab.Suggestions -> suggestions(vm)
+                // Twitch lists these to accounts only.
+                !vm.loggedIn -> item(key = "logIn") { GuestLoginRow(stringResource(R.string.profile_media_guest), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
                 tab == ProfileTab.Videos -> videos(vm)
                 else -> clips(vm)
             }
@@ -156,6 +161,7 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
     val userId = ui.user?.id
     LaunchedEffect(tab, userId) {
         if (userId == null) return@LaunchedEffect
+        if (!vm.loggedIn && (tab == ProfileTab.Videos || tab == ProfileTab.Clips)) return@LaunchedEffect
         when (tab) {
             ProfileTab.Videos -> if (!vm.videos.value.loaded && !vm.videos.value.loading) vm.loadVideos()
             ProfileTab.Clips -> if (!vm.clips.value.loaded && !vm.clips.value.loading) vm.loadClips()

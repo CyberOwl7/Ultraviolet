@@ -13,6 +13,15 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - `Theme.kt` has the fixed colours that were repeated: `TwitchPurple`, `Flame`, `SupportPink` (next to `LiveRed`).
 - `ChannelExtrasRow` has the channel's name before the tags (not over the video, not on the channel's page, and not when
   offline, where the line above is the name). Its height did not change.
+- `ProgressBar` / `VoteRow` (ui/common/ProgressBar.kt) for every bar with a known share; `TextTab` for tab rows;
+  `MenuEntry` for a menu action with its icon.
+- Side pane (AppNav): 840 dp wide and 480 dp high. By width alone every larger phone on its side got it.
+- `LightStatusBarIcons` where the status bar lies over black (channel in portrait, multi-view). It waits a frame, because
+  MainActivity sets the icons for the theme in the same one.
+- A row whose buttons belong at the end gives its text `Row(Modifier.weight(1f)) { Text(weight(1f, fill = false)) … }`.
+  `weight(1f, fill = false)` beside a tiny spacer doesn't hand on the room the text leaves, and the buttons bunch up.
+- `BrowseViewModel.typed` is the search box's text; `state` arrives a moment later, which lost letters.
+- A message's menu has Mention and Reply only where `ChatDecor.onMention` is set (not for guests or past videos).
 - Left alone on purpose: the points bar and its buttons above chat, the stats boxes, the category grid, the animations.
 
 ## To check on a phone
@@ -21,4 +30,8 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - [ ] Following: Offline and Activity rows, a missed streak with Save, long press on a row.
 - [ ] Channel screen as a guest and logged in, with many tags: name, tags, bell, Follow on one line.
 - [ ] A whisper conversation: back, delete with its question, the keyboard over the message box.
+- [ ] Landscape on a phone: full-screen video with chat; on a tablet still the start screen beside the channel.
+- [ ] Light theme: open and leave a channel; the clock is light over the player and dark again after.
+- [ ] Browse: scroll down, tap search, type fast; come back from a channel (the keyboard stays closed).
+- [ ] Following with streams in the multi-view: scroll down and up, the button folds and unfolds.
 - [ ] Drops window while it reads: the spinner takes the refresh button's place.

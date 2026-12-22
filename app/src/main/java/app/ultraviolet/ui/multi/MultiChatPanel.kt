@@ -3,6 +3,7 @@ package app.ultraviolet.ui.multi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
@@ -117,7 +118,7 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
             channels = rooms.mapNotNull { it.tag }.associateBy { it.id },
             markAllChannels = !tabs,
             onDismiss = vm::dismiss,
-            onMention = { m -> vm.inserts.insert("@${m.login} ") },
+            onMention = if (vm.canSend) ({ m -> vm.inserts.insert("@${m.login} ") }) else null, // guests can't write
             messageExtra = clipCards,
             // Tap a name: the viewer card, for the channel the message was written in.
             onUser = vm::openCard,
@@ -163,25 +164,30 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
             )
         }
         // Live banners of the channels shown (polls, predictions, hype trains, pins), each under its channel's name
-        // when several are shown; scrolled when they get tall, so the chat keeps most of the room.
+        // when several are shown; scrolled when they get tall, so the chat keeps most of the room (landscape is short).
         val banners by vm.banners.collectAsStateWithLifecycle()
         val shownBanners = rooms.mapNotNull { r -> r.tag?.takeIf { it.id in visibleIds }?.let { tag -> banners[tag.id]?.let { tag to it } } }
-        if (!compact && shownBanners.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
-                shownBanners.forEach { (tag, list) ->
-                    if (visibleIds.size > 1) {
-                        Text(
-                            tag.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tag.color,
-                            modifier = Modifier.padding(start = 12.dp, top = 4.dp),
-                        )
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val bannersMax = minOf(BANNERS_MAX, maxHeight * BANNERS_MAX_FRACTION)
+            Column(Modifier.fillMaxSize()) {
+                if (!compact && shownBanners.isNotEmpty()) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = bannersMax).verticalScroll(rememberScrollState())) {
+                        shownBanners.forEach { (tag, list) ->
+                            if (visibleIds.size > 1) {
+                                Text(
+                                    tag.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tag.color,
+                                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+                                )
+                            }
+                            app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner)
+                        }
                     }
-                    app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner)
                 }
+                ChatList(shown, emptyMap(), onReply = { if (vm.canSend) vm.replyTo(it) }, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
             }
         }
-        ChatList(shown, emptyMap(), onReply = { if (vm.canSend) vm.replyTo(it) }, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
         // Tap an emote: its details, from the room the message was written in.
         app.ultraviolet.emotes.EmoteInfoHost(vm.emotes)
         if (vm.canSend) {
@@ -328,6 +334,9 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
 }
 
 private const val MAX_LENGTH = 500
+/** The most room the live banners take over the chat, and of its height. */
+private val BANNERS_MAX = 180.dp
+private const val BANNERS_MAX_FRACTION = 0.4f
 /** The channel picker's most of the input row's width (~144dp in portrait, ~112dp in the 320dp landscape chat). */
 private const val PICKER_SHARE = 0.35f
 

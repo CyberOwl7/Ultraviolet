@@ -5,14 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Train
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +38,7 @@ import app.ultraviolet.ui.chat.PollBanner
 import app.ultraviolet.ui.chat.PredictionBanner
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
@@ -119,11 +118,7 @@ private fun HypeTrainBanner(train: HypeTrain, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val done by animateFloatAsState((train.progress.toFloat() / train.goal).coerceIn(0f, 1f), Motion.move(), label = "hype")
-                LinearProgressIndicator(
-                    progress = { done },
-                    color = Flame,
-                    modifier = Modifier.fillMaxWidth().height(3.dp),
-                )
+                ProgressBar({ done }, color = Flame)
             }
         }
     }

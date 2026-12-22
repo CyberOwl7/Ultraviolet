@@ -139,7 +139,8 @@ class ChannelExtrasViewModel @Inject constructor(
 
 /**
  * Under the stream title on the channel screen: the channel's name, the stream's tags, the go-live bell for this channel (when go-live
- * notifications are on), Follow / Following (with an account) and a menu with the channel's twitch.tv page.
+ * notifications are on), Follow / Following (with an account) and the channel's menu ([ChannelMenuButton]). On the
+ * channel's own page, where the title bar has that menu, it is left out when there would be nothing in it.
  */
 @Composable
 fun ChannelExtrasRow(
@@ -147,7 +148,7 @@ fun ChannelExtrasRow(
     stream: Stream?,
     /** Called after a follow (true) or unfollow (false) of this channel went through (e.g. to reload emotes). */
     onFollowChanged: (Boolean) -> Unit = {},
-    /** The menu's "Channel page" (the app's own page): off on that page itself. */
+    /** The menu, and the channel's name: off on the channel's page itself, which has both on top. */
     showProfile: Boolean = true,
     /** Drawn over the video (landscape info overlay): no background of its own, white icons. */
     overVideo: Boolean = false,
@@ -162,15 +163,11 @@ fun ChannelExtrasRow(
     val notificationsOn by vm.notificationsOn.collectAsStateWithLifecycle()
     val muted by vm.muted.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
-    val hidden by vm.hidden.collectAsStateWithLifecycle()
     val actions = LocalAppActions.current
-    val context = LocalContext.current
-    val resources = LocalResources.current
     val unfollow = rememberUnfollowConfirmation()
-    var menu by remember { mutableStateOf(false) }
-    var search by remember { mutableStateOf(false) }
     val channel = ChannelRef(user.id, user.login, user.displayName, user.profileImageUrl)
     val tags = stream?.tags.orEmpty()
+    if (!showProfile && tags.isEmpty() && !notificationsOn && !vm.loggedIn) return
 
     // A band of its own under the stream's title; on the channel's page and over the video, just the buttons.
     val rowModifier = when {
@@ -230,61 +227,75 @@ fun ChannelExtrasRow(
                 null -> Unit
             }
         }
-        Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.nav_channel_menu, user.displayName)) }
-            AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (showProfile) {
-                    AppMenuItem(
-                        text = { Text(stringResource(R.string.profile_open)) },
-                        leadingIcon = { Icon(Icons.Default.AccountBox, null) },
-                        onClick = { menu = false; actions.openProfile(user.login) },
-                    )
-                }
-                // The chat kept on the phone (ui/chat/ChatSearchSheet.kt); on the channel screen only.
-                if (showProfile) {
-                    AppMenuItem(
-                        text = { Text(stringResource(R.string.chat_search)) },
-                        leadingIcon = { Icon(Icons.Default.Search, null) },
-                        onClick = { menu = false; search = true },
-                    )
-                }
-                app.ultraviolet.presence.PresenceMenuItem(user.login, onDone = { menu = false }) // only for picked channels
-                if (notificationsOn) {
-                    val isFavorite = user.id in favorites
-                    AppMenuItem(
-                        text = { Text(stringResource(if (isFavorite) R.string.notify_favorite_remove_menu else R.string.notify_favorite_add_menu)) },
-                        leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null) },
-                        onClick = {
-                            menu = false
-                            vm.setFavorite(user, !isFavorite)
-                            Toast.makeText(context, resources.getString(if (isFavorite) R.string.notify_favorite_removed else R.string.notify_favorite_added, user.displayName), Toast.LENGTH_SHORT).show()
-                        },
-                    )
-                }
-                val isHidden = user.id in hidden
-                AppMenuItem(
-                    text = { Text(stringResource(if (isHidden) R.string.channel_unmute else R.string.channel_mute)) },
-                    leadingIcon = { Icon(if (isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, null) },
-                    onClick = {
-                        menu = false
-                        vm.setHidden(user, !isHidden)
-                        Toast.makeText(context, resources.getString(if (isHidden) R.string.channel_unmuted else R.string.channel_muted, user.displayName), Toast.LENGTH_SHORT).show()
-                    },
-                )
-                AppMenuItem(
-                    text = { Text(stringResource(R.string.nav_open_in_browser)) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
-                    onClick = {
-                        menu = false
-                        if (!Browser.open(context, twitchChannelUrl(user.login, mobile = true))) {
-                            Toast.makeText(context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
-                        }
-                    },
-                )
-            }
-        }
+        if (showProfile) ChannelMenuButton(user, showProfile = true, vm)
     }
     }
     FollowDialogs(follow, unfollow.channel, onConfirmDismiss = { unfollow.channel = null })
+}
+
+/** The channel's ⋮ menu: its page and the chat search ([showProfile]: not on that page itself), mute, favorite, twitch.tv page. */
+@Composable
+fun ChannelMenuButton(user: User, showProfile: Boolean, vm: ChannelExtrasViewModel = hiltViewModel()) {
+    val notificationsOn by vm.notificationsOn.collectAsStateWithLifecycle()
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val hidden by vm.hidden.collectAsStateWithLifecycle()
+    val actions = LocalAppActions.current
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    var menu by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.nav_channel_menu, user.displayName)) }
+        AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (showProfile) {
+                AppMenuItem(
+                    text = { Text(stringResource(R.string.profile_open)) },
+                    leadingIcon = { Icon(Icons.Default.AccountBox, null) },
+                    onClick = { menu = false; actions.openProfile(user.login) },
+                )
+            }
+            // The chat kept on the phone (ui/chat/ChatSearchSheet.kt); on the channel screen only.
+            if (showProfile) {
+                AppMenuItem(
+                    text = { Text(stringResource(R.string.chat_search)) },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    onClick = { menu = false; search = true },
+                )
+            }
+            app.ultraviolet.presence.PresenceMenuItem(user.login, onDone = { menu = false }) // only for picked channels
+            if (notificationsOn) {
+                val isFavorite = user.id in favorites
+                AppMenuItem(
+                    text = { Text(stringResource(if (isFavorite) R.string.notify_favorite_remove_menu else R.string.notify_favorite_add_menu)) },
+                    leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null) },
+                    onClick = {
+                        menu = false
+                        vm.setFavorite(user, !isFavorite)
+                        Toast.makeText(context, resources.getString(if (isFavorite) R.string.notify_favorite_removed else R.string.notify_favorite_added, user.displayName), Toast.LENGTH_SHORT).show()
+                    },
+                )
+            }
+            val isHidden = user.id in hidden
+            AppMenuItem(
+                text = { Text(stringResource(if (isHidden) R.string.channel_unmute else R.string.channel_mute)) },
+                leadingIcon = { Icon(if (isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, null) },
+                onClick = {
+                    menu = false
+                    vm.setHidden(user, !isHidden)
+                    Toast.makeText(context, resources.getString(if (isHidden) R.string.channel_unmuted else R.string.channel_muted, user.displayName), Toast.LENGTH_SHORT).show()
+                },
+            )
+            AppMenuItem(
+                text = { Text(stringResource(R.string.nav_open_in_browser)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
+                onClick = {
+                    menu = false
+                    if (!Browser.open(context, twitchChannelUrl(user.login, mobile = true))) {
+                        Toast.makeText(context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
+                    }
+                },
+            )
+        }
+    }
     if (search) app.ultraviolet.ui.chat.ChatSearchSheet(user.id, onDismiss = { search = false })
 }

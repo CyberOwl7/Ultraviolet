@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.TextUnit
+import app.ultraviolet.ui.common.LightStatusBarIcons
 import coil3.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
 import app.ultraviolet.ui.nav.splitCard
@@ -417,6 +418,7 @@ fun ChannelScreen(
                 }
             }
             else -> Column(Modifier.fillMaxSize()) {
+                LightStatusBarIcons(activity)
                 Box(
                     Modifier.splitCard(fromTop = true).fillMaxWidth().background(Color.Black).statusBarsPadding(),
                     contentAlignment = Alignment.Center,

@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
+import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.rememberIsInPip
 import app.ultraviolet.update.AppUpdates
 import app.ultraviolet.update.AvailableUpdate
@@ -172,7 +173,7 @@ private fun UpdateStatus(
             is UpdateState.Downloading -> {
                 Text(stringResource(R.string.update_downloading, state.update.version), style = MaterialTheme.typography.bodyMedium)
                 val p = state.progress
-                if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                if (p != null) ProgressBar({ p })
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             is UpdateState.Installing -> {

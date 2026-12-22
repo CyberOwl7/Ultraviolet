@@ -63,5 +63,5 @@
     <string name="suggest_plain_words">Suggest without @ or :</string>
     <string name="suggest_plain_words_summary">Emotes and people who chatted show up for any word you type. Off: only after “:” (emotes) or “@” (people).</string>
     <string name="suggest_avatars">Avatars in people suggestions</string>
-    <string name="suggest_avatars_summary">People suggestions show their avatar; they always have a coloured frame, emotes don\'t.</string>
+    <string name="suggest_avatars_summary">People suggestions show their avatar; they always have a colored frame, emotes don\'t.</string>
 </resources>

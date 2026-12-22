@@ -37,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +65,7 @@ import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.publicapi.EmoteVariant
 import app.ultraviolet.twitch.publicapi.RedeemResult
 import app.ultraviolet.ui.common.SwitchLine
+import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
@@ -137,8 +137,8 @@ fun RewardsSheet(
                 }
             }
             SecondaryTabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.rewards_tab_rewards)) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.rewards_tab_power_ups)) })
+                TextTab(R.string.rewards_tab_rewards, selected = tab == 0) { tab = 0 }
+                TextTab(R.string.rewards_tab_power_ups, selected = tab == 1) { tab = 1 }
             }
             RedeemStatus(ui.state, onPage)
             if (tab == 1) {

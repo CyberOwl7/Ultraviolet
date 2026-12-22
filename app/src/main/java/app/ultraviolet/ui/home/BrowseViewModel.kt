@@ -1,6 +1,9 @@
 package app.ultraviolet.ui.home
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.channels.ChannelDirectory
@@ -139,6 +142,9 @@ class BrowseViewModel @Inject constructor(
         s.without(muted).withCreator(c?.takeIf { pin && it.id !in muted })
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, BrowseState())
+    /** The search text as typed, at once: [state] follows a moment later, and a text field fed from that loses letters. */
+    var typed by mutableStateOf("")
+        private set
     /** Just the tag being searched (the start screen's back button needs it, not the whole state). */
     val activeTag: StateFlow<String?> = _state.map { it.tag }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val loggedIn: Boolean get() = session.account != null
@@ -274,6 +280,7 @@ class BrowseViewModel @Inject constructor(
     fun search(query: String) {
         // Typing replaces a tag search.
         if (query.isNotEmpty()) clearTag()
+        typed = query
         _state.update { it.copy(query = query) }
         searchJob?.cancel()
         openJob?.cancel()
@@ -314,6 +321,7 @@ class BrowseViewModel @Inject constructor(
         if (clean.isEmpty()) return
         searchJob?.cancel()
         tagJob?.cancel()
+        typed = ""
         _state.update {
             it.copy(
                 query = "", searchChannels = emptyList(), searchCategories = emptyList(), searching = false,

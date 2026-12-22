@@ -17,7 +17,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.playback.ContinueWatching
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.SectionTitle
 import app.ultraviolet.ui.nav.LocalAppActions
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -92,11 +92,7 @@ private fun EntryCard(e: ContinueWatching.Entry, onOpen: () -> Unit, onRemove: (
                 }
             }
         }
-        LinearProgressIndicator(
-            progress = { e.progress },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            drawStopIndicator = {},
-        )
+        ProgressBar({ e.progress }, Modifier.padding(top = 8.dp))
     }
 }
 

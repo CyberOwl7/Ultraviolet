@@ -37,7 +37,7 @@
     <string name="update_fail_network">Couldn\'t reach GitHub. Check the connection and try again.</string>
     <string name="update_fail_corrupt">The download was damaged (its checksum didn\'t match). Try again.</string>
     <string name="update_fail_install">Android didn\'t install the update. If you built this copy yourself, it is signed with another key: install the release from GitHub once by hand.</string>
-    <string name="update_fail_cancelled">The update was cancelled.</string>
+    <string name="update_fail_cancelled">The update was canceled.</string>
     <string name="update_channel_name">App updates</string>
     <string name="update_notify_title">Ultraviolet %1$s is available</string>
     <string name="update_notify_text">Tap to see what\'s new and update.</string>

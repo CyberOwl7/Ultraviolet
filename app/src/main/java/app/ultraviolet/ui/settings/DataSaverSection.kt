@@ -4,14 +4,12 @@ import android.text.format.Formatter
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
@@ -27,6 +25,7 @@ import app.ultraviolet.settings.DataSaverPrefs
 import app.ultraviolet.settings.DataSaverSettings
 import app.ultraviolet.settings.DataUsage
 import app.ultraviolet.settings.MeteredAction
+import app.ultraviolet.ui.common.ProgressBar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
@@ -81,10 +80,7 @@ private fun DataUsageRows(vm: DataSaverViewModel, prefs: DataSaverPrefs) {
     Hint(stringResource(R.string.data_usage_month, size(month.mobileBytes), size(month.wifiBytes)))
     if (prefs.dailyCapMb > 0) {
         val cap = prefs.dailyCapMb * 1_000_000L
-        LinearProgressIndicator(
-            progress = { (today.mobileBytes.toFloat() / cap).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        )
+        ProgressBar({ (today.mobileBytes.toFloat() / cap).coerceIn(0f, 1f) }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
     ChoiceMenuRow(
         R.string.data_cap_title,

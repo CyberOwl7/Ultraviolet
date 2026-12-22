@@ -14,16 +14,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Redeem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +37,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -68,6 +64,7 @@ import app.ultraviolet.twitch.gql.DropCampaign
 import app.ultraviolet.twitch.gql.TimedDrop
 import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.ProgressBar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -215,11 +212,7 @@ private fun DropBar(
                         TextButton(onClick = { onClaim(c, dd) }) { Text(stringResource(R.string.drops_claim)) }
                 }
             }
-            LinearProgressIndicator(
-                progress = { if (full) 1f else d.fraction },
-                color = DropColor,
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp, top = 2.dp, bottom = 2.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
-            )
+            ProgressBar({ if (full) 1f else d.fraction }, Modifier.padding(end = 8.dp, top = 2.dp, bottom = 2.dp), DropColor)
         }
     }
 }

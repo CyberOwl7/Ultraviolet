@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -64,8 +66,14 @@ fun rememberStreamGrid(): PinchGridState = rememberPinchGrid(PINCH_STREAMS, defa
 
 /** The stream-card grid (Following, Browse, a category): [state]'s column width, pinch to resize. */
 @Composable
-fun StreamGrid(state: PinchGridState, contentPadding: PaddingValues, content: LazyGridScope.() -> Unit) {
+fun StreamGrid(
+    state: PinchGridState,
+    contentPadding: PaddingValues,
+    scroll: LazyGridState = rememberLazyGridState(),
+    content: LazyGridScope.() -> Unit,
+) {
     LazyVerticalGrid(
+        state = scroll,
         columns = state.cells,
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

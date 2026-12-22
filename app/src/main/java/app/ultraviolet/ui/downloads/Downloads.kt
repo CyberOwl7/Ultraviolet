@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +40,7 @@ import app.ultraviolet.downloads.VideoDownloads
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.FullScreenDialog
+import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.video.VideoPlayerViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -90,7 +90,7 @@ fun DownloadMenuSection(vm: VideoPlayerViewModel, close: () -> Unit) {
 fun DownloadsMenuItem(close: () -> Unit, onOpen: () -> Unit) {
     AppMenuItem(
         text = { Text(stringResource(R.string.downloads_title)) },
-        leadingIcon = { Icon(Icons.Default.DownloadDone, null) },
+        leadingIcon = { Icon(Icons.Default.Download, null) },
         onClick = { close(); onOpen() },
     )
 }
@@ -130,7 +130,7 @@ fun DownloadsDialog(onDismiss: () -> Unit, vm: DownloadsViewModel = hiltViewMode
                             color = if (d.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (!d.done && !d.failed) {
-                            LinearProgressIndicator(progress = { d.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                            ProgressBar({ d.percent / 100f }, Modifier.padding(top = 4.dp))
                         }
                     }
                     IconButton(onClick = { vm.downloads.remove(d.route.id) }) {
