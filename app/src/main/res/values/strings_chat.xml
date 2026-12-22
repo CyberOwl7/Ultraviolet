@@ -80,6 +80,7 @@
     <string name="lurk_list_turn_off">Take off the auto-lurk list</string>
     <string name="lurk_list_on">On the auto-lurk list: lurked in the background by turns while it\'s live</string>
     <string name="lurk_list_on_off">On the auto-lurk list. Auto-lurk is off: turn it on in Settings › Watch streak</string>
+    <string name="lurk_list_on_not_allowed">On the auto-lurk list, but Android doesn\'t let the app start it in the background yet: allow it in Settings › Watch streak</string>
     <string name="lurk_list_off">Off the auto-lurk list</string>
     <string name="points_claiming">Claiming the bonus in the background…</string>
     <string name="points_claim_page">Couldn\'t claim it in the background: opening Twitch\'s page</string>
@@ -201,7 +202,7 @@
     <string name="settings_streaks_none">No channels picked.</string>
     <string name="settings_streak_remove">Take %1$s off the watch streak list</string>
     <string name="settings_lurk_list">Auto-lurk list</string>
-    <string name="settings_lurk_list_summary">Channels you pick (the headphones above a channel\'s chat) are lurked in the background while live: first until each stream counts for your streak, then by turns, the one lurked least first. Their missed streams are saved too.</string>
+    <string name="settings_lurk_list_summary">Channels you pick (the headphones above a channel\'s chat, or hold a channel on the Following page) are lurked in the background while live: first until each stream counts for your streak, then by turns, the one lurked least first. Their missed streams are saved too.</string>
     <string name="settings_lurk_list_none">No channels picked.</string>
     <string name="settings_lurk_list_remove">Take %1$s off the auto-lurk list</string>
     <string name="settings_streak_kept">Notify me when I keep a watch streak</string>

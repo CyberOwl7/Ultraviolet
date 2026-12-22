@@ -99,7 +99,7 @@ class DropsViewModel @Inject constructor(
     fun setReporting(on: Boolean) = viewModelScope.launch { playback.setReportMinutesWatched(on) }
 
     /** Auto-lurk is on (farming needs it). */
-    val autoLurkOn: StateFlow<Boolean> = autoLurk.prefs.map { it.enabled }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val autoLurkOn: StateFlow<Boolean> = autoLurk.prefs.map { it.enabled }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     fun setLinkReminders(on: Boolean) = viewModelScope.launch { drops.prefs.setLinkReminders(on) }
 
