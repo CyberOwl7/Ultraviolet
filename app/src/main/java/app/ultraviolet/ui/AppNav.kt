@@ -110,6 +110,8 @@ import kotlinx.serialization.Serializable
 @Composable
 fun AppNav(session: SessionStore) {
     val state by session.state.collectAsStateWithLifecycle()
+    // Logged in, with the login's last step still on the login screen (LoginViewModel.finishSetup).
+    val finishing by session.finishingLogin.collectAsStateWithLifecycle()
     // Links in text (chat messages) open through here: a Twitch channel in the app, other pages in the browser or the
     // app that handles them (ChatLinks).
     val context = LocalContext.current
@@ -117,10 +119,10 @@ fun AppNav(session: SessionStore) {
     val scope = rememberCoroutineScope() // outlives MainNav, which goes when the guest session ends
     CompositionLocalProvider(LocalUriHandler provides links) {
         Surface(Modifier.fillMaxSize()) {
-            when (state) {
-                SessionState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                SessionState.LoggedOut -> LoginScreen()
-                is SessionState.LoggedIn, SessionState.Guest -> MainNav(guest = state == SessionState.Guest, logIn = { scope.launch { session.leaveGuest() } })
+            when {
+                state == SessionState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                state == SessionState.LoggedOut || finishing -> LoginScreen()
+                else -> MainNav(guest = state == SessionState.Guest, logIn = { scope.launch { session.leaveGuest() } })
             }
         }
     }

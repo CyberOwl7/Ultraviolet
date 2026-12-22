@@ -57,7 +57,7 @@
     <string name="nav_login_in_app_steps">Sign in to twitch.tv below if asked, then tap Activate / Authorize. The app finishes by itself. Google and Apple sign-in don\'t work inside apps: use your Twitch username and password, or the browser.</string>
     <string name="nav_login_no_google">Google and Apple don\'t allow signing in inside apps. Use your Twitch username and password here, or \"Use browser instead\".</string>
     <string name="nav_login_one_login">One login for everything: this twitch.tv sign-in also covers ad-free viewing with Turbo or subs, Bits, subscribing, follows, channel points and drops. It is kept encrypted on this device, sent only to Twitch, and you can log out of it in Settings.</string>
-    <string name="nav_login_browser_note">In the browser, Ultraviolet can\'t keep your twitch.tv sign-in: Turbo, subs and Bits then need one more sign-in in Settings.</string>
+    <string name="nav_login_browser_note">In the browser, Ultraviolet can\'t keep your twitch.tv sign-in, so you sign in a second time inside the app right after. Logging in inside the app takes one sign-in.</string>
     <string name="nav_login_expired">The Twitch login for %1$s expired or was revoked (logins end after 30 days without use, or when the app is disconnected on twitch.tv). Log in again to carry on.</string>
     <string name="nav_advanced">Advanced…</string>
 
