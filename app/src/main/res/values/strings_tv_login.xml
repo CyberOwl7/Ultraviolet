@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tv_login_section">TV login (follows, claims and cheers)</string>
-    <string name="tv_login_summary">Twitch\'s own Android TV app isn\'t asked for an integrity check. Approve the app as a TV once (one more Authorize tap on Twitch\'s page) and follows, bonus claims, redeems, cheers and drop claims are tried with that login first, without opening Twitch\'s page. If Twitch refuses it, the app goes the usual way.</string>
+    <string name="tv_login_summary">Twitch\'s own Android TV app isn\'t asked for an integrity check. Logging in sets this up as its last step; if you skipped that, or logged in with an older version, approve it here once. Then follows, bonus claims, redeems, cheers and drop claims are tried with that login first, without opening Twitch\'s page. If Twitch refuses it, the app goes the usual way.</string>
     <string name="tv_login_as">Connected as %1$s</string>
     <string name="tv_login_disconnect">Disconnect</string>
     <string name="tv_login_needs_web">Log in to twitch.tv above first.</string>
@@ -10,4 +10,10 @@
     <string name="tv_login_waiting">Waiting for Authorize on Twitch\'s page (code %1$s). Come back here afterwards.</string>
     <string name="tv_login_failed">Didn\'t work: %1$s</string>
     <string name="websession_page_activate">Signed in as %1$s for this page only. Tap Authorize to let Ultraviolet use the TV login for follows, claims and cheers, then go back.</string>
+    <string name="login_last_step_title">Last step: one more tap</string>
+    <string name="login_last_step_authorize">You\'re logged in. Tap Activate / Authorize once more, so channel point redeems, bonus and drop claims, follows and cheers work without asking you again. Twitch calls this one a TV app.</string>
+    <string name="login_last_step_sign_in">You\'re logged in. The app can\'t see your browser\'s sign-in, so sign in here once with your Twitch username and password and tap Activate / Authorize. Redeems, watch streaks, drops, follows and ad-free viewing with Turbo or subs then work without asking you again.</string>
+    <string name="login_last_step_no_google">Google and Apple don\'t allow signing in inside apps. Use your Twitch username and password here (you can set a password on twitch.tv under Security), or skip this step.</string>
+    <string name="login_last_step_skip_note">You can also do this later at the top of Settings.</string>
+    <string name="login_last_step_skip">Skip</string>
 </resources>

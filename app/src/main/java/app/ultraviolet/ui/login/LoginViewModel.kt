@@ -10,6 +10,9 @@ import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.NetworkDiagnostics
 import dagger.hilt.android.qualifiers.ApplicationContext
 import app.ultraviolet.session.Account
+import app.ultraviolet.session.LoginSetup
+import app.ultraviolet.session.TvLoginStore
+import app.ultraviolet.session.WebLoginHealth
 import app.ultraviolet.session.AccountCleanup
 import app.ultraviolet.session.PendingLoginStore
 import app.ultraviolet.session.SessionState
@@ -21,14 +24,19 @@ import app.ultraviolet.twitch.auth.DeviceCodeResult
 import app.ultraviolet.twitch.auth.TokenProvider
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.ui.weblogin.WebLoginCleanup
+import app.ultraviolet.websession.WebSessionCookies
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.OkHttpClient
 import javax.inject.Inject
+import kotlin.coroutines.resume
 
 sealed interface LoginUiState {
     data object MissingClientId : LoginUiState
@@ -41,6 +49,12 @@ sealed interface LoginUiState {
      */
     data class WaitingForApproval(val code: DeviceCode, val inApp: Boolean) : LoginUiState
     data object Finishing : LoginUiState
+
+    /**
+     * Logged in and kept; twitch.tv is open once more at [url] for what the login didn't bring yet (LoginSetup).
+     * [signIn]: the user has to sign in there (the login was approved in the browser); otherwise one tap on Authorize.
+     */
+    data class LastStep(val url: String, val signIn: Boolean) : LoginUiState
 
     /** Logged in (the start screen takes over; a "log in again" screen closes itself). */
     data object Done : LoginUiState
@@ -55,8 +69,10 @@ sealed interface LoginUiState {
  * One login for everything: approved in-app, the twitch.tv sign-in the user just made in the web view (its
  * "auth-token" cookie) is kept as the web login too (WebLoginStore: ad-free subs/Turbo, Bits, follows, points, drops;
  * sent only to Twitch), so no second sign-in is needed. It is kept only when it belongs to the account that approved
- * the code. Afterwards the web view's cookies and storage are wiped. Approved in the browser, the app can't see that
- * sign-in: the web login is then left as it was (Settings offers the one extra sign-in).
+ * the code. The Android TV login (TvLoginStore: redeems, claims, follows and cheers without Twitch's integrity check)
+ * is approved right after, in the same signed-in web view, with one more tap on Authorize ([finishSetup]). Afterwards
+ * the web view's cookies and storage are wiped. Approved in the browser, the app can't see that sign-in: the same
+ * last step then asks for it, once. The login is kept before that step, which can be skipped (Settings has both).
  */
 @HiltViewModel
 class LoginViewModel @Inject constructor(
@@ -64,6 +80,7 @@ class LoginViewModel @Inject constructor(
     private val session: SessionStore,
     private val pending: PendingLoginStore,
     private val webLogin: WebLoginStore,
+    private val tvLogin: TvLoginStore,
     private val cleanup: AccountCleanup,
     private val http: OkHttpClient,
     @ApplicationContext private val context: Context,
@@ -78,6 +95,7 @@ class LoginViewModel @Inject constructor(
     fun expiredNoticeShown() = session.expiredNoticeShown()
 
     private var job: Job? = null
+    private var lastStep: Job? = null
     private val webViewWorks = WebLoginCleanup.webViewWorks()
 
     init {
@@ -163,9 +181,19 @@ class LoginViewModel @Inject constructor(
                     } else if (approvedInApp) {
                         DebugLog.warn("auth", "Approved in the app, but no twitch.tv cookie found: web login unchanged")
                     }
-                    WebLoginCleanup.clearWebView()
-                    session.signIn(result.tokens, Account(user.id, user.login, user.displayName, user.profileImageUrl))
-                    _state.value = LoginUiState.Done
+                    // The start screen waits for the last step; a "log in again" screen is on top of it already.
+                    val hold = session.state.value == SessionState.LoggedOut
+                    if (hold) session.setFinishingLogin(true)
+                    try {
+                        session.signIn(result.tokens, Account(user.id, user.login, user.displayName, user.profileImageUrl))
+                        // The login stands: whatever goes wrong in the last step doesn't undo it.
+                        catching { finishSetup(user.id, user.login) }
+                            .orElse { e -> DebugLog.warn("auth", "Login setup not finished (${DebugLog.kind(e)})") }
+                    } finally {
+                        WebSessionCookies.wipe(context)
+                        _state.value = LoginUiState.Done
+                        if (hold) session.setFinishingLogin(false)
+                    }
                 }
             }
         }.orElse { e ->
@@ -173,6 +201,81 @@ class LoginViewModel @Inject constructor(
             DebugLog.error("auth", "Login failed (${DebugLog.kind(e)})")
             fail(NetworkDiagnostics.explain(context, e))
         }
+    }
+
+    /**
+     * The login's last step, in the web view that is still signed in: approve the TV login (one tap), and sign in to
+     * twitch.tv when the login came from the browser. Ends when both are there, when Twitch says no, or on [skipLastStep].
+     */
+    private suspend fun finishSetup(userId: String, login: String) {
+        if (!webViewWorks) return
+        webLogin.awaitLoaded()
+        val setup = LoginSetup.of(login, webLogin.login.value, WebLoginHealth.expired.value, tvLogin.tokenFor(userId) != null)
+        if (!setup.needed) return
+        val code = if (setup.tvLogin) {
+            catching { tvLogin.start() }.orElse { e ->
+                DebugLog.warn("auth", "TV login not started (${DebugLog.kind(e)})")
+                null
+            }
+        } else {
+            null
+        }
+        if (code == null && !setup.webLogin) return
+        // Approved in the browser with a web login already on the phone: the page opens signed in with that one.
+        val stored = webLogin.token
+        if (!setup.webLogin && stored != null && WebLoginCleanup.authTokenCookie() == null) {
+            suspendCancellableCoroutine<Unit> { cont -> WebSessionCookies.restore(context, stored) { if (cont.isActive) cont.resume(Unit) } }
+        }
+        WebSessionCookies.keepSignedIn(context)
+        val signIn = setup.webLogin && WebLoginCleanup.authTokenCookie() == null
+        DebugLog.log("auth", "Login's last step (web login ${setup.webLogin}, TV login ${code != null})")
+        coroutineScope {
+            lastStep = launch {
+                var tvDone = false
+                val web = if (setup.webLogin) launch { keepWebLogin(userId, stopAfterNext = { tvDone }) } else null
+                _state.value = LoginUiState.LastStep(code?.verificationUri ?: TWITCH_LOGIN_URL, signIn)
+                if (code != null) {
+                    catching { tvLogin.await(code).getOrThrow() }
+                        .orElse { e -> DebugLog.warn("auth", "TV login not kept (${DebugLog.kind(e)})") }
+                    tvDone = true
+                }
+                web?.join()
+            }
+        }
+        _state.value = LoginUiState.Finishing
+    }
+
+    /**
+     * Looks for the twitch.tv sign-in in the web view every second and keeps it as the web login. Ends once kept, or
+     * with one last look after [stopAfterNext] says so. A cookie Twitch or the account check turns down is tried
+     * [COOKIE_TRIES] times (the check may just have lost the connection).
+     */
+    private suspend fun keepWebLogin(userId: String, stopAfterNext: () -> Boolean) {
+        var tried: String? = null
+        var tries = 0
+        while (true) {
+            val last = stopAfterNext()
+            val cookie = WebLoginCleanup.authTokenCookie()
+            if (cookie != tried) {
+                tried = cookie
+                tries = 0
+            }
+            if (cookie != null && tries < COOKIE_TRIES) {
+                tries++
+                val kept = webLogin.save(cookie, expectedUserId = userId)
+                if (kept.isSuccess) {
+                    DebugLog.log("auth", "twitch.tv web login kept in the last step")
+                    return
+                }
+            }
+            if (last) return
+            delay(COOKIE_CHECK_MS)
+        }
+    }
+
+    /** "Skip": the login is kept as it is; Settings has the rest. */
+    fun skipLastStep() {
+        lastStep?.cancel()
     }
 
     private fun fail(message: String) {
@@ -198,5 +301,11 @@ class LoginViewModel @Inject constructor(
         _state.value = LoginUiState.Idle
         WebLoginCleanup.clearWebView()
         viewModelScope.launch { pending.clear() }
+    }
+
+    private companion object {
+        const val TWITCH_LOGIN_URL = "https://www.twitch.tv/login"
+        const val COOKIE_CHECK_MS = 1_000L
+        const val COOKIE_TRIES = 3
     }
 }

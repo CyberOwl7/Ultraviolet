@@ -14,6 +14,7 @@ import app.ultraviolet.twitch.auth.DeviceCodeAuth
 import app.ultraviolet.twitch.auth.Scopes
 import app.ultraviolet.twitch.auth.TokenProvider
 import app.ultraviolet.twitch.auth.TokenSet
+import app.ultraviolet.twitch.catching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -79,6 +80,15 @@ class SessionStore @Inject constructor(
     val expiredAccount: StateFlow<String?> = _expired.asStateFlow()
 
     fun expiredNoticeShown() { _expired.value = null }
+
+    private val _finishingLogin = MutableStateFlow(false)
+    /**
+     * A login just made is kept already, but the login screen still has its last step on ([LoginSetup]): the start
+     * screen waits for it. In memory only, so an app closed meanwhile simply starts logged in.
+     */
+    val finishingLogin: StateFlow<Boolean> = _finishingLogin.asStateFlow()
+
+    fun setFinishingLogin(on: Boolean) { _finishingLogin.value = on }
 
     @Serializable
     private data class Stored(val tokens: TokenSet, val account: Account)
@@ -157,7 +167,16 @@ class SessionStore @Inject constructor(
         }
     }
 
-    override suspend fun refreshAfterRejection(rejected: String): String? = refresh(rejected)
+    /**
+     * A 401 isn't always about the token (a missing scope, another user's ID in the request). A refresh token works
+     * once, and every exchange is a chance to lose the login, so Twitch is asked first whether the token is still good:
+     * then there is nothing to refresh and the request's own error stands.
+     */
+    override suspend fun refreshAfterRejection(rejected: String): String? {
+        val inUse = mutex.withLock { current?.tokens?.accessToken }
+        if (inUse == rejected && catching { auth.validate(rejected) }.getOrNull() != null) return null
+        return refresh(rejected)
+    }
 
     /**
      * Refreshes unless another caller already did; logs out when Twitch no longer accepts the refresh token.

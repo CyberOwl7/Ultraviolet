@@ -64,6 +64,10 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
         InAppApproval(s, vm, modifier)
         return
     }
+    if (s is LoginUiState.LastStep) {
+        LastStep(s, vm, modifier)
+        return
+    }
     val expired by vm.expiredAccount.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -93,6 +97,7 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
             }
             LoginUiState.Idle -> StartButtons(vm)
             LoginUiState.Starting, LoginUiState.Finishing, LoginUiState.Done -> CircularProgressIndicator()
+            is LoginUiState.LastStep -> Unit // its own screen, above
             is LoginUiState.WaitingForApproval -> {
                 Text(stringResource(R.string.login_enter_code))
                 Spacer(Modifier.height(12.dp))
@@ -183,6 +188,43 @@ private fun InAppApproval(s: LoginUiState.WaitingForApproval, vm: LoginViewModel
                 Text(stringResource(R.string.login_waiting), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { vm.useBrowser(true) }) { Text(stringResource(R.string.nav_login_use_browser)) }
                 TextButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+    }
+}
+
+/** The login's last step on twitch.tv: one more Authorize, after a browser login with a sign-in before it. */
+@Composable
+private fun LastStep(s: LoginUiState.LastStep, vm: LoginViewModel, modifier: Modifier) {
+    var blockedSignIn by remember { mutableStateOf(false) }
+    Surface(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(stringResource(R.string.login_last_step_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(
+                        when {
+                            blockedSignIn -> R.string.login_last_step_no_google
+                            s.signIn -> R.string.login_last_step_sign_in
+                            else -> R.string.login_last_step_authorize
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (blockedSignIn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TwitchLoginWebView(
+                url = s.url,
+                onBlockedSignIn = { blockedSignIn = true },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.login_last_step_skip_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f).padding(8.dp),
+                )
+                TextButton(onClick = vm::skipLastStep) { Text(stringResource(R.string.login_last_step_skip)) }
             }
         }
     }

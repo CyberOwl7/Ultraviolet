@@ -10,9 +10,11 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   the app with the code already filled in; sign in there if asked and tap Authorize, and the app finishes by itself.
   One login covers everything: the same sign-in is kept as the twitch.tv web login (see "Ad-free with your Twitch
   account" below; only when it belongs to the account that approved the code), so Turbo, subs, Bits, follows, points
-  and drops need no second sign-in; the login page's cookies and storage are wiped afterwards. **Use browser
+  and drops need no second sign-in. Right after it, still signed in on the same page, a skippable last step has
+  Twitch's Authorize tapped once more for the Android TV login (`LoginSetup`, `LoginViewModel.finishSetup`), which
+  redeems, claims, follows and cheers are tried with first. The login page's cookies and storage are wiped afterwards. **Use browser
   instead** shows the code to approve in the phone's browser (it always opens in a browser, even when Twitch's own
-  app is installed; the app can't keep the browser's twitch.tv sign-in, so Settings then asks for it once). Google
+  app is installed; the app can't keep the browser's twitch.tv sign-in, so that last step then asks to sign in once more, in the app). Google
   and Apple sign-in don't work inside apps: use the Twitch username and password, or the
   browser. The app keeps waiting if the phone closes it in the meantime. The login is stored encrypted with a key
   from the Android Keystore, refreshed and validated (hourly) automatically; an expired or revoked login brings you

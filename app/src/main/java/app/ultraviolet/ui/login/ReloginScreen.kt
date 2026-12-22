@@ -28,7 +28,7 @@ fun ReloginScreen(onDone: () -> Unit, vm: LoginViewModel = hiltViewModel()) {
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             LoginFlow(vm, allowGuest = false)
-            if (state !is LoginUiState.WaitingForApproval) {
+            if (state !is LoginUiState.WaitingForApproval && state !is LoginUiState.LastStep) {
                 IconButton(onClick = onDone, modifier = Modifier.safeDrawingPadding()) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                 }
