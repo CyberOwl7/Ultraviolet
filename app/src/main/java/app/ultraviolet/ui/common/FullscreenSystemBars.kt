@@ -2,6 +2,7 @@ package app.ultraviolet.ui.common
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -10,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -57,3 +59,10 @@ fun FullscreenSystemBars(activity: Activity?, landscape: Boolean) {
     }
     DisposableEffect(Unit) { onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
 }
+
+/**
+ * Whether the full screen button does something: it turns the screen, which Android 16 and later no longer let an app do
+ * on tablets and unfolded foldables.
+ */
+@Composable
+fun canTurnScreen(): Boolean = Build.VERSION.SDK_INT < 36 || LocalConfiguration.current.smallestScreenWidthDp < 600

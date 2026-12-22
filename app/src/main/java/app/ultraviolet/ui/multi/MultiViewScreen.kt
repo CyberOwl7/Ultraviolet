@@ -3,8 +3,10 @@ package app.ultraviolet.ui.multi
 import android.content.res.Configuration
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,8 +70,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -117,6 +117,7 @@ import app.ultraviolet.playback.Ear
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.LabelBadge
 import app.ultraviolet.ui.common.LightStatusBarIcons
+import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
@@ -164,7 +165,12 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
     Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().imePadding()
             // Landscape: the camera cutout sits at a side; keep the tiles' names and the chat box clear of it.
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
-        AnimatedVisibility((chrome || tiles.isEmpty()) && !typing, enter = fadeIn(), exit = fadeOut()) {
+        // Folds as it fades: the streams move up with it instead of jumping when it is gone.
+        AnimatedVisibility(
+            (chrome || tiles.isEmpty()) && !typing,
+            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+            exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+        ) {
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -503,7 +509,7 @@ private fun TileMenu(
     vm: MultiViewModel,
     openChannel: (String) -> Unit,
 ) {
-    AppDropdownMenu(expanded, onDismissRequest = onDismiss) {
+    AppDropdownMenu(expanded, onDismissRequest = onDismiss, fromEdge = 8.dp) {
         if (!heard || heardCount > 1) {
             AppMenuItem(
                 text = { Text(stringResource(R.string.multi_listen)) },
@@ -626,14 +632,16 @@ private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismis
                         )
                         LazyColumn(Modifier.heightIn(max = 320.dp)) {
                             items(live, key = { it.id }) { s ->
-                                ListItem(
-                                    headlineContent = { Text(s.userName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    supportingContent = { Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    trailingContent = { Text(compactCount(s.viewerCount), style = MaterialTheme.typography.labelMedium) },
-                                    // On the dialog itself, not in boxes of the page's colour.
-                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { add(s.userLogin) },
-                                )
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { add(s.userLogin) }.padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                        Text(s.userName, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(s.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text(compactCount(s.viewerCount), style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }

@@ -246,7 +246,7 @@ fun ChannelMenuButton(user: User, showProfile: Boolean, vm: ChannelExtrasViewMod
     var search by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.nav_channel_menu, user.displayName)) }
-        AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }, fromEdge = 8.dp) {
             if (showProfile) {
                 AppMenuItem(
                     text = { Text(stringResource(R.string.profile_open)) },

@@ -84,6 +84,8 @@ import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.WhileOpen
+import app.ultraviolet.ui.common.canTurnScreen
 import app.ultraviolet.ui.player.ClipDialog
 import app.ultraviolet.ui.player.ClipViewModel
 import app.ultraviolet.ui.player.PlaybackStatusOverlay
@@ -191,6 +193,7 @@ fun PlayerBox(
     val clips: ClipViewModel = hiltViewModel()
     var volumeBeforeMute by remember { mutableFloatStateOf(1f) }
     val haptics = LocalHapticFeedback.current
+    val canTurn = canTurnScreen()
     val onGesture: (GestureAction) -> Unit = { action ->
         if (uiPrefs.gestureHaptics && action != GestureAction.None) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         when (action) {
@@ -198,7 +201,8 @@ fun PlayerBox(
             GestureAction.ToggleControls -> { controls = !controls; poke() }
             // Chat is always under the video in portrait: there, "hide chat" means fullscreen.
             GestureAction.ToggleChat -> if (landscape) onToggleChat() else onToggleFullscreen()
-            GestureAction.ToggleFullscreen -> onToggleFullscreen()
+            // Where the app can't turn the screen, hiding the chat is what makes the video larger.
+            GestureAction.ToggleFullscreen -> if (landscape && !canTurn) onToggleChat() else onToggleFullscreen()
             GestureAction.PlayPause -> player?.let { if (it.isPlaying) it.pause() else { it.seekToDefaultPosition(); it.play() } }
             GestureAction.Mute -> player?.let {
                 if (it.volume > 0f) { volumeBeforeMute = it.volume; it.volume = 0f } else it.volume = volumeBeforeMute
@@ -394,7 +398,7 @@ fun PlayerBox(
                 }
                 Row(
                     // Measured with its padding: the notes keep above it.
-                    Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(bottom = overlayRoom).onSizeChanged { bottomRowHeight = it.height }.padding(bottom = 2.dp),
+                    Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(bottom = overlayRoom).onSizeChanged { bottomRowHeight = it.height }.padding(bottom = 2.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f)) {
@@ -418,12 +422,14 @@ fun PlayerBox(
                             Icon(Icons.AutoMirrored.Filled.Chat, stringResource(if (chatVisible) R.string.hide_chat else R.string.show_chat), tint = Color.White)
                         }
                     }
-                    IconButton(onClick = onToggleFullscreen) {
-                        Icon(
-                            if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                            stringResource(R.string.fullscreen),
-                            tint = Color.White,
-                        )
+                    if (canTurn) {
+                        IconButton(onClick = onToggleFullscreen) {
+                            Icon(
+                                if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                stringResource(if (landscape) R.string.video_exit_fullscreen else R.string.fullscreen),
+                                tint = Color.White,
+                            )
+                        }
                     }
                 }
             }
@@ -647,15 +653,10 @@ private fun NeedsTwitchMessage(login: String, onRetry: () -> Unit) {
 @Composable
 private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    if (open) {
-        DisposableEffect(Unit) {
-            onOpen(true)
-            onDispose { onOpen(false) }
-        }
-    }
+    WhileOpen(open, onOpen)
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
-        AppDropdownMenu(open, onDismissRequest = { open = false }) {
+        AppDropdownMenu(open, onDismissRequest = { open = false }, fromEdge = 4.dp) {
             val params = player.trackSelectionParameters
             val auto = !menu.audioOnly && params.overrides.isEmpty()
             ChoiceMenuItem(stringResource(R.string.quality_auto), auto, indent = true, onClick = {

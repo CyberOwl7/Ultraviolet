@@ -74,6 +74,8 @@ import androidx.media3.common.util.UnstableApi
 import app.ultraviolet.R
 import app.ultraviolet.ui.channel.VolumeControl
 import app.ultraviolet.ui.channel.rememberPlayerUiState
+import app.ultraviolet.ui.common.WhileOpen
+import app.ultraviolet.ui.common.canTurnScreen
 import app.ultraviolet.ui.common.clock
 import kotlinx.coroutines.delay
 import app.ultraviolet.ui.common.AppDropdownMenu
@@ -105,8 +107,9 @@ fun BoxScope.VideoHud(
     var tick by remember { mutableIntStateOf(0) }
     fun poke() { tick++ }
     val ended = player.playbackState == Player.STATE_ENDED
-    LaunchedEffect(shown, tick, ui.playing) {
-        if (shown && ui.playing) {
+    var menuOpen by remember { mutableStateOf(false) } // the gear's menu: it would close with the controls
+    LaunchedEffect(shown, tick, ui.playing, menuOpen) {
+        if (shown && ui.playing && !menuOpen) {
             delay(HIDE_AFTER_MS)
             shown = false
         }
@@ -173,7 +176,7 @@ fun BoxScope.VideoHud(
                         modifier = if (onProfile != null) Modifier.clickable(onClick = onProfile) else Modifier,
                     )
                 }
-                GearMenu(player, vm, state, onUse = ::poke)
+                GearMenu(player, vm, state, onOpen = { menuOpen = it })
                 if (onPip != null) IconButton(onClick = onPip) { Icon(Icons.Default.PictureInPictureAlt, stringResource(R.string.pip), tint = Color.White) }
                 if (landscape && onToggleChat != null) {
                     IconButton(onClick = { onToggleChat(); poke() }) { Icon(Icons.AutoMirrored.Filled.Chat, stringResource(R.string.video_chat_replay), tint = Color.White) }
@@ -221,12 +224,14 @@ fun BoxScope.VideoHud(
                         modifier = Modifier.padding(start = 8.dp).weight(1f),
                     )
                     VolumeControl(player, ui, onUse = ::poke, onVolumeChosen = vm::saveVolume)
-                    IconButton(onClick = { onFullscreen(); poke() }) {
-                        Icon(
-                            if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                            stringResource(if (landscape) R.string.video_exit_fullscreen else R.string.fullscreen),
-                            tint = Color.White,
-                        )
+                    if (canTurnScreen()) {
+                        IconButton(onClick = { onFullscreen(); poke() }) {
+                            Icon(
+                                if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                stringResource(if (landscape) R.string.video_exit_fullscreen else R.string.fullscreen),
+                                tint = Color.White,
+                            )
+                        }
                     }
                 }
             }
@@ -316,10 +321,11 @@ private fun SlimSlider(
 /** The gear: the qualities (the HLS ones of a video, the files of a clip), then the speeds. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun GearMenu(player: Player, vm: VideoPlayerViewModel, state: VideoUiState, onUse: () -> Unit) {
+private fun GearMenu(player: Player, vm: VideoPlayerViewModel, state: VideoUiState, onOpen: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    WhileOpen(open, onOpen)
     Box {
-        IconButton(onClick = { open = true; onUse() }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
+        IconButton(onClick = { open = true }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
         AppDropdownMenu(open, onDismissRequest = { open = false }) {
             Header(stringResource(R.string.video_quality))
             if (state.clipQualities.isNotEmpty()) {

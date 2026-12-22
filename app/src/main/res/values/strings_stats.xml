@@ -6,8 +6,15 @@
     <string name="stats_range_year">This year</string>
     <string name="stats_range_all">All time</string>
     <string name="stats_watched">watched</string>
-    <string name="stats_days">days</string>
-    <string name="stats_run">days in a row</string>
+    <!-- Under the number. -->
+    <plurals name="stats_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="stats_run">
+        <item quantity="one">day in a row</item>
+        <item quantity="other">days in a row</item>
+    </plurals>
     <string name="stats_weekdays">By day of the week</string>
     <string name="stats_top_channels">Most watched channels</string>
     <string name="stats_top_categories">Top categories</string>

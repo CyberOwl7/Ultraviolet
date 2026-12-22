@@ -32,6 +32,9 @@ class DateTimeAndSearchTest {
         // A summary goes with its setting's name; a match in a name comes before one in a summary.
         val named = mapOf(SettingsPage.Playback to listOf("Playback", "Block ads\nWithout a proxy", "Third-party proxy\nFor playlists"))
         assertEquals(listOf("Third-party proxy\nFor playlists", "Block ads\nWithout a proxy"), SettingsSearch.find("proxy", named).map { it.second })
+        // The start of a word comes before the middle of one, also in a page's name.
+        val dates = mapOf(SettingsPage.Updates to listOf("Updates\nNew versions"), SettingsPage.Appearance to listOf("Appearance", "Date format\nOrder of the day"))
+        assertEquals(listOf(SettingsPage.Appearance, SettingsPage.Updates), SettingsSearch.find("date", dates).map { it.first })
     }
 
     @Test fun `suggestions without a prefix only when asked`() {

@@ -26,7 +26,10 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - `ChatLabel` (ChatHighlight.kt) is the small line in or over a chat message. Text with only a `fontSize` keeps the theme's
   24 sp line height, which leaves a gap over small text: give it a `lineHeight` too (`LINE_HEIGHT`).
 - `twitchPurpleText` (Theme.kt) for text and small icons in Twitch's purple; `TwitchPurple` is for areas.
-- The controls over the video stay while the player's menu is open (`menuOpen` in PlayerBox): the menu closes with them.
+- The controls over the video stay while the player's menu is open (`WhileOpen`, also in past videos): the menu closes with
+  them.
+- `AppDropdownMenu(fromEdge = …)` for a menu whose button sits at the screen's right edge.
+- `canTurnScreen()` hides the full screen button where Android 16 ignores an app's orientation (600 dp and wider).
 - Left alone on purpose: the points bar and its buttons above chat, the stats boxes, the category grid, the animations.
 
 ## To check on a phone

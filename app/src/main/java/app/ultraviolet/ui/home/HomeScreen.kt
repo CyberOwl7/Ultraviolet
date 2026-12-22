@@ -333,9 +333,9 @@ fun HomeScreen(
                 ExtendedFloatingActionButton(
                     onClick = { if (held) held = false else openMultiView() },
                     interactionSource = fabInteractions,
-                    // Just its icon while the bars are away: the lists under it have more to show then.
+                    // The icon has the name for screen readers (the button leaves its text out for them). Just the icon while the bars are away: the lists under it have more to show then.
                     expanded = barVisible,
-                    icon = { Icon(Icons.Default.GridView, if (barVisible) null else together) },
+                    icon = { Icon(Icons.Default.GridView, together) },
                     text = { Text(together) },
                     // Above the tab bar when that is at the bottom; down in the corner while the bar is away.
                     modifier = Modifier.padding(bottom = lift),
@@ -480,7 +480,7 @@ fun HomeScreen(
                             )
                         }
                         // The pills drop labels to fit the room they get (PillTabBar).
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f), contentAlignment = if (showName) Alignment.Center else Alignment.CenterStart) {
                             if (sections.size > 1) {
                                 PillTabBar(
                                     items = sections.map { it.look() },
@@ -605,7 +605,7 @@ private val HEADER_SPACE = 60.dp
 /** The page tabs when they sit under the header (tab bar on top). */
 private val TOP_TABS_SPACE = 60.dp
 /** Narrower than this, the header row leaves out the app's name when it shows categories. */
-private val NAME_MIN_WIDTH = 380.dp
+private val NAME_MIN_WIDTH = 370.dp
 /** The most of the header row the app's name takes (big text). */
 private const val NAME_MAX_FRACTION = 0.4f
 /** A swipe this fast (per second) moves on a page however far it got. */

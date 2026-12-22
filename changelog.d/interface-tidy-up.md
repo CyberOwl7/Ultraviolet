@@ -38,11 +38,16 @@
   margin.
 - Multi-view: live banners leave most of the chat's room to the chat in landscape too.
 - Past videos: the last chat line ran under the navigation bar.
-- Settings search shows each result by the setting's name with its explanation under it, finds the third-party proxy, and
-  opens the right page for the stream token settings. The date
+- Settings search shows each result by the setting's name with its explanation under it, finds the third-party proxy, puts
+  matches at the start of a word first, and opens the right page for the stream token settings. The date
   format shows today's date as its example.
 - Long poll and prediction titles, category names and conversation names end in "…" instead of being cut off.
-- The player's menu closed by itself after a few seconds, along with the buttons over the video.
+- The player's menu closed by itself after a few seconds, along with the buttons over the video; also in past videos.
+- Multi-view: the streams jumped up when the bar above them went; they now move with it.
+- Tablets and unfolded foldables on Android 16 and later, where an app can't turn the screen: the full screen button, which
+  did nothing there, is gone, and its gesture hides the chat instead.
+- Menus of buttons at the screen's edge touched the edge.
+- Screen readers say what the "Watch together" button is, and watch stats say "1 day" instead of "1 days".
 - Dark names in pinned messages and Twitch's purple in small text are lighter in the dark theme (darker in the light one).
 - The colored edge of sub, raid and announcement cards runs along the whole card, and percentages of polls and predictions
   are rounded instead of cut (64% and 35% now read 65% and 35%).
@@ -52,5 +57,5 @@
 ### Developer
 
 - Shared interface parts in `ui/common` (`ChannelRow`, `Avatar`, `SectionTitle`, `LabelBadge`, `LiveBadge`, `ErrorNote`,
-  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`, `EdgeRow`) and `ui/settings/SettingsRows.kt` replace each
-  screen's own copies.
+  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`, `EdgeRow`) and
+  `ui/settings/SettingsRows.kt` replace each screen's own copies.

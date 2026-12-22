@@ -19,16 +19,26 @@ internal object SettingsSearch {
     /** Placeholders and markup out of a string resource's text. Pure. */
     fun clean(s: String): String = s.replace(PLACEHOLDER, "…").replace(SPACES, " ").trim()
 
-    /** Texts containing [query]: the pages themselves first, then settings with it in their name; at most [limit]. Pure. */
+    /**
+     * Texts containing [query]: where a word of the name starts with it first ("date": "Date format" before "Updates"),
+     * then anywhere in the name, then in the summary; a page before its settings; at most [limit]. Pure.
+     */
     fun find(query: String, texts: Map<SettingsPage, List<String>>, limit: Int = 50): List<Pair<SettingsPage, String>> {
         val q = fold(query.trim())
         if (q.isEmpty()) return emptyList()
+        val wordStart = Regex("""(?<![\p{L}\p{N}])""" + Regex.escape(q))
         class Hit(val page: SettingsPage, val text: String, val index: Int) {
             val name = fold(text.substringBefore('\n'))
+            val rank = when {
+                wordStart.containsMatchIn(name) -> 0
+                q in name -> 1
+                wordStart.containsMatchIn(fold(text)) -> 2
+                else -> 3
+            }
         }
         return texts.flatMap { (page, list) -> list.mapIndexed { i, t -> Hit(page, t, i) } }
             .filter { fold(it.text).contains(q) }
-            .sortedWith(compareBy({ it.index > 0 }, { !it.name.contains(q) }, { !it.name.startsWith(q) }, { it.name.length }))
+            .sortedWith(compareBy({ it.rank }, { it.index > 0 }, { !it.name.startsWith(q) }, { it.name.length }))
             .map { it.page to it.text }
             .distinct()
             .take(limit)

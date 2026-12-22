@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -137,10 +140,10 @@ fun WatchStatsDialog(onDismiss: () -> Unit, vm: WatchStatsViewModel = hiltViewMo
                 }
             } else {
                 item {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp)) {
                         Big(hoursText(summary.totalSeconds), stringResource(R.string.stats_watched))
-                        Big(summary.daysWatched.toString(), stringResource(R.string.stats_days))
-                        Big(summary.longestRun.toString(), stringResource(R.string.stats_run))
+                        Big(summary.daysWatched.toString(), pluralStringResource(R.plurals.stats_days, summary.daysWatched))
+                        Big(summary.longestRun.toString(), pluralStringResource(R.plurals.stats_run, summary.longestRun))
                     }
                 }
                 item { Heading(stringResource(R.string.stats_weekdays)) }
@@ -195,10 +198,10 @@ private fun recapText(res: Resources, title: String, s: WatchSummary): String = 
 }
 
 @Composable
-private fun Big(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun RowScope.Big(value: String, label: String) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.headlineSmall)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 

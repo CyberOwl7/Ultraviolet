@@ -114,7 +114,7 @@ fun DownloadsDialog(onDismiss: () -> Unit, vm: DownloadsViewModel = hiltViewMode
         onDismiss,
         subtitle = if (total > 0) stringResource(R.string.downloads_total, Formatter.formatShortFileSize(context, total)) else null,
     ) {
-        if (items.isEmpty()) EmptyState(Icons.Default.DownloadDone, null, stringResource(R.string.downloads_empty))
+        if (items.isEmpty()) EmptyState(Icons.Default.Download, null, stringResource(R.string.downloads_empty))
         LazyColumn(Modifier.fillMaxSize()) {
             items(items, key = { it.route.id }) { d ->
                 Row(
