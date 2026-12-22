@@ -130,12 +130,18 @@ data class StreamRedeems(
 
     /**
      * Twitch's list was read again at [nowMs]: guesses ([Hold.exact] false rests and "unavailable") at least
-     * [SETTLE_MS] old give way to it (it has the true cooldown end and pause); ended holds go. Limits and stock stay
-     * for the stream: Twitch's list doesn't say the viewer's own limit.
+     * [SETTLE_MS] old give way to it (it has the true cooldown end and pause); ended holds go. "Sold out" goes once
+     * [fresh] (the rewards just read; null when Twitch didn't answer) has the reward in stock and under its limit:
+     * Twitch refuses as "not in stock" during a cooldown too, and a streamer can restock. The viewer's own limit
+     * stays for the stream: Twitch's list doesn't say it.
      */
-    fun settled(nowMs: Long): StreamRedeems {
-        val kept = holds.filterValues { h ->
-            h.untilMs > nowMs && (h.exact || h.kind == Hold.Kind.MyLimit || h.kind == Hold.Kind.SoldOut || nowMs - h.sinceMs < SETTLE_MS)
+    fun settled(nowMs: Long, fresh: Map<String, ChannelPoints.Reward>? = null): StreamRedeems {
+        val kept = holds.filter { (id, h) ->
+            h.untilMs > nowMs && when {
+                h.exact || h.kind == Hold.Kind.MyLimit || nowMs - h.sinceMs < SETTLE_MS -> true
+                h.kind == Hold.Kind.SoldOut -> fresh?.get(id)?.let { it.inStock && it.limitUsed != true } != true
+                else -> false
+            }
         }
         return if (kept.size == holds.size) this else copy(holds = kept)
     }

@@ -146,12 +146,15 @@ class StreakWorker @AssistedInject constructor(
         var reminded = 0
         var rechecked = 0
         val muted = mutedChannels.current()
+        val stopped = streaks.lurkStopped()
         if (!quiet && canNotify()) {
             for (plan in plans) {
                 val stream = plan.stream
                 if (stream.userId !in streakIds || plan.action == StreakReminder.None) continue
                 // Being watched in the app right now: nothing to remind of (looked at again on the next check).
                 if (stream.userId in lurking || queued || lurk.userHas(stream.userLogin)) continue
+                // Its lurk was stopped from the notification: the user knows of the stream.
+                if (stream.id in stopped) continue
                 val recheck = plan.action == StreakReminder.Recheck
                 // Muted (MutedChannels): no reminder; the background lurk still keeps the streak. Posted before
                 // it is marked: a check stopped in between reminds once more rather than never.
@@ -212,11 +215,10 @@ class StreakWorker @AssistedInject constructor(
         for (pick in LurkPlan.order(candidates, streaks.lurkStopped() + lurk.failedStreams())) {
             val slot = LurkPlan.slotFor(pick, lurk.running(), player.free(), priorityIds) ?: continue
             val plan = plans.first { it.stream.userId == pick.candidate.channelId }
-            val replace = (slot as? LurkSlot.Replace)?.channelId
-            if (!lurk.tryStart(plan.stream, pick.purpose, replace, creatorSupport = lurkable != null)) continue
-            // A lurk for the re-check is that re-check: not asked again for this stream.
-            if (plan.need == StreakReminder.Recheck) streaks.setRechecked(plan.stream.userId, plan.stream.id)
-            if (plan.need == StreakReminder.Remind && plan.stream.userId in streakIds) streaks.setNotified(plan.stream.userId, plan.stream.id)
+            val replace = (slot as? LurkSlot.Replace)?.channelIds.orEmpty()
+            // Not marked as reminded here: a lurk that ends before the stream counted (playback failed, low battery…)
+            // leaves it to the next one or to the reminder. A lurk for the re-check is that re-check once it counts.
+            lurk.tryStart(plan.stream, pick.purpose, replace, creatorSupport = lurkable != null, recheck = plan.need == StreakReminder.Recheck)
         }
         return lurk.sessions.value.map { it.purpose }
     }

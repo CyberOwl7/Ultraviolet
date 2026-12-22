@@ -61,6 +61,9 @@ class MultiStreams @Inject constructor(@ApplicationContext private val context: 
     /** The multi-view screen is open and its tiles play (they don't go through NowPlaying). Not stored. */
     val playing = MutableStateFlow(false)
 
+    /** The channels whose tiles play now (empty while they are paused or stopped): each is one the user watches. */
+    val playingLogins = MutableStateFlow<Set<String>>(emptySet())
+
     /** The multi-view notification's Stop (MultiViewService): its view model stops the streams. Not stored. */
     val stopRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 

@@ -12,10 +12,12 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
@@ -55,6 +57,12 @@ interface ChatLogDao {
 
     @Query("UPDATE chat_log SET deleted = 1 WHERE id = :id")
     suspend fun markDeleted(id: String)
+
+    @Query("UPDATE chat_log SET deleted = 1 WHERE channelId = :channelId AND userId = :userId AND sentAt >= :since")
+    suspend fun markUserDeleted(channelId: String, userId: String, since: Long)
+
+    @Query("UPDATE chat_log SET deleted = 1 WHERE channelId = :channelId AND sentAt >= :since")
+    suspend fun markAllDeleted(channelId: String, since: Long)
 
     @Query("DELETE FROM chat_log WHERE sentAt < :before")
     suspend fun deleteOlderThan(before: Long)
@@ -101,10 +109,17 @@ class ChatLog @Inject constructor(
     }
     @Volatile private var lastPrune = 0L
 
+    /** Writes, done one after the other in the order asked for: a deletion must not overtake the message it is for. */
+    private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    init {
+        scope.launch { for (write in writes) catching { write() } }
+    }
+
     /** Keeps [messages] (written in batches by the caller). */
     fun record(messages: List<ChatMessage>) {
         if (messages.isEmpty()) return
-        scope.launch {
+        writes.trySend {
             // Encoded here, off the caller's (main) thread.
             val rows = messages.filter { it.id.isNotEmpty() }.map {
                 LoggedMessage(it.id, it.channelId, sentAt(it), json = json.encodeToString(StoredChat.serializer(), StoredChat.of(it)), userId = it.userId)
@@ -115,7 +130,19 @@ class ChatLog @Inject constructor(
     }
 
     fun markDeleted(messageId: String) {
-        scope.launch { runCatching { dao.markDeleted(messageId) } }
+        writes.trySend { dao.markDeleted(messageId) }
+    }
+
+    /** A ban, timeout or "clear user" in [channelId]: [userId]'s recent messages count as deleted. */
+    fun markUserCleared(channelId: String, userId: String) {
+        val since = System.currentTimeMillis() - CLEAR_WINDOW_MS
+        writes.trySend { dao.markUserDeleted(channelId, userId, since) }
+    }
+
+    /** A moderator cleared [channelId]'s chat: its recent messages count as deleted. */
+    fun markChatCleared(channelId: String) {
+        val since = System.currentTimeMillis() - CLEAR_WINDOW_MS
+        writes.trySend { dao.markAllDeleted(channelId, since) }
     }
 
     /** The last [limit] messages kept for [channelId], oldest first, with whether each was deleted. */
@@ -159,6 +186,8 @@ class ChatLog @Inject constructor(
         const val MAX_TOTAL = 150_000
         private const val DAY_MS = 24 * 3600 * 1000L
         private const val PRUNE_EVERY_MS = 5 * 60 * 1000L
+        /** How far back a clear reaches (as ModHistory's): about what chat still showed. */
+        private const val CLEAR_WINDOW_MS = 6 * 3600 * 1000L
         private val json = Json { ignoreUnknownKeys = true }
 
         fun sentAt(m: ChatMessage): Long = m.timestampMillis ?: System.currentTimeMillis()

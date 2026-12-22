@@ -466,8 +466,8 @@ class ChannelChatViewModel @Inject constructor(
 
     /** [refreshPoints], then guesses from refusals give way to what Twitch's fresh list says. */
     private suspend fun refreshRewards() {
-        refreshPoints()
-        updateSeen { it.settled(System.currentTimeMillis()) }
+        val fresh = refreshPoints()
+        updateSeen { it.settled(System.currentTimeMillis(), _points.value?.rewards.orEmpty().takeIf { fresh }) }
     }
 
     /** Redeems [reward] (with [text] if it asks for one); the outcome shows in the sheet. One at a time. */
@@ -766,8 +766,7 @@ class ChannelChatViewModel @Inject constructor(
     // ---- Channel points, auto-claim and watch streaks ---------------------------------------------------------
 
     /**
-     * While this channel plays: "watched" for the streak, and the points every few minutes (claiming the bonus if
-     * allowed) unless Twitch's realtime points topic is delivering (with the twitch.tv login; then balance and
+     * While this channel plays: its streak, and the points every few minutes (claiming the bonus if allowed) unless Twitch's realtime points topic is delivering (with the twitch.tv login; then balance and
      * "bonus ready" come as they happen, see [followPointsEvents]).
      */
     private suspend fun followPlayback(user: User) {
@@ -788,19 +787,6 @@ class ChannelChatViewModel @Inject constructor(
                             delay(wait)
                             refreshStreak(user.id)
                         }
-                    }
-                }
-                launch {
-                    delay(WatchStreaks.WATCHED_AFTER_MS)
-                    // Asked again when the read fails (a dropout in that minute): left at one try, a stream watched
-                    // for hours stayed unrecorded, and the streak check later reminded about it or lurked it. An
-                    // answer of "not live" ends it: a stream that starts later hasn't been watched.
-                    for (attempt in 1..WATCHED_READ_TRIES) {
-                        val read = catching { directory.stream(user) }
-                        // For the reminder only; whether the streak grew is Twitch's count alone (the reads below).
-                        read.getOrNull()?.let { streaks.recordWatched(user.id, it.id) }
-                        if (read.isSuccess) break
-                        delay(WATCHED_READ_RETRY_MS)
                     }
                 }
                 launch {
@@ -886,21 +872,22 @@ class ChannelChatViewModel @Inject constructor(
             .onFailure { DebugLog.warn("points", "Watch streak not available: ${it.javaClass.simpleName}") }
     }
 
-    private suspend fun refreshPoints() {
-        if (!gql.hasLogin) return
+    /** Reads the points and rewards again; true when Twitch answered. */
+    private suspend fun refreshPoints(): Boolean {
+        if (!gql.hasLogin) return false
         val p = catching {
             gql.channelPoints(login)
         }.orElse { e ->
             DebugLog.warn("points", "Channel points not available: ${e.javaClass.simpleName}")
             if (!claimNeedsPage) pointsProblem.value = R.string.points_unavailable
-            return
-        } ?: return
+            return false
+        } ?: return false
         // Read again: the note about a failed read has had its day (it stayed until the screen was opened anew).
         if (pointsProblem.value == R.string.points_unavailable) pointsProblem.value = null
         // A rest known from a redemption stays until it ends when Twitch's list doesn't say (RewardAvailability).
         _points.value = keepKnownRests(_points.value, p, System.currentTimeMillis())
-        val claim = p.claimId ?: return
-        claimIfAllowed(p.channelId.ifEmpty { _channel.value?.id.orEmpty() }, claim)
+        p.claimId?.let { claimIfAllowed(p.channelId.ifEmpty { _channel.value?.id.orEmpty() }, it) }
+        return true
     }
 
     /**
@@ -1059,9 +1046,6 @@ class ChannelChatViewModel @Inject constructor(
         const val POINTS_EVERY_MS = 5 * 60_000L
         /** Waits between re-reads of the watch streak after its bonus: right away, then twice more. */
         val STREAK_REREAD_MS = listOf(0L, 20_000L, 90_000L)
-        /** The read that notes a stream as watched: tried this often, this far apart, when it fails. */
-        const val WATCHED_READ_TRIES = 10
-        const val WATCHED_READ_RETRY_MS = 60_000L
         /** Re-checks of the watch streak after playback starts here (since the start): 3 in the first 10 minutes. */
         val STREAK_EARLY_AT_MS = listOf(3 * 60_000L, 6 * 60_000L, 10 * 60_000L)
         const val REFRESH_AFTER_REDEEM_MS = 1_500L

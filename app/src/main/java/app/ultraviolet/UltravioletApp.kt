@@ -35,6 +35,8 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     @Inject lateinit var mentionAlerts: app.ultraviolet.chat.MentionAlerts
 
     @Inject lateinit var watchTime: app.ultraviolet.stats.WatchTime
+    /** Started here: notes the streams watched in the app for the streak check (streaks/WatchedStreams). */
+    @Inject lateinit var watchedStreams: app.ultraviolet.streaks.WatchedStreams
 
     override fun onCreate() {
         // A restore picked in Settings › Backup & restore: its DataStores go in place before any is opened.
@@ -58,6 +60,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         whispers.start()
         mentionAlerts.start()
         watchTime.start()
+        watchedStreams.start()
     }
 
     override val workManagerConfiguration: Configuration

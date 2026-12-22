@@ -82,6 +82,7 @@ class MultiChatViewModel @Inject constructor(
     chatFilters: app.ultraviolet.chat.ChatFilterSettings,
     private val backgroundChat: app.ultraviolet.chat.BackgroundChat,
     private val meCommand: app.ultraviolet.chat.MeCommand,
+    private val commands: app.ultraviolet.mod.ChatCommandRouter,
     /** Earlier messages per room, as the single stream's chat has them (Settings › Chat decides the sources). */
     private val chatHistory: app.ultraviolet.chat.ChatHistory,
     /** The user card (tap a name), as over a single stream's chat. */
@@ -204,8 +205,11 @@ class MultiChatViewModel @Inject constructor(
             val sets = runCatching { directory.badges(user) }.getOrDefault(emptyList())
             _badges.update { it + (user.id to sets.flatMap { s -> s.versions.map { v -> "${s.setId}/${v.id}" to v.imageUrl2x } }.toMap()) }
         }
-        // Load this room's emotes ahead of its first message (RoomEmotes would start it on that message anyway).
-        room.scope.launch(Dispatchers.Default) { runCatching { roomEmotes.load(user.id) } }
+        // Load this room's emotes ahead of its first message (RoomEmotes would start it on that message anyway), and
+        // again after a while as long as a provider couldn't be reached.
+        room.scope.launch(Dispatchers.Default) {
+            while (catching { roomEmotes.load(user.id).failed.isNotEmpty() }.orElse { _ -> true }) delay(ChatEmotes.RETRY_MS)
+        }
         // The chat box's emotes for this channel (picker, suggestions); they stop with the room's scope.
         if (session.account != null) {
             val input = roomInputEmotes.get()
@@ -320,6 +324,12 @@ class MultiChatViewModel @Inject constructor(
             if (problem != null) lines += ChatLine.System("s:" + counter++, "Not sent to ${user.displayName}: $problem", true)
             else if (parent != null) _replyTo.value = null
             return problem == null
+        }
+        if (app.ultraviolet.twitch.moderation.ChatCommands.isCommand(trimmed)) {
+            // Moderator commands are API calls, not chat messages, as in a single stream's chat (ChannelViewModel.send).
+            val reply = commands.run(user.id, trimmed)
+            lines += ChatLine.System("s:" + counter++, "${user.displayName}: ${reply.text}", !reply.ok)
+            return reply.ok
         }
         return catching {
             val result = withContext(Dispatchers.IO) { repository.send(user.id, me.userId, trimmed, parent) }

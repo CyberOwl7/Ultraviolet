@@ -165,7 +165,12 @@ class Drops @Inject constructor(
     /** Drops earned, in any channel, as they are claimed (or can't be): a pop-up for each; nothing is replayed. */
     val finished: SharedFlow<DropPopup> = _finished.asSharedFlow()
     // Touched from several coroutines of the app scope (Dispatchers.Default, so several threads) at once.
+    /** Drop instances claimed here, or tried and not to be tried again by itself. */
     private val tried: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Drop instances the viewer was told are ready to claim: said once. */
+    private val announced: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Drop instance → how often its claim failed ([MAX_CLAIM_TRIES]). */
+    private val claimFails = ConcurrentHashMap<String, Int>()
     private val refreshLock = Mutex()
     @Volatile private var lastRefreshMs = 0L
     @Volatile private var owner: String? = null
@@ -308,10 +313,13 @@ class Drops @Inject constructor(
         waiting.forEach { (c, d) -> claim(c, d, channelId) }
     }
 
-    /** What Twitch says [channelId] earns now (for the pop-up on its player); remembered for [channelDrop]. */
-    suspend fun readSession(channelId: String) {
-        if (!gql.hasLogin || channelId.isBlank()) return
-        catching { gql.currentSession(channelId) }
+    /**
+     * What Twitch says [channelId] earns now (for the pop-up on its player); remembered for [channelDrop]. False when
+     * it couldn't be read.
+     */
+    suspend fun readSession(channelId: String): Boolean {
+        if (!gql.hasLogin || channelId.isBlank()) return false
+        return catching { gql.currentSession(channelId) }
             .onSuccess { s ->
                 channelSessions.update { m ->
                     if (s == null) m - channelId else m + (channelId to s)
@@ -320,6 +328,7 @@ class Drops @Inject constructor(
                 if (s != null && inventory.value?.drop(s.dropId) == null) refreshIfStale()
             }
             .onFailure { DebugLog.warn(TAG, "Drop session not available: ${it.javaClass.simpleName}") }
+            .isSuccess
     }
 
     /** The drop [channelId] earns, live; null when none (or unknown). */
@@ -354,13 +363,13 @@ class Drops @Inject constructor(
 
     /** Runs while [login] watches something: the drops topic, and a fresh inventory now and then. */
     private suspend fun follow(login: String) = coroutineScope {
-        val userId = runCatching { directory.user(login)?.id }.getOrNull()
         launch {
             while (true) {
                 if (stale) read()
                 delay(REFRESH_MS)
             }
         }
+        val userId = directory.userOnceReachable(login)?.id
         if (userId == null) {
             DebugLog.warn(TAG, "Drop events: couldn't look up the web login's user ID")
             return@coroutineScope
@@ -444,7 +453,8 @@ class Drops @Inject constructor(
             DropClaimResult.IntegrityRequired -> tell(DropNote.Kind.ClaimOnTwitch, campaign, drop, channelId)
             is DropClaimResult.Failed -> {
                 DebugLog.warn(TAG, "Drop claim failed: ${result.reason.take(80)}")
-                if (!byHand) tell(DropNote.Kind.Ready, campaign, drop, channelId)
+                claimFailed(instance)
+                if (!byHand) earned(campaign, drop, channelId)
             }
         }
     }
@@ -452,7 +462,13 @@ class Drops @Inject constructor(
     private suspend fun claimById(instanceId: String) {
         val result = catching { gql.claim(instanceId) }.getOrElse { DropClaimResult.Failed(it.javaClass.simpleName) }
         DebugLog.log(TAG, "Drop claim (not in the inventory): ${result.javaClass.simpleName}")
+        if (result is DropClaimResult.Failed) claimFailed(instanceId)
         refreshSoon()
+    }
+
+    /** The claim of [instance] failed (a dropout, or Twitch's no): the next inventory read tries it again, a few times. */
+    private fun claimFailed(instance: String) {
+        if (claimFails.merge(instance, 1, Int::plus)!! < MAX_CLAIM_TRIES) tried.remove(instance)
     }
 
     /** Twitch starts the next drop a little after a claim: read again shortly, once for a burst of claims. */
@@ -464,7 +480,7 @@ class Drops @Inject constructor(
 
     private suspend fun earned(campaign: DropCampaign, drop: TimedDrop, channelId: String?) {
         val instance = drop.instanceId
-        if (instance != null && !tried.add(instance)) return
+        if (instance != null && !announced.add(instance)) return
         tell(DropNote.Kind.Ready, campaign, drop, channelId)
     }
 
@@ -552,6 +568,8 @@ class Drops @Inject constructor(
         channelSessions.value = emptyMap()
         putOff.value = emptySet()
         tried.clear()
+        announced.clear()
+        claimFails.clear()
         lastRefreshMs = 0L
         val stored = withContext(Dispatchers.IO) {
             runCatching { json.decodeFromString(Stored.serializer(), file.readText()) }.getOrNull()
@@ -581,5 +599,7 @@ class Drops @Inject constructor(
         const val DROP_COLOR = "#00C7AC"
         private const val REFRESH_MS = 15 * 60_000L
         private const val MIN_REFRESH_MS = 60_000L
+        /** Automatic claims of one drop before it is left to the viewer. */
+        private const val MAX_CLAIM_TRIES = 5
     }
 }

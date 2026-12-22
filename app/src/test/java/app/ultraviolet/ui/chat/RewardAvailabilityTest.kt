@@ -84,6 +84,18 @@ class RewardAvailabilityTest {
         assertEquals(RewardBlock.MyLimit, block(r, limit.settled(now + 3_600_000), at = now + 3_600_000))
     }
 
+    @Test fun `sold out gives way once Twitch's fresh list has it in stock`() {
+        val r = reward()
+        val seen = StreamRedeems().refused(r, "NOT_IN_STOCK", now)
+        val later = now + StreamRedeems.SETTLE_MS
+        // Not read, still out of stock, its limit used up, or read too soon after the refusal: it stays.
+        assertEquals(RewardBlock.SoldOut, block(r, seen.settled(later), at = later))
+        assertEquals(RewardBlock.SoldOut, block(r, seen.settled(later, mapOf("r" to reward(inStock = false))), at = later))
+        assertEquals(RewardBlock.SoldOut, block(r, seen.settled(later, mapOf("r" to r.copy(maxPerStream = 1, redeemedThisStream = 1))), at = later))
+        assertEquals(RewardBlock.SoldOut, block(r, seen.settled(now + 1_000, mapOf("r" to r)), at = now + 1_000))
+        assertNull(block(r, seen.settled(later, mapOf("r" to r)), at = later))
+    }
+
     @Test fun `offline, rewards with a cooldown or limit are marked but can still be tried`() {
         val r = reward(cooldown = 60)
         val b = block(r, live = false)
