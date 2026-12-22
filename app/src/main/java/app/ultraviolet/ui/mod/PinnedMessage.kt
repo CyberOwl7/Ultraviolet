@@ -1,7 +1,8 @@
 package app.ultraviolet.ui.mod
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,8 @@ import kotlinx.coroutines.delay
 import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.Motion
 
 /** How long a message can be pinned for: Twitch allows 30 s to 30 min, or until the stream ends (null). */
 val PIN_DURATIONS: List<Int?> = listOf(60, 5 * 60, 10 * 60, 30 * 60, null)
@@ -90,8 +93,13 @@ fun PinnedMessageBanner(vm: ChannelModViewModel, modifier: Modifier = Modifier) 
     val pinned by vm.pinned.collectAsStateWithLifecycle()
     val hidden by vm.pinHidden.collectAsStateWithLifecycle()
     var extend by rememberSaveable { mutableStateOf(false) }
-    AnimatedVisibility(pinned != null && !hidden, enter = expandVertically(), exit = shrinkVertically(), modifier = modifier) {
-        pinned?.let { PinnedCard(it, onUnpin = vm::unpin, onExtend = { extend = true }, onHide = vm::hidePin) }
+    Leaving(
+        pinned.takeUnless { hidden },
+        modifier,
+        enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+        exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+    ) { pin ->
+        PinnedCard(pin, onUnpin = vm::unpin, onExtend = { extend = true }, onHide = vm::hidePin)
     }
     if (extend) {
         PinDurationDialog(

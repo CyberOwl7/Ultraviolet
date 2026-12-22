@@ -1,8 +1,5 @@
 package app.ultraviolet.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +42,7 @@ import app.ultraviolet.settings.PlayerUiPrefs
 import app.ultraviolet.settings.PlayerUiSettings
 import app.ultraviolet.settings.ResizeMode
 import app.ultraviolet.twitch.playback.AdFreeReason
+import app.ultraviolet.ui.common.Leaving
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -104,7 +102,6 @@ fun PlaybackStatusOverlay(
     val subTier by vm.subTier.collectAsStateWithLifecycle()
     Box(modifier.fillMaxSize()) {
         when (val c = connection) {
-            ConnectionStatus.Ok -> Unit
             is ConnectionStatus.Failed -> if (!compact) {
                 Column(
                     Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(12.dp)).padding(16.dp),
@@ -140,17 +137,17 @@ fun PlaybackStatusOverlay(
                     }
                 }
             }
-            ConnectionStatus.Offline, is ConnectionStatus.Reconnecting -> StatusPill(
-                text = stringResource(
-                    when {
-                        c == ConnectionStatus.Offline && buffering -> R.string.playback_offline_waiting
-                        c == ConnectionStatus.Offline -> R.string.playback_offline_buffer
-                        else -> R.string.playback_reconnecting
-                    },
-                ),
-                offline = c == ConnectionStatus.Offline,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = if (compact) 4.dp else topClear),
-            )
+            ConnectionStatus.Ok, ConnectionStatus.Offline, is ConnectionStatus.Reconnecting -> Unit // (the pill below)
+        }
+        val c = connection
+        val note = when {
+            c == ConnectionStatus.Offline && buffering -> R.string.playback_offline_waiting
+            c == ConnectionStatus.Offline -> R.string.playback_offline_buffer
+            c is ConnectionStatus.Reconnecting -> R.string.playback_reconnecting
+            else -> null
+        }
+        Leaving(note, Modifier.align(Alignment.TopCenter).padding(top = if (compact) 4.dp else topClear)) {
+            StatusPill(text = stringResource(it), offline = it != R.string.playback_reconnecting)
         }
         // Ad-free: shown for a few seconds when the stream starts, and with the controls.
         var fresh by remember(adFree) { mutableStateOf(adFree != null) }
@@ -158,30 +155,25 @@ fun PlaybackStatusOverlay(
             delay(AD_FREE_NOTE_MS)
             fresh = false
         }
-        val reason = adFree
-        AnimatedVisibility(
-            visible = reason != null && !compact && (fresh || controlsVisible),
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = bottomClear),
-        ) {
-            if (reason != null) {
-                Row(
-                    Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Default.Verified, null, tint = Color(0xFFB9A3FF), modifier = Modifier.size(14.dp))
-                    Text(
-                        when (reason) {
-                            AdFreeReason.Subscriber -> adFreeSubscribedText(subTier)
-                            AdFreeReason.Turbo -> stringResource(R.string.ad_free_turbo)
-                            AdFreeReason.NoAds -> stringResource(R.string.ad_free_account)
-                        },
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
+        Leaving(
+            adFree.takeIf { !compact && (fresh || controlsVisible) },
+            Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = bottomClear),
+        ) { reason ->
+            Row(
+                Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Verified, null, tint = Color(0xFFB9A3FF), modifier = Modifier.size(14.dp))
+                Text(
+                    when (reason) {
+                        AdFreeReason.Subscriber -> adFreeSubscribedText(subTier)
+                        AdFreeReason.Turbo -> stringResource(R.string.ad_free_turbo)
+                        AdFreeReason.NoAds -> stringResource(R.string.ad_free_account)
+                    },
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
             }
         }
     }
