@@ -28,10 +28,10 @@ data class LurkPick(val candidate: LurkCandidate, val purpose: LurkPurpose)
 /** A background lurk playing now: [channelId] for [purpose]. */
 data class RunningLurk(val channelId: String, val purpose: LurkPurpose)
 
-/** Where a pick plays: a free lane, or in place of the lurk by turns in [Replace.channelId]. */
+/** Where a pick plays: a free lane, or in place of the lurks in [Replace.channelIds] (all of them have to end). */
 sealed interface LurkSlot {
     data object Free : LurkSlot
-    data class Replace(val channelId: String) : LurkSlot
+    data class Replace(val channelIds: List<String>) : LurkSlot
 }
 
 /**
@@ -74,14 +74,16 @@ object LurkPlan {
 
     /**
      * Where [pick] can play now, with [running] lurks playing and [free] lanes left (see BackgroundPlayer.free):
-     * a free lane, else a lurk by turns it may cut short ([replaces]; [priorityIds]: running channels with priority). Null: not now (already playing, or every lane
-     * is busy with a streak).
+     * a free lane, else in place of lurks it may cut short ([replaces]; [priorityIds]: running channels with
+     * priority): one, or more when [free] is below 0 (the user opened a stream while every lane was taken). Null: not
+     * now (already playing, or ending those lurks wouldn't make room).
      */
     fun slotFor(pick: LurkPick, running: List<RunningLurk>, free: Int, priorityIds: Set<String> = emptySet()): LurkSlot? {
         if (running.any { it.channelId == pick.candidate.channelId }) return null
         if (free > 0) return LurkSlot.Free
-        val turn = running.firstOrNull { replaces(pick, it.channelId, it.purpose, it.channelId in priorityIds) } ?: return null
-        return LurkSlot.Replace(turn.channelId)
+        val needed = 1 - free
+        val give = running.filter { replaces(pick, it.channelId, it.purpose, it.channelId in priorityIds) }
+        return if (give.size < needed) null else LurkSlot.Replace(give.take(needed).map { it.channelId })
     }
 
     /**

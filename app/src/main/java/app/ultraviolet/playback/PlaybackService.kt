@@ -930,11 +930,14 @@ class PlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onTaskRemoved(rootIntent: Intent?) {
         pauseAllPlayersAndStopSelf()
+        // The process can live on (a background lurk): left set, the stream would hold one of the lurk's lanes.
+        nowPlaying.cleared()
     }
 
     override fun onDestroy() {
         callPause?.release()
         scope.cancel()
+        nowPlaying.publish(null) // nobody updates it any more: a last "playing" would go on counting minutes
         if (::switcher.isInitialized) switcher.cancel()
         session?.run {
             player.release()

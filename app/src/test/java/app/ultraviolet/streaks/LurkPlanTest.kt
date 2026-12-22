@@ -66,9 +66,19 @@ class LurkPlanTest {
         // Already lurked: not a second time.
         assertNull(LurkPlan.slotFor(streak, listOf(RunningLurk("a", LurkPurpose.Balance)), 1))
         val full = listOf(RunningLurk("b", LurkPurpose.Streak), RunningLurk("c", LurkPurpose.Balance))
-        assertEquals(LurkSlot.Replace("c"), LurkPlan.slotFor(streak, full, 0))
+        assertEquals(LurkSlot.Replace(listOf("c")), LurkPlan.slotFor(streak, full, 0))
         assertNull(LurkPlan.slotFor(turn, full, 0))
         assertNull(LurkPlan.slotFor(streak, listOf(RunningLurk("b", LurkPurpose.Streak), RunningLurk("d", LurkPurpose.Streak)), 0))
+    }
+
+    @Test fun `the user opened a stream over two lurks - both turns end for a streak, or nothing does`() {
+        val streak = LurkPick(c("a", 1, true, streak = true), LurkPurpose.Streak)
+        val turns = listOf(RunningLurk("b", LurkPurpose.Balance), RunningLurk("c", LurkPurpose.Drops))
+        assertEquals(LurkSlot.Replace(listOf("b", "c")), LurkPlan.slotFor(streak, turns, -1))
+        // Ending the one turn would leave the other streak's lurk in the only lane: neither is cut short.
+        assertNull(LurkPlan.slotFor(streak, listOf(RunningLurk("b", LurkPurpose.Streak), RunningLurk("c", LurkPurpose.Balance)), -1))
+        // Two streams of the user's own: no lane at all.
+        assertNull(LurkPlan.slotFor(streak, turns, -2))
     }
 
     @Test fun `creator support with priority - first among the turns, after streaks to keep`() {
@@ -86,7 +96,7 @@ class LurkPlanTest {
         assertFalse(LurkPlan.replaces(creator, "cr", LurkPurpose.Balance))
         assertFalse(LurkPlan.replaces(creator, "b", LurkPurpose.Balance, activePriority = true))
         val full = listOf(RunningLurk("b", LurkPurpose.Streak), RunningLurk("c", LurkPurpose.Balance))
-        assertEquals(LurkSlot.Replace("c"), LurkPlan.slotFor(creator, full, 0))
+        assertEquals(LurkSlot.Replace(listOf("c")), LurkPlan.slotFor(creator, full, 0))
     }
 }
 

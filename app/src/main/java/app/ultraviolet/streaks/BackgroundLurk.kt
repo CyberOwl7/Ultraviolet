@@ -29,7 +29,6 @@ import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.NetworkMonitor
-import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.playback.ResilientLoadErrorPolicy
 import app.ultraviolet.playback.ResolvedStream
 import app.ultraviolet.playback.StreamSource
@@ -81,7 +80,6 @@ class BackgroundLurk @Inject constructor(
     @ApplicationContext private val context: Context,
     private val autoLurk: AutoLurk,
     private val streaks: WatchStreaks,
-    private val nowPlaying: NowPlaying,
     private val player: BackgroundPlayer,
     private val resolver: PlaybackResolver,
     private val settings: SettingsStore,
@@ -101,6 +99,8 @@ class BackgroundLurk @Inject constructor(
         val startedAt: Long = System.currentTimeMillis(),
         /** What the lurk is for within its purpose: the drops campaign's ID for [LurkPurpose.Drops]. */
         val tag: String? = null,
+        /** Watched before without Twitch's count moving: this lurk is the stream's one re-check, once it counts. */
+        val recheck: Boolean = false,
     )
 
     /** A lurk playing: its [session], [stream] and player; [stop] set when it is to end now. */
@@ -130,14 +130,22 @@ class BackgroundLurk @Inject constructor(
     fun running(): List<RunningLurk> = _sessions.value.map { RunningLurk(it.channelId, it.purpose) }
 
     /**
-     * From StreakWorker: starts lurking in [stream] for [purpose] if everything allows it, ending the lurk by turns in
-     * [replace] (a channel ID, see [LurkPlan.slotFor]) first. [creatorSupport]: a lurk for creator support, which
-     * doesn't need the auto-lurk switch on (everything else in [AutoLurk.blocked] still applies). True when it plays.
+     * From StreakWorker: starts lurking in [stream] for [purpose] if everything allows it, ending the lurks in [replace]
+     * (channel IDs, see [LurkPlan.slotFor]) first. [creatorSupport]: a lurk for creator support, which doesn't need the
+     * auto-lurk switch on (everything else in [AutoLurk.blocked] still applies). [recheck]: see [Session.recheck].
+     * True when it plays.
      */
-    suspend fun tryStart(stream: Stream, purpose: LurkPurpose, replace: String? = null, creatorSupport: Boolean = false, tag: String? = null): Boolean {
+    suspend fun tryStart(
+        stream: Stream,
+        purpose: LurkPurpose,
+        replace: List<String> = emptyList(),
+        creatorSupport: Boolean = false,
+        tag: String? = null,
+        recheck: Boolean = false,
+    ): Boolean {
         val prefs = autoLurk.current().let { if (creatorSupport) it.copy(enabled = true) else it }
         var resolved: ResolvedStream? = null
-        if (replace != null) {
+        if (replace.isNotEmpty()) {
             // Only the lanes being full may stand in the way: anything else leaves the running lurk playing.
             val block = player.blocked(prefs.enabled)
             if (block != null && block != LurkBlock.AlreadyLurking && block != LurkBlock.AppInUse) return false
@@ -149,9 +157,27 @@ class BackgroundLurk @Inject constructor(
                 LurkPurpose.Balance -> "a priority stream"
             }
             DebugLog.log(TAG, "Auto-lurk: making way for $why")
-            withContext(Dispatchers.Main) { lanes[replace]?.stop = true }
-            if (withTimeoutOrNull(SWITCH_WAIT_MS) { _sessions.first { s -> s.none { it.channelId == replace } } } == null) return false
+            withContext(Dispatchers.Main) { replace.forEach { lanes[it]?.stop = true } }
+            if (withTimeoutOrNull(SWITCH_WAIT_MS) { _sessions.first { s -> s.none { it.channelId in replace } } } == null) {
+                StreakWorker.runSoon(context)
+                return false
+            }
         }
+        val started = startNow(stream, purpose, prefs, resolved, tag, recheck)
+        // A lurk ended for this one and nothing took its place: looked at again now, not in 15 minutes.
+        if (!started && replace.isNotEmpty()) StreakWorker.runSoon(context)
+        return started
+    }
+
+    /** [tryStart] once a lane should be free: takes it and plays [stream] ([resolved]: its playback, if had already). */
+    private suspend fun startNow(
+        stream: Stream,
+        purpose: LurkPurpose,
+        prefs: AutoLurkPrefs,
+        resolved: ResolvedStream?,
+        tag: String?,
+        recheck: Boolean,
+    ): Boolean {
         val block = player.blocked(prefs.enabled)
         if (block != null) {
             if (block != LurkBlock.Off) DebugLog.log(TAG, "Auto-lurk not started: ${player.reason(block)}")
@@ -165,7 +191,7 @@ class BackgroundLurk @Inject constructor(
         var started = false
         try {
             val r = resolved ?: resolve(stream) ?: return false
-            started = withContext(Dispatchers.Main) { play(stream, prefs, purpose, r, tag) }
+            started = withContext(Dispatchers.Main) { play(stream, prefs, purpose, r, tag, recheck) }
         } finally {
             // Not playing (failed, or cancelled before it started): the lane is free again.
             if (!started) player.release(key)
@@ -188,11 +214,11 @@ class BackgroundLurk @Inject constructor(
     private fun mediaItem(resolved: ResolvedStream): MediaItem =
         MediaItem.Builder().setUri(resolved.playback.masterPlaylistUrl).setMimeType(MimeTypes.APPLICATION_M3U8).build()
 
-    /** Whether [login]'s stream is the one the user has in the app's player: not lurked as well. */
-    fun userHas(login: String): Boolean = nowPlaying.channel.value?.login.equals(login, ignoreCase = true)
+    /** Whether the user has [login]'s stream open in the app (the player or a multi-view tile): not lurked as well. */
+    fun userHas(login: String): Boolean = player.userHas(login)
 
     /** Main thread, not suspending: plays [stream] in a player of its own and notes it as running. True when it plays. */
-    private fun play(stream: Stream, prefs: AutoLurkPrefs, purpose: LurkPurpose, resolved: ResolvedStream, tag: String?): Boolean {
+    private fun play(stream: Stream, prefs: AutoLurkPrefs, purpose: LurkPurpose, resolved: ResolvedStream, tag: String?, recheck: Boolean): Boolean {
         val login = stream.userLogin.lowercase()
         val wall = when (purpose) {
             LurkPurpose.Streak -> LurkPlan.STREAK_LURK_MAX_MS
@@ -200,7 +226,7 @@ class BackgroundLurk @Inject constructor(
             LurkPurpose.Drops -> FARM_LURK_MS
             LurkPurpose.Balance -> prefs.minutes * 60_000L
         }
-        val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose, tag = tag)
+        val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose, tag = tag, recheck = recheck)
         val exo = catching {
             ExoPlayer.Builder(context)
                 // A lost connection is waited out instead of ending the lurk (see LurkRetry for real errors).
@@ -300,7 +326,11 @@ class BackgroundLurk @Inject constructor(
                 retry.onPlayed(TICK_MS)
                 if (!counted && played >= WatchStreaks.WATCHED_AFTER_MS) {
                     counted = true
-                    scope.launch { streaks.recordWatched(s.channelId, s.streamId) }
+                    scope.launch {
+                        streaks.recordWatched(s.channelId, s.streamId)
+                        // Only now: a lurk that ends before it counts leaves the stream to the next lurk or the reminder.
+                        if (s.recheck) streaks.setRechecked(s.channelId, s.streamId)
+                    }
                     DebugLog.log(TAG, "Auto-lurk: stream counted as watched")
                 }
                 if (s.purpose == LurkPurpose.Streak && played >= LurkPlan.STREAK_LURK_MS) { end = End.Watched; break }
