@@ -4,7 +4,7 @@ import app.ultraviolet.R
 import java.text.Normalizer
 
 /** A [SearchEntry] in the app's language. */
-internal data class SettingText(val name: String, val summary: String? = null, val of: String? = null) {
+internal data class SearchText(val name: String, val summary: String? = null, val of: String? = null) {
     /** As the results show it: "Message times: With the date", or just the name. */
     val title: String get() = if (of != null) "$of: $name" else name
 }
@@ -12,10 +12,10 @@ internal data class SettingText(val name: String, val summary: String? = null, v
 /** The search on Settings' main list: which pages show a text, found by any part of it (case and accents ignored). */
 internal object SettingsSearch {
     /** Each page's texts in the app's language ([text] resolves a string resource): the page itself first, then its settings. */
-    fun texts(text: (Int) -> String): Map<SettingsPage, List<SettingText>> = SettingsPage.entries.associateWith { p ->
+    fun texts(text: (Int) -> String): Map<SettingsPage, List<SearchText>> = SettingsPage.entries.associateWith { p ->
         fun shown(id: Int?): String? = id?.let { clean(text(it)) }?.ifBlank { null }
         (listOf(SearchEntry(p.title, p.summary)) + SettingsSearchIndex.PAGES[p].orEmpty())
-            .mapNotNull { e -> shown(e.name)?.let { SettingText(it, shown(e.summary), shown(e.of)) } }
+            .mapNotNull { e -> shown(e.name)?.let { SearchText(it, shown(e.summary), shown(e.of)) } }
             .distinct()
     }
 
@@ -27,11 +27,11 @@ internal object SettingsSearch {
      * then anywhere in the name, then in the summary; a page before its settings; at most [limit]. A choice is found by
      * its own name only, not by its setting's, which is a result itself. Pure.
      */
-    fun find(query: String, texts: Map<SettingsPage, List<SettingText>>, limit: Int = 50): List<Pair<SettingsPage, SettingText>> {
+    fun find(query: String, texts: Map<SettingsPage, List<SearchText>>, limit: Int = 50): List<Pair<SettingsPage, SearchText>> {
         val q = fold(query.trim())
         if (q.isEmpty()) return emptyList()
         val wordStart = Regex("""(?<![\p{L}\p{N}])""" + Regex.escape(q))
-        class Hit(val page: SettingsPage, val text: SettingText, val index: Int) {
+        class Hit(val page: SettingsPage, val text: SearchText, val index: Int) {
             val name = fold(text.name)
             val summary = fold(text.summary.orEmpty())
             val rank = when {
