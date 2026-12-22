@@ -313,7 +313,7 @@ of its usual 2,000 lines (up to 8,000 more).
   `ui/settings/LurkSetup.kt`). A lost connection is waited out; other playback errors are retried for about two
   minutes with a fresh stream link before the stream is left alone for half an hour (`streaks/LurkRetry.kt`). With it, the streak check may start lurk mode by itself (muted, lowest
   quality, a notification with Stop and Watch) for one channel at a time, turns lasting 15/20/30/60 minutes, and
-  marks the stream watched after 10 minutes as the channel screen does. Quiet hours hold back only the reminders.
+  marks the stream watched after 10 minutes played, as the player and the multi-view do. Quiet hours hold back only the reminders.
   Never on low battery or battery saver, on mobile data while background downloads are Wi-Fi only, or while the
   app is in use or something plays; then the usual reminder comes. Opening the app takes the lurk over (it isn't
   stopped at the end then). **Google Play** only allows that permission for a few kinds of apps, so a Play build

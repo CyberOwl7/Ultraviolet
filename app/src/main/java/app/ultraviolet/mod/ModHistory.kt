@@ -4,8 +4,10 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.mod.db.ModDao
 import app.ultraviolet.mod.db.ModNote
 import app.ultraviolet.mod.db.StoredMessage
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatMessage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -23,6 +25,13 @@ class ModHistory @Inject constructor(
 ) {
     @Volatile private var lastPrune = 0L
 
+    /** Writes, done one after the other in the order asked for: a deletion must not overtake the message it is for. */
+    private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    init {
+        scope.launch { for (write in writes) catching { write() } }
+    }
+
     /** Stores a batch of messages (writes are batched by the caller: busy chats send dozens per second). */
     fun record(messages: List<ChatMessage>) {
         if (messages.isEmpty()) return
@@ -37,20 +46,20 @@ class ModHistory @Inject constructor(
                 sentAt = sentAt(it),
             )
         }
-        scope.launch {
+        writes.trySend {
             runCatching { dao.insertMessages(rows) }
             pruneNowAndThen()
         }
     }
 
     fun markDeleted(messageId: String) {
-        scope.launch { runCatching { dao.markDeleted(messageId) } }
+        writes.trySend { dao.markDeleted(messageId) }
     }
 
     /** A ban, timeout or "clear user" removes the user's visible messages; mark the recent ones. */
     fun markUserCleared(channelId: String, userId: String) {
         val since = System.currentTimeMillis() - CLEAR_WINDOW_MS
-        scope.launch { runCatching { dao.markUserDeleted(channelId, userId, since) } }
+        writes.trySend { dao.markUserDeleted(channelId, userId, since) }
     }
 
     fun recentMessages(channelId: String, userId: String, limit: Int = 100): Flow<List<StoredMessage>> =

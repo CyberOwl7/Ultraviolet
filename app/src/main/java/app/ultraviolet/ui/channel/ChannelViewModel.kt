@@ -466,6 +466,12 @@ class ChannelViewModel @Inject constructor(
     private fun flush() {
         if (incoming.isEmpty()) return
         val toLog = ArrayList<ChatMessage>()
+        var logged = 0
+        // In the order they came: a message is in the log before the deletion that is for it.
+        fun log() {
+            if (keepLog) chatLog.record(toLog.subList(logged, toLog.size).toList())
+            logged = toLog.size
+        }
         while (true) {
             val event = incoming.poll() ?: break
             when (event) {
@@ -474,15 +480,29 @@ class ChannelViewModel @Inject constructor(
                 is ChatLine.System -> lines += event
                 is ChatEvent -> {
                     toLog += feed.apply(event)
-                    if (event is ChatEvent.MessageDeleted && keepLog) chatLog.markDeleted(event.messageId)
                     if (event is ChatEvent.Notice) noteRaid(event)
+                    if (keepLog && (event is ChatEvent.MessageDeleted || event is ChatEvent.UserCleared || event == ChatEvent.ChatCleared)) {
+                        log()
+                        logRemoval(event)
+                    }
                 }
             }
         }
         val keep = MAX_LINES + extraLines
         if (lines.size > keep + TRIM_STEP) lines.removeRange(0, lines.size - keep)
         toLog.forEach { chatters.seen(it) }
-        if (keepLog) chatLog.record(toLog)
+        log()
+    }
+
+    /** What moderators removed is kept as deleted in the phone's log too, so it doesn't come back as normal chat. */
+    private fun logRemoval(event: ChatEvent) {
+        val channelId = chatChannelId ?: return
+        when (event) {
+            is ChatEvent.MessageDeleted -> chatLog.markDeleted(event.messageId)
+            is ChatEvent.UserCleared -> chatLog.markUserCleared(channelId, event.userId)
+            ChatEvent.ChatCleared -> chatLog.markChatCleared(channelId)
+            else -> Unit
+        }
     }
 
     /** Puts [history] above the live chat (minus anything already shown), with a divider line under it. */

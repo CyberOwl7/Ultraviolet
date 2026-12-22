@@ -406,6 +406,7 @@ class MultiViewModel @Inject constructor(
         away = null
         if (!started) {
             started = true
+            publishPlaying()
             MultiViewService.start(context)
             players.values.forEach {
                 if (it.player.mediaItemCount == 0) return@forEach
@@ -423,8 +424,15 @@ class MultiViewModel @Inject constructor(
         halt(stop = true)
     }
 
+    /** Tells which tiles play ([MultiStreams.playingLogins]); an offline one has nothing to play. */
+    private fun publishPlaying() {
+        val offline = _tiles.value.filter { it.status == TileStatus.Offline }.map { it.login }.toSet()
+        store.playingLogins.value = if (started) players.values.filter { !it.ended && it.login !in offline }.map { it.login }.toSet() else emptySet()
+    }
+
     private fun halt(stop: Boolean) {
         started = false
+        publishPlaying()
         players.values.forEach { if (stop) it.player.stop() else it.player.pause() }
         MultiViewService.stop(context)
     }
@@ -442,6 +450,7 @@ class MultiViewModel @Inject constructor(
             tile.job = start(tile)
         }
         _tiles.update { old -> s.logins.map { login -> old.firstOrNull { it.login == login } ?: TileUi(login) } }
+        publishPlaying()
         applyAudioAndQuality(s)
     }
 
@@ -539,6 +548,7 @@ class MultiViewModel @Inject constructor(
         // that still has its stream. It comes back through load() (stream up again, Try again).
         tile.player.clearMediaItems()
         setTile(login) { it.copy(status = TileStatus.Offline, adBreak = false, onBackup = false) }
+        publishPlaying()
         DebugLog.log("multi", "Tile's stream ended: stopped")
     }
 
@@ -552,6 +562,7 @@ class MultiViewModel @Inject constructor(
                 connection = if (it.connection is ConnectionStatus.Failed) ConnectionStatus.Ok else it.connection,
             )
         }
+        publishPlaying()
         // A fresh start of the stream: its ad blocker forgets the previous one (and any backup copy).
         tile.ads.reset()
         tile.ads.setPolicy(tile.login, blockAds, keepPlaying)
@@ -566,6 +577,7 @@ class MultiViewModel @Inject constructor(
             throw e
         } catch (_: TwitchPlaybackException.Offline) {
             setTile(tile.login) { it.copy(status = TileStatus.Offline) }
+            publishPlaying()
             return
         } catch (_: Exception) {
             setTile(tile.login) { it.copy(status = TileStatus.Failed) }
@@ -698,6 +710,7 @@ class MultiViewModel @Inject constructor(
 
     override fun onCleared() {
         store.playing.value = false
+        store.playingLogins.value = emptySet()
         MultiViewService.stop(context)
         players.values.forEach { it.release() }
         players.clear()

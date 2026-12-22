@@ -79,7 +79,8 @@ class DropFarm @Inject constructor(
             return
         }
         if (System.currentTimeMillis() - session.startedAt < CHECK_AFTER_MS) return
-        drops.readSession(session.channelId)
+        // Not read (a dropout): nothing learned about the channel, so its lurk goes on until the next check.
+        if (!drops.readSession(session.channelId)) return
         val earning = drops.earningIn(session.channelId)
         if (earning == null || campaign.drops.none { it.id == earning }) {
             DebugLog.log(TAG, "Farm: the channel doesn't earn this campaign's drops, trying another")
@@ -105,7 +106,7 @@ class DropFarm @Inject constructor(
                     LurkPurpose.Drops,
                 )
                 val slot = LurkPlan.slotFor(pick, lurk.running(), player.free()) ?: return // no lane for it now
-                val replace = (slot as? LurkSlot.Replace)?.channelId
+                val replace = (slot as? LurkSlot.Replace)?.channelIds.orEmpty()
                 if (lurk.tryStart(stream, LurkPurpose.Drops, replace, tag = campaign.id)) {
                     DebugLog.log(TAG, "Farm: lurking for a drops campaign (${campaign.gameName})")
                     return

@@ -178,6 +178,8 @@ class ChannelModViewModel @Inject constructor(
     private val recent = ArrayDeque<BotWave.Sample>()
     private val detector = SpikeDetector()
     private val pendingHistory = ArrayList<ChatMessage>()
+    /** Deletions since the last [flushHistory]: noted after its messages, which they may be for. */
+    private val pendingRemovals = ArrayList<() -> Unit>()
     private val checkedFirstTime = HashSet<String>()
     private val sessionStart = System.currentTimeMillis()
     private var historyUsable = false
@@ -250,16 +252,21 @@ class ChannelModViewModel @Inject constructor(
             }
             // By category: a raid on another channel of a Shared Chat session (a kind of its own) fills this chat too.
             is ChatEvent.Notice -> if (event.info.category == NoticeCategory.RAID) synchronized(lock) { detector.onRaid(now, event.text) }
-            is ChatEvent.MessageDeleted -> history.markDeleted(event.messageId)
-            is ChatEvent.UserCleared -> _channelId.value?.let { history.markUserCleared(it, event.userId) }
+            is ChatEvent.MessageDeleted -> synchronized(lock) { pendingRemovals.add { history.markDeleted(event.messageId) } }
+            is ChatEvent.UserCleared -> _channelId.value?.let { ch ->
+                synchronized(lock) { pendingRemovals.add { history.markUserCleared(ch, event.userId) } }
+            }
             else -> Unit
         }
     }
 
     private suspend fun flushHistory(channelId: String) {
-        val batch = synchronized(lock) { pendingHistory.toList().also { pendingHistory.clear() } }
-        if (batch.isEmpty()) return
+        val (batch, removals) = synchronized(lock) {
+            (pendingHistory.toList() to pendingRemovals.toList()).also { pendingHistory.clear(); pendingRemovals.clear() }
+        }
         history.record(batch)
+        removals.forEach { it() }
+        if (batch.isEmpty()) return
         if (!historyUsable) return
         val fresh = batch.map { it.userId }.distinct().filter { checkedFirstTime.add(it) }
         if (fresh.isEmpty()) return

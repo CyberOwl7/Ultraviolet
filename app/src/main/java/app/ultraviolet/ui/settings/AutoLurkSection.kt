@@ -42,6 +42,7 @@ import app.ultraviolet.R
 import app.ultraviolet.notify.canPostNotifications
 import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.AutoLurkPrefs
+import app.ultraviolet.streaks.BackgroundLurk
 import app.ultraviolet.streaks.StreakWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -54,10 +55,15 @@ import javax.inject.Inject
 class AutoLurkViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val autoLurk: AutoLurk,
+    private val lurk: BackgroundLurk,
 ) : ViewModel() {
     val prefs = autoLurk.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, AutoLurkPrefs())
     fun exempt() = autoLurk.exempt()
-    fun setEnabled(on: Boolean) = viewModelScope.launch { autoLurk.setEnabled(on) }
+    /** Off also ends the lurks playing now, as the home screen menu's Stop does. */
+    fun setEnabled(on: Boolean) = viewModelScope.launch {
+        autoLurk.setEnabled(on)
+        if (!on) lurk.stopAll(remember = false)
+    }
     fun setMinutes(m: Int) = viewModelScope.launch { autoLurk.setMinutes(m) }
 
     // For LurkSetup.

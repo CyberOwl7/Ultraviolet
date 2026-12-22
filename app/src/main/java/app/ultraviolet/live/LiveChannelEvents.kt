@@ -122,7 +122,9 @@ class LiveChannelEvents @Inject constructor(
         } else {
             flow<PointsSignal> {
                 emit(PointsSignal.Live(false))
-                val userId = runCatching { directory.user(login)?.id }.getOrNull()
+                // Asked until Twitch answers: this flow is collected for a whole viewing or lurk, and given up on after
+                // one dropout it stayed quiet for all of it (no streak bonus, no balance).
+                val userId = directory.userOnceReachable(login)?.id
                 if (userId == null) {
                     DebugLog.warn(TAG, "Points events: couldn't look up the web login's user ID")
                     return@flow

@@ -107,11 +107,18 @@ class Whispers @Inject constructor(
     }
 
     @Serializable
-    private data class Stored(val ownerId: String, val conversations: List<Conversation>)
+    private data class Stored(
+        val ownerId: String,
+        val conversations: List<Conversation>,
+        /** User ID → when that conversation was deleted here (epoch ms): Twitch's history up to then stays away. */
+        val deleted: Map<String, Long> = emptyMap(),
+    )
 
     private val json = Json { ignoreUnknownKeys = true }
     private val file = File(context.filesDir, FILE)
     private var ownerId: String? = null
+    /** See [Stored.deleted]. Changed on the main thread only. */
+    @Volatile private var deleted: Map<String, Long> = emptyMap()
     /** The conversations on the phone have been read (MainActivity can pass a tapped notification before that). */
     private var loaded = false
     /** A notification's conversation tapped before [loaded]: opened once the conversations are read. */
@@ -228,7 +235,9 @@ class Whispers @Inject constructor(
         else -> ""
     }
 
-    private fun mergeThreads(threads: List<HistoryThread>) {
+    private fun mergeThreads(read: List<HistoryThread>) {
+        // A conversation deleted here only comes back with what was written since.
+        val threads = read.mapNotNull { t -> deleted[t.otherId]?.let { sinceDeleted(t, it) } ?: t.takeIf { t.otherId !in deleted } }
         _conversations.update { list ->
             val byId = list.associateBy { it.userId }.toMutableMap()
             for (t in threads) {
@@ -250,13 +259,17 @@ class Whispers @Inject constructor(
 
     private fun mergePage(userId: String, page: HistoryPage, olderPage: Boolean) {
         if (_conversations.value.none { it.userId == userId }) return
+        val at = deleted[userId] ?: 0L
+        val whispers = page.whispers.filter { it.sentAtMs > at }
+        // Reached what was deleted here: nothing older to show.
+        val cursor = page.olderCursor.takeIf { whispers.size == page.whispers.size }
         _conversations.update { list ->
-            list.map { if (it.userId == userId) it.copy(lines = mergeLines(it.lines, page.whispers.map { w -> w.toLine(userId) })) else it }
+            list.map { if (it.userId == userId) it.copy(lines = mergeLines(it.lines, whispers.map { w -> w.toLine(userId) })) else it }
         }
         // The newest page leaves the cursor alone once older pages have been read (paging goes on from there).
         _older.update { known ->
             if (!olderPage && known[userId]?.pagedBack == true) known
-            else known + (userId to Older(page.olderCursor, pagedBack = olderPage))
+            else known + (userId to Older(cursor, pagedBack = olderPage))
         }
         save()
     }
@@ -308,6 +321,10 @@ class Whispers @Inject constructor(
     }
 
     fun delete(userId: String) {
+        // Up to its newest whisper at least: Twitch's clock may be ahead of the phone's.
+        val newest = _conversations.value.firstOrNull { it.userId == userId }?.lastAtMs ?: 0L
+        deleted = deleted + (userId to maxOf(System.currentTimeMillis(), newest))
+        _older.update { it - userId }
         _conversations.update { list -> list.filterNot { it.userId == userId } }
         save()
     }
@@ -384,7 +401,9 @@ class Whispers @Inject constructor(
         val stored = withContext(Dispatchers.IO) {
             runCatching { json.decodeFromString(Stored.serializer(), file.readText()) }.getOrNull()
         }
-        _conversations.value = stored?.takeIf { account != null && it.ownerId == account }?.conversations.orEmpty()
+        val mine = stored?.takeIf { account != null && it.ownerId == account }
+        _conversations.value = mine?.conversations.orEmpty()
+        deleted = mine?.deleted.orEmpty()
         _older.value = emptyMap()
         conversationsRead.clear()
         historyAtMs = 0L
@@ -400,7 +419,7 @@ class Whispers @Inject constructor(
 
     private fun save() {
         val owner = ownerId ?: return
-        val snapshot = Stored(owner, _conversations.value.map { it.copy(lines = it.lines.takeLast(MAX_MESSAGES)) })
+        val snapshot = Stored(owner, _conversations.value.map { it.copy(lines = it.lines.takeLast(MAX_MESSAGES)) }, deleted)
         // One write at a time, in order (two at once could interleave in the file and lose every conversation),
         // through a temporary file, so a kill halfway leaves the last whole save.
         scope.launch(writes) {
@@ -440,6 +459,16 @@ class Whispers @Inject constructor(
                 else fromTwitch.none { t -> t.fromMe == l.fromMe && t.text == l.text && kotlin.math.abs(t.atMs - l.atMs) <= SAME_WHISPER_MS }
             }
             return (kept + fromTwitch).sortedBy { it.atMs }
+        }
+
+        /** [thread] with only what was written after it was deleted here at [atMs]; null: nothing was. */
+        internal fun sinceDeleted(thread: HistoryThread, atMs: Long): HistoryThread? {
+            val (new, old) = thread.whispers.partition { it.sentAtMs > atMs }
+            return when {
+                new.isEmpty() -> null
+                old.isEmpty() -> thread
+                else -> thread.copy(whispers = new, olderCursor = null)
+            }
         }
 
         private const val SAME_WHISPER_MS = 5 * 60_000L

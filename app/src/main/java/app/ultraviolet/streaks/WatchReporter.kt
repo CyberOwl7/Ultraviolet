@@ -114,6 +114,13 @@ class WatchReporter @Inject constructor(
     /** The players registered now (main player, multi-view tiles, background lurks), for the watch time log. */
     internal fun active(): List<Watch> = watches.value
 
+    /** Main thread: the players whose channels Twitch credits now: playing, the lowest rank first, at most [CREDITED]. */
+    internal fun credited(): List<Watch> = watches.value
+        .filter { runCatching { it.playing() }.getOrDefault(false) }
+        .sortedBy { it.rank() }
+        .distinctBy { it.login.lowercase() }
+        .take(CREDITED)
+
     /** Registers a player that can earn watched minutes (see [Watch]); close the result when it stops. */
     fun track(login: String, rank: () -> Int, stream: Stream? = null, playing: () -> Boolean): Watch =
         Watch(login, rank, stream, playing).also { w -> watches.update { it + w } }
@@ -127,13 +134,7 @@ class WatchReporter @Inject constructor(
             watches.first { it.isNotEmpty() }
             // Count the seconds the picture moved; report once a full minute of them is together.
             delay(1_000)
-            val credited = withContext(Dispatchers.Main.immediate) {
-                watches.value
-                    .filter { runCatching { it.playing() }.getOrDefault(false) }
-                    .sortedBy { it.rank() }
-                    .distinctBy { it.login.lowercase() }
-                    .take(CREDITED)
-            }
+            val credited = withContext(Dispatchers.Main.immediate) { credited() }
             for (w in credited) {
                 if (++w.seconds < perMinute) continue
                 w.seconds = 0

@@ -99,7 +99,8 @@ class ChatEmotes @Inject constructor(
     /**
      * Loads the emotes for [channelId] off the main thread (7TV's channel responses can be megabytes of JSON),
      * reloads when the providers change in Settings and every [REFRESH_MS] (the repository only re-fetches what is
-     * stale). A provider that fails is mentioned once through [onProblem], called on [scope]'s dispatcher.
+     * stale), or after [RETRY_MS] while a provider couldn't be reached. A provider that fails is mentioned once through
+     * [onProblem], called on [scope]'s dispatcher.
      */
     fun start(scope: CoroutineScope, channelId: String, onProblem: (String) -> Unit) {
         this.channelId = channelId
@@ -123,6 +124,7 @@ class ChatEmotes @Inject constructor(
                 rooms.setEnabled(enabled)
                 // Known from disk: shown at once, while the network copy is checked.
                 repository.cachedIndex(channelId, enabled)?.let { publish(channelId, it) }
+                var sinceTwitch = 0L
                 while (true) {
                     val index = repository.index(channelId, enabled)
                     publish(channelId, index)
@@ -131,8 +133,13 @@ class ChatEmotes @Inject constructor(
                         val text = context.getString(R.string.emotes_load_failed, provider.label)
                         scope.launch { onProblem(text) } // on the scope's own (main) thread, like the caller's other code
                     }
-                    delay(REFRESH_MS)
-                    refreshTwitch()
+                    val wait = if (index.failed.isEmpty()) REFRESH_MS else RETRY_MS
+                    delay(wait)
+                    sinceTwitch += wait
+                    if (sinceTwitch >= REFRESH_MS) {
+                        sinceTwitch = 0L
+                        refreshTwitch()
+                    }
                 }
             }
         }
@@ -276,10 +283,12 @@ class ChatEmotes @Inject constructor(
         }
     }
 
-    private companion object {
-        const val REFRESH_MS = 30 * 60_000L
+    internal companion object {
+        private const val REFRESH_MS = 30 * 60_000L
+        /** After a failed load: a little longer than the repository waits before it asks that provider again (2 min). */
+        const val RETRY_MS = 2 * 60_000L + 5_000L
         /** Static emotes decoded into memory when a channel opens. */
-        const val DECODE_LIMIT = 30
+        private const val DECODE_LIMIT = 30
     }
 }
 
