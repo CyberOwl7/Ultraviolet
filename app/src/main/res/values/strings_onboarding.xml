@@ -36,7 +36,7 @@
     <string name="tip_mute_bell">The bell on a channel screen mutes that channel\'s go-live notifications.</string>
     <string name="tip_settings_search">Looking for an option? Settings has a search box at the top.</string>
     <string name="tip_swipe_zones">Swipes in one half of the start screen change pages, in the other half the lists. Settings › Appearance moves the split.</string>
-    <string name="tip_auto_lurk">Auto-lurk, in the start screen\'s ⋮ menu, keeps your watch streaks going in the background.</string>
+    <string name="tip_auto_lurk">Hold a channel on the Following page and add it to the auto-lurk list: the app then keeps your watch streak there going in the background.</string>
     <string name="tip_quick_tile">Add the Auto-lurk tile to Quick Settings to start and stop it without opening the app.</string>
     <string name="tip_own_channel">Tap your account picture at the top to open your own channel. Hold it for the menu.</string>
     <string name="tip_backup">Settings › Backup &amp; restore saves your settings and lists to a file, for a new phone or a fresh install.</string>

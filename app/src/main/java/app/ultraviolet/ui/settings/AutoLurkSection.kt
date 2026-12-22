@@ -2,6 +2,8 @@ package app.ultraviolet.ui.settings
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,12 +12,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,26 +39,37 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.notify.canPostNotifications
 import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.AutoLurkPrefs
+import app.ultraviolet.streaks.StreakWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class AutoLurkViewModel @Inject constructor(private val autoLurk: AutoLurk) : ViewModel() {
+class AutoLurkViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val autoLurk: AutoLurk,
+) : ViewModel() {
     val prefs = autoLurk.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, AutoLurkPrefs())
     fun exempt() = autoLurk.exempt()
     fun setEnabled(on: Boolean) = viewModelScope.launch { autoLurk.setEnabled(on) }
     fun setMinutes(m: Int) = viewModelScope.launch { autoLurk.setMinutes(m) }
+
+    // For LurkSetup.
+    fun ifEnabled(block: () -> Unit) { viewModelScope.launch { if (autoLurk.current().enabled) block() } }
+    fun askExemptionOnce(answer: (Boolean) -> Unit) { viewModelScope.launch { answer(autoLurk.takeExemptionAsk()) } }
+    fun checkNow() = StreakWorker.runSoon(context)
 }
 
 /**
- * Settings › Watch streak: the opt-in background lurk. Turning it on explains the cost and the Android rule
- * first, then asks Android to exclude the app from battery optimisation. Without that exemption the switch stays on
- * but nothing starts by itself (the reminder with its Lurk button is what you get), and the row says so.
+ * Settings › Watch streak: the background lurk, on until turned off. Turning it back on asks for what Android wants
+ * first ([LurkSetup]). Without the exemption from battery optimisation nothing starts while the app is closed (streak
+ * channels get the reminder instead), without notifications nothing starts at all; a row says so.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,15 +77,30 @@ fun AutoLurkSettings(vm: AutoLurkViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var exempt by remember { mutableStateOf(vm.exempt()) }
-    var explain by remember { mutableStateOf(false) }
+    var canNotify by remember { mutableStateOf(canPostNotifications(context)) }
+    val setup = rememberLurkSetup(vm)
     // Back from Android's dialog or settings.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = vm.exempt() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        exempt = vm.exempt()
+        canNotify = canPostNotifications(context)
+    }
 
     SwitchRow(stringResource(R.string.autolurk_title), stringResource(R.string.autolurk_summary), prefs.enabled) { on ->
-        if (on) explain = true else vm.setEnabled(false)
+        if (on) setup.start { vm.setEnabled(true) } else vm.setEnabled(false)
     }
     if (prefs.enabled) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            if (!canNotify) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.NotificationsOff, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                    Text(
+                        stringResource(R.string.autolurk_notifications_missing),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 8.dp).weight(1f),
+                    )
+                    TextButton(onClick = { openNotificationSettings(context) }) { Text(stringResource(R.string.autolurk_exempt_fix)) }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (exempt) Icons.Default.CheckCircle else Icons.Default.BatteryAlert, null,
@@ -100,21 +126,6 @@ fun AutoLurkSettings(vm: AutoLurkViewModel = hiltViewModel()) {
             }
         }
     }
-    if (explain) {
-        AlertDialog(
-            onDismissRequest = { explain = false },
-            title = { Text(stringResource(R.string.autolurk_explain_title)) },
-            text = { Text(stringResource(R.string.autolurk_explain_text), Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = {
-                TextButton(onClick = {
-                    explain = false
-                    vm.setEnabled(true)
-                    if (!vm.exempt()) requestAutoLurkExemption(context)
-                }) { Text(stringResource(R.string.autolurk_explain_continue)) }
-            },
-            dismissButton = { TextButton(onClick = { explain = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
 }
 
 /** Android's "let this app run in the background?" dialog, or its list of apps where the dialog doesn't exist. */
@@ -125,5 +136,12 @@ internal fun requestAutoLurkExemption(context: Context) {
         runCatching { context.startActivity(AutoLurk.exemptionSettings()) }
     } catch (_: SecurityException) {
         runCatching { context.startActivity(AutoLurk.exemptionSettings()) }
+    }
+}
+
+/** Android's notification settings of the app (they also work after the permission was refused for good). */
+private fun openNotificationSettings(context: Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
 }
