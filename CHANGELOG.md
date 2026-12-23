@@ -8,6 +8,109 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.44] – 2026-12-23
+
+### Added
+- Chat now shows every event the app gets from Twitch, except private whispers. New in any channel: ad breaks, the
+  stream starting and ending, title and category changes, pinned messages, raids to other channels as they are announced
+  or called off, hype train levels and who leads it, channel goals, new, changed and removed rewards, 7TV emotes added
+  and removed, who was timed out or banned and for how long, channels joining and leaving a Shared Chat, and the channel
+  points you earn.
+- In channels you own or moderate, chat also shows new follows, shoutouts received and what happens in moderation: who
+  timed out or banned whom, messages AutoMod holds and what became of them, unban requests, suspicious users, read
+  warnings, Shield Mode and AutoMod setting changes.
+- On your own channel, chat also shows new subs the moment they happen (one card, also when the viewer shares it later),
+  subs that ended, redemptions you complete or refund, and charity campaigns starting and ending.
+- These are small rows instead of cards, and follows or timeouts in a row share one. Settings › Chat has a switch for
+  each group, all on: "Follows, ads and stream changes in chat", "Moderation in chat" and "Channel points you earn in
+  chat". Pins follow "Polls and hype trains in chat".
+- GIFs sent in chat show as moving pictures instead of their title. Settings › Chat › "Show GIFs in chat" turns them off
+  (they load from GIPHY, as on Twitch).
+- Multi-view chat shows subs, raids and announcements from before you opened it among the earlier messages, as a single
+  stream's chat does. "Load earlier messages" shows them too when it reads the chat log service.
+- **Undo any of your recent timeouts and bans**, not only the last one: the Undo button in the mod bar lists them, typed commands
+  and ban waves included, until they run out or the app closes.
+- **Allow** and **Deny** on messages AutoMod holds, right in chat.
+- Emote suggestions know what emotes mean: `:laugh` finds KEKW and OMEGALUL, `:sad` finds Sadge and BibleThump. The emote
+  picker's search does too.
+- Emote suggestions forgive typos (`:kapap` for Kappa) and find names the keyboard split into words ("feels good" for
+  FeelsGoodMan).
+- A lone `:` lists the emotes you and this chat use most, and `:kekw:` turns into the emote when you close it.
+- Right after an emote, the suggestions offer it again, what you usually send after it, and the 7TV and BTTV emotes that
+  go on top of it.
+- Power-ups used without a message now show in chat: on-screen celebrations, emote unlocks and a channel's own power-ups,
+  with their price in Bits or points. On your own channel they are in the stream manager's activity list too.
+- Polls, predictions, hype trains and raids to other channels show as cards in chat when they start and end, as well as in
+  the banners over it. Settings › Chat › "Polls and hype trains in chat" turns them off.
+- Points given to a community goal show in chat, added up per viewer.
+- Signed in, chat says when its modes change (slow, followers only, emotes only, ...) and what became of your own message
+  that AutoMod held. Guests already saw the mode changes.
+- Subs, raids and announcements from before you opened a channel show as cards among the earlier messages.
+- Moderator anniversaries and gifted drops have their own cards.
+- **Shouts** (Twitch's beta): read the Shouts streamers send you, react to them and claim their channel points from the
+  home menu, with a notification when a new one arrives. If Twitch lets you send Shouts, write one to a viewer group,
+  with a clip, from there or from the stream manager. Nothing of this shows unless Twitch says your account has Shouts;
+  it needs the twitch.tv login in Settings. Settings › Chat › "Shouts" turns all of it off.
+- **Swipe a chat message to the right to reply to it**, in a stream's chat and in the multi-view's.
+- **Pinch the chat** with two fingers to make its text bigger or smaller, also in a past video's chat replay. It is the same size
+  as Settings › Chat › Chat text size.
+- **Push or flick the mini player off the left or right edge** to close it.
+- **Swipe banners over the chat away** to either side: polls, predictions, hype trains, pinned messages, raids and Shared Chat.
+- **In landscape, swipe left on the video to show chat and right to hide it**, on live streams and past videos. Settings › Player ›
+  Swipes on the video turns it off along with the other swipes.
+- **Tap the tab you are on** (page or category) to go back to the top of its list.
+- **Hold a past video** to play it at 2× until you let go.
+- Tips for these at the end of the start screen's lists.
+
+### Changed
+- Logging in asks Twitch for three more permissions: shoutouts received, charity campaigns and AutoMod settings. Log in
+  again to see those in chat; everything else works with the login you have.
+- **Swiping a chat message to the right now replies where you moderate too.** It deleted the message before.
+- **Where you moderate, swipe a message to the left for what you can do about it**: delete, warn, ban, or a timeout of 1 minute,
+  10 minutes, 1 hour, 1 day or any other length. Nothing happens until you tap one. (It gave a 10-minute timeout at once before.)
+- The same buttons are now on top of the menu you get by holding a message, and new messages wait while that menu is open, so
+  it doesn't move under your finger.
+- Emote suggestions learn from you: your favorites, the emotes you send and the ones you picked before for the same letters
+  come first, and so do the ones chat is using right now. What is learned stays on the phone.
+- Emotes you have used are found by their initials without a `:` ("fgm" for FeelsGoodMan).
+- The bars on the home screen slide in and out without being built again each time you change scroll direction.
+- Opening and closing the keyboard under a stream: the stream info and banners fold away along with the keyboard instead of
+  vanishing in one jump. Emote and name suggestions, and the "Replying to" line, grow and fold too.
+- Over the video, the spinner, "offline" and error messages, the ad break notes and the play button fade in and out. The
+  spinner keeps turning from looking for the stream to its first picture instead of starting over.
+- The floating Rewards and Bits & subs buttons fade when you start and stop typing.
+- Multi-view: opening the chat, switching the layout and making another stream the large one glide into place, and the
+  videos are no longer taken down and set up again for it.
+- Starting the app no longer flashes a spinner for a moment.
+
+### Fixed
+- Back from the mini player, chat always goes on where it was. Tapping the mini player right after minimizing, or opening
+  the playing channel from a list while its screen was still open underneath, sometimes started chat over, with a new
+  "Joining chat…" and "Connected to chat".
+- "Connected to chat" no longer goes missing when the same chat was already being read, or was just left.
+- Back after chat was disconnected in the background, it says "Reconnected to chat" as after any other drop, and fills in
+  recent messages missed meanwhile (if Settings › Chat history allows the recent messages service).
+- Chat opens at its newest line when you come back to it, instead of showing its oldest lines for a moment.
+- The Lurk button of a watch streak reminder starts a lurk again, instead of playing the stream with sound.
+- Paying for a sub: a payment page with unusual characters in its address could be cut off, with the bank's check opening
+  in the browser, where the payment couldn't be finished.
+- Get Bits: payment links that anyone can make (Stripe's payment links, PayPal.Me and donation pages) open in the browser
+  when someone posts one in the chat there, not inside the app's purchase page.
+- Following › Activity: a break that began days ago says "Now" instead of standing under "Today" with an old time.
+- Following › Activity: when no schedule could be read, the page says so and offers another try, instead of looking as if
+  it were still loading.
+- The best emote and @name suggestions could end up out of sight to the left when you typed on.
+- Chat with an account could stand still for a moment at a timeout or ban, while the app asked Twitch whether you moderate
+  the channel. With a bad connection it asked again at every one.
+- Opening a channel asked Twitch up to three times for the list of channels you moderate; once is enough.
+- Busy chats take less work: lines read only for their first-time chatter mark are no longer taken apart when they have none.
+- A gigantified emote is drawn big in chat, as on Twitch.
+- Message effects and Gigantify have their names and prices again where Twitch uses its other names for them.
+- Charity donations show the right amount (15.50 instead of 1550).
+- Subs, raids and announcements no longer go missing for the whole visit when Twitch's server failed just as chat
+  connected, and chat says so if Twitch refuses them.
+- Subs and raids missed during a disconnection appear where they belong in chat instead of at its end.
+
 ## [1.8.43] – 2026-12-23
 
 ### Added
