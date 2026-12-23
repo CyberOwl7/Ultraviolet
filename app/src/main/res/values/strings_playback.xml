@@ -56,7 +56,7 @@
     <string name="gesture_haptics">Vibrate on gestures</string>
     <string name="gesture_haptics_summary">A short buzz when a tap or press on the video runs its action.</string>
     <string name="video_swipes">Swipes on the video</string>
-    <string name="video_swipes_summary">Swipe down to minimize, up for the stream info. Off: the chevron still minimizes.</string>
+    <string name="video_swipes_summary">Swipe down to minimize, up for the stream info; in landscape, left to show chat and right to hide it. Off: the buttons still do all of it.</string>
     <string name="gesture_single">Tap</string>
     <string name="gesture_double">Double tap</string>
     <string name="gesture_triple">Triple tap</string>

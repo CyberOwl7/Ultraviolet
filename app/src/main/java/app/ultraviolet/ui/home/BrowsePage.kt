@@ -82,6 +82,7 @@ import app.ultraviolet.ui.login.GuestLoginCard
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.onboarding.TipCard
 import app.ultraviolet.ui.common.StreamGrid
+import app.ultraviolet.ui.common.ToTopEffect
 import app.ultraviolet.ui.common.wideItem
 import app.ultraviolet.ui.common.wideItems
 import coil3.compose.AsyncImage
@@ -112,6 +113,7 @@ fun BrowsePage(
     val focus = remember { FocusRequester() }
     LaunchedEffect(searchOpen) { if (searchOpen) vm.loadCreator() }
     val scroll = rememberLazyGridState()
+    ToTopEffect(section, scroll)
     // The search button: the box is the list's first item, so the list goes there first. Each press once, not again
     // when the page comes back.
     var focused by rememberSaveable { mutableIntStateOf(0) }

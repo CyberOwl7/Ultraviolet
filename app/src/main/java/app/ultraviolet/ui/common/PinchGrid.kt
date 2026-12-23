@@ -94,7 +94,13 @@ fun LazyGridScope.wideItem(key: Any? = null, content: @Composable LazyGridItemSc
 fun <T> LazyGridScope.wideItems(list: List<T>, key: (T) -> Any, content: @Composable LazyGridItemScope.(T) -> Unit) =
     items(list, key, span = { GridItemSpan(maxLineSpan) }, itemContent = content)
 
-fun Modifier.pinchGrid(state: PinchGridState): Modifier = pointerInput(state) {
+fun Modifier.pinchGrid(state: PinchGridState): Modifier = onPinch(state, state::zoom, state::save)
+
+/**
+ * Two fingers spread or pinched: [onZoom] gets each step's factor, [onEnd] comes once all fingers are up. One finger is
+ * left alone. [key]: the callbacks' owner, a new one starts over with its callbacks.
+ */
+fun Modifier.onPinch(key: Any?, onZoom: (Float) -> Unit, onEnd: () -> Unit): Modifier = pointerInput(key) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         var pinched = false
@@ -102,14 +108,14 @@ fun Modifier.pinchGrid(state: PinchGridState): Modifier = pointerInput(state) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.changes.count { it.pressed } >= 2) {
                 val zoom = event.calculateZoom()
-                if (zoom != 1f) state.zoom(zoom)
+                if (zoom != 1f) onZoom(zoom)
                 pinched = true
-                // Taken before the grid sees it, so two fingers don't also scroll or pull to refresh.
+                // Taken before the grid sees it, so two fingers don't also scroll, pull to refresh or press.
                 event.changes.forEach { it.consume() }
             } else if (pinched) {
                 event.changes.forEach { it.consume() } // the finger left over after a pinch doesn't scroll
             }
         } while (event.changes.any { it.pressed })
-        if (pinched) state.save()
+        if (pinched) onEnd()
     }
 }

@@ -90,6 +90,7 @@ import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.nav.LocalAppActions
+import app.ultraviolet.ui.player.chatSwipe
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberIsInPip
 import app.ultraviolet.ui.common.uptime
@@ -258,7 +259,8 @@ fun ChannelScreen(
             onVolumeChosen = { vm.saveVolume(it) },
             onMinimize = if (canMinimize) ({ minimize.collapse(onMinimize) }) else null,
             viewers = state.stream?.let { compactCount(it.viewerCount) },
-            modifier = modifier.playerSwipes(swipes, enabled = !inPip && videoSwipes, systemEdge = if (landscape) SYSTEM_EDGE else 0.dp),
+            modifier = modifier.playerSwipes(swipes, enabled = !inPip && videoSwipes, systemEdge = if (landscape) SYSTEM_EDGE else 0.dp)
+                .chatSwipe(enabled = landscape && !inPip && videoSwipes, chatShown = prefs.chatInLandscape, onChat = { vm.setChatInLandscape(it) }),
             infoOverlay = if (landscape) {
                 { controlsVisible ->
                     StreamInfoOverlay(

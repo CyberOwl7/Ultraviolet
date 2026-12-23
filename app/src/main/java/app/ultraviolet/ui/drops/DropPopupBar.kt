@@ -1,14 +1,10 @@
 package app.ultraviolet.ui.drops
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,16 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +55,7 @@ import app.ultraviolet.twitch.gql.TimedDrop
 import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.ProgressBar
+import app.ultraviolet.ui.common.SwipeAway
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -80,7 +72,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.math.abs
 
 @HiltViewModel
 class DropPopupViewModel @Inject constructor(
@@ -214,38 +205,3 @@ private fun DropBar(
         }
     }
 }
-
-/** [content] follows a sideways drag; let go far enough (or flung), it slides out and [onAway] is called. */
-@Composable
-private fun SwipeAway(onAway: () -> Unit, content: @Composable () -> Unit) {
-    var offset by remember { mutableFloatStateOf(0f) }
-    var width by remember { mutableIntStateOf(1) }
-    val fling = with(LocalDensity.current) { FLING_VELOCITY.toPx() }
-    Box(
-        Modifier.fillMaxWidth()
-            .onSizeChanged { width = it.width.coerceAtLeast(1) }
-            .draggable(
-                rememberDraggableState { delta -> offset += delta },
-                Orientation.Horizontal,
-                onDragStopped = { velocity ->
-                    val at = offset
-                    // A fling back toward the middle keeps it.
-                    val away = if (abs(velocity) >= fling) velocity * at > 0f else abs(at) >= width * AWAY_FRACTION
-                    if (away) {
-                        animate(at, if (at > 0f) width.toFloat() else -width.toFloat(), animationSpec = Motion.exit()) { value, _ -> offset = value }
-                        onAway()
-                    } else {
-                        animate(at, 0f, animationSpec = Motion.move()) { value, _ -> offset = value }
-                    }
-                },
-            )
-            .graphicsLayer {
-                translationX = offset
-                alpha = 1f - (abs(offset) / width).coerceIn(0f, 1f)
-            },
-    ) { content() }
-}
-
-/** Dragged this much of its width, the bar goes when let go. */
-private const val AWAY_FRACTION = 0.3f
-private val FLING_VELOCITY = 400.dp

@@ -54,6 +54,8 @@ data class ChatDecor(
     val onMention: ((ChatMessage) -> Unit)? = null,
     /** Drawn under a message's text (clip previews, ui/live/LiveExtrasWidgets.kt); null: nothing. */
     val messageExtra: (@androidx.compose.runtime.Composable (ChatMessage) -> Unit)? = null,
+    /** The chat was pinched to this text size ([ChatDisplayPrefs.textScale]): save it. Null: no pinching. */
+    val onTextScale: ((Float) -> Unit)? = null,
 ) {
     /** The badge images for a message: its own channel's (Shared Chat source, multi-view) over [fallback]. */
     fun badgesFor(m: ChatMessage, fallback: Map<String, String>): Map<String, String> {

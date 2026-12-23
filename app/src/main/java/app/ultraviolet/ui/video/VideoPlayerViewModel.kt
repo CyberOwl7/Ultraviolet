@@ -96,7 +96,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
     roomEmotes: app.ultraviolet.twitch.emotes.RoomEmotes,
     directory: app.ultraviolet.channels.ChannelDirectory,
-    chatDisplay: app.ultraviolet.chat.ChatDisplaySettings,
+    private val chatDisplay: app.ultraviolet.chat.ChatDisplaySettings,
     private val playbackSettings: app.ultraviolet.settings.PlaybackSettings,
     private val streaks: app.ultraviolet.streaks.WatchStreaks,
     private val continueWatching: app.ultraviolet.playback.ContinueWatching,
@@ -145,6 +145,11 @@ class VideoPlayerViewModel @Inject constructor(
     /** How chat looks (Settings › Chat), for the replay. */
     val chatPrefs: StateFlow<app.ultraviolet.chat.ChatDisplayPrefs> =
         chatDisplay.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, app.ultraviolet.chat.ChatDisplayPrefs())
+
+    /** The replay's text pinched to another size (Settings › Chat has it too). */
+    fun setTextScale(scale: Float) {
+        viewModelScope.launch { chatDisplay.setTextScale(scale) }
+    }
 
     init {
         player.addListener(object : Player.Listener {

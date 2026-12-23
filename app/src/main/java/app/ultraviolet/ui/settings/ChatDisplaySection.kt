@@ -9,6 +9,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import app.ultraviolet.ui.common.ChipChoices
 import app.ultraviolet.ui.common.ChipRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -208,7 +210,11 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
 /** Sizes in percent; the stored one is picked with some room for rounding. */
 @Composable
 private fun ScaleChoices(scales: List<Float>, current: Float, onPick: (Float) -> Unit) =
-    ChipChoices(scales, scales.firstOrNull { abs(it - current) < 0.01f }, onPick) { stringResource(R.string.settings_badge_size, (it * 100).toInt()) }
+    // A size between the steps (the chat pinched to it) gets a chip of its own while it is the one in use.
+    ChipChoices(
+        remember(scales, current) { if (scales.any { abs(it - current) < 0.01f }) scales else (scales + current).sorted() },
+        scales.firstOrNull { abs(it - current) < 0.01f } ?: current, onPick,
+    ) { stringResource(R.string.settings_badge_size, (it * 100).roundToInt()) }
 
 private val BADGE_SCALES = listOf(ChatDisplaySettings.MIN_BADGE_SCALE, 0.85f, 1f, 1.2f, 1.4f, ChatDisplaySettings.MAX_BADGE_SCALE)
 

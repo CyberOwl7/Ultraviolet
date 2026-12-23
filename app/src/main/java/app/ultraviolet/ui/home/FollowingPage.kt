@@ -3,6 +3,7 @@ package app.ultraviolet.ui.home
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.IconButton
@@ -76,6 +77,7 @@ import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.common.StreamGrid
+import app.ultraviolet.ui.common.ToTopEffect
 import app.ultraviolet.ui.common.wideItem
 import app.ultraviolet.ui.common.wideItems
 
@@ -103,6 +105,8 @@ fun FollowingPage(
     var adding by rememberSaveable { mutableStateOf(false) }
     val feed = state.feed
     val pinch = rememberStreamGrid()
+    val scroll = rememberLazyGridState()
+    ToTopEffect(section, scroll)
     val categories by vm.followedCategories.collectAsStateWithLifecycle()
     val continueWatchingVm: ContinueWatchingViewModel = hiltViewModel()
     val continueWatching by continueWatchingVm.entries.collectAsStateWithLifecycle()
@@ -134,7 +138,7 @@ fun FollowingPage(
         onRefresh = { Thumbnails.refresh(); vm.refresh(force = true) },
         modifier = Modifier.fillMaxSize(),
     ) {
-        StreamGrid(pinch, contentPadding) {
+        StreamGrid(pinch, contentPadding, scroll) {
             state.error?.let { error ->
                 wideItem("error") { ErrorNote(error, onRetry = { vm.refresh(force = true) }, Modifier.animateItem()) }
             }

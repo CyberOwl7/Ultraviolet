@@ -24,6 +24,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
+import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.onPinch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -109,8 +116,8 @@ class ChatModHooks(
  * The chat, newest at the bottom. Follows new messages while you're at the bottom; scroll up and it stays where you
  * are, with a button to jump back to the latest.
  *
- * Moderators ([mod] set) also get: tap a name for the user card, swipe right to delete, swipe left for a
- * 10-minute timeout, and mod actions in the long-press menu.
+ * A message swiped right is replied to ([onReply]). Moderators ([mod] set) get other things there: swipe right to
+ * delete, swipe left for a 10-minute timeout; also tap a name for the user card, and mod actions in the long-press menu.
  */
 @Composable
 fun ChatList(
@@ -131,9 +138,10 @@ fun ChatList(
      */
     overlay: (@Composable BoxScope.(roomBelow: () -> Int) -> Unit)? = null,
 ) {
-    // Settings › Chat › Text size, on top of each screen's own size.
+    // Settings › Chat › Text size, on top of each screen's own size; two fingers on the chat change it.
+    val textPinch = rememberTextPinch(decor)
     @Suppress("NAME_SHADOWING")
-    val fontSize = fontSize * decor.prefs.textScale
+    val fontSize = fontSize * textPinch.scale(decor.prefs.textScale)
     // The "Load earlier messages" row comes before the first line.
     val header = if (earlier != null && lines.isNotEmpty()) 1 else 0
     // Opens at the newest line, also when coming back to a chat already full (from the mini player, PiP): not at its
@@ -205,7 +213,7 @@ fun ChatList(
         if (at > 0) listState.scrollToItem(at + headerNow - 1)
     }
 
-    Box(modifier) {
+    Box(if (decor.onTextScale != null) modifier.onPinch(textPinch, textPinch::zoom, textPinch::end) else modifier) {
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -245,6 +253,16 @@ fun ChatList(
                 }
             }
             draw(roomBelow)
+        }
+        // While two fingers change the text size: what it is now.
+        Leaving(textPinch.shown, Modifier.align(Alignment.Center)) { scale ->
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
+                Text(
+                    stringResource(R.string.chat_text_size_now, (scale * 100).roundToInt()),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
     }
 }
@@ -313,7 +331,17 @@ private fun MessageRow(
     val canAct = mod != null && !line.deleted && mod.canAct(m)
 
     val highlight = ChatHighlight.of(m, line.mentionsMe).background()
-    SwipeActions(enabled = canAct, onSwipeRight = { mod?.onDelete(m) }, onSwipeLeft = { mod?.onTimeout(m) }) {
+    // A moderator's swipes never reply, also not on the messages they can't act on: the same swipe would delete the next one.
+    val swipes = when {
+        mod != null -> if (canAct) RowSwipes.Moderate else null
+        onReply != null && !line.deleted -> RowSwipes.Reply
+        else -> null
+    }
+    SwipeActions(
+        swipes,
+        onSwipeRight = { if (swipes == RowSwipes.Reply) onReply?.invoke(m) else mod?.onDelete(m) },
+        onSwipeLeft = { mod?.onTimeout(m) },
+    ) {
         Column(
             Modifier.fillMaxWidth()
                 .pointerInput(m.id, mod != null, decor.onUser, line.deleted, text) {
@@ -386,23 +414,35 @@ private fun MessageMenu(
     }
 }
 
+/** What swiping a chat row does. */
+private enum class RowSwipes {
+    /** Right: reply. The row only follows a little way, and not at all to the left. */
+    Reply,
+    /** Right: delete, left: a 10-minute timeout. */
+    Moderate,
+}
+
 /**
- * Horizontal swipe on a chat row: past [THRESHOLD] of the width it fires (with a haptic tick when crossing), then
- * the row springs back; the message stays and shows as deleted once Twitch confirms.
+ * Horizontal swipe on a chat row: far enough ([THRESHOLD] of the width, [REPLY_AT] for a reply) it fires when let go,
+ * with a haptic tick when it gets there, then the row springs back; a deleted message stays and shows as deleted once
+ * Twitch confirms. [swipes] null: the row stays put.
  */
 @Composable
-private fun SwipeActions(enabled: Boolean, onSwipeRight: () -> Unit, onSwipeLeft: () -> Unit, content: @Composable () -> Unit) {
-    if (!enabled) {
+private fun SwipeActions(swipes: RowSwipes?, onSwipeRight: () -> Unit, onSwipeLeft: () -> Unit, content: @Composable () -> Unit) {
+    if (swipes == null) {
         Box { content() }
         return
     }
     var offset by remember { mutableFloatStateOf(0f) }
     var width by remember { mutableIntStateOf(1) }
     val haptics = LocalHapticFeedback.current
-    val limit = width * THRESHOLD
+    val replyAt = with(LocalDensity.current) { REPLY_AT.toPx() }
+    val reply = swipes == RowSwipes.Reply
+    // (Narrow windows: never more than the share of the width a moderator's swipe takes.)
+    val limit = if (reply) minOf(replyAt, width * THRESHOLD) else width * THRESHOLD
     val state = rememberDraggableState { delta ->
         val before = abs(offset) >= limit
-        offset = (offset + delta).coerceIn(-width.toFloat(), width.toFloat())
+        offset = (offset + delta).coerceIn(if (reply) 0f else -width.toFloat(), if (reply) limit * REPLY_ROOM else width.toFloat())
         if (before != abs(offset) >= limit) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
     Box(
@@ -420,39 +460,60 @@ private fun SwipeActions(enabled: Boolean, onSwipeRight: () -> Unit, onSwipeLeft
                 },
             ),
     ) {
-        if (offset != 0f) {
-            val right = offset > 0
-            val armed = abs(offset) >= limit
-            Row(
-                Modifier.matchParentSize()
-                    .background(
-                        when {
-                            !armed -> MaterialTheme.colorScheme.surfaceVariant
-                            right -> MaterialTheme.colorScheme.errorContainer
-                            else -> MaterialTheme.colorScheme.tertiaryContainer
-                        },
-                    )
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (right) Arrangement.Start else Arrangement.End,
-            ) {
-                if (right) {
-                    Icon(Icons.Default.Delete, null)
-                    Text(stringResource(R.string.delete), Modifier.padding(start = 6.dp))
-                } else {
-                    Text(stringResource(R.string.mod_timeout_10m), Modifier.padding(end = 6.dp))
-                    Icon(Icons.Default.Timer, null)
-                }
-            }
-        }
+        // Whether it moved, and whether far enough: only that is read here, so a step of the finger only moves the row.
+        val moved by remember { derivedStateOf { offset != 0f } }
+        if (moved) SwipeBackground(reply, right = { offset > 0 }, armed = { abs(offset) >= limit }, Modifier.matchParentSize())
         Box(
             Modifier.offset { IntOffset(offset.roundToInt(), 0) }
-                .background(if (offset != 0f) MaterialTheme.colorScheme.surface else Color.Transparent),
+                .background(if (moved) MaterialTheme.colorScheme.surface else Color.Transparent),
         ) { content() }
     }
 }
 
+/** What shows beside a swiped row: what letting go does, in colour once it would. */
+@Composable
+private fun SwipeBackground(reply: Boolean, right: () -> Boolean, armed: () -> Boolean, modifier: Modifier) {
+    val toRight = right()
+    val fires = armed()
+    if (reply) {
+        Box(modifier, contentAlignment = Alignment.CenterStart) {
+            Icon(
+                Icons.AutoMirrored.Filled.Reply,
+                stringResource(R.string.chat_reply),
+                Modifier.padding(start = 12.dp).size(20.dp),
+                tint = if (fires) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            )
+        }
+        return
+    }
+    Row(
+        modifier
+            .background(
+                when {
+                    !fires -> MaterialTheme.colorScheme.surfaceVariant
+                    toRight -> MaterialTheme.colorScheme.errorContainer
+                    else -> MaterialTheme.colorScheme.tertiaryContainer
+                },
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (toRight) Arrangement.Start else Arrangement.End,
+    ) {
+        if (toRight) {
+            Icon(Icons.Default.Delete, null)
+            Text(stringResource(R.string.delete), Modifier.padding(start = 6.dp))
+        } else {
+            Text(stringResource(R.string.mod_timeout_10m), Modifier.padding(end = 6.dp))
+            Icon(Icons.Default.Timer, null)
+        }
+    }
+}
+
 private const val THRESHOLD = 0.35f
+
+/** How far a message is swiped to reply to it, and how much further the row follows the finger (times that). */
+private val REPLY_AT = 64.dp
+private const val REPLY_ROOM = 1.25f
 
 /** How far outside a badge's box a tap still counts as on it (fingers; the nearest badge wins). */
 private val BADGE_SLOP = 4.dp

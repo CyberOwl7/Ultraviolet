@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ultraviolet.ui.common.ToTopEffect
+import app.ultraviolet.ui.home.HomeSection
 import app.ultraviolet.ui.onboarding.onboardingSettings
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
@@ -179,7 +182,9 @@ fun SettingsScreen(
         // A fresh list per page, so each opens at its top.
         key(page) {
         val hits = remember(search, searchTexts) { if (search.isBlank()) emptyList() else SettingsSearch.find(search, searchTexts.value) }
-        LazyColumn(Modifier.padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding)) {
+        val list = rememberLazyListState()
+        if (embedded) ToTopEffect(HomeSection.Settings, list)
+        LazyColumn(Modifier.padding(padding), list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding)) {
             when (page) {
                 null -> {
                     item(key = "search") {

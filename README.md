@@ -66,7 +66,7 @@ much more.
 - **Low latency and catching up:** follows Twitch's low-latency mode, adapts to your connection, and speeds up
   slightly when it falls behind instead of reloading. Info boxes show latency, buffer, speed and quality, and say
   where stutter most likely comes from.
-- **Mini player:** pull the video down and the stream keeps playing over the rest of the app.
+- **Mini player:** pull the video down and the stream keeps playing over the rest of the app; push it off the side to close it.
 - **Lurk mode:** muted, lowest quality, video folded away so chat gets the room.
 - **Default quality for Wi-Fi and mobile data**, plus a data saver for metered connections.
 - **Bad connections:** the stream plays on from its buffer, reconnects by itself and jumps back to live.
