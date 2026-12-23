@@ -39,6 +39,7 @@ import app.ultraviolet.twitch.moderation.Punishment
 import app.ultraviolet.twitch.moderation.with
 import app.ultraviolet.twitch.moderation.without
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.publicapi.ViewerGql
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +65,7 @@ class ModActions @Inject constructor(
     private val helix: HelixClient,
     private val session: SessionStore,
     private val history: ModHistory,
+    private val gql: ViewerGql,
 ) {
     private suspend fun <T> call(block: suspend (moderatorId: String) -> T): ModResult<T> {
         val me = session.account ?: return ModResult.Failed(ModError.NoPermission("Not logged in"))
@@ -132,6 +134,19 @@ class ModActions @Inject constructor(
 
     suspend fun deleteMessage(channelId: String, messageId: String) = call {
         helix.deleteChatMessages(channelId, it, messageId).also { history.markDeleted(messageId) }
+    }
+
+    /**
+     * Deletes a message the user wrote where they moderate or stream. When the official API refuses it for being a
+     * moderator's or the broadcaster's, it goes the website's way, which allows one's own (with the twitch.tv login).
+     */
+    suspend fun deleteOwnMessage(channelId: String, messageId: String): ModResult<Unit> {
+        val official = deleteMessage(channelId, messageId)
+        if ((official as? ModResult.Failed)?.error !is ModError.Protected || !gql.hasLogin) return official
+        val refused = withContext(Dispatchers.IO) { gql.deleteMessage(channelId, messageId) }
+        if (refused != null) return ModResult.Failed(ModError.Other(refused))
+        history.markDeleted(messageId)
+        return ModResult.Ok(Unit)
     }
 
     suspend fun clearChat(channelId: String) = call { helix.deleteChatMessages(channelId, it, null) }

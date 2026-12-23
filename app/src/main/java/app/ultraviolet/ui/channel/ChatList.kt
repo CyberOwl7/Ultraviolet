@@ -97,8 +97,10 @@ import app.ultraviolet.ui.mod.MessageActions
  * plain chat: long-press for Reply and Copy.
  */
 class ChatModHooks(
-    /** False for the broadcaster, mods and yourself: Twitch refuses actions against them, so no swipe or menu. */
+    /** False for the broadcaster, mods and yourself: Twitch refuses actions against them, so no timeout or ban. */
     val canAct: (ChatMessage) -> Boolean,
+    /** The user's own message: they can delete it, also as the broadcaster or a moderator. */
+    val isMine: (ChatMessage) -> Boolean,
     val onUser: (ChatMessage) -> Unit,
     /** Shows what can be done about the message (a swipe to the left). */
     val onActions: (ChatMessage) -> Unit,
@@ -340,13 +342,14 @@ private fun MessageRow(
     var textTop by remember { mutableFloatStateOf(0f) }
     var menu by remember { mutableStateOf(false) }
     val canAct = mod != null && !line.deleted && mod.canAct(m)
+    val canDelete = canAct || mod != null && !line.deleted && mod.isMine(m)
 
     val highlight = ChatHighlight.of(m, line.mentionsMe).background()
     WhileOpen(menu, onMenu)
     SwipeActions(
         onRight = if (onReply != null && !line.deleted) ({ onReply(m) }) else null,
         // Only opens the actions: a swipe is too easily made by accident to delete or time out by itself.
-        onLeft = if (mod != null && canAct) ({ mod.onActions(m) }) else null,
+        onLeft = if (mod != null && canDelete) ({ mod.onActions(m) }) else null,
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -380,7 +383,7 @@ private fun MessageRow(
             ChatLineBody(text, inline, fontSize, onTextLayout = { layout = it }, modifier = Modifier.onPlaced { textTop = it.positionInParent().y })
             if (!line.deleted) decor.messageExtra?.invoke(m)
         }
-        MessageMenu(menu, { menu = false }, m, onReply, mod, canAct, decor)
+        MessageMenu(menu, { menu = false }, m, onReply, mod, canAct, canDelete, decor)
     }
 }
 
@@ -403,10 +406,11 @@ private fun MessageMenu(
     onReply: ((ChatMessage) -> Unit)?,
     mod: ChatModHooks?,
     canAct: Boolean,
+    canDelete: Boolean,
     decor: ChatDecor,
 ) {
     AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (mod != null && canAct) {
+        if (mod != null && canDelete) {
             MessageActions(m, mod, onDismiss, Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp))
             HorizontalDivider()
         }
