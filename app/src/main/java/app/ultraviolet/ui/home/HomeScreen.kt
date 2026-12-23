@@ -175,7 +175,7 @@ fun HomeScreen(
     val zones by vm.swipeZones.collectAsStateWithLifecycle()
     val browseTag by browse.activeTag.collectAsStateWithLifecycle()
     val multi by follow.multi.collectAsStateWithLifecycle()
-    val followingState by following.state.collectAsStateWithLifecycle()
+    val message by following.message.collectAsStateWithLifecycle()
     val actions = LocalAppActions.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -211,10 +211,8 @@ fun HomeScreen(
     val pager = rememberPagerState(pageCount = { pages.size })
     val current = pages.getOrElse(pager.currentPage) { HomePage.Following }
     // Each page's categories, swiped through on their own.
-    val followingSections = sectionsOf(HomePage.Following, guest)
-    val browseSections = sectionsOf(HomePage.Browse, guest)
-    val followingPager = rememberPagerState(pageCount = { followingSections.size })
-    val browsePager = rememberPagerState(pageCount = { browseSections.size })
+    val followingPager = rememberPagerState(pageCount = { sectionsOf(HomePage.Following, guest).size })
+    val browsePager = rememberPagerState(pageCount = { sectionsOf(HomePage.Browse, guest).size })
     val modPager = rememberPagerState(pageCount = { 1 })
     val settingsPager = rememberPagerState(pageCount = { 1 }) // its own: two pagers can't share one state
     fun sectionPager(page: HomePage): PagerState = when (page) {
@@ -222,11 +220,6 @@ fun HomeScreen(
         HomePage.Browse -> browsePager
         HomePage.Moderation -> modPager
         HomePage.Settings -> settingsPager
-    }
-    fun sectionsFor(page: HomePage): List<HomeSection> = when (page) {
-        HomePage.Following -> followingSections
-        HomePage.Browse -> browseSections
-        HomePage.Moderation, HomePage.Settings -> sectionsOf(page, guest)
     }
     fun select(page: HomePage) {
         barVisible = true
@@ -249,8 +242,8 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(followingState.message) {
-        followingState.message?.let {
+    LaunchedEffect(message) {
+        message?.let {
             snackbar.showSnackbar(it)
             following.messageShown()
         }
@@ -353,32 +346,8 @@ fun HomeScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            AnimatedVisibility(
-                missingScopes.isNotEmpty(),
-                enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-                exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
-            ) {
-                Card(
-                    onClick = actions.openRelogin,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Text(app.ultraviolet.ui.login.reloginBannerText(missingScopes), Modifier.padding(12.dp))
-                }
-            }
-            AnimatedVisibility(
-                missingScopes.isEmpty() && webExpired && session is SessionState.LoggedIn,
-                enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-                exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
-            ) {
-                Card(
-                    onClick = actions.openRelogin,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Text(stringResource(R.string.relogin_web_expired_banner), Modifier.padding(12.dp))
-                }
-            }
+            LoginBanner(missingScopes.isNotEmpty()) { app.ultraviolet.ui.login.reloginBannerText(missingScopes) }
+            LoginBanner(missingScopes.isEmpty() && webExpired && session is SessionState.LoggedIn) { stringResource(R.string.relogin_web_expired_banner) }
             // Sideways swipes: which pager moves depends on where the finger lands (SwipeZones). Both pagers have
             // their own swiping off; this drives them and settles them on a page when the finger lifts.
             var areaHeight by remember { mutableFloatStateOf(0f) }
@@ -422,7 +391,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize().nestedScroll(hideOnScroll),
                 ) { index ->
                     val page = pages.getOrNull(index) ?: return@HorizontalPager
-                    val sections = sectionsFor(page)
+                    val sections = sectionsOf(page, guest)
                     val inner = sectionPager(page)
                     // The lists start under the header row (and the tab bar, when that is on top) and scroll under them.
                     val topInset = headerSpace + if (barAtTop) topTabsSpace else 0.dp
@@ -468,7 +437,7 @@ fun HomeScreen(
                 // One row at the very top instead of an app bar: the app's name, the page's categories and the app's
                 // actions. It slides away while scrolling down, like the tab bar; Settings has a title bar of its own.
                 // The page's colour behind it fades out by where the lists start, so the name reads over a list scrolled under it.
-                val sections = sectionsFor(current)
+                val sections = sectionsOf(current, guest)
                 val inner = sectionPager(current)
                 val page = MaterialTheme.colorScheme.background
                 val fade = remember(page) { Brush.verticalGradient(0f to page, 0.7f to page.copy(alpha = 0.92f), 1f to page.copy(alpha = 0f)) }
@@ -597,6 +566,24 @@ private const val NAME_MAX_FRACTION = 0.4f
 private val FLING_VELOCITY = 400.dp
 private const val SCROLL_SLOP = 6f
 private const val LIST_MAX_AGE_MS = 120_000L
+
+/** Over the pages while the login needs another go; a tap opens it. */
+@Composable
+private fun LoginBanner(visible: Boolean, text: @Composable () -> String) {
+    AnimatedVisibility(
+        visible,
+        enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+        exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
+    ) {
+        Card(
+            onClick = LocalAppActions.current.openRelogin,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        ) {
+            Text(text(), Modifier.padding(12.dp))
+        }
+    }
+}
 
 /** Between the ⋮ menu's groups. */
 @Composable

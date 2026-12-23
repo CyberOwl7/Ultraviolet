@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -81,6 +80,8 @@ import app.ultraviolet.ui.login.GuestLoginRow
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.onboarding.TipCard
 import app.ultraviolet.ui.common.StreamGrid
+import app.ultraviolet.ui.common.wideItem
+import app.ultraviolet.ui.common.wideItems
 import coil3.compose.AsyncImage
 
 /**
@@ -147,7 +148,7 @@ fun BrowsePage(
         modifier = Modifier.fillMaxSize(),
     ) {
         StreamGrid(pinch, contentPadding, scroll) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "search") {
+            wideItem("search") {
                 Column {
                     if (searchOpen || vm.typed.isNotEmpty()) OutlinedTextField(
                         value = vm.typed,
@@ -182,18 +183,18 @@ fun BrowsePage(
                 }
             }
             state.error?.let { error ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "error") { ErrorNote(error, onRetry = { vm.refresh() }, Modifier.animateItem()) }
+                wideItem("error") { ErrorNote(error, onRetry = { vm.refresh() }, Modifier.animateItem()) }
             }
             state.tag?.let { tag ->
                 // Live streams with the tag (TagSearch.kt), replacing the page while the tag is picked.
                 val results = state.tagResults
                 if (results != null && results.streams.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "tagNote") {
+                    wideItem("tagNote") {
                         Hint(tagNote(results), Modifier.animateItem())
                     }
                     card(results.streams, "tag:")
                 } else if (!state.tagLoading && state.error == null) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "tagNone") {
+                    wideItem("tagNone") {
                         EmptyState(Icons.AutoMirrored.Filled.Label, null, stringResource(R.string.motion_tag_none, tag), Modifier.animateItem())
                     }
                 }
@@ -201,51 +202,51 @@ fun BrowsePage(
             }
             // The app creator's channel, first until something else is typed (ChannelRanking.pinsCreator).
             state.creator?.takeIf { searchOpen || state.query.isNotEmpty() }?.let { c ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "creator") {
+                wideItem("creator") {
                     SearchRow(c, onClick = { if (c.isLive) openChannel(c.login) else openProfile(c.login) }, Modifier.animateItem(), creator = true)
                 }
             }
             if (state.query.isNotBlank()) {
                 if (!vm.loggedIn) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "guestSearch") { GuestLoginRow(stringResource(R.string.nav_search_guest)) }
+                    wideItem("guestSearch") { GuestLoginRow(stringResource(R.string.nav_search_guest)) }
                 }
                 if (state.searchCategories.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "searchCategories") { CategoryRow(state.searchCategories, openCategory, Modifier.animateItem()) }
+                    wideItem("searchCategories") { CategoryRow(state.searchCategories, openCategory, Modifier.animateItem()) }
                 }
-                items(state.searchChannels, key = { "sc:" + it.id }, span = { GridItemSpan(maxLineSpan) }) { c ->
+                wideItems(state.searchChannels, key = { "sc:" + it.id }) { c ->
                     // Live: the stream; offline: the channel's page.
                     SearchRow(c, onClick = { if (c.isLive) openChannel(c.login) else openProfile(c.login) }, Modifier.animateItem(), verified = c.id in state.verified)
                 }
                 if (state.nothingFound) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "searchNone") { EmptyState(Icons.Default.SearchOff, null, stringResource(R.string.start_search_none, state.query.trim()), Modifier.animateItem()) }
+                    wideItem("searchNone") { EmptyState(Icons.Default.SearchOff, null, stringResource(R.string.start_search_none, state.query.trim()), Modifier.animateItem()) }
                 }
                 return@StreamGrid
             }
             when (section) {
                 HomeSection.Recommendations -> {
                     if (state.recommended.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "recommendedTitle") {
+                        wideItem("recommendedTitle") {
                             SectionTitle(stringResource(R.string.nav_recommended), Modifier.animateItem(), stringResource(R.string.nav_recommended_from, state.recommendedFrom.joinToString()))
                         }
                         card(state.recommended, "r:")
                     } else if (state.loadedAtMs > 0) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "recommendedNone") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.recommendations_empty), Modifier.animateItem()) }
+                        wideItem("recommendedNone") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.recommendations_empty), Modifier.animateItem()) }
                     }
                 }
                 HomeSection.Networking -> {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "networkHint") { Hint(stringResource(R.string.network_hint)) }
+                    wideItem("networkHint") { Hint(stringResource(R.string.network_hint)) }
                     val entries = state.network.orEmpty()
                     if (state.network != null && entries.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "networkEmpty") { EmptyState(Icons.Default.Group, null, stringResource(R.string.network_empty), Modifier.animateItem()) }
+                        wideItem("networkEmpty") { EmptyState(Icons.Default.Group, null, stringResource(R.string.network_empty), Modifier.animateItem()) }
                     }
                     card(entries.mapNotNull { it.stream }, "n:")
-                    items(entries.filter { it.stream == null }, key = { "no:" + it.contact.id }, span = { GridItemSpan(maxLineSpan) }) { e ->
+                    wideItems(entries.filter { it.stream == null }, key = { "no:" + it.contact.id }) { e ->
                         NetworkRow(e.contact, follow, onClick = { openProfile(e.contact.login) }, Modifier.animateItem())
                     }
                 }
                 else -> {
                     state.categories?.takeIf { it.isNotEmpty() }?.let { categories ->
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "categories") {
+                        wideItem("categories") {
                             Column(Modifier.animateItem()) {
                                 SectionTitle(stringResource(R.string.nav_top_categories))
                                 CategoryGrid(categories, openCategory)
@@ -253,14 +254,14 @@ fun BrowsePage(
                         }
                     }
                     if (!vm.loggedIn) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "guestBrowse") { GuestLoginRow(stringResource(R.string.nav_browse_guest)) }
+                        wideItem("guestBrowse") { GuestLoginRow(stringResource(R.string.nav_browse_guest)) }
                     }
                     state.topStreams?.let { streams ->
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "topTitle") { SectionTitle(stringResource(R.string.nav_top_streams), Modifier.animateItem()) }
-                        if (streams.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "topEmpty") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.nothing_here), Modifier.animateItem()) }
+                        wideItem("topTitle") { SectionTitle(stringResource(R.string.nav_top_streams), Modifier.animateItem()) }
+                        if (streams.isEmpty()) wideItem("topEmpty") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.nothing_here), Modifier.animateItem()) }
                         card(streams, "s:")
                         // A tip, last of all (ui/onboarding); nothing when tips are off.
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { TipCard(!vm.loggedIn, Modifier.animateItem()) }
+                        wideItem("tip") { TipCard(!vm.loggedIn, Modifier.animateItem()) }
                     }
                 }
             }
@@ -337,8 +338,9 @@ private fun tagNote(results: TagResults): String = when {
     else -> stringResource(R.string.motion_tag_from_loaded)
 }
 
+/** What a list shows, over it. */
 @Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) {
+internal fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 

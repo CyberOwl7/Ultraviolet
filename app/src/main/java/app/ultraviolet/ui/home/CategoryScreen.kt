@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
@@ -43,6 +42,7 @@ import app.ultraviolet.ui.follow.FollowDialogs
 import app.ultraviolet.ui.follow.rememberUnfollowConfirmation
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.common.StreamGrid
+import app.ultraviolet.ui.common.wideItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -131,9 +131,9 @@ fun CategoryScreen(
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             StreamGrid(pinch, PaddingValues(16.dp)) {
-                state.error?.let { item(span = { GridItemSpan(maxLineSpan) }) { ErrorNote(it, onRetry = { vm.load(reset = state.cursor == null) }) } }
+                state.error?.let { wideItem { ErrorNote(it, onRetry = { vm.load(reset = state.cursor == null) }) } }
                 if (state.streams?.isEmpty() == true && state.cursor == null && !state.loading) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.category_nobody_live)) }
+                    wideItem { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.category_nobody_live)) }
                 }
                 items(state.streams.orEmpty(), key = { it.id }) { s ->
                     StreamCard(
@@ -149,7 +149,7 @@ fun CategoryScreen(
                     )
                 }
                 if (state.cursor != null || (state.loading && state.streams != null)) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    wideItem {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             if (state.loading) CircularProgressIndicator() else OutlinedButton(onClick = { vm.load(reset = false) }) { Text(stringResource(R.string.load_more)) }
                         }
