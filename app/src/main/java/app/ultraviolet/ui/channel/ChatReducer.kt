@@ -58,6 +58,15 @@ val ChatLine.roomId: String?
         else -> null
     }
 
+/** When what a line shows was sent or happened, or null for the app's own notes. */
+val ChatLine.sentAtMillis: Long?
+    get() = when (this) {
+        is ChatLine.Message -> message.timestampMillis
+        is ChatEventLine -> epochMillis(info.timestamp)
+        is ChatRedemptionLine -> atMillis
+        is ChatLine.System -> atMillis
+    }
+
 /**
  * Applies chat events to a list of chat lines, oldest first. Plain logic (no Android, no threads): the caller runs
  * it on the main thread in batches. One reducer can serve several channels (multi-view): deletions and timeouts only
@@ -251,7 +260,7 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
         if (n.id.isNotEmpty() && seen.put(key, Unit) != null) return emptyList()
         if (!eventCards) {
             val detail = n.info.params["detail"]?.let { " ($it)" }.orEmpty()
-            lines.add(at, ChatLine.System(key, n.text + detail, important = true))
+            lines.add(at, ChatLine.System(key, n.text + detail, important = true, atMillis = epochMillis(n.info.timestamp)))
             // Not a second time when the message is shown already (history lists a notice's message as a plain
             // message; a gap fill after a reconnect can bring the same notice): two lines with one key crash the list.
             val m = n.userMessage
@@ -264,23 +273,20 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
     }
 
     /**
-     * The lines of [notices] from before chat was opened (oldest first) that aren't shown yet, each with its time, for
-     * the caller to put among the earlier messages; notes them as shown. [deleted]: messages removed since. With cards
-     * the message of a notice is in its card, so the caller leaves it out of the earlier messages.
+     * The lines of [notices] from before chat was opened (oldest first) that aren't shown yet, for the caller to put
+     * among the earlier messages by their time ([sentAtMillis]); notes them as shown. [deleted]: messages removed
+     * since. With cards the message of a notice is in its card, so the caller leaves it out of the earlier messages.
      */
-    fun pastNotices(notices: List<ChatEvent.Notice>, deleted: Set<String> = emptySet()): List<Pair<Long, ChatLine>> {
+    fun pastNotices(notices: List<ChatEvent.Notice>, deleted: Set<String> = emptySet()): List<ChatLine> {
         val own = ArrayList<ChatLine>()
-        val times = ArrayList<Long>()
         val past = ChatReducer(own).also { it.eventCards = eventCards }
         for (n in notices) {
             val key = "n:" + n.id
-            val time = epochMillis(n.info.timestamp) ?: continue
-            if (n.id.isEmpty() || key in dismissed || seen.put(key, Unit) != null) continue
+            if (n.id.isEmpty() || epochMillis(n.info.timestamp) == null || key in dismissed || seen.put(key, Unit) != null) continue
             past.addNotice(if (eventCards) n else n.copy(userMessage = null))
-            if (own.size > times.size) times += time // else it joined a community gift
         }
-        return own.mapIndexed { i, line ->
-            times[i] to if (line is ChatEventLine && line.userMessage?.id in deleted) line.copy(deleted = true) else line
+        return own.map { line ->
+            if (line is ChatEventLine && line.userMessage?.id in deleted) line.copy(deleted = true) else line
         }
     }
 
@@ -354,19 +360,12 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
         return added
     }
 
-    /** When a message or card was sent, or null for other lines. */
-    private fun sentAt(line: ChatLine): Long? = when (line) {
-        is ChatLine.Message -> ChatLog.sentAt(line.message)
-        is ChatEventLine -> epochMillis(line.info.timestamp)
-        else -> null
-    }
-
-    /** After the last message or card sent no later than [at] (looking back at most [BACKFILL_LOOKBACK] lines). */
+    /** After the last message or event sent no later than [at] (looking back at most [BACKFILL_LOOKBACK] lines). */
     private fun insertionIndex(at: Long): Int {
         var i = lines.size
         var steps = 0
         while (i > 0 && steps < BACKFILL_LOOKBACK) {
-            if ((sentAt(lines[i - 1]) ?: Long.MAX_VALUE) <= at) return i
+            if ((lines[i - 1].sentAtMillis ?: Long.MAX_VALUE) <= at) return i
             i--
             steps++
         }

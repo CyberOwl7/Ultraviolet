@@ -73,6 +73,31 @@ class GuestAccessTest {
         assertNull(IrcChatMapper.toEvent(IrcMessage.parse(":tmi.twitch.tv 001 justinfan1 :Welcome")!!))
     }
 
+    @Test fun `a GIF is a picture with its title, its address untouched`() {
+        val title = "[Y A Y Yes GIF by Djemilah Birnie]" // Twitch's example
+        val url = "https://media4.giphy.com/media/joSNxeswxuc74Juo8X/giphy.gif?cid=a,1-2,b&ct=g"
+        val m = (IrcChatMapper.toEvent(
+            IrcMessage.parse("@id=g1;login=bob;room-id=1;gifs=0-33|joSNxeswxuc74Juo8X|$url :bob!bob@x PRIVMSG #c :$title")!!,
+        ) as ChatEvent.Message).message
+        assertEquals(listOf<Fragment>(Fragment.Gif(title, "joSNxeswxuc74Juo8X", url)), m.fragments)
+        assertEquals(title, m.text)
+
+        // Two of them, one after an emoji (one code point, two chars), with an emote whose word is also in a title.
+        assertEquals(
+            listOf(
+                Fragment.Text("\uD83D\uDE00 "), Fragment.Gif("[a]", "1", "https://g/1.gif"), Fragment.Text(" "),
+                Fragment.Emote("Kappa", "25", animated = true), Fragment.Text(" "), Fragment.Gif("[Kappa]", "2", "https://g/2.gif"),
+            ),
+            IrcChatMapper.fragments("\uD83D\uDE00 [a] Kappa [Kappa]", "25:6-10,13-17", "2-4|1|https://g/1.gif,12-18|2|https://g/2.gif"),
+        )
+    }
+
+    @Test fun `a GIF without a usable address stays its title`() {
+        assertEquals(listOf<Fragment>(Fragment.Text("[a]")), IrcChatMapper.fragments("[a]", "", "0-2|1|http://g/1.gif"))
+        assertEquals(listOf<Fragment>(Fragment.Text("[a]")), IrcChatMapper.fragments("[a]", "", "0-9|1|https://g/1.gif"))
+        assertEquals(listOf<Fragment>(Fragment.Text("[a]")), IrcChatMapper.fragments("[a]", "", "nonsense"))
+    }
+
     @Test fun `malformed emote ranges are ignored`() {
         val f = IrcChatMapper.fragments("hi", "25:0-40")
         assertEquals(listOf<Fragment>(Fragment.Text("hi")), f)

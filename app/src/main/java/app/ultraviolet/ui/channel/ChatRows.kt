@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import app.ultraviolet.emotes.Cheers
+import app.ultraviolet.emotes.GifPreviews
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.chat.ChatLog
@@ -230,7 +231,7 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
                 } else {
                     // The viewer's words with their Twitch and 7TV/BTTV/FFZ emotes, as in a normal chat line.
                     val dark = MaterialTheme.colorScheme.isDark
-                    val (text, inline) = remember(m, fontSize, dark, Cheers.version) { buildMessageText(m, fontSize, dark) }
+                    val (text, inline) = remember(m, fontSize, dark, Cheers.version, GifPreviews.enabled, GifPreviews.chatGifs) { buildMessageText(m, fontSize, dark) }
                     Text(
                         text,
                         inlineContent = inline,
@@ -440,8 +441,8 @@ fun chatLineText(
     )
     val ownBadges = decor.badgesFor(m, badges)
     // Rebuilt only when something it draws changes (7TV state is read above, outside, so changes still show).
-    // Cheers.version: lines drawn before the channel's cheers arrived redraw with the images.
-    val (text, inline) = remember(line, ownBadges, fontSize, dark, nameColor, muted, look, Cheers.version) {
+    // Cheers.version: lines drawn before the channel's cheers arrived redraw with the images. GifPreviews: the settings.
+    val (text, inline) = remember(line, ownBadges, fontSize, dark, nameColor, muted, look, Cheers.version, GifPreviews.enabled, GifPreviews.chatGifs) {
         buildChatText(line, ownBadges, fontSize, dark, nameColor, muted, look)
     }
     requestUnknownChannel(m, decor) // every composition, as before: a failed lookup is retried
