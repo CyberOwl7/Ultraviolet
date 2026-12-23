@@ -46,8 +46,8 @@ import javax.inject.Singleton
  *
  * It is a [BackgroundPlayer] like the background lurk: it takes one of Twitch's two lanes, under the same rules (the
  * battery optimisation exemption, not on low battery, in battery saver or on a network the user keeps background
- * data off). It is the app's own player playing the video: whether Twitch counts that isn't documented, so the Following page shows it
- * as "saving" until Twitch's count confirms it.
+ * data off). It is the app's own player playing the video: whether Twitch counts that isn't documented, so the
+ * Following page shows it as "saving" until Twitch's count confirms it.
  */
 @Singleton
 class StreakSaver @Inject constructor(
