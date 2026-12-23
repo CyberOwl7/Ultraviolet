@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.core.net.toUri
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.ui.video.VideoRoute
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Links in chat messages: where they are in the text, and where tapping one goes. */
 object ChatLinks {
@@ -49,10 +50,10 @@ object ChatLinks {
 
     /** The channel a link shows, when it's a twitch.tv/<channel> page the app opens itself; else null. */
     fun channelLogin(url: String): String? {
-        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
-        if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host?.lowercase() !in TwitchLinks.HOSTS) return null
-        val parts = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
-        val name = parts.singleOrNull() ?: return null
+        // (Not java.net.URI: it refuses a whole link for a character browsers let pass, such as a | after the ?.)
+        val link = url.toHttpUrlOrNull() ?: return null
+        if (link.host !in TwitchLinks.HOSTS) return null
+        val name = link.pathSegments.filter { it.isNotEmpty() }.singleOrNull() ?: return null
         if (!CHANNEL.matches(name)) return null
         if (TwitchLinks.isWebOnly("https", "twitch.tv", "/$name")) return null
         return name.lowercase()

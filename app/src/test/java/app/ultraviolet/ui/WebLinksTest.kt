@@ -44,6 +44,13 @@ class WebLinksTest {
         assertEquals(Target.Inside, go("https://www.paypal.com/checkoutnow", WebSessionPurpose.BuyBits, chat))
         assertEquals(Target.Inside, go("https://pay.example/", WebSessionPurpose.Subscribe, subs))
         assertEquals(Target.Inside, go("https://acs.bank.example/3ds", WebSessionPurpose.GiftSubs, "https://www.paypal.com/checkoutnow"))
+        // An address java.net.URI can't read is still the checkout's.
+        assertEquals(Target.Inside, go("https://acs.bank.example/3ds", WebSessionPurpose.Subscribe, "https://pay.example/3ds?data=a|b{c}"))
+        // A provider's page that anyone can make, posted in chat; the checkout itself may still lead to one.
+        for (url in listOf("https://buy.stripe.com/abc", "https://www.paypal.com/paypalme/someone", "https://www.paypal.com/donate/?id=1")) {
+            assertEquals(url, Target.Browser, go(url, WebSessionPurpose.BuyBits, chat))
+            assertEquals(url, Target.Inside, go(url, WebSessionPurpose.Subscribe, subs))
+        }
         // Not a checkout, not a web page, not encrypted.
         assertEquals(Target.Browser, go("https://www.paypal.com/", WebSessionPurpose.Points, chat))
         assertEquals(Target.Browser, go("https://example.com/", null, "https://m.twitch.tv/foo"))
