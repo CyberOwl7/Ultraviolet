@@ -13,6 +13,8 @@ https://help.twitch.tv/s/article/streamer-shouts
   `creator-messages-available.<user id>` tells of a first one at once.
 - The site also has an experiment flag per channel, which the app doesn't read: a streamer could be eligible there and
   still see no button on twitch.tv.
+- **Switch.** Settings › Chat › "Shouts", on by default. Off, nothing shows, no request goes out and Hermes isn't
+  listened to. The switch (and its search result) shows for accounts with Shouts, and whenever it is off.
 - **Groups.** New Followers and New Subscribers need a clip, unless the channel has none. Regulars & More is public.
   500 characters, no links. Sending asks for a confirmation first.
 
@@ -27,5 +29,7 @@ https://help.twitch.tv/s/article/streamer-shouts
 2. An account that has received one: menu item with the unread count, the list, a reaction, claiming points, deleting.
 3. A new Shout while the app is open: a notification, and a tap on it opens the window.
 4. A streamer in the beta: groups with their counts, a Shout with a clip, then that group is greyed out for the day.
+5. Switch off: menu item, stream manager card and notification go, the switch stays. On again: they come back shortly.
+6. A tap on a Shout's notification after the app was closed: it opens the Shouts window once Twitch has answered.
 
 If a request is refused, the message under the page and Settings › Debug say which one.

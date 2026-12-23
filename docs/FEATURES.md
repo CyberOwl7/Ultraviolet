@@ -270,7 +270,8 @@ of its usual 2,000 lines (up to 8,000 more).
   their viewers after a stream. Home menu › Shouts lists the ones you got (reactions, channel points to claim, delete)
   and, for streamers in the beta, the sent ones and a page to write one (viewer group, text, clip); the stream manager
   has a card for it too. All of it is hidden unless Twitch says the account has received or can send Shouts
-  (`GqlShouts.access`). A new one brings a notification while the app is in use.
+  (`GqlShouts.access`). A new one brings a notification while the app is in use. Settings › Chat › "Shouts" turns it all
+  off, requests included; the switch shows for the same accounts only, and whenever it is off (`ShoutsSection.kt`).
 - **Bits & subs** (twitch.tv login; `ui/chat/BitsSheet.kt`): the diamond next to the points balance opens the
   viewer's Bits and a cheer box (amount, optional message, a confirmation before anything is spent). Cheering uses
   the web chat box's `sendCheer` mutation (`ViewerGql.sendCheer`, AutoMod check on); Twitch's integrity check, when

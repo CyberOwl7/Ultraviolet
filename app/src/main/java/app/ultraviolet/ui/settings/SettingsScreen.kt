@@ -136,6 +136,7 @@ fun SettingsScreen(
     val emoteProviders by vm.emoteProviders.collectAsStateWithLifecycle()
     val playback by vm.playback.collectAsStateWithLifecycle()
     val setNotifications = rememberNotificationSwitch(vm::setGoLiveNotifications)
+    val shoutsRow by hiltViewModel<ShoutsSettingsViewModel>().visible.collectAsStateWithLifecycle()
 
     if (riskDialog) {
         RiskDialog(
@@ -152,7 +153,10 @@ fun SettingsScreen(
     var search by rememberSaveable { mutableStateOf("") }
     val resources = androidx.compose.ui.platform.LocalResources.current
     // Read once something is typed: some four hundred texts.
-    val searchTexts = remember(resources) { lazy { SettingsSearch.texts { id -> runCatching { resources.getString(id) }.getOrDefault("") } } }
+    val searchTexts = remember(resources, shoutsRow) {
+        val hidden = if (shoutsRow) emptySet() else setOf(R.string.shouts_setting)
+        lazy { SettingsSearch.texts(hidden) { id -> runCatching { resources.getString(id) }.getOrDefault("") } }
+    }
     BackHandler(enabled = page != null) { page = null }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -276,6 +280,7 @@ fun SettingsScreen(
                     chatDisplaySettings()
                     chatFilterSettings() // highlights and filters (ChatFiltersSection.kt)
                     mentionAlertSettings() // mention alerts while away (MentionAlertsSection.kt)
+                    if (shoutsRow) shoutsSettings() // ShoutsSection.kt
                     emoteSettings(emoteProviders, vm::setEmoteProvider)
                     chatHistorySettings()
                 }

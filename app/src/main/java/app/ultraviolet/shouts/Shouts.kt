@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.ultraviolet.MainActivity
@@ -37,12 +40,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -50,12 +55,14 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private val Context.shoutsStore by preferencesDataStore("shouts")
+
 /**
  * Twitch's Streamer Shouts ([GqlShouts]): the inbox of the ones received, and for streamers who have the feature
  * writing them and the ones sent. Twitch gives it to some accounts only and decides which, so everything about it
  * stays hidden until Twitch's own answer ([access]) says this account has it; without a twitch.tv web login, or when
  * Twitch doesn't answer, it stays hidden too. While the app is open or plays, the viewer's own topic on Hermes says
- * when a Shout comes in.
+ * when a Shout comes in. Settings › Chat can turn all of it off: then nothing shows and Twitch isn't asked.
  *
  * All state is changed on the main thread. Nothing is kept on the phone: Twitch keeps Shouts for good.
  */
@@ -86,6 +93,12 @@ class Shouts @Inject constructor(
     data class Draft(val group: String? = null, val text: String = "", val clip: Clip? = null)
 
     private val scope = CoroutineScope(scope.coroutineContext + Dispatchers.Main)
+
+    private val enabledKey = booleanPreferencesKey("enabled")
+    /** Settings › Chat › "Shouts", on by default. */
+    val enabled: Flow<Boolean> = context.shoutsStore.data.map { it[enabledKey] ?: true }.distinctUntilChanged()
+
+    suspend fun setEnabled(on: Boolean) = context.shoutsStore.edit { it[enabledKey] = on }
 
     private val _access = MutableStateFlow<ShoutAccess?>(null)
     /** What Twitch lets this account do; null while unknown. See [shown]. */
@@ -126,6 +139,8 @@ class Shouts @Inject constructor(
     /** The account all of the above belongs to. */
     private var ownerId: String? = null
     private var checkedAtMs = 0L
+    /** A tapped notification started the app: the inbox opens once Twitch has said what this account has. */
+    private var openWhenReady = false
     private val markedRead = HashSet<String>()
     /** Shouts with a reaction, claim or delete under way: a second tap waits for its answer. */
     private val busy = HashSet<String>()
@@ -138,8 +153,10 @@ class Shouts @Inject constructor(
                 webLogin.login,
                 ProcessLifecycleOwner.get().lifecycle.currentStateFlow,
                 nowPlaying.channel,
-            ) { state, web, life, playing ->
-                val me = (state as? SessionState.LoggedIn)?.account?.userId?.takeIf { web != null }
+                enabled,
+            ) { state, web, life, playing, on ->
+                if (!on || state is SessionState.LoggedOut) openWhenReady = false
+                val me = (state as? SessionState.LoggedIn)?.account?.userId?.takeIf { web != null && on }
                 me to (life.isAtLeast(Lifecycle.State.STARTED) || playing != null)
             }.distinctUntilChanged().collectLatest { (me, active) ->
                 if (me != ownerId) reset(me)
@@ -172,9 +189,14 @@ class Shouts @Inject constructor(
                 val mine = result.value.takeIf { it.viewerId == me }
                 if (shown(mine) != shown(_access.value)) DebugLog.log(TAG, "Shouts: inbox ${mine?.hasReceived}, sending ${mine?.canSend}")
                 _access.value = mine
+                if (openWhenReady) {
+                    openWhenReady = false
+                    if (shown(mine)) open(Page.Received)
+                }
                 true
             }
             else -> {
+                openWhenReady = false // not minutes later, over something else
                 DebugLog.warn(TAG, "Shouts not available (${result.javaClass.simpleName})")
                 false
             }
@@ -208,7 +230,8 @@ class Shouts @Inject constructor(
 
     /** A notification was tapped: MainActivity passes its intent here. */
     fun handle(intent: Intent?) {
-        if (intent?.action == ACTION_OPEN) open(Page.Received)
+        if (intent?.action != ACTION_OPEN) return
+        if (_access.value != null) open(Page.Received) else openWhenReady = true
     }
 
     // ---- The window -------------------------------------------------------------------------------------------

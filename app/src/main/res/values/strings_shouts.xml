@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shouts_title">Shouts</string>
+    <string name="shouts_setting">Shouts</string>
+    <string name="shouts_setting_summary">Messages streamers send their viewers after a stream, in the home menu and the stream manager, with a notification for new ones. When off, nothing of them shows and Twitch isn\'t asked about them.</string>
     <string name="shouts_from">Shout from %1$s</string>
     <string name="shouts_tab_received">Received</string>
     <string name="shouts_tab_sent">Sent</string>

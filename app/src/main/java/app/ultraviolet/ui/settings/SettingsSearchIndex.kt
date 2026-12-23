@@ -94,6 +94,7 @@ internal object SettingsSearchIndex {
         ),
         SettingsPage.Chat to listOf(
             SearchEntry(R.string.mention_alerts_setting, R.string.mention_alerts_setting_summary),
+            SearchEntry(R.string.shouts_setting, R.string.shouts_setting_summary),
             SearchEntry(R.string.settings_heading_messages),
             SearchEntry(R.string.settings_timestamps),
             SearchEntry(R.string.timestamps_none, of = R.string.settings_timestamps),
