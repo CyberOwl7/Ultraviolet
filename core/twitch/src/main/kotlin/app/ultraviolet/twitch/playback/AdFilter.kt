@@ -74,23 +74,21 @@ object AdFilter {
     ): AdScan {
         if ("#EXTINF" !in playlist) return AdScan(playlist, 0, 0, false, null, null) // master playlist
         val parsed = parse(playlist)
-        val ranges = parsed.dateRanges.mapNotNull(::adRange)
-        val titled = parsed.usesLiveTitles
-        val isAd = parsed.segments.map { seg -> isAd(seg, ranges, titled) }
-        val ads = isAd.count { it }
+        val isAd = parsed.segments.map(parsed::isAd)
+        val adSegments = parsed.segments.filterIndexed { i, _ -> isAd[i] }
+        val ads = adSegments.size
         val live = isAd.size - ads
-        val endsAt = ranges.mapNotNull { it.end }.maxOrNull()?.takeIf { it.isAfter(now) || ads > 0 }
-        val rollType = ranges.firstNotNullOfOrNull { it.rollType }
+        val endsAt = parsed.adRanges.mapNotNull { it.end }.maxOrNull()?.takeIf { it.isAfter(now) || ads > 0 }
+        val rollType = parsed.adRanges.firstNotNullOfOrNull { it.rollType }
             ?: ROLL_TYPE.find(playlist)?.groupValues?.get(1)?.uppercase()
-        val adUris = parsed.segments.filterIndexed { i, _ -> isAd[i] }.map { it.uri }
+        val adUris = adSegments.map { it.uri }
         // "stitched" is what TwitchAdSolutions looks for: it appears in the ad DATERANGEs and segment titles.
         val signalled = ads > 0 || AD_SIGNIFIER in playlist
-        val haveTimes = parsed.segments.filterIndexed { i, _ -> isAd[i] }.all { it.programDateTime != null }
+        val haveTimes = adSegments.all { it.programDateTime != null }
         fun scan(text: String, removed: Boolean, replaced: Int, seq: Long, unfilled: List<Instant>, tailOnly: Boolean) =
             AdScan(text, ads, live, removed, endsAt, rollType, replaced, seq, adUris, signalled, haveTimes, unfilled, tailOnly)
         if (ads == 0 || !remove) {
-            val adTimes = parsed.segments.filterIndexed { i, _ -> isAd[i] }.mapNotNull { it.programDateTime }
-            return scan(playlist, false, 0, parsed.mediaSequence, adTimes, false)
+            return scan(playlist, false, 0, parsed.mediaSequence, adSegments.mapNotNull { it.programDateTime }, false)
         }
 
         // Fill what we can from the backup stream; only the ad slots left over are cut.
@@ -127,11 +125,11 @@ object AdFilter {
     fun adUpcomingOrOngoing(playlist: String): Boolean {
         if (AD_SIGNIFIER !in playlist) return false
         val parsed = parse(playlist)
-        val ranges = parsed.dateRanges.mapNotNull(::adRange)
+        val ranges = parsed.adRanges
         // An ad marker whose times can't be read: assume the worst.
         if (parsed.dateRanges.count { AD_SIGNIFIER in it } > ranges.size) return true
         val last = parsed.segments.lastOrNull() ?: return ranges.isNotEmpty()
-        if (isAd(last, ranges, parsed.usesLiveTitles)) return true
+        if (parsed.isAd(last)) return true
         val lastEnd = last.programDateTime?.plusMillis((last.duration * 1000).toLong()) ?: return true
         return ranges.any { it.end == null || it.end.isAfter(lastEnd) || !it.start.isBefore(lastEnd) }
     }
@@ -139,12 +137,10 @@ object AdFilter {
     /** The live segments of a media playlist (relative URIs resolved against [baseUrl]). */
     fun liveSegments(playlist: String, baseUrl: String? = null): List<LiveSegment> {
         val parsed = parse(playlist)
-        val ranges = parsed.dateRanges.mapNotNull(::adRange)
         val base = baseUrl?.toHttpUrlOrNull()
-        val titled = parsed.usesLiveTitles
         return parsed.segments.mapNotNull { seg ->
             val pdt = seg.programDateTime ?: return@mapNotNull null
-            if (isAd(seg, ranges, titled)) return@mapNotNull null
+            if (parsed.isAd(seg)) return@mapNotNull null
             LiveSegment(pdt, seg.duration, base?.resolve(seg.uri)?.toString() ?: seg.uri)
         }
     }
@@ -196,7 +192,7 @@ object AdFilter {
         // Twitch's low-latency lines are the segments after the playlist's last one: only when that is a live
         // segment of the stream itself (and kept) can they be live too.
         val tail = segments.lastOrNull()
-        if (tail != null && cut.keepUntil == segments.size && !tail.isReplacement && tail.title.startsWith("live", ignoreCase = true)) {
+        if (tail != null && cut.keepUntil == segments.size && !tail.isReplacement && tail.titledLive) {
             parsed.prefetch.forEach { out.append(it).append('\n') }
         }
         return out.toString()
@@ -224,9 +220,10 @@ object AdFilter {
         val isReplacement: Boolean = false,
         impliedTime: Instant? = null,
     ) {
-        val title: String = tags.firstOrNull { it.startsWith("#EXTINF:") }?.substringAfter(',', "")?.trim() ?: ""
-        val duration: Double = tags.firstOrNull { it.startsWith("#EXTINF:") }
-            ?.substringAfter(':')?.substringBefore(',')?.trim()?.toDoubleOrNull() ?: 0.0
+        private val extinf: String = tags.firstOrNull { it.startsWith("#EXTINF:") }?.substringAfter(':').orEmpty()
+        val title: String = extinf.substringAfter(',', "").trim()
+        val titledLive: Boolean = title.startsWith("live", ignoreCase = true)
+        val duration: Double = extinf.substringBefore(',').trim().toDoubleOrNull() ?: 0.0
         val programDateTime: Instant? = tags.firstOrNull { it.startsWith("#EXT-X-PROGRAM-DATE-TIME:") }
             ?.substringAfter(':')?.let(::parseInstant) ?: impliedTime
         val discontinuity: Boolean = tags.any { it == "#EXT-X-DISCONTINUITY" }
@@ -250,8 +247,23 @@ object AdFilter {
         val mediaSequence: Long,
         val discontinuitySequence: Long,
     ) {
+        /** The stitched-ad ones of [dateRanges] (those whose times can be read). */
+        val adRanges: List<AdRange> = dateRanges.mapNotNull(::adRange)
+
         /** Twitch titles its stream's segments "live"; a playlist that doesn't (a proxy's rewrite) has no title rule. */
-        val usesLiveTitles: Boolean get() = segments.any { it.title.startsWith("live", ignoreCase = true) }
+        private val usesLiveTitles: Boolean = segments.any { it.titledLive }
+
+        /**
+         * Ads have a title other than "live" (`Amazon|…`). An empty title counts as an ad too when the playlist titles
+         * its other segments "live" (`vaft` treats every segment without ",live" as an ad); in a playlist without
+         * titles at all (rewritten by a proxy) it doesn't, or the whole stream would be cut.
+         */
+        fun isAd(segment: Segment): Boolean {
+            if (segment.title.isEmpty() && usesLiveTitles) return true
+            if (segment.title.isNotEmpty() && !segment.titledLive) return true
+            val t = segment.programDateTime ?: return false
+            return adRanges.any { t in it }
+        }
     }
 
     private fun parse(text: String): Parsed {
@@ -311,18 +323,6 @@ object AdFilter {
         val seconds = (attrs["DURATION"] ?: attrs["PLANNED-DURATION"])?.toDoubleOrNull()
         val end = seconds?.let { start.plusMillis((it * 1000).toLong()) } ?: attrs["END-DATE"]?.let(::parseInstant)
         return AdRange(start, end, attrs["X-TV-TWITCH-AD-ROLL-TYPE"])
-    }
-
-    /**
-     * Ads have a title other than "live" (`Amazon|…`). An empty title counts as an ad too when the playlist titles
-     * its other segments "live" (`vaft` treats every segment without ",live" as an ad); in a playlist without
-     * titles at all (rewritten by a proxy) it doesn't, or the whole stream would be cut.
-     */
-    private fun isAd(segment: Segment, ranges: List<AdRange>, usesLiveTitles: Boolean): Boolean {
-        if (segment.title.isEmpty() && usesLiveTitles) return true
-        if (segment.title.isNotEmpty() && !segment.title.startsWith("live", ignoreCase = true)) return true
-        val t = segment.programDateTime ?: return false
-        return ranges.any { t in it }
     }
 
     private fun parseInstant(text: String): Instant? = runCatching { Instant.parse(text.trim()) }.getOrNull()

@@ -110,7 +110,7 @@ class FrameDrops(private val now: () -> Long = System::currentTimeMillis) {
     private fun arrivalSpread(): Long? {
         val lags = segments.mapNotNull { it.arrivalLagMs }.sorted()
         if (lags.size < MIN_SEGMENTS) return null
-        return lags[(lags.size * 9 / 10).coerceAtMost(lags.size - 1)] - lags.first()
+        return lags[lags.size * 9 / 10] - lags.first()
     }
 
     private fun trim() {
@@ -159,8 +159,7 @@ class FrameDrops(private val now: () -> Long = System::currentTimeMillis) {
             return when {
                 slowLoads || (stalls > 0 && thinPipe) -> verdict(FrameDropSource.Connection)
                 missing && !deviceDrops -> verdict(FrameDropSource.Broadcaster)
-                late && fastLoads -> verdict(FrameDropSource.Twitch)
-                stalls > 0 && fastLoads -> verdict(FrameDropSource.Twitch)
+                fastLoads && (late || stalls > 0) -> verdict(FrameDropSource.Twitch)
                 deviceDrops -> verdict(FrameDropSource.Device)
                 missing -> verdict(FrameDropSource.Broadcaster)
                 stalls > 0 || late -> if (loadRatio == null) null else verdict(FrameDropSource.Connection)

@@ -137,7 +137,7 @@ class PlaybackTimingTest {
         assertEquals(1f, c.update(3_000, 300, 0).speed)
         val eased = c.update(3_000, 100, 1_000)
         assertEquals(CatchUpState.Easing, eased.state)
-        assertTrue(eased.speed < 1f && eased.speed >= c.minEaseSpeed)
+        assertTrue(eased.speed < 1f && eased.speed >= CatchUp.MIN_EASE_SPEED)
         val emptier = CatchUp(LatencyMode.Low, 1.25f).update(3_000, 0, 0)
         assertEquals(0.95f, emptier.desiredSpeed)
         assertTrue(emptier.desiredSpeed < eased.desiredSpeed)

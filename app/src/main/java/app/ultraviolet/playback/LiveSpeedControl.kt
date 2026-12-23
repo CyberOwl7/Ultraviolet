@@ -74,6 +74,8 @@ class LiveSpeedControl(
      * stream at ~3 s. The clock error alone until there are samples.
      */
     private val offsetErrors = ArrayDeque<Pair<Long, Long>>()
+    /** The errors of [offsetErrors], sorted: the window holds over a thousand, too many to sort again for each new one. */
+    private val sortedErrors = ArrayList<Long>()
     @Volatile private var offsetErrorMs: Long? = null
     private var lastArrivalAt = Long.MIN_VALUE / 2
     /** See [onEdgeLoad]. */
@@ -120,6 +122,7 @@ class LiveSpeedControl(
     @Synchronized
     fun forgetOffset() {
         offsetErrors.clear()
+        sortedErrors.clear()
         offsetErrorMs = null
         lastEdgeLoadAt = Long.MIN_VALUE / 2
         guessedEdgeLogged = false
@@ -275,11 +278,15 @@ class LiveSpeedControl(
             }
             GUESSED_EDGE_LAG_MS
         }
-        offsetErrors.addLast(now to rawMs - (bufferedMs + edgeLag))
-        while (offsetErrors.isNotEmpty() && now - offsetErrors.first().first > OFFSET_WINDOW_MS) offsetErrors.removeFirst()
+        val sample = rawMs - (bufferedMs + edgeLag)
+        offsetErrors.addLast(now to sample)
+        val at = sortedErrors.binarySearch(sample)
+        sortedErrors.add(if (at < 0) -at - 1 else at, sample)
+        while (offsetErrors.isNotEmpty() && now - offsetErrors.first().first > OFFSET_WINDOW_MS) {
+            sortedErrors.removeAt(sortedErrors.binarySearch(offsetErrors.removeFirst().second))
+        }
         if (offsetErrors.size < MIN_OFFSET_SAMPLES) return
-        val sorted = offsetErrors.map { it.second }.sorted()
-        val error = sorted[sorted.size / 2]
+        val error = sortedErrors[sortedErrors.size / 2]
         offsetErrorMs = error
         val off = error - (clock.deviceAheadMs ?: 0L)
         val logged = loggedOffMs
