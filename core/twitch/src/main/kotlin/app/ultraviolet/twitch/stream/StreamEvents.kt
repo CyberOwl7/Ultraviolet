@@ -6,14 +6,13 @@ import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.Redemption
 import app.ultraviolet.twitch.live.arr
-import kotlinx.serialization.json.JsonNull
+import app.ultraviolet.twitch.live.bool
+import app.ultraviolet.twitch.live.int
+import app.ultraviolet.twitch.live.long
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import java.time.Duration
 import java.time.Instant
 
@@ -229,10 +228,6 @@ object StreamEvents {
         return StreamEvent.User(id, str("${prefix}_login"), str("${prefix}_name").ifEmpty { str("${prefix}_login") })
     }
 
-    private fun JsonObject.prim(key: String) = this[key]?.takeUnless { it is JsonNull }?.jsonPrimitive
-    private fun JsonObject.str(key: String): String = prim(key)?.contentOrNull ?: ""
-    private fun JsonObject.int(key: String): Int? = prim(key)?.intOrNull
-    private fun JsonObject.long(key: String): Long? = prim(key)?.longOrNull
-    private fun JsonObject.bool(key: String): Boolean? = prim(key)?.booleanOrNull
+    private fun JsonObject.str(key: String): String = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
     private fun JsonObject.obj(key: String): JsonObject = (this[key] as? JsonObject) ?: JsonObject(emptyMap())
 }

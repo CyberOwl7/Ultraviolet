@@ -208,18 +208,7 @@ object LiveEventParser {
             )
         }
         // Documented (OldTwitch): the GraphQL-style execution object.
-        "hype-train-start" -> {
-            val progress = d.obj("progress")
-            HypeTrain(
-                id = d.str("id").orEmpty(),
-                channelId = channelId,
-                level = progress?.obj("level")?.long("value")?.toInt() ?: 1,
-                progress = progress?.long("progression") ?: 0,
-                goal = progress?.long("goal") ?: 0,
-                total = progress?.long("total") ?: 0,
-                expiresAtMillis = millis(d["expiresAt"]),
-            )
-        }
+        "hype-train-start" -> hypeTrainExecution(channelId, d)
         // Received: data.ending_reason, ended_at (ms).
         "hype-train-end" -> HypeTrain(
             id = d.str("id").orEmpty(),
@@ -232,6 +221,20 @@ object LiveEventParser {
             endReason = d.str("ending_reason") ?: "ENDED",
         )
         else -> null
+    }
+
+    /** A running hype train as Twitch's GraphQL API writes it ([LiveStateGql]). */
+    internal fun hypeTrainExecution(channelId: String, d: JsonObject): HypeTrain {
+        val progress = d.obj("progress")
+        return HypeTrain(
+            id = d.str("id").orEmpty(),
+            channelId = channelId,
+            level = progress?.obj("level")?.long("value")?.toInt() ?: 1,
+            progress = progress?.long("progression") ?: 0,
+            goal = progress?.long("goal") ?: 0,
+            total = progress?.long("total") ?: 0,
+            expiresAtMillis = millis(d["expiresAt"]),
+        )
     }
 
     // ---- Pins --------------------------------------------------------------------------------------------------
@@ -357,5 +360,6 @@ object LiveEventParser {
 }
 
 internal fun JsonObject.arr(key: String): JsonArray = this[key] as? JsonArray ?: JsonArray(emptyList())
+/** A number, also one sent as text ("81"); a fraction is cut off. */
 internal fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.let { it.longOrNull ?: it.doubleOrNull?.toLong() }
 internal fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull

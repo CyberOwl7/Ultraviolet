@@ -1,13 +1,11 @@
 package app.ultraviolet.twitch.moderation
 
+import app.ultraviolet.twitch.live.arr
+import app.ultraviolet.twitch.live.int
 import app.ultraviolet.twitch.str
 import app.ultraviolet.twitch.obj
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
 /** A Twitch user as EventSub names them (id, login, display name). */
@@ -196,24 +194,19 @@ object ModEventParser {
 
     private fun action(channel: String, e: JsonObject, timestamp: String): ModEvent.Action {
         val action = e.str("action").orEmpty()
-        // Twitch puts the details in a field named after the action (shared_chat_* reuse the ban/timeout/... shapes).
+        // Twitch puts the details in a field named after the action (shared_chat_* reuse the ban/timeout/... shapes);
+        // term changes share one field, unban decisions too, and some actions have none (emoteonly, slowoff, clear, ...).
         val detail = e.obj(action) ?: when (action) {
-            "emoteonly", "emoteonlyoff", "followersoff", "uniquechat", "uniquechatoff", "slowoff",
-            "subscribers", "subscribersoff", "clear",
-            -> null
             "add_blocked_term", "add_permitted_term", "remove_blocked_term", "remove_permitted_term" -> e.obj("automod_terms")
             "approve_unban_request", "deny_unban_request" -> e.obj("unban_request")
             else -> null
-        }
-        val target = detail?.takeIf { it.str("user_id") != null }?.let { d ->
-            UserRef(d.str("user_id").orEmpty(), d.str("user_login").orEmpty(), d.str("user_name").orEmpty())
         }
         val source = e.str("source_broadcaster_user_id")
         return ModEvent.Action(
             channelId = channel,
             action = action,
             moderator = e.user("moderator_user"),
-            target = target,
+            target = detail?.userOrNull("user"),
             reason = detail?.str("reason"),
             expiresAt = detail?.str("expires_at"),
             messageId = detail?.str("message_id"),
@@ -232,9 +225,5 @@ object ModEventParser {
 
     private fun JsonObject.userOrNull(prefix: String) = str("${prefix}_id")?.let { user(prefix) }
 
-    private fun JsonObject.int(key: String): Int? = this[key]?.takeUnless { it is JsonNull }?.jsonPrimitive?.intOrNull
-
-    private fun JsonObject.strings(key: String): List<String> =
-        (this[key]?.takeUnless { it is JsonNull } as? JsonArray)?.jsonArray
-            ?.mapNotNull { it.takeUnless { v -> v is JsonNull }?.jsonPrimitive?.contentOrNull }.orEmpty()
+    private fun JsonObject.strings(key: String): List<String> = arr(key).mapNotNull { it.jsonPrimitive.contentOrNull }
 }

@@ -10,7 +10,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
-import java.time.Instant
 
 /** What is going on in a channel right now, for a viewer who joins mid-way. */
 data class LiveSnapshot(
@@ -71,7 +70,9 @@ class LiveStateGql(
                 poll = data.obj("user")?.obj("viewablePoll")?.let { poll(it) },
                 prediction = (channel?.arr("activePredictionEvents").orEmpty() + channel?.arr("lockedPredictionEvents").orEmpty())
                     .firstNotNullOfOrNull { (it as? JsonObject)?.let(::prediction) },
-                hypeTrain = channel?.obj("hypeTrain")?.obj("execution")?.let { hypeTrain(channelId, it) },
+                // One that is over already is nothing to show to someone joining now.
+                hypeTrain = channel?.obj("hypeTrain")?.obj("execution")?.takeIf { it.str("id") != null && it.str("endedAt") == null }
+                    ?.let { LiveEventParser.hypeTrainExecution(channelId, it) },
                 pin = channel?.obj("pinnedChatMessages")?.arr("edges")?.firstNotNullOfOrNull { e ->
                     (e as? JsonObject)?.obj("node")?.let { pin(channelId, it) }
                 },
@@ -118,21 +119,6 @@ class LiveStateGql(
             )
         }
 
-        private fun hypeTrain(channelId: String, x: JsonObject): HypeTrain? {
-            val id = x.str("id") ?: return null
-            if (x.str("endedAt") != null) return null // over already: nothing to show to someone joining now
-            val progress = x.obj("progress")
-            return HypeTrain(
-                id = id,
-                channelId = channelId,
-                level = progress?.obj("level")?.long("value")?.toInt() ?: 1,
-                progress = progress?.long("progression") ?: 0,
-                goal = progress?.long("goal") ?: 0,
-                total = progress?.long("total") ?: 0,
-                expiresAtMillis = x.str("expiresAt")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
-            )
-        }
-
         private fun pin(channelId: String, n: JsonObject): PinnedChat? {
             val id = n.str("id") ?: return null
             val m = n.obj("pinnedMessage") ?: return null
@@ -147,7 +133,7 @@ class LiveStateGql(
                 senderColor = sender?.str("chatColor").orEmpty(),
                 text = m.obj("content")?.str("text").orEmpty(),
                 pinnedBy = n.obj("pinnedBy")?.str("displayName").orEmpty(),
-                endsAtMillis = n.str("endsAt")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
+                endsAtMillis = LiveEventParser.millis(n["endsAt"]),
                 type = n.str("type") ?: "MOD",
             )
         }

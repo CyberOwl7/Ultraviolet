@@ -1,6 +1,8 @@
 package app.ultraviolet.twitch.eventsub
 
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -26,46 +28,35 @@ sealed interface EventSubMessage {
     companion object {
         fun parse(text: String): EventSubMessage {
             val root = TwitchJson.parseToJsonElement(text).jsonObject
-            val metadata = root["metadata"]?.jsonObject ?: JsonObject(emptyMap())
-            val payload = root["payload"]?.jsonObject ?: JsonObject(emptyMap())
-            val type = metadata.string("message_type") ?: ""
-            return when (type) {
-                "session_welcome", "session_reconnect" -> {
-                    val session = payload["session"]!!.jsonObject
-                    if (type == "session_welcome") {
-                        Welcome(
-                            session.string("id")!!,
-                            session["keepalive_timeout_seconds"]?.jsonPrimitive?.intOrNull ?: 10,
-                        )
-                    } else {
-                        Reconnect(session.string("reconnect_url")!!)
-                    }
+            val metadata = root.obj("metadata") ?: JsonObject(emptyMap())
+            val payload = root.obj("payload") ?: JsonObject(emptyMap())
+            return when (val type = metadata.str("message_type").orEmpty()) {
+                "session_welcome" -> {
+                    val session = payload.obj("session")!!
+                    Welcome(session.str("id")!!, session["keepalive_timeout_seconds"]?.jsonPrimitive?.intOrNull ?: 10)
                 }
+                "session_reconnect" -> Reconnect(payload.obj("session")!!.str("reconnect_url")!!)
                 "session_keepalive" -> Keepalive
                 "notification" -> {
-                    val sub = payload["subscription"]!!.jsonObject
+                    val sub = payload.obj("subscription")!!
                     Notification(
-                        messageId = metadata.string("message_id") ?: "",
-                        timestamp = metadata.string("message_timestamp") ?: "",
-                        subscriptionType = sub.string("type") ?: "",
+                        messageId = metadata.str("message_id").orEmpty(),
+                        timestamp = metadata.str("message_timestamp").orEmpty(),
+                        subscriptionType = sub.str("type").orEmpty(),
                         condition = sub.conditionMap(),
-                        event = payload["event"]?.jsonObject ?: JsonObject(emptyMap()),
+                        event = payload.obj("event") ?: JsonObject(emptyMap()),
                     )
                 }
                 "revocation" -> {
-                    val sub = payload["subscription"]!!.jsonObject
-                    Revocation(sub.string("type") ?: "", sub.string("status") ?: "", sub.conditionMap())
+                    val sub = payload.obj("subscription")!!
+                    Revocation(sub.str("type").orEmpty(), sub.str("status").orEmpty(), sub.conditionMap())
                 }
                 else -> Unknown(type)
             }
         }
 
-        private fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
-
         private fun JsonObject.conditionMap(): Map<String, String> =
-            (this["condition"]?.jsonObject ?: JsonObject(emptyMap()))
-                .mapNotNull { (k, v) -> v.jsonPrimitive.contentOrNull?.let { k to it } }
-                .toMap()
+            obj("condition").orEmpty().mapNotNull { (k, v) -> v.jsonPrimitive.contentOrNull?.let { k to it } }.toMap()
     }
 }
 
