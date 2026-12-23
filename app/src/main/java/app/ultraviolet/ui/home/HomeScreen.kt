@@ -399,37 +399,35 @@ fun HomeScreen(
                     // The last cards scroll clear of the "Watch together" button too.
                     val fabSpace = if (multi.size > 0) FAB_SPACE else 0.dp
                     val contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset + fabSpace)
-                    Column(Modifier.fillMaxSize()) {
-                        HorizontalPager(
-                            state = inner,
-                            key = { sections.getOrNull(it)?.name ?: it },
-                            userScrollEnabled = false,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                        ) { i ->
-                            val section = sections.getOrNull(i) ?: return@HorizontalPager
-                            when (section) {
-                                HomeSection.Live, HomeSection.Activity, HomeSection.Offline -> FollowingPage(
-                                    vm = following, follow = follow, guest = guest, section = section, contentPadding = contentPadding,
-                                    openChannel = openChannel, onTag = ::searchTag, onUnfollowRequest = { unfollow.channel = it },
-                                    onBrowse = { select(HomePage.Browse) },
+                    HorizontalPager(
+                        state = inner,
+                        key = { sections.getOrNull(it)?.name ?: it },
+                        userScrollEnabled = false,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { i ->
+                        val section = sections.getOrNull(i) ?: return@HorizontalPager
+                        when (section) {
+                            HomeSection.Live, HomeSection.Activity, HomeSection.Offline -> FollowingPage(
+                                vm = following, follow = follow, guest = guest, section = section, contentPadding = contentPadding,
+                                openChannel = openChannel, onTag = ::searchTag, onUnfollowRequest = { unfollow.channel = it },
+                                onBrowse = { select(HomePage.Browse) },
+                            )
+                            HomeSection.TopCategories, HomeSection.Recommendations, HomeSection.Networking -> BrowsePage(
+                                vm = browse, follow = follow, section = section,
+                                focusSearch = if (i == 0) focusSearch else 0, contentPadding = contentPadding,
+                                searchOpen = searchOpen, onCloseSearch = { searchOpen = false },
+                                openChannel = openChannel, openCategory = openCategory, onTag = ::searchTag,
+                                onUnfollowRequest = { unfollow.channel = it },
+                            )
+                            HomeSection.Mod -> if (modVm != null) Box(Modifier.padding(top = topInset)) {
+                                ModerationScreen(onBack = { select(HomePage.Following) }, openChannel = openModChannel, vm = modVm, embedded = true)
+                            }
+                            // Settings has its own title bar (with back inside its pages), so no header over it.
+                            HomeSection.Settings -> Box(Modifier.padding(top = if (barAtTop) topTabsSpace else 0.dp)) {
+                                app.ultraviolet.ui.settings.SettingsScreen(
+                                    onBack = { select(HomePage.Following) }, openWebLogin = openWebLogin,
+                                    embedded = true, bottomPadding = bottomInset,
                                 )
-                                HomeSection.TopCategories, HomeSection.Recommendations, HomeSection.Networking -> BrowsePage(
-                                    vm = browse, follow = follow, section = section,
-                                    focusSearch = if (i == 0) focusSearch else 0, contentPadding = contentPadding,
-                                    searchOpen = searchOpen, onCloseSearch = { searchOpen = false },
-                                    openChannel = openChannel, openCategory = openCategory, onTag = ::searchTag,
-                                    onUnfollowRequest = { unfollow.channel = it },
-                                )
-                                HomeSection.Mod -> if (modVm != null) Box(Modifier.padding(top = topInset)) {
-                                    ModerationScreen(onBack = { select(HomePage.Following) }, openChannel = openModChannel, vm = modVm, embedded = true)
-                                }
-                                // Settings has its own title bar (with back inside its pages), so no header over it.
-                                HomeSection.Settings -> Box(Modifier.padding(top = if (barAtTop) topTabsSpace else 0.dp)) {
-                                    app.ultraviolet.ui.settings.SettingsScreen(
-                                        onBack = { select(HomePage.Following) }, openWebLogin = openWebLogin,
-                                        embedded = true, bottomPadding = bottomInset,
-                                    )
-                                }
                             }
                         }
                     }
