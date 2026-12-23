@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,10 +45,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
@@ -76,8 +79,17 @@ internal fun StreakChip(
     val color = streakColor(status)
     val text = streakText(status)
     val description = stringResource(R.string.streak_chip_description, text)
+    val style = MaterialTheme.typography.labelMedium
+    val full = if (celebrate) stringResource(R.string.streak_chip_kept_now, text) else text
+    // Where the words don't fit, the count alone (its color says the rest) instead of a cut-off "🔥4 …".
+    val short = status.count?.let { stringResource(R.string.streak_count_short, it) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fullWidth = remember(full, style, density) { with(density) { measurer.measure(full, style, maxLines = 1).size.width.toDp() } }
+    BoxWithConstraints(modifier) {
+    val fits = fullWidth + CHIP_CHROME + (if (shareDot) CHIP_DOT else 0.dp) <= maxWidth
     Row(
-        modifier
+        Modifier
             .heightIn(min = 36.dp)
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(50))
@@ -106,8 +118,8 @@ internal fun StreakChip(
         }
         Spacer(Modifier.width(6.dp))
         Text(
-            if (celebrate) stringResource(R.string.streak_chip_kept_now, text) else text,
-            style = MaterialTheme.typography.labelMedium,
+            if (fits || short == null) full else short,
+            style = style,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -116,7 +128,13 @@ internal fun StreakChip(
             Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         }
     }
+    }
 }
+
+/** The chip's sides, its flame, ring or dot and the space after it: what its words leave free. */
+private val CHIP_CHROME = 38.dp
+/** The share dot and the space before it. */
+private val CHIP_DOT = 12.dp
 
 /**
  * The streak chip as the player shows it (bar under it, or over the video in landscape): a ring for the minutes

@@ -104,6 +104,7 @@
     <string name="streak_status_at_risk">Streak at risk</string>
     <string name="streak_status_missed">Streak missed · save by %1$s</string>
     <string name="streak_status_saving">Saving streak · not confirmed</string>
+    <string name="streak_count_short">🔥%1$d</string>
     <string name="streak_status_count">🔥%1$d · %2$s</string>
     <string name="streak_save_action">Save</string>
     <string name="streak_missed_header">Missed watch streaks you can still save</string>
@@ -131,11 +132,13 @@
     <!-- User card -->
     <string name="card_history_title">Their messages here</string>
     <plurals name="card_history_note">
-        <item quantity="one">%1$d message seen by this app. Twitch has no API for anyone\'s full chat history: this is what the device kept (Settings › Chat history) and what recent-messages had.</item>
-        <item quantity="other">%1$d messages seen by this app. Twitch has no API for anyone\'s full chat history: this is what the device kept (Settings › Chat history) and what recent-messages had.</item>
+        <item quantity="one">%1$d message, as far as this device has seen (Settings › Chat history).</item>
+        <item quantity="other">%1$d messages, as far as this device has seen (Settings › Chat history).</item>
     </plurals>
+    <string name="card_reply">Reply</string>
     <string name="card_reply_last">Reply to last message</string>
-    <string name="card_open_channel">Open channel</string>
+    <string name="card_open_channel">Open the channel\'s page</string>
+    <string name="card_channel">Channel</string>
     <string name="card_block">Block</string>
     <string name="card_unblock">Unblock</string>
     <string name="card_report">Report on twitch.tv</string>

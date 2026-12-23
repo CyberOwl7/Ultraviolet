@@ -2,6 +2,8 @@ package app.ultraviolet.ui.chat
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -64,8 +66,8 @@ import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.publicapi.EmoteVariant
 import app.ultraviolet.twitch.publicapi.RedeemResult
+import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.Loading
-import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
@@ -133,7 +135,7 @@ fun RewardsSheet(
                     Text(" " + compactCount(it.coerceAtLeast(0)), style = MaterialTheme.typography.titleSmall)
                 }
             }
-            SecondaryTabRow(selectedTabIndex = tab) {
+            SecondaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, modifier = Modifier.padding(bottom = 4.dp)) {
                 TextTab(R.string.rewards_tab_rewards, selected = tab == 0) { tab = 0 }
                 TextTab(R.string.rewards_tab_power_ups, selected = tab == 1) { tab = 1 }
             }
@@ -141,17 +143,39 @@ fun RewardsSheet(
             if (tab == 1) {
                 PowerUpsList(ui.powerUps, ui.loading, ui.balance, ui.bits, ui.state, onUse = { using = it }, onGigantify = { gigantifying = it }, onPage)
             } else {
-                SwitchLine(
-                    stringResource(R.string.rewards_quick), quick, onQuick,
-                    summary = stringResource(R.string.rewards_quick_summary, compactCount(ui.quickRedeemMax)),
-                ) {
-                    IconButton(onClick = { editingLimit = true }) { Icon(Icons.Default.Edit, stringResource(R.string.rewards_quick_edit), Modifier.size(18.dp)) }
-                }
-                if (ui.rewards.isNotEmpty()) {
-                    SwitchLine(
-                        stringResource(R.string.rewards_favorites_only), ui.favorites.only, onFavoritesOnly,
-                        summary = stringResource(R.string.rewards_favorites_only_summary),
+                // Two switches as chips on one line, so the rewards start right under the tabs.
+                ChipRow {
+                    if (ui.rewards.isNotEmpty()) {
+                        FilterChip(
+                            selected = ui.favorites.only,
+                            onClick = { onFavoritesOnly(!ui.favorites.only) },
+                            label = { Text(stringResource(R.string.rewards_favorites_only)) },
+                            leadingIcon = { Icon(if (ui.favorites.only) Icons.Default.Star else Icons.Default.StarBorder, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                    FilterChip(
+                        selected = quick,
+                        onClick = { onQuick(!quick) },
+                        label = { Text(stringResource(R.string.rewards_quick)) },
+                        leadingIcon = { Icon(Icons.Default.Bolt, null, Modifier.size(18.dp)) },
                     )
+                }
+                // On, it spends points without a question: said here, with its limit a tap away.
+                if (quick) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                            .clickable(onClickLabel = stringResource(R.string.rewards_quick_edit)) { editingLimit = true }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.rewards_quick_summary, compactCount(ui.quickRedeemMax)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(Icons.Default.Edit, null, Modifier.padding(horizontal = 8.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 val shown = ui.favorites.visible(ui.rewards)
                 if (ui.live == false) {
