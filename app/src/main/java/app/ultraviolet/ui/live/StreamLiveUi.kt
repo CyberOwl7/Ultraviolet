@@ -86,11 +86,7 @@ fun ChannelLiveEffects(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltVi
             if (StreamEnd.playedOut(p.playbackState, p.playerError != null)) break
             delay(StreamEnd.CHECK_MS)
         }
-        if (player != null && player.currentMediaItem?.mediaId == state.login) {
-            player.stop()
-            player.clearMediaItems()
-            vm.playbackEnded()
-        }
+        if (player != null && player.currentMediaItem?.mediaId == state.login) vm.endPlayback(player)
         DebugLog.log("live", "Stream ended: playback stopped")
         vm.onStreamEnded()
     }
