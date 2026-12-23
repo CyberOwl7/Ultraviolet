@@ -33,12 +33,12 @@ import javax.inject.Inject
 /** A raid out of the channel being watched, as the banner shows it. */
 data class RaidUi(
     val raid: Raid,
-    /** The raid went ([goneAtMillis] = when we heard). */
-    val gone: Boolean = false,
+    /** When we heard that the raid went; null: not yet. */
     val goneAtMillis: Long? = null,
     /** When the last message about it came (phone clock). */
     val heardAtMillis: Long,
 ) {
+    val gone: Boolean get() = goneAtMillis != null
     val key: String get() = "raid:" + raid.id
 }
 
@@ -73,9 +73,9 @@ object StreamLive {
         val current = state.raid?.takeIf { it.raid.id == e.raid.id }
         val next = when (e) {
             // A late countdown message after the go (they overlap by a second) doesn't undo it.
-            is RaidEvent.Update -> if (current?.gone == true) current.copy(raid = e.raid, heardAtMillis = now) else RaidUi(e.raid, heardAtMillis = now)
-            is RaidEvent.Go -> RaidUi(e.raid, gone = true, goneAtMillis = current?.goneAtMillis ?: now, heardAtMillis = now)
-            is RaidEvent.Cancelled -> return if (state.raid?.raid?.id == e.raid.id) state.copy(raid = null) else state
+            is RaidEvent.Update -> RaidUi(e.raid, current?.goneAtMillis, heardAtMillis = now)
+            is RaidEvent.Go -> RaidUi(e.raid, current?.goneAtMillis ?: now, heardAtMillis = now)
+            is RaidEvent.Cancelled -> return if (current != null) state.copy(raid = null) else state
         }
         return state.copy(raid = next)
     }
@@ -90,13 +90,13 @@ object StreamLive {
     /** The raid banner after time passed: gone a while ago, or a countdown nobody talks about any more, disappears. */
     fun expire(state: StreamLiveUi, now: Long): StreamLiveUi {
         val r = state.raid ?: return state
-        val over = if (r.gone) now - (r.goneAtMillis ?: r.heardAtMillis) > GONE_KEEP_MS else now - r.heardAtMillis > SILENT_DROP_MS
+        val over = if (r.goneAtMillis != null) now - r.goneAtMillis > GONE_KEEP_MS else now - r.heardAtMillis > SILENT_DROP_MS
         return if (over) state.copy(raid = null) else state
     }
 
     /** Whether to open the raided channel now. Never on the user's own channel (they are the one raiding). */
     fun follow(r: RaidUi?, enabled: Boolean, ownChannel: Boolean, dismissed: Boolean, alreadyFollowed: String?, now: Long): RaidFollow? {
-        if (r == null || !r.gone || !enabled || ownChannel || dismissed || alreadyFollowed == r.raid.id) return null
+        if (r == null || !enabled || ownChannel || dismissed || alreadyFollowed == r.raid.id) return null
         val at = r.goneAtMillis ?: return null
         if (now - at > FOLLOW_WITHIN_MS) return null
         return RaidFollow(r.raid.id, r.raid.targetLogin, at)
