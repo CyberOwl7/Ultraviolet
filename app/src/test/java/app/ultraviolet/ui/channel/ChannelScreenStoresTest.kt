@@ -52,6 +52,29 @@ class ChannelScreenStoresTest {
         assertNotSame(kept, stores.storeFor("c", "shroud").probe())
     }
 
+    @Test fun `opened again before the last screen is gone, the playing channel goes on with the same store`() {
+        val stores = ChannelScreenStores()
+        val vm = stores.storeFor("a", "shroud").probe()
+        // The mini player tapped while the shrinking screen is still there.
+        assertSame(vm, stores.storeFor("b", "Shroud", playing = "shroud").probe())
+        stores.prune(setOf("home", "b"), playing = "shroud") // the old screen is gone: the new one keeps it
+        assertFalse(vm.cleared)
+        assertFalse(stores.keeps("shroud"))
+        stores.prune(setOf("home"), playing = "shroud")
+        assertTrue(stores.keeps("shroud"))
+        assertFalse(vm.cleared)
+        assertSame(vm, stores.storeFor("c", "shroud", playing = "shroud").probe())
+        stores.prune(setOf("home"), playing = null)
+        assertTrue(vm.cleared)
+    }
+
+    @Test fun `a covered screen whose stream doesn't play is not shared`() {
+        val stores = ChannelScreenStores()
+        val old = stores.storeFor("a", "shroud").probe()
+        assertNotSame(old, stores.storeFor("b", "shroud", playing = null).probe())
+        assertNotSame(old, stores.storeFor("c", "shroud", playing = "xqc").probe())
+    }
+
     @Test fun `screens still in the back stack stay, and nothing goes before the back stack is set up`() {
         val stores = ChannelScreenStores()
         val vm = stores.storeFor("a", "shroud").probe()
