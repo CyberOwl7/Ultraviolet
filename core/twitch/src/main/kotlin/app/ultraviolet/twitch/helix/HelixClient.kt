@@ -2,10 +2,9 @@ package app.ultraviolet.twitch.helix
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.answer
 import app.ultraviolet.twitch.auth.TokenProvider
-import app.ultraviolet.twitch.await
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -47,26 +46,15 @@ class HelixClient(
             addQueryParameter("first", first.toString())
         }.data
 
-    /** Channels where [userId] is a moderator. */
-    suspend fun getModeratedChannels(userId: String, after: String? = null): HelixPage<ModeratedChannel> =
-        get("moderation/channels") {
-            addQueryParameter("user_id", userId)
-            addQueryParameter("first", "100")
-            after?.let { addQueryParameter("after", it) }
-        }
-
     // ---- Streams -----------------------------------------------------------------------------------------------
 
-    /** Live streams of channels [userId] follows, most viewers first. */
-    suspend fun getFollowedStreams(userId: String, after: String? = null): HelixPage<Stream> =
+    /** Every live stream of the channels [userId] follows, most viewers first. */
+    suspend fun getAllFollowedStreams(userId: String): List<Stream> = allPages(1000) { cursor ->
         get("streams/followed") {
             addQueryParameter("user_id", userId)
-            addQueryParameter("first", "100")
-            after?.let { addQueryParameter("after", it) }
+            page(cursor)
         }
-
-    /** All live followed streams (follows every page). */
-    suspend fun getAllFollowedStreams(userId: String): List<Stream> = allPages(1000) { getFollowedStreams(userId, it) }
+    }
 
     /** The live streams among these channels; offline channels are simply missing from the result. */
     suspend fun getStreams(userLogins: List<String> = emptyList(), userIds: List<String> = emptyList()): List<Stream> =
@@ -78,10 +66,7 @@ class HelixClient(
 
     /** Live streams across Twitch, most viewers first. */
     suspend fun getTopStreams(after: String? = null): HelixPage<Stream> =
-        get("streams") {
-            addQueryParameter("first", "50")
-            after?.let { addQueryParameter("after", it) }
-        }
+        get("streams") { page(after, first = 50) }
 
     // ---- Chat --------------------------------------------------------------------------------------------------
 
@@ -147,8 +132,12 @@ class HelixClient(
     @PublishedApi internal suspend inline fun <reified T> get(path: String, noinline query: HttpUrl.Builder.() -> Unit = {}): T =
         TwitchJson.decodeFromString(sendRaw("GET", path, null, query))
 
-    @PublishedApi internal suspend inline fun <reified T> send(method: String, path: String, body: RequestBody?): T =
-        TwitchJson.decodeFromString(sendRaw(method, path, body) {})
+    @PublishedApi internal suspend inline fun <reified T> send(
+        method: String,
+        path: String,
+        body: RequestBody?,
+        noinline query: HttpUrl.Builder.() -> Unit = {},
+    ): T = TwitchJson.decodeFromString(sendRaw(method, path, body, query))
 
     @PublishedApi internal suspend fun sendRaw(
         method: String,
@@ -157,23 +146,21 @@ class HelixClient(
         query: HttpUrl.Builder.() -> Unit,
     ): String {
         val url = base.newBuilder().addPathSegments(path).apply(query).build()
-        var token = tokens.accessToken() ?: throw TwitchApiException(401, "Not logged in")
-        repeat(2) { attempt ->
-            val request = Request.Builder().url(url)
+        suspend fun ask(token: String) = http.answer(
+            Request.Builder().url(url)
                 .header("Client-Id", clientId)
                 .header("Authorization", "Bearer $token")
                 .method(method, body)
-                .build()
-            val response = http.newCall(request).await()
-            val text = response.use { it.body.string() }
-            if (response.isSuccessful) return text.ifEmpty { "{}" }
-            if (response.code == 401 && attempt == 0) {
-                token = tokens.refreshAfterRejection(token) ?: throw TwitchApiException(401, errorText(text))
-            } else {
-                throw TwitchApiException(response.code, errorText(text))
-            }
+                .build(),
+        )
+        val token = tokens.accessToken() ?: throw TwitchApiException(401, "Not logged in")
+        var answer = ask(token)
+        if (answer.first == 401) {
+            answer = ask(tokens.refreshAfterRejection(token) ?: throw TwitchApiException(401, errorText(answer.second)))
         }
-        error("unreachable")
+        val (code, text) = answer
+        if (code !in 200..299) throw TwitchApiException(code, errorText(text))
+        return text.ifEmpty { "{}" }
     }
 
     private fun errorText(json: String): String =
@@ -183,9 +170,27 @@ class HelixClient(
     internal fun JsonObject.toBody(): RequestBody = toString().toRequestBody(JSON)
 
     @Serializable
-    private data class HelixError(val error: String = "", val status: Int = 0, @SerialName("message") val message: String = "")
+    private data class HelixError(val message: String = "")
+}
 
-    private companion object {
-        val JSON = "application/json".toMediaType()
-    }
+private val JSON = "application/json".toMediaType()
+
+// Requests that carry everything in the query string still need a body for POST, PUT and PATCH (OkHttp insists).
+
+/** No body at all. */
+internal val EMPTY_REQUEST: RequestBody = ByteArray(0).toRequestBody(null)
+
+/** `{}`, for the endpoints that have always been sent that. */
+internal val EMPTY_JSON: RequestBody = "{}".toRequestBody(JSON)
+
+/** One page of a list: its size and where it starts (null: at the beginning). */
+internal fun HttpUrl.Builder.page(after: String?, first: Int = 100) {
+    addQueryParameter("first", first.coerceIn(1, 100).toString())
+    after?.let { addQueryParameter("after", it) }
+}
+
+/** Whose channel a moderation call is about, and who makes it. */
+internal fun HttpUrl.Builder.ids(broadcasterId: String, moderatorId: String) {
+    addQueryParameter("broadcaster_id", broadcasterId)
+    addQueryParameter("moderator_id", moderatorId)
 }
