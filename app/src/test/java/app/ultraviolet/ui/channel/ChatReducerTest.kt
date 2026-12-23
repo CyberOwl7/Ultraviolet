@@ -177,4 +177,19 @@ class ChatReducerTest {
         assertEquals(4, system.size)
         assertFalse(system.any { it.isBlank() })
     }
+
+    @Test fun `back after chat was let go in the background, it says so and that it is connected again`() {
+        val system = mutableListOf<String>()
+        val feed = ChatFeed(lines) { text, _ -> system += text }
+        feed.apply(ChatEvent.Connected)
+        feed.letGo()
+        assertTrue(feed.status.value is ChatStatus.Reconnecting)
+        feed.apply(ChatEvent.Connected)
+        feed.apply(ChatEvent.Backfill(listOf(ChatEvent.Message(msg("x")))))
+        assertEquals(ChatStatus.Reconnected(1), feed.status.value)
+        assertEquals(
+            listOf("Connected to chat", "Chat disconnected while the app was in the background", "Reconnected to chat", "1 missed message filled in"),
+            system,
+        )
+    }
 }

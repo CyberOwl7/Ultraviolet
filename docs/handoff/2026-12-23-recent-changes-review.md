@@ -14,8 +14,6 @@ A review of everything merged after the whole-app clean-up (#71, #72, #73). Five
 ## Left as is
 - The list of shared payment pages can't be complete: other providers' checkout links can be shared too. The line above
   the page names the site.
-- `EventSubClient`: a second collector of the very same subscriptions that joins while they are being created isn't told
-  `Subscribed`. Its messages arrive all the same; it was like that before.
 
 ## To check on a phone
 - [ ] Streak reminder › Lurk, with the app closed and open: the stream starts muted, as a lurk.

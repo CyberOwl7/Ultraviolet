@@ -59,6 +59,12 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
         return added
     }
 
+    /** The app closed the connection itself (too long out of sight): coming back counts as after a drop. */
+    fun letGo(roomId: String? = null) {
+        set(roomId, ChatStatus.Reconnecting("In the background"))
+        system("Chat disconnected while the app was in the background", false)
+    }
+
     /** [past] chat (message, deleted) as lines: filtered, highlighted and with its emotes ([resolve]), as live chat is. */
     fun pastLines(past: List<Pair<ChatMessage, Boolean>>, resolve: (ChatMessage) -> ChatMessage): List<ChatLine.Message> {
         val filters = reducer.filters

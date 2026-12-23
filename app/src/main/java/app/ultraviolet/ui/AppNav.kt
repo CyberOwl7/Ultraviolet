@@ -364,7 +364,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                 ) { screen ->
                     // Its view models outlive the screen while its stream plays on in the mini player or PiP, so
                     // chat stays connected and picks up where it was when the screen opens again (ChannelScreenStores).
-                    val owner = remember(screen) { host.channelScreens.owner(screen, screen.toRoute<ChannelRoute>().login) }
+                    val owner = remember(screen) { host.channelScreens.owner(screen, screen.toRoute<ChannelRoute>().login, host.channel.value?.login) }
                     val channelScreen = @Composable {
                         CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                             ChannelScreen(

@@ -73,6 +73,11 @@ class ChatConnectionTest {
         }
     }
 
+    @Test fun `chat read again after it was left fills the gap on its first connect`() = runTest {
+        val events = flowOf(ChatEvent.Connected, ChatEvent.Connected).fillGaps(resumed = true) { listOf(msg("missed")) }.toList()
+        assertEquals(1, events.filterIsInstance<ChatEvent.Backfill>().size)
+    }
+
     // ---- Anonymous chat: one connection for several channels ---------------------------------------------------
 
     @Test fun `one anonymous connection joins several channels and routes their lines`() = runBlocking {
@@ -113,6 +118,31 @@ class ChatConnectionTest {
         // Both flows are done: the channels are left.
         withTimeout(5_000) { while (chat.joined.isNotEmpty()) kotlinx.coroutines.delay(20) }
         assertTrue(chat.joined.isEmpty())
+    }
+
+    @Test fun `a channel joined already says connected to a second reader too`() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    sockets += webSocket
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.startsWith("NICK")) webSocket.send(":tmi.twitch.tv 001 justinfan1 :Welcome")
+                    if (text.startsWith("JOIN")) {
+                        webSocket.send("@room-id=1 :tmi.twitch.tv ROOMSTATE #delta")
+                        webSocket.send("@id=2;first-msg=1;room-id=1 :x!x@x.tmi.twitch.tv PRIVMSG #delta :hi")
+                    }
+                }
+            }).build(),
+        )
+        server.start()
+        val chat = AnonymousChat(OkHttpClient(), server.url("/").toString().replace("http", "ws"), scope = scope)
+        // The flags reader alone joins the channel; the chat itself comes later (EventSub refused, say).
+        val joined = kotlinx.coroutines.CompletableDeferred<Unit>()
+        scope.async { chat.messageFlags("delta").collect { joined.complete(Unit) } }
+        withTimeout(10_000) { joined.await() }
+        assertEquals(ChatEvent.Connected, withTimeout(5_000) { chat.events("Delta").first() })
     }
 
     @Test fun `a flags-only reader gets just the first-time and returning chatter flags`() = runBlocking {
