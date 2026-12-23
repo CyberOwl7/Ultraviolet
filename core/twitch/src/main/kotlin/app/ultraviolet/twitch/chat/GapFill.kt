@@ -10,10 +10,11 @@ import kotlinx.coroutines.launch
  * Fills the hole a dropped connection leaves in chat: after a [ChatEvent.Reconnecting], the next
  * [ChatEvent.Connected] fetches recent chat with [fetch] (e.g. [RecentMessages]) and emits it as one
  * [ChatEvent.Backfill]. Live events keep flowing meanwhile; the receiver dedupes by message ID. A failed fetch
- * is skipped quietly (the gap stays, the chat goes on).
+ * is skipped quietly (the gap stays, the chat goes on). [resumed]: this chat was read before and left for a while, so
+ * the first [ChatEvent.Connected] has a hole before it too.
  */
-fun Flow<ChatEvent>.fillGaps(fetch: suspend () -> List<ChatEvent>): Flow<ChatEvent> = channelFlow {
-    var dropped = false
+fun Flow<ChatEvent>.fillGaps(resumed: Boolean = false, fetch: suspend () -> List<ChatEvent>): Flow<ChatEvent> = channelFlow {
+    var dropped = resumed
     collect { event ->
         send(event)
         when (event) {

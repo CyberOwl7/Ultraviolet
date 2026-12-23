@@ -103,8 +103,8 @@ class EventSubClient(
 
     private sealed interface Signal {
         class Refused(val event: EventSubEvent.Failed) : Signal
-        /** Twitch answered for all that [only] this collector wants, or (null) for everything on a new session. */
-        class Answered(val only: Any?) : Signal
+        /** Twitch answered for some collector's subscriptions, or for everything on a new session. */
+        data object Answered : Signal
     }
 
     private class Entry(val spec: SubscriptionSpec) {
@@ -121,13 +121,20 @@ class EventSubClient(
                 if (specs.any { it.matches(n.subscriptionType, n.condition) }) send(EventSubEvent.Notification(n))
             }
         }
-        val own = Any()
+        // Told once on each session, whoever's request completed what this collector wants: one that shares subscriptions
+        // still being created for another (who may have left since) waited for good otherwise.
+        var told: String? = null
         launch(start = CoroutineStart.UNDISPATCHED) {
             signals.collect { s ->
                 when (s) {
                     is Signal.Refused -> if (s.event.spec in specs) send(s.event)
-                    is Signal.Answered ->
-                        if ((s.only == null || s.only === own) && mutex.withLock { answered(specs) }) send(EventSubEvent.Subscribed)
+                    Signal.Answered -> {
+                        val session = mutex.withLock { sessionId.takeIf { answered(specs) } }
+                        if (session != null && session != told) {
+                            told = session
+                            send(EventSubEvent.Subscribed)
+                        }
+                    }
                 }
             }
         }
@@ -140,8 +147,10 @@ class EventSubClient(
             if (session != null) {
                 // In the client's scope: one under way when this collector leaves is finished, for whoever shares it by then,
                 // or deleted again.
-                scope.launch { createAll(session, toCreate) }.join()
-                if (mutex.withLock { answered(specs) }) signals.emit(Signal.Answered(own))
+                scope.launch {
+                    createAll(session, toCreate)
+                    signals.emit(Signal.Answered)
+                }.join()
             }
             awaitCancellation()
         } finally {
@@ -329,7 +338,7 @@ class EventSubClient(
                             }
                         }
                         createAll(message.sessionId, toCreate)
-                        signals.emit(Signal.Answered(only = null))
+                        signals.emit(Signal.Answered)
                     }
                 }
                 is EventSubMessage.Reconnect -> return Outcome.Reconnect(message.reconnectUrl)

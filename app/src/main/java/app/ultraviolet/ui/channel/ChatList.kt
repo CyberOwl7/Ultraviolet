@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
@@ -135,9 +134,11 @@ fun ChatList(
     // Settings › Chat › Text size, on top of each screen's own size.
     @Suppress("NAME_SHADOWING")
     val fontSize = fontSize * decor.prefs.textScale
-    val listState = rememberLazyListState()
     // The "Load earlier messages" row comes before the first line.
     val header = if (earlier != null && lines.isNotEmpty()) 1 else 0
+    // Opens at the newest line, also when coming back to a chat already full (from the mini player, PiP): not at its
+    // oldest line, or where it was left, for a moment first. Not saveable: it follows the newest line from there anyway.
+    val listState = remember { LazyListState((lines.lastIndex + header).coerceAtLeast(0)) }
     val headerNow by rememberUpdatedState(header)
     val scope = rememberCoroutineScope()
     var follow by remember { mutableStateOf(true) }

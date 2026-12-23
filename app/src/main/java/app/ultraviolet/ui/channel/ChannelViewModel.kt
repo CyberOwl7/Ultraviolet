@@ -207,6 +207,8 @@ class ChannelViewModel @Inject constructor(
     private var videoJob: Job? = null
     private var loadJob: Job? = null
     private val shown = MutableStateFlow(false)
+    /** Screens showing this: two for a moment when the channel is opened again before its last screen is gone. */
+    private var screens = 0
     private var wantBlock = false
     private var wantBackup = true
 
@@ -234,11 +236,10 @@ class ChannelViewModel @Inject constructor(
                     chatLetGo = true
                     chatJob?.cancel()
                     chatJob = null
-                    system("Chat disconnected while the app was in the background")
+                    incoming.add(LetGo)
                 } else if (allowed && chatLetGo) {
                     chatLetGo = false
-                    system("Reconnecting chat… (messages sent meanwhile aren't shown)")
-                    collectChat(id)
+                    collectChat(id, resumed = true)
                 }
             }
         }
@@ -395,6 +396,9 @@ class ChannelViewModel @Inject constructor(
     /** Messages from before the channel opened, for [flush] to put above the live ones. */
     private class History(val lines: List<ChatLine.Message>, val sources: Set<PastChat.Source>, val failed: Boolean)
 
+    /** Chat was closed in the background, for [flush] to note after the messages that came before. */
+    private object LetGo
+
     /** A page of older chat, for [flush] to put at the very top. */
     private class Earlier(val lines: List<ChatLine.Message>, val page: EarlierChat)
 
@@ -456,10 +460,10 @@ class ChannelViewModel @Inject constructor(
         if (!chatLetGo) collectChat(channelId)
     }
 
-    private fun collectChat(channelId: String) {
+    private fun collectChat(channelId: String, resumed: Boolean = false) {
         chatJob?.cancel()
         // Logged in: EventSub as the user. Guest: Twitch's chat server as an anonymous reader. See ChatSource.
-        val events = chatSource.events(channelId, login)
+        val events = chatSource.events(channelId, login, resumed)
         chatJob = viewModelScope.launch(Dispatchers.Default) {
             // Shoutouts come over Hermes, not chat: shown as chat cards, like Twitch's own chat does.
             launch { streamEvents.shoutouts(channelId).collect { incoming.add(shoutoutNotice(it, channelId)) } }
@@ -482,6 +486,7 @@ class ChannelViewModel @Inject constructor(
                 is History -> insertHistory(event)
                 is Earlier -> insertEarlier(event)
                 is ChatLine.System -> lines += event
+                LetGo -> feed.letGo()
                 is ChatEvent -> {
                     toLog += feed.apply(event)
                     if (event is ChatEvent.Notice) noteRaid(event)
@@ -538,6 +543,7 @@ class ChannelViewModel @Inject constructor(
      * down the back stack keeps its view model but must not change the policy until it is shown again.
      */
     fun onShown() {
+        screens++
         shown.value = true
         // Coming back from the mini player to the same stream: it's still the same stream, keep its ad state.
         val sameStream = nowPlaying.channel.value?.login == login
@@ -548,7 +554,8 @@ class ChannelViewModel @Inject constructor(
     }
 
     fun onHidden() {
-        shown.value = false
+        screens--
+        shown.value = screens > 0
     }
 
     /** The channel screen started (or took back) this channel's stream. */

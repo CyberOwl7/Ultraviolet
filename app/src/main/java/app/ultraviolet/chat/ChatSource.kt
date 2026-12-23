@@ -51,8 +51,11 @@ class ChatSource @Inject constructor(
     private val drops: app.ultraviolet.drops.Drops,
     private val helix: app.ultraviolet.twitch.helix.HelixClient,
 ) {
-    /** Live chat of [channelId] / [login]. Collect to stay connected; cancel to leave. */
-    fun events(channelId: String, login: String): Flow<ChatEvent> {
+    /**
+     * Live chat of [channelId] / [login]. Collect to stay connected; cancel to leave. [resumed]: it was left for a while
+     * and is read again, so what was missed is filled in as after a drop.
+     */
+    fun events(channelId: String, login: String, resumed: Boolean = false): Flow<ChatEvent> {
         val me = session.account
         var via = if (me != null) "EventSub" else "anonymous IRC"
         val live = if (me != null) {
@@ -64,7 +67,7 @@ class ChatSource @Inject constructor(
             anonymous.events(login)
         }
         return live
-            .fillGaps {
+            .fillGaps(resumed) {
                 if (!historySettings.prefs.first().loadRecent) {
                     DebugLog.log(TAG, "Reconnected; gap not filled (recent-messages is off)")
                     emptyList()

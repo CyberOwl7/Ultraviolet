@@ -16,7 +16,10 @@ import androidx.navigation.NavBackStackEntry
  * as Settings › Chat › "Keep chat connected in the background" says, see BackgroundChat), and it's all there, with
  * nothing missed, when the screen opens again.
  *
- * One store per channel screen in the back stack, plus at most one [kept] for the channel that plays without its
+ * A channel opened again while its stream plays gets the same store, also when its last screen is still on its way out
+ * (the mini player tapped at once) or stands covered in the back stack: chat never starts over under a stream that goes on.
+ *
+ * Otherwise one store per channel screen in the back stack, plus at most one [kept] for the channel that plays without its
  * screen; it goes as soon as another channel (or nothing) plays. Main thread only. Plain JVM apart from [owner].
  */
 class ChannelScreenStores {
@@ -25,11 +28,16 @@ class ChannelScreenStores {
     private val screens = HashMap<String, Screen>()
     private var kept: Screen? = null
 
-    /** The store for the channel screen in back-stack entry [entryId] showing [login]: the kept one if it's that channel's. */
-    fun storeFor(entryId: String, login: String): ViewModelStore {
+    /**
+     * The store for the channel screen in back-stack entry [entryId] showing [login]: the kept one if it's that
+     * channel's, or that of its other screen while its stream is the one [playing].
+     */
+    fun storeFor(entryId: String, login: String, playing: String? = null): ViewModelStore {
         val channel = login.lowercase()
         return screens.getOrPut(entryId) {
-            kept?.takeIf { it.login == channel }?.also { kept = null } ?: Screen(channel, ViewModelStore())
+            kept?.takeIf { it.login == channel }?.also { kept = null }
+                ?: screens.values.firstOrNull { it.login == channel && channel == playing?.lowercase() }
+                ?: Screen(channel, ViewModelStore())
         }.store
     }
 
@@ -43,6 +51,7 @@ class ChannelScreenStores {
         val channel = playing?.lowercase()
         (screens.keys - live).forEach { id ->
             val gone = screens.remove(id) ?: return@forEach
+            if (screens.values.any { it === gone }) return@forEach // another screen of the channel has it
             if (gone.login == channel) {
                 kept?.store?.clear()
                 kept = gone
@@ -87,7 +96,8 @@ class ChannelScreenStores {
      * What a channel screen gets its view models from: [entry]'s factory and arguments (Hilt, the route's
      * SavedStateHandle), with the store from [storeFor].
      */
-    fun owner(entry: NavBackStackEntry, login: String): ViewModelStoreOwner = Owner(entry, storeFor(entry.id, login))
+    fun owner(entry: NavBackStackEntry, login: String, playing: String?): ViewModelStoreOwner =
+        Owner(entry, storeFor(entry.id, login, playing))
 
     private class Owner(private val entry: NavBackStackEntry, override val viewModelStore: ViewModelStore) :
         ViewModelStoreOwner, HasDefaultViewModelProviderFactory {

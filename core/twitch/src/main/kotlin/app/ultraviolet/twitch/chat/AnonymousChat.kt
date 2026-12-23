@@ -49,6 +49,8 @@ class AnonymousChat(
     private val rooms = HashMap<String, Int>()
     /** Channel login -> number of those flows that want whole messages ([events]); the rest want [messageFlags]. */
     private val messageReaders = HashMap<String, Int>()
+    /** Channels Twitch confirmed on the current connection; it says so once, also when several flows read a channel. */
+    private val confirmed = HashSet<String>()
     private var connection: Job? = null
     @Volatile private var socket: WebSocket? = null
     /** (channel, event); a null channel goes to every flow. */
@@ -77,8 +79,10 @@ class AnonymousChat(
         launch(start = CoroutineStart.UNDISPATCHED) {
             events.collect { (room, event) -> if (room == null || room == channel) send(event) }
         }
-        join(channel, messages)
+        // Joined for another flow already (a chat's flags are read here too): Twitch won't confirm it again.
+        val there = join(channel, messages)
         try {
+            if (there) send(ChatEvent.Connected)
             awaitCancellation()
         } finally {
             leave(channel, messages)
@@ -101,15 +105,16 @@ class AnonymousChat(
         socket?.cancel()
     }
 
-    private fun join(channel: String, messages: Boolean) {
+    /** Whether [channel] is joined and confirmed already. */
+    private fun join(channel: String, messages: Boolean): Boolean =
         synchronized(lock) {
             if (messages) messageReaders[channel] = (messageReaders[channel] ?: 0) + 1
             val refs = (rooms[channel] ?: 0) + 1
             rooms[channel] = refs
             if (refs == 1) socket?.send("JOIN #$channel")
             if (connection?.isActive != true) connection = scope.launch { connectionLoop() }
+            channel in confirmed
         }
-    }
 
     private fun leave(channel: String, messages: Boolean) {
         synchronized(lock) {
@@ -120,11 +125,13 @@ class AnonymousChat(
                 return
             }
             rooms.remove(channel)
+            confirmed.remove(channel)
             if (rooms.isEmpty()) {
                 connection?.cancel()
                 connection = null
                 socket?.close(1000, null)
                 socket = null
+                confirmed.clear()
             } else {
                 socket?.send("PART #$channel")
             }
@@ -194,6 +201,7 @@ class AnonymousChat(
                         "RECONNECT" -> return "Twitch asked to reconnect"
                         else -> {
                             val room = message.channel
+                            if (room != null && message.command == "ROOMSTATE") confirm(room, ws)
                             if (room != null && !wantsMessages(room)) {
                                 // Only flags are wanted here: skip working out the message.
                                 if (message.command == "PRIVMSG") IrcChatMapper.flags(message)?.let { events.emit(room to it) }
@@ -205,10 +213,20 @@ class AnonymousChat(
                 }
             }
         } finally {
-            synchronized(lock) { if (socket === ws) socket = null }
+            synchronized(lock) {
+                if (socket === ws) {
+                    socket = null
+                    confirmed.clear()
+                }
+            }
             ws.cancel()
             lines.close()
         }
+    }
+
+    /** Twitch confirmed [room] on [ws] (not when it was left, or the connection given up, meanwhile). */
+    private fun confirm(room: String, ws: WebSocket) = synchronized(lock) {
+        if (socket === ws && room in rooms) confirmed += room
     }
 
     private companion object {

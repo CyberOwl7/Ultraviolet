@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -188,6 +189,37 @@ class EventSubClientTest {
             // Nobody listens any more: the connection closes, and what was created is deleted.
             eventSub.status.first { it == ConnectionStatus.Idle }
             assertTrue("subscriptions left behind", deleted.await(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun `a collector sharing subscriptions still being created hears they are there, also when the first one left`() = runBlocking {
+        val gate = CountDownLatch(1)
+        val waiting = CountDownLatch(1)
+        server.dispatcher = gatedServer(gate, waiting, CountDownLatch(1))
+        server.start()
+        val http = OkHttpClient()
+        val helix = HelixClient(http, "client", Fixtures.FakeTokens(), server.url("/helix").toString())
+        val eventSub = EventSubClient(http, helix, scope, server.url("/ws").toString().replace("http", "ws"))
+        fun spec(type: String) = SubscriptionSpec(type, "1", mapOf("broadcaster_user_id" to "1"))
+
+        withTimeout(20_000) {
+            val connected = CompletableDeferred<Unit>()
+            val first = scope.launch { eventSub.subscribe(listOf(spec("first"))).collect { if (it == EventSubEvent.Subscribed) connected.complete(Unit) } }
+            connected.await()
+            // The same chat opened again before it was connected: the new screen shares what the old one asked for.
+            val old = scope.launch { eventSub.subscribe(listOf(spec("a"))).collect {} }
+            assertTrue("not asked for", waiting.await(5, TimeUnit.SECONDS))
+            val told = CopyOnWriteArrayList<EventSubEvent>()
+            val again = scope.launch { eventSub.subscribe(listOf(spec("a"))).collect { told += it } }
+            delay(300)
+            old.cancelAndJoin()
+            gate.countDown()
+            while (told.isEmpty()) delay(20)
+            delay(200)
+            assertEquals(listOf<EventSubEvent>(EventSubEvent.Subscribed), told.toList())
+            again.cancelAndJoin()
+            first.cancelAndJoin()
         }
     }
 }
