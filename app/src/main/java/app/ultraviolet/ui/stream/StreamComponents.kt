@@ -41,6 +41,15 @@ internal fun SectionCard(title: String, modifier: Modifier = Modifier, content: 
     }
 }
 
+/** The title of a list in a tab, with its button ([action]) at the end. */
+@Composable
+internal fun ListTitle(title: String, action: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        action()
+    }
+}
+
 /** A label on the left, a value on the right (stats, ad schedule). */
 @Composable
 internal fun LabeledValue(label: String, value: String) {

@@ -28,18 +28,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
+import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.twitch.helix.CustomReward
 import app.ultraviolet.twitch.helix.Redemption
 import app.ultraviolet.twitch.helix.RewardDraft
 import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.SwitchLine
-import java.time.Instant
+import app.ultraviolet.ui.common.epochMillis
 
 /** Which reward the editor dialog is open for. */
 private data class EditorTarget(val rewardId: String?, val draft: RewardDraft)
@@ -73,13 +74,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
         }
 
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.rewards_queue, state.queue.size),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+            ListTitle(stringResource(R.string.rewards_queue, state.queue.size)) {
                 TextButton(onClick = { vm.loadRewards() }, enabled = !state.loading) { Text(stringResource(R.string.refresh)) }
             }
         }
@@ -96,13 +91,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
         }
 
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.rewards_list),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+            ListTitle(stringResource(R.string.rewards_list)) {
                 Button(onClick = { editor = EditorTarget(null, RewardDraft(title = "", cost = 100)) }) {
                     Text(stringResource(R.string.rewards_new))
                 }
@@ -138,10 +127,11 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
     }
 }
 
-@androidx.compose.runtime.Composable
+/** [iso] as a time of day; empty when it can't be read. */
+@Composable
 internal fun localTime(iso: String): String {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    return runCatching { app.ultraviolet.settings.AppDateTime.time(context, Instant.parse(iso).toEpochMilli()) }.getOrDefault("")
+    val context = LocalContext.current
+    return epochMillis(iso)?.let { AppDateTime.time(context, it) }.orEmpty()
 }
 
 @Composable

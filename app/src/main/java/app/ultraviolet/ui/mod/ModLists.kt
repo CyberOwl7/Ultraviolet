@@ -86,90 +86,61 @@ class ModListsViewModel @Inject constructor(
         channelId = channel
         val own = session.account?.userId == channel
         _state.value = ModListsState(ownChannel = own)
-        viewModelScope.launch {
-            when (val r = actions.blockedTerms(channel)) {
-                is ModResult.Ok -> _state.update { it.copy(terms = r.value.sortedBy { t -> t.text.lowercase() }) }
-                is ModResult.Failed -> _state.update { it.copy(terms = emptyList(), error = describe(context, r.error)) }
-            }
-        }
+        ask({ actions.blockedTerms(it) }, failed = { it.copy(terms = emptyList()) }) { s, terms -> s.copy(terms = terms.sortedBy { it.text.lowercase() }) }
         if (own) {
             loadBanned(null)
-            loadRoles(channel)
+            ask({ actions.vips(it) }, failed = { it.copy(vips = emptyList()) }) { s, vips -> s.copy(vips = vips.sortedBy { it.userLogin }) }
+            ask({ actions.moderators(it) }, failed = { it.copy(mods = emptyList()) }) { s, mods -> s.copy(mods = mods.sortedBy { it.userLogin }) }
         }
     }
 
-    private fun loadRoles(channel: String) {
-        viewModelScope.launch {
-            when (val r = actions.vips(channel)) {
-                is ModResult.Ok -> _state.update { it.copy(vips = r.value.sortedBy { m -> m.userLogin }) }
-                is ModResult.Failed -> _state.update { it.copy(vips = emptyList(), error = describe(context, r.error)) }
-            }
-        }
-        viewModelScope.launch {
-            when (val r = actions.moderators(channel)) {
-                is ModResult.Ok -> _state.update { it.copy(mods = r.value.sortedBy { m -> m.userLogin }) }
-                is ModResult.Failed -> _state.update { it.copy(mods = emptyList(), error = describe(context, r.error)) }
-            }
-        }
+    fun loadBanned(after: String?) = ask({ actions.banned(it, after) }, failed = { it.copy(banned = it.banned.orEmpty()) }) { s, page ->
+        // Each user once: the list is keyed by user, and the same page can arrive twice ("Load more" tapped twice) or
+        // overlap the last one (a ban added meanwhile shifts the pages).
+        val all = ((if (after == null) emptyList() else s.banned.orEmpty()) + page.data).distinctBy { it.userId }
+        s.copy(banned = all, bannedCursor = page.nextCursor)
     }
 
     /** Takes VIP ([vip] true) or moderator status away from [member] in the user's own channel. */
-    fun removeRole(member: ChannelMember, vip: Boolean) {
-        val channel = channelId ?: return
-        viewModelScope.launch {
-            val r = if (vip) actions.setVip(channel, member.userId, add = false) else actions.setModerator(channel, member.userId, add = false)
-            when (r) {
-                is ModResult.Ok -> _state.update { s ->
-                    if (vip) s.copy(vips = s.vips.orEmpty().filter { it.userId != member.userId }, error = null)
-                    else s.copy(mods = s.mods.orEmpty().filter { it.userId != member.userId }, error = null)
-                }
-                is ModResult.Failed -> _state.update { it.copy(error = describe(context, r.error)) }
-            }
-        }
-    }
-
-    fun loadBanned(after: String?) {
-        val channel = channelId ?: return
-        viewModelScope.launch {
-            when (val r = actions.banned(channel, after)) {
-                is ModResult.Ok -> _state.update {
-                    // Each user once: the list is keyed by user, and the same page can arrive twice ("Load more"
-                    // tapped twice) or overlap the last one (a ban added meanwhile shifts the pages).
-                    val all = ((if (after == null) emptyList() else it.banned.orEmpty()) + r.value.data).distinctBy { b -> b.userId }
-                    it.copy(banned = all, bannedCursor = r.value.nextCursor)
-                }
-                is ModResult.Failed -> _state.update { it.copy(banned = it.banned.orEmpty(), error = describe(context, r.error)) }
-            }
-        }
+    fun removeRole(member: ChannelMember, vip: Boolean) = ask({
+        if (vip) actions.setVip(it, member.userId, add = false) else actions.setModerator(it, member.userId, add = false)
+    }) { s, _ ->
+        if (vip) s.copy(vips = s.vips.orEmpty().filter { it.userId != member.userId }, error = null)
+        else s.copy(mods = s.mods.orEmpty().filter { it.userId != member.userId }, error = null)
     }
 
     fun addTerm(text: String) {
-        val channel = channelId ?: return
         val term = text.trim().takeIf { it.length >= 2 } ?: return
-        viewModelScope.launch {
-            when (val r = actions.addBlockedTerm(channel, term)) {
-                is ModResult.Ok -> _state.update { s -> s.copy(terms = (s.terms.orEmpty().filter { it.id != r.value.id } + r.value).sortedBy { it.text.lowercase() }, error = null) }
-                is ModResult.Failed -> _state.update { it.copy(error = describe(context, r.error)) }
-            }
+        ask({ actions.addBlockedTerm(it, term) }) { s, added ->
+            s.copy(terms = (s.terms.orEmpty().filter { it.id != added.id } + added).sortedBy { it.text.lowercase() }, error = null)
         }
     }
 
-    fun removeTerm(term: BlockedTerm) {
-        val channel = channelId ?: return
-        viewModelScope.launch {
-            when (val r = actions.removeBlockedTerm(channel, term.id)) {
-                is ModResult.Ok -> _state.update { s -> s.copy(terms = s.terms.orEmpty().filter { it.id != term.id }, error = null) }
-                is ModResult.Failed -> _state.update { it.copy(error = describe(context, r.error)) }
-            }
-        }
+    fun removeTerm(term: BlockedTerm) = ask({ actions.removeBlockedTerm(it, term.id) }) { s, _ ->
+        s.copy(terms = s.terms.orEmpty().filter { it.id != term.id }, error = null)
     }
 
-    fun unban(user: BannedUser) {
+    fun unban(user: BannedUser) = ask({ actions.unban(it, user.userId) }) { s, _ ->
+        s.copy(banned = s.banned.orEmpty().filter { it.userId != user.userId }, error = null)
+    }
+
+    /**
+     * Asks Twitch with [call] (given the channel's ID) and puts the answer into the state with [ok]. A failure is shown
+     * above the list; [failed] says what else it changes (a list that didn't load is empty, not still loading).
+     */
+    private fun <T> ask(
+        call: suspend (channelId: String) -> ModResult<T>,
+        failed: (ModListsState) -> ModListsState = { it },
+        ok: (ModListsState, T) -> ModListsState,
+    ) {
         val channel = channelId ?: return
         viewModelScope.launch {
-            when (val r = actions.unban(channel, user.userId)) {
-                is ModResult.Ok -> _state.update { s -> s.copy(banned = s.banned.orEmpty().filter { it.userId != user.userId }, error = null) }
-                is ModResult.Failed -> _state.update { it.copy(error = describe(context, r.error)) }
+            val r = call(channel)
+            _state.update { s ->
+                when (r) {
+                    is ModResult.Ok -> ok(s, r.value)
+                    is ModResult.Failed -> failed(s).copy(error = describe(context, r.error))
+                }
             }
         }
     }
@@ -257,10 +228,7 @@ private fun BannedTab(state: ModListsState, vm: ModListsViewModel) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(b.userName.ifBlank { b.userLogin }, style = MaterialTheme.typography.bodyLarge)
-                        val by = b.moderatorName.ifBlank { b.moderatorLogin }
-                        val what = if (b.isTimeout) stringResource(R.string.mod_card_timed_out_until, untilText(b.expiresAt), by)
-                        else stringResource(R.string.mod_card_banned_by, by)
-                        Text(what + b.reason.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        Text(banText(b), style = MaterialTheme.typography.bodySmall)
                     }
                     TextButton(onClick = { vm.unban(b) }) { Text(stringResource(R.string.mod_unban)) }
                 }

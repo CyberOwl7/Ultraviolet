@@ -122,7 +122,7 @@ private fun UiText.resolveWith(context: android.content.Context): String = when 
     is UiText.Raw -> text
 }
 
-/** Shows [vm]'s lifetime-only state: collected with the lifecycle like everywhere else in the app. */
+/** This flow's value, collected with the lifecycle like everywhere else in the app. */
 @Composable
 internal fun <T> kotlinx.coroutines.flow.StateFlow<T>.collected(): T {
     val v by collectAsStateWithLifecycle()

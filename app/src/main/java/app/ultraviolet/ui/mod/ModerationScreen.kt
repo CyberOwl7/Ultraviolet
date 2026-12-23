@@ -21,13 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,7 +45,6 @@ import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.compactCount
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.Serializable
 
 /** Moderation: the channels you moderate, their queues and tools. */
@@ -133,19 +126,6 @@ fun ModerationScreen(
 fun ModChannelScreen(onBack: () -> Unit, openChat: (String) -> Unit, vm: ModQueueViewModel = hiltViewModel()) {
     val feed by vm.feed.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val host = remember { SnackbarHostState() }
-    val context = LocalContext.current
-    val undo = stringResource(R.string.undo)
-    LaunchedEffect(vm) {
-        vm.snackbar.collectLatest { snack ->
-            val r = host.showSnackbar(
-                snack.text.resolve(context),
-                actionLabel = if (snack.undo != null) undo else null,
-                duration = if (snack.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
-            )
-            if (r == SnackbarResult.ActionPerformed) snack.undo?.invoke()
-        }
-    }
     var unbanDecision by remember { mutableStateOf<Pair<UnbanRequest, Boolean>?>(null) }
     var banTarget by remember { mutableStateOf<ModEvent.SuspiciousMessage?>(null) }
 
@@ -156,7 +136,7 @@ fun ModChannelScreen(onBack: () -> Unit, openChat: (String) -> Unit, vm: ModQueu
                 if (tab == 1) IconButton(onClick = vm::reloadUnbanRequests) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
             }
         },
-        snackbarHost = { SnackbarHost(host) },
+        snackbarHost = { ModSnackbarHost(vm.snackbar, closable = false) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             val tabs = listOf(
@@ -203,17 +183,10 @@ fun ModChannelScreen(onBack: () -> Unit, openChat: (String) -> Unit, vm: ModQueu
             confirm = stringResource(if (approve) R.string.mod_unban else R.string.mod_deny),
             reasonRequired = false,
             onDismiss = { unbanDecision = null },
-            onConfirm = { note -> unbanDecision = null; vm.resolveUnbanRequest(request, approve, note.ifBlank { null }) },
+            onConfirm = { note -> vm.resolveUnbanRequest(request, approve, note) },
         )
     }
     banTarget?.let { s ->
-        ReasonDialog(
-            title = stringResource(R.string.mod_ban_confirm_title, s.user.display),
-            text = stringResource(R.string.mod_ban_confirm_text),
-            confirm = stringResource(R.string.mod_ban),
-            reasonRequired = false,
-            onDismiss = { banTarget = null },
-            onConfirm = { reason -> banTarget = null; vm.ban(s.user.id, s.user.display, reason.ifBlank { null }) },
-        )
+        BanDialog(s.user.display, onDismiss = { banTarget = null }) { reason -> vm.ban(s.user.id, s.user.display, reason) }
     }
 }

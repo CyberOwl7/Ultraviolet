@@ -47,7 +47,6 @@ private val PREDICTION_WINDOWS = listOf(30, 60, 120, 300, 600)
 @Composable
 internal fun PollsTab(vm: StreamManagerViewModel) {
     val state = vm.polls.collected()
-    val now = rememberNow()
     var confirm by rememberSaveable { mutableStateOf<PendingConfirm?>(null) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -55,7 +54,7 @@ internal fun PollsTab(vm: StreamManagerViewModel) {
         item {
             SectionCard(stringResource(R.string.poll_section)) {
                 val poll = state.poll
-                if (poll != null) PollView(poll, now)
+                if (poll != null) PollView(poll)
                 if (poll?.isActive == true) {
                     OutlinedButton(onClick = { confirm = PendingConfirm.EndPoll }, enabled = !state.busy) { Text(stringResource(R.string.poll_end)) }
                 } else {
@@ -66,7 +65,7 @@ internal fun PollsTab(vm: StreamManagerViewModel) {
         item {
             SectionCard(stringResource(R.string.prediction_section)) {
                 val p = state.prediction
-                if (p != null) PredictionView(p, now)
+                if (p != null) PredictionView(p)
                 when {
                     p?.status == "ACTIVE" -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { confirm = PendingConfirm.LockPrediction }, enabled = !state.busy) {
@@ -135,10 +134,10 @@ private sealed interface PendingConfirm : java.io.Serializable {
 }
 
 @Composable
-private fun PollView(poll: Poll, now: Long) {
+private fun PollView(poll: Poll) {
     Text(poll.title, style = MaterialTheme.typography.titleSmall)
     val status = when (poll.status) {
-        "ACTIVE" -> poll.endsAt?.let { stringResource(R.string.poll_ends_in, clock((it.toEpochMilli() - now) / 1000)) }
+        "ACTIVE" -> poll.endsAt?.let { stringResource(R.string.poll_ends_in, clock((it.toEpochMilli() - rememberNow()) / 1000)) }
             ?: stringResource(R.string.poll_running)
         "COMPLETED" -> stringResource(R.string.poll_completed)
         "TERMINATED" -> stringResource(R.string.poll_terminated)
@@ -151,10 +150,10 @@ private fun PollView(poll: Poll, now: Long) {
 }
 
 @Composable
-private fun PredictionView(p: Prediction, now: Long) {
+private fun PredictionView(p: Prediction) {
     Text(p.title, style = MaterialTheme.typography.titleSmall)
     val status = when (p.status) {
-        "ACTIVE" -> p.locksAt?.let { stringResource(R.string.prediction_locks_in, clock((it.toEpochMilli() - now) / 1000)) }
+        "ACTIVE" -> p.locksAt?.let { stringResource(R.string.prediction_locks_in, clock((it.toEpochMilli() - rememberNow()) / 1000)) }
             ?: stringResource(R.string.prediction_open)
         "LOCKED" -> stringResource(R.string.prediction_locked)
         "RESOLVED" -> stringResource(R.string.prediction_resolved)

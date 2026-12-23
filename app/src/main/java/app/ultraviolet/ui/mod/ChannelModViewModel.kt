@@ -35,7 +35,6 @@ import app.ultraviolet.twitch.moderation.SpikeStats
 import app.ultraviolet.twitch.moderation.after
 import app.ultraviolet.ui.ChannelRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -61,6 +60,22 @@ import app.ultraviolet.ui.common.epochMillis
 
 /** A snackbar line, optionally with an Undo. */
 data class ModSnack(val text: ModText, val undo: (() -> Unit)? = null)
+
+/** The snackbar lines of a screen with mod actions. */
+class ModSnacks {
+    private val lines = Channel<ModSnack>(Channel.BUFFERED)
+    val flow: Flow<ModSnack> = lines.receiveAsFlow()
+
+    suspend fun say(text: ModText, undo: (() -> Unit)? = null) = lines.send(ModSnack(text, undo))
+
+    suspend fun failed(error: ModError, @StringRes prefix: Int) = say(ModText.Error(error, prefix))
+
+    /** [ok] (with [undo]) when it worked, else [prefix] and why not. */
+    suspend fun report(result: ModResult<*>, ok: ModText, @StringRes prefix: Int, undo: (() -> Unit)? = null) = when (result) {
+        is ModResult.Ok -> say(ok, undo)
+        is ModResult.Failed -> failed(result.error, prefix)
+    }
+}
 
 /** The user card (tap a name in chat). */
 data class UserCardState(
@@ -132,11 +147,8 @@ class ChannelModViewModel @Inject constructor(
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
 
     private val _channelId = MutableStateFlow<String?>(null)
-    /** The channel's ID, once known. */
+    /** The channel's ID once it's known that the user is the broadcaster or a moderator here; all mod UI depends on it. */
     val channelId: StateFlow<String?> = _channelId.asStateFlow()
-    private val _isMod = MutableStateFlow(false)
-    /** True once it's known that the user is the broadcaster or a moderator here; all mod UI depends on it. */
-    val isMod: StateFlow<Boolean> = _isMod.asStateFlow()
 
     private val _bar = MutableStateFlow(ModBarState())
     val bar: StateFlow<ModBarState> = _bar.asStateFlow()
@@ -165,8 +177,8 @@ class ChannelModViewModel @Inject constructor(
     val botWave: StateFlow<BotWaveState?> = _botWave.asStateFlow()
     private var botWaveJob: Job? = null
 
-    private val snacks = Channel<ModSnack>(Channel.BUFFERED)
-    val snackbar: Flow<ModSnack> = snacks.receiveAsFlow()
+    private val snacks = ModSnacks()
+    val snackbar: Flow<ModSnack> = snacks.flow
 
     /** The channel's moderation feed (AutoMod queue for the in-chat sheet). */
     val feed: StateFlow<ChannelModFeed> = _channelId
@@ -194,7 +206,6 @@ class ChannelModViewModel @Inject constructor(
         val channel = directory.userOnceReachable(login) ?: return // shared with the rest of the channel screen
         if (!roles.canModerate(channel.id)) return
         _channelId.value = channel.id
-        _isMod.value = true
         historyUsable = history.coverageMillis(channel.id) >= HISTORY_NEEDED_MS
 
         viewModelScope.launch { feeds.follow(channel.id) }
@@ -210,6 +221,8 @@ class ChannelModViewModel @Inject constructor(
         }
         viewModelScope.launch {
             (actions.chatSettings(channel.id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(settings = r.value) } }
+        }
+        viewModelScope.launch {
             (actions.shieldMode(channel.id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(shield = r.value.isActive) } }
         }
         viewModelScope.launch(Dispatchers.Default) {
@@ -294,24 +307,22 @@ class ChannelModViewModel @Inject constructor(
     private fun channel(): String? = _channelId.value
 
     /** Runs [block] with the channel in the view model's scope; nothing without a channel. */
-    private fun act(block: suspend CoroutineScope.(ch: String) -> Unit) {
+    private fun act(block: suspend (ch: String) -> Unit) {
         val ch = channel() ?: return
         viewModelScope.launch { block(ch) }
     }
 
-    private suspend fun failed(error: ModError, @StringRes prefix: Int) = snacks.send(ModSnack(ModText.Error(error, prefix)))
-
     /** Deletes one message right away (Twitch can't restore it, so there is no undo). */
     fun delete(m: ChatMessage) {
         act { ch ->
-            report(actions.deleteMessage(ch, m.id), ModText.Res(R.string.mod_deleted, listOf(m.displayName)), R.string.mod_delete_failed)
+            snacks.report(actions.deleteMessage(ch, m.id), ModText.Res(R.string.mod_deleted, listOf(m.displayName)), R.string.mod_delete_failed)
         }
     }
 
     /** Times [userId] out at once; Undo lifts the timeout (an unban ends timeouts too). */
     fun timeout(userId: String, name: String, seconds: Int, reason: String? = null) {
         act { ch ->
-            report(
+            snacks.report(
                 actions.timeout(ch, userId, seconds, reason),
                 ModText.Res(R.string.mod_timed_out, listOf(name, ModText.Duration(seconds))),
                 R.string.mod_timeout_failed,
@@ -322,7 +333,7 @@ class ChannelModViewModel @Inject constructor(
 
     fun ban(userId: String, name: String, reason: String?) {
         act { ch ->
-            report(
+            snacks.report(
                 actions.ban(ch, userId, reason),
                 ModText.Res(R.string.mod_banned, listOf(name)),
                 R.string.mod_ban_failed,
@@ -332,11 +343,11 @@ class ChannelModViewModel @Inject constructor(
     }
 
     fun unban(userId: String, name: String, done: Int = R.string.mod_unbanned) {
-        act { ch -> report(actions.unban(ch, userId), ModText.Res(done, listOf(name)), R.string.mod_unban_failed) }
+        act { ch -> snacks.report(actions.unban(ch, userId), ModText.Res(done, listOf(name)), R.string.mod_unban_failed) }
     }
 
     fun warn(userId: String, name: String, reason: String) {
-        act { ch -> report(actions.warn(ch, userId, reason), ModText.Res(R.string.mod_warned, listOf(name)), R.string.mod_warn_failed) }
+        act { ch -> snacks.report(actions.warn(ch, userId, reason), ModText.Res(R.string.mod_warned, listOf(name)), R.string.mod_warn_failed) }
     }
 
     // ---- Pinned messages ------------------------------------------------------------------------------------------
@@ -382,7 +393,7 @@ class ChannelModViewModel @Inject constructor(
     /** Pins [m] for [seconds] (null: until the stream ends); replaces what a moderator pinned before. */
     fun pin(m: ChatMessage, seconds: Int?) {
         act { ch ->
-            report(actions.pin(ch, m.id, seconds), ModText.Res(R.string.mod_pinned, listOf(m.displayName)), R.string.mod_pin_failed)
+            snacks.report(actions.pin(ch, m.id, seconds), ModText.Res(R.string.mod_pinned, listOf(m.displayName)), R.string.mod_pin_failed)
             refreshPinned()
         }
     }
@@ -391,7 +402,7 @@ class ChannelModViewModel @Inject constructor(
         val current = _pinned.value ?: return
         act { ch ->
             val result = actions.unpin(ch, current.messageId)
-            report(result, ModText.Res(R.string.mod_unpinned, emptyList()), R.string.mod_unpin_failed)
+            snacks.report(result, ModText.Res(R.string.mod_unpinned), R.string.mod_unpin_failed)
             if (result is ModResult.Ok) _pinned.value = null
             refreshPinned()
         }
@@ -402,7 +413,7 @@ class ChannelModViewModel @Inject constructor(
         val key = pinKey(_pinned.value ?: return)
         dismissed.add(key)
         viewModelScope.launch {
-            snacks.send(ModSnack(ModText.Res(R.string.mod_pin_hidden, emptyList()), undo = { dismissed.remove(key) }))
+            snacks.say(ModText.Res(R.string.mod_pin_hidden), undo = { dismissed.remove(key) })
         }
     }
 
@@ -412,18 +423,9 @@ class ChannelModViewModel @Inject constructor(
     fun extendPin(seconds: Int?) {
         val current = _pinned.value ?: return
         act { ch ->
-            report(actions.updatePin(ch, current.messageId, seconds), ModText.Res(R.string.mod_pin_updated, emptyList()), R.string.mod_pin_failed)
+            snacks.report(actions.updatePin(ch, current.messageId, seconds), ModText.Res(R.string.mod_pin_updated), R.string.mod_pin_failed)
             refreshPinned()
         }
-    }
-
-    private suspend fun report(result: ModResult<*>, ok: ModText, failed: Int, undo: (() -> Unit)? = null) {
-        snacks.send(
-            when (result) {
-                is ModResult.Ok -> ModSnack(ok, undo)
-                is ModResult.Failed -> ModSnack(ModText.Error(result.error, failed))
-            },
-        )
     }
 
     // ---- User card -----------------------------------------------------------------------------------------------
@@ -435,22 +437,26 @@ class ChannelModViewModel @Inject constructor(
         _card.value = UserCardState(userId, login, displayName, message, protected)
         viewModelScope.launch {
             val user = runCatching { helix.getUsers(ids = listOf(userId)).firstOrNull() }.getOrNull()
-            _card.update { if (it?.userId == userId) it.copy(user = user) else it }
+            updateCard(userId) { it.copy(user = user) }
         }
         viewModelScope.launch {
             val follow = runCatching { helix.getFollow(ch, userId) }
                 .fold({ f -> f?.let { FollowInfo.Since(it.followedAt) } ?: FollowInfo.NotFollowing }, { FollowInfo.Unknown })
-            _card.update { if (it?.userId == userId) it.copy(follow = follow) else it }
+            updateCard(userId) { it.copy(follow = follow) }
         }
         if (session.account?.userId == ch) viewModelScope.launch {
-            val ban = (actions.banOf(ch, userId) as? app.ultraviolet.mod.ModResult.Ok)?.value
-            _card.update { if (it?.userId == userId) it.copy(ban = ban) else it }
+            val ban = (actions.banOf(ch, userId) as? ModResult.Ok)?.value
+            updateCard(userId) { it.copy(ban = ban) }
         }
         viewModelScope.launch {
             val lastLive = runCatching { gql.lastLive(userId) }.getOrNull()
-            _card.update { if (it?.userId == userId) it.copy(lastLive = lastLive) else it }
+            updateCard(userId) { it.copy(lastLive = lastLive) }
         }
     }
+
+    /** Changes the open card, unless it is another user's by now. */
+    private fun updateCard(userId: String, change: (UserCardState) -> UserCardState) =
+        _card.update { if (it?.userId == userId) change(it) else it }
 
     fun closeUserCard() {
         _card.value = null
@@ -525,7 +531,7 @@ class ChannelModViewModel @Inject constructor(
                 is ModResult.Ok -> _bar.update { it.copy(settings = r.value, busy = false) }
                 is ModResult.Failed -> {
                     _bar.update { it.copy(busy = false) }
-                    failed(r.error, R.string.mod_modes_failed)
+                    snacks.failed(r.error, R.string.mod_modes_failed)
                 }
             }
         }
@@ -535,7 +541,7 @@ class ChannelModViewModel @Inject constructor(
         act { ch ->
             when (val r = actions.setShieldMode(ch, on)) {
                 is ModResult.Ok -> _bar.update { it.copy(shield = r.value.isActive) }
-                is ModResult.Failed -> failed(r.error, R.string.mod_shield_failed)
+                is ModResult.Failed -> snacks.failed(r.error, R.string.mod_shield_failed)
             }
         }
     }
@@ -551,14 +557,14 @@ class ChannelModViewModel @Inject constructor(
             // Not loaded yet: read them first, or lifting the lockdown would switch off modes that were on.
             val before = _bar.value.settings ?: when (val r = actions.chatSettings(ch)) {
                 is ModResult.Ok -> r.value
-                is ModResult.Failed -> return@launch failed(r.error, R.string.mod_modes_failed)
+                is ModResult.Failed -> return@launch snacks.failed(r.error, R.string.mod_modes_failed)
             }
             when (val r = actions.updateChatSettings(ch, Lockdown.apply())) {
                 is ModResult.Ok -> {
                     _bar.update { it.copy(settings = r.value, lockdownBefore = before) }
-                    snacks.send(ModSnack(ModText.Res(R.string.mod_lockdown_on)) { liftLockdown() })
+                    snacks.say(ModText.Res(R.string.mod_lockdown_on), undo = ::liftLockdown)
                 }
-                is ModResult.Failed -> failed(r.error, R.string.mod_modes_failed)
+                is ModResult.Failed -> snacks.failed(r.error, R.string.mod_modes_failed)
             }
         }
     }
@@ -569,9 +575,9 @@ class ChannelModViewModel @Inject constructor(
             when (val r = actions.updateChatSettings(ch, Lockdown.restore(before))) {
                 is ModResult.Ok -> {
                     _bar.update { it.copy(settings = r.value, lockdownBefore = null) }
-                    snacks.send(ModSnack(ModText.Res(R.string.mod_lockdown_off)))
+                    snacks.say(ModText.Res(R.string.mod_lockdown_off))
                 }
-                is ModResult.Failed -> failed(r.error, R.string.mod_modes_failed)
+                is ModResult.Failed -> snacks.failed(r.error, R.string.mod_modes_failed)
             }
         }
     }
@@ -580,18 +586,13 @@ class ChannelModViewModel @Inject constructor(
 
     fun resolveAutoMod(item: ModEvent.AutoModHeld, allow: Boolean) {
         viewModelScope.launch {
-            when (val r = actions.resolveAutoMod(item.messageId, allow)) {
-                is ModResult.Ok -> feeds.removeAutoMod(item.channelId, item.messageId)
-                is ModResult.Failed -> {
-                    if (r.error is ModError.Gone) feeds.removeAutoMod(item.channelId, item.messageId)
-                    failed(r.error, R.string.mod_automod_failed)
-                }
-            }
+            val r = feeds.resolveAutoMod(item, allow)
+            if (r is ModResult.Failed) snacks.failed(r.error, R.string.mod_automod_failed)
         }
     }
 
     /** Broadcaster and mods can't be acted on (Twitch refuses); swipes and menu entries are hidden for them. */
-    fun canActOn(m: ChatMessage): Boolean = _isMod.value && !isProtected(m) && m.userId != session.account?.userId
+    fun canActOn(m: ChatMessage): Boolean = _channelId.value != null && !isProtected(m) && m.userId != session.account?.userId
 
     companion object {
         const val PIN_POLL_MS = 20_000L

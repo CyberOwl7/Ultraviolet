@@ -1,9 +1,9 @@
 package app.ultraviolet.twitch.chat
 
-import app.ultraviolet.twitch.live.arr
-import app.ultraviolet.twitch.live.bool
-import app.ultraviolet.twitch.live.int
-import app.ultraviolet.twitch.live.long
+import app.ultraviolet.twitch.arr
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.int
+import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.str

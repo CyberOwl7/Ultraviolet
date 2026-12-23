@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.ui.channel.ChatModHooks
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 
 // The channel screen's hooks into the mod toolkit. ChannelScreen only places these; everything else lives here.
@@ -33,19 +34,12 @@ import kotlinx.coroutines.flow.collectLatest
 /** Row actions for ChatList, or null while the user isn't known to moderate this channel. */
 @Composable
 fun rememberChatModHooks(vm: ChannelModViewModel): ChatModHooks? {
-    val isMod by vm.isMod.collectAsStateWithLifecycle()
+    val isMod = vm.channelId.collectAsStateWithLifecycle().value != null
     var banTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var warnTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var pinTarget by remember { mutableStateOf<ChatMessage?>(null) }
     warnTarget?.let { m ->
-        ReasonDialog(
-            title = stringResource(R.string.mod_warn_title, m.displayName),
-            text = stringResource(R.string.mod_warn_text),
-            confirm = stringResource(R.string.mod_warn),
-            reasonRequired = true,
-            onDismiss = { warnTarget = null },
-            onConfirm = { reason -> warnTarget = null; vm.warn(m.userId, m.displayName, reason) },
-        )
+        WarnDialog(m.displayName, onDismiss = { warnTarget = null }) { reason -> vm.warn(m.userId, m.displayName, reason) }
     }
     pinTarget?.let { m ->
         PinDurationDialog(
@@ -55,14 +49,7 @@ fun rememberChatModHooks(vm: ChannelModViewModel): ChatModHooks? {
         )
     }
     banTarget?.let { m ->
-        ReasonDialog(
-            title = stringResource(R.string.mod_ban_confirm_title, m.displayName),
-            text = stringResource(R.string.mod_ban_confirm_text),
-            confirm = stringResource(R.string.mod_ban),
-            reasonRequired = false,
-            onDismiss = { banTarget = null },
-            onConfirm = { reason -> banTarget = null; vm.ban(m.userId, m.displayName, reason) },
-        )
+        BanDialog(m.displayName, onDismiss = { banTarget = null }) { reason -> vm.ban(m.userId, m.displayName, reason) }
     }
     return remember(vm, isMod) {
         if (!isMod) null else ChatModHooks(
@@ -78,18 +65,21 @@ fun rememberChatModHooks(vm: ChannelModViewModel): ChatModHooks? {
     }
 }
 
-/** Results of mod actions ("Timed out x for 10 minutes · Undo"); a new one replaces the one showing. */
+/**
+ * Results of mod actions ("Timed out x for 10 minutes · Undo"); a new one replaces the one showing. [closable]: those
+ * without Undo have an × to put them away.
+ */
 @Composable
-fun ModSnackbarHost(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
+fun ModSnackbarHost(snackbar: Flow<ModSnack>, modifier: Modifier = Modifier, closable: Boolean = true) {
     val host = remember { SnackbarHostState() }
     val context = LocalContext.current
     val undo = stringResource(R.string.undo)
-    LaunchedEffect(vm) {
-        vm.snackbar.collectLatest { snack ->
+    LaunchedEffect(snackbar) {
+        snackbar.collectLatest { snack ->
             val result = host.showSnackbar(
                 message = snack.text.resolve(context),
                 actionLabel = if (snack.undo != null) undo else null,
-                withDismissAction = snack.undo == null,
+                withDismissAction = closable && snack.undo == null,
                 duration = if (snack.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) snack.undo?.invoke()
@@ -102,14 +92,12 @@ fun ModSnackbarHost(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChannelModBar(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
-    val isMod by vm.isMod.collectAsStateWithLifecycle()
-    if (!isMod) return
+    val channelId = vm.channelId.collectAsStateWithLifecycle().value ?: return
     val bar by vm.bar.collectAsStateWithLifecycle()
     var queue by rememberSaveable { mutableStateOf(false) }
     var lists by rememberSaveable { mutableStateOf(false) }
-    ModBar(bar, vm, onOpenQueue = { queue = true }, modifier = modifier, onOpenLists = { lists = true })
-    val channelId by vm.channelId.collectAsStateWithLifecycle()
-    if (lists) channelId?.let { id -> ModListsSheet(id, onDismiss = { lists = false }) }
+    ModBar(bar, vm, onOpenQueue = { queue = true }, onOpenLists = { lists = true }, modifier = modifier)
+    if (lists) ModListsSheet(channelId, onDismiss = { lists = false })
     if (queue) {
         val feed by vm.feed.collectAsStateWithLifecycle()
         ModalBottomSheet(onDismissRequest = { queue = false }) {
@@ -127,12 +115,12 @@ fun ChannelModBar(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
 @Composable
 fun ChannelModDialogs(
     vm: ChannelModViewModel,
-    cardExtras: @Composable (UserCardState) -> Unit = {},
-    /** Draws a message of the card's history (null: plain text). */
-    cardMessage: (@Composable (app.ultraviolet.mod.db.StoredMessage) -> Unit)? = null,
+    cardExtras: @Composable (UserCardState) -> Unit,
+    /** Draws a message of the card's history. */
+    cardMessage: @Composable (app.ultraviolet.mod.db.StoredMessage) -> Unit,
 ) {
     val card by vm.card.collectAsStateWithLifecycle()
     val wave by vm.botWave.collectAsStateWithLifecycle()
-    card?.let { if (cardMessage != null) UserCardSheet(it, vm, cardExtras, cardMessage) else UserCardSheet(it, vm, cardExtras) }
+    card?.let { UserCardSheet(it, vm, cardExtras, cardMessage) }
     wave?.let { BotWaveDialog(it, vm) }
 }

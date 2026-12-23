@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -286,7 +287,7 @@ class EventSubClient(
                     scope.launch {
                         // Both wait a few seconds at most (the new session must subscribe within 10 s).
                         withTimeoutOrNull(CLEANUP_WAIT_MS) {
-                            kotlinx.coroutines.coroutineScope {
+                            coroutineScope {
                                 launch { deleteStale() }
                                 launch { deleteOrphans(message.sessionId) }
                             }
@@ -310,10 +311,6 @@ class EventSubClient(
     }
 
     /**
-     * Deletes [stale] subscriptions, all at once (best effort: Twitch may have removed them already). Waits at most
-     * [STALE_WAIT_MS] (the new session must subscribe within 10 s); slower deletions finish in the background.
-     */
-    /**
      * Deletes this app's subscriptions left on other WebSocket sessions opened over [ORPHAN_AGE_MS] ago: no phone or
      * tablet keeps one socket that long, but Twitch counts such a session against the user's 3 connections until
      * its subscriptions go. Checked at most every [ORPHAN_CHECK_EVERY_MS]. A live session on another device is newer
@@ -332,16 +329,21 @@ class EventSubClient(
         if (old.isEmpty()) return
         val sessions = old.mapNotNull { it.transport.str("session_id") }.distinct().size
         log("Deleting ${old.size} leftover EventSub subscription(s) on $sessions connection(s) opened over ${ORPHAN_AGE_MS / 3_600_000} h ago (they held Twitch's connection slots)")
-        val jobs = old.map { s -> scope.launch { runCatching { helix.deleteSubscription(s.id) } } }
-        jobs.joinAll()
+        deleteAll(old.map { it.id })
     }
 
+    /** Deletes the [stale] subscriptions. Waits at most [STALE_WAIT_MS] (the new session must subscribe within 10 s). */
     private suspend fun deleteStale() {
         val ids = mutex.withLock { stale.toList().also { stale.clear() } }
-        if (ids.isEmpty()) return
-        val jobs = ids.map { id -> scope.launch { runCatching { helix.deleteSubscription(id) } } }
-        withTimeoutOrNull(STALE_WAIT_MS) { jobs.joinAll() }
+        withTimeoutOrNull(STALE_WAIT_MS) { deleteAll(ids) }
     }
+
+    /**
+     * Deletes these subscriptions side by side (best effort: Twitch may have removed them already). A caller that stops
+     * waiting doesn't stop them.
+     */
+    private suspend fun deleteAll(ids: List<String>) =
+        ids.map { id -> scope.launch { runCatching { helix.deleteSubscription(id) } } }.joinAll()
 
     private suspend fun dispatch(text: String) {
         val message = runCatching { EventSubMessage.parse(text) }.getOrNull()

@@ -6,8 +6,8 @@ import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.helix.BadgeSet
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.User
-import app.ultraviolet.twitch.live.bool
-import app.ultraviolet.twitch.live.int
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.playback.PlaybackResolver

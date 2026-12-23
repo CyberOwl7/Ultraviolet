@@ -50,8 +50,6 @@ import app.ultraviolet.twitch.stream.StreamEvents
 import app.ultraviolet.twitch.stream.StreamPreset
 import app.ultraviolet.twitch.stream.StreamPresets
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -247,17 +245,25 @@ class StreamManagerViewModel @Inject constructor(
 
     private suspend fun refreshOverview() {
         val first = _overview.value.loading
-        val stream = runCatching { helix.getStreams(userIds = listOf(me)).firstOrNull() }
-        val ads = runCatching { helix.getAdSchedule(me) }
+        val (stream, ads) = coroutineScope {
+            val stream = async { runCatching { helix.getStreams(userIds = listOf(me)).firstOrNull() } }
+            val ads = async { runCatching { helix.getAdSchedule(me) }.getOrNull() }
+            stream.await() to ads.await()
+        }
         _overview.update {
             it.copy(
                 loading = false,
                 stream = stream.getOrElse { _ -> it.stream },
-                adSchedule = ads.getOrNull() ?: it.adSchedule,
+                adSchedule = ads ?: it.adSchedule,
             )
         }
         // Say it once, not every minute while offline.
-        if (first) stream.exceptionOrNull()?.let { if (it !is CancellationException) say(it.toUiText()) }
+        if (first) stream.exceptionOrNull()?.let { say(it.toUiText()) }
+    }
+
+    private suspend fun refreshAds() {
+        val ads = runCatching { helix.getAdSchedule(me) }.getOrNull() ?: return
+        _overview.update { it.copy(adSchedule = ads) }
     }
 
     fun snoozeAd() = overviewAction(OverviewAction.Snooze) {
@@ -272,7 +278,7 @@ class StreamManagerViewModel @Inject constructor(
         val result = helix.startCommercial(me, lengthSeconds)
         _overview.update { it.copy(adBreakEndsAt = System.currentTimeMillis() + result.length * 1000L) }
         say(uiText(R.string.stream_ad_started, result.length, result.retryAfter / 60))
-        runCatching { helix.getAdSchedule(me) }.getOrNull()?.let { s -> _overview.update { it.copy(adSchedule = s) } }
+        refreshAds()
     }
 
     fun addMarker(description: String) = overviewAction(OverviewAction.Marker) {
@@ -301,7 +307,8 @@ class StreamManagerViewModel @Inject constructor(
                 if (notLive) uiText(R.string.stream_error_not_live) else e.toUiText()
             },
             done = { _overview.update { it.copy(busy = it.busy - action) } },
-        ) { block() }
+            block = block,
+        )
     }
 
     // ---- Stream info & presets ---------------------------------------------------------------------------------
@@ -367,8 +374,9 @@ class StreamManagerViewModel @Inject constructor(
     // ---- Polls & predictions -----------------------------------------------------------------------------------
 
     private fun loadPolls() = viewModelScope.launch {
-        val poll = runCatching { helix.getPolls(me, 1).firstOrNull() }.getOrNull()
+        val pollRead = async { runCatching { helix.getPolls(me, 1).firstOrNull() }.getOrNull() }
         val prediction = runCatching { helix.getPredictions(me, 1).firstOrNull() }.getOrNull()
+        val poll = pollRead.await()
         _polls.update { it.copy(loading = false, poll = it.poll ?: poll, prediction = it.prediction ?: prediction) }
     }
 
@@ -398,7 +406,7 @@ class StreamManagerViewModel @Inject constructor(
     private fun pollAction(block: suspend () -> Unit) {
         if (_polls.value.busy) return
         _polls.update { it.copy(busy = true) }
-        act(done = { _polls.update { it.copy(busy = false) } }) { block() }
+        act(done = { _polls.update { it.copy(busy = false) } }, block = block)
     }
 
     // ---- Channel points ----------------------------------------------------------------------------------------
@@ -529,7 +537,7 @@ class StreamManagerViewModel @Inject constructor(
                 _overview.update { it.copy(adBreakEndsAt = start + event.durationSeconds * 1000L) }
                 viewModelScope.launch {
                     delay(5_000) // the next ad's time is only known once this one is under way
-                    runCatching { helix.getAdSchedule(me) }.getOrNull()?.let { s -> _overview.update { it.copy(adSchedule = s) } }
+                    refreshAds()
                 }
             }
             is StreamEvent.RaidSent -> {
@@ -567,7 +575,7 @@ class StreamManagerViewModel @Inject constructor(
     private fun act(
         error: (Exception) -> UiText = { it.toUiText() },
         done: () -> Unit = {},
-        block: suspend CoroutineScope.() -> Unit,
+        block: suspend () -> Unit,
     ): Job = viewModelScope.launch {
         try {
             catching { block() }.orElse { say(error(it)) }

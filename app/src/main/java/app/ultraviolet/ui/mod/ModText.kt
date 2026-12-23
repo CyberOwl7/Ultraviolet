@@ -15,16 +15,13 @@ import app.ultraviolet.ui.common.epochMillis
  */
 sealed interface ModText {
     data class Res(@StringRes val id: Int, val args: List<Any> = emptyList()) : ModText
-    /** "[prefix]: explanation of [error]" when [prefix] is set. */
-    data class Error(val error: ModError, @StringRes val prefix: Int? = null, val prefixArgs: List<Any> = emptyList()) : ModText
+    /** "[prefix]: explanation of [error]". */
+    data class Error(val error: ModError, @StringRes val prefix: Int) : ModText
     data class Duration(val seconds: Int) : ModText
 
     fun resolve(context: Context): String = when (this) {
         is Res -> context.getString(id, *args.map { if (it is ModText) it.resolve(context) else it }.toTypedArray())
-        is Error -> {
-            val text = describe(context, error)
-            if (prefix == null) text else context.getString(R.string.mod_error_with_context, context.getString(prefix, *prefixArgs.toTypedArray()), text)
-        }
+        is Error -> context.getString(R.string.mod_error_with_context, context.getString(prefix), describe(context, error))
         is Duration -> formatDuration(context, seconds)
     }
 }
@@ -100,8 +97,9 @@ fun describeAction(context: Context, a: ModEvent.Action): String {
     val line = when (base) {
         "ban" -> context.getString(R.string.mod_log_ban, mod, target)
         "timeout" -> {
-            val seconds = a.expiresAt?.let { runCatching { Instant.parse(it).epochSecond }.getOrNull() }
-                ?.let { end -> runCatching { (end - Instant.parse(a.timestamp).epochSecond).toInt() }.getOrNull() }
+            val seconds = a.expiresAt?.let { end ->
+                runCatching { (Instant.parse(end).epochSecond - Instant.parse(a.timestamp).epochSecond).toInt() }.getOrNull()
+            }
             if (seconds != null && seconds > 0) {
                 context.getString(R.string.mod_log_timeout_for, mod, target, formatDuration(context, seconds))
             } else {

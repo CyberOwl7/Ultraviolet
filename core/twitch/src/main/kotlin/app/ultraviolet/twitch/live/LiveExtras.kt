@@ -1,13 +1,12 @@
 package app.ultraviolet.twitch.live
 
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.obj
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.longOrNull
 
 /** More Hermes topics a viewer reads (see [LiveTopics]); both accepted anonymously when tried on 2026-11-25 and -26. */
 object LiveExtraTopics {
@@ -101,16 +100,17 @@ sealed interface PlaybackEvent {
 object LiveExtrasParser {
     fun raid(type: String, payload: JsonObject): RaidEvent? = runCatching {
         val r = payload.obj("raid") ?: return null
+        val login = r.str("target_login")?.takeIf { it.isNotBlank() } ?: return null
         val raid = Raid(
             id = r.str("id") ?: return null,
             sourceId = r.str("source_id").orEmpty(),
             targetId = r.str("target_id") ?: return null,
-            targetLogin = r.str("target_login")?.takeIf { it.isNotBlank() } ?: return null,
-            targetName = r.str("target_display_name")?.ifBlank { null } ?: r.str("target_login").orEmpty(),
+            targetLogin = login,
+            targetName = r.str("target_display_name")?.ifBlank { null } ?: login,
             targetAvatar = r.str("target_profile_image").orEmpty(),
-            viewers = r.number("viewer_count")?.toInt() ?: 0,
+            viewers = r.long("viewer_count")?.toInt() ?: 0,
             createdAtMillis = LiveEventParser.millis(r["raid_created_at"]),
-            forceAfterSeconds = r.number("force_raid_now_seconds")?.toInt()?.takeIf { it > 0 },
+            forceAfterSeconds = r.long("force_raid_now_seconds")?.toInt()?.takeIf { it > 0 },
         )
         when (type) {
             "raid_update_v2", "raid_update" -> RaidEvent.Update(raid)
@@ -142,20 +142,15 @@ object LiveExtrasParser {
     fun playback(type: String, payload: JsonObject): PlaybackEvent? = runCatching {
         val at = LiveEventParser.millis(payload["server_time"])
         when (type) {
-            "viewcount" -> payload.number("viewers")?.let { PlaybackEvent.ViewCount(it.toInt().coerceAtLeast(0), at) }
+            "viewcount" -> payload.long("viewers")?.let { PlaybackEvent.ViewCount(it.toInt().coerceAtLeast(0), at) }
             "stream-up" -> PlaybackEvent.StreamUp(at)
             "stream-down" -> PlaybackEvent.StreamDown(at)
-            "commercial" -> payload.number("length")?.toInt()?.takeIf { it > 0 }?.let {
+            "commercial" -> payload.long("length")?.toInt()?.takeIf { it > 0 }?.let {
                 PlaybackEvent.Commercial(it, payload.bool("scheduled") == true, at)
             }
             else -> null
         }
     }.getOrNull()
-
-    /** A number sent as a number or as text (`target_viewer_count` comes as "81"). */
-    private fun JsonObject.number(key: String): Long? = (this[key] as? JsonPrimitive)?.let { p ->
-        p.longOrNull ?: p.doubleOrNull?.toLong() ?: p.content.trim().toLongOrNull()
-    }
 }
 
 /** What [watch] emits: whether the topic is being delivered right now, and its messages. */
@@ -181,7 +176,7 @@ fun HermesClient.watch(topic: String, auth: Boolean = false): Flow<TopicSignal> 
         }
     }
     publish()
-    merge(status.map { it as Any }, topic(topic, auth).map { it as Any }).collect { e ->
+    merge<Any>(status, topic(topic, auth)).collect { e ->
         when (e) {
             is HermesStatus -> {
                 connected = e is HermesStatus.Connected
