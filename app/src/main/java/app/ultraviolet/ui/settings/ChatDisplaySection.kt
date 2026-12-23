@@ -64,6 +64,9 @@ class ChatDisplayViewModel @Inject constructor(
     fun setStack(on: Boolean) = viewModelScope.launch { settings.setStackRedemptions(on) }
     fun setCards(on: Boolean) = viewModelScope.launch { settings.setEventCards(on) }
     fun setLiveCards(on: Boolean) = viewModelScope.launch { settings.setLiveEventCards(on) }
+    fun setChannelEvents(on: Boolean) = viewModelScope.launch { settings.setChannelEvents(on) }
+    fun setModEvents(on: Boolean) = viewModelScope.launch { settings.setModEvents(on) }
+    fun setPointsEvents(on: Boolean) = viewModelScope.launch { settings.setPointsEvents(on) }
     fun setKeepKeyboard(on: Boolean) = viewModelScope.launch { settings.setKeepKeyboardAfterSend(on) }
     fun setBackgroundMinutes(minutes: Int) = viewModelScope.launch { settings.setBackgroundMinutes(minutes) }
     fun setAutoClaim(on: Boolean) = viewModelScope.launch { settings.setAutoClaim(on) }
@@ -135,6 +138,9 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         )
         SwitchRow(stringResource(R.string.settings_event_cards), stringResource(R.string.settings_event_cards_summary), prefs.eventCards, vm::setCards)
         SwitchRow(stringResource(R.string.settings_live_cards), stringResource(R.string.settings_live_cards_summary), prefs.liveEventCards, vm::setLiveCards)
+        SwitchRow(stringResource(R.string.settings_channel_events), stringResource(R.string.settings_channel_events_summary), prefs.channelEvents, vm::setChannelEvents)
+        SwitchRow(stringResource(R.string.settings_mod_events), stringResource(R.string.settings_mod_events_summary), prefs.modEvents, vm::setModEvents)
+        SwitchRow(stringResource(R.string.settings_points_events), stringResource(R.string.settings_points_events_summary), prefs.pointsEvents, vm::setPointsEvents)
         SwitchRow(stringResource(R.string.settings_stack), stringResource(R.string.settings_stack_summary), prefs.stackRedemptions, vm::setStack)
         SwitchRow(stringResource(R.string.settings_keep_keyboard), stringResource(R.string.settings_keep_keyboard_summary), prefs.keepKeyboardAfterSend, vm::setKeepKeyboard)
         app.ultraviolet.ui.live.ClipPreviewSetting()

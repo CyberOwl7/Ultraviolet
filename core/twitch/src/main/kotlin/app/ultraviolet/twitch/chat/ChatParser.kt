@@ -20,6 +20,7 @@ object ChatParser {
         ChatTypes.CLEAR -> ChatEvent.ChatCleared
         ChatTypes.NOTIFICATION -> notice(event, timestamp)
         ChatTypes.SETTINGS -> ChatEvent.Info(chatModes(event))
+        ChatTypes.OWN_MESSAGE_HOLD -> ChatEvent.Info("Your message is held until a moderator has looked at it")
         ChatTypes.OWN_MESSAGE_UPDATE -> ownMessageUpdate(event)?.let { ChatEvent.Info(it) }
         in SharedChatEvents.types -> ChatEvent.SharedChatChanged(SharedChatEvents.parse(subscriptionType, event))
         else -> null
@@ -191,8 +192,9 @@ object ChatTypes {
 
     /** Chat modes (slow, followers only, ...) changed. IRC says so in a NOTICE, EventSub chat only here. */
     const val SETTINGS = "channel.chat_settings.update"
-    /** The reading user's own message, held by AutoMod, was approved or denied. */
+    /** The reading user's own message was held by AutoMod; and what became of it. */
+    const val OWN_MESSAGE_HOLD = "channel.chat.user_message_hold"
     const val OWN_MESSAGE_UPDATE = "channel.chat.user_message_update"
 
-    val all = listOf(MESSAGE, MESSAGE_DELETE, CLEAR_USER_MESSAGES, CLEAR, NOTIFICATION, SETTINGS, OWN_MESSAGE_UPDATE)
+    val all = listOf(MESSAGE, MESSAGE_DELETE, CLEAR_USER_MESSAGES, CLEAR, NOTIFICATION, SETTINGS, OWN_MESSAGE_HOLD, OWN_MESSAGE_UPDATE)
 }

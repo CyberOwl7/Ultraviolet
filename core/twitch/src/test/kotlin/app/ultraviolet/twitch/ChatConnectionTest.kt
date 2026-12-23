@@ -140,7 +140,7 @@ class ChatConnectionTest {
         val chat = AnonymousChat(OkHttpClient(), server.url("/").toString().replace("http", "ws"), scope = scope)
         // The flags reader alone joins the channel; the chat itself comes later (EventSub refused, say).
         val joined = kotlinx.coroutines.CompletableDeferred<Unit>()
-        scope.async { chat.messageFlags("delta").collect { joined.complete(Unit) } }
+        scope.async { chat.extras("delta").collect { joined.complete(Unit) } }
         withTimeout(10_000) { joined.await() }
         assertEquals(ChatEvent.Connected, withTimeout(5_000) { chat.events("Delta").first() })
     }
@@ -165,7 +165,7 @@ class ChatConnectionTest {
         server.start()
         val chat = AnonymousChat(OkHttpClient(), server.url("/").toString().replace("http", "ws"), scope = scope)
 
-        val flags = withTimeout(10_000) { chat.messageFlags("Gamma").take(2).toList() }
+        val flags = withTimeout(10_000) { chat.extras("Gamma").take(2).toList() }
         assertEquals(
             listOf(ChatEvent.MessageFlags("2", firstMessage = true, returningChatter = false), ChatEvent.MessageFlags("3", firstMessage = false, returningChatter = true)),
             flags,
