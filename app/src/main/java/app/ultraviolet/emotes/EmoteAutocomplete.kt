@@ -1,6 +1,8 @@
 package app.ultraviolet.emotes
 
 import app.ultraviolet.twitch.emotes.Emote
+import app.ultraviolet.twitch.emotes.EmoteCatalog
+import app.ultraviolet.twitch.emotes.EmoteHabits
 import app.ultraviolet.twitch.emotes.EmoteMatch
 import app.ultraviolet.twitch.emotes.rankEmotes
 
@@ -26,37 +28,129 @@ data class EmoteQuery(val start: Int, val end: Int, val prefix: String, val colo
 
 /**
  * The emote name being typed at [cursor], if suggestions should show: anything after a ":" (the colon is replaced
- * too), and with [plainWords] (the default; Settings › Chat › "Suggest without @ or :") any word of at least two
- * characters. Mentions and commands don't count.
+ * too; nothing yet: an empty prefix, for the usual ones), and with [plainWords] (the default; Settings › Chat ›
+ * "Suggest without @ or :") any word of at least two characters. Mentions and commands don't count.
  */
 fun emoteQueryAt(text: String, cursor: Int, plainWords: Boolean = true): EmoteQuery? {
     val (start, end, typed) = wordAt(text, cursor) ?: return null
     val prefix = when {
-        typed.startsWith(':') -> typed.drop(1).takeIf { it.isNotEmpty() }
+        typed.startsWith(':') -> typed.drop(1)
         plainWords && typed.length >= 2 && typed[0] != '@' && typed[0] != '/' -> typed
-        else -> null
-    } ?: return null
+        else -> return null
+    }
     return EmoteQuery(start, end, prefix, colon = typed.startsWith(':'))
 }
 
 /**
- * Emotes whose name matches [prefix] (any case), each name once, best matches first: the whole name, then names
- * starting with it, then a word inside the name starting with it ("wait" for KEKWait), then (from three characters)
- * anywhere in the name. [loose] (typed after ":") also matches the starts of several words ("fgm" for FeelsGoodMan)
- * and letters in order. Within each: exact case, then the ones the user sent most ([counts], by Emote.key), then
- * shorter names (see [rankEmotes]). Empty when the only match is the word itself, so a finished emote name doesn't
- * keep a row of one open.
+ * Emotes that fit [prefix] (any case), each name once, best first (see [rankEmotes]: how well the name matches, weighed
+ * against what the user and the chat use). [loose] (typed after ":") also matches the starts of several words ("fgm" for
+ * FeelsGoodMan), meanings ("laugh" for KEKW), typos and letters in order. Empty when the only match is the word itself, so
+ * a finished emote name doesn't keep a row of one open.
  */
 fun suggestEmotes(
     prefix: String,
     pool: List<Emote>,
-    limit: Int = 30,
-    counts: Map<String, Int> = emptyMap(),
+    limit: Int = MAX_OFFERS,
+    habits: EmoteHabits = EmoteHabits.None,
     loose: Boolean = false,
 ): List<Emote> {
-    val matches = rankEmotes(prefix, pool.asSequence().filter { EmoteMatch.mayMatch(it.name, prefix) }.distinctBy { it.name }, loose = loose, counts = counts).take(limit)
+    val matches = rankEmotes(prefix, pool.asSequence(), loose = loose, habits = habits).distinctBy { it.name }.take(limit)
     return if (matches.size == 1 && matches[0].name == prefix) emptyList() else matches
 }
+
+/** A suggested [emote]: picked, it takes the place of [start] until [end]. [typed]: what it was found by; empty when offered unasked. */
+data class EmoteOffer(val emote: Emote, val start: Int, val end: Int, val typed: String = "")
+
+/**
+ * What to suggest at [cursor] in [text], best first:
+ * - for a word being typed, the emotes that fit it ([suggestEmotes]), after those that fit it together with the words
+ *   before it ("feels good" for FeelsGoodMan: keyboards like to split names);
+ * - after just ":", the ones used most, by the user and in this chat right now;
+ * - right after an emote (with [plainWords]), the same again, what the user usually sends after it, and the overlay
+ *   emotes that go on top of it.
+ */
+fun offerEmotes(text: String, cursor: Int, catalog: EmoteCatalog, habits: EmoteHabits, plainWords: Boolean = true): List<EmoteOffer> {
+    val query = emoteQueryAt(text, cursor, plainWords) ?: run {
+        if (!plainWords) return emptyList()
+        // One letter is no word to look for, but may go on a split name ("feels good m").
+        val letter = wordAt(text, cursor)?.takeIf { it.typed.length == 1 } ?: return emotesAfter(text, cursor, catalog, habits)
+        return splitName(text, EmoteQuery(letter.start, letter.end, letter.typed), catalog, habits)
+    }
+    if (query.prefix.isEmpty()) return habits.usual(catalog, MAX_OFFERS).map { EmoteOffer(it, query.start, query.end) }
+    val split = splitName(text, query, catalog, habits)
+    val word = suggestEmotes(query.prefix, catalog.usable, habits = habits, loose = query.colon)
+        .map { EmoteOffer(it, query.start, query.end, query.prefix) }
+    return if (split.isEmpty()) word else (split + word).distinctBy { it.emote.name }.take(MAX_OFFERS)
+}
+
+/** Emotes whose name is [query]'s word and one or two words before it, written as one. */
+private fun splitName(text: String, query: EmoteQuery, catalog: EmoteCatalog, habits: EmoteHabits): List<EmoteOffer> {
+    if (query.colon || query.prefix.any { !it.isLetterOrDigit() }) return emptyList()
+    var found = emptyList<EmoteOffer>()
+    var start = query.start
+    var joined = query.prefix
+    val joints = ArrayList<Int>() // where in [joined] each later word starts
+    repeat(MAX_SPLIT - 1) {
+        if (start < 2 || text[start - 1] != ' ') return found
+        val before = wordAt(text, start - 1)?.typed.orEmpty()
+        val word = before.removePrefix(":")
+        // An emote already, or no part of a name: the words before it don't belong to this one.
+        if (word.length < 2 || word.any { !it.isLetterOrDigit() } || catalog.named(word) != null) return found
+        start -= before.length + 1
+        for (i in joints.indices) joints[i] += word.length
+        joints += word.length
+        joined = word + joined
+        if (joined.length >= MIN_JOINED) {
+            val fits = catalog.usable.asSequence().filter { e ->
+                e.name.startsWith(joined, ignoreCase = true) &&
+                    (joints.all { EmoteMatch.isWordStart(e.name, it) } || !EmoteMatch.typedCapitals(e.name))
+            }
+            // More words are the better match: they go first.
+            found = rankEmotes(joined, fits, habits = habits).take(MAX_JOINED).map { EmoteOffer(it, start, query.end, joined) } + found
+        }
+        if (before != word) return found
+    }
+    return found
+}
+
+/** What goes with the emote that was just finished before [cursor] (see [offerEmotes]); empty after anything else. */
+private fun emotesAfter(text: String, cursor: Int, catalog: EmoteCatalog, habits: EmoteHabits): List<EmoteOffer> {
+    if (cursor !in 1..text.length || !text[cursor - 1].isWhitespace() || (cursor < text.length && !text[cursor].isWhitespace())) return emptyList()
+    val name = text.substring(0, cursor).trimEnd().takeLastWhile { !it.isWhitespace() }
+    val emote = catalog.named(name) ?: return emptyList()
+    // Some emotes are called like a word ("hi"): only when it is one the user sends.
+    if (name.all { it.isLowerCase() } && !habits.knows(emote.key)) return emptyList()
+    val next = habits.usage.followers[emote.key].orEmpty().mapNotNull { catalog[it] }
+    val overlays = if (emote.zeroWidth) emptyList() else catalog.overlays.sortedByDescending { habits.score(it.key) }.take(MAX_OVERLAYS)
+    return (listOf(emote) + next + overlays).distinctBy { it.name }.map { EmoteOffer(it, cursor, cursor) }
+}
+
+/**
+ * The emote for a ":name:" that was just closed at [cursor] (any case, as other chat apps do it), or null: [text] is
+ * [before] with that last ":" typed.
+ */
+fun closedEmote(before: String, text: String, cursor: Int, catalog: EmoteCatalog, habits: EmoteHabits): EmoteOffer? {
+    if (text.length != before.length + 1 || cursor !in 3..text.length || text[cursor - 1] != ':') return null
+    if (!text.startsWith(before.substring(0, cursor - 1)) || !text.endsWith(before.substring(cursor - 1))) return null
+    val (start, end, typed) = wordAt(text, cursor) ?: return null
+    if (end != cursor || typed.length < 3 || typed[0] != ':') return null
+    val name = typed.substring(1, typed.length - 1)
+    val emote = catalog.named(name)
+        ?: rankEmotes(name, catalog.usable.asSequence().filter { it.name.equals(name, ignoreCase = true) }, habits = habits).firstOrNull()
+        ?: return null
+    return EmoteOffer(emote, start, end, name)
+}
+
+private const val MAX_OFFERS = 30
+
+/** Words one emote name may have been split into. */
+private const val MAX_SPLIT = 3
+
+/** Letters the split words need together, and how many emotes they suggest. */
+private const val MIN_JOINED = 5
+private const val MAX_JOINED = 5
+
+private const val MAX_OVERLAYS = 6
 
 /**
  * [text] with [start] until [end] replaced by [name], with a space before it if it would stick to the previous

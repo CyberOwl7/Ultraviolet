@@ -213,7 +213,9 @@ class MultiChatViewModel @Inject constructor(
         room.scope.launch(Dispatchers.Default) { loadHistory(user) }
         incoming.add(null to ChatLine.System("s:j" + counter++, "Joining ${user.displayName}'s chat…", false))
         room.scope.launch(Dispatchers.Default) {
-            source.events(user.id, user.login).collect { e -> incoming.add(user.id to e.resolveEach { roomEmotes.resolve(it, user.id) }) }
+            source.events(user.id, user.login).collect { e ->
+                incoming.add(user.id to e.resolveEach { one -> roomEmotes.resolve(one, user.id).also { _inputEmotes.value[room.login]?.seen(it) } })
+            }
         }
         // Live banners (polls, predictions, hype trains, pins), as LiveBannersViewModel reads them.
         room.scope.launch(Dispatchers.Default) { followBanners(user) }
@@ -244,6 +246,7 @@ class MultiChatViewModel @Inject constructor(
         val lines = feed.pastLines(past.messages) { m ->
             // Messages of this room are filtered by channel in the panel: make sure each says which one.
             roomEmotes.resolve(if (m.channelId.isBlank()) m.copy(channelId = user.id) else m, user.id)
+                .also { _inputEmotes.value[user.login]?.seen(ChatEvent.Message(it)) }
         }
         val notices = past.notices.map { n ->
             val own = if (n.info.channelId.isBlank()) n.copy(info = n.info.copy(channelId = user.id)) else n

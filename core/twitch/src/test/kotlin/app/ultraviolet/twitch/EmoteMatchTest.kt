@@ -31,7 +31,7 @@ class EmoteMatchTest {
         assertNull(tier("FeelsGoodMan", "fgm"))
         assertEquals(4, tier("FeelsGoodMan", "fgm", loose = true))
         assertEquals(4, tier("FeelsGoodMan", "feelgoo", loose = true))
-        assertEquals(5, tier("KEKW", "kkw", loose = true))
+        assertEquals(6, tier("KEKW", "kkw", loose = true))
         assertNull(tier("KEKW", "kwk", loose = true))
         assertNull(tier("Kappa", "Kappa123"))
     }
@@ -43,6 +43,28 @@ class EmoteMatchTest {
         assertEquals(EmoteMatch(2, true, 3), EmoteMatch.of("catJAM", "JAM"))
         // The match at a word start counts, not an earlier one in the middle of a word.
         assertEquals(EmoteMatch(2, false, 6), EmoteMatch.of("xdanceDance", "dance"))
+    }
+
+    @Test
+    fun `a capital from the keyboard is no case typed on purpose`() {
+        assertEquals(true, EmoteMatch.of("kekHeim", "Kek")?.exactCase)
+        assertEquals(false, EmoteMatch.of("kekHeim", "KEk")?.exactCase)
+        assertEquals(false, EmoteMatch.of("KEKW", "Kek")?.exactCase)
+    }
+
+    @Test
+    fun `typos of the start of a name`() {
+        assertEquals(1, EmoteMatch.typo("Kappa", "kapap")) // swapped
+        assertEquals(1, EmoteMatch.typo("PogChamp", "pohch")) // wrong
+        assertEquals(1, EmoteMatch.typo("KEKW", "keekw")) // one too many
+        assertEquals(1, EmoteMatch.typo("OMEGALUL", "omgal")) // one missing
+        assertEquals(2, EmoteMatch.typo("FeelsGoodMan", "feelgodm")) // two, from eight letters
+        assertNull(EmoteMatch.typo("PogChamp", "pohcj")) // two in a short word
+        assertNull(EmoteMatch.typo("KEKW", "kew")) // too short to tell
+        assertNull(EmoteMatch.typo("Kappa", "lappa")) // another first letter
+        assertNull(EmoteMatch.typo("LUL", "lulwx"))
+        assertEquals(EmoteMatch.TYPO, tier("Kappa", "kapap", loose = true))
+        assertNull(tier("Kappa", "kapap"))
     }
 
     @Test
