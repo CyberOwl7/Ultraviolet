@@ -1,16 +1,12 @@
 package app.ultraviolet.channels
 
 import android.content.Context
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.ultraviolet.twitch.TwitchJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -36,27 +32,19 @@ private val Context.networkStore by preferencesDataStore("network")
  * channel's chat, and raids seen by the stream manager or in the user's own chat.
  */
 @Singleton
-class NetworkContacts @Inject constructor(@ApplicationContext private val context: Context) {
-    private val key = stringPreferencesKey("contacts")
-    private val serializer = ListSerializer(Contact.serializer())
+class NetworkContacts @Inject constructor(@ApplicationContext context: Context) {
+    private val stored = StoredList(context.networkStore, "contacts", Contact.serializer())
 
     /** The contacts worth listing, best first (see [ranked]). */
-    val ranked: Flow<List<Contact>> = context.networkStore.data.map { ranked(read(it[key])) }.distinctUntilChanged()
+    val ranked: Flow<List<Contact>> = stored.items.map { ranked(it) }.distinctUntilChanged()
 
     /** The user replied to [id] in chat. */
     suspend fun recordReply(id: String, login: String, displayName: String, now: Long = System.currentTimeMillis()) =
-        edit { reply(it, id, login, displayName, now) }
+        stored.edit { reply(it, id, login, displayName, now) }
 
     /** A raid from [id] ([incoming]) or to [id]. */
     suspend fun recordRaid(incoming: Boolean, id: String, login: String, displayName: String, now: Long = System.currentTimeMillis()) =
-        edit { raid(it, incoming, id, login, displayName, now) }
-
-    private fun read(json: String?): List<Contact> =
-        json?.let { runCatching { TwitchJson.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()
-
-    private suspend fun edit(change: (List<Contact>) -> List<Contact>) {
-        context.networkStore.edit { it[key] = TwitchJson.encodeToString(serializer, change(read(it[key]))) }
-    }
+        stored.edit { raid(it, incoming, id, login, displayName, now) }
 
     companion object {
         /** Replies it takes to count as "a lot". */

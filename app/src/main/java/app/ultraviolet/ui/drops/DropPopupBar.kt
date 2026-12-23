@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,14 +137,13 @@ fun DropPopupBar(vm: DropPopupViewModel = hiltViewModel()) {
     var popup by remember { mutableStateOf<DropPopup?>(null) }
     /** The drop whose bar was swiped away, for the bar that stays. */
     var swiped by remember { mutableStateOf<String?>(null) }
-    val seconds by rememberUpdatedState(settings.popupSeconds)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
                 vm.popups.collectLatest {
                     popup = it
-                    delay(seconds * 1_000L)
+                    delay(settings.popupSeconds * 1_000L)
                     popup = null
                 }
             } finally {

@@ -31,11 +31,9 @@ private val Context.streamAlerts by preferencesDataStore("stream_alerts")
 class StreamAlerts @Inject constructor(@ApplicationContext private val context: Context) {
     /** One category or word per line, as typed. */
     data class Rules(val categories: String = "", val words: String = "") {
-        val categoryList: List<String> get() = lines(categories)
-        val wordList: List<String> get() = lines(words)
+        val categoryList: List<String> get() = typedLines(categories)
+        val wordList: List<String> get() = typedLines(words)
         val isEmpty: Boolean get() = categoryList.isEmpty() && wordList.isEmpty()
-
-        private fun lines(text: String) = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
     }
 
     /** Why [stream] matches: the category or the word, as the user typed it. */

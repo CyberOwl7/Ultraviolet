@@ -36,10 +36,7 @@ class ScheduleReminders @Inject constructor(@ApplicationContext private val cont
     private val keysKey = stringSetPreferencesKey("keys")
 
     /** Keys of the reminders set ([key]). */
-    val keys: Flow<Set<String>> = context.scheduleReminderStore.data.map { p ->
-        val now = System.currentTimeMillis()
-        p[keysKey].orEmpty().filterTo(HashSet()) { k -> (atOf(k) ?: 0) > now - STALE_MS }
-    }
+    val keys: Flow<Set<String>> = context.scheduleReminderStore.data.map { fresh(it[keysKey]) }
 
     /**
      * The job and the list of keys change together, also when the caller's scope ends in between (the bell's row
@@ -62,8 +59,7 @@ class ScheduleReminders @Inject constructor(@ApplicationContext private val cont
             wm.cancelUniqueWork(WORK_PREFIX + key)
         }
         context.scheduleReminderStore.edit { p ->
-            val now = System.currentTimeMillis()
-            val kept = p[keysKey].orEmpty().filter { (atOf(it) ?: 0) > now - STALE_MS }.toSet()
+            val kept = fresh(p[keysKey])
             p[keysKey] = if (on) kept + key else kept - key
         }
         Unit
@@ -76,7 +72,11 @@ class ScheduleReminders @Inject constructor(@ApplicationContext private val cont
         private const val STALE_MS = 6 * 3600_000L
 
         fun key(channelId: String, at: Long) = "$channelId|$at"
-        private fun atOf(key: String): Long? = key.substringAfter('|', "").toLongOrNull()
+
+        private fun fresh(keys: Set<String>?): Set<String> {
+            val oldest = System.currentTimeMillis() - STALE_MS
+            return keys.orEmpty().filter { (it.substringAfter('|', "").toLongOrNull() ?: 0) > oldest }.toSet()
+        }
     }
 }
 

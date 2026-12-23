@@ -111,12 +111,14 @@ class WatchReporter @Inject constructor(
         }
     }
 
-    /** The players registered now (main player, multi-view tiles, background lurks), for the watch time log. */
+    /** The players registered now (main player, multi-view tiles, background lurks), playing or not. */
     internal fun active(): List<Watch> = watches.value
 
+    /** Main thread: the players whose picture moves now. */
+    internal fun playing(): List<Watch> = watches.value.filter { runCatching { it.playing() }.getOrDefault(false) }
+
     /** Main thread: the players whose channels Twitch credits now: playing, the lowest rank first, at most [CREDITED]. */
-    internal fun credited(): List<Watch> = watches.value
-        .filter { runCatching { it.playing() }.getOrDefault(false) }
+    internal fun credited(): List<Watch> = playing()
         .sortedBy { it.rank() }
         .distinctBy { it.login.lowercase() }
         .take(CREDITED)
