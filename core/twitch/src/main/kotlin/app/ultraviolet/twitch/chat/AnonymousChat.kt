@@ -194,6 +194,8 @@ class AnonymousChat(
                 pinged = false
                 for (line in chunk.split("\r\n")) {
                     if (line.isBlank()) continue
+                    // Most of a busy chat, when only its extras are read: not worth taking apart.
+                    if (IrcChatMapper.unflaggedRoom(line)?.let { !wantsMessages(it) } == true) continue
                     val message = IrcMessage.parse(line) ?: continue
                     when (message.command) {
                         "PING" -> ws.send("PONG :${message.params.lastOrNull() ?: "tmi.twitch.tv"}")
@@ -333,6 +335,26 @@ object IrcChatMapper {
         val seconds = m.tags["ban-duration"]?.toIntOrNull()
         return ChatEvent.UserCleared(id, name = m.params.getOrNull(1).orEmpty(), seconds = seconds, banned = seconds == null)
     }
+
+    /**
+     * The room [line] is written in when it is a PRIVMSG without the first-time / returning chatter flags ([flags] has
+     * nothing to say about it), read straight off the line; else null.
+     */
+    fun unflaggedRoom(line: String): String? {
+        var at = 0
+        if (line.startsWith('@')) {
+            at = line.indexOf(' ') + 1
+            if (at == 0) return null
+            for (flag in FLAGS) if (line.indexOf(flag).let { it in 0 until at }) return null
+        }
+        if (line.startsWith(":", at)) at = line.indexOf(' ', at) + 1
+        if (at == 0 || !line.startsWith(ROOM_MESSAGE, at)) return null
+        val room = at + ROOM_MESSAGE.length
+        return line.substring(room, line.indexOf(' ', room).takeIf { it > room } ?: return null).lowercase()
+    }
+
+    private val FLAGS = listOf("first-msg=1", "returning-chatter=1")
+    private const val ROOM_MESSAGE = "PRIVMSG #"
 
     /** Only a PRIVMSG's first-time / returning chatter flags; null when it has neither (or no ID). */
     fun flags(m: IrcMessage): ChatEvent.MessageFlags? {

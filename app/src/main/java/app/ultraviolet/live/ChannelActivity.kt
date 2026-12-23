@@ -34,12 +34,13 @@ class ChannelActivity @Inject constructor(
     private val roles: ModRoles,
     private val modFeeds: ModFeeds,
 ) {
-    /** Whether [channelId]'s mod log is told in its chat, which then says who was timed out and by whom. */
-    suspend fun tellsModLog(channelId: String): Boolean = catching { roles.canModerate(channelId) }.getOrDefault(false)
-
-    /** Those lines for [channelId], read as [userId]; [cards] is the one LiveChannelEvents.chatEvents gets too. */
-    fun chatEvents(channelId: String, userId: String, cards: ChannelEventCards): Flow<ChatEvent> = channelFlow {
-        if (!tellsModLog(channelId)) return@channelFlow
+    /**
+     * Those lines for [channelId], read as [userId]; [cards] is the one LiveChannelEvents.chatEvents gets too.
+     * [onModLog]: the channel's mod log is told from here on, so it says who was timed out and by whom.
+     */
+    fun chatEvents(channelId: String, userId: String, cards: ChannelEventCards, onModLog: () -> Unit): Flow<ChatEvent> = channelFlow {
+        if (!catching { roles.canModerate(channelId) }.getOrDefault(false)) return@channelFlow
+        onModLog()
         val modCards = ModEventCards(channelId) { describeAction(context, it) }
         launch(start = CoroutineStart.UNDISPATCHED) {
             modFeeds.events(channelId).collect { e -> modCards.of(e)?.let { send(it) } }

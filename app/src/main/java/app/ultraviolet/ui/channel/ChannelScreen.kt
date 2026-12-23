@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -48,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +108,7 @@ import app.ultraviolet.ui.chat.ModCardViewerActions
 import app.ultraviolet.ui.chat.rememberChatDecor
 import app.ultraviolet.ui.common.FullscreenSystemBars
 import app.ultraviolet.ui.drops.DropPopupBar
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -524,14 +527,23 @@ private fun ColumnScope.ChatStack(top: @Composable () -> Unit, banners: @Composa
 private const val BANNERS_MAX_FRACTION = 0.5f
 
 /**
- * [folded]: takes no room and shows nothing (nor takes touches), but stays composed, so its state and what it runs
- * carry on; unfolded it is back as it was.
+ * [folded]: slides up out of its room, then takes none and shows nothing (nor takes touches), but stays composed, so
+ * its state and what it runs carry on; unfolded it comes back as it was. In step with the keyboard, which moves the
+ * chat below at the same time.
  */
-private fun Modifier.foldedAway(folded: Boolean): Modifier =
-    if (!folded) this else this.layout { measurable, constraints ->
+@Composable
+private fun Modifier.foldedAway(folded: Boolean): Modifier {
+    val shown = animateFloatAsState(if (folded) 0f else 1f, Motion.move(), label = "fold")
+    return graphicsLayer {
+        alpha = shown.value
+        clip = shown.value < 1f
+    }.layout { measurable, constraints ->
+        // Always measured whole: only its place moves, its content isn't laid out again.
         val placeable = measurable.measure(constraints.copy(minHeight = 0))
-        layout(placeable.width, 0) {} // measured, never placed
+        val room = (placeable.height * shown.value).roundToInt()
+        layout(placeable.width, room) { if (shown.value > 0f) placeable.place(0, room - placeable.height) }
     }
+}
 
 /** Guests can read chat but not write: in place of the input box. */
 @Composable

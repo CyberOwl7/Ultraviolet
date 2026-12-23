@@ -8,7 +8,6 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.theme.TwitchPurple
 import kotlinx.coroutines.delay
 
@@ -70,18 +70,21 @@ fun BoxScope.FloatingChatButtons(chatVm: ChannelChatViewModel, roomBelow: () -> 
     val onBits = chatVm::openBits.takeIf { points.balance != null }
     // Their names at first, so they're found; then icons only, to cover less of the chat (also after they were away).
     var named by rememberSaveable { mutableStateOf(true) }
-    if (!prefs.floatingChatButtons || hidden || (onRewards == null && onBits == null)) return
-
-    LaunchedEffect(Unit) {
-        delay(NAMES_SHOWN_MS)
-        named = false
-    }
     var height by remember { mutableIntStateOf(0) }
     val margin = with(LocalDensity.current) { EDGE.roundToPx() }
     val below by remember { derivedStateOf { height > 0 && roomBelow() >= height + 2 * margin } }
     var menu by remember { mutableStateOf(false) }
 
-    Box(Modifier.align(if (below) Alignment.BottomEnd else Alignment.TopEnd).padding(EDGE)) {
+    AnimatedVisibility(
+        prefs.floatingChatButtons && !hidden && (onRewards != null || onBits != null),
+        modifier = Modifier.align(if (below) Alignment.BottomEnd else Alignment.TopEnd).padding(EDGE),
+        enter = fadeIn(Motion.enter()),
+        exit = fadeOut(Motion.exit()),
+    ) {
+        LaunchedEffect(Unit) {
+            delay(NAMES_SHOWN_MS)
+            named = false
+        }
         Column(
             Modifier.onSizeChanged { height = it.height },
             verticalArrangement = Arrangement.spacedBy(8.dp),

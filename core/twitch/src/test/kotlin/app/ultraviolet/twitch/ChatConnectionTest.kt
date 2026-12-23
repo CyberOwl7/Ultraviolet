@@ -3,6 +3,7 @@ package app.ultraviolet.twitch
 import app.cash.turbine.test
 import app.ultraviolet.twitch.chat.AnonymousChat
 import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.chat.IrcChatMapper
 import app.ultraviolet.twitch.chat.fillGaps
 import app.ultraviolet.twitch.publicapi.ClaimResult
 import app.ultraviolet.twitch.publicapi.RedeemResult
@@ -170,6 +171,18 @@ class ChatConnectionTest {
             listOf(ChatEvent.MessageFlags("2", firstMessage = true, returningChatter = false), ChatEvent.MessageFlags("3", firstMessage = false, returningChatter = true)),
             flags,
         )
+    }
+
+    @Test fun `only lines without anything to flag are passed over`() {
+        fun room(line: String) = IrcChatMapper.unflaggedRoom(line)
+        assertEquals("gamma", room("@id=1;first-msg=0;returning-chatter=0 :x!x@x.tmi.twitch.tv PRIVMSG #Gamma :first-msg=1 hello"))
+        assertEquals("gamma", room(":x!x@x.tmi.twitch.tv PRIVMSG #gamma :no tags"))
+        assertNull(room("@id=2;first-msg=1 :x!x@x.tmi.twitch.tv PRIVMSG #gamma :hi"))
+        assertNull(room("@id=3;returning-chatter=1;x= :x!x@x.tmi.twitch.tv PRIVMSG #gamma :back"))
+        assertNull(room("@ban-duration=5;target-user-id=7 :tmi.twitch.tv CLEARCHAT #gamma :x"))
+        assertNull(room("@id=4 :tmi.twitch.tv USERNOTICE #gamma :PRIVMSG #gamma :x"))
+        assertNull(room("PING :tmi.twitch.tv"))
+        assertNull(room("@id=5"))
     }
 
     // ---- Channel points (GQL) ----------------------------------------------------------------------------------
