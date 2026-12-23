@@ -182,16 +182,19 @@ class PlaybackResolver(
         if (player != null) return live(name, codecs, player, style)
         if (style is TokenStyle.Experimental) return live(name, codecs, EXPERIMENTAL_PLAYER, style)
         val refusedAt = defaultRefusedAt
-        if (refusedAt == null || System.nanoTime() - refusedAt > DEFAULT_REFUSED_MS * 1_000_000) {
-            try {
-                return live(name, codecs, DEFAULT_PLAYER, style, firstTry = true)
-            } catch (e: PlaybackException.Offline) {
-                throw e
-            } catch (_: AuthRejected) {
-            } catch (_: PlaybackException) {
-            } catch (_: TwitchApiException) {
-            }
+        if (refusedAt != null && System.nanoTime() - refusedAt < DEFAULT_REFUSED_MS * 1_000_000) return live(name, codecs, FALLBACK_PLAYER, style)
+        try {
+            return live(name, codecs, DEFAULT_PLAYER, style, firstTry = true)
+        } catch (e: PlaybackException.Offline) {
+            throw e
+        } catch (_: AuthRejected) {
+            defaultRefusedAt = System.nanoTime()
+        } catch (_: PlaybackException.IntegrityRequired) {
+            defaultRefusedAt = System.nanoTime()
+        } catch (_: PlaybackException) {
+        } catch (_: TwitchApiException) {
         }
+        // Whatever else went wrong was about that player if this one works.
         return live(name, codecs, FALLBACK_PLAYER, style).also { defaultRefusedAt = System.nanoTime() }
     }
 
@@ -427,8 +430,8 @@ class PlaybackResolver(
         /**
          * The player the main stream is requested as: the one embedded in other websites, without a device ID. Twitch
          * starts a stream asked for like this with ads far less often than one asked for as its own website or
-         * popout player (Purple AdBlock's measurements of December 2026: 0 of 114 against 6 to 12 of 110 signed in, and 5
-         * of 253 against about half signed out).
+         * popout player (Purple AdBlock's measurements of December 2026, B-076: 0 of 221 loads one afternoon and 5 of 32
+         * that evening; signed out, up to half of the others), except while a channel gives everyone ads at the start.
          */
         val DEFAULT_PLAYER = PlayerIdentity("embed", "web", deviceId = false)
 
