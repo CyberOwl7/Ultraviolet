@@ -3,6 +3,7 @@ package app.ultraviolet.mod
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.helix.UnbanRequest
+import app.ultraviolet.twitch.moderation.ModError
 import app.ultraviolet.twitch.moderation.ModEvent
 import app.ultraviolet.twitch.moderation.ModFeedEvent
 import app.ultraviolet.twitch.moderation.ModerationEvents
@@ -92,12 +93,26 @@ class ModFeeds @Inject constructor(
         scope.launch { loadUnbanRequests(channelId, feed) }
     }
 
-    /** Takes an item out of the AutoMod queue right after the user acted on it (the update event follows). */
-    fun removeAutoMod(channelId: String, messageId: String) =
-        feed(channelId).state.update { s -> s.copy(autoMod = s.autoMod.filterNot { it.messageId == messageId }) }
+    /** Allows or denies a message AutoMod holds, and takes it out of the queue (the update event follows). */
+    suspend fun resolveAutoMod(item: ModEvent.AutoModHeld, allow: Boolean): ModResult<*> {
+        val r = actions.resolveAutoMod(item.messageId, allow)
+        if (r.settled) feed(item.channelId).state.update { s -> s.copy(autoMod = s.autoMod.filterNot { it.messageId == item.messageId }) }
+        return r
+    }
 
-    fun removeUnbanRequest(channelId: String, requestId: String) =
-        feed(channelId).state.update { s -> s.copy(unbanRequests = s.unbanRequests.filterNot { it.id == requestId }) }
+    /** Approves or denies an unban request, and takes it off the list. */
+    suspend fun resolveUnbanRequest(channelId: String, request: UnbanRequest, approve: Boolean, note: String?): ModResult<*> {
+        val r = actions.resolveUnbanRequest(channelId, request.id, approve, note)
+        if (r.settled) feed(channelId).state.update { s -> s.copy(unbanRequests = s.unbanRequests.filterNot { it.id == request.id }) }
+        return r
+    }
+
+    /** It is dealt with: now, or by someone else before. */
+    private val ModResult<*>.settled: Boolean
+        get() = when (this) {
+            is ModResult.Ok -> true
+            is ModResult.Failed -> error is ModError.Gone
+        }
 
     private suspend fun run(channelId: String, feed: Feed) {
         val me = session.account ?: return

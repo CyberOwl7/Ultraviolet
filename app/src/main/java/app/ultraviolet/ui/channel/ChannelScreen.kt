@@ -343,7 +343,7 @@ fun ChannelScreen(
                 // Rewards and Bits & subs over the chat, clear of its newest lines (the points bar keeps its own).
                 overlay = { roomBelow -> FloatingChatButtons(chatVm, roomBelow, hidden = typing) },
             )
-            ModSnackbarHost(modVm, Modifier.align(Alignment.BottomCenter))
+            ModSnackbarHost(modVm.snackbar, Modifier.align(Alignment.BottomCenter))
         }
         ChannelModBar(modVm)
         chatInput()
