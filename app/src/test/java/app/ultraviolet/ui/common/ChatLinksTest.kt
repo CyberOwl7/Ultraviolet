@@ -66,6 +66,9 @@ class ChatLinksTest {
     @Test
     fun `a link another app opens is a plain channel link or nothing`() {
         assertEquals("https://www.twitch.tv/xqc", IncomingIntent.channelLink("https://m.twitch.tv/xQc/?sr=a#top"))
+        assertEquals("https://www.twitch.tv/xqc", IncomingIntent.channelLink("https://www.twitch.tv/xqc?from=a|b"))
+        // The streak reminder's "Lurk" button: the stream starts as a lurk only if this is still there.
+        assertEquals("https://www.twitch.tv/xqc?uv_lurk=1", IncomingIntent.channelLink("https://www.twitch.tv/xqc?uv_lurk=1"))
         val refused = listOf(
             "https://www.twitch.tv/xqc%0D%0APRIVMSG%20%23foo%20:hi", // would be a command of its own in chat
             "https://www.twitch.tv/xqc%2F..%2Ffoo",

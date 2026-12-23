@@ -53,7 +53,10 @@ data class FollowingPageState(
     val streaks: Map<String, StreakStatus> = emptyMap(),
     /** A past broadcast to open, for saving a missed streak; cleared by [FollowingPageViewModel.videoOpened]. */
     val openVideo: VideoRoute? = null,
-)
+) {
+    /** The channels are there, but not one of their schedules could be read, and nothing is being loaded any more. */
+    val activityFailed: Boolean get() = feed != null && activity == null && !refreshing && !activityLoading
+}
 
 /** The Following page: live and offline Twitch follows plus channels saved on the phone (guests: saved only). */
 @HiltViewModel

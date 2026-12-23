@@ -22,6 +22,7 @@
     <string name="activity_tomorrow">Tomorrow</string>
     <string name="activity_hint">From the stream schedules of the channels you follow.</string>
     <string name="home_activity_empty">Nothing scheduled by your follows in the next 7 days.</string>
+    <string name="activity_failed">Couldn\'t load the stream schedules.</string>
     <string name="activity_vacation">On a break until %1$s</string>
     <string name="activity_recurring">Recurring</string>
     <string name="activity_now">Now</string>

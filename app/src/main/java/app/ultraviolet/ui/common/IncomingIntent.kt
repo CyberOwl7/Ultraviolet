@@ -3,8 +3,10 @@ package app.ultraviolet.ui.common
 import android.content.Intent
 import androidx.core.net.toUri
 import app.ultraviolet.channels.twitchChannelUrl
+import app.ultraviolet.streaks.StreakWorker
 import app.ultraviolet.update.UpdateWorker
 import app.ultraviolet.whispers.Whispers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * What the app takes from an intent it is started with. Every installed app may start MainActivity (that is how links
@@ -35,7 +37,11 @@ object IncomingIntent {
 
     /**
      * The channel link [url] is, written the way the app writes them; null for anything else. The navigation takes
-     * whatever stands after twitch.tv/ for a channel's name, line breaks and all.
+     * whatever stands after twitch.tv/ for a channel's name, line breaks and all. The one thing kept besides the name is
+     * the streak reminder's "Lurk" ([StreakWorker.LURK_PARAM]).
      */
-    fun channelLink(url: String): String? = ChatLinks.channelLogin(url)?.let { twitchChannelUrl(it) }
+    fun channelLink(url: String): String? = ChatLinks.channelLogin(url)?.let { login ->
+        val lurk = url.toHttpUrlOrNull()?.queryParameter(StreakWorker.LURK_PARAM) == "1"
+        twitchChannelUrl(login) + if (lurk) "?${StreakWorker.LURK_PARAM}=1" else ""
+    }
 }

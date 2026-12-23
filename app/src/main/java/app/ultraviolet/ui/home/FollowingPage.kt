@@ -145,7 +145,7 @@ fun FollowingPage(
                     }
                     if (feed == null && state.error == null) channelPlaceholders() else offlineRows(feed?.offline.orEmpty(), "offline:")
                 }
-                HomeSection.Activity -> activityItems(state, openProfile)
+                HomeSection.Activity -> activityItems(state, openProfile, onRetry = { vm.refresh(force = true) })
                 else -> {
                     if (feed != null && feed.live.isEmpty() && feed.offline.isEmpty()) {
                         wideItem("noChannels") { NoChannels(guest, onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
@@ -210,10 +210,14 @@ fun FollowingPage(
     if (adding) AddChannelsDialog(onAdd = { vm.addSaved(it); adding = false }, onDismiss = { adding = false })
 }
 
-private fun LazyGridScope.activityItems(state: FollowingPageState, openProfile: (String) -> Unit) {
+private fun LazyGridScope.activityItems(state: FollowingPageState, openProfile: (String) -> Unit, onRetry: () -> Unit) {
     val list = state.activity
     if (list == null) {
-        if (state.error == null) channelPlaceholders()
+        when {
+            state.error != null -> Unit // said above, with its own "Try again"
+            state.activityFailed -> wideItem("activityFailed") { ErrorNote(stringResource(R.string.activity_failed), onRetry, Modifier.animateItem()) }
+            else -> channelPlaceholders()
+        }
         return
     }
     if (state.activityLoading) wideItem("activityLoading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -256,7 +260,8 @@ private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifi
     ) {
         // (At least this wide, so the names line up; big text takes more.)
         Column(Modifier.widthIn(min = 64.dp).heightIn(min = 44.dp), verticalArrangement = Arrangement.Center) {
-            if (item is ActivityItem.Scheduled && item.at <= now) {
+            // A stream that should be on, or a break that has begun, perhaps days ago: no time under "Today" for it.
+            if (item.at <= now) {
                 Text(stringResource(R.string.activity_now), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             } else if (item is ActivityItem.Scheduled && item.at - now <= STARTING_SOON_MS) {
                 // Starting soon: how long until, too.

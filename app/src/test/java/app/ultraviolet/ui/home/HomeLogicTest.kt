@@ -127,6 +127,15 @@ class HomeLogicTest {
         assertEquals(listOf("trunning", "tlater"), items.filterIsInstance<ActivityItem.Scheduled>().map { it.title })
     }
 
+    @Test fun `schedules that could not be read are told apart from ones still loading`() {
+        val feed = FollowingFeed.merge(emptyList(), emptyList(), listOf(FollowedEntry("1", "u1", "One", "")), emptyList(), emptyMap())
+        assertFalse(FollowingPageState(refreshing = true).activityFailed)
+        assertFalse(FollowingPageState(feed, refreshing = true).activityFailed)
+        assertFalse(FollowingPageState(feed, activityLoading = true).activityFailed)
+        assertFalse(FollowingPageState(feed, activity = emptyList()).activityFailed)
+        assertTrue(FollowingPageState(feed).activityFailed)
+    }
+
     @Test fun `swipe zones follow the bars - the tab bar's side changes pages`() {
         val zones = SwipeZones()
         // Tab bar at the bottom: the bottom half swipes it, the top half the categories bar on top.

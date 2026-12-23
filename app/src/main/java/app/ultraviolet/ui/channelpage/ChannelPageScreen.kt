@@ -57,6 +57,7 @@ import app.ultraviolet.ui.login.LoginWebLinks
 import app.ultraviolet.ui.weblogin.WebLoginCleanup
 import app.ultraviolet.websession.WebSessionPurpose
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.ByteArrayInputStream
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
@@ -93,8 +94,9 @@ object ChannelPageLinks {
      * Where a link in the page leads that stands on [from] (the page's address), for a page opened for [purpose] (null:
      * logged out). twitch.tv stays in the view. So does a payment provider's page during a checkout (PayPal, and from
      * there a bank's card check), but any other site only from the checkout itself: Twitch's chat is on the Bits page,
-     * and a link someone posts there must not open in a page that looks like a part of the app. Anything that isn't a
-     * web page (intent://, twitch:// and the like) goes nowhere.
+     * and a link someone posts there must not open in a page that looks like a part of the app. That goes for a
+     * provider's pages that anyone can set up to be paid on, too. Anything that isn't a web page (intent://, twitch://
+     * and the like) goes nowhere.
      */
     fun target(scheme: String?, host: String?, path: String?, purpose: WebSessionPurpose?, from: String?): Target = when {
         scheme == "http" -> Target.Browser
@@ -102,20 +104,27 @@ object ChannelPageLinks {
         staysInside(host, path) -> Target.Inside
         // Approving the TV login: the activation page (a login page otherwise) stays too.
         purpose == WebSessionPurpose.Activate && LoginWebLinks.staysInside(host) -> Target.Inside
-        purpose?.purchase == true && (isPaymentProvider(host) || inCheckout(from)) -> Target.Inside
+        purpose?.purchase == true && (inCheckout(from) || isPaymentProvider(host) && !isAnyonesPage(host, path)) -> Target.Inside
         else -> Target.Browser
     }
 
     /** Whether [url] is one of Twitch's checkout pages, or a page the checkout has led to. */
     private fun inCheckout(url: String?): Boolean {
-        val uri = runCatching { java.net.URI(url.orEmpty()) }.getOrNull() ?: return false
-        if (uri.scheme?.lowercase() != "https" || uri.host == null) return false
-        return !TwitchLinks.isTwitchHost(uri.host) || uri.path.orEmpty().trim('/').substringBefore('/').lowercase() in CHECKOUT_PAGES
+        // (Not java.net.URI: it refuses characters that a payment page's address may well have, such as a | after the ?.)
+        val page = url?.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return false
+        return !TwitchLinks.isTwitchHost(page.host) || page.pathSegments.first().lowercase() in CHECKOUT_PAGES
     }
 
     private fun isPaymentProvider(host: String?): Boolean {
         val h = host?.lowercase() ?: return false
         return PAYMENT_PROVIDERS.any { h == it || h.endsWith(".$it") }
+    }
+
+    /** Whether a payment provider's page is one its customers make and share (a payment link, an invoice, a donation). */
+    private fun isAnyonesPage(host: String?, path: String?): Boolean {
+        val h = host?.lowercase() ?: return false
+        return h in SHARED_PAYMENT_HOSTS ||
+            (h == "paypal.com" || h.endsWith(".paypal.com")) && path.orEmpty().trim('/').substringBefore('/').lowercase() in SHARED_PAYPAL_PAGES
     }
 
     /** twitch.tv pages stay in the view (login pages excepted); everything else opens in the browser. */
@@ -144,6 +153,8 @@ object ChannelPageLinks {
         "paypal.com", "xsolla.com", "adyen.com", "adyenpayments.com", "stripe.com", "recurly.com", "klarna.com", "skrill.com",
         "paysafecard.com", "amazon.com", "amazon.co.uk", "amazon.de",
     )
+    private val SHARED_PAYMENT_HOSTS = setOf("buy.stripe.com", "donate.stripe.com", "book.stripe.com", "invoice.stripe.com")
+    private val SHARED_PAYPAL_PAGES = setOf("paypalme", "donate", "ncp", "invoice", "pools")
 }
 
 /**
