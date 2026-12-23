@@ -8,6 +8,177 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.43] – 2026-12-23
+
+### Added
+- Gray placeholders in the shape of what's coming while Following, Browse and a category load.
+- Following › Activity is grouped by day: Today, Tomorrow, then the date.
+- Whispers show pictures, times and an unread count.
+- The Moderation list shows channel pictures and the LIVE label.
+
+### Changed
+- Smoother lists and screens while they load: Twitch's answers are now read and unpacked in the background instead of on
+  the thread that draws the app.
+- Emotes on screen load sooner in a channel with many emotes, instead of queueing behind the emotes loaded ahead.
+- Chat lines with emotes take less work to show while scrolling, and emote suggestions appear faster while typing.
+- Chat, moderation and stream manager connect faster: what they listen to is asked for side by side.
+- Less background work while nothing plays.
+- Settings: a small title bar, both logins on one card, the pages grouped on cards. Message times, deleted messages,
+  Shared Chat, /me messages and the font are menus instead of long lists; light or dark is chosen with chips.
+- The login screen has the app's logo, one clear main button, "Continue without login" below it and the browser last.
+- The start screen's pills show the picked section's name on phones too. "Top categories" and the like have shorter
+  names: Categories, For you, Network. Category tiles are larger and fill the width.
+- On an upright tablet a channel's video takes the whole width, with chat below it.
+- A viewer's card has Mention, Reply, Whisper and Channel as round buttons, the rest as chips.
+- The Rewards sheet's two switches are chips, so the rewards start higher up.
+- Failed loads show as a quiet note with Try again instead of a red block; empty lists have a rounder look.
+- The drops reminder's main button is "Link account".
+- A channel's page has a lower banner on wide screens.
+- Settings: every page is made of the same rows. A tap anywhere on a switch's row switches it, short choices wrap onto a
+  second line instead of running off the screen, and long pages (Playback, Player, Chat, Appearance) have titled groups.
+- Settings: how far behind live to play is under Playback, where the page list and the search already said it was.
+- Following and Browse: channel rows look the same in every list, with the press highlight around the picture. Empty lists
+  say why in the middle of the page, and a list that couldn't be loaded has a Try again button.
+- The channel screen shows the channel's name in front of the stream's tags; a tap opens its page.
+- Channel pages: a live channel has the LIVE label, viewers and category on one line and its title under it, instead of a
+  block of red text, and guests no longer see an empty grey bar.
+- Drops, downloads, whispers and watch stats share one window layout.
+- Deleting a whisper conversation asks first.
+- Start screen: the app's name and buttons at the top read clearly over a list that scrolled under them, and the "Watch
+  together" button shrinks to its icon while scrolling down and no longer covers the last card.
+- Past videos and clips on a channel's page ask guests to log in instead of saying that loading failed, and the page's ⋮ menu
+  is in its title bar.
+- Message, player and stream menus have an icon for every action. Guests no longer see Mention and Reply, which need a login.
+- Settings: the twitch.tv login card is short, with its details under Advanced, and the TV login card shows once there is a
+  twitch.tv login to add it to. Long explanations on the Watch streak page are shorter.
+- Polls, predictions and drops use the same bars, with the names of a prediction's sides in the normal text color.
+- A message's menu starts with Reply and Mention, then copying, then the author; the player menu's rows line up.
+- Chat: small labels over messages (first message, redeemed rewards, replies) take less height, text lines up with the
+  stream info above, and highlighted messages have a quieter background.
+- App text uses American spelling throughout (color, gray, canceled).
+- Get Bits, Subscribe and Gift subs: a payment provider's page, such as PayPal's, now has a line above it that names the
+  site. Links in Twitch's chat on such a page open in the browser, and user scripts don't run there.
+- Other apps can no longer change what plays, or show the video themselves; play, pause, seeking and mute from the
+  notification, the lock screen, headphones and watches work as before.
+- The app's own connections are always encrypted. The exceptions are the ones that can't be: OBS on your network, and a
+  chat log service you entered with http://.
+- The words on buttons for the same action are the same everywhere (Cancel, Save, Refresh, Try again, Delete).
+- Multi-view: earlier chat follows your chat filters and highlights, and a tile the data saver stopped says so, with
+  "Play anyway".
+- Start auto-lurk (menu and Quick Settings tile) also works when only Farm drops is on.
+- `/regular expressions/` in the chat filters that could freeze the app (such as `/(a+)+$/`) are ignored.
+
+### Fixed
+- Watch streaks: a background lurk that breaks off before the stream counted no longer uses up that stream's reminder;
+  the stream is lurked again, or you are reminded.
+- Watch streaks: a stream counts as watched after 10 minutes of it playing. Paused time no longer counts, and streams
+  watched in the multi-view or the mini player now do.
+- Auto-lurk leaves room for the multi-view: its streams take Twitch's two credited places like the player's, and a channel
+  open in a tile isn't lurked as well.
+- Auto-lurk no longer cuts a lurk short for a streak without a place for it, and a stream closed by swiping the app away
+  no longer holds a place.
+- Turning auto-lurk off in Settings ends the lurks that are playing.
+- Watch streak bonuses, points and drop progress are no longer missed for a whole stream after a short network outage at
+  its start.
+- Multi-view: moderator commands such as `/ban` are carried out instead of being sent to chat as a message.
+- Messages removed by a timeout, a ban or a chat clear stay marked as deleted in the chat history kept on the phone.
+- A reward Twitch once called out of stock can be redeemed again in the same stream when it is back.
+- Drops: a failed automatic claim is tried again, and drops earned while auto-claim was off are claimed once it is on.
+  A short network outage no longer stops a drops lurk that works.
+- A deleted whisper conversation stays deleted; only whispers written afterwards bring it back.
+- 7TV, BTTV and FFZ emotes that couldn't be loaded are tried again after 2 minutes instead of 30.
+- Leaving a chat while it was still connecting could keep its connection to Twitch open for as long as the app ran.
+- The watch streak's text above chat was cut off on narrow screens or with large text; it shows the flame and number.
+- A channel's page said "No bio yet" while it was still loading.
+- Two highlighted chat messages in a row no longer run into each other.
+- Pale 7TV name gradients can be read on the light theme.
+- Moderation no longer says that you moderate no other channel when the list couldn't be loaded.
+- Stream cards: the last line was cut off by the card's round corner, and a long category name by its edge.
+- The waiting circle under the twitch.tv login page was squashed, and small icons in the pinned message, the reconnecting
+  bar, the mini player and signed-in pages were drawn too small.
+- A phone held sideways plays the stream full screen with chat again; the layout with the start screen beside the channel is
+  for tablets and unfolded foldables, and had squeezed the video into a small strip.
+- The buttons over the player, on multi-view tiles and at the top of Following and Browse sit at the edge, and the volume's
+  number stays on one line in a narrow player.
+- Browse: the search button goes to the search box when the list was scrolled down, and fast typing no longer loses letters.
+- Light theme: the clock and battery were dark on the player's black strip. Past videos have that strip too.
+- Rows of tags, categories and unfinished videos on the start screen scroll to the screen's edge instead of being cut at the
+  margin.
+- Multi-view: live banners leave most of the chat's room to the chat in landscape too.
+- Past videos: the last chat line ran under the navigation bar.
+- Settings search shows each result by the setting's name with its explanation under it, and a choice with the setting it
+  belongs to. It finds the third-party proxy, puts matches at the start of a word first, and opens the right page for the
+  stream token settings. The date format shows today's date as its example.
+- Long poll and prediction titles, category names and conversation names end in "…" instead of being cut off.
+- The player's menu closed by itself after a few seconds, along with the buttons over the video; also in past videos.
+- Multi-view: the streams jumped up when the bar above them went; they now move with it.
+- Tablets and unfolded foldables on Android 16 and later, where an app can't turn the screen: the full screen button, which
+  did nothing there, is gone, and its gesture hides the chat instead.
+- Menus of buttons at the screen's edge touched the edge.
+- Screen readers say what the "Watch together" button is, and watch stats say "1 day" instead of "1 days".
+- Dark names in pinned messages and Twitch's purple in small text are lighter in the dark theme (darker in the light one).
+  In the light theme, pale names in chat and the latency's amber and green are darker, so they can be read.
+- Unfinished videos show the time left also when the channel's name is long.
+- The colored edge of sub, raid and announcement cards runs along the whole card, and percentages of polls and predictions
+  are rounded instead of cut (64% and 35% now read 65% and 35%).
+- Times under a minute say "now" instead of "0 min. ago".
+- Browse no longer says that nobody is live with a tag when the search for it failed.
+- Following raids: a stream you lurk in or play as audio only stays that way in the raided channel, instead of starting
+  at full volume. A raid no longer takes you off a twitch.tv purchase or login page; it is followed once you close it, if
+  that is within a minute.
+- Multi-view: when the only stream you hear raids a channel already in the view, that channel is heard now instead of
+  everything going silent. Raids out of your own channel are not followed there either.
+- The stream manager shows a raid out of your channel, with Cancel, also when it was started with `/raid`, on twitch.tv or
+  before you left the page.
+- The raid countdown is right on phones whose clock is off.
+- Raid and bot-flood warning: a raid on a Shared Chat partner is no longer called a possible bot raid. Lifting a lockdown
+  started right after opening the channel no longer turns off chat modes that were on before.
+- Networking no longer counts a raid on a Shared Chat partner as one on you.
+- Opening a channel or the multi-view during a short network outage no longer leaves it without raids, polls, points, drop
+  progress, moderator tools or stream info until it is opened again.
+- Security: another app on the phone could open any screen of Ultraviolet with its own data in it, Twitch's page for
+  approving a login included. From outside, only links to channels, clips and videos open now.
+- Security: other media apps could read the address of the stream you watch, which holds your viewing token.
+- Security: a reply to a message from a chat log service could have sent chat commands of that service's choosing in
+  your name when written as `/me`.
+- Logs you share leave out IPv6 addresses too, not only IPv4.
+- A manipulated settings backup can no longer fill the phone's memory or storage while it is restored.
+- **Watch streaks and drops:** a stream the background lurk couldn't play gets its reminder; saving a streak goes on after
+  a dropout; Stop on its notification is final; a watched minute Twitch didn't take is sent again; farming no longer
+  picks a channel that is being lurked already.
+- **Playback:** a paused or stopped stream no longer starts by itself after a network or settings change; the volume
+  after unmuting is the one from before, also with the gesture; a call that ends no longer starts a stream you paused;
+  chat comes up by itself when Twitch couldn't be reached at first.
+- **Multi-view:** tiles come back when the network does; a playing tile is no longer covered by "couldn't load"; chat you
+  missed while it was hidden goes where it belongs.
+- **Chat:** text typed while a message is being sent stays; Send no longer stays off after leaving mid-send; polls,
+  predictions and pins whose end was missed go away; no such banners with live events switched off; a 7TV change stays when
+  the channel is opened again, and a failed switch of a 7TV set keeps the old emotes; the Follow button comes back when
+  Twitch didn't answer at first; "Streak kept" no longer stays on the chip.
+- **Moderation and stream manager:** `/timeout` with a huge number no longer closes the app; a user card shows a ban or
+  timeout made from it; blocked terms and bans are read each time they open; old problems go once solved; stream info, polls
+  and rewards say when they couldn't be loaded, with "Try again".
+- **Start screen and Settings:** a failed search says so and can be tried again; schedules that couldn't be read are
+  asked for again soon; pull to refresh works in a category; category alerts switched on elsewhere are no longer undone by
+  the Settings page; go-live checks keep the chosen interval; a restored backup's checks start at once.
+- Logging out also removes the whispers kept on the phone, and an answer meant for the last account isn't shown to the
+  next.
+- Settings search finds the settings it had missed: follow raids, clip previews in chat, pronouns, what to do at the daily
+  data cap, and the notification rules.
+- Followed categories no longer appear unseen above the top of the Following page while it loads.
+- Opening a link from a past video's player says so when the phone has no browser.
+- Reopening the app from Recents no longer opens the Drops window again.
+
+### Developer
+- Shared interface parts in `ui/common` (`ChannelRow`, `Avatar`, `SectionTitle`, `LabelBadge`, `LiveBadge`, `ErrorNote`,
+  `FullScreenDialog`, `SwitchLine`, `CheckLine`, `ProgressBar`, `VoteRow`, `TextTab`, `MenuEntry`, `EdgeRow`, `ChipRow`) and
+  `ui/settings/SettingsRows.kt` replace each screen's own copies.
+- Workflows pin their actions to a commit, run the tests before the release key is in reach, and leave the repository's
+  write token out of the checkout. The Gradle download is checked against its published checksum.
+- More shared interface parts in `ui/common` (`ConfirmDialog`, `BackTopBar`, `ChipChoices`, `rememberCopy`, `openOrTell`,
+  `FullscreenButton`), and a test that every settings row can be found by the search.
+- `catching { }.orElse { }` in `core/twitch` instead of try blocks that had to let cancellations through.
+
 ## [1.8.42] – 2026-12-22
 
 ### Changed
