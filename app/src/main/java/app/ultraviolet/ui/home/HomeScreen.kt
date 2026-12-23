@@ -503,6 +503,7 @@ fun HomeScreen(
                                         // Background lurk without opening a channel (streak channels first).
                                         if (!guest) AutoLurkMenuItem(autoLurkMenu) { menu = false }
                                         if (!guest) app.ultraviolet.ui.whispers.WhispersMenuItem { menu = false }
+                                        if (!guest) app.ultraviolet.ui.shouts.ShoutsMenuItem { menu = false }
                                         app.ultraviolet.ui.downloads.DownloadsMenuItem(close = { menu = false }, onOpen = { showDownloads = true })
                                         app.ultraviolet.ui.stats.WatchStatsMenuItem(close = { menu = false }, onOpen = { showStats = true })
                                         // Moderating and running a channel need an account.

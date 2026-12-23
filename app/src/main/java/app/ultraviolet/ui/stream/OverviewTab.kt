@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.ultraviolet.R
 import app.ultraviolet.twitch.obs.ObsClient
 import app.ultraviolet.ui.common.LiveBadge
@@ -46,7 +47,13 @@ private val AD_LENGTHS = listOf(30, 60, 90, 120, 150, 180)
 
 /** Live state, viewers, ads, markers and clips at a glance, plus the OBS connection. */
 @Composable
-internal fun OverviewTab(vm: StreamManagerViewModel, obsVm: ObsViewModel, openObs: () -> Unit) {
+internal fun OverviewTab(
+    vm: StreamManagerViewModel,
+    obsVm: ObsViewModel,
+    openObs: () -> Unit,
+    shoutsVm: app.ultraviolet.ui.shouts.ShoutsViewModel = hiltViewModel(),
+) {
+    val canShout = shoutsVm.shouts.access.collected()?.canSend == true
     val state = vm.overview.collected()
     val info = vm.info.collected()
     val obs = obsVm.state.collected()
@@ -131,6 +138,11 @@ internal fun OverviewTab(vm: StreamManagerViewModel, obsVm: ObsViewModel, openOb
                     }
                 }
             }
+        }
+
+        // Only for streamers Twitch gave Shouts.
+        if (canShout) {
+            item { SectionCard(stringResource(R.string.shouts_title)) { app.ultraviolet.ui.shouts.StreamerShouts(shoutsVm.shouts) } }
         }
 
         item {

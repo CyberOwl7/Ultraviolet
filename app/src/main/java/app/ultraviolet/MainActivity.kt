@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var playerUi: app.ultraviolet.settings.PlayerUiSettings
     @Inject lateinit var whispers: app.ultraviolet.whispers.Whispers
     @Inject lateinit var drops: app.ultraviolet.drops.Drops
+    @Inject lateinit var shouts: app.ultraviolet.shouts.Shouts
     @Inject lateinit var updates: app.ultraviolet.update.AppUpdates
     @Volatile private var backToPip = true
     private val pip by lazy { PipController(this) }
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
             intent = sendWebPagesToBrowser(takeVideoLinks(intent))
             whispers.handle(intent) // a whisper notification tapped
             drops.handle(intent) // a drops notification tapped
+            shouts.handle(intent) // a Shout notification tapped
             showUpdate(intent)
         }
         // The navigation reads the activity's intent when it starts, also after Android recreated the activity.
@@ -113,6 +115,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(IncomingIntent.channelOnly(sendWebPagesToBrowser(takeVideoLinks(clean))))
         whispers.handle(clean)
         drops.handle(clean)
+        shouts.handle(clean)
         showUpdate(clean)
     }
 
