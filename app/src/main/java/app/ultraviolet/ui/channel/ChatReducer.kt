@@ -21,7 +21,6 @@ data class ChatEventLine(
     val userMessage: ChatMessage?,
     val recipients: List<String> = emptyList(),
     val deleted: Boolean = false,
-    val historical: Boolean = false,
 ) : ChatLine {
     val channelId: String get() = info.channelId
 }

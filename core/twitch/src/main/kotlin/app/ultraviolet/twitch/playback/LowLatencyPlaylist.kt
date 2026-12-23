@@ -60,7 +60,7 @@ object LowLatencyPlaylist {
     fun tightenTargetDuration(playlist: String): String {
         val declared = TARGET_DURATION.find(playlist) ?: return playlist
         val declaredSeconds = declared.groupValues[1].toIntOrNull() ?: return playlist
-        val longest = EXTINF.findAll(playlist).mapNotNull { it.groupValues[1].toDoubleOrNull() }.maxOrNull() ?: return playlist
+        val longest = segmentSeconds(playlist).maxOrNull() ?: return playlist
         // Rounded to the nearest second (the spec's rule): 2.002 s segments stay at 2.
         val actual = Math.round(longest).toInt().coerceAtLeast(1)
         if (actual >= declaredSeconds) return playlist
@@ -68,7 +68,6 @@ object LowLatencyPlaylist {
     }
 
     private val TARGET_DURATION = Regex("""(?m)^#EXT-X-TARGETDURATION:(\d+)[ \t]*$""")
-    private val EXTINF = Regex("""(?m)^#EXTINF:([0-9.]+)""")
     private const val MAX_GUESS_SECONDS = 6.0
 }
 
@@ -127,8 +126,9 @@ object VariantFilter {
         // Renditions of the dropped variants' groups go too.
         lines.forEachIndexed { i, raw ->
             val line = raw.trim()
-            if (line.startsWith("#EXT-X-MEDIA:") && hlsAttributes(line)["TYPE"] == "VIDEO" && hlsAttributes(line)["GROUP-ID"] != keptGroup) {
-                drop += i
+            if (line.startsWith("#EXT-X-MEDIA:")) {
+                val a = hlsAttributes(line)
+                if (a["TYPE"] == "VIDEO" && a["GROUP-ID"] != keptGroup) drop += i
             }
         }
         return lines.filterIndexed { i, _ -> i !in drop }.joinToString("\n")

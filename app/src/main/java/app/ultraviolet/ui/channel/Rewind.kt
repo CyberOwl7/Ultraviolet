@@ -29,6 +29,7 @@ import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.twitch.helix.Video
 import app.ultraviolet.twitch.helix.getVideos
+import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.video.VideoRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,7 +38,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.time.Instant
 import javax.inject.Inject
 
 /**
@@ -74,10 +74,10 @@ class RewindViewModel @Inject constructor(
 
     fun find(user: User, stream: Stream?) = viewModelScope.launch {
         _lookup.value = Lookup.Searching
-        val started = stream?.startedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L
+        val started = epochMillis(stream?.startedAt) ?: 0L
         val archives = runCatching { helix.getVideos(user.id, type = "archive", first = 5).data }.getOrNull().orEmpty()
         val vod = StreakStatus.pickVod(archives, listOfNotNull(stream?.id), started)
-        val created = vod?.let { runCatching { Instant.parse(it.createdAt).toEpochMilli() }.getOrNull() }
+        val created = epochMillis(vod?.createdAt)
         _lookup.value = if (vod != null && created != null) Lookup.Found(vod, created) else Lookup.None
         DebugLog.log("playback", if (vod != null) "Rewind: past broadcast found" else "Rewind: no past broadcast for this stream")
     }

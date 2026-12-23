@@ -8,7 +8,6 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -33,7 +32,6 @@ class VideoPlaybackResolverTest {
         val v = resolver.video("123")
         assertTrue(v.url.contains("/vod/v2/123.m3u8"))
         assertTrue(v.url.contains("sig=sig1"))
-        assertFalse(v.authenticated)
         val token = server.takeRequest().body!!.utf8()
         assertTrue(token.contains("\"isVod\":true") && token.contains("\"vodID\":\"123\""))
     }
@@ -54,7 +52,7 @@ class VideoPlaybackResolverTest {
         server.enqueue(MockResponse.Builder().body("""{"errors":[{"message":"PersistedQueryNotFound"}]}""").build())
         server.enqueue(MockResponse.Builder().body("""{"data":{"videoPlaybackAccessToken":{"value":"v","signature":"s"}}}""").build())
         server.enqueue(MockResponse.Builder().body("#EXTM3U").build())
-        assertFalse(resolver.video("9").authenticated)
+        resolver.video("9")
         assertTrue(server.takeRequest().headers["Authorization"] == "OAuth tok")
         assertTrue(server.takeRequest().headers["Authorization"] == null)
         assertTrue(server.takeRequest().body!!.utf8().contains("videoPlaybackAccessToken(id:"))

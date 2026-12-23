@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.chat
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.FlowRow
@@ -169,14 +170,8 @@ fun RewardsSheet(
                 }
                 when {
                     ui.loading -> Loading()
-                    ui.rewards.isEmpty() -> Text(
-                        stringResource(R.string.rewards_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
                     shown.isEmpty() -> Text(
-                        stringResource(R.string.rewards_favorites_empty),
+                        stringResource(if (ui.rewards.isEmpty()) R.string.rewards_empty else R.string.rewards_favorites_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -322,11 +317,7 @@ private fun ColumnScope.PowerUpsList(
                 PowerUpRow(
                     p, blocker,
                     busy = (state as? RedeemState.Sending)?.rewardId == p.type,
-                    onClick = when {
-                        !here -> onPage
-                        blocker != null || state is RedeemState.Sending -> onPage
-                        else -> ({ onGigantify(p) })
-                    },
+                    onClick = if (here && blocker == null && state !is RedeemState.Sending) ({ onGigantify(p) }) else onPage,
                 )
             }
         }
@@ -353,39 +344,60 @@ private fun ColumnScope.PowerUpsList(
 
 @Composable
 private fun PowerUpRow(p: ChannelPoints.PowerUp, blocker: String?, busy: Boolean, onClick: (() -> Unit)?) {
+    // Twitch doesn't always say a Bits price: then just "Bits", never a made-up number.
+    val price = if (p.bitsPriced) p.bits?.let { compactCount(it.coerceAtLeast(0)) } ?: stringResource(R.string.rewards_bits_price_unknown)
+    else compactCount(p.cost.coerceAtLeast(0))
+    SheetRow(
+        p.title?.takeIf { it.isNotBlank() } ?: powerUpTitle(p.type), p.color, p.imageUrl, price, inBits = p.bitsPriced,
+        dim = if (blocker == null) 1f else 0.6f, busy, onClick,
+    ) {
+        blocker?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/**
+ * A reward or power-up: its picture on its [color], [title] with [below] under it, and its [price] in points or Bits
+ * ([inBits]), or a spinner while it is sent ([busy]).
+ */
+@Composable
+private fun SheetRow(
+    title: String,
+    color: String,
+    imageUrl: String?,
+    price: String,
+    inBits: Boolean,
+    dim: Float,
+    busy: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    below: @Composable ColumnScope.() -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        modifier.clip(RoundedCornerShape(12.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 8.dp, horizontal = 4.dp)
-            .alpha(if (blocker == null) 1f else 0.6f),
+            .alpha(dim),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(parseHexColor(p.color) ?: MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(parseHexColor(color) ?: MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            if (p.imageUrl != null) AsyncImage(p.imageUrl, null, Modifier.size(28.dp))
+            if (imageUrl != null) AsyncImage(imageUrl, null, Modifier.size(28.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(
-                p.title?.takeIf { it.isNotBlank() } ?: powerUpTitle(p.type),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            blocker?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            below()
         }
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        } else if (p.bitsPriced) {
-            Icon(Icons.Default.Diamond, null, Modifier.size(16.dp), tint = twitchPurpleText)
-            Spacer(Modifier.width(2.dp))
-            // Twitch doesn't always say a Bits price: then just "Bits", never a made-up number.
-            Text(p.bits?.let { compactCount(it.coerceAtLeast(0)) } ?: stringResource(R.string.rewards_bits_price_unknown), style = MaterialTheme.typography.labelLarge)
         } else {
-            Icon(Icons.Default.Stars, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+            Icon(
+                if (inBits) Icons.Default.Diamond else Icons.Default.Stars, null, Modifier.size(16.dp),
+                tint = if (inBits) twitchPurpleText else MaterialTheme.colorScheme.tertiary,
+            )
             Spacer(Modifier.width(2.dp))
-            Text(compactCount(p.cost.coerceAtLeast(0)), style = MaterialTheme.typography.labelLarge)
+            Text(price, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -429,35 +441,7 @@ private fun RewardRow(
 ) {
     // The star is apart from the rest: it works (and isn't greyed) while the reward can't be redeemed.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        RewardContent(Modifier.weight(1f), r, blocker, dim, busy, onClick)
-        IconButton(onClick = { onFavorite(!favorite) }) {
-            Icon(
-                if (favorite) Icons.Default.Star else Icons.Default.StarBorder,
-                stringResource(if (favorite) R.string.rewards_unfavorite else R.string.rewards_favorite, r.title),
-                Modifier.size(22.dp),
-                tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RewardContent(modifier: Modifier, r: ChannelPoints.Reward, blocker: String?, dim: Boolean, busy: Boolean, onClick: (() -> Unit)?) {
-    Row(
-        modifier.clip(RoundedCornerShape(12.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 8.dp, horizontal = 4.dp)
-            .alpha(if (dim) 0.5f else 1f),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(parseHexColor(r.color) ?: MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (r.imageUrl != null) AsyncImage(r.imageUrl, null, Modifier.size(28.dp))
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(r.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        SheetRow(r.title, r.color, r.imageUrl, compactCount(r.cost.coerceAtLeast(0)), inBits = false, dim = if (dim) 0.5f else 1f, busy, onClick, Modifier.weight(1f)) {
             blocker?.let {
                 Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -469,12 +453,13 @@ private fun RewardContent(modifier: Modifier, r: ChannelPoints.Reward, blocker: 
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        } else {
-            Icon(Icons.Default.Stars, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
-            Spacer(Modifier.width(2.dp))
-            Text(compactCount(r.cost.coerceAtLeast(0)), style = MaterialTheme.typography.labelLarge)
+        IconButton(onClick = { onFavorite(!favorite) }) {
+            Icon(
+                if (favorite) Icons.Default.Star else Icons.Default.StarBorder,
+                stringResource(if (favorite) R.string.rewards_unfavorite else R.string.rewards_favorite, r.title),
+                Modifier.size(22.dp),
+                tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -494,18 +479,34 @@ private fun RedeemStatus(state: RedeemState, onPage: (() -> Unit)?) {
             is RedeemResult.Failed -> stringResource(R.string.rewards_failed, state.title) to true
         }
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        ((state as? RedeemState.Done)?.result as? RedeemResult.Unlocked)?.let {
-            AsyncImage(emoteUrl(it.emoteId), it.token, Modifier.padding(end = 8.dp).size(28.dp))
-        }
+    val result = (state as? RedeemState.Done)?.result
+    OutcomeLine(
+        text, isError,
+        picture = { (result as? RedeemResult.Unlocked)?.let { AsyncImage(emoteUrl(it.emoteId), it.token, Modifier.padding(end = 8.dp).size(28.dp)) } },
+        action = R.string.rewards_on_page,
+        onAction = onPage.takeIf { result == RedeemResult.IntegrityRequired },
+    )
+}
+
+/** How the last thing done in a sheet went, with a button ([action]) where Twitch's page can still do it ([onAction]). */
+@Composable
+internal fun OutcomeLine(
+    text: String,
+    isError: Boolean,
+    @StringRes action: Int,
+    onAction: (() -> Unit)?,
+    modifier: Modifier = Modifier.padding(vertical = 6.dp),
+    picture: @Composable () -> Unit = {},
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        picture()
         Text(
             text,
             style = MaterialTheme.typography.bodySmall,
             color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
-        val integrity = (state as? RedeemState.Done)?.result == RedeemResult.IntegrityRequired
-        if (integrity && onPage != null) TextButton(onClick = onPage) { Text(stringResource(R.string.rewards_on_page)) }
+        if (onAction != null) TextButton(onClick = onAction) { Text(stringResource(action)) }
     }
 }
 
@@ -515,15 +516,12 @@ private fun refusalText(code: String): String = when (code.uppercase()) {
     "EMOTE_ALREADY_ENTITLED", "ALREADY_UNLOCKED" -> stringResource(R.string.power_up_err_owned)
     "SUBS_ONLY" -> stringResource(R.string.power_up_err_subs_only)
     "AUTOMOD_HELD" -> stringResource(R.string.power_up_err_automod)
-    "SLOW_MODE", "RATE_LIMITED", "REWARD_GLOBAL_COOLDOWN" -> stringResource(R.string.rewards_err_cooldown)
-    "REWARD_MAX_PER_STREAM", "REWARD_MAX_PER_USER_PER_STREAM" -> stringResource(R.string.rewards_err_limit)
-    "REWARD_COST_MISMATCH" -> stringResource(R.string.rewards_err_changed)
-    "REWARD_DISABLED", "REWARD_FORBIDDEN", "NOT_AVAILABLE" -> stringResource(R.string.rewards_err_unavailable)
+    "SLOW_MODE", "RATE_LIMITED", "REWARD_GLOBAL_COOLDOWN", "GLOBAL_COOLDOWN", "COOLDOWN" -> stringResource(R.string.rewards_err_cooldown)
+    "REWARD_MAX_PER_STREAM", "REWARD_MAX_PER_USER_PER_STREAM", "MAX_PER_STREAM", "MAX_PER_USER_PER_STREAM", "NOT_IN_STOCK", "OUT_OF_STOCK" ->
+        stringResource(R.string.rewards_err_limit)
+    "REWARD_COST_MISMATCH", "PROPERTIES_MISMATCH" -> stringResource(R.string.rewards_err_changed)
+    "REWARD_DISABLED", "REWARD_FORBIDDEN", "NOT_AVAILABLE", "DISABLED", "PAUSED", "FORBIDDEN" -> stringResource(R.string.rewards_err_unavailable)
     "STREAM_NOT_LIVE" -> stringResource(R.string.rewards_err_offline)
-    "MAX_PER_STREAM", "MAX_PER_USER_PER_STREAM", "NOT_IN_STOCK", "OUT_OF_STOCK" -> stringResource(R.string.rewards_err_limit)
-    "GLOBAL_COOLDOWN", "COOLDOWN" -> stringResource(R.string.rewards_err_cooldown)
-    "PROPERTIES_MISMATCH" -> stringResource(R.string.rewards_err_changed)
-    "DISABLED", "PAUSED", "FORBIDDEN" -> stringResource(R.string.rewards_err_unavailable)
     else -> code.lowercase().replace('_', ' ')
 }
 
@@ -554,7 +552,6 @@ private fun RedeemDialog(r: ChannelPoints.Reward, onConfirm: (String?) -> Unit, 
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
 
 /** Twitch's limit for a chat message, which a reward's text becomes. */
 private const val MAX_TEXT = 500

@@ -1,7 +1,6 @@
 package app.ultraviolet.emotes
 
 import android.content.Context
-import android.content.res.Configuration
 import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.session.SessionStore
@@ -106,7 +105,7 @@ class ChatEmotes @Inject constructor(
         this.channelId = channelId
         this.scope = scope
         chatScale = prefetcher.chatScale()
-        dark = dark()
+        dark = prefetcher.dark()
         scheduler.ensureStarted()
         scope.launch { prefs.gifPreviews.collect { GifPreviews.enabled = it } }
         scope.launch(Dispatchers.Default) {
@@ -183,9 +182,6 @@ class ChatEmotes @Inject constructor(
         }
     }
 
-    private fun dark(): Boolean =
-        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-
     /**
      * [event] with 7TV/BTTV/FFZ emote names turned into emote fragments, each message against the emotes of the
      * channel it was sent in (shared chat). Also counts the emotes this chat uses. Thread-safe.
@@ -221,36 +217,20 @@ class ChatEmotes @Inject constructor(
         val tapped = tap.emote
         if (tapped.provider == EmoteProvider.Twitch) {
             val found = findTwitch(tapped.id, room)
-            // Not among the user's, the room's or the global ones: Twitch's own emote card (web-session branch).
-            if (found == null || (found.ownerId == null && found.type.isEmpty())) {
-                cards.card(tapped.id)?.let { card ->
-                    val emote = EmoteCards.apply(tapped, card)
-                    val owner = EmoteCards.owner(card)
-                    return EmoteDetails(
-                        emote = emote,
-                        scope = when {
-                            owner != null -> EmoteDetails.Scope.Channel
-                            emote.type == "globals" || emote.type == "smilies" -> EmoteDetails.Scope.Global
-                            else -> EmoteDetails.Scope.Unknown
-                        },
-                        owner = owner,
-                        usableHere = if (session.account == null || catalog == null) null else catalog.twitch.any { it.id == emote.id },
-                        pageUrl = owner?.let { twitchChannelUrl(it.login) },
-                    )
-                }
-            }
-            val known = found ?: tapped
-            val where = when {
-                known.ownerId != null -> EmoteDetails.Scope.Channel
-                known.type.isNotEmpty() -> EmoteDetails.Scope.Global
-                else -> EmoteDetails.Scope.Unknown
-            }
-            val owner = known.ownerId?.let { owners.get(it) }
+            // Not among the user's, the room's or the global ones: Twitch's own emote card.
+            val card = if (found == null || (found.ownerId == null && found.type.isEmpty())) cards.card(tapped.id) else null
+            val emote = if (card != null) EmoteCards.apply(tapped, card)
+            else (found ?: tapped).let { it.copy(animated = tapped.animated || it.animated, urls = tapped.urls) }
+            val owner = if (card != null) EmoteCards.owner(card) else emote.ownerId?.let { owners.get(it) }
             return EmoteDetails(
-                emote = known.copy(animated = tapped.animated || known.animated, urls = tapped.urls),
-                scope = where,
+                emote = emote,
+                scope = when {
+                    emote.ownerId != null -> EmoteDetails.Scope.Channel
+                    emote.type.isNotEmpty() -> EmoteDetails.Scope.Global
+                    else -> EmoteDetails.Scope.Unknown
+                },
                 owner = owner,
-                usableHere = if (session.account == null || catalog == null) null else catalog.twitch.any { it.id == known.id },
+                usableHere = if (session.account == null || catalog == null) null else catalog.twitch.any { it.id == tapped.id },
                 pageUrl = owner?.let { twitchChannelUrl(it.login) },
             )
         }

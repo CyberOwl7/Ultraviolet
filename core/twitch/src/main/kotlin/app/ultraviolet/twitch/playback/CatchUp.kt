@@ -73,7 +73,7 @@ data class CatchUpDecision(
  *
  * Stepless: while catching up, the speed is proportional to the distance from the target (from just above 1x up
  * to [maxSpeed] at [LatencyMode.fullSpeedBehindMs]); closer to live than the target, a little slower in proportion
- * (down to [minEaseSpeed]); and while the buffer runs thin, or is falling towards empty, slower in proportion to how
+ * (down to [MIN_EASE_SPEED]); and while the buffer runs thin, or is falling towards empty, slower in proportion to how
  * empty it is. The speed glides there rather than jumping: it is a multiple of [SPEED_QUANTUM], changes at most every
  * [MIN_CHANGE_INTERVAL_MS] and by at most [MAX_RISE]/[MAX_FALL] at a time, because every change re-tunes the audio
  * time-stretcher, and a stream of tiny changes would be heard. Starting and stopping have hysteresis. It never speeds
@@ -90,9 +90,6 @@ class CatchUp(
     /** The fastest it plays to catch up; 1 turns catching up off. */
     var maxSpeed: Float = DEFAULT_MAX_SPEED,
 ) {
-    /** The slowest it plays on an almost empty buffer (or to hold back towards a raised target). */
-    var minEaseSpeed: Float = 0.95f
-
     /** The latency to aim for (LatencyGovernor); null: the mode's own target. */
     var target: Long? = null
 
@@ -185,15 +182,15 @@ class CatchUp(
     private fun desiredSpeed(behind: Long, bufferedMs: Long, lowestSoonMs: Long, nowMs: Long): Float {
         val m = mode
         if (easing) {
-            // The emptier the buffer (or soon to be), the slower: 0 -> minEaseSpeed; never quite 1 while easing.
+            // The emptier the buffer (or soon to be), the slower: 0 -> MIN_EASE_SPEED; never quite 1 while easing.
             val emptiness = (1f - lowestSoonMs.toFloat() / easeStopBufferMs()).coerceIn(0f, 1f)
-            return (1f - (1f - minEaseSpeed) * emptiness).coerceAtMost(1f - SPEED_QUANTUM)
+            return (1f - (1f - MIN_EASE_SPEED) * emptiness).coerceAtMost(1f - SPEED_QUANTUM)
         }
         if (holding && !catching) {
             // Closer to live than the target: slower in proportion to the distance, gently.
             val span = (m.fullSpeedBehindMs - m.stopHoldBackMs).coerceAtLeast(1)
             val fraction = ((-behind - m.stopHoldBackMs).toFloat() / span).coerceIn(0f, 1f)
-            return (1f - (1f - minEaseSpeed) * fraction).coerceIn(minEaseSpeed, 1f - MIN_CATCH_UP)
+            return (1f - (1f - MIN_EASE_SPEED) * fraction).coerceIn(MIN_EASE_SPEED, 1f - MIN_CATCH_UP)
         }
         if (!catching || maxSpeed <= 1f || coolingDown(nowMs)) return 1f
         val minBuffer = minBufferToSpeedUpMs()
@@ -260,6 +257,8 @@ class CatchUp(
         /** The setting's range: 1 (never faster) to 1.5. */
         const val MAX_SPEED_LIMIT = 1.5f
         const val DEFAULT_MAX_SPEED = 1.15f
+        /** The slowest it plays on an almost empty buffer (or to hold back towards a raised target). */
+        const val MIN_EASE_SPEED = 0.95f
 
         /** Speeds are multiples of this (1.00, 1.01, ...): finer changes can't be heard but each one costs. */
         const val SPEED_QUANTUM = 0.01f

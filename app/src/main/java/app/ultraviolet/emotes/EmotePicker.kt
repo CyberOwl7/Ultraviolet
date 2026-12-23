@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.pinchGrid
 import app.ultraviolet.ui.common.rememberPinchGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -122,7 +124,7 @@ fun EmotePickerSheet(emotes: ChatEmotes, onPick: (Emote) -> Unit, onDismiss: () 
                     val grid = rememberLazyGridState()
                     EmoteGrid(grid) {
                         if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Empty(stringResource(R.string.emotes_no_match)) }
-                        items(results.distinctBy { it.key to it.name }, key = { it.key + "|" + it.name }) { EmoteCell(it, actions) }
+                        items(results, key = { it.key + "|" + it.name }) { EmoteCell(it, actions) }
                     }
                 }
                 catalog == null || (sections.isEmpty() && twitch == null) ->
@@ -177,7 +179,7 @@ private fun SectionedGridContent(
         state = jumpRow,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
         itemsIndexed(sections, key = { _, s -> s.id }) { i, section ->
             FilterChip(
@@ -201,7 +203,7 @@ private fun SectionedGridContent(
                     )
                 }
             }
-            items(section.emotes.distinctBy { it.key to it.name }, key = { section.id + "/" + it.key + "|" + it.name }, contentType = { "emote" }) { EmoteCell(it, actions) }
+            items(section.emotes, key = { section.id + "/" + it.key + "|" + it.name }, contentType = { "emote" }) { EmoteCell(it, actions) }
         }
         if (loadingTwitch) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -215,7 +217,7 @@ private fun SectionedGridContent(
 private fun EmoteGrid(
     state: LazyGridState,
     pinch: PinchGridState = rememberEmotePinch(),
-    content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
+    content: LazyGridScope.() -> Unit,
 ) {
     LazyVerticalGrid(
         state = state,
@@ -233,10 +235,9 @@ private const val SHORTLIST = 24
 private const val SHORTLIST_MAX = 48
 
 private fun EmoteSection.fullRows(columns: Int): EmoteSection {
-    if (kind == EmoteSection.Kind.Recent) return copy(emotes = emotes.distinctBy { it.key to it.name })
     if (kind != EmoteSection.Kind.MostUsed) return this
     val target = (SHORTLIST + columns - 1) / columns * columns
-    return copy(emotes = emotes.distinctBy { it.key to it.name }.take(target.coerceAtMost(SHORTLIST_MAX)))
+    return copy(emotes = emotes.take(target.coerceAtMost(SHORTLIST_MAX)))
 }
 
 @Composable

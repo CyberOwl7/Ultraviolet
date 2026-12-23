@@ -3,6 +3,7 @@ package app.ultraviolet.ui.chat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -75,10 +76,15 @@ fun ModCardHistoryText(
     decor: ChatDecor,
     modifier: Modifier = Modifier,
 ) {
-    val message = remember(stored, lines.size) {
-        val inChat = lines.lastOrNull { it is ChatLine.Message && it.message.id == stored.id } as? ChatLine.Message
-        storedAsMessage(stored, inChat?.message)
+    // Looked for among new lines only until it's found (then nothing is read, so nothing runs again): a card has many
+    // rows, a chat thousands of lines.
+    val inChat by remember(stored.id, lines) {
+        var found: ChatMessage? = null
+        derivedStateOf {
+            found ?: (lines.lastOrNull { it is ChatLine.Message && it.message.id == stored.id } as? ChatLine.Message)?.message.also { found = it }
+        }
     }
+    val message = remember(stored, inChat) { storedAsMessage(stored, inChat) }
     CardHistoryText(message, stored.deleted, rooms, badges, decor, modifier)
 }
 

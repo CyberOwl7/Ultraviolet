@@ -1,6 +1,5 @@
 package app.ultraviolet.twitch.helix
 
-import app.ultraviolet.twitch.TwitchJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -105,13 +104,11 @@ data class CreatedClip(val id: String, @SerialName("edit_url") val editUrl: Stri
  * edited at [CreatedClip.editUrl]. Clipping is asynchronous: the clip may still fail after this returns.
  */
 suspend fun HelixClient.createClip(broadcasterId: String, title: String? = null, durationSeconds: Double? = null): CreatedClip =
-    decodeData<CreatedClip>(
-        sendRaw("POST", "clips", EMPTY_BODY.toBody()) {
-            addQueryParameter("broadcaster_id", broadcasterId)
-            title?.takeIf { it.isNotBlank() }?.let { addQueryParameter("title", it) }
-            durationSeconds?.let { addQueryParameter("duration", String.format(Locale.ROOT, "%.1f", it.coerceIn(5.0, 60.0))) }
-        },
-    ).first()
+    send<HelixData<CreatedClip>>("POST", "clips", EMPTY_JSON) {
+        addQueryParameter("broadcaster_id", broadcasterId)
+        title?.takeIf { it.isNotBlank() }?.let { addQueryParameter("title", it) }
+        durationSeconds?.let { addQueryParameter("duration", String.format(Locale.ROOT, "%.1f", it.coerceIn(5.0, 60.0))) }
+    }.data.first()
 
 @Serializable
 data class Clip(
@@ -298,9 +295,8 @@ suspend fun HelixClient.getAdSchedule(broadcasterId: String): AdSchedule? =
 
 /** Pushes the next automatic mid-roll back 5 minutes. 429 = no snoozes left (or another ad request is running). */
 suspend fun HelixClient.snoozeNextAd(broadcasterId: String): AdSchedule =
-    decodeData<AdSchedule>(
-        sendRaw("POST", "channels/ads/schedule/snooze", EMPTY_BODY.toBody()) { addQueryParameter("broadcaster_id", broadcasterId) },
-    ).first()
+    send<HelixData<AdSchedule>>("POST", "channels/ads/schedule/snooze", EMPTY_JSON) { addQueryParameter("broadcaster_id", broadcasterId) }
+        .data.first()
 
 @Serializable
 data class CommercialResult(val length: Int = 0, val message: String = "", @SerialName("retry_after") val retryAfter: Int = 0)
@@ -324,12 +320,10 @@ data class RaidStarted(@SerialName("created_at") val createdAt: String = "")
  * it happened is only known from the `channel.raid` EventSub event. Limit: 10 requests per 10 minutes.
  */
 suspend fun HelixClient.startRaid(fromBroadcasterId: String, toBroadcasterId: String): RaidStarted =
-    decodeData<RaidStarted>(
-        sendRaw("POST", "raids", EMPTY_BODY.toBody()) {
-            addQueryParameter("from_broadcaster_id", fromBroadcasterId)
-            addQueryParameter("to_broadcaster_id", toBroadcasterId)
-        },
-    ).first()
+    send<HelixData<RaidStarted>>("POST", "raids", EMPTY_JSON) {
+        addQueryParameter("from_broadcaster_id", fromBroadcasterId)
+        addQueryParameter("to_broadcaster_id", toBroadcasterId)
+    }.data.first()
 
 suspend fun HelixClient.cancelRaid(broadcasterId: String) {
     sendRaw("DELETE", "raids", null) { addQueryParameter("broadcaster_id", broadcasterId) }
@@ -432,20 +426,16 @@ suspend fun HelixClient.getCustomRewards(broadcasterId: String, onlyManageable: 
     }.data
 
 suspend fun HelixClient.createCustomReward(broadcasterId: String, draft: RewardDraft): CustomReward =
-    decodeData<CustomReward>(
-        sendRaw("POST", "channel_points/custom_rewards", draft.toJson(forUpdate = false).toBody()) {
-            addQueryParameter("broadcaster_id", broadcasterId)
-        },
-    ).first()
+    send<HelixData<CustomReward>>("POST", "channel_points/custom_rewards", draft.toJson(forUpdate = false).toBody()) {
+        addQueryParameter("broadcaster_id", broadcasterId)
+    }.data.first()
 
 /** Only for rewards created by this app (403 otherwise). */
 suspend fun HelixClient.updateCustomReward(broadcasterId: String, rewardId: String, draft: RewardDraft): CustomReward =
-    decodeData<CustomReward>(
-        sendRaw("PATCH", "channel_points/custom_rewards", draft.toJson(forUpdate = true).toBody()) {
-            addQueryParameter("broadcaster_id", broadcasterId)
-            addQueryParameter("id", rewardId)
-        },
-    ).first()
+    send<HelixData<CustomReward>>("PATCH", "channel_points/custom_rewards", draft.toJson(forUpdate = true).toBody()) {
+        addQueryParameter("broadcaster_id", broadcasterId)
+        addQueryParameter("id", rewardId)
+    }.data.first()
 
 /** Only for rewards created by this app. Twitch marks the reward's open redemptions as fulfilled. */
 suspend fun HelixClient.deleteCustomReward(broadcasterId: String, rewardId: String) {
@@ -483,8 +473,7 @@ suspend fun HelixClient.getRedemptions(
         addQueryParameter("reward_id", rewardId)
         addQueryParameter("status", status)
         addQueryParameter("sort", "OLDEST")
-        addQueryParameter("first", "50")
-        after?.let { addQueryParameter("after", it) }
+        page(after, first = 50)
     }
 
 /** Marks open redemptions FULFILLED, or CANCELED ([refund] = true, which gives the viewer their points back). */
@@ -496,19 +485,9 @@ suspend fun HelixClient.updateRedemptionStatus(
 ): List<Redemption> {
     require(redemptionIds.size in 1..50) { "1 to 50 redemptions at a time" }
     val body = buildJsonObject { put("status", if (refund) "CANCELED" else "FULFILLED") }
-    return decodeData(
-        sendRaw("PATCH", "channel_points/custom_rewards/redemptions", body.toBody()) {
-            redemptionIds.forEach { addQueryParameter("id", it) }
-            addQueryParameter("broadcaster_id", broadcasterId)
-            addQueryParameter("reward_id", rewardId)
-        },
-    )
+    return send<HelixData<Redemption>>("PATCH", "channel_points/custom_rewards/redemptions", body.toBody()) {
+        redemptionIds.forEach { addQueryParameter("id", it) }
+        addQueryParameter("broadcaster_id", broadcasterId)
+        addQueryParameter("reward_id", rewardId)
+    }.data
 }
-
-// ---- Plumbing --------------------------------------------------------------------------------------------------
-
-/** Some POSTs take everything in the query string; OkHttp still needs a body for POST/PATCH. */
-private val EMPTY_BODY = JsonObject(emptyMap())
-
-/** `send` takes no query parameters; this decodes what `sendRaw` returned the way `send` would. */
-private inline fun <reified T> decodeData(text: String): List<T> = TwitchJson.decodeFromString<HelixData<T>>(text).data

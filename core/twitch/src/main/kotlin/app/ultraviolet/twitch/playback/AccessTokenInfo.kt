@@ -23,7 +23,7 @@ enum class AdFreeReason {
  * What Twitch's playback access token says about this viewer. The token's `value` is a JSON string; checked against
  * a real anonymous token (2026-11-25) it has, among others: `"show_ads":true`, `"hide_ads":false`,
  * `"server_ads":true`, `"subscriber":false`, `"turbo":false`, `"user_id":null`, `"role":""`, `"expires":<epoch s>`.
- * Only those fields are read, all optional: Twitch can change the token at any time, and a field that's missing or
+ * Only the fields below are read, all optional: Twitch can change the token at any time, and a field that's missing or
  * of another type just counts as unknown.
  */
 data class AccessTokenInfo(
@@ -33,7 +33,6 @@ data class AccessTokenInfo(
     val turbo: Boolean? = null,
     val showAds: Boolean? = null,
     val hideAds: Boolean? = null,
-    val userId: String? = null,
 ) {
     /**
      * Ad-free for this viewer, and why; null if ads are to be expected (or nothing says otherwise). A subscription
@@ -63,7 +62,6 @@ data class AccessTokenInfo(
                 turbo = json.bool("turbo"),
                 showAds = json.bool("show_ads"),
                 hideAds = json.bool("hide_ads"),
-                userId = (json["user_id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() && it != "null" },
             )
         }
 

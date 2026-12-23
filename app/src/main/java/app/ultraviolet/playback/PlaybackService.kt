@@ -3,7 +3,6 @@ package app.ultraviolet.playback
 import app.ultraviolet.debug.DebugLog
 import android.app.ActivityManager
 import android.os.Bundle
-import androidx.core.net.toUri
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.annotation.OptIn
@@ -44,6 +43,7 @@ import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.playback.ProgramTimeDrift
 import app.ultraviolet.twitch.playback.PlaylistTail
 import app.ultraviolet.twitch.playback.BufferPolicy
+import app.ultraviolet.twitch.playback.CatchUp
 import app.ultraviolet.twitch.playback.CatchUpState
 import app.ultraviolet.twitch.playback.LowLatencyPlaylist
 import app.ultraviolet.twitch.playback.PlaybackResolver
@@ -146,7 +146,6 @@ class PlaybackService : MediaSessionService() {
     /** What the switch under way is for, for the debug log ("Ad copy switch", "Reload"). */
     private var switchPurpose = PURPOSE_COPY
 
-    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         // Playlists go through the ad filter, then get the quality restriction (master playlists) or Twitch's
@@ -356,27 +355,18 @@ class PlaybackService : MediaSessionService() {
             override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
                 // Both players' downloads count: they share the connection.
                 bytesLoaded += loadEventInfo.bytesLoaded
-                val mediaMs = mediaLoadData.mediaEndTimeMs - mediaLoadData.mediaStartTimeMs
-                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && mediaLoadData.mediaStartTimeMs != C.TIME_UNSET &&
-                    mediaLoadData.mediaEndTimeMs != C.TIME_UNSET
-                ) {
-                    bandwidth.onSegmentLoaded(loadEventInfo.bytesLoaded, loadEventInfo.loadDurationMs, mediaMs)
-                }
-                if (exo === player) {
-                    resilience.onLoadCompleted()
-                    // How late the live edge's segments arrive (not during a break: those come from elsewhere).
-                    if (adBlocker.adBreak.value == null) {
-                        val lag = arrivalLagMs(eventTime, loadEventInfo, mediaLoadData, clock.deviceAheadMs ?: 0, programTimes)
-                        lag?.let(speedControl::onArrival)
-                        if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && mediaLoadData.mediaStartTimeMs != C.TIME_UNSET &&
-                            mediaLoadData.mediaEndTimeMs != C.TIME_UNSET && mediaMs > 0
-                        ) {
-                            frameDrops.onSegment(loadEventInfo.loadDurationMs, mediaMs, lag)
-                            // Streamed as it was made (prefetch only: elsewhere a slow load is a slow connection).
-                            if (prefetch && streamHasPrefetch == true && loadEventInfo.loadDurationMs * 2 >= mediaMs) speedControl.onEdgeLoad()
-                        }
-                    }
-                }
+                val mediaMs = mediaLoadData.mediaMs()
+                if (mediaMs != null) bandwidth.onSegmentLoaded(loadEventInfo.bytesLoaded, loadEventInfo.loadDurationMs, mediaMs)
+                if (exo !== player) return
+                resilience.onLoadCompleted()
+                // How late the live edge's segments arrive (not during a break: those come from elsewhere).
+                if (adBlocker.adBreak.value != null) return
+                val lag = arrivalLagMs(eventTime, loadEventInfo, mediaLoadData, clock.deviceAheadMs ?: 0, programTimes)
+                lag?.let(speedControl::onArrival)
+                if (mediaMs == null || mediaMs <= 0) return
+                frameDrops.onSegment(loadEventInfo.loadDurationMs, mediaMs, lag)
+                // Streamed as it was made (prefetch only: elsewhere a slow load is a slow connection).
+                if (prefetch && streamHasPrefetch == true && loadEventInfo.loadDurationMs * 2 >= mediaMs) speedControl.onEdgeLoad()
             }
         })
         return PlayerEngine(exo, gate)
@@ -484,7 +474,7 @@ class PlaybackService : MediaSessionService() {
      * doesn't work out (the new player fails or isn't ready within the switch's timeout).
      */
     private fun reloadSeamlessly(item: MediaItem, fallback: () -> Unit) {
-        val url = item.localConfiguration?.uri?.toString() ?: item.requestMetadata.mediaUri?.toString()
+        val url = item.streamUrl
         if (url == null) {
             fallback()
             return
@@ -624,18 +614,12 @@ class PlaybackService : MediaSessionService() {
                     .setTargetOffsetMs(speedControl.targetMs() + ahead)
                     .setMinOffsetMs(speedControl.floorMs() + ahead)
                     .setMaxOffsetMs(speedControl.maxTargetMs() + ahead)
-                    .setMinPlaybackSpeed(MIN_LIVE_SPEED)
+                    .setMinPlaybackSpeed(CatchUp.MIN_EASE_SPEED)
                     .setMaxPlaybackSpeed(prefs.catchUpSpeed)
                     .build(),
             )
             .build()
     }
-
-    /** The same item (channel, metadata) playing the copy at [url]. */
-    private fun MediaItem.withUrl(url: String): MediaItem = buildUpon()
-        .setUri(url)
-        .setRequestMetadata(requestMetadata.buildUpon().setMediaUri(url.toUri()).build())
-        .build()
 
     private suspend fun followSettings() {
         var first = true
@@ -662,15 +646,15 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private var lastLimits: QualityLimits? = null
+    /** The day's mobile data limit was last seen reached (told once per time it's reached). */
+    private var capToldAbout = false
+
     /**
      * Lurk / audio only (the stream's choices) and the default quality for the network in use (Wi-Fi or mobile
      * data, see PlayerUiSettings). Height caps apply without a reload; audio only needs one (master playlist).
      * A moment without a network doesn't count as a change of network.
      */
-    private var lastLimits: QualityLimits? = null
-    /** The day's mobile data limit was last seen reached (told once per time it's reached). */
-    private var capToldAbout = false
-
     private suspend fun followChoices() {
         combine(nowPlaying.choices, network.onlineStates(), uiSettings.prefs, dataSaver.decisions) { choices, net, ui, saver ->
             Triple(choices, QualityPreference.forNetwork(net.metered, ui.wifiQuality, ui.mobileQuality), saver)
@@ -680,7 +664,7 @@ class PlaybackService : MediaSessionService() {
                 capToldAbout = saver.capReached
                 if (saver.capReached && !saver.stopStreams) {
                     DebugLog.log("playback", "Data saver: today's mobile data limit reached")
-                    android.widget.Toast.makeText(applicationContext, if (saver.audioOnly) app.ultraviolet.R.string.data_cap_reached_audio else app.ultraviolet.R.string.data_cap_reached_lowest, android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(applicationContext, if (saver.audioOnly) R.string.data_cap_reached_audio else R.string.data_cap_reached_lowest, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
             // The day's mobile data limit can ask for sound only (Settings › Data saver).
@@ -763,11 +747,12 @@ class PlaybackService : MediaSessionService() {
                 continue
             }
             val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET }
-            val ahead = clock.deviceAheadMs
             val decision = speedControl.last
             val format = player.videoFormat
             val latency = offset?.let(speedControl::latencyMs)
             val bitrate = format?.bitrate?.takeIf { it > 0 }?.toLong()
+            val frameRate = format?.frameRate?.takeIf { it > 0 }
+            val throughput = bandwidth.bitrateEstimate.takeIf { it > 0 }
             if (player.isPlaying) speedControl.onThroughput(bandwidth.bitrateEstimate, bitrate)
             if (speedControl.stalls > stallsSeen) frameDrops.onStall()
             stallsSeen = speedControl.stalls
@@ -792,13 +777,13 @@ class PlaybackService : MediaSessionService() {
                     lowLatency = prefs.lowLatency,
                     width = format?.width?.takeIf { it > 0 },
                     height = format?.height?.takeIf { it > 0 },
-                    frameRate = format?.frameRate?.takeIf { it > 0 },
+                    frameRate = frameRate,
                     bitrate = bitrate,
-                    bandwidth = bandwidth.bitrateEstimate.takeIf { it > 0 },
+                    bandwidth = throughput,
                     droppedFrames = droppedFrames,
                     stalls = speedControl.stalls,
                     bytesLoaded = bytesLoaded,
-                    clockCorrectionMs = ahead,
+                    clockCorrectionMs = clock.deviceAheadMs,
                     rawOffsetMs = offset,
                     programDriftMs = offset?.let(speedControl::driftMs),
                     timestampErrorMs = speedControl.timestampErrorMs(),
@@ -806,7 +791,7 @@ class PlaybackService : MediaSessionService() {
                     channelLowLatency = streamHasPrefetch,
                     restriction = restriction,
                     target = speedControl.targetInfo(),
-                    frameDrops = frameDrops.verdict(format?.frameRate?.takeIf { it > 0 }, bandwidth.bitrateEstimate.takeIf { it > 0 }, bitrate),
+                    frameDrops = frameDrops.verdict(frameRate, throughput, bitrate),
                     playing = player.isPlaying,
                 ),
             )
@@ -828,7 +813,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** [newSession]: another channel; a reload of the same one keeps the counters and the governor's state. */
-    private fun resetStats(newSession: Boolean = true, channel: String? = lastMediaId) {
+    private fun resetStats(newSession: Boolean, channel: String?) {
         skipOnReady = true
         streamHasPrefetch = null
         speedControl.reset(newSession, channel)
@@ -927,7 +912,6 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     /** Swiping the app away from recents stops the stream. */
-    @OptIn(UnstableApi::class)
     override fun onTaskRemoved(rootIntent: Intent?) {
         pauseAllPlayersAndStopSelf()
         // The process can live on (a background lurk): left set, the stream would hold one of the lurk's lanes.
@@ -956,8 +940,6 @@ class PlaybackService : MediaSessionService() {
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         const val RESUME_AT_LIVE_AFTER_MS = 3_000L
         const val STATS_MS = 1_000L
-        /** The slowest the catch-up plays (CatchUp.minEaseSpeed), for Media3's live configuration. */
-        const val MIN_LIVE_SPEED = 0.95f
         const val PURPOSE_COPY = "Stream copies"
         const val PURPOSE_RELOAD = "Reload"
         const val ACTION_LURK = "app.ultraviolet.LURK"
