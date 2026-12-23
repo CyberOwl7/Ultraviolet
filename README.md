@@ -162,7 +162,7 @@ With your login (logging in inside the app covers these too):
 In channels you moderate (or your own):
 
 - Swipe a message left (or long-press it) to delete it, warn, ban or time out its sender; swiping right replies, as in
-  every chat. The long-press menu also pins messages and has **"Ban everyone who sent this"** for bot waves.
+  every chat. Your own messages can be deleted too. The long-press menu also pins messages and has **"Ban everyone who sent this"** for bot waves.
 - **Undo** for each of your recent timeouts and bans, and **Allow** and **Deny** on held messages right in chat.
 - A **mod bar** for slow mode, followers-only, subscribers-only, emote-only, unique chat and shield mode, with
   **raid and bot-flood warnings** and a one-tap lockdown.

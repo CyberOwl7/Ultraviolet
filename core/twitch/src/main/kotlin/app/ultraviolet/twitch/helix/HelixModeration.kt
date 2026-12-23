@@ -41,7 +41,7 @@ suspend fun HelixClient.unbanUser(broadcasterId: String, moderatorId: String, us
     }
 }
 
-/** Deletes one message (sent in the last 6 hours, not by a mod or the broadcaster), or all of chat when [messageId] is null. */
+/** Deletes one message (sent in the last 6 hours, by Twitch's documentation not by a mod or the broadcaster), or all of chat when [messageId] is null. */
 suspend fun HelixClient.deleteChatMessages(broadcasterId: String, moderatorId: String, messageId: String?) {
     sendRaw("DELETE", "moderation/chat", null) {
         ids(broadcasterId, moderatorId)
