@@ -29,6 +29,7 @@ class ModEventCardsTest {
         val held = cards.of(ModEvent.AutoModHeld("7", "m", bob, "something rude", "automod", "sex_based_terms", 3, "2026-12-23T10:00:00Z"))!!
         assertEquals("Held for review (sex based terms): Bob", held.text)
         assertEquals("something rude", held.info.params["detail"])
+        assertEquals("m", held.info.params[ModEventCards.HELD_MESSAGE])
         assertEquals("Mia denied Bob's held message", cards.of(ModEvent.AutoModResolved("7", "m", "denied", mia))!!.text)
         assertEquals("A held message expired without a decision", cards.of(ModEvent.AutoModResolved("7", "n", "expired", null))!!.text)
     }

@@ -28,7 +28,7 @@ much more.
 | 💬 **Power chat** | 7TV, BTTV and FFZ emotes (including personal emotes, paints and badges), user cards, highlights and filters, chat search, replies, whispers and chat history. |
 | 🔥 **Streaks & points** | Watch streak tracking and reminders, automatic bonus claiming, reward redemption and background auto-lurk so you never miss a streak. |
 | 💎 **Bits, subs & drops** | Cheer with Bits, Gigantify an emote, subscribe or gift subs, and follow and auto-claim Twitch drops, even farming them in the background. |
-| 🛡️ **Moderation** | Swipe to delete or time out, ban waves, AutoMod queue, mod log, raid and bot-flood detection with one-tap lockdown. |
+| 🛡️ **Moderation** | Swipe a message for one-tap delete, timeout or ban, ban waves, AutoMod queue, mod log, raid and bot-flood detection with one-tap lockdown. |
 | 🎛️ **Run your channel** | A stream manager for your own channel and an OBS remote with studio mode, sources, replay buffer and audio from your phone. |
 
 ---
@@ -161,8 +161,9 @@ With your login (logging in inside the app covers these too):
 
 In channels you moderate (or your own):
 
-- Swipe a message right to delete it or left for a 10-minute timeout, with Undo; long-press for warn, ban, pin, and
-  **"Ban everyone who sent this"** for bot waves.
+- Swipe a message left (or long-press it) to delete it, warn, ban or time out its sender; swiping right replies, as in
+  every chat. The long-press menu also pins messages and has **"Ban everyone who sent this"** for bot waves.
+- **Undo** for each of your recent timeouts and bans, and **Allow** and **Deny** on held messages right in chat.
 - A **mod bar** for slow mode, followers-only, subscribers-only, emote-only, unique chat and shield mode, with
   **raid and bot-flood warnings** and a one-tap lockdown.
 - Moderator commands (`/ban`, `/timeout`, `/slow`, …), blocked terms and the ban list, VIPs and moderators

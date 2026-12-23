@@ -25,7 +25,7 @@ class ModEventCards(channelId: String, now: () -> Long = System::currentTimeMill
                 "blocked_link" -> "link"
                 else -> e.category?.replace('_', ' ').orEmpty().ifEmpty { "AutoMod" }
             }
-            row("held-${e.messageId}", "Held for review ($why): ${e.user.display}", e.text, e.user)
+            row("held-${e.messageId}", "Held for review ($why): ${e.user.display}", e.text, e.user, mapOf(HELD_MESSAGE to e.messageId))
         }
         is ModEvent.AutoModResolved -> {
             val whose = held.remove(e.messageId)?.let { "$it's held message" } ?: "a held message"
@@ -87,14 +87,16 @@ class ModEventCards(channelId: String, now: () -> Long = System::currentTimeMill
         }
     }
 
-    private fun row(id: String, text: String, detail: String = "", user: UserRef? = null) = card(
+    private fun row(id: String, text: String, detail: String = "", user: UserRef? = null, params: Map<String, String> = emptyMap()) = card(
         NoticeCategory.MODERATION, id, text, detail,
-        userId = user?.id.orEmpty(), login = user?.login.orEmpty(), name = user?.display.orEmpty(),
+        userId = user?.id.orEmpty(), login = user?.login.orEmpty(), name = user?.display.orEmpty(), params = params,
     )
 
-    private companion object {
-        const val HELD = 300
-        val TOLD_ELSEWHERE = setOf(
+    companion object {
+        /** In a held message's NoticeInfo.params: its ID, to allow or deny it from its row. */
+        const val HELD_MESSAGE = "held_message"
+        private const val HELD = 300
+        private val TOLD_ELSEWHERE = setOf(
             "slow", "slowoff", "followers", "followersoff", "subscribers", "subscribersoff", "emoteonly", "emoteonlyoff",
             "uniquechat", "uniquechatoff", "clear", "raid", "unraid", "approve_unban_request", "deny_unban_request",
         )

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,9 +41,11 @@ import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VolunteerActivism
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -52,6 +55,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.TextLayoutResult
+import app.ultraviolet.twitch.moderation.ModEventCards
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.TwitchPurple
@@ -194,12 +198,12 @@ private fun ChannelMark(tag: ChatChannelTag) {
 
 /** A card for a sub, gift, raid, announcement, watch streak, ...: icon, Twitch's text, the viewer's words, dismiss. */
 @Composable
-fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
+fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor, mod: ChatModHooks? = null) {
     val info = line.info
     val accent = eventAccent(line)
     val tag = info.sourceChannelId?.let { decor.channels[it] } ?: if (decor.markAllChannels || decor.sharedChat) decor.channels[info.channelId] else null
     if (info.category.isQuiet) {
-        QuietEventRow(line, accent, tag?.name, fontSize)
+        QuietEventRow(line, accent, tag?.name, fontSize, mod)
         return
     }
     // A shoutout or a raid out opens the channel it's for, like a channel link in chat (the stream when live, its page when not).
@@ -261,7 +265,7 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
 
 /** A follow, an ad break, what a moderator did, ...: these come often, so a small icon and plain words, no card. */
 @Composable
-private fun QuietEventRow(line: ChatEventLine, accent: Color, channel: String?, fontSize: TextUnit) {
+private fun QuietEventRow(line: ChatEventLine, accent: Color, channel: String?, fontSize: TextUnit, mod: ChatModHooks?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
         Icon(eventIcon(line.info.category), null, tint = accent, modifier = Modifier.padding(top = 2.dp, end = 6.dp).size(14.dp))
         Column(Modifier.weight(1f)) {
@@ -269,6 +273,14 @@ private fun QuietEventRow(line: ChatEventLine, accent: Color, channel: String?, 
             ChatLabel(if (channel != null) "$channel · ${line.text}" else line.text, fontSize, muted, maxLines = 4)
             // Someone's words (a held message, an unban request): as readable as chat.
             line.info.params["detail"]?.let { Text(it, fontSize = fontSize, lineHeight = fontSize * LINE_HEIGHT, maxLines = 6, overflow = TextOverflow.Ellipsis) }
+            // Only while AutoMod still holds it: not once anyone decided, or it expired.
+            val held = line.info.params[ModEventCards.HELD_MESSAGE]
+            if (mod != null && held != null && held in mod.held.value) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = { mod.onHeld(held, true) }) { Text(stringResource(R.string.mod_allow)) }
+                    OutlinedButton(onClick = { mod.onHeld(held, false) }) { Text(stringResource(R.string.mod_deny)) }
+                }
+            }
         }
     }
 }

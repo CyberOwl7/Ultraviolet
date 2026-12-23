@@ -9,7 +9,13 @@
 
     <!-- Chat rows and user card (moderators) -->
     <string name="mod_user_card">User card</string>
-    <string name="mod_timeout_10m">Timeout 10 min</string>
+    <string name="mod_timeout_for">Time out for</string>
+    <!-- The user's own timeouts and bans that can be undone: the mod bar's chip and its list -->
+    <string name="mod_undo_chip">Undo · %1$d</string>
+    <string name="mod_undo_title">Your timeouts and bans</string>
+    <string name="mod_undo_timeout">Timed out for %1$s</string>
+    <string name="mod_undo_ban">Banned</string>
+    <string name="mod_actions">Moderate</string>
     <string name="mod_ban_ellipsis">Ban…</string>
     <string name="mod_wave_menu">Ban everyone who sent this…</string>
     <string name="mod_done">Done</string>

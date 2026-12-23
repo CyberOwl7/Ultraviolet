@@ -53,10 +53,10 @@ class ChatCommandRouter @Inject constructor(
                 actions.setModerator(channelId, id, command.add).reply(if (command.add) R.string.mod_mod_added else R.string.mod_mod_removed, command.login)
             }
             is ChatCommand.Ban -> withUser(command.login) { id ->
-                actions.ban(channelId, id, command.reason).reply(R.string.mod_banned, command.login)
+                actions.ban(channelId, id, command.login, command.reason).reply(R.string.mod_banned, command.login)
             }
             is ChatCommand.Timeout -> withUser(command.login) { id ->
-                actions.timeout(channelId, id, command.seconds, command.reason)
+                actions.timeout(channelId, id, command.login, command.seconds, command.reason)
                     .reply(R.string.mod_timed_out, command.login, formatDuration(context, command.seconds))
             }
             is ChatCommand.Unban -> withUser(command.login) { id ->

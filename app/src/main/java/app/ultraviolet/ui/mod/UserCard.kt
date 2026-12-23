@@ -232,7 +232,7 @@ fun ReasonDialog(
 }
 
 @Composable
-private fun CustomTimeoutDialog(name: String, onDismiss: () -> Unit, onConfirm: (Int, String?) -> Unit) {
+internal fun CustomTimeoutDialog(name: String, onDismiss: () -> Unit, onConfirm: (Int, String?) -> Unit) {
     var duration by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
     // A bare number means minutes here (the usual unit for a custom timeout); "30s", "2h", "3d", "1w" work too.
@@ -274,7 +274,8 @@ private fun CustomTimeoutDialog(name: String, onDismiss: () -> Unit, onConfirm: 
 private const val BAN = "ban"
 private const val WARN = "warn"
 private const val CUSTOM = "custom"
-private val TIMEOUT_PRESETS = listOf(60, 600, 3600, 86_400)
+/** The timeout lengths with a button of their own. */
+internal val TIMEOUT_PRESETS = listOf(60, 600, 3600, 86_400)
 
 /** "Banned by x" or "Timed out until ... by x", with the reason when there is one. */
 @Composable
