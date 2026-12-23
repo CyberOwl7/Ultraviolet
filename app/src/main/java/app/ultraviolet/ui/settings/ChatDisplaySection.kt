@@ -83,9 +83,8 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
     val openWebLogin = app.ultraviolet.ui.nav.LocalAppActions.current.openWebLogin
     Column {
         Heading(stringResource(R.string.settings_heading_messages))
-        Label(stringResource(R.string.settings_timestamps))
-        Choices(
-            TimestampStyle.entries, prefs.timestamps, vm::setTimestamps,
+        ChoiceMenuRow(
+            R.string.settings_timestamps, prefs.timestamps, TimestampStyle.entries,
             label = {
                 when (it) {
                     TimestampStyle.None -> stringResource(R.string.timestamps_none)
@@ -94,10 +93,10 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
                     TimestampStyle.WithDate -> stringResource(R.string.timestamps_date)
                 }
             },
+            onChoose = vm::setTimestamps,
         )
-        Label(stringResource(R.string.settings_deleted), stringResource(R.string.settings_deleted_summary))
-        Choices(
-            DeletedStyle.entries, prefs.deleted, vm::setDeleted,
+        ChoiceMenuRow(
+            R.string.settings_deleted, prefs.deleted, DeletedStyle.entries,
             label = {
                 when (it) {
                     DeletedStyle.Greyed -> stringResource(R.string.deleted_greyed)
@@ -106,10 +105,11 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
                     DeletedStyle.Hidden -> stringResource(R.string.deleted_hidden)
                 }
             },
+            onChoose = vm::setDeleted,
+            summary = R.string.settings_deleted_summary,
         )
-        Label(stringResource(R.string.settings_shared_marker), stringResource(R.string.settings_shared_marker_summary))
-        Choices(
-            SharedMarker.entries, prefs.sharedMarker, vm::setShared,
+        ChoiceMenuRow(
+            R.string.settings_shared_marker, prefs.sharedMarker, SharedMarker.entries,
             label = {
                 when (it) {
                     SharedMarker.Avatar -> stringResource(R.string.shared_marker_avatar)
@@ -117,10 +117,11 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
                     SharedMarker.None -> stringResource(R.string.shared_marker_none)
                 }
             },
+            onChoose = vm::setShared,
+            summary = R.string.settings_shared_marker_summary,
         )
-        Label(stringResource(R.string.settings_me_style), stringResource(R.string.settings_me_style_summary))
-        Choices(
-            MeStyle.entries, prefs.meStyle, vm::setMeStyle,
+        ChoiceMenuRow(
+            R.string.settings_me_style, prefs.meStyle, MeStyle.entries,
             label = {
                 when (it) {
                     MeStyle.Italic -> stringResource(R.string.me_style_italic)
@@ -128,6 +129,8 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
                     MeStyle.Both -> stringResource(R.string.me_style_both)
                 }
             },
+            onChoose = vm::setMeStyle,
+            summary = R.string.settings_me_style_summary,
         )
         SwitchRow(stringResource(R.string.settings_event_cards), stringResource(R.string.settings_event_cards_summary), prefs.eventCards, vm::setCards)
         SwitchRow(stringResource(R.string.settings_stack), stringResource(R.string.settings_stack_summary), prefs.stackRedemptions, vm::setStack)

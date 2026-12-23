@@ -218,8 +218,6 @@ internal fun LazyListScope.startScreenSettings() {
 }
 
 /** Settings › Debug: opens the debug screen (log, report to share). */
-internal fun LazyListScope.debugSettings() {
-    item(key = "debug") {
-        LinkRow(stringResource(R.string.nav_debug), stringResource(R.string.nav_debug_summary), Icons.Default.BugReport, LocalAppActions.current.openDebug)
-    }
-}
+@Composable
+internal fun DebugRow() =
+    LinkRow(stringResource(R.string.nav_debug), stringResource(R.string.nav_debug_summary), Icons.Default.BugReport, LocalAppActions.current.openDebug)

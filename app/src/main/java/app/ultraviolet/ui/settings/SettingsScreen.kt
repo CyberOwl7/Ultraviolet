@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -18,15 +20,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.Surface
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -153,35 +154,22 @@ fun SettingsScreen(
     // Read once something is typed: some four hundred texts.
     val searchTexts = remember(resources) { lazy { SettingsSearch.texts { id -> runCatching { resources.getString(id) }.getOrDefault("") } } }
     BackHandler(enabled = page != null) { page = null }
-    // A large title that folds into the bar as the list scrolls.
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = if (embedded) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         // On the start screen, which already keeps clear of the status bar.
         contentWindowInsets = if (embedded) androidx.compose.foundation.layout.WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            if (embedded) {
-                TopAppBar(
-                    title = { Text(stringResource(page?.title ?: R.string.settings)) },
-                    navigationIcon = {
-                        if (page != null) {
-                            IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                        }
-                    },
-                    windowInsets = androidx.compose.foundation.layout.WindowInsets(0),
-                )
-            } else {
-                LargeTopAppBar(
-                    scrollBehavior = scrollBehavior,
-                    title = { Text(stringResource(page?.title ?: R.string.settings)) },
-                    navigationIcon = {
+            TopAppBar(
+                title = { Text(stringResource(page?.title ?: R.string.settings), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    if (page != null || !embedded) {
                         IconButton(onClick = { if (page != null) page = null else onBack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                         }
-                    },
-                )
-            }
+                    }
+                },
+                windowInsets = if (embedded) androidx.compose.foundation.layout.WindowInsets(0) else TopAppBarDefaults.windowInsets,
+            )
         },
     ) { padding ->
         // A fresh list per page, so each opens at its top.
@@ -200,6 +188,12 @@ fun SettingsScreen(
                                 if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, stringResource(R.string.nav_clear)) }
                             },
                             singleLine = true,
+                            shape = RoundedCornerShape(26.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedBorderColor = Color.Transparent,
+                            ),
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                         )
                     }
@@ -221,21 +215,29 @@ fun SettingsScreen(
                         }
                         return@LazyColumn
                     }
-                    item { CommunityNote() }
+                    item(key = "community") { CommunityNote() }
                     // First: several features (ad-free playback, redeeming, auto-claim, follows, presence) need it.
-                    item { WebLoginSection(webLogin, webLoginExpired, openWebLogin, onPaste = { pasteDialog = true }, onLogOut = vm::logOutWeb) }
-                    item { TvLoginSection() } // optional: follows, claims and cheers without Twitch's integrity check
+                    item(key = "account") {
+                        SettingsCard(color = if (webLogin == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+                            WebLoginSection(webLogin, webLoginExpired, openWebLogin, onPaste = { pasteDialog = true }, onLogOut = vm::logOutWeb)
+                            TvLoginSection() // optional: follows, claims and cheers without Twitch's integrity check
+                        }
+                    }
                     SettingsGroup.entries.forEach { group ->
                         item(key = "group:" + group.name) {
                             Heading(stringResource(group.title))
                         }
-                        items(SettingsPage.entries.filter { it.group == group }, key = { it.name }) { p -> SettingsPageRow(p) { page = p } }
+                        item(key = "pages:" + group.name) {
+                            SettingsCard {
+                                SettingsPage.entries.filter { it.group == group }.forEach { p -> SettingsPageRow(p) { page = p } }
+                                if (group == SettingsGroup.Advanced) DebugRow()
+                            }
+                        }
                     }
-                    debugSettings()
                     item(key = "version") { // version + build ID, as in the debug report (user rule: every build is told apart)
                         Text(
                             stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.BUILD_ID),
-                            Modifier.padding(16.dp),
+                            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -322,45 +324,37 @@ fun SettingsScreen(
 @Composable
 private fun WebLoginSection(login: String?, expired: Boolean, onLogIn: () -> Unit, onPaste: () -> Unit, onLogOut: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = if (login == null) colors.primaryContainer else colors.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                stringResource(R.string.web_login_section),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (login == null) colors.onPrimaryContainer else colors.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            if (login != null) {
-                Text(stringResource(R.string.web_login_as, login), style = MaterialTheme.typography.bodyMedium)
-                if (expired) {
-                    // LoginRefusal.Expired from the last stream: playback, points and redeems run without it now.
-                    Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.web_login_expired), style = MaterialTheme.typography.bodySmall, color = colors.error)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = onLogIn) { Text(stringResource(R.string.web_login_again)) }
-                }
-                Spacer(Modifier.height(4.dp))
-                TextButton(onClick = onLogOut, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.web_login_log_out)) }
-            } else {
-                var advanced by rememberSaveable { mutableStateOf(false) }
-                Text(
-                    stringResource(R.string.web_login_features) + (if (advanced) "\n\n" + stringResource(R.string.web_login_summary) else ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onPrimaryContainer,
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = onLogIn) { Text(stringResource(R.string.web_login_button)) }
-                    Spacer(Modifier.width(8.dp))
-                    // Pasting a token is the fallback for when the login page doesn't work in the app.
-                    if (advanced) OutlinedButton(onClick = onPaste) { Text(stringResource(R.string.web_login_paste)) }
-                    else TextButton(onClick = { advanced = true }) { Text(stringResource(R.string.nav_advanced)) }
-                }
+    if (login != null) {
+        // Done: one line says so, with the way out beside it.
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SettingText(stringResource(R.string.web_login_section), stringResource(R.string.web_login_as, login), Modifier.weight(1f))
+            TextButton(onClick = onLogOut) { Text(stringResource(R.string.log_out)) }
+        }
+        if (expired) {
+            // LoginRefusal.Expired from the last stream: playback, points and redeems run without it now.
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.web_login_expired), style = MaterialTheme.typography.bodySmall, color = colors.error)
+                Button(onClick = onLogIn) { Text(stringResource(R.string.web_login_again)) }
             }
+        }
+        return
+    }
+    Column(Modifier.padding(16.dp)) {
+        Text(stringResource(R.string.web_login_section), style = MaterialTheme.typography.titleMedium, color = colors.onPrimaryContainer)
+        Spacer(Modifier.height(4.dp))
+        var advanced by rememberSaveable { mutableStateOf(false) }
+        Text(
+            stringResource(R.string.web_login_features) + (if (advanced) "\n\n" + stringResource(R.string.web_login_summary) else ""),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onPrimaryContainer,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = onLogIn) { Text(stringResource(R.string.web_login_button)) }
+            Spacer(Modifier.width(8.dp))
+            // Pasting a token is the fallback for when the login page doesn't work in the app.
+            if (advanced) OutlinedButton(onClick = onPaste) { Text(stringResource(R.string.web_login_paste)) }
+            else TextButton(onClick = { advanced = true }) { Text(stringResource(R.string.nav_advanced)) }
         }
     }
 }
