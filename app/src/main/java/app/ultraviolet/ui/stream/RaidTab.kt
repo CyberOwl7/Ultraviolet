@@ -75,13 +75,7 @@ internal fun RaidTab(vm: StreamManagerViewModel) {
             }
         } else {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.raid_followed_live),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                ListTitle(stringResource(R.string.raid_followed_live)) {
                     TextButton(onClick = { vm.loadFollowedLive() }) { Text(stringResource(R.string.refresh)) }
                 }
             }
