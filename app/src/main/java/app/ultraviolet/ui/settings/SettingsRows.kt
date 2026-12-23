@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
@@ -15,9 +16,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -161,17 +162,24 @@ internal fun <T> Choices(options: List<T>, selected: T, onPick: (T) -> Unit, lab
     }
 }
 
-/** A few short choices as chips, which wrap onto more lines on a narrow screen or with large text. */
+/** Things picked by the user as chips; tapping one takes it off ([removeLabel] says so to screen readers). */
 @Composable
-internal fun <T> ChipChoices(options: List<T>, selected: T?, onPick: (T) -> Unit, label: @Composable (T) -> String) {
-    ChipRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onPick(o) }, label = { Text(label(o)) }) }
+internal fun <T> RemovableChips(items: List<T>, name: (T) -> String, @StringRes removeLabel: Int, onRemove: (T) -> Unit) {
+    ChipRow(Modifier.padding(horizontal = 16.dp)) {
+        items.forEach { item ->
+            InputChip(
+                selected = false,
+                onClick = { onRemove(item) },
+                label = { Text(name(item)) },
+                trailingIcon = { Icon(Icons.Default.Close, stringResource(removeLabel, name(item)), Modifier.size(16.dp)) },
+            )
+        }
     }
 }
 
 /** A row that opens a page, with an arrow; [icon] in front where the list has icons. */
 @Composable
-internal fun LinkRow(title: String, summary: String?, icon: ImageVector? = null, onClick: () -> Unit) {
+internal fun LinkRow(title: String, summary: String, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

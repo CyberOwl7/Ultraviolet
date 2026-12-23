@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.chat
 
-import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,14 +46,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -67,7 +63,6 @@ import app.ultraviolet.R
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.VoteRow
-import app.ultraviolet.ui.common.percent
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.PredictionBlue
 import app.ultraviolet.ui.theme.PredictionPink
@@ -84,10 +79,10 @@ import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.rememberCopy
 import app.ultraviolet.ui.settings.LurkSetup
 import app.ultraviolet.ui.settings.rememberLurkSetup
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.launch
 
 // The channel screen's chat extras. ChannelScreen only places these; the state is in ChannelChatViewModel.
 
@@ -302,14 +297,12 @@ internal fun PollBanner(poll: Poll, onDismiss: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val total = poll.totalVotes.coerceAtLeast(1)
             // Once it's over, the choice(s) with the most votes are marked.
             val top = if (poll.isActive || poll.totalVotes == 0) -1 else poll.choices.maxOf { it.votes }
             poll.choices.forEach { c ->
-                VoteRow(
-                    c.title, "${percent(c.votes.toLong(), total.toLong())}% · ${compactCount(c.votes)}", c.votes / total.toFloat(),
-                    won = c.votes == top, style = MaterialTheme.typography.bodySmall,
-                )
+                VoteRow(c.title, c.votes.toLong(), poll.totalVotes.toLong(), won = c.votes == top, style = MaterialTheme.typography.bodySmall) { percent ->
+                    "$percent% · ${compactCount(c.votes)}"
+                }
             }
         }
     }
@@ -333,14 +326,14 @@ internal fun PredictionBanner(p: Prediction, onDismiss: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val total = p.outcomes.sumOf { it.channelPoints }.coerceAtLeast(1)
+            val total = p.outcomes.sumOf { it.channelPoints }
             p.outcomes.forEach { o ->
                 VoteRow(
-                    o.title, "${percent(o.channelPoints, total)}% · ${compactCount(o.users)}", o.channelPoints / total.toFloat(),
+                    o.title, o.channelPoints, total,
                     won = p.status == "RESOLVED" && o.id == p.winningOutcomeId,
                     color = if (o.color.equals("PINK", ignoreCase = true)) PredictionPink else PredictionBlue,
                     style = MaterialTheme.typography.bodySmall,
-                )
+                ) { percent -> "$percent% · ${compactCount(o.users)}" }
             }
         }
     }
@@ -623,8 +616,7 @@ private fun ViewerActions(
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val copy = rememberCopy()
     ChipRow {
         app.ultraviolet.ui.live.GiftedSubsLine(lines, userId) // "Gifted N subs here", when chat said so
         if (!isMe && chatVm.loggedIn) {
@@ -640,7 +632,7 @@ private fun ViewerActions(
             app.ultraviolet.ui.whispers.WhisperChip(userId, login, onDone)
         }
         AssistChip(
-            onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(login, login))) } },
+            onClick = { copy(login, login) },
             label = { Text(stringResource(R.string.chat_copy_name)) },
         )
         // The channel's page (its stream is one tap from there).

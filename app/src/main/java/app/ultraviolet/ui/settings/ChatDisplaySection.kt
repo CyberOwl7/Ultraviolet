@@ -4,11 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +30,7 @@ import app.ultraviolet.chat.MeStyle
 import app.ultraviolet.chat.SharedMarker
 import app.ultraviolet.chat.TimestampStyle
 import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.ui.common.ChipChoices
 import app.ultraviolet.ui.common.ChipRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.math.abs
@@ -144,16 +141,7 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         }
         if (prefs.hiddenBadgeSets.isNotEmpty()) {
             Hint(stringResource(R.string.settings_hidden_badges))
-            ChipRow(Modifier.padding(horizontal = 16.dp)) {
-                prefs.hiddenBadgeSets.sorted().forEach { set ->
-                    InputChip(
-                        selected = false,
-                        onClick = { vm.showSet(set) },
-                        label = { Text(set) },
-                        trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.settings_show_badge_again, set), Modifier.size(16.dp)) },
-                    )
-                }
-            }
+            RemovableChips(prefs.hiddenBadgeSets.sorted(), { it }, R.string.settings_show_badge_again) { vm.showSet(it) }
         }
         Label(stringResource(R.string.settings_chat_text_size_title))
         ScaleChoices(CHAT_TEXT_SCALES, prefs.textScale, vm::setTextScale)

@@ -55,27 +55,6 @@ internal fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/**
- * Asks before something that changes the live stream (stop streaming, run an ad, raid, resolve a prediction...):
- * these can't be undone and a stray tap on a phone is easy.
- */
-@Composable
-internal fun ConfirmDialog(
-    title: String,
-    text: String,
-    confirmLabel: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
 /** A dialog with one text field (marker description, preset name). [allowEmpty] lets "OK" through blank. */
 @Composable
 internal fun TextInputDialog(

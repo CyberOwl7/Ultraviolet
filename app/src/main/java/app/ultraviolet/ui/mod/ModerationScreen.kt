@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,9 +25,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,6 +48,8 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.UnbanRequest
 import app.ultraviolet.twitch.moderation.ModEvent
 import app.ultraviolet.ui.ChannelRoute
+import app.ultraviolet.ui.common.BackTopBar
+import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.compactCount
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.Serializable
@@ -90,11 +86,7 @@ fun ModerationScreen(
     Scaffold(
         contentWindowInsets = if (embedded) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            if (!embedded) TopAppBar(
-                title = { Text(stringResource(R.string.moderation_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                actions = { IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, stringResource(R.string.mod_refresh)) } },
-            )
+            if (!embedded) BackTopBar(stringResource(R.string.moderation_title), onBack = onBack) { IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) } }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -143,7 +135,7 @@ fun ModChannelScreen(onBack: () -> Unit, openChat: (String) -> Unit, vm: ModQueu
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val host = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val undo = stringResource(R.string.mod_undo)
+    val undo = stringResource(R.string.undo)
     LaunchedEffect(vm) {
         vm.snackbar.collectLatest { snack ->
             val r = host.showSnackbar(
@@ -159,38 +151,22 @@ fun ModChannelScreen(onBack: () -> Unit, openChat: (String) -> Unit, vm: ModQueu
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(vm.route.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                actions = {
-                    IconButton(onClick = { openChat(vm.route.login) }) { Icon(Icons.Default.LiveTv, stringResource(R.string.mod_open_chat)) }
-                    if (tab == 1) IconButton(onClick = vm::reloadUnbanRequests) { Icon(Icons.Default.Refresh, stringResource(R.string.mod_refresh)) }
-                },
-            )
+            BackTopBar(vm.route.name, onBack = onBack) {
+                IconButton(onClick = { openChat(vm.route.login) }) { Icon(Icons.Default.LiveTv, stringResource(R.string.mod_open_chat)) }
+                if (tab == 1) IconButton(onClick = vm::reloadUnbanRequests) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+            }
         },
         snackbarHost = { SnackbarHost(host) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             val tabs = listOf(
-                stringResource(R.string.mod_tab_automod) to feed.autoMod.size,
-                stringResource(R.string.mod_tab_unban_requests) to feed.unbanRequests.size,
-                stringResource(R.string.mod_tab_log) to 0,
-                stringResource(R.string.mod_tab_suspicious) to feed.suspicious.size,
+                R.string.mod_tab_automod to feed.autoMod.size,
+                R.string.mod_tab_unban_requests to feed.unbanRequests.size,
+                R.string.mod_tab_log to 0,
+                R.string.mod_tab_suspicious to feed.suspicious.size,
             )
             PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
-                tabs.forEachIndexed { i, (title, count) ->
-                    Tab(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        text = {
-                            if (count > 0) {
-                                BadgedBox(badge = { Badge { Text(count.toString()) } }) { Text(title, Modifier.padding(end = 10.dp)) }
-                            } else {
-                                Text(title)
-                            }
-                        },
-                    )
-                }
+                tabs.forEachIndexed { i, (title, count) -> TextTab(title, tab == i, count) { tab = i } }
             }
             if (!feed.connected) {
                 Text(

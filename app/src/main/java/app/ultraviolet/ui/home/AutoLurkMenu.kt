@@ -5,14 +5,11 @@ import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.HeadsetOff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,7 +19,7 @@ import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.BackgroundLurk
 import app.ultraviolet.streaks.StreakWorker
 import app.ultraviolet.streaks.WatchStreaks
-import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.settings.LurkSetup
 import app.ultraviolet.ui.settings.rememberLurkSetup
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -85,15 +82,11 @@ fun rememberAutoLurkMenu(vm: AutoLurkMenuViewModel = hiltViewModel()): AutoLurkM
 fun AutoLurkMenuItem(state: AutoLurkMenuState, close: () -> Unit) {
     val engaged by state.vm.engaged.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    AppMenuItem(
-        text = { Text(stringResource(if (engaged) R.string.autolurk_menu_stop else R.string.autolurk_menu_start)) },
-        leadingIcon = { Icon(if (engaged) Icons.Default.HeadsetOff else Icons.Default.Headphones, null) },
-        onClick = {
-            close()
-            if (engaged) state.vm.stop { toast(context, it) }
-            else state.setup.start { state.vm.start { toast(context, it) } }
-        },
-    )
+    MenuEntry(if (engaged) R.string.autolurk_menu_stop else R.string.autolurk_menu_start, if (engaged) Icons.Default.HeadsetOff else Icons.Default.Headphones) {
+        close()
+        if (engaged) state.vm.stop { toast(context, it) }
+        else state.setup.start { state.vm.start { toast(context, it) } }
+    }
 }
 
 private fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()

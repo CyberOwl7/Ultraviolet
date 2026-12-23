@@ -48,6 +48,7 @@ import app.ultraviolet.settings.ColourTheme
 import app.ultraviolet.settings.Hemisphere
 import app.ultraviolet.settings.ThemeMode
 import app.ultraviolet.settings.UiScales
+import app.ultraviolet.ui.theme.isDark
 import app.ultraviolet.ui.theme.swatchOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -156,7 +157,7 @@ private fun SwatchGroup(title: String, colours: List<ColourTheme>, picked: Colou
 /** A circle in the theme's accent (for this light/dark), its name below; the picked one ringed and ticked. */
 @Composable
 private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePrefs, modifier: Modifier, onClick: () -> Unit) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dark = MaterialTheme.colorScheme.isDark
     val fill = swatchOf(colour, dark, LocalContext.current, prefs)
     val mark = if (fill.luminance() > 0.5f) Color.Black else Color.White
     Column(

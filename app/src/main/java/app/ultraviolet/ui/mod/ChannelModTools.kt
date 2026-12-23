@@ -83,7 +83,7 @@ fun rememberChatModHooks(vm: ChannelModViewModel): ChatModHooks? {
 fun ModSnackbarHost(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
     val host = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val undo = stringResource(R.string.mod_undo)
+    val undo = stringResource(R.string.undo)
     LaunchedEffect(vm) {
         vm.snackbar.collectLatest { snack ->
             val result = host.showSnackbar(

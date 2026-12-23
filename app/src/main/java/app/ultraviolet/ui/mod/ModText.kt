@@ -1,9 +1,6 @@
 package app.ultraviolet.ui.mod
 
 import android.content.Context
-import android.icu.text.RelativeDateTimeFormatter
-import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
-import android.icu.text.RelativeDateTimeFormatter.Direction
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import app.ultraviolet.R
@@ -11,7 +8,6 @@ import app.ultraviolet.twitch.moderation.ModError
 import app.ultraviolet.twitch.moderation.ModEvent
 import java.time.Instant
 import app.ultraviolet.ui.common.epochMillis
-import kotlin.math.abs
 
 /**
  * A text for the user that view models can build without holding a Context (resolved in the UI with
@@ -68,16 +64,6 @@ fun formatDuration(context: Context, seconds: Int): String {
     }
     return parts.ifEmpty { listOf(context.resources.getQuantityString(R.plurals.mod_seconds, 0, 0)) }.joinToString(" ")
 }
-
-/** "5 minutes ago" for an RFC 3339 time from Twitch; empty if it can't be read. */
-fun relativeTime(rfc3339: String?, now: Long = System.currentTimeMillis()): String =
-    epochMillis(rfc3339)
-        ?.let { relativeTime(it, now) }.orEmpty()
-
-/** "5 min. ago", "in 2 hr.", "now" (the phone's own words for it would be "0 min. ago"). */
-fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()): String =
-    if (abs(now - millis) < DateUtils.MINUTE_IN_MILLIS) RelativeDateTimeFormatter.getInstance().format(Direction.PLAIN, AbsoluteUnit.NOW)
-    else DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
 
 /** How long ago [rfc3339] was, as "3 years", "5 days" (for account and follow age); null if unreadable. */
 fun ageOf(context: Context, rfc3339: String, now: Long = System.currentTimeMillis()): String? {

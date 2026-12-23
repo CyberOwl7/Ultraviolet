@@ -52,6 +52,11 @@
     <string name="keep_playing_summary">During an ad break, switch to an ad-free copy of the stream when Twitch offers one (possibly in lower quality). Otherwise, or when none is found, the stream pauses until the ads end.</string>
     <string name="ad_replaced">Ad break skipped · backup stream %1$s</string>
     <string name="save">Save</string>
+    <string name="refresh">Refresh</string>
+    <string name="delete">Delete</string>
+    <string name="load_more">Load more</string>
+    <string name="undo">Undo</string>
+    <string name="share">Share</string>
     <string name="web_login_section">twitch.tv login</string>
     <string name="web_login_summary">Logging in to Ultraviolet inside the app signs you in here too. If you skipped the last step of a browser login, or logged in with an older version, sign in once here: the player then asks for streams as you, the way Twitch\'s own player does, so Turbo and subs play without ads even with ad blocking off. The login is never sent to a proxy.</string>
     <string name="web_login_features">For ad-free playback with Turbo or subs, Bits, subscribing, channel point rewards, drops and whisper history. It gives Ultraviolet full access to your Twitch account; it is stored encrypted on this device and only ever sent to Twitch.</string>

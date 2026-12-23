@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
@@ -20,8 +19,10 @@ import app.ultraviolet.twitch.emotes.RoomEmotes
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatTextLook
+import app.ultraviolet.ui.channel.LINE_HEIGHT
 import app.ultraviolet.ui.channel.buildChatText
 import app.ultraviolet.ui.channel.readableNameColor
+import app.ultraviolet.ui.theme.isDark
 
 /**
  * A message in a user card's history, drawn as in chat (badges, coloured name, Twitch and 7TV/BTTV/FFZ emotes,
@@ -41,7 +42,7 @@ fun CardHistoryText(
 ) {
     val loaded by rooms.loaded.collectAsStateWithLifecycle()
     val resolved = remember(message, loaded) { rooms.resolve(message, fallbackRoom = message.channelId) }
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dark = MaterialTheme.colorScheme.isDark
     val muted = MaterialTheme.colorScheme.outline
     val nameColor = readableNameColor(message.color, message.userId, dark)
     val (text, inline) = remember(resolved, badges, decor.channelBadges, decor.prefs, dark, nameColor, muted, fontSize, Cheers.version) {
@@ -52,7 +53,7 @@ fun CardHistoryText(
         text,
         inlineContent = inline,
         fontSize = fontSize,
-        lineHeight = (fontSize.value * 1.45f).sp,
+        lineHeight = fontSize * LINE_HEIGHT,
         fontStyle = if (deleted) FontStyle.Italic else null,
         textDecoration = if (deleted) TextDecoration.LineThrough else null,
         color = if (deleted) muted else MaterialTheme.colorScheme.onSurface,

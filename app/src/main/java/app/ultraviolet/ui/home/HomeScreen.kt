@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,7 +66,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -114,7 +112,9 @@ import app.ultraviolet.R
 import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.twitch.helix.Category
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.common.rememberCrossfadeImage
@@ -138,7 +138,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.animateContentSize
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 
 /**
  * The start screen: Following, Browse, (for moderators of active channels) Mod and Settings as pages, with a
@@ -183,7 +182,16 @@ fun HomeScreen(
     val autoLurkMenu = rememberAutoLurkMenu()
     val unfollow = rememberUnfollowConfirmation()
     var loggingOut by remember { mutableStateOf(false) }
-    if (loggingOut) LogOutDialog(onLogOut = { loggingOut = false; vm.signOut() }, onDismiss = { loggingOut = false })
+    // Logging out takes records off the phone and needs a new login: asked first.
+    if (loggingOut) {
+        ConfirmDialog(
+            stringResource(R.string.log_out_title),
+            stringResource(R.string.log_out_text),
+            stringResource(R.string.log_out),
+            onConfirm = vm::signOut,
+            onDismiss = { loggingOut = false },
+        )
+    }
     var menu by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
     if (showDownloads) app.ultraviolet.ui.downloads.DownloadsDialog(onDismiss = { showDownloads = false })
@@ -312,7 +320,7 @@ fun HomeScreen(
                 val haptics = LocalHapticFeedback.current
                 val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
                 val cleared = stringResource(R.string.multi_cleared)
-                val undo = stringResource(R.string.multi_reset_undo)
+                val undo = stringResource(R.string.undo)
                 val together = pluralStringResource(R.plurals.multi_watch_together, count, count)
                 LaunchedEffect(fabInteractions) {
                     fabInteractions.interactions.collectLatest { interaction ->
@@ -517,24 +525,12 @@ fun HomeScreen(
                                     AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                         // Everyday things first, a moderator's or streamer's tools after them, logging out last.
                                         if (guest) {
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.log_in)) },
-                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Login, null) },
-                                                onClick = { menu = false; actions.logIn() },
-                                            )
+                                            MenuEntry(R.string.log_in, Icons.AutoMirrored.Filled.Login) { menu = false; actions.logIn() }
                                             MenuDivider()
                                         }
                                         // Lists also refresh by pulling them down.
-                                        AppMenuItem(
-                                            text = { Text(stringResource(R.string.nav_refresh)) },
-                                            leadingIcon = { Icon(Icons.Default.Refresh, null) },
-                                            onClick = { menu = false; refreshCurrent() },
-                                        )
-                                        AppMenuItem(
-                                            text = { Text(stringResource(R.string.multi_title)) },
-                                            leadingIcon = { Icon(Icons.Default.GridView, null) },
-                                            onClick = { menu = false; openMultiView() },
-                                        )
+                                        MenuEntry(R.string.refresh, Icons.Default.Refresh) { menu = false; refreshCurrent() }
+                                        MenuEntry(R.string.multi_title, Icons.Default.GridView) { menu = false; openMultiView() }
                                         app.ultraviolet.ui.drops.DropsMenuItem { menu = false }
                                         // Background lurk without opening a channel (streak channels first).
                                         if (!guest) AutoLurkMenuItem(autoLurkMenu) { menu = false }
@@ -544,22 +540,10 @@ fun HomeScreen(
                                         // Moderating and running a channel need an account.
                                         if (!guest) {
                                             MenuDivider()
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.moderation_title)) },
-                                                leadingIcon = { Icon(Icons.Default.Shield, null) },
-                                                onClick = { menu = false; openModeration() },
-                                            )
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.stream_manager_title)) },
-                                                leadingIcon = { Icon(Icons.Default.Videocam, null) },
-                                                onClick = { menu = false; openStreamManager() },
-                                            )
+                                            MenuEntry(R.string.moderation_title, Icons.Default.Shield) { menu = false; openModeration() }
+                                            MenuEntry(R.string.stream_manager_title, Icons.Default.Videocam) { menu = false; openStreamManager() }
                                             MenuDivider()
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.log_out)) },
-                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
-                                                onClick = { menu = false; loggingOut = true },
-                                            )
+                                            MenuEntry(R.string.log_out, Icons.AutoMirrored.Filled.Logout) { menu = false; loggingOut = true }
                                         }
                                     }
                                 }
@@ -613,18 +597,6 @@ private const val NAME_MAX_FRACTION = 0.4f
 private val FLING_VELOCITY = 400.dp
 private const val SCROLL_SLOP = 6f
 private const val LIST_MAX_AGE_MS = 120_000L
-
-/** Logging out takes records off the phone and needs a new login: asked first. */
-@Composable
-private fun LogOutDialog(onLogOut: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.log_out_title)) },
-        text = { Text(stringResource(R.string.log_out_text)) },
-        confirmButton = { TextButton(onClick = onLogOut) { Text(stringResource(R.string.log_out)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
 
 /** Between the ⋮ menu's groups. */
 @Composable

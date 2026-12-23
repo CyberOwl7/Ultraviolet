@@ -160,7 +160,7 @@ fun ChatButtonsMovedDialog(onUndo: () -> Unit, onDismiss: () -> Unit) {
         text = { Text(stringResource(R.string.floating_moved_text)) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.floating_moved_ok)) } },
         dismissButton = {
-            TextButton(onClick = { onUndo(); onDismiss() }) { Text(stringResource(R.string.floating_moved_undo)) }
+            TextButton(onClick = { onUndo(); onDismiss() }) { Text(stringResource(R.string.undo)) }
         },
     )
 }

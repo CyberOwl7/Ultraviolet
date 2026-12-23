@@ -64,6 +64,7 @@ import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.publicapi.EmoteVariant
 import app.ultraviolet.twitch.publicapi.RedeemResult
+import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.clock
@@ -145,8 +146,18 @@ fun RewardsSheet(
             if (tab == 1) {
                 PowerUpsList(ui.powerUps, ui.loading, ui.balance, ui.bits, ui.state, onUse = { using = it }, onGigantify = { gigantifying = it }, onPage)
             } else {
-                QuickRow(quick, ui.quickRedeemMax, onToggle = onQuick, onEdit = { editingLimit = true })
-                if (ui.rewards.isNotEmpty()) FavoritesOnlyRow(ui.favorites.only, onFavoritesOnly)
+                SwitchLine(
+                    stringResource(R.string.rewards_quick), quick, onQuick,
+                    summary = stringResource(R.string.rewards_quick_summary, compactCount(ui.quickRedeemMax)),
+                ) {
+                    IconButton(onClick = { editingLimit = true }) { Icon(Icons.Default.Edit, stringResource(R.string.rewards_quick_edit), Modifier.size(18.dp)) }
+                }
+                if (ui.rewards.isNotEmpty()) {
+                    SwitchLine(
+                        stringResource(R.string.rewards_favorites_only), ui.favorites.only, onFavoritesOnly,
+                        summary = stringResource(R.string.rewards_favorites_only_summary),
+                    )
+                }
                 val shown = ui.favorites.visible(ui.rewards)
                 if (ui.live == false) {
                     Text(
@@ -157,7 +168,7 @@ fun RewardsSheet(
                     )
                 }
                 when {
-                    ui.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    ui.loading -> Loading()
                     ui.rewards.isEmpty() -> Text(
                         stringResource(R.string.rewards_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -223,18 +234,6 @@ internal fun canGigantifyHere(p: ChannelPoints.PowerUp): Boolean =
 internal fun canSkipAsking(r: ChannelPoints.Reward, max: Int): Boolean = !r.inputRequired && r.cost <= max
 
 @Composable
-private fun QuickRow(on: Boolean, max: Int, onToggle: (Boolean) -> Unit, onEdit: () -> Unit) {
-    SwitchLine(stringResource(R.string.rewards_quick), on, onToggle, summary = stringResource(R.string.rewards_quick_summary, compactCount(max))) {
-        IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, stringResource(R.string.rewards_quick_edit), Modifier.size(18.dp)) }
-    }
-}
-
-@Composable
-private fun FavoritesOnlyRow(on: Boolean, onToggle: (Boolean) -> Unit) {
-    SwitchLine(stringResource(R.string.rewards_favorites_only), on, onToggle, summary = stringResource(R.string.rewards_favorites_only_summary))
-}
-
-@Composable
 private fun QuickLimitDialog(current: Int, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(current.toString()) }
     val value = text.toIntOrNull()
@@ -251,8 +250,8 @@ private fun QuickLimitDialog(current: Int, onSave: (Int) -> Unit, onDismiss: () 
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        confirmButton = { TextButton(onClick = { value?.let(onSave) }, enabled = value != null) { Text(stringResource(R.string.rewards_quick_limit_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rewards_cancel)) } },
+        confirmButton = { TextButton(onClick = { value?.let(onSave) }, enabled = value != null) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -279,7 +278,7 @@ private fun ColumnScope.PowerUpsList(
         modifier = Modifier.padding(vertical = 8.dp),
     )
     when {
-        loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        loading -> Loading()
         pointsOnes.isEmpty() -> Text(
             stringResource(R.string.rewards_power_ups_empty),
             style = MaterialTheme.typography.bodyMedium,
@@ -552,7 +551,7 @@ private fun RedeemDialog(r: ChannelPoints.Reward, onConfirm: (String?) -> Unit, 
                 Text(stringResource(R.string.rewards_redeem_for, compactCount(r.cost.coerceAtLeast(0))))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rewards_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -613,7 +612,7 @@ private fun PowerUpDialog(
                 if (chosen || modified) {
                     when (emotes) {
                         PowerUpEmotes.Idle, PowerUpEmotes.Loading ->
-                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            Loading()
                         PowerUpEmotes.Failed -> Text(
                             stringResource(R.string.power_up_emotes_failed),
                             color = MaterialTheme.colorScheme.error,
@@ -660,7 +659,7 @@ private fun PowerUpDialog(
                 Text(stringResource(R.string.rewards_redeem_for, compactCount(p.cost.coerceAtLeast(0))))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rewards_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -750,7 +749,7 @@ private fun GigantifyDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
                 when {
-                    ownEmotes == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    ownEmotes == null -> Loading()
                     offered.isEmpty() -> Text(stringResource(R.string.power_up_gigantify_none), modifier = Modifier.padding(top = 12.dp))
                     else -> {
                         Text(stringResource(R.string.power_up_gigantify_pick), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
@@ -766,6 +765,6 @@ private fun GigantifyDialog(
                 Text(stringResource(R.string.power_up_bits_for, compactCount((p.bits ?: 0).coerceAtLeast(0))))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rewards_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

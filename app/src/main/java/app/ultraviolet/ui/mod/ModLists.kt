@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +46,7 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.helix.BannedUser
 import app.ultraviolet.twitch.helix.BlockedTerm
 import app.ultraviolet.twitch.helix.ChannelMember
+import app.ultraviolet.ui.common.TextTab
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,12 +186,12 @@ fun ModListsSheet(channelId: String, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 560.dp)) {
             PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.mod_blocked_terms)) })
-                Tab(tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.mod_banned_list)) })
+                TextTab(R.string.mod_blocked_terms, tab == 0) { tab = 0 }
+                TextTab(R.string.mod_banned_list, tab == 1) { tab = 1 }
                 // Twitch lists VIPs and moderators only to the broadcaster.
                 if (state.ownChannel) {
-                    Tab(tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.mod_vips_list)) })
-                    Tab(tab == 3, onClick = { tab = 3 }, text = { Text(stringResource(R.string.mod_mods_list)) })
+                    TextTab(R.string.mod_vips_list, tab == 2) { tab = 2 }
+                    TextTab(R.string.mod_mods_list, tab == 3) { tab = 3 }
                 }
             }
             state.error?.let {
@@ -266,7 +266,7 @@ private fun BannedTab(state: ModListsState, vm: ModListsViewModel) {
                 }
             }
             if (state.bannedCursor != null) item {
-                TextButton(onClick = { vm.loadBanned(state.bannedCursor) }, modifier = Modifier.padding(8.dp)) { Text(stringResource(R.string.mod_load_more)) }
+                TextButton(onClick = { vm.loadBanned(state.bannedCursor) }, modifier = Modifier.padding(8.dp)) { Text(stringResource(R.string.load_more)) }
             }
         }
     }

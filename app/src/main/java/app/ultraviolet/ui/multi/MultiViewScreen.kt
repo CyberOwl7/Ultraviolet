@@ -54,7 +54,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Hearing
@@ -115,13 +114,14 @@ import app.ultraviolet.multi.MultiLayout
 import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.playback.Ear
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.ChoiceMenuItem
 import app.ultraviolet.ui.common.LabelBadge
 import app.ultraviolet.ui.common.LightStatusBarIcons
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 
 /**
  * Several streams at once: Grid, Focus (one large) or Stack. Tap a stream to hear only it; its speaker icon adds it to
@@ -161,7 +161,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
         onDispose { view.keepScreenOn = false }
     }
 
-    LightStatusBarIcons(activity)
+    LightStatusBarIcons()
     Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().imePadding()
             // Landscape: the camera cutout sits at a side; keep the tiles' names and the chat box clear of it.
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
@@ -203,7 +203,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                 IconButton(onClick = { chat = !chat }, enabled = tiles.isNotEmpty()) {
                     Icon(
                         if (chat) Icons.AutoMirrored.Filled.Chat else Icons.AutoMirrored.Outlined.Chat,
-                        stringResource(if (chat) R.string.multi_chat_hide else R.string.multi_chat_show),
+                        stringResource(if (chat) R.string.hide_chat else R.string.show_chat),
                     )
                 }
                 IconButton(onClick = { adding = true }, enabled = tiles.size < MultiStreams.MAX) {
@@ -225,7 +225,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = vm::undoResetNow) { Text(stringResource(R.string.multi_reset_undo), color = MaterialTheme.colorScheme.inversePrimary) }
+                TextButton(onClick = vm::undoResetNow) { Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary) }
             }
         }
         MultiChatSplit(
@@ -511,18 +511,10 @@ private fun TileMenu(
 ) {
     AppDropdownMenu(expanded, onDismissRequest = onDismiss, fromEdge = 8.dp) {
         if (!heard || heardCount > 1) {
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_listen)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, null) },
-                onClick = { onDismiss(); vm.listenTo(tile.login) },
-            )
+            MenuEntry(R.string.multi_listen, Icons.AutoMirrored.Filled.VolumeUp) { onDismiss(); vm.listenTo(tile.login) }
         }
         if (count > 1) {
-            AppMenuItem(
-                text = { Text(stringResource(if (heard) R.string.multi_mute_this else R.string.multi_also_hear)) },
-                leadingIcon = { Icon(if (heard) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, null) },
-                onClick = { onDismiss(); vm.setHeard(tile.login, !heard) },
-            )
+            MenuEntry(if (heard) R.string.multi_mute_this else R.string.multi_also_hear, if (heard) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp) { onDismiss(); vm.setHeard(tile.login, !heard) }
         }
         // Where its sound goes; picking an ear also makes it heard.
         listOf(
@@ -530,51 +522,22 @@ private fun TileMenu(
             Ear.Left to R.string.multi_ear_left,
             Ear.Right to R.string.multi_ear_right,
         ).forEach { (option, label) ->
-            AppMenuItem(
-                text = { Text(stringResource(label)) },
-                leadingIcon = { Icon(Icons.Default.Headphones, null) },
-                trailingIcon = if (ear == option) ({ Icon(Icons.Default.Check, null) }) else null,
-                onClick = { onDismiss(); vm.setEar(tile.login, option) },
-            )
+            ChoiceMenuItem(stringResource(label), ear == option, onClick = { onDismiss(); vm.setEar(tile.login, option) }, icon = Icons.Default.Headphones)
         }
         if (heard && heardCount > 1) {
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_split_ears)) },
-                leadingIcon = { Icon(Icons.Default.Hearing, null) },
-                onClick = { onDismiss(); vm.splitEars() },
-            )
+            MenuEntry(R.string.multi_split_ears, Icons.Default.Hearing) { onDismiss(); vm.splitEars() }
         }
         if (index > 0) {
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_make_main)) },
-                leadingIcon = { Icon(Icons.Default.Star, null) },
-                onClick = { onDismiss(); vm.move(tile.login, 0) },
-            )
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_move_earlier)) },
-                leadingIcon = { Icon(Icons.Default.ArrowUpward, null) },
-                onClick = { onDismiss(); vm.move(tile.login, index - 1) },
-            )
+            MenuEntry(R.string.multi_make_main, Icons.Default.Star) { onDismiss(); vm.move(tile.login, 0) }
+            MenuEntry(R.string.multi_move_earlier, Icons.Default.ArrowUpward) { onDismiss(); vm.move(tile.login, index - 1) }
         }
         if (index < count - 1) {
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_move_later)) },
-                leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
-                onClick = { onDismiss(); vm.move(tile.login, index + 1) },
-            )
+            MenuEntry(R.string.multi_move_later, Icons.Default.ArrowDownward) { onDismiss(); vm.move(tile.login, index + 1) }
         }
-        AppMenuItem(
-            text = { Text(stringResource(R.string.multi_open_channel)) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
-            onClick = { onDismiss(); openChannel(tile.login) },
-        )
+        MenuEntry(R.string.multi_open_channel, Icons.AutoMirrored.Filled.OpenInNew) { onDismiss(); openChannel(tile.login) }
         app.ultraviolet.ui.player.NightModeMenuItem(onPicked = onDismiss)
         app.ultraviolet.ui.player.SleepTimerMenuItem(onPicked = onDismiss)
-        AppMenuItem(
-            text = { Text(stringResource(R.string.multi_remove)) },
-            leadingIcon = { Icon(Icons.Default.Close, null) },
-            onClick = { onDismiss(); vm.remove(tile.login) },
-        )
+        MenuEntry(R.string.multi_remove, Icons.Default.Close) { onDismiss(); vm.remove(tile.login) }
     }
 }
 

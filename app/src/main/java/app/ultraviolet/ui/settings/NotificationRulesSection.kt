@@ -35,6 +35,7 @@ import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.notify.NotifyPrefs
 import app.ultraviolet.notify.NotifyScope
 import app.ultraviolet.notify.QuietMode
+import app.ultraviolet.ui.common.ChipChoices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay

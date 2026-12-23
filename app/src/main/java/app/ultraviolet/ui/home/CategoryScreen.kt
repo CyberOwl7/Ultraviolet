@@ -9,16 +9,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -38,6 +33,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.getStreamsByGames
+import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.rememberStreamGrid
@@ -125,12 +121,8 @@ fun CategoryScreen(
     val actions = LocalAppActions.current
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(vm.route.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                // Follow the category (a row on Following) and alerts when followed channels play it.
-                actions = { FollowCategoryActions(vm.route.id, vm.route.name) },
-            )
+            // Follow the category (a row on Following) and alerts when followed channels play it.
+            BackTopBar(vm.route.name, onBack = onBack) { FollowCategoryActions(vm.route.id, vm.route.name) }
         },
     ) { padding ->
         val pinch = rememberStreamGrid()
@@ -160,7 +152,7 @@ fun CategoryScreen(
                 if (state.cursor != null || (state.loading && state.streams != null)) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            if (state.loading) CircularProgressIndicator() else OutlinedButton(onClick = { vm.load(reset = false) }) { Text(stringResource(R.string.nav_load_more)) }
+                            if (state.loading) CircularProgressIndicator() else OutlinedButton(onClick = { vm.load(reset = false) }) { Text(stringResource(R.string.load_more)) }
                         }
                     }
                 }

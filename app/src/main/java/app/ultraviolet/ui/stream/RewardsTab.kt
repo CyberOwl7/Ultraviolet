@@ -37,6 +37,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.CustomReward
 import app.ultraviolet.twitch.helix.Redemption
 import app.ultraviolet.twitch.helix.RewardDraft
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.SwitchLine
 import java.time.Instant
 
@@ -60,7 +61,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
             item {
                 SectionCard(stringResource(R.string.rewards_unavailable)) {
                     Text(reason.resolve())
-                    TextButton(onClick = { vm.loadRewards() }) { Text(stringResource(R.string.stream_retry)) }
+                    TextButton(onClick = { vm.loadRewards() }) { Text(stringResource(R.string.try_again)) }
                 }
             }
             return@LazyColumn
@@ -79,7 +80,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                TextButton(onClick = { vm.loadRewards() }, enabled = !state.loading) { Text(stringResource(R.string.stream_refresh)) }
+                TextButton(onClick = { vm.loadRewards() }, enabled = !state.loading) { Text(stringResource(R.string.refresh)) }
             }
         }
         if (state.queue.isEmpty() && !state.loading) item { Hint(stringResource(R.string.rewards_queue_empty)) }
@@ -130,7 +131,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
         ConfirmDialog(
             stringResource(R.string.rewards_delete),
             stringResource(R.string.rewards_delete_text, reward.title),
-            stringResource(R.string.stream_delete),
+            stringResource(R.string.delete),
             onConfirm = { vm.deleteReward(reward) },
             onDismiss = { deleteReward = null },
         )
@@ -201,7 +202,7 @@ private fun RewardCard(
                     TextButton(onClick = onPause) {
                         Text(stringResource(if (reward.isPaused) R.string.rewards_resume else R.string.rewards_pause))
                     }
-                    TextButton(onClick = onDelete) { Text(stringResource(R.string.stream_delete)) }
+                    TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
                 } else {
                     TextButton(onClick = onCopy) { Text(stringResource(R.string.rewards_copy)) }
                 }

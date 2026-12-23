@@ -26,8 +26,8 @@ import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.channel.formatFullTime
 import app.ultraviolet.ui.channel.sentAtMillis
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.relativeTime
 import app.ultraviolet.ui.mod.ageOf
-import app.ultraviolet.ui.mod.relativeTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

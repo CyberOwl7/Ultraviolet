@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,11 +31,12 @@ import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.ui.common.CheckLine
+import app.ultraviolet.ui.common.ChipChoices
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.PredictionEnd
-import app.ultraviolet.ui.common.percent
 import app.ultraviolet.ui.theme.PredictionBlue
 import app.ultraviolet.ui.theme.PredictionPink
 
@@ -145,12 +145,8 @@ private fun PollView(poll: Poll, now: Long) {
         else -> poll.status.lowercase().replaceFirstChar { it.uppercase() }
     }
     Hint(status)
-    val total = poll.totalVotes
     poll.choices.forEach { c ->
-        VoteRow(
-            c.title, stringResource(R.string.poll_votes, c.votes, percent(c.votes.toLong(), total.toLong())),
-            if (total == 0) 0f else c.votes.toFloat() / total, won = false,
-        )
+        VoteRow(c.title, c.votes.toLong(), poll.totalVotes.toLong(), won = false) { percent -> stringResource(R.string.poll_votes, c.votes, percent) }
     }
 }
 
@@ -174,14 +170,11 @@ private fun PredictionView(p: Prediction, now: Long) {
             i == 0 -> PredictionBlue
             else -> PredictionPink
         }
-        VoteRow(
-            o.title, stringResource(R.string.prediction_outcome_stats, o.users, o.channelPoints, percent(o.channelPoints, totalPoints)),
-            if (totalPoints == 0L) 0f else o.channelPoints.toFloat() / totalPoints,
-            won = o.id == p.winningOutcomeId, color = color,
-        )
+        VoteRow(o.title, o.channelPoints, totalPoints, won = o.id == p.winningOutcomeId, color = color) { percent ->
+            stringResource(R.string.prediction_outcome_stats, o.users, o.channelPoints, percent)
+        }
     }
 }
-
 
 @Composable
 private fun PollForm(enabled: Boolean, onCreate: (String, List<String>, Int, Int?) -> Unit) {
@@ -201,9 +194,7 @@ private fun PollForm(enabled: Boolean, onCreate: (String, List<String>, Int, Int
     )
     ChoiceFields(choices, max = 5, label = R.string.poll_choice, onChange = { choices = it })
     Text(stringResource(R.string.poll_duration), style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        POLL_DURATIONS.forEach { s -> FilterChip(selected = duration == s, onClick = { duration = s }, label = { Text(clock(s.toLong())) }) }
-    }
+    ChipChoices(POLL_DURATIONS, duration, { duration = it }, Modifier) { clock(it.toLong()) }
     CheckLine(stringResource(R.string.poll_points_voting), pointsOn, { pointsOn = it })
     if (pointsOn) NumberField(points, { points = it }, stringResource(R.string.poll_points_per_vote))
     val filled = choices.map { it.trim() }.filter { it.isNotEmpty() }
@@ -232,9 +223,7 @@ private fun PredictionForm(enabled: Boolean, onCreate: (String, List<String>, In
     )
     ChoiceFields(outcomes, max = 10, label = R.string.prediction_outcome, onChange = { outcomes = it })
     Text(stringResource(R.string.prediction_window), style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PREDICTION_WINDOWS.forEach { s -> FilterChip(selected = window == s, onClick = { window = s }, label = { Text(clock(s.toLong())) }) }
-    }
+    ChipChoices(PREDICTION_WINDOWS, window, { window = it }, Modifier) { clock(it.toLong()) }
     val filled = outcomes.map { it.trim() }.filter { it.isNotEmpty() }
     Button(
         onClick = {

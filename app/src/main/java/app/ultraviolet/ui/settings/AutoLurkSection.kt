@@ -41,6 +41,7 @@ import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.AutoLurkPrefs
 import app.ultraviolet.streaks.BackgroundLurk
 import app.ultraviolet.streaks.StreakWorker
+import app.ultraviolet.ui.common.ChipChoices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted

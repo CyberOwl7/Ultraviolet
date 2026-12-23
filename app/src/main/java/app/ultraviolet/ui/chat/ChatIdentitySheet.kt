@@ -54,6 +54,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.publicapi.ChatIdentity
 import app.ultraviolet.twitch.publicapi.IdentityBadge
 import app.ultraviolet.twitch.publicapi.NamedChatColor
+import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.common.parseHexColor
 import coil3.compose.AsyncImage
@@ -107,7 +108,7 @@ fun ChatIdentitySheet(vm: ChatIdentityViewModel, channelName: String, onPage: ((
             when {
                 !hasWebLogin -> Note(stringResource(R.string.identity_needs_web_login))
                 identity == null && ui.loadFailed -> Note(stringResource(R.string.identity_load_failed))
-                identity == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                identity == null -> Loading(32.dp)
                 else -> {
                     LastChange(ui, onPage)
                     Preview(identity, channelName)

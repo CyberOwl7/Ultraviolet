@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +41,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.publicapi.BitsResult
 import app.ultraviolet.twitch.publicapi.BitsSpend
 import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.theme.TwitchPurple
 import app.ultraviolet.ui.theme.twitchPurpleText
@@ -146,14 +146,12 @@ fun BitsSheet(
     }
     if (confirming && amount != null) {
         val shown = exact(amount)
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.bits_cheer_confirm_title, shown)) },
-            text = { Text(stringResource(R.string.bits_cheer_confirm, shown, channel)) },
-            confirmButton = {
-                TextButton(onClick = { confirming = false; onCheer(amount, message) }) { Text(stringResource(R.string.bits_cheer_button, shown)) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.rewards_cancel)) } },
+        ConfirmDialog(
+            stringResource(R.string.bits_cheer_confirm_title, shown),
+            stringResource(R.string.bits_cheer_confirm, shown, channel),
+            stringResource(R.string.bits_cheer_button, shown),
+            onConfirm = { onCheer(amount, message) },
+            onDismiss = { confirming = false },
         )
     }
 }

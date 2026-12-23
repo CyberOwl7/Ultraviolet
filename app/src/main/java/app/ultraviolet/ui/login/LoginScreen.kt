@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.login
 
-import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,12 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -45,7 +41,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Browser
-import kotlinx.coroutines.launch
+import app.ultraviolet.ui.common.rememberCopy
 
 /** The login screen shown while logged out: the login flow plus "Continue without login". */
 @Composable
@@ -71,8 +67,7 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
     }
     val expired by vm.expiredAccount.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val copy = rememberCopy()
 
     Column(
         modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -117,9 +112,7 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
                     }
                 }) { Text(stringResource(R.string.login_open_twitch)) }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = {
-                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("code", s.code.userCode))) }
-                }) { Text(stringResource(R.string.login_copy_code)) }
+                OutlinedButton(onClick = { copy("code", s.code.userCode) }) { Text(stringResource(R.string.login_copy_code)) }
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)

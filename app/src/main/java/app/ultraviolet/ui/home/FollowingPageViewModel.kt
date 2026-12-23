@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelAvatars
 import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.channels.FollowedCategories
 import app.ultraviolet.channels.LiveSeen
 import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.follows.Follows
@@ -67,12 +68,15 @@ class FollowingPageViewModel @Inject constructor(
     mutedChannels: app.ultraviolet.channels.MutedChannels,
     private val streaks: WatchStreaks,
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
+    categories: FollowedCategories,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FollowingPageState())
     /** The page without muted channels (they stay followed on Twitch; MutedChannels). */
     val state: StateFlow<FollowingPageState> = kotlinx.coroutines.flow.combine(_state, mutedChannels.ids) { s, muted ->
         if (muted.isEmpty()) s else s.copy(feed = s.feed?.without(muted), activity = s.activity?.filter { it.channelId !in muted })
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, FollowingPageState())
+    /** Read ahead: a row that joins the list after it has drawn would sit above the screen's top edge, unseen. */
+    val followedCategories = categories.list.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
     private var job: Job? = null
     private var activityJob: Job? = null
     private var activityAtMs = 0L

@@ -189,7 +189,7 @@ private fun UpdateStatus(
                 )
                 state.update?.let { u ->
                     if (!canInstall) UnknownSourcesNote(context)
-                    Button(onClick = { onInstall(u) }, enabled = canInstall) { Text(stringResource(R.string.update_retry)) }
+                    Button(onClick = { onInstall(u) }, enabled = canInstall) { Text(stringResource(R.string.try_again)) }
                 }
             }
         }
@@ -242,7 +242,7 @@ private fun TokenDialog(hasToken: Boolean, onSave: (String) -> Unit, onDismiss: 
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.update_token_save)) } },
+        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.save)) } },
         dismissButton = {
             Row {
                 if (hasToken) TextButton(onClick = { onSave("") }) { Text(stringResource(R.string.update_token_remove)) }
@@ -322,7 +322,7 @@ fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) 
             if (state is UpdateState.Available) {
                 TextButton(onClick = { vm.install(update) }, enabled = canInstall) { Text(stringResource(R.string.update_install)) }
             } else if (!busy) {
-                TextButton(onClick = close) { Text(stringResource(R.string.update_close)) }
+                TextButton(onClick = close) { Text(stringResource(R.string.close)) }
             }
         },
         dismissButton = {

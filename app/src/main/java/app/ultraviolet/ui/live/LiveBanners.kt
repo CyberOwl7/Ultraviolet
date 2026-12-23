@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -44,6 +43,7 @@ import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.theme.Flame
+import app.ultraviolet.ui.theme.isDark
 import kotlinx.coroutines.delay
 
 /** The viewer's live banners over the chat (inside ChatBanners): pinned message, hype train, prediction, poll. */
@@ -80,7 +80,7 @@ private fun PinBanner(pin: PinnedChat, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            val nameColor = readableNameColor(pin.senderColor, pin.senderId, dark = MaterialTheme.colorScheme.background.luminance() < 0.5f)
+            val nameColor = readableNameColor(pin.senderColor, pin.senderId, dark = MaterialTheme.colorScheme.isDark)
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = nameColor, fontWeight = FontWeight.Bold)) { append(pin.senderName) }

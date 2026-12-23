@@ -18,7 +18,6 @@
     <string name="whispers_delete">Delete conversation</string>
     <string name="whispers_delete_title">Delete this conversation?</string>
     <string name="whispers_delete_text">The messages with %1$s go from the app. Twitch keeps its own copy.</string>
-    <string name="whispers_delete_confirm">Delete</string>
     <string name="whispers_not_logged_in">Log in to whisper</string>
     <string name="whispers_send_failed">The whisper wasn\'t sent</string>
     <string name="whispers_card_action">Whisper</string>

@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.channel
 
-import android.widget.Toast
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
@@ -31,8 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -81,11 +78,11 @@ import app.ultraviolet.settings.GestureAction
 import app.ultraviolet.settings.ResizeMode
 import app.ultraviolet.twitch.playback.VideoCodec
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.FullscreenButton
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.WhileOpen
-import app.ultraviolet.ui.common.canTurnScreen
 import app.ultraviolet.ui.player.ClipDialog
 import app.ultraviolet.ui.player.ClipViewModel
 import app.ultraviolet.ui.player.PlaybackStatusOverlay
@@ -155,7 +152,8 @@ fun PlayerBox(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onPip: (() -> Unit)?,
-    onToggleFullscreen: () -> Unit,
+    /** Null where the app can't turn the screen (rememberFullscreenToggle). */
+    onToggleFullscreen: (() -> Unit)?,
     onToggleChat: () -> Unit,
     adBreak: AdBreak?,
     showSupportToggle: Boolean,
@@ -193,16 +191,15 @@ fun PlayerBox(
     val clips: ClipViewModel = hiltViewModel()
     var volumeBeforeMute by remember { mutableFloatStateOf(1f) }
     val haptics = LocalHapticFeedback.current
-    val canTurn = canTurnScreen()
     val onGesture: (GestureAction) -> Unit = { action ->
         if (uiPrefs.gestureHaptics && action != GestureAction.None) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         when (action) {
             GestureAction.None -> Unit
             GestureAction.ToggleControls -> { controls = !controls; poke() }
             // Chat is always under the video in portrait: there, "hide chat" means fullscreen.
-            GestureAction.ToggleChat -> if (landscape) onToggleChat() else onToggleFullscreen()
+            GestureAction.ToggleChat -> if (landscape) onToggleChat() else onToggleFullscreen?.invoke()
             // Where the app can't turn the screen, hiding the chat is what makes the video larger.
-            GestureAction.ToggleFullscreen -> if (landscape && !canTurn) onToggleChat() else onToggleFullscreen()
+            GestureAction.ToggleFullscreen -> if (onToggleFullscreen != null) onToggleFullscreen() else if (landscape) onToggleChat()
             GestureAction.PlayPause -> player?.let { if (it.isPlaying) it.pause() else { it.seekToDefaultPosition(); it.play() } }
             GestureAction.Mute -> player?.let {
                 if (it.volume > 0f) { volumeBeforeMute = it.volume; it.volume = 0f } else it.volume = volumeBeforeMute
@@ -422,15 +419,7 @@ fun PlayerBox(
                             Icon(Icons.AutoMirrored.Filled.Chat, stringResource(if (chatVisible) R.string.hide_chat else R.string.show_chat), tint = Color.White)
                         }
                     }
-                    if (canTurn) {
-                        IconButton(onClick = onToggleFullscreen) {
-                            Icon(
-                                if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                stringResource(if (landscape) R.string.video_exit_fullscreen else R.string.fullscreen),
-                                tint = Color.White,
-                            )
-                        }
-                    }
+                    if (onToggleFullscreen != null) FullscreenButton(landscape, onToggleFullscreen)
                 }
             }
         }
@@ -640,9 +629,7 @@ private fun NeedsTwitchMessage(login: String, onRetry: () -> Unit) {
         Text(stringResource(R.string.player_needs_integrity), color = Color.White, textAlign = TextAlign.Center)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             OutlinedButton(onClick = {
-                if (!Browser.open(context, twitchChannelUrl(login, mobile = true))) {
-                    Toast.makeText(context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
-                }
+                Browser.openOrTell(context, twitchChannelUrl(login, mobile = true))
             }) { Text(stringResource(R.string.player_watch_on_twitch), color = Color.White) }
             OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.try_again), color = Color.White) }
         }
@@ -723,10 +710,10 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
     }
 }
 
-
 private const val MIN_UNMUTED = 0.1f
-private val TOP_SCRIM = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))
-private val BOTTOM_SCRIM = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))
+/** Behind the controls over a video, so they read on any picture. */
+internal val TOP_SCRIM = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))
+internal val BOTTOM_SCRIM = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))
 
 data class PlayerUiState(
     val playing: Boolean = false,

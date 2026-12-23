@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.pinchGrid
 import app.ultraviolet.ui.common.rememberPinchGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -73,7 +74,6 @@ import app.ultraviolet.twitch.helix.User
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 
 /**
  * The emote picker: only emotes usable in this channel ([EmoteCatalog][app.ultraviolet.twitch.emotes.EmoteCatalog]),
@@ -269,22 +269,14 @@ private fun EmoteCell(emote: Emote, actions: EmoteActions) {
         }
         AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val favorite = actions.usage.isFavorite(emote.key)
-            AppMenuItem(
-                text = { Text(stringResource(if (favorite) R.string.emote_info_unfavorite else R.string.emote_info_favorite)) },
-                leadingIcon = { Icon(if (favorite) Icons.Default.Star else Icons.Outlined.StarBorder, null) },
-                onClick = {
-                    menu = false
-                    actions.onToggleFavorite(emote)
-                },
-            )
-            AppMenuItem(
-                text = { Text(stringResource(R.string.emote_info_details)) },
-                leadingIcon = { Icon(Icons.Outlined.Info, null) },
-                onClick = {
-                    menu = false
-                    actions.onInfo(emote)
-                },
-            )
+            MenuEntry(if (favorite) R.string.emote_info_unfavorite else R.string.emote_info_favorite, if (favorite) Icons.Default.Star else Icons.Outlined.StarBorder) {
+                menu = false
+                actions.onToggleFavorite(emote)
+            }
+            MenuEntry(R.string.emote_info_details, Icons.Outlined.Info) {
+                menu = false
+                actions.onInfo(emote)
+            }
         }
     }
 }

@@ -40,9 +40,10 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.gql.FollowResult
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.ConfirmDialog
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.settings.rememberLurkSetup
-import app.ultraviolet.ui.stream.ConfirmDialog
 import app.ultraviolet.websession.WebSessionPurpose
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import app.ultraviolet.ui.common.AppMenuItem
 
 /** A channel as the menus and follow actions need it. */
 data class ChannelRef(val id: String, val login: String, val displayName: String, val avatarUrl: String = "") {
@@ -210,57 +210,24 @@ fun ChannelMenuItems(
 ) {
     val actions = LocalAppActions.current
     if (inMulti != null) {
-        AppMenuItem(
-            text = { Text(stringResource(R.string.multi_add_to)) },
-            leadingIcon = { Icon(Icons.Default.GridView, null) },
-            enabled = !inMulti,
-            onClick = { onDismiss(); onAddToMulti() },
-        )
+        MenuEntry(R.string.multi_add_to, Icons.Default.GridView, enabled = !inMulti) { onDismiss(); onAddToMulti() }
     }
-    AppMenuItem(
-        text = { Text(stringResource(R.string.profile_open)) },
-        leadingIcon = { Icon(Icons.Default.AccountBox, null) },
-        onClick = { onDismiss(); actions.openProfile(channel.login) },
-    )
+    MenuEntry(R.string.profile_open, Icons.Default.AccountBox) { onDismiss(); actions.openProfile(channel.login) }
     if (loggedIn) {
-        AppMenuItem(
-            text = {
-                Text(
-                    stringResource(
-                        when (following) {
-                            true -> R.string.nav_unfollow
-                            false -> R.string.nav_follow
-                            null -> R.string.nav_follow_checking
-                        },
-                    ),
-                )
-            },
-            leadingIcon = { Icon(if (following == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
-            enabled = following != null,
-            onClick = {
-                onDismiss()
-                if (following == true) onUnfollowRequest() else onFollow()
-            },
-        )
+        val label = when (following) {
+            true -> R.string.nav_unfollow
+            false -> R.string.nav_follow
+            null -> R.string.nav_follow_checking
+        }
+        MenuEntry(label, if (following == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder, enabled = following != null) {
+            onDismiss()
+            if (following == true) onUnfollowRequest() else onFollow()
+        }
+        MenuEntry(if (lurked) R.string.lurk_list_turn_off else R.string.lurk_list_turn_on, if (lurked) Icons.Default.HeadsetOff else Icons.Default.Headphones) { onDismiss(); onLurked(!lurked) }
     }
-    if (loggedIn) {
-        AppMenuItem(
-            text = { Text(stringResource(if (lurked) R.string.lurk_list_turn_off else R.string.lurk_list_turn_on)) },
-            leadingIcon = { Icon(if (lurked) Icons.Default.HeadsetOff else Icons.Default.Headphones, null) },
-            onClick = { onDismiss(); onLurked(!lurked) },
-        )
-    }
-    AppMenuItem(
-        text = { Text(stringResource(if (saved) R.string.channel_unsave else R.string.channel_save)) },
-        leadingIcon = { Icon(if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null) },
-        onClick = { onDismiss(); onSaved(!saved) },
-    )
+    MenuEntry(if (saved) R.string.channel_unsave else R.string.channel_save, if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder) { onDismiss(); onSaved(!saved) }
     if (muted != null) {
-        AppMenuItem(
-            text = { Text(stringResource(if (muted) R.string.channel_unmute else R.string.channel_mute)) },
-            leadingIcon = { Icon(if (muted) Icons.Default.Visibility else Icons.Default.VisibilityOff, null) },
-            onClick = { onDismiss(); onMuted(!muted) },
-        )
+        MenuEntry(if (muted) R.string.channel_unmute else R.string.channel_mute, if (muted) Icons.Default.Visibility else Icons.Default.VisibilityOff) { onDismiss(); onMuted(!muted) }
     }
 }
 
@@ -310,9 +277,7 @@ fun FollowDialogs(vm: FollowActionsViewModel, confirmUnfollow: ChannelRef?, onCo
     val p = problem ?: return
     val openOnTwitch = {
         vm.problemShown()
-        if (!Browser.open(context, twitchChannelUrl(p.channel.login, mobile = true))) {
-            Toast.makeText(context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
-        }
+        Browser.openOrTell(context, twitchChannelUrl(p.channel.login, mobile = true))
     }
     AlertDialog(
         onDismissRequest = vm::problemShown,
@@ -350,7 +315,7 @@ fun FollowDialogs(vm: FollowActionsViewModel, confirmUnfollow: ChannelRef?, onCo
                         TextButton(onClick = { vm.problemShown(); vm.setSaved(p.channel, true) }) { Text(stringResource(R.string.nav_save_instead)) }
                     }
                 }
-                else -> TextButton(onClick = vm::problemShown) { Text(stringResource(R.string.nav_close)) }
+                else -> TextButton(onClick = vm::problemShown) { Text(stringResource(R.string.close)) }
             }
         },
     )

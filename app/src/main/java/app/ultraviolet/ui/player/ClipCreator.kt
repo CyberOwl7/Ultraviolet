@@ -1,7 +1,6 @@
 package app.ultraviolet.ui.player
 
 import app.ultraviolet.debug.DebugLog
-import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,11 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +32,7 @@ import app.ultraviolet.twitch.gql.ClipLinks
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.createClip
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.rememberCopy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,8 +118,7 @@ class ClipViewModel @Inject constructor(
 fun ClipDialog(vm: ClipViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val copy = rememberCopy()
     when (val s = state) {
         ClipState.Idle -> Unit
         ClipState.Creating -> AlertDialog(
@@ -159,11 +155,11 @@ fun ClipDialog(vm: ClipViewModel) {
                 TextButton(onClick = {
                     val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s.url)
                     context.startActivity(Intent.createChooser(share, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }) { Text(stringResource(R.string.clip_share)) }
+                }) { Text(stringResource(R.string.share)) }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("clip", s.url))) }
+                    copy("clip", s.url)
                     vm.dismiss()
                 }) { Text(stringResource(R.string.clip_copy)) }
             },

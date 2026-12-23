@@ -22,5 +22,4 @@
     <string name="chat_history_archive_url">Chat log service</string>
     <string name="chat_history_archive_url_help">The address of a chat log service with the justlog or rustlog API. Each logs its own list of channels; leave it empty for the default, %1$s.</string>
     <string name="chat_history_archive_url_invalid">Not a web address</string>
-    <string name="chat_history_archive_url_save">Save</string>
 </resources>

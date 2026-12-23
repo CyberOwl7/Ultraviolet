@@ -7,14 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +29,6 @@ import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.StreakChannel
 import app.ultraviolet.streaks.StreakPrefs
 import app.ultraviolet.streaks.WatchStreaks
-import app.ultraviolet.ui.common.ChipRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -102,18 +95,6 @@ private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
 /** A channel list as chips; tapping one takes it off ([remove], labelled by [removeLabel]). */
 @Composable
 private fun ChannelChips(channels: List<StreakChannel>, @StringRes none: Int, @StringRes removeLabel: Int, remove: (String, String) -> Unit) {
-    if (channels.isEmpty()) {
-        Hint(stringResource(none))
-        return
-    }
-    ChipRow(Modifier.padding(horizontal = 16.dp)) {
-        channels.forEach { c ->
-            InputChip(
-                selected = false,
-                onClick = { remove(c.id, c.login) },
-                label = { Text(c.login) },
-                trailingIcon = { Icon(Icons.Default.Close, stringResource(removeLabel, c.login), Modifier.size(16.dp)) },
-            )
-        }
-    }
+    if (channels.isEmpty()) Hint(stringResource(none))
+    else RemovableChips(channels, { it.login }, removeLabel) { remove(it.id, it.login) }
 }

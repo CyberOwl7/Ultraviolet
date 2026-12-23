@@ -191,6 +191,7 @@ fun SettingsScreen(
     ) { padding ->
         // A fresh list per page, so each opens at its top.
         key(page) {
+        val hits = remember(search, searchTexts) { SettingsSearch.find(search, searchTexts) }
         LazyColumn(Modifier.padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding)) {
             when (page) {
                 null -> {
@@ -208,7 +209,6 @@ fun SettingsScreen(
                         )
                     }
                     if (search.isNotBlank()) {
-                        val hits = SettingsSearch.find(search, searchTexts)
                         if (hits.isEmpty()) item(key = "search-none") {
                             Text(stringResource(R.string.settings_search_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

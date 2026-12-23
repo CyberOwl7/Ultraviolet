@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.video
 
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -18,10 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,7 +37,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,8 +53,11 @@ import app.ultraviolet.ui.channel.ChatList
 import app.ultraviolet.ui.channel.rememberPlayerUiState
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.LightStatusBarIcons
+import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.LocalPip
+import app.ultraviolet.ui.common.QuietNote
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.rememberFullscreenToggle
 import app.ultraviolet.ui.common.rememberIsInPip
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.player.VideoSurface
@@ -103,12 +103,8 @@ fun VideoPlayerScreen(onBack: () -> Unit, vm: VideoPlayerViewModel = hiltViewMod
         onDispose { view.keepScreenOn = false }
     }
     FullscreenSystemBars(activity, landscape)
-    // Read at the tap (the surface below keeps the first lambda it was given).
-    val toggleFullscreen = {
-        val nowLandscape = activity?.resources?.configuration?.orientation == Configuration.ORIENTATION_LANDSCAPE
-        activity?.requestedOrientation =
-            if (nowLandscape) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
-    }
+    // As state: the surface below keeps the first lambda it was given.
+    val toggleFullscreen by rememberUpdatedState(rememberFullscreenToggle(activity))
     val openProfile = { actions.openProfile(route.login) }.takeIf { route.login.isNotBlank() }
 
     // Landscape: the chat replay beside the picture, shown or hidden from the controls.
@@ -141,7 +137,7 @@ fun VideoPlayerScreen(onBack: () -> Unit, vm: VideoPlayerViewModel = hiltViewMod
         }
         else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
             // Black behind the clock, as on the channel screen.
-            LightStatusBarIcons(activity)
+            LightStatusBarIcons()
             Box(Modifier.background(Color.Black).statusBarsPadding()) { video(Modifier.fillMaxWidth().aspectRatio(16f / 9f), true) }
             Details(route, openProfile)
             if (replay != null) ReplayPanel(replay, vm, Modifier.weight(1f).fillMaxWidth())
@@ -163,16 +159,13 @@ private fun ReplayPanel(replay: ChatReplayController, vm: VideoPlayerViewModel, 
         )
         when (ui.status) {
             ReplayStatus.Loading -> if (ui.lines.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                Loading()
             } else {
                 Lines(ui, prefs)
             }
             ReplayStatus.Ready -> Lines(ui, prefs)
-            ReplayStatus.Empty -> Note(stringResource(R.string.video_chat_replay_empty))
-            ReplayStatus.Unavailable -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.video_chat_replay_unavailable), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                TextButton(onClick = replay::retry) { Text(stringResource(R.string.video_retry)) }
-            }
+            ReplayStatus.Empty -> QuietNote(stringResource(R.string.video_chat_replay_empty))
+            ReplayStatus.Unavailable -> QuietNote(stringResource(R.string.video_chat_replay_unavailable), onRetry = replay::retry)
         }
     }
 }
@@ -180,12 +173,7 @@ private fun ReplayPanel(replay: ChatReplayController, vm: VideoPlayerViewModel, 
 @Composable
 private fun ColumnScope.Lines(ui: ReplayUi, prefs: app.ultraviolet.chat.ChatDisplayPrefs) {
     val decor = remember(prefs) { ChatDecor(prefs = prefs) }
-    ChatList(ui.lines, ui.badges, onReply = {}, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
-}
-
-@Composable
-private fun Note(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+    ChatList(ui.lines, ui.badges, onReply = null, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
 }
 
 private val LANDSCAPE_CHAT_WIDTH = 340.dp

@@ -18,7 +18,6 @@
     <string name="clip_created_text">Twitch takes a few seconds to process it before the link works. To change its title or length, edit it on Twitch.</string>
     <string name="clip_edit">Edit on Twitch</string>
     <string name="clip_copy">Copy link</string>
-    <string name="clip_share">Share</string>
     <string name="clip_failed">No clip</string>
 
     <!-- Settings › Player -->

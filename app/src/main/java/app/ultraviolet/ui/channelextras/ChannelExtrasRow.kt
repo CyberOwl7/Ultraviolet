@@ -66,6 +66,7 @@ import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.follow.FollowDialogs
@@ -86,7 +87,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 
 /** Follow state and the per-channel go-live notification switch for the channel screen. */
 @HiltViewModel
@@ -248,53 +248,29 @@ fun ChannelMenuButton(user: User, showProfile: Boolean, vm: ChannelExtrasViewMod
         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.nav_channel_menu, user.displayName)) }
         AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }, fromEdge = 8.dp) {
             if (showProfile) {
-                AppMenuItem(
-                    text = { Text(stringResource(R.string.profile_open)) },
-                    leadingIcon = { Icon(Icons.Default.AccountBox, null) },
-                    onClick = { menu = false; actions.openProfile(user.login) },
-                )
-            }
-            // The chat kept on the phone (ui/chat/ChatSearchSheet.kt); on the channel screen only.
-            if (showProfile) {
-                AppMenuItem(
-                    text = { Text(stringResource(R.string.chat_search)) },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    onClick = { menu = false; search = true },
-                )
+                MenuEntry(R.string.profile_open, Icons.Default.AccountBox) { menu = false; actions.openProfile(user.login) }
+                // The chat kept on the phone (ui/chat/ChatSearchSheet.kt).
+                MenuEntry(R.string.chat_search, Icons.Default.Search) { menu = false; search = true }
             }
             app.ultraviolet.presence.PresenceMenuItem(user.login, onDone = { menu = false }) // only for picked channels
             if (notificationsOn) {
                 val isFavorite = user.id in favorites
-                AppMenuItem(
-                    text = { Text(stringResource(if (isFavorite) R.string.notify_favorite_remove_menu else R.string.notify_favorite_add_menu)) },
-                    leadingIcon = { Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, null) },
-                    onClick = {
-                        menu = false
-                        vm.setFavorite(user, !isFavorite)
-                        Toast.makeText(context, resources.getString(if (isFavorite) R.string.notify_favorite_removed else R.string.notify_favorite_added, user.displayName), Toast.LENGTH_SHORT).show()
-                    },
-                )
+                MenuEntry(if (isFavorite) R.string.notify_favorite_remove_menu else R.string.notify_favorite_add_menu, if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder) {
+                    menu = false
+                    vm.setFavorite(user, !isFavorite)
+                    Toast.makeText(context, resources.getString(if (isFavorite) R.string.notify_favorite_removed else R.string.notify_favorite_added, user.displayName), Toast.LENGTH_SHORT).show()
+                }
             }
             val isHidden = user.id in hidden
-            AppMenuItem(
-                text = { Text(stringResource(if (isHidden) R.string.channel_unmute else R.string.channel_mute)) },
-                leadingIcon = { Icon(if (isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, null) },
-                onClick = {
-                    menu = false
-                    vm.setHidden(user, !isHidden)
-                    Toast.makeText(context, resources.getString(if (isHidden) R.string.channel_unmuted else R.string.channel_muted, user.displayName), Toast.LENGTH_SHORT).show()
-                },
-            )
-            AppMenuItem(
-                text = { Text(stringResource(R.string.nav_open_in_browser)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
-                onClick = {
-                    menu = false
-                    if (!Browser.open(context, twitchChannelUrl(user.login, mobile = true))) {
-                        Toast.makeText(context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
-                    }
-                },
-            )
+            MenuEntry(if (isHidden) R.string.channel_unmute else R.string.channel_mute, if (isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff) {
+                menu = false
+                vm.setHidden(user, !isHidden)
+                Toast.makeText(context, resources.getString(if (isHidden) R.string.channel_unmuted else R.string.channel_muted, user.displayName), Toast.LENGTH_SHORT).show()
+            }
+            MenuEntry(R.string.nav_open_in_browser, Icons.AutoMirrored.Filled.OpenInNew) {
+                menu = false
+                Browser.openOrTell(context, twitchChannelUrl(user.login, mobile = true))
+            }
         }
     }
     if (search) app.ultraviolet.ui.chat.ChatSearchSheet(user.id, onDismiss = { search = false })

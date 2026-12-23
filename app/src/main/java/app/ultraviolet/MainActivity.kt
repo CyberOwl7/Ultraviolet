@@ -3,9 +3,10 @@ package app.ultraviolet
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import app.ultraviolet.ui.common.screensOverBlack
+import app.ultraviolet.ui.theme.isDark
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -14,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.settings.AppearanceSettings
 import app.ultraviolet.chat.BackgroundChat
@@ -79,11 +79,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val appearance by appearanceSettings.prefs.collectAsStateWithLifecycle(initial)
             UltravioletTheme(appearance) {
-                // Status and navigation bar icons follow the app's light/dark, which may differ from the system's.
-                val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                LaunchedEffect(dark) {
+                // Status and navigation bar icons follow the app's light/dark, which may differ from the system's. Over a
+                // black strip the status bar's are light in both.
+                val dark = MaterialTheme.colorScheme.isDark
+                val lightStatusIcons = dark || screensOverBlack > 0
+                LaunchedEffect(dark, lightStatusIcons) {
                     enableEdgeToEdge(
-                        statusBarStyle = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+                        statusBarStyle = if (lightStatusIcons) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
                         navigationBarStyle = if (dark) SystemBarStyle.dark(DARK_SCRIM) else SystemBarStyle.light(LIGHT_SCRIM, DARK_SCRIM),
                     )
                 }
@@ -134,7 +136,7 @@ class MainActivity : ComponentActivity() {
         val uri = intent.data
         if (intent.action != Intent.ACTION_VIEW || uri == null) return intent
         if (!TwitchLinks.isWebOnly(uri.scheme, uri.host, uri.path)) return intent
-        if (!Browser.open(this, uri)) Toast.makeText(this, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
+        Browser.openOrTell(this, uri)
         return Intent(intent).setData(null)
     }
 

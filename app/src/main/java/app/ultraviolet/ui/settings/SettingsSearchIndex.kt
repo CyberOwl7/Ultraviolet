@@ -11,7 +11,7 @@ internal class SearchEntry(@StringRes val name: Int, @StringRes val summary: Int
 
 /**
  * What each Settings page shows, for the search on the main list: its settings with their summaries, headings and
- * choices. Add a new setting here when adding it to a page.
+ * choices. Add a new setting here when adding it to a page (SettingsSearchIndexTest names the ones left out).
  */
 internal object SettingsSearchIndex {
     val PAGES: Map<SettingsPage, List<SearchEntry>> = mapOf(
@@ -142,8 +142,11 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.chat_history_recent, R.string.chat_history_recent_summary),
             SearchEntry(R.string.chat_history_on_open, R.string.chat_history_on_open_summary),
             SearchEntry(R.string.chat_history_keep_days),
-            SearchEntry(R.string.chat_history_archive),
+            SearchEntry(R.string.chat_history_archive, R.string.chat_history_archive_summary),
             SearchEntry(R.string.chat_history_archive_url),
+            SearchEntry(R.string.settings_clip_previews, R.string.settings_clip_previews_summary),
+            SearchEntry(R.string.pronouns_setting, R.string.pronouns_setting_summary),
+            SearchEntry(R.string.pronouns_in_chat, R.string.pronouns_in_chat_summary),
             SearchEntry(R.string.settings_stv_paints, R.string.settings_stv_paints_summary),
             SearchEntry(R.string.settings_stv_paints_needs_7tv),
             SearchEntry(R.string.settings_chat_filters_title),
@@ -199,6 +202,8 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.notify_cooldown, R.string.notify_cooldown_summary),
             SearchEntry(R.string.settings_live_events),
             SearchEntry(R.string.settings_live_hermes, R.string.settings_live_hermes_summary),
+            SearchEntry(R.string.settings_follow_raids, R.string.settings_follow_raids_summary),
+            SearchEntry(R.string.notify_rules_title),
             SearchEntry(R.string.alerts_categories),
             SearchEntry(R.string.alerts_words),
         ),
@@ -293,6 +298,10 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.data_saver_limit, R.string.data_saver_limit_summary),
             SearchEntry(R.string.data_saver_resume, R.string.data_saver_resume_summary),
             SearchEntry(R.string.data_cap_title, R.string.data_cap_summary),
+            SearchEntry(R.string.data_cap_action),
+            SearchEntry(R.string.data_cap_lowest, of = R.string.data_cap_action),
+            SearchEntry(R.string.data_cap_audio, of = R.string.data_cap_action),
+            SearchEntry(R.string.data_cap_stop, of = R.string.data_cap_action),
             SearchEntry(R.string.data_usage_title),
         ),
         SettingsPage.Appearance to listOf(

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="profile_refresh">Refresh</string>
-    <string name="profile_share">Share</string>
     <string name="profile_partner">Twitch Partner</string>
     <string name="profile_followers">%1$s followers</string>
     <string name="profile_joined">Joined %1$s</string>

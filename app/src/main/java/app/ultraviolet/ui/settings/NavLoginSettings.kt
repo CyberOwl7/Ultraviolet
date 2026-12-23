@@ -41,6 +41,7 @@ import app.ultraviolet.ui.home.HomePrefs
 import app.ultraviolet.ui.home.SwipeZones
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.mutableFloatStateOf
+import app.ultraviolet.ui.common.ChipChoices
 import kotlin.math.roundToInt
 import app.ultraviolet.ui.nav.LocalAppActions
 import dagger.hilt.android.lifecycle.HiltViewModel

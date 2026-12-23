@@ -43,6 +43,7 @@ import app.ultraviolet.mod.db.StoredMessage
 import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.relativeTime
 
 /**
  * The user card a moderator gets by tapping a name: who this is (account and follow age), what they said here
@@ -126,7 +127,7 @@ fun UserCardSheet(
                     OutlinedButton(onClick = { vm.unban(card.userId, name) }) { Text(stringResource(R.string.mod_unban)) }
                     OutlinedButton(onClick = { dialog = WARN }) { Text(stringResource(R.string.mod_warn)) }
                     card.message?.takeIf { it.userId == card.userId }?.let { m ->
-                        OutlinedButton(onClick = { vm.delete(m) }) { Text(stringResource(R.string.mod_delete_message)) }
+                        OutlinedButton(onClick = { vm.delete(m) }) { Text(stringResource(R.string.delete)) }
                     }
                 }
             }

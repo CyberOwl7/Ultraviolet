@@ -23,7 +23,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.filled.NotificationsActive
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.relativeTime
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.follow.ChannelRef
@@ -95,7 +95,7 @@ fun FollowingPage(
     var adding by rememberSaveable { mutableStateOf(false) }
     val feed = state.feed
     val pinch = rememberStreamGrid()
-    val categories = followedCategoryList()
+    val categories by vm.followedCategories.collectAsStateWithLifecycle()
     val continueWatchingVm: ContinueWatchingViewModel = hiltViewModel()
     val continueWatching by continueWatchingVm.entries.collectAsStateWithLifecycle()
     // Saving a missed streak: its past broadcast, once found.
@@ -358,9 +358,7 @@ private fun OfflineRow(
     onSaveStreak: () -> Unit = {},
 ) {
     val menu = remember { mutableStateOf(false) }
-    val seen = channel.lastLive.takeIf { it > 0 }?.let {
-        stringResource(R.string.offline_seen, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
-    }
+    val seen = channel.lastLive.takeIf { it > 0 }?.let { stringResource(R.string.offline_seen, relativeTime(it)) }
     ChannelRow(
         name = channel.displayName,
         line = listOfNotNull(

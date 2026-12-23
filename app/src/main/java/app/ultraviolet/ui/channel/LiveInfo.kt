@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +45,7 @@ import app.ultraviolet.R
 import app.ultraviolet.playback.LiveStats
 import app.ultraviolet.twitch.playback.CatchUpState
 import app.ultraviolet.twitch.playback.VariantRestriction
+import app.ultraviolet.ui.theme.isDark
 import java.util.Locale
 
 /**
@@ -224,7 +224,7 @@ fun LurkBar(channel: String, onStop: () -> Unit, modifier: Modifier = Modifier) 
 
 @Composable
 private fun latencyColor(ms: Long): Color {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dark = MaterialTheme.colorScheme.isDark
     return when {
         ms <= 2_000 -> if (dark) Color(0xFF3FB950) else Color(0xFF1A7F37)
         ms <= 5_000 -> if (dark) Color(0xFFD29922) else Color(0xFF9A6700)

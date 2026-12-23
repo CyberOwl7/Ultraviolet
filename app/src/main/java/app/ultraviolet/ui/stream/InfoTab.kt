@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.stream.StreamPreset
+import app.ultraviolet.ui.common.ConfirmDialog
 import coil3.compose.AsyncImage
 
 /** Title, category, tags and language, with saved presets. Nothing changes on Twitch until "Save". */
@@ -166,7 +167,7 @@ internal fun InfoTab(vm: StreamManagerViewModel) {
         TextInputDialog(
             title = stringResource(R.string.info_preset_save),
             label = stringResource(R.string.info_preset_name),
-            confirmLabel = stringResource(R.string.info_preset_save_button),
+            confirmLabel = stringResource(R.string.save),
             maxLength = 40,
             onConfirm = vm::savePreset,
             onDismiss = { savePresetDialog = false },
@@ -176,7 +177,7 @@ internal fun InfoTab(vm: StreamManagerViewModel) {
         ConfirmDialog(
             title = stringResource(R.string.info_preset_delete),
             text = stringResource(R.string.info_preset_delete_text, name),
-            confirmLabel = stringResource(R.string.stream_delete),
+            confirmLabel = stringResource(R.string.delete),
             onConfirm = { vm.deletePreset(name) },
             onDismiss = { deletePreset = null },
         )

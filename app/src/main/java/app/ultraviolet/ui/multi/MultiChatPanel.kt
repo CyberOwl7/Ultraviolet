@@ -185,7 +185,7 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
                         }
                     }
                 }
-                ChatList(shown, emptyMap(), onReply = { if (vm.canSend) vm.replyTo(it) }, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
+                ChatList(shown, emptyMap(), onReply = if (vm.canSend) vm::replyTo else null, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
             }
         }
         // Tap an emote: its details, from the room the message was written in.

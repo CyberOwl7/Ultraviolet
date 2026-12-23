@@ -1,7 +1,6 @@
 package app.ultraviolet.ui.channel
 
 import androidx.activity.compose.BackHandler
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateContentSize
@@ -61,6 +60,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.TextUnit
 import app.ultraviolet.ui.common.LightStatusBarIcons
+import app.ultraviolet.ui.common.rememberFullscreenToggle
 import coil3.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
 import app.ultraviolet.ui.nav.splitCard
@@ -184,10 +184,7 @@ fun ChannelScreen(
         }
     }
     FullscreenSystemBars(activity, landscape)
-    val toggleFullscreen = {
-        activity?.requestedOrientation =
-            if (landscape) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
-    }
+    val toggleFullscreen = rememberFullscreenToggle(activity)
 
     val minimize = rememberMinimizeState()
     // Called once the screen has shrunk into the mini window's spot (by a swipe, or the chevron below).
@@ -349,7 +346,7 @@ fun ChannelScreen(
             },
         ) {
             ChatList(
-                vm.lines, badges, vm::replyTo, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor,
+                vm.lines, badges, if (chatVm.loggedIn) vm::replyTo else null, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor,
                 earlier = earlier, onLoadEarlier = vm::loadEarlier,
                 // Rewards and Bits & subs over the chat, clear of its newest lines (the points bar keeps its own).
                 overlay = { roomBelow -> FloatingChatButtons(chatVm, roomBelow, hidden = typing) },
@@ -418,7 +415,7 @@ fun ChannelScreen(
                 }
             }
             else -> Column(Modifier.fillMaxSize()) {
-                LightStatusBarIcons(activity)
+                LightStatusBarIcons()
                 Box(
                     Modifier.splitCard(fromTop = true).fillMaxWidth().background(Color.Black).statusBarsPadding(),
                     contentAlignment = Alignment.Center,

@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.weblogin
 
+import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.fillParent
 import android.webkit.CookieManager
 import android.webkit.WebStorage
@@ -15,16 +16,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,10 +126,7 @@ fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewMo
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.web_login_title)) },
-                navigationIcon = { IconButton(onClick = { onDone(null) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-            )
+            BackTopBar(stringResource(R.string.web_login_title), onBack = { onDone(null) })
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {

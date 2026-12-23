@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
@@ -38,9 +37,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +45,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +64,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -85,12 +80,15 @@ import app.ultraviolet.twitch.publicapi.ChannelProfile
 import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.channelextras.ChannelExtrasRow
 import app.ultraviolet.ui.channelextras.ChannelMenuButton
+import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.BadgeShade
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.ChatLinks
-import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.ChipChoices
 import app.ultraviolet.ui.common.LabelBadge
 import app.ultraviolet.ui.common.LiveBadge
+import app.ultraviolet.ui.common.Loading
+import app.ultraviolet.ui.common.QuietNote
 import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
@@ -124,15 +122,11 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
     var tab by rememberSaveable { mutableStateOf(ProfileTab.About) }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(ui.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                actions = {
-                    IconButton(onClick = vm::refresh, enabled = !ui.loading) { Icon(Icons.Default.Refresh, stringResource(R.string.profile_refresh)) }
-                    IconButton(onClick = { share(context, vm.login) }) { Icon(Icons.Default.Share, stringResource(R.string.profile_share)) }
-                    ui.user?.let { ChannelMenuButton(it, showProfile = false) } // mute, favorite, twitch.tv page...
-                },
-            )
+            BackTopBar(ui.displayName, onBack = onBack) {
+                IconButton(onClick = vm::refresh, enabled = !ui.loading) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+                IconButton(onClick = { share(context, vm.login) }) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
+                ui.user?.let { ChannelMenuButton(it, showProfile = false) } // mute, favorite, twitch.tv page...
+            }
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
@@ -146,8 +140,8 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
                 }
             }
             when {
-                ui.notFound -> item(key = "notFound") { Message(stringResource(R.string.profile_not_found, vm.login)) }
-                ui.failed -> item(key = "failed") { Message(stringResource(R.string.profile_failed), onRetry = vm::refresh) }
+                ui.notFound -> item(key = "notFound") { QuietNote(stringResource(R.string.profile_not_found, vm.login)) }
+                ui.failed -> item(key = "failed") { QuietNote(stringResource(R.string.profile_failed), onRetry = vm::refresh) }
                 tab == ProfileTab.About -> about(ui)
                 tab == ProfileTab.Suggestions -> suggestions(vm)
                 // Twitch lists these to accounts only.
@@ -162,10 +156,9 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
     val userId = ui.user?.id
     LaunchedEffect(tab, userId) {
         if (userId == null) return@LaunchedEffect
-        if (!vm.loggedIn && (tab == ProfileTab.Videos || tab == ProfileTab.Clips)) return@LaunchedEffect
         when (tab) {
-            ProfileTab.Videos -> if (!vm.videos.value.loaded && !vm.videos.value.loading) vm.loadVideos()
-            ProfileTab.Clips -> if (!vm.clips.value.loaded && !vm.clips.value.loading) vm.loadClips()
+            ProfileTab.Videos -> if (vm.loggedIn && !vm.videos.value.loaded && !vm.videos.value.loading) vm.loadVideos()
+            ProfileTab.Clips -> if (vm.loggedIn && !vm.clips.value.loaded && !vm.clips.value.loading) vm.loadClips()
             ProfileTab.Suggestions -> if (vm.suggestions.value == null) vm.loadSuggestions()
             ProfileTab.About -> Unit
         }
@@ -217,7 +210,7 @@ private fun Header(ui: ProfileUi) {
             Text(stringResource(if (ui.live) R.string.profile_watch_live else R.string.profile_open_chat))
         }
         if (ui.loading && p == null && ui.user == null) {
-            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            Loading(16.dp)
         }
     }
 }
@@ -332,9 +325,9 @@ private fun LazyListScope.suggestions(vm: ChannelProfileViewModel) {
         val shown = list
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             when {
-                shown == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                failed && shown.isEmpty() -> Message(stringResource(R.string.profile_load_failed), onRetry = vm::loadSuggestions)
-                shown.isEmpty() -> Message(stringResource(R.string.profile_suggestions_none))
+                shown == null -> Loading(16.dp)
+                failed && shown.isEmpty() -> QuietNote(stringResource(R.string.profile_load_failed), onRetry = vm::loadSuggestions)
+                shown.isEmpty() -> QuietNote(stringResource(R.string.profile_suggestions_none))
                 else -> shown.forEach { s ->
                     Row(
                         Modifier.fillMaxWidth().clickable { actions.openChannel(s.login) }.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -362,21 +355,20 @@ private fun LazyListScope.suggestions(vm: ChannelProfileViewModel) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private val CHIPS_MARGIN = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+
 private fun LazyListScope.videos(vm: ChannelProfileViewModel) {
     item(key = "videoFilters") {
         val filter by vm.videoFilter.collectAsStateWithLifecycle()
-        ChipRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            VideoFilter.entries.forEach { f ->
-                FilterChip(selected = filter == f, onClick = { vm.setVideoFilter(f) }, label = {
-                    Text(stringResource(when (f) {
-                        VideoFilter.All -> R.string.profile_videos_all
-                        VideoFilter.Broadcasts -> R.string.profile_videos_broadcasts
-                        VideoFilter.Highlights -> R.string.profile_videos_highlights
-                        VideoFilter.Uploads -> R.string.profile_videos_uploads
-                    }))
-                })
-            }
+        ChipChoices(VideoFilter.entries, filter, vm::setVideoFilter, CHIPS_MARGIN) {
+            stringResource(
+                when (it) {
+                    VideoFilter.All -> R.string.profile_videos_all
+                    VideoFilter.Broadcasts -> R.string.profile_videos_broadcasts
+                    VideoFilter.Highlights -> R.string.profile_videos_highlights
+                    VideoFilter.Uploads -> R.string.profile_videos_uploads
+                },
+            )
         }
     }
     item(key = "videoList") {
@@ -400,20 +392,17 @@ private fun LazyListScope.videos(vm: ChannelProfileViewModel) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.clips(vm: ChannelProfileViewModel) {
     item(key = "clipPeriods") {
         val period by vm.clipPeriod.collectAsStateWithLifecycle()
-        ChipRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            ClipPeriod.entries.forEach { c ->
-                FilterChip(selected = period == c, onClick = { vm.setClipPeriod(c) }, label = {
-                    Text(stringResource(when (c) {
-                        ClipPeriod.Week -> R.string.profile_clips_week
-                        ClipPeriod.Month -> R.string.profile_clips_month
-                        ClipPeriod.AllTime -> R.string.profile_clips_all
-                    }))
-                })
-            }
+        ChipChoices(ClipPeriod.entries, period, vm::setClipPeriod, CHIPS_MARGIN) {
+            stringResource(
+                when (it) {
+                    ClipPeriod.Week -> R.string.profile_clips_week
+                    ClipPeriod.Month -> R.string.profile_clips_month
+                    ClipPeriod.AllTime -> R.string.profile_clips_all
+                },
+            )
         }
     }
     item(key = "clipList") {
@@ -449,9 +438,9 @@ private fun <T> PagedList(page: Paged<T>, none: Int, onRetry: () -> Unit, row: @
     Column(Modifier.fillMaxWidth()) {
         page.items.forEach { row(it) }
         when {
-            page.loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            page.failed -> Message(stringResource(R.string.profile_load_failed), onRetry = onRetry)
-            page.loaded && page.items.isEmpty() -> Message(stringResource(none))
+            page.loading -> Loading(16.dp)
+            page.failed -> QuietNote(stringResource(R.string.profile_load_failed), onRetry = onRetry)
+            page.loaded && page.items.isEmpty() -> QuietNote(stringResource(none))
         }
     }
 }
@@ -498,14 +487,6 @@ private fun Section(title: String?, summary: String? = null, content: @Composabl
             if (title != null || summary != null) Spacer(Modifier.height(8.dp))
             content()
         }
-    }
-}
-
-@Composable
-private fun Message(text: String, onRetry: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
     }
 }
 
