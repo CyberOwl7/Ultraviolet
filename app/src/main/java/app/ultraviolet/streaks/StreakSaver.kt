@@ -1,6 +1,5 @@
 package app.ultraviolet.streaks
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -13,7 +12,6 @@ import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
@@ -23,6 +21,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -43,14 +42,12 @@ import javax.inject.Singleton
  * listed channel's stream was missed, this plays its past broadcast in the background, muted and in the lowest
  * quality, for [StreakStatus.SAVE_WATCH_MS] (Twitch asks for 5 minutes of it within 24 hours), then stops; without a
  * past broadcast, one whole clip of that stream (Twitch counts clips of the missed stream too; one is taken to be
- * enough). When it
- * can't save it, the next check tells the user.
+ * enough). When it can't save it, the next check tells the user.
  *
  * It is a [BackgroundPlayer] like the background lurk: it takes one of Twitch's two lanes, under the same rules (the
  * battery optimisation exemption, not on low battery, in battery saver or on a network the user keeps background
- * data off). It is the
- * app's own player playing the video: whether Twitch counts that isn't documented, so the Following page shows it
- * as "saving" until Twitch's count confirms it.
+ * data off). It is the app's own player playing the video: whether Twitch counts that isn't documented, so the
+ * Following page shows it as "saving" until Twitch's count confirms it.
  */
 @Singleton
 class StreakSaver @Inject constructor(
@@ -154,13 +151,8 @@ class StreakSaveService : Service() {
                 // crash), the next check still finds it and tries again or tells the user, instead of taking the
                 // save as under way for good. The mark goes once it played through (WatchStreaks.vodWatched).
                 markFailed(channelId, streamId)
-                val p = ExoPlayer.Builder(this@StreakSaveService)
-                    .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
-                    .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays
-                    .build()
+                val p = mutedPlayer(this@StreakSaveService, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
                 player = p
-                p.volume = 0f
-                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setForceLowestBitrate(true).build()
                 val watched = when (target) {
                     is SaveTarget.Vod -> playVod(p, target.videoId)
                     is SaveTarget.Clips -> playClip(p, target.slugs)
@@ -244,9 +236,7 @@ class StreakSaveService : Service() {
     }
 
     private fun notification(name: String, clip: Boolean): android.app.Notification {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.streak_save_channel_name), NotificationManager.IMPORTANCE_LOW),
-        )
+        ensureNotificationChannel(this, CHANNEL_ID, R.string.streak_save_channel_name, NotificationManager.IMPORTANCE_LOW)
         val stop = PendingIntent.getService(
             this, 0,
             Intent(this, StreakSaveService::class.java).setAction(StreakSaver.ACTION_STOP),

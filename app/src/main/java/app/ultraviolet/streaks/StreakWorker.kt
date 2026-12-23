@@ -1,13 +1,9 @@
 package app.ultraviolet.streaks
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.net.toUri
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -16,17 +12,19 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.notify.inQuietHours
+import app.ultraviolet.notify.openInApp
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.getVideos
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.ui.common.epochMillis
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
@@ -72,9 +70,7 @@ class StreakWorker @AssistedInject constructor(
         val farm = lurkOn && dropFarm.wanted()
         if (channels.isEmpty() && !farm) {
             // Farming turned off (or auto-lurk, or the web login went) with both lists empty: a drops lurk ends too.
-            if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops }) {
-                catching { dropFarm.step(farm = false) }.onFailure { DebugLog.warn("drops", "Farm step failed: ${it.javaClass.simpleName}") }
-            }
+            farmDrops(false)
             return Result.success()
         }
         val streakIds = prefs.channels.map { it.id }.toSet()
@@ -114,7 +110,7 @@ class StreakWorker @AssistedInject constructor(
 
         // What each live stream needs for its streak (its restarts within 30 minutes are one stream, see StreakSession).
         val plans = live.map { stream ->
-            val started = runCatching { java.time.Instant.parse(stream.startedAt).toEpochMilli() }.getOrDefault(0L)
+            val started = epochMillis(stream.startedAt) ?: 0L
             val session = streaks.sawLive(stream.userId, stream.id, started)
             val watched = streaks.watched(stream.userId)
             val recheckedStream = streaks.rechecked(stream.userId)
@@ -132,14 +128,12 @@ class StreakWorker @AssistedInject constructor(
             StreamPlan(stream, started, need, action)
         }
 
-        var lurked = if (quiet) lurk.sessions.value.map { it.purpose } else lurkStep(plans, streakIds, lurkIds, priorityIds, lurkable)
+        if (!quiet) lurkStep(plans, streakIds, lurkIds, priorityIds, lurkable)
         // After the streaks and the auto-lurk list: a free lane (or a lurk by turns) can earn drops. Turned off, a
         // running drops lurk ends here too.
-        if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops } || (farm && !quiet && canNotify())) {
-            catching { dropFarm.step(farm) }.onFailure { DebugLog.warn("drops", "Farm step failed: ${it.javaClass.simpleName}") }
-            lurked = lurk.sessions.value.map { it.purpose }
-        }
-        val lurking = lurk.sessions.value.map { it.channelId }.toSet()
+        if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops } || (farm && !quiet && canNotify())) farmDrops(farm)
+        val lurks = lurk.sessions.value
+        val lurking = lurks.map { it.channelId }.toSet()
         // Background players busy with auto-lurk on: the streams still to keep are lurked in turn, not reminded.
         val queued = lurkOn && (lurking.isNotEmpty() || player.busy)
         if (quiet) DebugLog.log("streaks", "Reminders skipped: quiet hours")
@@ -152,7 +146,7 @@ class StreakWorker @AssistedInject constructor(
                 val stream = plan.stream
                 if (stream.userId !in streakIds || plan.action == StreakReminder.None) continue
                 // Being watched in the app right now: nothing to remind of (looked at again on the next check).
-                if (stream.userId in lurking || queued || lurk.userHas(stream.userLogin)) continue
+                if (stream.userId in lurking || queued || player.userHas(stream.userLogin)) continue
                 // Its lurk was stopped from the notification: the user knows of the stream.
                 if (stream.id in stopped) continue
                 val recheck = plan.action == StreakReminder.Recheck
@@ -174,9 +168,14 @@ class StreakWorker @AssistedInject constructor(
             "streaks",
             "${channels.size} channels (${streakIds.size} streak, ${lurkIds.size} lurk), ${live.size} live, " +
                 "$reminded reminded, $rechecked rechecked, " +
-                if (lurked.isNotEmpty()) "lurking ${lurked.joinToString { it.name.lowercase() }}" else "not lurking",
+                if (lurks.isNotEmpty()) "lurking ${lurks.joinToString { it.purpose.name.lowercase() }}" else "not lurking",
         )
         return Result.success()
+    }
+
+    /** Drops › Farm drops: starts or checks its lurk ([farm]), or ends one still playing. */
+    private suspend fun farmDrops(farm: Boolean) {
+        catching { dropFarm.step(farm) }.onFailure { DebugLog.warn("drops", "Farm step failed: ${it.javaClass.simpleName}") }
     }
 
     /** A live stream with what its streak needs ([need], reminded or not) and what the reminder does ([action]). */
@@ -186,7 +185,7 @@ class StreakWorker @AssistedInject constructor(
      * Fills the background lurk's lanes (at most [LurkPlan.MAX_CONCURRENT], fewer while the user watches in the app)
      * in [LurkPlan]'s order: streams whose streak is still to keep first, taking over from a lurk by turns when no lane
      * is free. [priorityIds]: creator support with priority; [lurkable]: the only channels that may be lurked (null:
-     * any; auto-lurk off, only creator support's). The purposes of the lurks running after it (none: empty).
+     * any; auto-lurk off, only creator support's).
      */
     private suspend fun lurkStep(
         livePlans: List<StreamPlan>,
@@ -194,10 +193,10 @@ class StreakWorker @AssistedInject constructor(
         lurkIds: Set<String>,
         priorityIds: Set<String>,
         lurkable: Set<String>?,
-    ): List<LurkPurpose> {
+    ) {
         // The user's own stream in the app isn't lurked as well: that lurk would end at once and the check run again, over and over.
-        val plans = livePlans.filter { (lurkable == null || it.stream.userId in lurkable) && !lurk.userHas(it.stream.userLogin) }
-        if (!canNotify() || plans.isEmpty()) return lurk.sessions.value.map { it.purpose }
+        val plans = livePlans.filter { (lurkable == null || it.stream.userId in lurkable) && !player.userHas(it.stream.userLogin) }
+        if (!canNotify() || plans.isEmpty()) return
         val lurkedMs = streaks.lurked(plans.associate { it.stream.userId to it.stream.id })
         val candidates = plans.map { p ->
             LurkCandidate(
@@ -220,7 +219,6 @@ class StreakWorker @AssistedInject constructor(
             // leaves it to the next one or to the reminder. A lurk for the re-check is that re-check once it counts.
             lurk.tryStart(plan.stream, pick.purpose, replace, creatorSupport = lurkable != null, recheck = plan.need == StreakReminder.Recheck)
         }
-        return lurk.sessions.value.map { it.purpose }
     }
 
     /** [channelId]'s newest past broadcasts, read from Twitch at most once (null: not available). */
@@ -252,7 +250,7 @@ class StreakWorker @AssistedInject constructor(
         // stream the user may well have watched elsewhere.
         if (seen == null && !gql.hasLogin) return
         val newest = archives.get()?.firstOrNull() ?: return
-        val created = runCatching { java.time.Instant.parse(newest.createdAt).toEpochMilli() }.getOrNull() ?: return
+        val created = epochMillis(newest.createdAt) ?: return
         val found = StreakSession.fromVod(seen, newest.streamId, created, StreakSession.parseDuration(newest.duration), System.currentTimeMillis()) ?: return
         if (streaks.adoptUnseen(channel.id, seen, found)) {
             DebugLog.log("streaks", "Found a stream the check never saw live (from its past broadcast): checking it for the streak")
@@ -316,11 +314,9 @@ class StreakWorker @AssistedInject constructor(
         }
         // Picked on an earlier check (held back by quiet hours or the notification permission), or found now.
         val target = missed.videoId?.let(SaveTarget::decode) ?: missedTarget(channel, missed.session, status.streamId, archives) ?: return
-        var looked: String? = null
-        val name: suspend () -> String = { looked ?: displayName(channel).also { looked = it } } // one lookup at most
         // A background save that failed its last try isn't started again: the user is told instead.
         if (autoSave && !missed.saveFailed) {
-            if (saver.tryStart(channel.id, name, status.streamId, target)) {
+            if (saver.tryStart(channel.id, { displayName(channel) }, status.streamId, target)) {
                 streaks.setMissedHandled(channel.id, status.streamId) // StreakSaveService marks it failed if it can't save it
                 return
             }
@@ -336,7 +332,7 @@ class StreakWorker @AssistedInject constructor(
         streaks.setMissedTold(channel.id, status.streamId)
         if (channel.id in mutedChannels.current()) return
         val context = applicationContext
-        ensureChannel(context)
+        ensureNotificationChannel(context, CHANNEL_ID, R.string.streak_channel_name)
         val d = status.deadlineMillis
         val time = app.ultraviolet.settings.AppDateTime.time(context, d)
         val until = if (android.text.format.DateUtils.isToday(d)) time else app.ultraviolet.settings.AppDateTime.dayAndDate(context, d) + " " + time
@@ -346,15 +342,10 @@ class StreakWorker @AssistedInject constructor(
         } else {
             context.getString(if (clips) R.string.streak_missed_text_clip_unknown else R.string.streak_missed_text_unknown, until)
         }
-        val open = PendingIntent.getActivity(
-            context,
-            ("missed:" + channel.login).hashCode(),
-            Intent(Intent.ACTION_VIEW, target.url(channel.login).toUri(), context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val open = openInApp(context, target.url(channel.login), ("missed:" + channel.login).hashCode())
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.streak_missed_title, name()))
+            .setContentTitle(context.getString(R.string.streak_missed_title, displayName(channel)))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
@@ -400,7 +391,7 @@ class StreakWorker @AssistedInject constructor(
 
     private fun notify(login: String, name: String, offerLurk: Boolean, recheck: Boolean) {
         val context = applicationContext
-        ensureChannel(context)
+        ensureNotificationChannel(context, CHANNEL_ID, R.string.streak_channel_name)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.streak_notify_title, name))
@@ -436,21 +427,8 @@ class StreakWorker @AssistedInject constructor(
         /** Saves played for one missed stream before giving up on Twitch confirming it. */
         private const val MAX_SAVE_TRIES = 3
 
-        fun open(context: Context, login: String, lurk: Boolean): PendingIntent {
-            val uri = twitchChannelUrl(login) + if (lurk) "?$LURK_PARAM=1" else ""
-            return PendingIntent.getActivity(
-                context,
-                (login + lurk).hashCode(),
-                Intent(Intent.ACTION_VIEW, uri.toUri(), context, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        }
-
-        private fun ensureChannel(context: Context) {
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, context.getString(R.string.streak_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
-            )
-        }
+        fun open(context: Context, login: String, lurk: Boolean): PendingIntent =
+            openInApp(context, twitchChannelUrl(login) + if (lurk) "?$LURK_PARAM=1" else "", (login + lurk).hashCode())
 
         /**
          * One check right away (a background lurk or save just ended: the next one starts without waiting for the

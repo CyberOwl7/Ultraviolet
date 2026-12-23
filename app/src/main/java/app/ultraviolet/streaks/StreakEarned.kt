@@ -1,7 +1,5 @@
 package app.ultraviolet.streaks
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -12,22 +10,23 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.live.LiveChannelEvents
 import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.notify.inQuietHours
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.playback.PlayingChannel
 import app.ultraviolet.session.Account
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.chat.NoticeInfo
 import app.ultraviolet.twitch.live.LiveEvent
+import app.ultraviolet.twitch.orElse
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -53,7 +52,6 @@ class StreakEarned @Inject constructor(
     private val live: LiveChannelEvents,
     private val streaks: WatchStreaks,
     private val nowPlaying: NowPlaying,
-    private val multi: app.ultraviolet.multi.MultiStreams,
     private val directory: ChannelDirectory,
     private val session: SessionStore,
     private val notificationPrefs: NotificationPrefs,
@@ -65,9 +63,7 @@ class StreakEarned @Inject constructor(
 
     init {
         // Only while a stream plays (screen, mini player, background lurk or multi-view): that's when Twitch pays the bonus.
-        // A background lurk goes through neither NowPlaying nor the multi-view; WatchReporter knows of every player.
-        combine(nowPlaying.channel, multi.playing, reporter.watching) { single, tiles, any -> single != null || tiles || any }
-            .distinctUntilChanged()
+        reporter.watching
             .flatMapLatest { playing -> if (playing) live.userPoints() else emptyFlow() }
             .onEach { e -> if (e is LiveEvent.PointsEarned && isStreakBonus(e)) earned(e) }
             .launchIn(scope)
@@ -93,11 +89,7 @@ class StreakEarned @Inject constructor(
      * ask (no answer, an error): taken as before.
      */
     private suspend fun activeStreak(e: LiveEvent.PointsEarned): Boolean {
-        val twitch = try {
-            gql.watchStreak(e.channelId)
-        } catch (c: kotlinx.coroutines.CancellationException) {
-            throw c
-        } catch (t: Throwable) {
+        val twitch = catching { gql.watchStreak(e.channelId) }.orElse { t ->
             DebugLog.warn(TAG, "Watch streak bonus (+${e.amount}): couldn't check the streak (${t.javaClass.simpleName}), taken as is")
             return true
         }
@@ -119,9 +111,7 @@ class StreakEarned @Inject constructor(
             DebugLog.log(TAG, "Watch streak notification held back: quiet hours")
             return
         }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.streak_kept_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
-        )
+        ensureNotificationChannel(context, CHANNEL_ID, R.string.streak_kept_channel_name)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(

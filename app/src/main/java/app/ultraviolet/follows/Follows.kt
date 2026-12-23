@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -83,13 +84,7 @@ class Follows @Inject constructor(
     private suspend fun change(channelId: String, follow: Boolean): FollowResult {
         val result = if (follow) gql.follow(channelId) else gql.unfollow(channelId)
         DebugLog.log("follows", "${if (follow) "Follow" else "Unfollow"}: ${result.javaClass.simpleName}")
-        if (result == FollowResult.Success) {
-            _changes.value = _changes.value + (channelId to follow)
-            mutex.withLock {
-                channels = null
-                live = null
-            }
-        }
+        if (result == FollowResult.Success) changed(channelId, follow)
         return result
     }
 
@@ -110,14 +105,17 @@ class Follows @Inject constructor(
             if (fresh != null && fresh != believed) break
         }
         DebugLog.log("follows", "Re-checked after Twitch's page: ${if (fresh == null) "unknown" else if (fresh != believed) "changed" else "unchanged"}")
-        if (fresh != null && fresh != believed) {
-            _changes.value = _changes.value + (channelId to fresh)
-            mutex.withLock {
-                channels = null
-                live = null
-            }
-        }
+        if (fresh != null && fresh != believed) changed(channelId, fresh)
         return fresh
+    }
+
+    /** [channelId] is followed now, or not any more: known at once, and the lists are read again when next asked for. */
+    private suspend fun changed(channelId: String, following: Boolean) {
+        _changes.update { it + (channelId to following) }
+        mutex.withLock {
+            channels = null
+            live = null
+        }
     }
 
     /** Logout: forget everything about this account's follows. */

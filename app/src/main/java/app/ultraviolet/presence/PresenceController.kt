@@ -43,10 +43,6 @@ data class PresenceState(
     val separateProfile: Boolean? = null,
 ) {
     val running: Boolean get() = decision is PresenceDecision.Run
-    val login: String? get() = when (val d = decision) {
-        is PresenceDecision.Run -> d.login
-        is PresenceDecision.Idle -> d.login
-    }
 }
 
 /**
@@ -94,10 +90,9 @@ class PresenceController @Inject constructor(
 
     private val main = Handler(Looper.getMainLooper())
     private var last: Pair<Base, NetworkState>? = null
-    private var checkedProfile = false
 
     // The current page (main thread, except the @Volatile ones, which WebView's threads read or write).
-    /** Read by [PresencePage.Events.videoSeen] on WebView's request thread. */
+    /** Read by [PresencePage.Events.videoSeen] on WebView's request thread. Below 0 until the companion first ran. */
     @Volatile private var pageRun = -1
     private var view: WebView? = null
     private var viewRun = -1
@@ -191,9 +186,7 @@ class PresenceController @Inject constructor(
     // ---- The page -------------------------------------------------------------------------------------------------
 
     /** Callbacks of the web view of [run]; ignored once another run started. */
-    fun pageEvents(run: Int): PresencePage.Events = object : PresencePage.Events {
-        override fun pageStarted() = Unit
-
+    private fun pageEvents(run: Int): PresencePage.Events = object : PresencePage.Events {
         override fun videoSeen() {
             if (run == pageRun) lastVideoAt = SystemClock.elapsedRealtime()
         }
@@ -282,7 +275,6 @@ class PresenceController @Inject constructor(
             lastVideoAt = null
             failure = null
             crashed = false
-            if (!checkedProfile) checkedProfile = true
         }
         if (decision !is PresenceDecision.Run || decision.run != viewRun) end(if (decision is PresenceDecision.Idle) "${decision.reason}" else "new run")
         val settings = last?.first?.settings ?: PresenceSettings()
@@ -297,7 +289,7 @@ class PresenceController @Inject constructor(
             runMs = tracker.runMs,
             limitMs = tracker.limitMs(settings),
             site = settings.site,
-            separateProfile = if (checkedProfile) session.separateProfile else null,
+            separateProfile = if (pageRun >= 0) session.separateProfile else null,
         )
     }
 

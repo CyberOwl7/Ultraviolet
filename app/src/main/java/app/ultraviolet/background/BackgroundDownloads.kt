@@ -52,19 +52,12 @@ class BackgroundDownloads @Inject constructor(
     }
 
     /**
-     * True while the user is using the app: it is on screen, or a stream is playing (mini player, background audio)
-     * other than [except] (the background lurk's own playback, which isn't the user's).
+     * True while the user is using the app: it is on screen, or a stream is playing (mini player, background audio).
+     * Background lurks have players of their own and don't count.
      */
-    fun inActiveUse(except: String? = null): Boolean = inUse(
-        appOnScreen(),
-        nowPlaying.channel.value?.login,
-        except,
-    )
+    fun inActiveUse(): Boolean = appOnScreen() || nowPlaying.channel.value != null
 
     companion object {
-        /** [inActiveUse]'s rule: on screen, or [playing] a stream other than [except]. */
-        fun inUse(visible: Boolean, playing: String?, except: String?): Boolean = visible || (playing != null && playing != except)
-
         fun constraintsFor(wifiOnly: Boolean): Constraints = Constraints.Builder()
             .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
             .setRequiresBatteryNotLow(true)

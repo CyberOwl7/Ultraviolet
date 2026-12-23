@@ -43,9 +43,7 @@ sealed interface LurkSlot {
  * Streams the user stopped a lurk in ([stopped]) are left alone.
  */
 object LurkPlan {
-    fun pick(candidates: List<LurkCandidate>, stopped: Set<String> = emptySet()): LurkPick? = order(candidates, stopped).firstOrNull()
-
-    /** Every stream [pick] could play, in its order: the next one is tried when one can't be played. */
+    /** Every stream there is to lurk, the best first: the next one is tried when one can't be played. */
     fun order(candidates: List<LurkCandidate>, stopped: Set<String> = emptySet()): List<LurkPick> {
         val open = candidates.filter { it.streamId !in stopped }
         val streaks = open.filter { it.streakNeeded }

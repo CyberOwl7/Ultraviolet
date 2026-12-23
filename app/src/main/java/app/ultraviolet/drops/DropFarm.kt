@@ -99,7 +99,7 @@ class DropFarm @Inject constructor(
                 DebugLog.warn(TAG, "Farm: live streams not read (${e.javaClass.simpleName})")
                 return
             }
-            val candidates = order(streams).filter { !bad.containsKey(it.userId) && it.id !in skip && !lurk.userHas(it.userLogin) }.take(TRIES_PER_CAMPAIGN)
+            val candidates = order(streams).filter { !bad.containsKey(it.userId) && it.id !in skip && !player.userHas(it.userLogin) }.take(TRIES_PER_CAMPAIGN)
             for (stream in candidates) {
                 val pick = LurkPick(
                     LurkCandidate(stream.userId, stream.id, 0L, streakNeeded = false, streakListed = false, lurkListed = false),
