@@ -76,9 +76,10 @@ import app.ultraviolet.R
 import app.ultraviolet.emotes.ChatEmotes
 import app.ultraviolet.emotes.EmotePickerSheet
 import app.ultraviolet.emotes.EmoteSuggestions
-import app.ultraviolet.emotes.emoteQueryAt
+import app.ultraviolet.emotes.closedEmote
 import app.ultraviolet.emotes.insertEmote
-import app.ultraviolet.emotes.suggestEmotes
+import app.ultraviolet.emotes.offerEmotes
+import app.ultraviolet.emotes.rememberListFromStart
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
 import kotlinx.coroutines.launch
@@ -205,7 +206,7 @@ internal fun ChatInput(
             val avatars by vm.chatterAvatars.collectAsStateWithLifecycle()
             // People, not emotes: a frame in their own colour (and their avatar), so the two rows can't be mixed up.
             val frame = MaterialTheme.colorScheme.secondary
-            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(Modifier.fillMaxWidth(), rememberListFromStart(people), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(people, key = { it.login }) { chatter ->
                     if (showAvatars) LaunchedEffect(chatter.login) { vm.wantAvatar(chatter) }
                     SuggestionChip(
@@ -238,9 +239,7 @@ internal fun ChatInput(
             }
             OutlinedTextField(
                 value = value,
-                onValueChange = { new ->
-                    value = if (new.text.length <= MAX_LENGTH) new else TextFieldValue(new.text.take(MAX_LENGTH), TextRange(MAX_LENGTH))
-                },
+                onValueChange = { value = value.typed(it, vm.emotes, MAX_LENGTH) },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(26.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -300,18 +299,43 @@ internal fun TextFieldValue.withWord(word: String, start: Int, end: Int, max: In
 }
 
 /**
- * Emotes for the word being typed in [value]: only what can be used in this channel (no other channels' follower or
- * 7TV/BTTV/FFZ emotes). One tapped takes the word's place ([onChange]).
+ * [new], as the keyboard changed the message box from [this], at most [max] characters long. A ":name:" that was just
+ * closed becomes that emote.
+ */
+internal fun TextFieldValue.typed(new: TextFieldValue, emotes: ChatEmotes?, max: Int): TextFieldValue {
+    if (new.text.length > max) return TextFieldValue(new.text.take(max), TextRange(max))
+    val catalog = emotes?.catalog?.value ?: return new
+    // Asked at every key: the habits only once there is a ":" to close.
+    if (!new.selection.collapsed || new.text.getOrNull(new.selection.start - 1) != ':') return new
+    val closed = closedEmote(text, new.text, new.selection.start, catalog, emotes.habits()) ?: return new
+    return new.withWord(closed.emote.name, closed.start, closed.end, max)
+}
+
+/**
+ * Emotes to go on with in [value] (see [offerEmotes]): only what can be used in this channel (no other channels' follower
+ * or 7TV/BTTV/FFZ emotes). One tapped goes into the text ([onChange]).
  */
 @Composable
 internal fun EmoteSuggestionRow(value: TextFieldValue, emotes: ChatEmotes, plainWords: Boolean, max: Int, onChange: (TextFieldValue) -> Unit, modifier: Modifier) {
     val catalog by emotes.catalog.collectAsStateWithLifecycle()
     val usage by emotes.usage.collectAsStateWithLifecycle()
-    val pool = catalog?.usable.orEmpty()
-    val query = if (value.selection.collapsed) emoteQueryAt(value.text, value.selection.start, plainWords) else null
-    val suggestions = remember(query, pool, usage) { query?.let { suggestEmotes(it.prefix, pool, counts = usage.counts, loose = it.colon) }.orEmpty() }
-    InputExtra(query?.takeIf { suggestions.isNotEmpty() }?.let { it to suggestions }) { (asked, found) ->
-        EmoteSuggestions(found, onPick = { if (asked == query) onChange(value.withWord(it.name, asked.start, asked.end, max)) }, modifier)
+    val asked = if (value.selection.collapsed) value.text to value.selection.start else null
+    // What chat uses changes all the time: it counts as of the last key, so the row doesn't shuffle under a finger.
+    val offers = remember(asked, catalog, usage, plainWords) {
+        val here = catalog
+        if (asked == null || here == null) emptyList() else offerEmotes(asked.first, asked.second, here, emotes.habits(), plainWords)
+    }
+    InputExtra(offers.takeIf { it.isNotEmpty() }?.let { asked to it }) { (at, found) ->
+        EmoteSuggestions(
+            found,
+            onPick = {
+                if (at == asked) {
+                    emotes.recordPick(it.typed, it.emote)
+                    onChange(value.withWord(it.emote.name, it.start, it.end, max))
+                }
+            },
+            modifier,
+        )
     }
 }
 

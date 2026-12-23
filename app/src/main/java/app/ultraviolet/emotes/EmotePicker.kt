@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -50,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +97,7 @@ fun EmotePickerSheet(emotes: ChatEmotes, onPick: (Emote) -> Unit, onDismiss: () 
     var query by rememberSaveable { mutableStateOf("") }
     val recentCount by emotes.prefs.recentCount.collectAsStateWithLifecycle(EmotePrefs.DEFAULT_RECENT)
     val sections = remember(catalog, usage, recentCount) { catalog?.sections(usage, recentLimit = recentCount, mostUsedLimit = SHORTLIST_MAX).orEmpty() }
-    val results = remember(query, catalog, usage) { if (query.isBlank()) null else catalog?.search(query, usage).orEmpty() }
+    val results = remember(query, catalog, usage) { if (query.isBlank()) null else catalog?.search(query, emotes.habits()).orEmpty() }
     val actions = EmoteActions(
         usage = usage,
         onPick = onPick,
@@ -317,16 +319,34 @@ private fun sectionLabel(section: EmoteSection, owners: Map<String, User>, short
     }
 }
 
-/** Emote names starting with the word being typed, shown above the chat input; tap one to complete the word. */
+/** The suggested emotes, best first, shown above the chat input; tap one to put it in the message. */
 @Composable
-fun EmoteSuggestions(suggestions: List<Emote>, onPick: (Emote) -> Unit, modifier: Modifier = Modifier) {
-    LazyRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(suggestions, key = { it.provider.name + ":" + it.name }) { emote ->
+fun EmoteSuggestions(suggestions: List<EmoteOffer>, onPick: (EmoteOffer) -> Unit, modifier: Modifier = Modifier) {
+    LazyRow(modifier, rememberListFromStart(suggestions), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(suggestions, key = { it.emote.provider.name + ":" + it.emote.name }) { offer ->
+            val emote = offer.emote
             SuggestionChip(
-                onClick = { onPick(emote) },
+                onClick = { onPick(offer) },
                 icon = { EmoteImage(emote, 20.dp) },
                 label = { Text(emote.name, maxLines = 1) },
             )
         }
     }
+}
+
+/**
+ * The state of a row that goes back to its start whenever [content] changes. A lazy list holds on to the item that was
+ * first: with better suggestions coming in before it, those would end up out of sight to the left.
+ */
+@Composable
+internal fun rememberListFromStart(content: Any): LazyListState {
+    val state = rememberLazyListState()
+    val shown = remember { arrayOf<Any>(content) }
+    SideEffect {
+        if (shown[0] != content) {
+            shown[0] = content
+            state.requestScrollToItem(0)
+        }
+    }
+    return state
 }

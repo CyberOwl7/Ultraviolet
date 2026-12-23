@@ -2,7 +2,8 @@ package app.ultraviolet.twitch.emotes
 
 /**
  * How well an emote name matches what was typed, for chat box suggestions and the picker's search. Lower [tier]s are
- * better matches; within a tier, [exactCase] and an earlier start ([at]) and a tighter match ([spread]) win.
+ * better matches; [rankEmotes] weighs them against the user's habits. Between equals, an earlier start ([at]) and a
+ * tighter match ([spread]) win.
  *
  * Tiers, best first:
  * 0. the whole name ("lul" for LUL)
@@ -10,33 +11,47 @@ package app.ultraviolet.twitch.emotes
  * 2. the start of a word inside the name ("champ" for PogChamp, "wait" for KEKWait, "jam" for catJAM's JAM)
  * 3. anywhere in the name ("ogch" for PogChamp); only from three characters, so short words don't match everything
  * 4. the starts of several words in order ("pc" or "pogch" for PogChamp, "fgm" for FeelsGoodMan); [loose] only
- * 5. the letters in order with others between ("kkw" for KEKW); [loose] only, from three characters
+ * 5. a typo of the start of the name ("kapap" for Kappa, "pohch" for PogChamp); [loose] only, from four characters
+ * 6. the letters in order with others between ("kkw" for KEKW); [loose] only, from three characters
+ *
+ * [exactCase]: as typed, not counting a capital the keyboard put on the first letter ("Kek" for kekHeim).
  */
 data class EmoteMatch(val tier: Int, val exactCase: Boolean, val at: Int, val spread: Int = 0) {
     companion object {
         /** How [name] matches [query] (any case), or null when it doesn't. */
         fun of(name: String, query: String, loose: Boolean = false): EmoteMatch? {
             val q = query
-            if (q.isEmpty() || !mayMatch(name, q)) return null
-            if (name.equals(q, ignoreCase = true)) return EmoteMatch(0, name == q, 0)
-            if (name.startsWith(q, ignoreCase = true)) return EmoteMatch(1, name.startsWith(q), 0)
+            if (q.isEmpty()) return null
+            if (!mayMatch(name, q)) return if (loose) typo(name, q)?.let { EmoteMatch(TYPO, false, 0, it) } else null
+            if (name.equals(q, ignoreCase = true)) return EmoteMatch(0, sameCase(name, 0, q), 0)
+            if (name.startsWith(q, ignoreCase = true)) return EmoteMatch(1, sameCase(name, 0, q), 0)
             // Every place it occurs: the first one at a word's start wins, else the first one anywhere.
             var first = -1
             var i = name.indexOf(q, 1, ignoreCase = true)
             while (i >= 0) {
                 if (first < 0) first = i
-                if (isWordStart(name, i)) return EmoteMatch(2, name.startsWith(q, i), i)
+                if (isWordStart(name, i)) return EmoteMatch(2, sameCase(name, i, q), i)
                 i = name.indexOf(q, i + 1, ignoreCase = true)
             }
-            if (first >= 0 && q.length >= MIN_INSIDE) return EmoteMatch(3, name.startsWith(q, first), first)
+            if (first >= 0 && q.length >= MIN_INSIDE) return EmoteMatch(3, sameCase(name, first, q), first)
             if (!loose) return null
             if (q.length >= 2) wordStarts(name, q)?.let { return EmoteMatch(4, false, it) }
-            if (q.length >= MIN_INSIDE) inOrder(name, q)?.let { (at, spread) -> return EmoteMatch(5, false, at, spread) }
+            typo(name, q)?.let { return EmoteMatch(TYPO, false, 0, it) }
+            if (q.length >= MIN_INSIDE) inOrder(name, q)?.let { (at, spread) -> return EmoteMatch(6, false, at, spread) }
             return null
         }
 
+        /** Whether [name] has [q] at [at] in the same case; a lone capital at the start of [q] may be the keyboard's. */
+        private fun sameCase(name: String, at: Int, q: String): Boolean {
+            if (name.startsWith(q, at)) return true
+            return q.length > 1 && q[0].isUpperCase() && !typedCapitals(q) && name.startsWith(q.substring(1), at + 1)
+        }
+
+        /** Whether [q] has capitals after its first letter, so its case is meant. */
+        fun typedCapitals(q: String): Boolean = (1 until q.length).any { q[it].isUpperCase() }
+
         /**
-         * Whether [query]'s letters are all in [name] in order (any case), as every tier needs. False for nearly all of a
+         * Whether [query]'s letters are all in [name] in order (any case), as every tier but the typos needs. False for nearly all of a
          * channel's thousands of emotes on each keystroke, so it goes first, in one pass and without allocating.
          */
         fun mayMatch(name: String, query: String): Boolean {
@@ -106,35 +121,98 @@ data class EmoteMatch(val tier: Int, val exactCase: Boolean, val at: Int, val sp
             return at to (n - at - q.length)
         }
 
+        /**
+         * How many slips turn [q] into the start of [name] (any case): a letter too many, missing, wrong, or two swapped.
+         * One is allowed from four letters, two from eight, and the first letter must be right; null when it takes more.
+         */
+        fun typo(name: String, q: String): Int? {
+            val allowed = if (q.length >= 8) 2 else 1
+            if (q.length < MIN_TYPO || name.length < q.length - allowed || !name[0].equals(q[0], ignoreCase = true)) return null
+            val width = minOf(name.length, q.length + allowed)
+            // Edit distance row by row, over the part of the name [q] could cover.
+            var before = IntArray(width + 1)
+            var last = IntArray(width + 1) { it }
+            var row = IntArray(width + 1)
+            for (i in 1..q.length) {
+                row[0] = i
+                var best = i
+                for (j in 1..width) {
+                    val same = q[i - 1].equals(name[j - 1], ignoreCase = true)
+                    var d = minOf(last[j] + 1, row[j - 1] + 1, last[j - 1] + if (same) 0 else 1)
+                    if (i > 1 && j > 1 && q[i - 1].equals(name[j - 2], ignoreCase = true) && q[i - 2].equals(name[j - 1], ignoreCase = true)) {
+                        d = minOf(d, before[j - 2] + 1)
+                    }
+                    row[j] = d
+                    if (d < best) best = d
+                }
+                if (best > allowed) return null
+                val spare = before
+                before = last
+                last = row
+                row = spare
+            }
+            return last.min().takeIf { it <= allowed }
+        }
+
         /** Characters typed before a match in the middle of a word counts (fewer: almost every name would match). */
         const val MIN_INSIDE = 3
+
+        /** Characters typed before a typo is looked for (fewer: one slip makes it any other word). */
+        const val MIN_TYPO = 4
+
+        /** The tier of a typo. */
+        const val TYPO = 5
     }
 }
 
 /**
- * The emotes of [pool] whose name matches [query] (see [EmoteMatch]; any case), best first: by match tier, then exact
- * case, then [favorites], then the ones the user sent most ([counts], by Emote.key), then an earlier and tighter
- * match, then shorter names.
+ * The emotes of [pool] that fit [query] (see [EmoteMatch]; any case), best first. How well the name matches counts most,
+ * what the user and this chat use ([habits]) can lift an emote past a slightly better match (typing "jam" gives a
+ * catJAM sent every day before a JAMMIES never used), and what was picked for the same letters before goes first. Between equals:
+ * an earlier and tighter match, then shorter names.
+ *
+ * Emotes that mean the word typed count too ("laugh" for KEKW, see [EmoteMeanings]). Typos only when nothing better
+ * matches. Without [loose] (a word that may not be about an emote at all), word starts, typos and meanings are only
+ * looked for among the emotes the user has used.
  */
 fun rankEmotes(
     query: String,
     pool: Sequence<Emote>,
     loose: Boolean = false,
-    counts: Map<String, Int> = emptyMap(),
-    favorites: Set<String> = emptySet(),
-): List<Emote> =
-    pool.mapNotNull { e -> EmoteMatch.of(e.name, query, loose)?.let { e to it } }
-        .sortedWith(
-            compareBy<Pair<Emote, EmoteMatch>>(
-                { it.second.tier },
-                { !it.second.exactCase },
-                { it.first.key !in favorites },
-                { -(counts[it.first.key] ?: 0) },
-                { it.second.at },
-                { it.second.spread },
-                { it.first.name.length },
-                { it.first.name.lowercase() },
-            ),
-        )
-        .map { it.first }
-        .toList()
+    habits: EmoteHabits = EmoteHabits.None,
+): List<Emote> {
+    val meant = EmoteMeanings.namesFor(query, partial = loose)
+    val case = if (EmoteMatch.typedCapitals(query)) MEANT_CASE else SAME_CASE
+    val picked = habits.picked(query)
+    var sure = false // something matched better than a typo or scattered letters
+    val found = ArrayList<Ranked>()
+    for (emote in pool) {
+        val match = EmoteMatch.of(emote.name, query, loose) ?: if (loose || query.length < EmoteMatch.MIN_INSIDE) null else {
+            // Another first letter is neither a typo nor worth asking whether the user knows the emote, unless it is in order.
+            val could = EmoteMatch.mayMatch(emote.name, query) || emote.name.startsWith(query[0], ignoreCase = true)
+            if (could && habits.knows(emote.key)) EmoteMatch.of(emote.name, query, loose = true)?.takeIf { it.tier <= EmoteMatch.TYPO } else null
+        }
+        val means = (match == null || match.tier >= EmoteMatch.TYPO) && EmoteMeanings.fits(emote.name, meant) && (loose || habits.knows(emote.key))
+        if (match == null && !means) continue
+        val base = if (means) MEANING else BASE[match!!.tier]
+        if (means || match!!.tier < EmoteMatch.TYPO) sure = true
+        val score = base + (if (match?.exactCase == true) case else 0.0) + habits.score(emote.key) + (picked[emote.key] ?: 0.0)
+        found += Ranked(emote, score, match?.at ?: 0, match?.spread ?: 0, typo = !means && match?.tier == EmoteMatch.TYPO)
+    }
+    if (sure) found.removeAll { it.typo }
+    return found.sortedWith(RANKED_ORDER).map { it.emote }
+}
+
+private class Ranked(val emote: Emote, val score: Double, val at: Int, val spread: Int, val typo: Boolean)
+
+private val RANKED_ORDER = compareByDescending<Ranked> { it.score }.thenBy { it.at }.thenBy { it.spread }.thenBy { it.emote.name.length }
+    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.emote.name }
+
+/**
+ * What each [EmoteMatch.tier] is worth. [EmoteHabits.score] adds at most [EmoteHabits.MAX_SCORE]: enough to pass the next
+ * tier or two, never the whole name.
+ */
+private val BASE = doubleArrayOf(115.0, 70.0, 55.0, 35.0, 32.0, 18.0, 12.0)
+private const val MEANING = 25.0
+private const val SAME_CASE = 4.0
+private const val MEANT_CASE = 12.0

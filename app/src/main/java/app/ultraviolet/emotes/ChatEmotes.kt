@@ -8,8 +8,10 @@ import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.twitch.emotes.ChatEmoteWindow
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteCatalog
+import app.ultraviolet.twitch.emotes.EmoteHabits
 import app.ultraviolet.twitch.emotes.EmoteIndex
 import app.ultraviolet.twitch.emotes.EmoteProvider
 import app.ultraviolet.twitch.emotes.EmoteRepository
@@ -79,6 +81,11 @@ class ChatEmotes @Inject constructor(
 
     /** Favorites, recently and most used. */
     val usage: StateFlow<EmoteUsage> = usageStore.usage
+
+    private val lately = ChatEmoteWindow()
+
+    /** What the user sends and picks, and what this chat is using right now: for ranking suggestions and the picker's search. */
+    fun habits(): EmoteHabits = EmoteHabits(usage.value, lately.counts())
 
     /** Channels owning Twitch emotes (picker headers), by user ID. */
     val ownerUsers: StateFlow<Map<String, User>> = owners.known
@@ -194,12 +201,20 @@ class ChatEmotes @Inject constructor(
      */
     fun resolve(event: ChatEvent): ChatEvent {
         val resolved = rooms.resolve(event, fallbackRoom = channelId)
-        when (resolved) {
-            is ChatEvent.Message -> count(resolved.message)
-            is ChatEvent.Notice -> resolved.userMessage?.let(::count)
-            else -> Unit
-        }
+        messageOf(resolved)?.let(::count)
+        seen(resolved)
         return resolved
+    }
+
+    /** A resolved [event] of this channel's chat: its emotes are suggested sooner for a while. [resolve] does this too. */
+    fun seen(event: ChatEvent) {
+        messageOf(event)?.let(lately::add)
+    }
+
+    private fun messageOf(event: ChatEvent): ChatMessage? = when (event) {
+        is ChatEvent.Message -> event.message
+        is ChatEvent.Notice -> event.userMessage
+        else -> null
     }
 
     private fun count(message: ChatMessage) {
@@ -213,6 +228,9 @@ class ChatEmotes @Inject constructor(
         val usable = _catalog.value?.usable ?: return
         usageStore.recordSent(emotesIn(text, usable))
     }
+
+    /** [emote] was picked from the suggestions for [typed]: first next time. */
+    fun recordPick(typed: String, emote: Emote) = usageStore.recordPick(typed, emote)
 
     fun toggleFavorite(emote: Emote) = usageStore.toggleFavorite(emote)
 

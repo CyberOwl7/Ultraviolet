@@ -3,16 +3,28 @@ package app.ultraviolet.twitch.emotes
 import kotlinx.serialization.Serializable
 
 /**
- * How the user has used emotes, for the picker's Favorites, Recently used and Most used. Keys are [Emote.key];
- * [recent] is newest first. Stored on the phone as it is here, so renaming a field loses what was stored.
+ * How the user has used emotes, for the picker's Favorites, Recently used and Most used and for ranking suggestions
+ * ([EmoteHabits]). Keys are [Emote.key]; [recent] is newest first. Stored on the phone as it is here, so renaming a
+ * field loses what was stored.
  */
 @Serializable
 data class EmoteUsage(
     val favorites: List<String> = emptyList(),
     val recent: List<String> = emptyList(),
     val counts: Map<String, Int> = emptyMap(),
+    /** What was typed (lowercase) -> the emote last picked for it from the suggestions; oldest first. */
+    val picks: Map<String, String> = emptyMap(),
+    /** Emote -> the ones sent right after it, latest first; oldest first. */
+    val followers: Map<String, List<String>> = emptyMap(),
 ) {
-    /** [keys] (the emotes in one sent message, repeats counted once) used now: to the front of [recent], counted. */
+    /** [emote] (a key) was picked from the suggestions for [typed]. */
+    fun picked(typed: String, emote: String, max: Int = 300): EmoteUsage {
+        val word = typed.lowercase()
+        if (word.isEmpty() || word.length > MAX_TYPED) return this
+        return copy(picks = (picks - word + (word to emote)).newest(max))
+    }
+
+    /** [keys] (the emotes of one sent message, in order) used now: to the front of [recent], counted (repeats once). */
     fun used(keys: Collection<String>, maxRecent: Int = 50, maxCounted: Int = 300): EmoteUsage {
         val once = keys.distinct()
         if (once.isEmpty()) return this
@@ -21,8 +33,17 @@ data class EmoteUsage(
         // Over the limit: forget the least used (recent ones are safe in [recent] anyway).
         val trimmed = if (newCounts.size <= maxCounted) newCounts else
             newCounts.entries.sortedByDescending { it.value }.take(maxCounted).associate { it.key to it.value }
-        return copy(recent = (once.reversed() + recent.filterNot { it in once }).take(maxRecent), counts = trimmed)
+        var follow = followers
+        keys.zipWithNext { a, b -> if (a != b) follow = follow - a + (a to (listOf(b) + follow[a].orEmpty()).distinct().take(MAX_FOLLOWERS)) }
+        return copy(
+            recent = (once.reversed() + recent.filterNot { it in once }).take(maxRecent),
+            counts = trimmed,
+            followers = follow.newest(maxCounted),
+        )
     }
+
+    private fun <V> Map<String, V>.newest(max: Int): Map<String, V> =
+        if (size <= max) this else entries.drop(size - max).associate { it.key to it.value }
 
     fun isFavorite(key: String): Boolean = key in favorites
 
@@ -30,6 +51,12 @@ data class EmoteUsage(
     fun toggleFavorite(key: String, maxFavorites: Int = 200): EmoteUsage =
         copy(favorites = if (key in favorites) favorites - key else (favorites + key).takeLast(maxFavorites))
 }
+
+/** Longer words than this aren't remembered as what an emote was picked for. */
+private const val MAX_TYPED = 30
+
+/** Emotes remembered as following each one. */
+private const val MAX_FOLLOWERS = 3
 
 /** The emotes of [usable] whose names are words of [text] (what a sent message used), in order of appearance. */
 fun emotesIn(text: String, usable: List<Emote>): List<Emote> {
@@ -68,8 +95,15 @@ class EmoteCatalog(val channelId: String, twitch: List<Emote>, val index: EmoteI
     val usable: List<Emote> = (this.twitch + index.all).distinctBy { it.name }
 
     private val byKey: Map<String, Emote> = usable.associateBy { it.key }
+    private val byName: Map<String, Emote> = usable.associateBy { it.name }
 
     operator fun get(key: String): Emote? = byKey[key]
+
+    /** The emote [name] (as Twitch and chat apps read it: case counts) turns into here. */
+    fun named(name: String): Emote? = byName[name]
+
+    /** 7TV's and BTTV's emotes that are drawn over the one before them. */
+    val overlays: List<Emote> = usable.filter { it.zeroWidth }
 
     /** Whether typing [emote]'s name here shows that very emote. */
     fun isUsable(emote: Emote): Boolean = byKey[emote.key] != null
@@ -118,14 +152,14 @@ class EmoteCatalog(val channelId: String, twitch: List<Emote>, val index: EmoteI
     }.uniqueForPicker()
 
     /**
-     * Usable emotes whose name matches [query] (any case; see [EmoteMatch], loosely: also word starts like "fgm" and
-     * letters in order), best matches first, then exact case, favorites and the most used, then shorter names.
+     * Usable emotes that fit [query] (any case; see [rankEmotes], loosely: also word starts like "fgm", meanings like
+     * "laugh", typos and letters in order), best first.
      */
-    fun search(query: String, usage: EmoteUsage = EmoteUsage(), limit: Int = 300): List<Emote> {
+    fun search(query: String, habits: EmoteHabits = EmoteHabits.None, limit: Int = 300): List<Emote> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val pool = usable.asSequence().distinctBy { it.key } // the picker keys its cells by emote key
-        return rankEmotes(q, pool, loose = true, counts = usage.counts, favorites = usage.favorites.toHashSet()).take(limit)
+        return rankEmotes(q, pool, loose = true, habits = habits).take(limit)
     }
 
     companion object {

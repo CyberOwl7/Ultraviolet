@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +72,7 @@ import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.channel.EmoteSuggestionRow
 import app.ultraviolet.ui.channel.insertText
 import app.ultraviolet.ui.channel.roomId
+import app.ultraviolet.ui.channel.typed
 import app.ultraviolet.ui.channel.withWord
 import app.ultraviolet.ui.channel.withoutSent
 import app.ultraviolet.ui.chat.ChatInsertsEffect
@@ -303,7 +303,7 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
         Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             OutlinedTextField(
                 value = value,
-                onValueChange = { value = if (it.text.length <= MAX_LENGTH) it else TextFieldValue(it.text.take(MAX_LENGTH), TextRange(MAX_LENGTH)) },
+                onValueChange = { value = value.typed(it, emotes, MAX_LENGTH) },
                 placeholder = {
                     Text(
                         stringResource(R.string.multi_chat_send_to, room?.name.orEmpty()),

@@ -108,6 +108,13 @@ class EmoteUsageStore @Inject constructor(
         usageDirty.trySend(Unit)
     }
 
+    /** [emote] was picked from the suggestions for [typed] (empty: offered unasked, nothing to remember). */
+    fun recordPick(typed: String, emote: Emote) {
+        if (typed.isEmpty()) return
+        _usage.update { it.picked(typed, emote.key) }
+        usageDirty.trySend(Unit)
+    }
+
     fun toggleFavorite(emote: Emote) {
         _usage.update { it.toggleFavorite(emote.key) }
         usageDirty.trySend(Unit)
@@ -153,6 +160,8 @@ class EmoteUsageStore @Inject constructor(
             favorites = (favorites + newer.favorites).distinct(),
             recent = (newer.recent + recent).distinct(),
             counts = counts,
+            picks = picks - newer.picks.keys + newer.picks,
+            followers = followers - newer.followers.keys + newer.followers,
         )
     }
 
