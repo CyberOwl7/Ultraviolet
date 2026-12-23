@@ -12,9 +12,9 @@ import java.util.Collections
 
 /**
  * Twitch in memory: every player type that asks for the stream gets a session of its own (its token's signature is
- * the type), whose playlists come from [playlistOf].
+ * the type), whose playlists come from [playlistOf]. The channel's recording, if it has one, is [recording].
  */
-class FakeTwitchCopies(private val playlistOf: (type: String) -> String?) : Interceptor {
+class FakeTwitchCopies(private val recording: () -> String? = { null }, private val playlistOf: (type: String) -> String?) : Interceptor {
     val http: OkHttpClient = OkHttpClient.Builder().addInterceptor(this).build()
     /** What was asked for: "token embed", "master embed", "playlist embed", "file live-3.ts". */
     val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -25,10 +25,14 @@ class FakeTwitchCopies(private val playlistOf: (type: String) -> String?) : Inte
         val body = when {
             url.host == "gql.twitch.tv" -> {
                 val sent = Buffer().also { request.body?.writeTo(it) }.readUtf8()
+                if ("videos(first" in sent) return respond(request, 200, """{"data":{"user":{"videos":{"edges":[${if (recording() == null) "" else RECORDED_NOW}]}}}}""")
+                if ("\"vodID\":\"77\"" in sent) return respond(request, 200, """{"data":{"videoPlaybackAccessToken":{"value":"v","signature":"s"}}}""")
                 val type = Regex("\"playerType\":\"([a-z-]+)\"").find(sent)?.groupValues?.get(1) ?: "x"
                 requests += "token $type"
                 """{"data":{"streamPlaybackAccessToken":{"value":"{}","signature":"$type","authorization":{"isForbidden":false}}}}"""
             }
+            url.encodedPath == "/vod/77.m3u8" -> master("recorded")
+            url.encodedPath.startsWith("/recorded/") && url.encodedPath.endsWith(".m3u8") -> recording()
             url.host == "usher.ttvnw.net" -> url.queryParameter("sig")!!.let {
                 requests += "master $it"
                 master(it)
@@ -47,6 +51,8 @@ class FakeTwitchCopies(private val playlistOf: (type: String) -> String?) : Inte
 
     companion object {
         const val MAIN_MASTER = "https://usher.ttvnw.net/api/channel/hls/someone.m3u8?sig=main"
+
+        private const val RECORDED_NOW = """{"node":{"id":"77","status":"RECORDING"}}"""
 
         fun mediaUrl(type: String) = "https://cdn.example/$type/720p.m3u8"
 

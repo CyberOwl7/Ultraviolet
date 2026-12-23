@@ -208,8 +208,9 @@ class PlaybackService : MediaSessionService() {
             // An ad break without the segments still being made (a higher floor while it lasts); one waited out on
             // purpose (Paused) stalls by design, which says nothing about the connection.
             adBlocker.adBreak.collect { brk ->
-                speedControl.ignoreStalls = brk?.mode == AdBreakMode.Paused
-                speedControl.onAdBreak(brk != null && !brk.atLiveEdge)
+                speedControl.ignoreStalls = brk?.mode == AdBreakMode.Paused || brk?.recording == true
+                speedControl.hold = brk?.recording == true
+                speedControl.onAdBreak(brk != null && !brk.atLiveEdge && !brk.recording)
             }
         }
         scope.launch { followChoices() }
@@ -536,7 +537,7 @@ class PlaybackService : MediaSessionService() {
             val player = player
             val shouldPlay = player.playWhenReady && player.mediaItemCount > 0 &&
                 player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED &&
-                adBlocker.adBreak.value?.mode != AdBreakMode.Paused
+                adBlocker.adBreak.value.let { it == null || (it.mode != AdBreakMode.Paused && !it.recording) }
             val position = player.currentPosition
             val buffered = player.bufferedPosition
             val action = watchdog.check(shouldPlay, player.isPlaying, position, buffered, android.os.SystemClock.elapsedRealtime())
@@ -771,7 +772,9 @@ class PlaybackService : MediaSessionService() {
                 awaitStream()
                 continue
             }
-            val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET }
+            // Not while the stream's recording fills an ad break: its segments sit at the times of the live ones.
+            val timed = adBlocker.adBreak.value?.recording != true
+            val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET && timed }
             val decision = speedControl.last
             val format = player.videoFormat
             val latency = offset?.let(speedControl::latencyMs)
@@ -792,7 +795,7 @@ class PlaybackService : MediaSessionService() {
                 LiveStats(
                     latencyMs = latency,
                     targetMs = decision?.targetMs ?: speedControl.targetMs(),
-                    behindTargetMs = decision?.behindTargetMs ?: latency?.let { it - speedControl.targetMs() },
+                    behindTargetMs = decision?.behindTargetMs?.takeIf { timed } ?: latency?.let { it - speedControl.targetMs() },
                     bufferMs = player.totalBufferedDuration,
                     // Media3 applies the live speed internally: playbackParameters keeps saying 1.0 meanwhile.
                     speed = decision?.speed ?: player.playbackParameters.speed,

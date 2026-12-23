@@ -12,6 +12,8 @@ data class Splice(
     val playlist: String,
     /** The newest segment in it comes from the ad-free copy. */
     val onCopy: Boolean = false,
+    /** It comes from the stream's recording: what plays is some way behind live, whatever its times say. */
+    val onRecording: Boolean = false,
     /** Ads are in the way and nothing gets past them: no copy, or it lacks the next moment. The player waits. */
     val starved: Boolean = false,
     /** What comes next has to come from the copy: the sooner its newest segments are known, the better. */
@@ -36,6 +38,11 @@ data class Splice(
  * with nothing in it: Media3 gives up on a playlist that doesn't grow.) When what comes next is more than
  * [MAX_SKIP_MS] further on, the playlist starts over there with numbers the player hasn't had, which tells it that it
  * fell behind (it starts again at the live edge); a smaller hole is played over.
+ *
+ * The copy may be the stream's recording ([CopyWindow.recording]), which is 14 to 34 s behind. Its times don't matter:
+ * its newest 10 to 20 s are listed after the last segment given, as if they came next (so the picture jumps back
+ * a little rather than stand still), then whatever is added to it, and once the stream is back the playlist starts
+ * over there.
  *
  * HLS players know a segment by its number (its place after `#EXT-X-MEDIA-SEQUENCE`) and time the ones after a
  * playlist's first by adding up lengths, so each segment given keeps its number and time for good. After a break
@@ -69,6 +76,10 @@ class AdSplicer {
         var ahead: Making? = null
         /** When something was last added to it. */
         var grewAt = 0L
+        /** The last segment given is the recording's. */
+        var recording = false
+        /** How long the broadcast had run where the stream itself left off (the end of the last playlist without ads). */
+        var endSeconds: Double? = null
         /** The last playlist given was put together here, not Twitch's own. */
         var spliced = false
         var numbers = 0L
@@ -119,16 +130,27 @@ class AdSplicer {
             return Splice(handOn(track, parsed, live, playlist))
         }
         track.spliced = true
+        if (live.size == parsed.segments.size) track.endSeconds = parsed.endSeconds
         // Nothing tells how the stream's segments follow on the last one given (no times, no numbers): by Twitch's own.
-        if (track.given.isNotEmpty() && live.isNotEmpty() && gapMs(live.last(), track.given.last()) == null) track.given = emptyList()
+        if (!track.recording && track.given.isNotEmpty() && live.isNotEmpty() && gapMs(live.last(), track.given.last()) == null) track.given = emptyList()
         val usable = copy?.takeIf { it.segments.isNotEmpty() && fits(it, track, live) }
         if (track.given.isEmpty()) start(track, parsed, usable)
-        if (track.given.isEmpty()) return Splice(write(parsed, emptyList(), emptyList(), null), starved = true, needsCopy = true)
+        if (track.given.isEmpty()) return Splice(write(parsed, emptyList(), emptyList(), null, EMPTY_TARGET_SECONDS), starved = true, needsCopy = true)
         val before = track.given.last().number
-        val starved = !extend(track, parsed, live, usable)
+        val starved = when {
+            track.recording -> !fromRecording(track, parsed, usable, now)
+            !extend(track, parsed, live, usable?.takeIf { !it.recording }) -> usable?.recording != true || !fromRecording(track, parsed, usable, now)
+            // Ads come next, and there is no live copy to go on with: don't wait for the first of them to be listed.
+            usable?.recording == true && parsed.adAhead && (lowLatency || parsed.livePrefetch.isEmpty()) -> {
+                track.ahead = if (lowLatency) stillBeingMade(track.given.last(), parsed, live, null) else null
+                keepAhead(track)
+                !fromRecording(track, parsed, usable, now)
+            }
+            else -> false
+        }
         if (track.given.last().number != before || track.grewAt == 0L) {
             track.grewAt = now
-        } else if (now - track.grewAt >= PULSE_MS) {
+        } else if (now - track.grewAt >= (if (track.recording) RECORDING_PULSE_MS else PULSE_MS)) {
             track.grewAt = now
             pulse(track)
         }
@@ -138,11 +160,12 @@ class AdSplicer {
         val making = if (lowLatency) stillBeingMade(last, parsed, live, usable) else null
         track.ahead = making
         return Splice(
-            write(parsed, track.given, making?.segments.orEmpty(), making?.source),
+            write(parsed, track.given, making?.segments.orEmpty(), making?.source, if (track.recording) RECORDING_TARGET_SECONDS else null),
             onCopy = last.source != MAIN,
+            onRecording = track.recording,
             starved = starved,
             needsCopy = last.source != MAIN || parsed.live.lastOrNull() == null || (parsed.adAhead && parsed.livePrefetch.isEmpty()),
-            misaligned = copy != null && usable == null && copy.segments.isNotEmpty(),
+            misaligned = copy != null && usable == null && copy.segments.isNotEmpty() && !copy.recording,
             lowLatency = making?.segments?.isNotEmpty() == true,
         )
     }
@@ -153,6 +176,7 @@ class AdSplicer {
     private fun handOn(track: Track, parsed: AdFilter.Parsed, live: List<LiveSegment>, playlist: String): String {
         if (track.given.isEmpty() && !track.spliced) track.timeMs = clockDifference(live)
         track.spliced = false
+        track.recording = false
         track.ahead = null
         track.grewAt = 0L
         var discontinuities = parsed.discontinuitySequence + track.discontinuities
@@ -197,6 +221,10 @@ class AdSplicer {
             track.discontinuities = discontinuitySequence - inPlaylist[i]
             track.timeMs = (timeMs ?: 0L) - (live[i].startMs ?: timeMs ?: 0L)
         }
+        if (track.recording) {
+            line(0, last.number + JUMP, last.discontinuities + 1, live[0].startMs?.plus(clockDifference(live)))
+            return true
+        }
         for (i in live.indices.reversed()) {
             val same = track.given.lastOrNull { isSame(live[i], it) } ?: continue
             line(i, same.number, same.discontinuities, same.endMs?.minus(same.segment.durationMs))
@@ -221,7 +249,12 @@ class AdSplicer {
         var from = end
         while (from > 0 && parsed.live[from - 1] != null) from--
         val own = if (end < 0) emptyList() else parsed.live.subList(from, end + 1).filterNotNull()
-        val first = if (copy != null && own.size < MIN_START) copy.segments else own
+        val first = when {
+            copy == null || own.size >= MIN_START -> own
+            copy.recording -> own.ifEmpty { copy.segments.takeLast(RECORDING_START) }
+            else -> copy.segments
+        }
+        track.recording = copy?.recording == true && first !== own
         val source = if (first === own) MAIN else copy!!.source
         val number = if (source == MAIN) parsed.mediaSequence + from else parsed.mediaSequence + parsed.segments.size
         val shift = clockDifference(first)
@@ -290,16 +323,61 @@ class AdSplicer {
         return !endsInAd || (copy != null && !copy.ads && (gapMs(copy.segments.last(), given.last()) ?: return false) > -COPY_LAG_MS)
     }
 
-    /** See [PULSE_MS]. The segments still being made that the player was told of have their numbers: they stay. */
+    /**
+     * Goes on with the stream's recording, or from it: back to the stream once that has some of its own segments
+     * again behind the ads, or to a live copy. False when there is nothing (more) in it.
+     */
+    private fun fromRecording(track: Track, parsed: AdFilter.Parsed, copy: CopyWindow?, now: Long): Boolean {
+        fun startOver(segments: List<LiveSegment>, source: String): Boolean {
+            val last = track.given.last()
+            val shift = clockDifference(segments)
+            track.recording = false
+            track.given = segments.mapIndexed { i, s ->
+                Entry(s, source, last.number + JUMP + i, last.discontinuities + 1, i == 0, s.startMs?.plus(shift))
+            }
+            return true
+        }
+        val back = parsed.live.takeLastWhile { it != null }.filterNotNull()
+        if (track.recording && back.size >= BACK_FROM_RECORDING && !parsed.adAhead) return startOver(back, MAIN)
+        if (copy != null && !copy.recording) return track.recording && !copy.ads && copy.segments.size >= MIN_START && startOver(copy.segments, copy.source)
+        val segments = copy?.segments.orEmpty()
+        val played = if (track.recording) segments.indexOfLast { it.name == track.given.last().segment.name } else -1
+        val more = when {
+            played >= 0 -> segments.drop(played + 1)
+            // The newest 10 s if the next are due before they have played, else 20 s.
+            else -> segments.takeLast(if (behindSeconds(track, copy) in RECORDING_DUE_SOON) 1 else RECORDING_START)
+        }
+        for (s in more) {
+            val last = track.given.last()
+            val discontinuity = !track.recording || last.pulse || s.discontinuity
+            track.recording = true
+            track.given += Entry(s, copy!!.source, last.number + 1, last.discontinuities + (if (discontinuity) 1 else 0), discontinuity, last.endMs)
+        }
+        return more.isNotEmpty() || (track.recording && now - track.grewAt < RECORDING_LATE_MS)
+    }
+
+    /** How far the end of the recording [copy] is behind where the stream itself left off. */
+    private fun behindSeconds(track: Track, copy: CopyWindow?): Double = (track.endSeconds ?: return -1.0) - (copy?.endSeconds ?: return -1.0)
+
+    /** The segment's file: the same moment has the same in every quality of a recording. */
+    private val LiveSegment.name: String get() = uri.substringAfterLast('/')
+
+    /** See [PULSE_MS]. */
     private fun pulse(track: Track) {
+        keepAhead(track)
+        track.given += track.given.last().let { Entry(it.segment, it.source, it.number + 1, it.discontinuities, false, it.endMs, pulse = true) }
+    }
+
+    /** The segments still being made that the player was told of have their numbers: they stay before what comes next. */
+    private fun keepAhead(track: Track) {
         for (s in track.ahead?.segments.orEmpty()) {
             val last = track.given.last()
             val follows = last.segment.run { s.copy(startMs = startMs?.plus(durationMs), liveNumber = liveNumber?.plus(1)) }
             val discontinuity = track.ahead!!.source != last.source
+            track.endSeconds = track.endSeconds?.plus(s.durationSeconds)
             track.given += Entry(follows, track.ahead!!.source, last.number + 1, last.discontinuities + (if (discontinuity) 1 else 0), discontinuity, last.endMs)
         }
         track.ahead = null
-        track.given += track.given.last().let { Entry(it.segment, it.source, it.number + 1, it.discontinuities, false, it.endMs, pulse = true) }
     }
 
     private class Making(val segments: List<LiveSegment>, val source: String)
@@ -328,14 +406,24 @@ class AdSplicer {
     private fun fits(copy: CopyWindow, track: Track, live: List<LiveSegment>): Boolean {
         val newest = copy.segments.last()
         val ours = track.given.lastOrNull()?.segment ?: live.lastOrNull() ?: return true
+        if (copy.recording) return (newest.map == null) == (ours.map == null)
         val comparable = (newest.liveNumber != null && ours.liveNumber != null) || (newest.startMs != null && ours.startMs != null)
         return comparable && (newest.map == null) == (ours.map == null)
     }
 
-    private fun write(parsed: AdFilter.Parsed, given: List<Entry>, making: List<LiveSegment>, makingSource: String?): String = buildString {
+    /**
+     * [targetSeconds]: the target duration, which is how often the player looks at the playlist again (null: Twitch's,
+     * which LowLatencyPlaylist.tightenTargetDuration brings down to the segments' length).
+     */
+    private fun write(
+        parsed: AdFilter.Parsed,
+        given: List<Entry>,
+        making: List<LiveSegment>,
+        makingSource: String?,
+        targetSeconds: Int?,
+    ): String = buildString {
         for (raw in parsed.header) {
-            // With nothing in it yet it should be looked at again soon (Twitch says 6 s).
-            val line = if (given.isEmpty() && raw.startsWith(TARGET_DURATION)) "$TARGET_DURATION$EMPTY_TARGET_SECONDS" else raw
+            val line = if (targetSeconds != null && raw.startsWith(TARGET_DURATION)) "$TARGET_DURATION$targetSeconds" else raw
             // Twitch's own bookkeeping no longer fits what is listed; the numbers are written below.
             if (line.startsWith(AdFilter.MEDIA_SEQUENCE) || line.startsWith(AdFilter.DISC_SEQUENCE) || line.startsWith("#EXT-X-TWITCH-")) continue
             append(line).append('\n')
@@ -423,8 +511,20 @@ class AdSplicer {
         const val PULSE_LENGTH_MS = 20L
         /** A stream's first playlist with fewer of its own segments than this starts on the copy. */
         const val MIN_START = 3
+        /** The segments of the stream's recording to start on (10 s each; the next comes 14 s after the last one's end). */
+        const val RECORDING_START = 2
+        /** Its end this far (s) behind the stream's: the next segment comes soon enough to start on the newest alone. */
+        private val RECORDING_DUE_SOON = 9.0..30.0
+        /** A recording that hasn't grown for this long isn't about to. */
+        const val RECORDING_LATE_MS = 25_000L
+        /** This many of the stream's own segments after its ads: back to it from the recording. */
+        const val BACK_FROM_RECORDING = 3
         private const val TARGET_DURATION = "#EXT-X-TARGETDURATION:"
         private const val EMPTY_TARGET_SECONDS = 2
+        /** Half its segments' length, to hear of new ones and of the stream being back in time. */
+        private const val RECORDING_TARGET_SECONDS = 5
+        /** [PULSE_MS] with that target duration, and segments that come every 10 s. */
+        private const val RECORDING_PULSE_MS = 13_000L
         private const val CLOCK_SIZE = 64
         private const val MAX_TRACKS = 12
         private const val CLOCK_LIMIT_MS = 60_000L

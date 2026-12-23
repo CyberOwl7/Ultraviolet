@@ -2,6 +2,8 @@ package app.ultraviolet.playback
 
 import app.ultraviolet.twitch.playback.BackupStreams
 import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.twitch.playback.RecordingStreams
+import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -22,7 +24,7 @@ class AdBlockerCopiesTest {
     /** The player types whose copy has ads. */
     private val withAds: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
     private val twitch = FakeTwitchCopies { media(it, ads = it in withAds) }
-    private val blocker = AdBlocker(BackupStreams(PlaybackResolver(twitch.http), twitch.http), twitch.http)
+    private val blocker = AdBlocker(BackupStreams(PlaybackResolver(twitch.http), twitch.http), RecordingStreams(twitch.http, VideoPlaybackResolver(twitch.http)), twitch.http)
     private val switches: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private val collector = CoroutineScope(Dispatchers.Unconfined).apply { launch { blocker.switches.collect { switches += it } } }
 

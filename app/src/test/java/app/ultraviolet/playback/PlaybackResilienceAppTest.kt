@@ -5,6 +5,8 @@ import app.ultraviolet.twitch.playback.AdFreeReason
 import app.ultraviolet.twitch.playback.BackupStreams
 import app.ultraviolet.twitch.playback.PlaybackException
 import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.twitch.playback.RecordingStreams
+import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -140,7 +142,7 @@ class ResilientLoadErrorPolicyTest {
 class AdBlockerResilienceTest {
     private fun blocker(fake: FakeTwitch): AdBlocker {
         val http = OkHttpClient.Builder().addInterceptor(fake).build()
-        return AdBlocker(BackupStreams(PlaybackResolver(http), http), http)
+        return AdBlocker(BackupStreams(PlaybackResolver(http), http), RecordingStreams(http, VideoPlaybackResolver(http)), http)
     }
 
     private val ads = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:1\n#EXT-X-PROGRAM-DATE-TIME:2026-11-25T10:00:00.000Z\n#EXTINF:2.000,Amazon|1\nhttps://video.example/ad.ts\n"

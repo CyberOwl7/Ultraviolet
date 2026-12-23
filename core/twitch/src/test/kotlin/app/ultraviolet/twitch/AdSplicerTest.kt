@@ -39,8 +39,16 @@ class AdSplicerTest {
         /** The longest it was given nothing new (Media3 stops with an error after 7 s), and since when it is now. */
         var longestUnchanged = 0L
         private var changedAt = 0L
+        /** When it was told of each piece of the stream, and how long that is. */
+        private val got = mutableListOf<Pair<Long, Long>>()
         private var end = 0L
         val live: List<Long?> get() = played.map(::liveNumber)
+
+        /** With the stream itself playing out at [from], each piece of the recording was there before the one before it ended. */
+        fun recordingInTime(from: Long): Boolean {
+            var end = from
+            return got.filter { it.second == FakeBroadcast.RECORDED_MS }.all { (at, length) -> (at <= end).also { end += length } }
+        }
 
         fun load(playlist: String, now: Long) {
             val text = tail.hold("u", LowLatencyPlaylist.addPrefetchSegments(playlist))
@@ -80,7 +88,10 @@ class AdSplicerTest {
             }
             while (next!! < number) {
                 val s = known.getValue(next!!)
-                if (s.uri != EMPTY) played += s.uri
+                if (s.uri != EMPTY) {
+                    played += s.uri
+                    got += now to (if ("/720p30/" in s.uri) FakeBroadcast.RECORDED_MS else SEGMENT_MS)
+                }
                 liveNumber(s.uri)?.let { heardOf.putIfAbsent(it, now) }
                 next = next!! + 1
             }
@@ -223,6 +234,38 @@ class AdSplicerTest {
         assertFalse(splices.first().second.playlist.contains("#EXTINF"))
         assertInOrder(player.live)
         assertTrue("nothing new for ${player.longestUnchanged} ms", player.longestUnchanged < STUCK_MS)
+    }
+
+    @Test fun `without a live copy the recording fills the break, and the stream starts over after it`() {
+        for ((first, delay) in listOf(40L to 4_000L, 41L to 6_000L, 42L to 4_000L, 43L to 9_000L, 44L to 5_000L)) {
+            val brk = Break(first, seconds(30.0, 30.0, 15.5), resumeEarly = false)
+            val (player, splices) = play(broadcast.Session("main", listOf(brk)), 60_000, 260_000) { now ->
+                AdFilter.liveWindow(broadcast.recording(now, delay), "https://vod.example/x/720p30/index-dvr.m3u8").let { it.copy(segments = it.segments.takeLast(6), recording = true) }
+            }
+            val recorded = player.played.filter { "/720p30/" in it }.map { it.substringAfterLast('/').removeSuffix(".ts").toLong() }
+            recorded.zipWithNext { a, b -> assertEquals("$recorded", a + 1, b) }
+            // From a little before where the stream left off (never past it) to past where it was back.
+            val left = first * SEGMENT_MS
+            assertTrue("left at $left: $recorded", left - recorded.first() * FakeBroadcast.RECORDED_MS in 5_000..30_000)
+            assertTrue(recorded.size * FakeBroadcast.RECORDED_MS >= 60_000)
+            // The player always has more to play than it takes for the next to come.
+            val during = splices.filter { it.second.onRecording }
+            assertTrue(during.none { it.second.starved })
+            assertTrue(player.recordingInTime(from = left))
+            assertEquals(1, player.startedOver)
+            assertInOrder(player.live.filterIndexed { i, _ -> "/720p30/" !in player.played[i] }.let { it.drop(it.indexOf(first - 1) + 1) })
+            assertTrue("nothing new for ${player.longestUnchanged} ms", player.longestUnchanged < 17_500)
+        }
+    }
+
+    @Test fun `a stream that starts with ads starts on the recording when there is no live copy`() {
+        val brk = Break(100, seconds(30.0, 15.5), resumeEarly = false)
+        val (player, splices) = play(broadcast.Session("main", listOf(brk)), 232_000, 300_000) { now ->
+            AdFilter.liveWindow(broadcast.recording(now), "https://vod.example/x/720p30/index-dvr.m3u8").copy(recording = true)
+        }
+        assertTrue(splices.first().second.onRecording)
+        assertEquals("https://vod.example/x/720p30/20.ts", player.played.first())
+        assertEquals(1, player.startedOver)
     }
 
     @Test fun `a player that loads the stream again after a break gets the same times`() {

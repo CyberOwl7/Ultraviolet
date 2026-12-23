@@ -87,7 +87,8 @@ class FakeBroadcast(private val epoch: Instant = Instant.parse("2026-12-01T20:00
                 append("#EXT-X-MEDIA-SEQUENCE:${window.firstOrNull()?.number ?: firstNumber}\n")
                 var numbered = window.firstOrNull()?.liveNumber != null
                 if (numbered && withLiveNumbers) append("#EXT-X-TWITCH-LIVE-SEQUENCE:${window.first().liveNumber}\n")
-                append("#EXT-X-TWITCH-ELAPSED-SECS:100.000\n")
+                append("#EXT-X-TWITCH-ELAPSED-SECS:${(window.firstNotNullOfOrNull { it.liveNumber } ?: 0) * SEGMENT_MS / 1000}.000\n")
+                window.lastOrNull { it.liveNumber != null }?.let { append("#EXT-X-TWITCH-TOTAL-SECS:${(it.liveNumber!! + 1) * SEGMENT_MS / 1000}.000\n") }
                 if (window.any { it.brk != null }) for (b in window.mapNotNull { it.brk }.distinct()) append(ranges(b))
                 window.forEachIndexed { i, item ->
                     if (item.first) append("#EXT-X-DISCONTINUITY\n")
@@ -121,8 +122,17 @@ class FakeBroadcast(private val epoch: Instant = Instant.parse("2026-12-01T20:00
         }
     }
 
+    /** The broadcast's recording: 10 s segments (five live ones each), listed [delayMs] after their end. */
+    fun recording(now: Long, delayMs: Long = 4_000): String {
+        val count = ((now - delayMs) / RECORDED_MS).coerceAtLeast(0)
+        return "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-PLAYLIST-TYPE:EVENT\n#EXT-X-MEDIA-SEQUENCE:0\n" +
+            "#EXT-X-TWITCH-ELAPSED-SECS:0.000\n#EXT-X-TWITCH-TOTAL-SECS:${count * RECORDED_MS / 1000}.000\n" +
+            (0 until count).joinToString("") { "#EXTINF:10.000,\n$it.ts\n" }
+    }
+
     companion object {
         const val SEGMENT_MS = 2_000L
+        const val RECORDED_MS = 10_000L
         /** A segment is listed this long after its end. */
         const val DELAY_MS = 400L
         const val WINDOW = 14

@@ -5,6 +5,8 @@ import app.ultraviolet.twitch.FakeBroadcast.Break
 import app.ultraviolet.twitch.FakeBroadcast.Companion.SEGMENT_MS
 import app.ultraviolet.twitch.playback.BackupStreams
 import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.twitch.playback.RecordingStreams
+import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -23,8 +25,13 @@ class AdBlockerTest {
     @Volatile private var now = 0L
     private val broadcast = FakeBroadcast()
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, FakeBroadcast.Session>()
-    private val twitch = FakeTwitchCopies { sessions[it]?.playlist(now) }
-    private val blocker = AdBlocker(BackupStreams(PlaybackResolver(twitch.http), twitch.http), twitch.http)
+    private var recorded = false
+    private val twitch = FakeTwitchCopies({ if (recorded) broadcast.recording(now) else null }) { sessions[it]?.playlist(now) }
+    private val blocker = AdBlocker(
+        BackupStreams(PlaybackResolver(twitch.http), twitch.http),
+        RecordingStreams(twitch.http, VideoPlaybackResolver(twitch.http)),
+        twitch.http,
+    )
     private val restarts: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
     private val collector = CoroutineScope(Dispatchers.Unconfined).apply { launch { blocker.restarts.collect { restarts += it } } }
     private val given = SegmentLog()
@@ -84,6 +91,22 @@ class AdBlockerTest {
         assertTrue(given.moments.containsAll(listOf(29L, brk.resumesAt)))
         // The player has fallen out of the playlist then and starts over; asked to only if it stays stuck.
         assertEquals(listOf(false), restarts)
+    }
+
+    @Test fun `without an ad-free copy the stream's own recording plays through the ads`() {
+        recorded = true
+        for (type in listOf("embed", "popout", "site", "autoplay")) sessions[type] = broadcast.Session(type, listOf(Break(0, listOf(1_000_000), false)))
+        open(Break(firstLive = 30, adsMs = listOf(14_000), resumeEarly = false))
+        now = 28 * SEGMENT_MS
+        val breaks = play(until = 44 * SEGMENT_MS)
+        val shown = breaks.filterNotNull()
+        assertTrue("$shown", shown.any { it.recording && it.backupQuality == "720p" })
+        // Its distance to live is what it is: not one to be caught up on, nor one that says "as live as before".
+        assertTrue(shown.all { it.mode == AdBreakMode.Replaced && it.recording != it.atLiveEdge })
+        assertNull(blocker.adBreak.value)
+        val pieces = given.uris.filter { "/recorded/" in it }.map { it.substringAfterLast('/').substringBefore('.').toInt() }
+        assertTrue("$pieces", pieces.isNotEmpty() && pieces == (pieces.first()..pieces.last()).toList())
+        assertFalse(given.uris.any { "/ad-" in it })
     }
 
     @Test fun `with ads allowed the playlist is left alone and the break shows as playing`() {

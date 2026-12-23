@@ -258,7 +258,8 @@ class PlaybackResilience(
     fun recoverLatency() {
         if (player.mediaItemCount == 0 || !player.playWhenReady || !player.isCurrentMediaItemLive) return
         if (player.playbackState != Player.STATE_READY) return
-        if (adBlocker.adBreak.value?.mode == AdBreakMode.Paused) return // waiting on purpose
+        // Waiting on purpose, or behind live on purpose.
+        if (adBlocker.adBreak.value?.let { it.mode == AdBreakMode.Paused || it.recording } == true) return
         val (latencyMode, maxSpeed) = mode()
         val behind = speedControl.last?.behindTargetMs ?: return
         val plan = LiveRecovery.plan(latencyMode, behind, player.totalBufferedDuration, maxSpeed, speedControl.keepBufferedMs())

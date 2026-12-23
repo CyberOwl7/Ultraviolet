@@ -21,7 +21,7 @@ import okhttp3.Request
 import kotlin.random.Random
 
 /** A past broadcast, highlight or upload, ready to play: its HLS master playlist. */
-data class VideoPlayback(val url: String)
+data class VideoPlayback(val url: String, /** What [url] answered. */ val masterPlaylist: String = "")
 
 /** A clip's MP4 files, best first ([Quality.label] e.g. "1080p60"). */
 data class ClipPlayback(val qualities: List<Quality>) {
@@ -52,13 +52,13 @@ class VideoPlaybackResolver(
 ) {
     private val deviceId: String = PlaybackResolver.newDeviceId(random)
 
-    /** Video [id]'s master playlist URL (checked: usher answers it). */
-    suspend fun video(id: String): VideoPlayback {
+    /** Video [id]'s master playlist URL (checked: usher answers it). [path]: usher's, "vod" for a stream still being recorded. */
+    suspend fun video(id: String, path: String = "vod/v2"): VideoPlayback {
         val data = askWithLoginThenWithout(id) { auth, persisted -> videoTokenRequest(id, auth, persisted) }
         val token = data["videoPlaybackAccessToken"] as? JsonObject ?: throw VideoPlaybackException.NotFound(id)
         val value = token.string("value") ?: throw VideoPlaybackException.NotFound(id)
         val signature = token.string("signature") ?: throw VideoPlaybackException.NotFound(id)
-        val url = "$usherUrl/vod/v2/$id.m3u8".toHttpUrl().newBuilder()
+        val url = "$usherUrl/$path/$id.m3u8".toHttpUrl().newBuilder()
             .addQueryParameter("allow_source", "true")
             .addQueryParameter("allow_audio_only", "true")
             .addQueryParameter("p", random.nextInt(1_000_000, 9_999_999).toString())
@@ -69,13 +69,12 @@ class VideoPlaybackResolver(
             .addQueryParameter("sig", signature)
             .addQueryParameter("token", value)
             .build()
-        http.newCall(Request.Builder().url(url).build()).await().use {
-            when {
-                it.isSuccessful -> return VideoPlayback(url.toString())
-                it.code == 403 -> throw VideoPlaybackException.SubscribersOnly(id)
-                it.code == 404 -> throw VideoPlaybackException.NotFound(id)
-                else -> throw TwitchApiException(it.code, "Video playlist request failed")
-            }
+        val (code, text) = http.answer(Request.Builder().url(url).build())
+        when (code) {
+            in 200..299 -> return VideoPlayback(url.toString(), text)
+            403 -> throw VideoPlaybackException.SubscribersOnly(id)
+            404 -> throw VideoPlaybackException.NotFound(id)
+            else -> throw TwitchApiException(code, "Video playlist request failed")
         }
     }
 

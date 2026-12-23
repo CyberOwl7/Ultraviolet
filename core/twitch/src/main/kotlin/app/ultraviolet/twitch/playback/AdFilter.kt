@@ -55,8 +55,17 @@ data class LiveSegment(
 /**
  * The live segments of a copy of the stream ([source]: which one), and at its end the ones still being made
  * ([prefetch], Twitch's low-latency lines). [ads]: it ends in ads itself, so nothing more comes for now.
+ * [recording]: not a live copy but the stream's recording (RecordingStreams), which is always some way behind.
+ * [endSeconds]: how long the broadcast had run at its end, where Twitch says so.
  */
-data class CopyWindow(val source: String, val segments: List<LiveSegment>, val prefetch: List<String> = emptyList(), val ads: Boolean = false)
+data class CopyWindow(
+    val source: String,
+    val segments: List<LiveSegment>,
+    val prefetch: List<String> = emptyList(),
+    val ads: Boolean = false,
+    val recording: Boolean = false,
+    val endSeconds: Double? = null,
+)
 
 /**
  * Finds the ads Twitch stitches into a live stream's HLS media playlist. (AdSplicer takes them out.)
@@ -93,7 +102,7 @@ object AdFilter {
     /** The live segments of a media playlist and the ones being made after them (relative URIs resolved against [baseUrl]). */
     fun liveWindow(playlist: String, baseUrl: String): CopyWindow {
         val parsed = parse(playlist, baseUrl)
-        return CopyWindow(baseUrl, parsed.live.filterNotNull(), parsed.livePrefetch, ads = parsed.ads.lastOrNull() != false)
+        return CopyWindow(baseUrl, parsed.live.filterNotNull(), parsed.livePrefetch, ads = parsed.ads.lastOrNull() != false, endSeconds = parsed.endSeconds)
     }
 
     /**
@@ -112,6 +121,7 @@ object AdFilter {
     internal const val PROGRAM_DATE_TIME = "#EXT-X-PROGRAM-DATE-TIME:"
     internal const val GAP = "#EXT-X-GAP"
     private const val LIVE_SEQUENCE = "#EXT-X-TWITCH-LIVE-SEQUENCE:"
+    private const val TOTAL_SECONDS = "#EXT-X-TWITCH-TOTAL-SECS:"
     private const val PREFETCH = "#EXT-X-TWITCH-PREFETCH:"
     private const val DATERANGE = "#EXT-X-DATERANGE:"
     private const val MAP = "#EXT-X-MAP:"
@@ -149,6 +159,9 @@ object AdFilter {
         val mediaSequence: Long,
         val discontinuitySequence: Long,
     ) {
+        /** How long the broadcast had run at the end of the playlist, where Twitch says so. */
+        val endSeconds: Double? get() = header.firstOrNull { it.startsWith(TOTAL_SECONDS) }?.substringAfter(':')?.trim()?.toDoubleOrNull()
+
         /** The stitched-ad ones of [dateRanges] (those whose times can be read). */
         val adRanges: List<AdRange> = dateRanges.mapNotNull(::adRange)
 

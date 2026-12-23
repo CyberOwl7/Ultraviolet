@@ -12,6 +12,7 @@ import app.ultraviolet.twitch.playback.CopyWindow
 import app.ultraviolet.twitch.playback.LowLatencyPlaylist
 import app.ultraviolet.twitch.playback.MasterPlaylist
 import app.ultraviolet.twitch.playback.PlayerIdentity
+import app.ultraviolet.twitch.playback.RecordingStreams
 import app.ultraviolet.twitch.playback.Splice
 import app.ultraviolet.twitch.playback.Variant
 import kotlinx.coroutines.CoroutineScope
@@ -45,8 +46,16 @@ enum class AdBreakMode {
 /**
  * An ad break in the stream that is playing. [atLiveEdge]: what plays in it is as close to live as the stream itself
  * (the ad-free copy has the segments still being made too), so the distance to live needn't grow for it.
+ * [recording]: the break is filled from the stream's recording, which is around 20 s behind live.
  */
-data class AdBreak(val endsAtMillis: Long?, val rollType: String?, val mode: AdBreakMode, val backupQuality: String?, val atLiveEdge: Boolean = false) {
+data class AdBreak(
+    val endsAtMillis: Long?,
+    val rollType: String?,
+    val mode: AdBreakMode,
+    val backupQuality: String?,
+    val atLiveEdge: Boolean = false,
+    val recording: Boolean = false,
+) {
     val blocked: Boolean get() = mode != AdBreakMode.Playing
 }
 
@@ -67,7 +76,9 @@ data class AdBreak(val endsAtMillis: Long?, val rollType: String?, val mode: AdB
  *    seconds both copies' playlists come through here: which copy a playlist belongs to goes by its URL
  *    ([copies]), not by which copy is "on". Should the copy get ads itself, another player's copy is looked for and
  *    switched to the same way.
- * 4. No copy: the ads are cut and the stream waits.
+ * 4. No live copy without ads: go on from the stream's own recording (RecordingStreams), some 20 s behind, and back
+ *    to live once the ads are over.
+ * 5. None of these: the ads are cut and the stream waits.
  * The copy is kept for a while after a break, in case another follows; the likeliest ones are fetched as soon as a
  * stream starts (BackupStreams.prepare), so pre-rolls find them ready.
  *
@@ -76,7 +87,11 @@ data class AdBreak(val endsAtMillis: Long?, val rollType: String?, val mode: AdB
  * playlist it was opened with ([keepSession]).
  */
 @Singleton
-class AdBlocker @Inject constructor(private val backups: BackupStreams, private val http: OkHttpClient) {
+class AdBlocker @Inject constructor(
+    private val backups: BackupStreams,
+    private val recordings: RecordingStreams,
+    private val http: OkHttpClient,
+) {
     @Volatile var blocking: Boolean = false
         private set
     @Volatile private var useBackup: Boolean = true
@@ -117,8 +132,12 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
     private val variants = ConcurrentHashMap<String, Variant>()          // media playlist URL -> its quality
     @Volatile private var currentVariant: Variant? = null
     @Volatile private var backup: Backup? = null
-    /** [backup]'s live end, as last read. */
+    /** [backup]'s live end, as last read; without a [backup], the newest part of the stream's recording. */
     @Volatile private var copyWindow: CopyWindow? = null
+    /** The recording's quality, when it is the one in [copyWindow]. */
+    @Volatile private var recordingQuality: String? = null
+    /** This break is being filled from the recording: it stays that way until the break is over. */
+    @Volatile private var onRecording = false
     /** The last search found no ad-free copy (until the next one does). */
     @Volatile private var noCopyFound = false
     /** The next segments have to come from the copy: its playlist is read more often. */
@@ -284,6 +303,7 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         primaryMediaUrl = null
         misses = 0
         behindEdge = 0
+        onRecording = false
         variants.clear()
         splicer.clear()
         currentVariant = null
@@ -384,6 +404,8 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         // Look for a copy as soon as Twitch announces ads, before the first one even shows.
         if (useBackup && (adsInTheWay || scan.adAhead)) startBackup()
         val splice = spliceWithCopy(url, playlist, lowLatency)
+        if (splice.onRecording && !onRecording) DebugLog.log("adblock", "No live copy without ads: going on from the stream's recording")
+        onRecording = splice.onRecording
 
         if (adsInTheWay || splice.onCopy) {
             val mode = when {
@@ -395,8 +417,9 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
             if (mode == AdBreakMode.Paused) pausedThisBreak = true
             behindEdge = if (lowLatency && !splice.lowLatency) behindEdge + 1 else 0
             _adBreak.value = AdBreak(
-                endOf(scan.adBreakEndsAt?.toEpochMilli()), scan.rollType, mode, backup?.variant?.name,
-                atLiveEdge = mode == AdBreakMode.Replaced && behindEdge < BEHIND_EDGE_PLAYLISTS,
+                endOf(scan.adBreakEndsAt?.toEpochMilli()), scan.rollType, mode, backup?.variant?.name ?: recordingQuality,
+                atLiveEdge = mode == AdBreakMode.Replaced && !splice.onRecording && behindEdge < BEHIND_EDGE_PLAYLISTS,
+                recording = splice.onRecording,
             )
         } else if (scan.liveSegments > 0 && _adBreak.value != null) {
             endBreak()
@@ -456,11 +479,14 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
     }
 
     /** What [copy] has to splice in, if it is the kind that can be: not another rendition. */
-    private fun windowFor(copy: Backup?): CopyWindow? =
+    private fun windowFor(copy: Backup?): CopyWindow? {
+        if (!useBackup) return null
+        if (copy == null) return copyWindow?.takeIf { it.recording }
         // Only the same rendition goes on in place: another one's segments (a 1080p copy in a 1440p stream, say) are
         // another encoder's, and the splice is heard (pops, sound off the picture, a format change mid-stream). Such
         // a copy plays outright instead, in its own player.
-        if (!useBackup || copy == null || otherRendition(copy)) null else copyWindow
+        return if (otherRendition(copy)) null else copyWindow
+    }
 
     /**
      * A playlist of a backup copy the player was switched to: ads it gets itself are kept out. Only the copy that
@@ -649,6 +675,13 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
                 }
                 val wanted = currentVariant
                 val current = backup
+                if (current == null && onRecording) {
+                    // The player has jumped back once to go on with it. It stays there until the break is over
+                    // rather than jump to a live copy now and maybe back again.
+                    readRecording(channel, wanted)
+                    delay(RECORDING_REFRESH_MS)
+                    continue
+                }
                 if (current == null) {
                     val found = catching {
                         val atStart = _adBreak.value?.rollType == "PREROLL" || System.currentTimeMillis() - startedAt < STREAM_START_MS
@@ -660,8 +693,14 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
                     pickedFor = wanted?.name
                     failures = 0
                     backup = found
-                    noCopyFound = found == null
-                    if (found == null) delay(RETRY_FIND_MS) // every player got ads; try again a bit later
+                    if (found != null) {
+                        copyWindow = null
+                        noCopyFound = false
+                    } else {
+                        // Every player got ads: the recording then. Until it is needed, a live copy is still looked for.
+                        noCopyFound = !readRecording(channel, wanted)
+                        delay(RETRY_FIND_MS)
+                    }
                     continue
                 }
                 if (wanted != null && wanted.name != pickedFor) {
@@ -702,6 +741,22 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         }
     }
 
+    /** Reads the newest part of [channel]'s recording into [copyWindow]; false if there is none (any more). */
+    private suspend fun readRecording(channel: String, wanted: Variant?): Boolean {
+        val newest = catching {
+            recordings.newest(channel, wanted)
+        }.orElse { e ->
+            DebugLog.warn("adblock", "Couldn't read the stream's recording (${e.javaClass.simpleName})")
+            // One failed request: what is known of it still stands.
+            return copyWindow?.recording == true
+        }
+        // A copy was found, or the break ended, while it was read.
+        if (backup != null || backupJob?.isActive != true) return newest != null
+        recordingQuality = newest?.quality
+        copyWindow = newest?.window
+        return newest != null
+    }
+
     @Volatile private var lingerJob: Job? = null
 
     /** A break ended: keep the backup a while in case another follows straight away, then let it go. */
@@ -720,6 +775,7 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         backupJob = null
         backup = null
         copyWindow = null
+        recordingQuality = null
         noCopyFound = false
     }
 
@@ -735,6 +791,8 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         const val AWAIT_STEP_MS = 25L
         const val LINGER_MS = 30_000L
         const val RETRY_FIND_MS = 3_000L
+        /** How often the stream's recording is looked at while it plays: something new is in it every 10 s. */
+        const val RECORDING_REFRESH_MS = 2_000L
         /** This many failed requests in a row for the copy's playlist: another copy. */
         const val COPY_FAILURES = 2
         /** Ads within this time of a stream's first playlist are the ones it starts with. */

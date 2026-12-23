@@ -54,6 +54,8 @@ import app.ultraviolet.twitch.playback.PlaybackException as TwitchPlaybackExcept
 import app.ultraviolet.twitch.playback.ProgramTimeDrift
 import app.ultraviolet.playback.AdBreakMode
 import app.ultraviolet.twitch.playback.BackupStreams
+import app.ultraviolet.twitch.playback.RecordingStreams
+import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import app.ultraviolet.twitch.playback.BufferPolicy
 import app.ultraviolet.twitch.playback.QualityLimits
 import app.ultraviolet.twitch.playback.QualityPreference
@@ -123,6 +125,7 @@ class MultiViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: MultiStreams,
     private val resolver: PlaybackResolver,
+    private val videos: VideoPlaybackResolver,
     private val directory: ChannelDirectory,
     private val http: OkHttpClient,
     private val clock: ServerClock,
@@ -352,6 +355,9 @@ class MultiViewModel @Inject constructor(
             tile.ads.adBreak.collect { b ->
                 val cut = b != null && b.blocked && b.mode == AdBreakMode.Paused
                 val filled = b != null && b.mode == AdBreakMode.Replaced
+                // Waiting, or behind live, on purpose: says nothing about the connection, and nothing to catch up on.
+                tile.speed.ignoreStalls = cut || b?.recording == true
+                tile.speed.hold = b?.recording == true
                 setTile(tile.login) {
                     it.copy(adBreak = cut, adEndsAtMillis = b?.endsAtMillis?.takeIf { cut }, onBackup = filled, backupQuality = b?.backupQuality?.takeIf { filled })
                 }
@@ -636,7 +642,7 @@ class MultiViewModel @Inject constructor(
         val tail = PlaylistTail()
         // Its own backup search too: BackupStreams keeps one channel's copies at a time (forgetOthers).
         // Tiles can't swap players seamlessly, so a backup in another quality is spliced in rather than switched to.
-        val ads = AdBlocker(BackupStreams(resolver, http), http).apply {
+        val ads = AdBlocker(BackupStreams(resolver, http), RecordingStreams(http, videos), http).apply {
             seamlessSwitching = false
             setPolicy(login, blockAds, keepPlaying)
         }
