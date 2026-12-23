@@ -142,7 +142,7 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
             when {
                 ui.notFound -> item(key = "notFound") { QuietNote(stringResource(R.string.profile_not_found, vm.login)) }
                 ui.failed -> item(key = "failed") { QuietNote(stringResource(R.string.profile_failed), onRetry = vm::refresh) }
-                tab == ProfileTab.About -> about(ui)
+                tab == ProfileTab.About -> if (ui.loading && ui.profile == null) item(key = "loading") { Loading() } else about(ui)
                 tab == ProfileTab.Suggestions -> suggestions(vm)
                 // Twitch lists these to accounts only.
                 !vm.loggedIn -> item(key = "logIn") { GuestLoginCard(stringResource(R.string.profile_media_guest), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
@@ -208,9 +208,6 @@ private fun Header(ui: ProfileUi) {
             Icon(if (ui.live) Icons.Default.PlayArrow else Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (ui.live) R.string.profile_watch_live else R.string.profile_open_chat))
-        }
-        if (ui.loading && p == null && ui.user == null) {
-            Loading(16.dp)
         }
     }
 }

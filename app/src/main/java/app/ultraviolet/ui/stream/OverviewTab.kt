@@ -155,7 +155,7 @@ internal fun OverviewTab(vm: StreamManagerViewModel, obsVm: ObsViewModel, openOb
                         obs.currentScene?.let { LabeledValue(stringResource(R.string.obs_current_scene), it) }
                     }
                 }
-                TextButton(onClick = openObs) { Text(stringResource(R.string.overview_open_obs)) }
+                OutlinedButton(onClick = openObs) { Text(stringResource(R.string.overview_open_obs)) }
             }
         }
     }
