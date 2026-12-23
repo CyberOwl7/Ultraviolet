@@ -66,6 +66,7 @@ fun rememberChatModHooks(vm: ChannelModViewModel): ChatModHooks? {
     val hooks = remember(vm, isMod) {
         if (!isMod) null else ChatModHooks(
             canAct = vm::canActOn,
+            isMine = vm::isMine,
             onUser = { vm.openUserCard(it) },
             onDelete = vm::delete,
             onActions = { actionsTarget = it },

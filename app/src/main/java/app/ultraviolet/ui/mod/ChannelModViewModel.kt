@@ -331,7 +331,11 @@ class ChannelModViewModel @Inject constructor(
     /** Deletes one message right away (Twitch can't restore it, so there is no undo). */
     fun delete(m: ChatMessage) {
         act { ch ->
-            snacks.report(actions.deleteMessage(ch, m.id), ModText.Res(R.string.mod_deleted, listOf(m.displayName)), R.string.mod_delete_failed)
+            if (isMine(m)) {
+                snacks.report(actions.deleteOwnMessage(ch, m.id), ModText.Res(R.string.mod_deleted_own), R.string.mod_delete_failed)
+            } else {
+                snacks.report(actions.deleteMessage(ch, m.id), ModText.Res(R.string.mod_deleted, listOf(m.displayName)), R.string.mod_delete_failed)
+            }
         }
     }
 
@@ -644,7 +648,10 @@ class ChannelModViewModel @Inject constructor(
     }
 
     /** Broadcaster and mods can't be acted on (Twitch refuses); swipes and menu entries are hidden for them. */
-    fun canActOn(m: ChatMessage): Boolean = _channelId.value != null && !isProtected(m) && m.userId != session.account?.userId
+    fun canActOn(m: ChatMessage): Boolean = _channelId.value != null && !isProtected(m) && !isMine(m)
+
+    /** The user's own message: Twitch lets moderators and the broadcaster delete theirs, and nothing else about it applies. */
+    fun isMine(m: ChatMessage): Boolean = m.userId == session.account?.userId
 
     companion object {
         const val PIN_POLL_MS = 20_000L

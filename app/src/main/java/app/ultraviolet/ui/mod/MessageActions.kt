@@ -48,17 +48,21 @@ import app.ultraviolet.ui.common.relativeTime
 
 /**
  * Delete, warn and ban, and timeouts by length, as buttons. On top of a message's menu and in [MessageActionsSheet].
- * [onDone] runs first with each, to close what they are in. Warn, ban and a custom timeout ask for more before they act.
+ * On the user's own message only Delete: they can't warn or ban themselves. [onDone] runs first with each, to close what they are in. Warn, ban and a custom timeout ask for more before they act.
  */
 @Composable
 fun MessageActions(m: ChatMessage, mod: ChatModHooks, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val mine = mod.isMine(m)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val danger = MaterialTheme.colorScheme.error
             ActionTile(stringResource(R.string.delete), Icons.Default.Delete, Modifier.weight(1f), danger) { onDone(); mod.onDelete(m) }
-            ActionTile(stringResource(R.string.mod_warn_ellipsis), Icons.Default.Warning, Modifier.weight(1f)) { onDone(); mod.onWarn(m) }
-            ActionTile(stringResource(R.string.mod_ban_ellipsis), Icons.Default.Block, Modifier.weight(1f), danger) { onDone(); mod.onBan(m) }
+            if (!mine) {
+                ActionTile(stringResource(R.string.mod_warn_ellipsis), Icons.Default.Warning, Modifier.weight(1f)) { onDone(); mod.onWarn(m) }
+                ActionTile(stringResource(R.string.mod_ban_ellipsis), Icons.Default.Block, Modifier.weight(1f), danger) { onDone(); mod.onBan(m) }
+            }
         }
+        if (mine) return@Column
         Text(
             stringResource(R.string.mod_timeout_for),
             Modifier.padding(start = 4.dp, top = 4.dp),

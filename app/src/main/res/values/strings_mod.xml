@@ -60,6 +60,7 @@
 
     <!-- Results (snackbars and command replies) -->
     <string name="mod_deleted">Deleted a message from %1$s</string>
+    <string name="mod_deleted_own">Your message was deleted</string>
     <string name="mod_timed_out">%1$s timed out for %2$s</string>
     <string name="mod_timeout_lifted">%1$s\'s timeout lifted</string>
     <string name="mod_banned">%1$s banned</string>

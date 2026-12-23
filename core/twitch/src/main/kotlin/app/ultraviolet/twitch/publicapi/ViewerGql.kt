@@ -539,6 +539,22 @@ class ViewerGql(
     }
 
     /**
+     * Deletes [messageId] in [channelId] as the website's chat does, which lets moderators and the broadcaster delete
+     * messages of their own (the official API's documentation says it doesn't). Null when it worked, else why not.
+     */
+    suspend fun deleteMessage(channelId: String, messageId: String): String? =
+        mutate<String?>("Twitch asked for an integrity check", { it }) { token, integrityToken ->
+            val data = query(DELETE_MESSAGE_MUTATION, token, integrityToken) {
+                putJsonObject("input") {
+                    put("channelID", channelId)
+                    put("messageID", messageId)
+                }
+            }
+            val code = data.obj("deleteChatMessage")?.str("responseCode") ?: "No answer from Twitch"
+            code.takeIf { it != "SUCCESS" }
+        }
+
+    /**
      * A mutation ([send]) with the web login, and with the integrity token when Twitch asks for one ([withIntegrity]).
      * What goes wrong comes back as [integrityRequired] or [failed], never thrown.
      */
@@ -598,6 +614,12 @@ class ViewerGql(
         private val FOLLOW_QUERY = """
             query FollowAge(${'$'}userID: ID!, ${'$'}channelID: ID!) {
               user(id: ${'$'}userID) { follow(targetID: ${'$'}channelID) { followedAt } }
+            }
+        """.trimIndent()
+
+        private val DELETE_MESSAGE_MUTATION = """
+            mutation DeleteChatMessage(${'$'}input: DeleteChatMessageInput!) {
+              deleteChatMessage(input: ${'$'}input) { responseCode }
             }
         """.trimIndent()
 
