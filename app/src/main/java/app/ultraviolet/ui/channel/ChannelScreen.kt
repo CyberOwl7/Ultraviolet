@@ -391,9 +391,10 @@ fun ChannelScreen(
                     }
                 }
             }
-            // Tablets and unfolded foldables held upright: video and stream info on the left, chat beside them (as
-            // in landscape), instead of a phone's long column with a wide, short chat.
-            maxWidth >= WIDE_MIN_WIDTH -> Row(Modifier.fillMaxSize()) {
+            // Unfolded foldables and other wide windows about as high as wide: video and stream info on the left, chat
+            // beside them (as in landscape), instead of a phone's column with a wide, short chat. A tablet held
+            // upright is high enough for that column, where the video gets the whole width and no room stays empty.
+            maxWidth >= WIDE_MIN_WIDTH && maxHeight < maxWidth * TALL_RATIO -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.splitCard(fromTop = true).weight(1f).fillMaxHeight().background(surface).statusBarsPadding().navigationBarsPadding()) {
                     Box(Modifier.fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
                         playerBox(Modifier.heightIn(max = wideVideoMax).aspectRatio(16f / 9f))
@@ -487,8 +488,10 @@ private fun StreamInfo(
 /** The most of the screen's height the video takes in portrait (the rest is the stream info and chat). */
 private const val VIDEO_MAX_FRACTION = 0.45f
 private val LANDSCAPE_CHAT_WIDTH = 340.dp
-/** From this window width up (tablets, unfolded foldables), portrait puts chat beside the video. */
+/** From this window width up (unfolded foldables), portrait puts chat beside the video. */
 private val WIDE_MIN_WIDTH = 600.dp
+/** ... unless the window is this much higher than wide (a tablet held upright). */
+private const val TALL_RATIO = 1.4f
 private val WIDE_CHAT_WIDTH = 400.dp
 /** The most of the height the video takes in that layout (the stream info goes under it). */
 private const val WIDE_VIDEO_MAX_FRACTION = 0.7f

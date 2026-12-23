@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -113,7 +114,7 @@ fun BitsSheet(
             Button(
                 onClick = { confirming = true },
                 enabled = amount != null && !short && !sending,
-                colors = ButtonDefaults.buttonColors(containerColor = TwitchPurple),
+                colors = ButtonDefaults.buttonColors(containerColor = TwitchPurple, contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             ) {
                 Icon(Icons.Default.Diamond, null, Modifier.size(16.dp))

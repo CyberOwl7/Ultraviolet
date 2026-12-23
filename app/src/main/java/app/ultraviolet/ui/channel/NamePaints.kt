@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -52,6 +53,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import app.ultraviolet.ui.theme.isDark
 
 /** A 7TV paint for a name: the brush and its first drop shadow. */
 @Immutable
@@ -73,6 +75,8 @@ class NamePaintBrush(
     val paint: StvPaint,
     private val fallback: Color,
     private val image: State<Bitmap?>? = null,
+    /** On a light theme: a gradient's pale parts are darkened until the name can be read. */
+    private val onLight: Boolean = false,
 ) : ShaderBrush() {
     /** The name's box in the paragraph, from the layout; null = unknown (the whole paragraph is used). */
     var box by mutableStateOf<Rect?>(null)
@@ -95,11 +99,11 @@ class NamePaintBrush(
         return when (val g = PaintGradient.of(paint, w, h)) {
             is PaintGradient.Linear -> LinearGradient(
                 b.left + g.x0, b.top + g.y0, b.left + g.x1, b.top + g.y1,
-                g.colors.toIntArray(), g.positions.toFloatArray(),
+                colors(g.colors), g.positions.toFloatArray(),
                 if (g.repeat) android.graphics.Shader.TileMode.REPEAT else android.graphics.Shader.TileMode.CLAMP,
             )
             is PaintGradient.Radial -> RadialGradient(
-                b.left + g.cx, b.top + g.cy, g.radius.coerceAtLeast(1f), g.colors.toIntArray(), g.positions.toFloatArray(),
+                b.left + g.cx, b.top + g.cy, g.radius.coerceAtLeast(1f), colors(g.colors), g.positions.toFloatArray(),
                 android.graphics.Shader.TileMode.CLAMP,
             ).apply {
                 if (g.scaleY != 1f) setLocalMatrix(Matrix().apply { setScale(1f, g.scaleY, b.left + g.cx, b.top + g.cy) })
@@ -108,14 +112,20 @@ class NamePaintBrush(
         }
     }
 
+    private fun colors(of: List<Int>): IntArray =
+        if (!onLight) of.toIntArray() else IntArray(of.size) { Color(of[it]).noLighterThan(LIGHT_PAINT_LUMINANCE).toArgb() }
+
     private fun solid(color: Color): Shader {
         val c = color.toArgb()
         return LinearGradient(0f, 0f, 1f, 0f, c, c, android.graphics.Shader.TileMode.CLAMP)
     }
 
-    override fun equals(other: Any?) = other is NamePaintBrush && other.paint.id == paint.id && other.fallback == fallback
+    override fun equals(other: Any?) = other is NamePaintBrush && other.paint.id == paint.id && other.fallback == fallback && other.onLight == onLight
     override fun hashCode() = paint.id.hashCode() * 31 + fallback.hashCode()
 }
+
+/** The lightest a gradient may be on a light theme: paler than a plain name's color may be, so a paint stays itself. */
+private const val LIGHT_PAINT_LUMINANCE = 0.3f
 
 /** Tells each [NamePaintBrush] in a laid-out text where its name is (the first line of it, if it wraps). */
 fun placeNamePaints(layout: TextLayoutResult) {
@@ -134,9 +144,9 @@ fun placeNamePaints(layout: TextLayoutResult) {
 
 /**
  * [userId]'s 7TV badge and paint as Settings › Chat allows them ("7TV" badge group, "7TV name paints"), or null.
- * [density] turns 7TV's CSS pixels into screen pixels for the shadow.
+ * [density] turns 7TV's CSS pixels into screen pixels for the shadow; [dark] is the theme's.
  */
-fun stvLook(cosmetics: ChatCosmetics, userId: String, nameColor: Color, density: Float, showBadge: (String) -> Boolean): StvLook? {
+fun stvLook(cosmetics: ChatCosmetics, userId: String, nameColor: Color, density: Float, dark: Boolean, showBadge: (String) -> Boolean): StvLook? {
     val c = cosmetics.of(userId) ?: return null
     val badge = c.badge?.takeIf { showBadge(BadgeKinds.SEVEN_TV_SET) }
     val paint = c.paint?.takeIf { cosmetics.paints }?.let { p ->
@@ -145,7 +155,7 @@ fun stvLook(cosmetics: ChatCosmetics, userId: String, nameColor: Color, density:
         val shadow = p.shadows.firstOrNull()?.let { s ->
             Shadow(Color(s.color), Offset(s.x * density, s.y * density), s.radius * density)
         }
-        NamePaint(NamePaintBrush(p, nameColor, image), shadow)
+        NamePaint(NamePaintBrush(p, nameColor, image, onLight = !dark), shadow)
     }
     return if (badge == null && paint == null) null else StvLook(badge, paint)
 }
@@ -184,7 +194,7 @@ fun AnnotatedString.Builder.appendStvBadge(badge: StvBadge, size: TextUnit, inli
 fun StvName(userId: String, name: String, style: TextStyle, modifier: Modifier = Modifier) {
     val cosmetics = rememberChatCosmetics()
     val color = LocalContentColor.current
-    val look = stvLook(cosmetics, userId, color, LocalDensity.current.density) { cosmetics.badges }
+    val look = stvLook(cosmetics, userId, color, LocalDensity.current.density, MaterialTheme.colorScheme.isDark) { cosmetics.badges }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val paint = look?.paint
         Text(name, style = if (paint == null) style else style.merge(TextStyle(brush = paint.brush, shadow = paint.shadow)))

@@ -304,8 +304,15 @@ fun readableNameColor(hex: String, userId: String, dark: Boolean): Color {
     val l = base.luminance()
     return when {
         dark && l < 0.25f -> lerp(base, Color.White, 0.45f)
-        // Darkened just as far as it takes to stand out from a white background (the blend to black goes by the cube).
-        !dark && l > LIGHT_NAME_LUMINANCE -> lerp(base, Color.Black, 1f - cbrt(LIGHT_NAME_LUMINANCE / l))
+        // Just dark enough to stand out from a white background.
+        !dark -> base.noLighterThan(LIGHT_NAME_LUMINANCE)
         else -> base
     }
+}
+
+/** This color, darkened just as far as it takes to be no lighter than [luminance]. */
+internal fun Color.noLighterThan(luminance: Float): Color {
+    val l = luminance()
+    // (The blend to black goes by the cube.)
+    return if (l <= luminance) this else lerp(this, Color.Black, 1f - cbrt(luminance / l)).copy(alpha = alpha)
 }

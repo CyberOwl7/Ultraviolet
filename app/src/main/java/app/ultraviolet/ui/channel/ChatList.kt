@@ -351,13 +351,14 @@ private fun MessageRow(
 
 /**
  * A highlighted message's [color] behind it, rounded and drawn out into the list's side margins, so its text keeps a
- * distance from the edges and still lines up with the other messages.
+ * distance from the edges and still lines up with the other messages. Two in a row stay two: a gap of 2 dp is left.
  */
 private fun Modifier.highlightCard(color: Color): Modifier =
     if (color == Color.Transparent) this else drawBehind {
         val out = 6.dp.toPx()
-        drawRoundRect(color, Offset(-out, 0f), Size(size.width + 2 * out, size.height), CornerRadius(6.dp.toPx()))
-    }
+        val gap = 1.dp.toPx()
+        drawRoundRect(color, Offset(-out, gap), Size(size.width + 2 * out, size.height - 2 * gap), CornerRadius(6.dp.toPx()))
+    }.padding(vertical = 2.dp)
 
 @Composable
 private fun MessageMenu(

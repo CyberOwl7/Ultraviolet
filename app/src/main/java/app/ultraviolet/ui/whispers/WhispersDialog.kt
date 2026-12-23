@@ -2,13 +2,13 @@ package app.ultraviolet.ui.whispers
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,18 +18,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mail
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,11 +46,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -60,14 +60,18 @@ import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.User
+import app.ultraviolet.ui.chat.CardAction
 import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.ChannelRow
 import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.FullScreenDialog
+import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.whispers.Whispers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import android.text.format.DateUtils
 
 @HiltViewModel
 class WhispersViewModel @Inject constructor(val whispers: Whispers, private val helix: HelixClient) : ViewModel() {
@@ -109,7 +113,7 @@ fun WhispersHost(vm: WhispersViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun ColumnScope.ConversationList(vm: WhispersViewModel, conversations: List<Whispers.Conversation>) {
+private fun ColumnScope.ConversationList(vm: WhispersViewModel, conversations: List<Whispers.Conversation>, follow: FollowActionsViewModel = hiltViewModel()) {
     val scope = rememberCoroutineScope()
     var login by rememberSaveable { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -124,10 +128,12 @@ private fun ColumnScope.ConversationList(vm: WhispersViewModel, conversations: L
             }
         }
     }
-    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             login, { login = it.take(25); problem = null },
-            label = { Text(stringResource(R.string.whispers_new)) },
+            shape = RoundedCornerShape(26.dp),
+            colors = pillColors(),
+            placeholder = { Text(stringResource(R.string.whispers_new)) },
             singleLine = true,
             isError = problem != null,
             supportingText = problem?.let { { Text(it) } },
@@ -141,30 +147,42 @@ private fun ColumnScope.ConversationList(vm: WhispersViewModel, conversations: L
     if (conversations.isEmpty()) {
         EmptyState(Icons.Default.Mail, null, stringResource(R.string.whispers_empty))
     }
-    LazyColumn(Modifier.fillMaxSize()) {
+    val avatars by follow.avatarUrls.collectAsStateWithLifecycle()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(conversations, key = { it.userId }) { c ->
-            Row(
-                Modifier.fillMaxWidth().clickable { vm.whispers.openWith(c.userId, c.login, c.displayName) }.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            LaunchedEffect(c.userId) { follow.wantAvatar(c.userId, c.login) }
+            val last = c.lines.lastOrNull()
+            ChannelRow(
+                name = c.displayName.ifBlank { c.login },
+                line = last?.let { (if (it.fromMe) stringResource(R.string.whispers_you) + " " else "") + it.text },
+                avatarUrl = avatars[c.userId],
+                onClick = { vm.whispers.openWith(c.userId, c.login, c.displayName) },
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(c.displayName.ifBlank { c.login }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    c.lines.lastOrNull()?.let { last ->
-                        Text(
-                            (if (last.fromMe) stringResource(R.string.whispers_you) + " " else "") + last.text,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                Column(Modifier.padding(end = 4.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (last != null) Text(whenShort(last.atMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (c.unread > 0) {
+                        Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Text(c.unread.toString()) }
                     }
                 }
-                if (c.unread > 0) Badge { Text(c.unread.toString()) }
             }
-            HorizontalDivider()
         }
     }
 }
+
+/** The time today, the date before. */
+@Composable
+private fun whenShort(ms: Long): String {
+    val context = LocalContext.current
+    return if (DateUtils.isToday(ms)) AppDateTime.time(context, ms) else AppDateTime.dayAndDate(context, ms)
+}
+
+/** A box like the chat's: filled and round, an outline only while typing. */
+@Composable
+private fun pillColors() = OutlinedTextFieldDefaults.colors(
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    unfocusedBorderColor = Color.Transparent,
+)
 
 @Composable
 private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String, c: Whispers.Conversation?) {
@@ -198,7 +216,7 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String, 
         Modifier.weight(1f).fillMaxWidth(),
         state = list,
         contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom), // a short one sits by its box
     ) {
         item { OlderRow(older[userId], onLoad = { vm.whispers.loadOlder(userId) }) }
         itemsIndexed(lines) { i, line ->
@@ -232,6 +250,8 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String, 
     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             text, { text = it.take(10_000); problem = null },
+            shape = RoundedCornerShape(26.dp),
+            colors = pillColors(),
             placeholder = { Text(stringResource(R.string.whispers_hint)) },
             maxLines = 4,
             modifier = Modifier.weight(1f),
@@ -304,11 +324,8 @@ fun WhispersMenuItem(vm: WhispersViewModel = hiltViewModel(), close: () -> Unit)
     )
 }
 
-/** A user card's Whisper chip. */
+/** A user card's Whisper action. */
 @Composable
-fun WhisperChip(userId: String, login: String, onDone: () -> Unit, vm: WhispersViewModel = hiltViewModel()) {
-    AssistChip(
-        onClick = { onDone(); vm.whispers.openWith(userId, login, login) },
-        label = { Text(stringResource(R.string.whispers_card_action)) },
-    )
+internal fun RowScope.WhisperAction(userId: String, login: String, onDone: () -> Unit, vm: WhispersViewModel = hiltViewModel()) {
+    CardAction(Icons.Default.Mail, stringResource(R.string.whispers_card_action), onClick = { onDone(); vm.whispers.openWith(userId, login, login) })
 }

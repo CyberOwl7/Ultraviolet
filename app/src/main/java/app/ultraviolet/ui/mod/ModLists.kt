@@ -47,6 +47,8 @@ import app.ultraviolet.twitch.helix.BannedUser
 import app.ultraviolet.twitch.helix.BlockedTerm
 import app.ultraviolet.twitch.helix.ChannelMember
 import app.ultraviolet.ui.common.ErrorNote
+import app.ultraviolet.ui.common.Loading
+import app.ultraviolet.ui.common.QuietNote
 import app.ultraviolet.ui.common.TextTab
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -199,8 +201,8 @@ private fun BlockedTermsTab(state: ModListsState, vm: ModListsViewModel) {
     }
     val terms = state.terms
     when {
-        terms == null -> Text(stringResource(R.string.mod_card_loading), Modifier.padding(16.dp))
-        terms.isEmpty() -> Text(stringResource(R.string.mod_blocked_terms_empty), Modifier.padding(16.dp))
+        terms == null -> Loading()
+        terms.isEmpty() -> QuietNote(stringResource(R.string.mod_blocked_terms_empty))
         else -> LazyColumn {
             items(terms, key = { it.id }) { t ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -220,13 +222,13 @@ private fun BlockedTermsTab(state: ModListsState, vm: ModListsViewModel) {
 @Composable
 private fun BannedTab(state: ModListsState, vm: ModListsViewModel) {
     if (!state.ownChannel) {
-        Text(stringResource(R.string.mod_banned_own_only), Modifier.padding(16.dp))
+        QuietNote(stringResource(R.string.mod_banned_own_only))
         return
     }
     val banned = state.banned
     when {
-        banned == null -> Text(stringResource(R.string.mod_card_loading), Modifier.padding(16.dp))
-        banned.isEmpty() -> Text(stringResource(R.string.mod_banned_empty), Modifier.padding(16.dp))
+        banned == null -> Loading()
+        banned.isEmpty() -> QuietNote(stringResource(R.string.mod_banned_empty))
         else -> LazyColumn {
             items(banned, key = { it.userId }) { b ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -248,8 +250,8 @@ private fun BannedTab(state: ModListsState, vm: ModListsViewModel) {
 @Composable
 private fun RoleTab(members: List<ChannelMember>?, vip: Boolean, vm: ModListsViewModel) {
     when {
-        members == null -> Text(stringResource(R.string.mod_card_loading), Modifier.padding(16.dp))
-        members.isEmpty() -> Text(stringResource(if (vip) R.string.mod_vips_empty else R.string.mod_mods_empty), Modifier.padding(16.dp))
+        members == null -> Loading()
+        members.isEmpty() -> QuietNote(stringResource(if (vip) R.string.mod_vips_empty else R.string.mod_mods_empty))
         else -> LazyColumn {
             items(members, key = { it.userId }) { m ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

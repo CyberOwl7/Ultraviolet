@@ -56,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
@@ -67,6 +68,7 @@ import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.ui.common.ChannelRow
 import app.ultraviolet.ui.common.EdgeRow
 import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.streamPlaceholders
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.LabelBadge
 import app.ultraviolet.ui.common.LiveBadge
@@ -76,7 +78,7 @@ import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
-import app.ultraviolet.ui.login.GuestLoginRow
+import app.ultraviolet.ui.login.GuestLoginCard
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.onboarding.TipCard
 import app.ultraviolet.ui.common.StreamGrid
@@ -209,7 +211,7 @@ fun BrowsePage(
             if (state.query.isNotBlank()) {
                 state.searchError?.let { wideItem("searchError") { ErrorNote(it, onRetry = vm::searchAgain, Modifier.animateItem()) } }
                 if (!vm.loggedIn) {
-                    wideItem("guestSearch") { GuestLoginRow(stringResource(R.string.nav_search_guest)) }
+                    wideItem("guestSearch") { GuestLoginCard(stringResource(R.string.nav_search_guest)) }
                 }
                 if (state.searchCategories.isNotEmpty()) {
                     wideItem("searchCategories") { CategoryRow(state.searchCategories, openCategory, Modifier.animateItem()) }
@@ -230,7 +232,9 @@ fun BrowsePage(
                             SectionTitle(stringResource(R.string.nav_recommended), Modifier.animateItem(), stringResource(R.string.nav_recommended_from, state.recommendedFrom.joinToString()))
                         }
                         card(state.recommended, "r:")
-                    } else if (state.loadedAtMs > 0) {
+                    } else if (state.loadedAtMs == 0L) {
+                        if (state.error == null) streamPlaceholders()
+                    } else {
                         wideItem("recommendedNone") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.recommendations_empty), Modifier.animateItem()) }
                     }
                 }
@@ -255,8 +259,9 @@ fun BrowsePage(
                         }
                     }
                     if (!vm.loggedIn) {
-                        wideItem("guestBrowse") { GuestLoginRow(stringResource(R.string.nav_browse_guest)) }
+                        wideItem("guestBrowse") { GuestLoginCard(stringResource(R.string.nav_browse_guest)) }
                     }
+                    if (state.topStreams == null && state.error == null) streamPlaceholders()
                     state.topStreams?.let { streams ->
                         wideItem("topTitle") { SectionTitle(stringResource(R.string.nav_top_streams), Modifier.animateItem()) }
                         if (streams.isEmpty()) wideItem("topEmpty") { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.nothing_here), Modifier.animateItem()) }
@@ -274,39 +279,38 @@ private val TILE_WIDTH = 96.dp
 private val TILE_GAP = 10.dp
 
 /**
- * Categories as box art in rows that wrap (Browse › Top Categories), spread across the full width: as many columns as
- * fit with [TILE_GAP] between them, the space left over shared out between the columns, so the first column lines up
- * with the title and the last with the right edge (it all sat on the right, e.g. three per row in portrait). Every row
- * is centred on the screen: the pixels rounding leaves over go to both sides, and a last, shorter row sits in the
- * middle with the same gaps. Worked out in pixels, as the row rounds tiles and gaps, so the count always fits.
+ * Categories as box art in rows that wrap (Browse › Categories), across the full width: as many columns of at least
+ * [TILE_WIDTH] as fit with [TILE_GAP] between them, the space left over making the pictures bigger, so the first column
+ * lines up with the title and the last with the right edge. Every row is centered on the screen: the pixels rounding
+ * leaves over go to both sides, and a last, shorter row sits in the middle with the same gaps. Worked out in pixels, as
+ * the row rounds tiles and gaps, so the count always fits.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryGrid(categories: List<Category>, onClick: (Category) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        val (columns, gap) = with(LocalDensity.current) {
+        val (columns, width) = with(LocalDensity.current) {
             val tile = TILE_WIDTH.roundToPx()
             val minGap = TILE_GAP.roundToPx()
             val columns = ((constraints.maxWidth + minGap) / (tile + minGap)).coerceAtLeast(1)
-            val gap = if (columns > 1) (constraints.maxWidth - columns * tile) / (columns - 1) else minGap
-            columns to gap.toDp()
+            columns to ((constraints.maxWidth - (columns - 1) * minGap) / columns).toDp()
         }
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(TILE_GAP, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(TILE_GAP),
             maxItemsInEachRow = columns,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            categories.forEach { c -> CategoryTile(c, onClick) }
+            categories.forEach { c -> CategoryTile(c, onClick, width) }
         }
     }
 }
 
 @Composable
-private fun CategoryTile(c: Category, onClick: (Category) -> Unit) {
-    Column(Modifier.width(TILE_WIDTH).clip(MaterialTheme.shapes.small).clickable { onClick(c) }) {
+private fun CategoryTile(c: Category, onClick: (Category) -> Unit, width: Dp = TILE_WIDTH) {
+    Column(Modifier.width(width).clip(MaterialTheme.shapes.small).clickable { onClick(c) }) {
         AsyncImage(
-            rememberCrossfadeImage(c.boxArt(144, 192)), c.name,
+            rememberCrossfadeImage(c.boxArt(285, 380)), c.name,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainer),

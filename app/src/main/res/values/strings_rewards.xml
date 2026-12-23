@@ -5,7 +5,6 @@
     <string name="rewards_open">Channel point rewards</string>
     <string name="rewards_empty">This channel has no rewards right now</string>
     <string name="rewards_favorites_only">Favorites only</string>
-    <string name="rewards_favorites_only_summary">Show just the rewards you starred in this channel</string>
     <string name="rewards_favorites_empty">None of your favorites are here right now. Turn off Favorites only and tap the star on a reward to add it.</string>
     <string name="rewards_favorite">Add %1$s to favorites</string>
     <string name="rewards_unfavorite">Remove %1$s from favorites</string>
@@ -34,7 +33,7 @@
     <string name="rewards_tab_power_ups">Power-ups</string>
     <string name="rewards_bits">%1$s Bits</string>
     <string name="rewards_quick">Redeem without asking</string>
-    <string name="rewards_quick_summary">Up to %1$s points, with one tap. Stays on until you turn it off.</string>
+    <string name="rewards_quick_summary">One tap redeems rewards of up to %1$s points at once. Tap here to change the limit.</string>
     <string name="rewards_quick_edit">Change the limit</string>
     <string name="rewards_quick_limit_title">Redeem without asking up to</string>
     <string name="rewards_quick_limit_hint">Points</string>

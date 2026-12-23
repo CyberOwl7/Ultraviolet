@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.ExpandMore
@@ -52,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -67,6 +72,7 @@ import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.PredictionBlue
 import app.ultraviolet.ui.theme.PredictionPink
 import app.ultraviolet.ui.theme.twitchPurpleText
+import app.ultraviolet.ui.whispers.WhisperAction
 import app.ultraviolet.websession.WebSessionPurpose
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.twitch.helix.Poll
@@ -381,7 +387,11 @@ private fun PointsRow(
     if (points.balance == null && !streakShown && !points.streakReminder && !points.lurkListed && points.problem == null && !points.bonusReady && !points.streaksOff && onShareStreak == null) return
     // Two lines: balance, bonus, streak and the two list buttons (watch streak, auto-lurk); then any problem and its "Claim on Twitch's page"
     // (on one line they didn't fit a phone, and the button was squeezed into a letters-wide column).
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+    // A narrow panel (landscape) or big text: the bonus shows as an icon, so the streak keeps its place.
+    val room = maxWidth / LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val tight = room < BONUS_NAME_MIN_WIDTH
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -396,7 +406,7 @@ private fun PointsRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Default.Stars, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
-                    Text(" " + stringResource(R.string.points_balance, compactCount(it)), style = MaterialTheme.typography.labelMedium)
+                    Text(" " + if (room < POINTS_NAME_MIN_WIDTH) compactCount(it) else stringResource(R.string.points_balance, compactCount(it)), style = MaterialTheme.typography.labelMedium)
                     if (onRewards != null) Icon(Icons.Default.ExpandMore, rewardsLabel, Modifier.size(16.dp))
                 }
                 Spacer(Modifier.width(4.dp))
@@ -408,7 +418,7 @@ private fun PointsRow(
                 }
             }
             // A bonus chest waits (live points events or the last read); tap: claim it with Twitch's own button.
-            if (points.bonusReady) app.ultraviolet.ui.live.BonusReadyChip(onClaimOnPage)
+            if (points.bonusReady) app.ultraviolet.ui.live.BonusReadyChip(onClaimOnPage, iconOnly = tight && streakShown)
             // The streak: one chip with this stream's status (kept only once Twitch confirmed it for this stream;
             // at risk, not confirmed, missed, saving), tap for details. Without a status: the count or "kept".
             val status = points.status
@@ -487,7 +497,13 @@ private fun PointsRow(
             }
         }
     }
+    }
 }
+
+/** Narrower than this (at the default text size), the points row shows the waiting bonus without its name. */
+private val BONUS_NAME_MIN_WIDTH = 370.dp
+/** Narrower than this, the balance is its star and number only. */
+private val POINTS_NAME_MIN_WIDTH = 310.dp
 
 /** The user card and badge sheet for everyone, and short confirmations. */
 @Composable
@@ -602,27 +618,30 @@ private fun ViewerActions(
 ) {
     val context = LocalContext.current
     val copy = rememberCopy()
-    ChipRow {
-        app.ultraviolet.ui.live.GiftedSubsLine(lines, userId) // "Gifted N subs here", when chat said so
+    Column {
+    app.ultraviolet.ui.live.GiftedSubsLine(lines, userId) // "Gifted N subs here", when chat said so
+    CardActionRow {
         if (!isMe && chatVm.loggedIn) {
-            AssistChip(onClick = { vm.inserts.insert("@$login "); onDone() }, label = { Text(stringResource(R.string.chat_mention)) })
+            CardAction(Icons.Default.AlternateEmail, stringResource(R.string.chat_mention), onClick = { vm.inserts.insert("@$login "); onDone() })
             // Derived, so a busy chat only recomposes this row when this user's last message changes.
             val last = remember(lines, userId) {
                 derivedStateOf { lines.lastOrNull { it is ChatLine.Message && it.message.userId == userId && !it.deleted } as? ChatLine.Message }
             }.value
             if (last != null) {
-                AssistChip(onClick = { vm.replyTo(last.message); onDone() }, label = { Text(stringResource(R.string.card_reply_last)) })
+                CardAction(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.card_reply), onClick = { vm.replyTo(last.message); onDone() }, description = stringResource(R.string.card_reply_last))
             }
             // A whisper to them (ui/whispers).
-            app.ultraviolet.ui.whispers.WhisperChip(userId, login, onDone)
+            WhisperAction(userId, login, onDone)
         }
+        // The channel's page (its stream is one tap from there).
+        val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
+        CardAction(Icons.Default.AccountBox, stringResource(R.string.card_channel), onClick = { openProfile(login); onDone() }, description = stringResource(R.string.card_open_channel))
+    }
+    ChipRow {
         AssistChip(
             onClick = { copy(login, login) },
             label = { Text(stringResource(R.string.chat_copy_name)) },
         )
-        // The channel's page (its stream is one tap from there).
-        val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
-        AssistChip(onClick = { openProfile(login); onDone() }, label = { Text(stringResource(R.string.card_open_channel)) })
         if (!isMe && chatVm.loggedIn && blocked != null) {
             AssistChip(
                 onClick = { chatVm.setBlocked(userId, !blocked) },
@@ -635,5 +654,6 @@ private fun ViewerActions(
                 label = { Text(stringResource(R.string.card_report)) },
             )
         }
+    }
     }
 }

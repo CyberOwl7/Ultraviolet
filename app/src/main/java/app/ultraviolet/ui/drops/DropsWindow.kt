@@ -2,8 +2,10 @@ package app.ultraviolet.ui.drops
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -165,14 +168,19 @@ private fun LinkReminder(c: DropCampaign, drops: Drops) {
         title = { Text(stringResource(R.string.drops_link_title, c.gameName.ifBlank { c.name })) },
         text = { Text(stringResource(R.string.drops_link_text, c.name)) },
         confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = {
-                    drops.remindLater(c)
-                    Browser.open(context, c.linkUrl ?: DropsGql.INVENTORY_PAGE)
-                }) { Text(stringResource(R.string.drops_link_account)) }
-                TextButton(onClick = { drops.hideCampaign(c) }) { Text(stringResource(R.string.drops_link_hide)) }
-                TextButton(onClick = drops::remindAllLater) { Text(stringResource(R.string.drops_link_later)) }
-                TextButton(onClick = { confirmOff = true }) { Text(stringResource(R.string.drops_link_never)) }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Button(
+                    onClick = {
+                        drops.remindLater(c)
+                        Browser.open(context, c.linkUrl ?: DropsGql.INVENTORY_PAGE)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.drops_link_account)) }
+                OutlinedButton(onClick = drops::remindAllLater, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drops_link_later)) }
+                FlowRow(horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = { drops.hideCampaign(c) }) { Text(stringResource(R.string.drops_link_hide)) }
+                    TextButton(onClick = { confirmOff = true }) { Text(stringResource(R.string.drops_link_never)) }
+                }
             }
         },
     )

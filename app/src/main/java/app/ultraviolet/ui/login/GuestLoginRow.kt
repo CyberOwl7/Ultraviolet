@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,5 +27,13 @@ fun GuestLoginRow(text: String, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
         TextButton(onClick = logIn) { Text(stringResource(R.string.log_in)) }
+    }
+}
+
+/** [GuestLoginRow] on a card of its own, between a page's other contents. */
+@Composable
+fun GuestLoginCard(text: String, modifier: Modifier = Modifier) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        GuestLoginRow(text, Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp))
     }
 }
