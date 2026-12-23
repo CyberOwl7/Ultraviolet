@@ -7,6 +7,7 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.live.ChannelEventCards
 import app.ultraviolet.twitch.live.HermesClient
 import app.ultraviolet.twitch.live.HermesEvent
 import app.ultraviolet.twitch.live.LiveEvent
@@ -63,13 +64,16 @@ class LiveChannelEvents @Inject constructor(
     /** Reward ID -> name and cost, learned from redemptions seen (so messages sent with a reward can be labelled). */
     val rewardLabels: StateFlow<Map<String, RewardLabel>> = _rewardLabels.asStateFlow()
 
-    private fun cards(channelId: String): Flow<ChatEvent> = flow {
+    private fun cards(channelId: String, own: ChannelEventCards): Flow<ChatEvent> = flow {
         val cards = LiveEventCards(channelId)
         emitAll(
             merge(
-                whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId)).mapNotNull(cards::of),
+                whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.pins(channelId)).mapNotNull(cards::of),
                 stream.raids(channelId).mapNotNull(cards::of),
                 stream.shoutouts(channelId).map(cards::of),
+                stream.playback(channelId).mapNotNull(own::of),
+                whileOn(channelId, LiveTopics.streamInfo(channelId), LiveTopics.goals(channelId)).mapNotNull(own::of),
+                userPoints().filter { it.channel == channelId }.mapNotNull(own::of),
             ),
         )
     }
@@ -104,14 +108,17 @@ class LiveChannelEvents @Inject constructor(
 
     /**
      * Chat extras for [channelId]'s chat (channel screen and multi-view): channel point redemptions and power-ups as
-     * [ChatEvent.ChannelActivity] lines for viewers, cards for polls, predictions, hype trains, raids out and
-     * shoutouts ([LiveEventCards]), and 7TV's live emote changes (applied to RoomEmotes; nothing is emitted for
-     * them). Rewards with text are left out: they arrive as chat messages already (with their reward ID). On the
-     * user's own channel EventSub brings redemptions, so Hermes' ones aren't used.
+     * [ChatEvent.ChannelActivity] lines for viewers, cards for polls, predictions, hype trains, pins, raids out and
+     * shoutouts ([LiveEventCards]), rows for the stream itself, its ads, rewards and goals and the viewer's own points
+     * ([cards]), and 7TV's live emote changes (also applied to RoomEmotes). Rewards with text are left out: they arrive
+     * as chat messages already (with their reward ID). On the user's own channel EventSub brings redemptions, so Hermes'
+     * ones aren't used.
      */
-    fun chatEvents(channelId: String): Flow<ChatEvent> = merge(redemptions(channelId), cards(channelId), liveEmotes.follow(channelId))
+    fun chatEvents(channelId: String, cards: ChannelEventCards): Flow<ChatEvent> =
+        merge(redemptions(channelId, cards), cards(channelId, cards), liveEmotes.follow(channelId))
 
-    private fun redemptions(channelId: String): Flow<ChatEvent> = whileOn(channelId, LiveTopics.redemptions(channelId)).mapNotNull { e ->
+    private fun redemptions(channelId: String, cards: ChannelEventCards): Flow<ChatEvent> = whileOn(channelId, LiveTopics.redemptions(channelId)).mapNotNull { e ->
+        cards.of(e)?.let { return@mapNotNull it }
         if (e is LiveEvent.GoalContribution) return@mapNotNull LiveEventCards.redemptionOf(e)
         val r = e as? LiveEvent.Redeemed ?: return@mapNotNull null
         val reward = r.redemption.reward
@@ -178,15 +185,22 @@ class LiveChannelEvents @Inject constructor(
         _rewardLabels.update { if (it[rewardId] == label) it else (it - rewardId + (rewardId to label)).entries.toList().takeLast(MAX_TITLES).associate { e -> e.toPair() } }
     }
 
+    /** The channel one of the viewer's own events is about. */
+    private val LiveEvent.channel: String?
+        get() = when (this) {
+            is LiveEvent.PointsEarned -> channelId
+            is LiveEvent.ClaimAvailable -> channelId
+            else -> null
+        }
+
     private companion object {
         const val TAG = "live"
         const val MAX_TITLES = 300
 
         /** Message types known and not used (so they don't fill the debug log). */
         val IGNORED = setOf(
-            "custom-reward-updated", "custom-reward-created", "custom-reward-deleted", "redemption-status-update",
-            "hype-train-conductor-update", "hype-train-approaching", "hype-train-cooldown-expiration",
-            "community-goal-updated", "points-spent", "reward-redeemed", "automatic-reward-redeemed",
+            "custom-reward-updated", "redemption-status-update", "hype-train-rewards", "points-spent", "reward-redeemed",
+            "automatic-reward-redeemed",
         )
     }
 }

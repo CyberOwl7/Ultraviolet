@@ -47,7 +47,7 @@ class AnonymousChat(
     private val lock = Any()
     /** Channel login -> number of flows reading it. */
     private val rooms = HashMap<String, Int>()
-    /** Channel login -> number of those flows that want whole messages ([events]); the rest want [messageFlags]. */
+    /** Channel login -> number of those flows that want whole messages ([events]); the rest want [extras]. */
     private val messageReaders = HashMap<String, Int>()
     /** Channels Twitch confirmed on the current connection; it says so once, also when several flows read a channel. */
     private val confirmed = HashSet<String>()
@@ -61,12 +61,13 @@ class AnonymousChat(
     fun events(login: String): Flow<ChatEvent> = read(login.lowercase(), messages = true)
 
     /**
-     * Only Twitch's first-time / returning chatter flags of [login]'s messages, for chat that comes from elsewhere
-     * (EventSub lacks them). While nobody reads the room's messages, they aren't worked out at all.
+     * What only IRC says about [login]'s chat, for chat that comes from elsewhere (EventSub lacks it): Twitch's
+     * first-time / returning chatter flags, and for how long someone was timed out. While nobody reads the room's
+     * messages, they aren't worked out at all.
      */
-    fun messageFlags(login: String): Flow<ChatEvent.MessageFlags> = read(login.lowercase(), messages = false).mapNotNull { e ->
+    fun extras(login: String): Flow<ChatEvent> = read(login.lowercase(), messages = false).mapNotNull { e ->
         when (e) {
-            is ChatEvent.MessageFlags -> e
+            is ChatEvent.MessageFlags, is ChatEvent.UserCleared -> e
             is ChatEvent.Message -> e.message.takeIf { it.id.isNotEmpty() && (it.firstMessage || it.returningChatter) }
                 ?.let { ChatEvent.MessageFlags(it.id, it.firstMessage, it.returningChatter) }
             else -> null
@@ -203,8 +204,12 @@ class AnonymousChat(
                             val room = message.channel
                             if (room != null && message.command == "ROOMSTATE") confirm(room, ws)
                             if (room != null && !wantsMessages(room)) {
-                                // Only flags are wanted here: skip working out the message.
-                                if (message.command == "PRIVMSG") IrcChatMapper.flags(message)?.let { events.emit(room to it) }
+                                // Only the extras are wanted here: skip working out the message.
+                                when (message.command) {
+                                    "PRIVMSG" -> IrcChatMapper.flags(message)
+                                    "CLEARCHAT" -> IrcChatMapper.removal(message)
+                                    else -> null
+                                }?.let { events.emit(room to it) }
                             } else {
                                 IrcChatMapper.toEvent(message)?.let { events.emit(room to it) }
                             }
@@ -312,7 +317,7 @@ object IrcChatMapper {
     fun toEvent(m: IrcMessage): ChatEvent? = when (m.command) {
         "PRIVMSG" -> message(m)?.let { ChatEvent.Message(it) }
         "CLEARMSG" -> m.tags["target-msg-id"]?.let { ChatEvent.MessageDeleted(it) }
-        "CLEARCHAT" -> m.tags["target-user-id"]?.takeIf { it.isNotEmpty() }?.let { ChatEvent.UserCleared(it) }
+        "CLEARCHAT" -> removal(m)
             // A whole-chat clear in another channel of a Shared Chat session doesn't empty this one.
             ?: ChatEvent.ChatCleared.takeIf { sourceRoom(m) == null }
         "USERNOTICE" -> notice(m)
@@ -320,6 +325,13 @@ object IrcChatMapper {
         "ROOMSTATE" -> ChatEvent.Connected
         "NOTICE" -> m.params.lastOrNull()?.takeIf { it.isNotBlank() }?.let { ChatEvent.Problem(it) }
         else -> null
+    }
+
+    /** A user was timed out (the `ban-duration` tag) or, without one, banned; null when the whole chat was cleared. */
+    fun removal(m: IrcMessage): ChatEvent.UserCleared? {
+        val id = m.tags["target-user-id"]?.takeIf { it.isNotEmpty() } ?: return null
+        val seconds = m.tags["ban-duration"]?.toIntOrNull()
+        return ChatEvent.UserCleared(id, name = m.params.getOrNull(1).orEmpty(), seconds = seconds, banned = seconds == null)
     }
 
     /** Only a PRIVMSG's first-time / returning chatter flags; null when it has neither (or no ID). */

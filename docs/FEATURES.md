@@ -203,8 +203,21 @@ of its usual 2,000 lines (up to 8,000 more).
   big) are a label over it; the others (on-screen celebration, emote unlocks, a channel's own power-ups) and points given
   to a community goal are rows of their own with their price in Bits or points, stacked ×N.
 - **Polls, predictions, hype trains, raids out and shoutouts** also get a card in chat (core `live/LiveEventCards.kt`):
-  a start and a result each, not every vote. Settings › Chat › **Polls and hype trains in chat** (on) turns the ones that
-  have a banner off; shoutouts stay.
+  a start and a result each, not every vote, plus a hype train's levels and a raid's announcement; so do pinned messages.
+  Settings › Chat › **Polls and hype trains in chat** (on) turns the ones that have a banner off; shoutouts stay.
+- **Everything else that happens** is a small row in chat, with a switch per group in Settings › Chat (all on):
+  - **Follows, ads and stream changes in chat:** ad breaks, stream up and down, title and category, goals, reward changes
+    (Hermes `video-playback-by-id`, `broadcast-settings-update`, `creator-goals-events-v1`, `community-points-channel-v1`;
+    core `live/ChannelEventCards.kt`) and 7TV emote changes, in any channel; follows where the user is the owner or a
+    moderator; subs at once, subs that ended, redemptions done or refunded and charity campaigns on the own channel
+    (EventSub, `live/ChannelActivity.kt`, core `stream/ChannelChanges.kt`).
+  - **Moderation in chat:** who was timed out (how long) or banned, from IRC's CLEARCHAT. Where the user moderates, the mod
+    log's words instead, held messages and their decision, unban requests, suspicious users, warnings read, Shield Mode
+    and AutoMod settings (core `moderation/ModEventCards.kt`).
+  - **Channel points you earn in chat:** from the user's own points topic (twitch.tv login).
+
+  Follows and timeouts in a row share one row (`NoticeStacks`). A sub known from EventSub gives way to chat's own notice
+  when the viewer shares it. Shared Chat says who joins and leaves. Whispers stay in their own inbox.
 - **Live events for every viewer** (Settings › Live events, on; `live/`, `twitch/live/`): polls, predictions, hype
   trains and the pinned message show as dismissible banners over the chat of any channel, with the result for a
   while after a poll or prediction ends; redemptions without text join the chat as rows that stack (×N), also in

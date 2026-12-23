@@ -5,6 +5,7 @@ import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.chat.NoticeInfo
+import app.ultraviolet.twitch.chat.NoticeStacks
 import app.ultraviolet.twitch.helix.Redemption
 import app.ultraviolet.twitch.stream.StreamEvent
 import org.junit.Assert.assertEquals
@@ -201,14 +202,59 @@ class ChatReducerTest {
         ChatEvent.Notice(id, category.name.lowercase(), "text $id", message, NoticeInfo(category, channelId = "100", userId = "g", timestamp = at, params = params))
 
     @Test fun `polls and the like can be left to their banners`() {
-        reducer.liveEventCards = false
+        reducer.hiddenGroups = setOf(NoticeCategory.Group.LIVE)
         reducer.apply(notice("p", NoticeCategory.POLL, "2026-11-25T10:00:00Z"))
         reducer.apply(notice("s", NoticeCategory.SUB, "2026-11-25T10:00:00Z"))
         assertEquals(listOf("n:s"), lines.map { it.key })
-        reducer.liveEventCards = true
+        reducer.hiddenGroups = emptySet()
         reducer.eventCards = false
         reducer.apply(notice("q", NoticeCategory.POLL, "2026-11-25T10:00:00Z", params = mapOf("detail" to "A · B")))
         assertEquals("text q (A · B)", (lines.last() as ChatLine.System).text)
+    }
+
+    private fun follow(id: String, name: String, at: String) = ChatEvent.Notice(
+        id, "follow", "$name followed", null,
+        NoticeInfo(NoticeCategory.FOLLOW, channelId = "100", userId = name, displayName = name, timestamp = at, params = mapOf(NoticeInfo.STACK to NoticeStacks.FOLLOW)),
+    )
+
+    @Test fun `follows in a row share one row`() {
+        reducer.apply(follow("1", "Ann", "2026-11-25T10:00:00Z"))
+        reducer.apply(ChatEvent.Message(msg("m")))
+        reducer.apply(follow("2", "Bob", "2026-11-25T10:00:10Z"))
+        reducer.apply(follow("3", "Cid", "2026-11-25T10:00:11Z"))
+        reducer.apply(follow("4", "Dee", "2026-11-25T10:00:12Z"))
+        assertEquals(listOf("Ann, Bob and 2 more followed"), lines.filterIsInstance<ChatEventLine>().map { it.text })
+        // Much later: a row of its own.
+        reducer.apply(follow("5", "Eve", "2026-11-25T11:00:00Z"))
+        assertEquals("Eve followed", (lines.last() as ChatEventLine).text)
+        reducer.hiddenGroups = setOf(NoticeCategory.Group.CHANNEL)
+        reducer.apply(follow("6", "Fay", "2026-11-25T12:00:00Z"))
+        assertEquals(3, lines.size)
+    }
+
+    @Test fun `timeouts say who and for how long, history only strikes through`() {
+        reducer.apply(ChatEvent.Message(msg("a", user = "u1")))
+        reducer.apply(ChatEvent.UserCleared("u1", "ann", seconds = 600), "100")
+        reducer.apply(ChatEvent.UserCleared("u2", "bob", seconds = 600), "100")
+        reducer.apply(ChatEvent.UserCleared("u3"), "100") // EventSub: no reason
+        assertTrue(messages().single().deleted)
+        assertEquals(listOf("ann and bob were timed out for 10 min"), lines.filterIsInstance<ChatEventLine>().map { it.text })
+        reducer.apply(ChatEvent.Backfill(listOf(ChatEvent.UserCleared("u4", "cid", banned = true))), "100")
+        assertEquals(2, lines.size)
+    }
+
+    @Test fun `a sub told twice is one card, with the viewer's words`() {
+        fun sub(id: String, at: String, unshared: Boolean) = ChatEvent.Notice(
+            id, "sub", id, null,
+            NoticeInfo(NoticeCategory.SUB, channelId = "100", userId = "u1", displayName = "Ann", timestamp = at, params = if (unshared) mapOf(NoticeInfo.UNSHARED to "1") else emptyMap()),
+        )
+        reducer.apply(sub("eventsub", "2026-11-25T10:00:00Z", unshared = true))
+        reducer.apply(ChatEvent.Message(msg("m")))
+        reducer.apply(sub("shared", "2026-11-25T10:02:00Z", unshared = false))
+        assertEquals(listOf("shared"), lines.filterIsInstance<ChatEventLine>().map { it.text })
+        assertTrue(lines.last() is ChatEventLine)
+        reducer.apply(sub("late", "2026-11-25T10:02:01Z", unshared = true))
+        assertEquals(2, lines.size)
     }
 
     @Test fun `missed subs go where they belong in time`() {

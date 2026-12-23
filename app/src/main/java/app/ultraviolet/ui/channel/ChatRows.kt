@@ -24,15 +24,21 @@ import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HowToVote
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,6 +74,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,6 +88,7 @@ import app.ultraviolet.chat.TimestampStyle
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.chat.NoticeKinds
+import app.ultraviolet.twitch.live.ChannelEventCards
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.stream.StreamEvent
 import coil3.compose.AsyncImage
@@ -190,6 +198,10 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
     val info = line.info
     val accent = eventAccent(line)
     val tag = info.sourceChannelId?.let { decor.channels[it] } ?: if (decor.markAllChannels || decor.sharedChat) decor.channels[info.channelId] else null
+    if (info.category.isQuiet) {
+        QuietEventRow(line, accent, tag?.name, fontSize)
+        return
+    }
     // A shoutout or a raid out opens the channel it's for, like a channel link in chat (the stream when live, its page when not).
     val links = LocalUriHandler.current
     val opens = if ((info.category == NoticeCategory.SHOUTOUT || info.category == NoticeCategory.RAID_OUT) && info.login.isNotBlank()) {
@@ -247,6 +259,20 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
     }
 }
 
+/** A follow, an ad break, what a moderator did, ...: these come often, so a small icon and plain words, no card. */
+@Composable
+private fun QuietEventRow(line: ChatEventLine, accent: Color, channel: String?, fontSize: TextUnit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
+        Icon(eventIcon(line.info.category), null, tint = accent, modifier = Modifier.padding(top = 2.dp, end = 6.dp).size(14.dp))
+        Column(Modifier.weight(1f)) {
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            ChatLabel(if (channel != null) "$channel · ${line.text}" else line.text, fontSize, muted, maxLines = 4)
+            // Someone's words (a held message, an unban request): as readable as chat.
+            line.info.params["detail"]?.let { Text(it, fontSize = fontSize, lineHeight = fontSize * LINE_HEIGHT, maxLines = 6, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
+
 /** The ✕ of a card, where cards can be dismissed. */
 @Composable
 private fun DismissButton(line: ChatLine, decor: ChatDecor) {
@@ -268,7 +294,7 @@ private fun headline(line: ChatEventLine): String {
         NoticeCategory.RAID -> p["viewers"]?.toIntOrNull()?.let { n ->
             pluralStringResource(R.plurals.chat_raid, n, p["raider"] ?: name, n)
         } ?: line.text
-        NoticeCategory.SHOUTOUT -> if (name.isNotBlank()) stringResource(R.string.chat_shoutout, name) else line.text
+        NoticeCategory.SHOUTOUT -> if (name.isNotBlank() && ChannelEventCards.RECEIVED !in p) stringResource(R.string.chat_shoutout, name) else line.text
         else -> line.text
     }
 }
@@ -290,6 +316,12 @@ private fun eventAccent(line: ChatEventLine): Color {
         NoticeCategory.GIFTED_DROPS -> Color(0xFFFF75E6)
         NoticeCategory.POLL, NoticeCategory.PREDICTION -> scheme.primary
         NoticeCategory.RAID_OUT -> Color(0xFFFFB31A)
+        NoticeCategory.PIN, NoticeCategory.POINTS -> scheme.primary
+        NoticeCategory.GOAL, NoticeCategory.REWARD -> scheme.tertiary
+        NoticeCategory.FOLLOW -> Color(0xFFFF75E6)
+        NoticeCategory.STREAM, NoticeCategory.EMOTES -> TwitchPurple
+        NoticeCategory.AD_BREAK -> scheme.outline
+        NoticeCategory.MODERATION -> Color(0xFF00AD03)
         NoticeCategory.OTHER -> runCatching { Color(info.color.toColorInt()) }.getOrDefault(scheme.tertiary)
     }
 }
@@ -306,6 +338,14 @@ private fun eventIcon(category: NoticeCategory): ImageVector = when (category) {
     NoticeCategory.MODIVERSARY -> Icons.Default.Shield
     NoticeCategory.POLL, NoticeCategory.PREDICTION -> Icons.Default.HowToVote
     NoticeCategory.HYPE_TRAIN -> Icons.Default.Train
+    NoticeCategory.PIN -> Icons.Default.PushPin
+    NoticeCategory.GOAL -> Icons.Default.Flag
+    NoticeCategory.FOLLOW -> Icons.Default.Favorite
+    NoticeCategory.AD_BREAK -> Icons.Default.Tv
+    NoticeCategory.STREAM -> Icons.Default.LiveTv
+    NoticeCategory.REWARD, NoticeCategory.POINTS -> Icons.Default.Stars
+    NoticeCategory.EMOTES -> Icons.Default.EmojiEmotions
+    NoticeCategory.MODERATION -> Icons.Default.Shield
     NoticeCategory.OTHER -> Icons.Default.Stars
 }
 

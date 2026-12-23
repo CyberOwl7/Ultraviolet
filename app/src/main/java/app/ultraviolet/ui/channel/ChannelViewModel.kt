@@ -269,7 +269,7 @@ class ChannelViewModel @Inject constructor(
             chatDisplay.prefs.collect { p ->
                 feed.reducer.stackRedemptions = p.stackRedemptions
                 feed.reducer.eventCards = p.eventCards
-                feed.reducer.liveEventCards = p.liveEventCards
+                feed.reducer.hiddenGroups = p.hiddenEventGroups
             }
         }
         viewModelScope.launch { chatFilters.rules.collect { feed.reducer.filters = it } }

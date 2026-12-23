@@ -6,6 +6,7 @@ import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.chat.NoticeInfo
+import app.ultraviolet.twitch.chat.NoticeStacks
 import app.ultraviolet.twitch.helix.Redemption
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.stream.StreamEvent
@@ -13,8 +14,9 @@ import app.ultraviolet.ui.common.epochMillis
 import kotlin.math.abs
 
 /**
- * A sub, gift, raid, announcement, watch streak, ... shown as a card that can be dismissed. Community gifts take the
- * single gifts that follow them in ([recipients]).
+ * A sub, gift, raid, announcement, watch streak, ... shown as a card that can be dismissed, or, for what comes often
+ * (NoticeCategory.isQuiet: follows, moderation, ...), a row. Community gifts take the single gifts that follow them in
+ * ([recipients]); follows and timeouts in a row share one, with everyone's name there.
  */
 data class ChatEventLine(
     override val key: String,
@@ -76,6 +78,7 @@ val ChatLine.sentAtMillis: Long?
  * - Notices become [ChatEventLine]s (or a plain system line with [eventCards] off); a community gift collects the
  *   single gifts that follow it.
  * - Messages already shown (by ID) are never added twice, so reconnects and backfills can overlap freely.
+ * - Follows and timeouts that come in a row share one ([NoticeStacks]).
  * - Dismissed cards stay dismissed when the same notice comes again (history, backfill).
  */
 class ChatReducer(private val lines: MutableList<ChatLine>) {
@@ -83,8 +86,8 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
     var me: String? = null
     var stackRedemptions: Boolean = true
     var eventCards: Boolean = true
-    /** Polls, predictions, hype trains and raids out as lines too (off: only their banners). */
-    var liveEventCards: Boolean = true
+    /** What Settings › Chat leaves out of the chat (polls, follows, moderation, ...). */
+    var hiddenGroups: Set<NoticeCategory.Group> = emptySet()
     /** The user's highlights and filters (Settings › Chat): highlighted like a mention, or left out. */
     var filters: app.ultraviolet.chat.ChatFilterRules = app.ultraviolet.chat.ChatFilterRules.NONE
     private var counter = 0L
@@ -92,6 +95,11 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
     /** IDs of messages and notices shown recently (bounded), to drop duplicates. */
     private val seen = object : LinkedHashMap<String, Unit>(1024, 0.75f, false) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > SEEN_LIMIT
+    }
+    private class ToldSub(val key: String, val atMillis: Long, val unshared: Boolean)
+    /** Channel and user -> the last sub told of them (bounded), see [oneSub]. */
+    private val subs = object : LinkedHashMap<String, ToldSub>(64, 0.75f, false) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ToldSub>?) = size > FLAG_LIMIT
     }
     /** Chatter flags that came before their message (bounded). */
     private val pendingFlags = object : LinkedHashMap<String, ChatEvent.MessageFlags>(64, 0.75f, false) {
@@ -114,6 +122,7 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
         }
         is ChatEvent.UserCleared -> {
             markDeleted(roomId) { it.userId == event.userId }
+            NoticeStacks.of(event, roomId.orEmpty(), System.currentTimeMillis())?.let(::addNotice)
             emptyList()
         }
         ChatEvent.ChatCleared -> {
@@ -254,13 +263,15 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
 
     /** Adds [n] at [at] in the list (its end by default); returns the message that came with it, if it's new. */
     private fun addNotice(n: ChatEvent.Notice, at: Int = lines.size): List<ChatMessage> {
-        if (n.info.category.isLiveEvent && !liveEventCards) return emptyList()
+        if (n.info.category.group in hiddenGroups) return emptyList()
         val key = "n:" + n.id.ifEmpty { "x" + counter++ }
         if (key in dismissed) return emptyList()
         if (n.id.isNotEmpty() && seen.put(key, Unit) != null) return emptyList()
+        @Suppress("NAME_SHADOWING")
+        val at = if (n.info.category in SUBS) at - (oneSub(n, key, at) ?: return emptyList()) else at
         if (!eventCards) {
             val detail = n.info.params["detail"]?.let { " ($it)" }.orEmpty()
-            lines.add(at, ChatLine.System(key, n.text + detail, important = true, atMillis = epochMillis(n.info.timestamp)))
+            lines.add(at, ChatLine.System(key, n.text + detail, important = !n.info.category.isQuiet, atMillis = epochMillis(n.info.timestamp)))
             // Not a second time when the message is shown already (history lists a notice's message as a plain
             // message; a gap fill after a reconnect can bring the same notice): two lines with one key crash the list.
             val m = n.userMessage
@@ -268,8 +279,44 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
             return listOfNotNull(m)
         }
         if (n.info.category == NoticeCategory.GIFT && joinCommunityGift(n, at)) return emptyList()
-        lines.add(at, ChatEventLine(key, n.text, n.info, n.userMessage))
+        val stack = n.info.params[NoticeInfo.STACK]
+        if (stack != null && joinStack(n, stack, at)) return emptyList()
+        lines.add(at, ChatEventLine(key, n.text, n.info, n.userMessage, if (stack != null) listOf(n.info.displayName) else emptyList()))
         return listOfNotNull(n.userMessage)
+    }
+
+    /**
+     * A sub on the user's own channel comes twice: at once from EventSub ([NoticeInfo.UNSHARED]), and as chat's own notice
+     * when it is shared there, which has the viewer's words. The second one is the one to keep, whichever is first: null
+     * when [n] is left out, else how many lines above [index], where it goes, made way for it ([key] is its line's).
+     */
+    private fun oneSub(n: ChatEvent.Notice, key: String, index: Int): Int? {
+        val who = n.info.channelId + "/" + n.info.userId
+        val at = epochMillis(n.info.timestamp) ?: return 0
+        val unshared = NoticeInfo.UNSHARED in n.info.params
+        val before = subs[who]?.takeIf { abs(at - it.atMillis) < SAME_SUB_MS }
+        if (unshared && before != null) return null
+        if (n.info.userId.isNotEmpty()) subs[who] = ToldSub(key, at, unshared)
+        if (before?.unshared != true) return 0
+        val i = lines.indexOfFirst { it.key == before.key }
+        if (i < 0) return 0
+        lines.removeAt(i)
+        return if (i < index) 1 else 0
+    }
+
+    /** One more follow, or timeout, right after others: named in their row. */
+    private fun joinStack(n: ChatEvent.Notice, stack: String, end: Int): Boolean {
+        val at = epochMillis(n.info.timestamp) ?: return false
+        for (i in end - 1 downTo maxOf(0, end - ROW_LOOKBACK)) {
+            val line = lines[i] as? ChatEventLine ?: continue
+            if (line.info.params[NoticeInfo.STACK] != stack || line.info.channelId != n.info.channelId) continue
+            if (at - (epochMillis(line.info.timestamp) ?: return false) > STACK_WINDOW_MS) return false
+            if (n.info.displayName in line.recipients) return true
+            val names = line.recipients + n.info.displayName
+            lines[i] = line.copy(text = NoticeStacks.text(stack, names), recipients = names)
+            return true
+        }
+        return false
     }
 
     /**
@@ -345,8 +392,12 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
                     if (!isShown("n:" + event.id)) added += addNotice(event, at)
                     continue
                 }
-                is ChatEvent.MessageDeleted, is ChatEvent.UserCleared -> {
+                is ChatEvent.MessageDeleted -> {
                     apply(event, roomId)
+                    continue
+                }
+                is ChatEvent.UserCleared -> {
+                    markDeleted(roomId) { it.userId == event.userId } // when it was isn't known: no line about it
                     continue
                 }
                 else -> continue
@@ -389,6 +440,11 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
         /** A power-up's line and its chat message, when both come, are at most this far apart. */
         private const val SAME_POWER_UP_MS = 30_000L
         private const val GIFT_LOOKBACK = 30
+        /** How far back (lines) a follow or a timeout looks for a row to join. */
+        private const val ROW_LOOKBACK = 5
+        private val SUBS = setOf(NoticeCategory.SUB, NoticeCategory.RESUB, NoticeCategory.UPGRADE)
+        /** A sub's two notices are at most this far apart: sharing it in chat takes the viewer a moment. */
+        private const val SAME_SUB_MS = 15 * 60_000L
         private const val BACKFILL_LOOKBACK = 400
         private const val SEEN_LIMIT = 4_000
         /** How far back (lines) chatter flags look for their message; how many wait for one that has not come yet. */

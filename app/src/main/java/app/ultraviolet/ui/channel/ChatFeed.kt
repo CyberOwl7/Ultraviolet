@@ -2,6 +2,7 @@ package app.ultraviolet.ui.channel
 
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.twitch.chat.SharedChatSession
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,6 +25,8 @@ sealed interface ChatStatus {
 class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (String, Boolean) -> Unit) {
     val reducer = ChatReducer(lines)
     private val rooms = HashMap<String?, ChatStatus>()
+    /** The rooms' Shared Chat sessions, as far as they were told. */
+    private val shared = HashMap<String?, SharedChatSession?>()
     private val _status = MutableStateFlow<ChatStatus>(ChatStatus.Connecting)
     /** The worst of all rooms: reconnecting if any is. */
     val status: StateFlow<ChatStatus> = _status.asStateFlow()
@@ -49,6 +52,10 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
             is ChatEvent.Problem -> system(event.text, true)
             is ChatEvent.Info -> system(event.text, false)
             ChatEvent.ChatCleared -> system("Chat was cleared by a moderator", false)
+            is ChatEvent.SharedChatChanged -> {
+                SharedChatSession.changeText(shared[roomId], event.session)?.let { system(it, false) }
+                shared[roomId] = event.session
+            }
             else -> Unit
         }
         val added = reducer.apply(event, roomId)

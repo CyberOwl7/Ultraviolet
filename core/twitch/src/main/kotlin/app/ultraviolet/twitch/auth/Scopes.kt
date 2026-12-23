@@ -77,8 +77,15 @@ object Scopes {
      */
     val channelRoles = listOf("channel:manage:vips", "channel:manage:moderators")
 
+    /**
+     * A few more lines in the chat of channels the user owns or moderates (stream.ChannelChanges): shoutouts received,
+     * charity campaigns, AutoMod setting changes. Asked for at login but not required, like [ircChat]: earlier logins lack
+     * them (no re-login banner) and only miss those lines.
+     */
+    val chatEvents = listOf("moderator:read:shoutouts", "channel:read:charity", "moderator:read:automod_settings")
+
     /** What login asks Twitch for. */
-    val requested: List<String> = all + ircChat + chatColor + channelRoles
+    val requested: List<String> = all + ircChat + chatColor + channelRoles + chatEvents
 
     /** The scopes in [all] that [granted] lacks; non-empty means the user should log in again. */
     fun missingFrom(granted: Collection<String>): List<String> = all.filterNot { it in granted }

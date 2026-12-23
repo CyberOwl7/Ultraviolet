@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.settings.enumOr
+import app.ultraviolet.twitch.chat.NoticeCategory
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -52,6 +53,12 @@ data class ChatDisplayPrefs(
     val eventCards: Boolean = true,
     /** Polls, predictions, hype trains and raids out in chat too, not only as banners over it. */
     val liveEventCards: Boolean = true,
+    /** Follows, ad breaks, stream, reward and goal changes in chat. */
+    val channelEvents: Boolean = true,
+    /** Timeouts and bans and, where the user moderates, the mod log, held messages and the like in chat. */
+    val modEvents: Boolean = true,
+    /** The user's own channel points as they are earned, in chat. */
+    val pointsEvents: Boolean = true,
     /** The keyboard stays open after sending a message, ready for the next (off: it closes). */
     val keepKeyboardAfterSend: Boolean = true,
     /** Claim the channel points bonus chest automatically while watching (needs the twitch.tv login). Off by default. */
@@ -74,7 +81,16 @@ data class ChatDisplayPrefs(
      * buttons (balance, diamond), which are there either way.
      */
     val floatingChatButtons: Boolean = true,
-)
+) {
+    /** What the switches above leave out of the chat. */
+    val hiddenEventGroups: Set<NoticeCategory.Group>
+        get() = setOfNotNull(
+            NoticeCategory.Group.LIVE.takeIf { !liveEventCards },
+            NoticeCategory.Group.CHANNEL.takeIf { !channelEvents },
+            NoticeCategory.Group.MODERATION.takeIf { !modEvents },
+            NoticeCategory.Group.POINTS.takeIf { !pointsEvents },
+        )
+}
 
 @Singleton
 class ChatDisplaySettings @Inject constructor(@ApplicationContext private val context: Context) {
@@ -88,6 +104,9 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     private val stackKey = booleanPreferencesKey("stack_redemptions")
     private val cardsKey = booleanPreferencesKey("event_cards")
     private val liveCardsKey = booleanPreferencesKey("live_event_cards")
+    private val channelEventsKey = booleanPreferencesKey("channel_events")
+    private val modEventsKey = booleanPreferencesKey("mod_events")
+    private val pointsEventsKey = booleanPreferencesKey("points_events")
     private val keepKeyboardKey = booleanPreferencesKey("keep_keyboard_after_send")
     private val meStyleKey = stringPreferencesKey("me_style")
     private val autoClaimKey = booleanPreferencesKey("auto_claim")
@@ -112,6 +131,9 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
             stackRedemptions = p[stackKey] ?: d.stackRedemptions,
             eventCards = p[cardsKey] ?: d.eventCards,
             liveEventCards = p[liveCardsKey] ?: d.liveEventCards,
+            channelEvents = p[channelEventsKey] ?: d.channelEvents,
+            modEvents = p[modEventsKey] ?: d.modEvents,
+            pointsEvents = p[pointsEventsKey] ?: d.pointsEvents,
             keepKeyboardAfterSend = p[keepKeyboardKey] ?: d.keepKeyboardAfterSend,
             autoClaim = p[autoClaimKey] ?: d.autoClaim,
             claimOnPage = p[claimOnPageKey] ?: d.claimOnPage,
@@ -131,6 +153,9 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     suspend fun setStackRedemptions(on: Boolean) = context.chatDisplay.edit { it[stackKey] = on }
     suspend fun setEventCards(on: Boolean) = context.chatDisplay.edit { it[cardsKey] = on }
     suspend fun setLiveEventCards(on: Boolean) = context.chatDisplay.edit { it[liveCardsKey] = on }
+    suspend fun setChannelEvents(on: Boolean) = context.chatDisplay.edit { it[channelEventsKey] = on }
+    suspend fun setModEvents(on: Boolean) = context.chatDisplay.edit { it[modEventsKey] = on }
+    suspend fun setPointsEvents(on: Boolean) = context.chatDisplay.edit { it[pointsEventsKey] = on }
     suspend fun setKeepKeyboardAfterSend(on: Boolean) = context.chatDisplay.edit { it[keepKeyboardKey] = on }
     suspend fun setMeStyle(style: MeStyle) = context.chatDisplay.edit { it[meStyleKey] = style.name }
     suspend fun setAutoClaim(on: Boolean) = context.chatDisplay.edit { it[autoClaimKey] = on }

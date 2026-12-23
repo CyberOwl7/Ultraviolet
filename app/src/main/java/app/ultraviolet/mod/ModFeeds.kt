@@ -169,6 +169,8 @@ class ModFeeds @Inject constructor(
         is ModEvent.UnbanResolved -> s.copy(unbanRequests = s.unbanRequests.filterNot { it.id == e.requestId })
         is ModEvent.SuspiciousMessage -> s.copy(suspicious = (listOf(e) + s.suspicious).take(MAX_LOG))
         is ModEvent.ShieldMode -> s.copy(shieldActive = e.active)
+        // Only for chat (live/ChannelActivity asks for them); not among this feed's subscriptions.
+        is ModEvent.SuspicionChanged, is ModEvent.WarningAcknowledged, is ModEvent.AutoModSettingsChanged -> s
     }
 
     private companion object {

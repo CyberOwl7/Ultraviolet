@@ -60,7 +60,11 @@ class GuestAccessTest {
 
     @Test fun `moderation and notices`() {
         assertEquals(ChatEvent.MessageDeleted("m1"), IrcChatMapper.toEvent(IrcMessage.parse("@target-msg-id=m1 :tmi.twitch.tv CLEARMSG #c :bad")!!))
-        assertEquals(ChatEvent.UserCleared("7"), IrcChatMapper.toEvent(IrcMessage.parse("@target-user-id=7 :tmi.twitch.tv CLEARCHAT #c :troll")!!))
+        assertEquals(ChatEvent.UserCleared("7", "troll", banned = true), IrcChatMapper.toEvent(IrcMessage.parse("@target-user-id=7 :tmi.twitch.tv CLEARCHAT #c :troll")!!))
+        assertEquals(
+            ChatEvent.UserCleared("7", "troll", seconds = 600),
+            IrcChatMapper.toEvent(IrcMessage.parse("@ban-duration=600;target-user-id=7 :tmi.twitch.tv CLEARCHAT #c :troll")!!),
+        )
         assertEquals(ChatEvent.ChatCleared, IrcChatMapper.toEvent(IrcMessage.parse(":tmi.twitch.tv CLEARCHAT #c")!!))
         assertEquals(ChatEvent.Connected, IrcChatMapper.toEvent(IrcMessage.parse("@room-id=1 :tmi.twitch.tv ROOMSTATE #c")!!))
         val sub = IrcChatMapper.toEvent(

@@ -22,6 +22,21 @@ data class SharedChatSession(
     data class Participant(val id: String, val login: String = "", val name: String = "")
 
     val participantIds: List<String> get() = participants.map { it.id }
+
+    companion object {
+        /** What a change of the session from [before] to [now] is as a line for chat, or null when nobody came or went. */
+        fun changeText(before: SharedChatSession?, now: SharedChatSession?): String? {
+            fun names(list: List<Participant>) = list.map { it.name.ifBlank { it.login } }.filter { it.isNotBlank() }.joinToString(", ")
+            if (now == null) return "Shared Chat ended"
+            if (before == null || before.sessionId != now.sessionId) return "Shared Chat: " + names(now.participants).ifEmpty { "several channels" }
+            val joined = names(now.participants.filter { it.id !in before.participantIds })
+            val left = names(before.participants.filter { it.id !in now.participantIds })
+            return listOfNotNull(
+                joined.takeIf { it.isNotEmpty() }?.let { "$it joined the Shared Chat" },
+                left.takeIf { it.isNotEmpty() }?.let { "$it left the Shared Chat" },
+            ).joinToString("; ").ifEmpty { null }
+        }
+    }
 }
 
 /**

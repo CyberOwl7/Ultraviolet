@@ -37,7 +37,7 @@ in Settings › Debug, tag `live`.
 
 ## Left as is
 
-- Follows and ad breaks aren't chat events on Twitch either: the stream manager and the player show them.
-- Hype train levels in between are in the banner only.
+Nothing any more: follows, ad breaks and hype train levels came into chat later the same day
+(2026-12-23-every-event-in-chat.md).
 
 GIFs and earlier events in the multi-view came right after: 2026-12-23-gifs-and-earlier-events.md.

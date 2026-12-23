@@ -22,6 +22,12 @@ object LiveTopics {
     fun pins(channelId: String) = "pinned-chat-updates-v1.$channelId"
     fun redemptions(channelId: String) = "community-points-channel-v1.$channelId"
 
+    /** The stream's title and category as the streamer changes them (`broadcast_settings_update`). */
+    fun streamInfo(channelId: String) = "broadcast-settings-update.$channelId"
+
+    /** The streamer's goals: followers, subs, ... */
+    fun goals(channelId: String) = "creator-goals-events-v1.$channelId"
+
     /** The viewer's own points (earned, bonus chest ready). Needs the authenticated socket (anonymous: SUB007). */
     fun userPoints(userId: String) = "community-points-user-v1.$userId"
 
@@ -94,6 +100,32 @@ sealed interface LiveEvent {
     /** The streamer changed one of [channelId]'s rewards, or it rested, sold out or came back (`custom-reward-updated`). */
     data class RewardUpdated(val channelId: String, val state: RewardState) : LiveEvent
 
+    /** A reward was [added] to the channel, or removed. */
+    data class RewardListed(val channelId: String, val added: Boolean, val rewardId: String, val title: String, val cost: Long) : LiveEvent
+
+    /**
+     * A community goal (viewers give points to it) is new ([step] "created"), changed ("updated", also with every gift) or
+     * removed ("deleted"). [status]: UNSTARTED, STARTED, ENDED or FULFILLED; [given] of [points] so far.
+     */
+    data class CommunityGoalChanged(
+        val channelId: String, val id: String, val step: String, val title: String, val status: String, val points: Long, val given: Long,
+    ) : LiveEvent
+
+    /** The streamer changed the stream's title or category; the old ones as Twitch says them. */
+    data class StreamInfoChanged(
+        val channelId: String, val title: String, val category: String, val oldTitle: String?, val oldCategory: String?,
+    ) : LiveEvent
+
+    /** A creator goal, [type] e.g. FOLLOWERS or NEW_SUBS; [step]: "created", "updated", "achieved" or "finished". */
+    data class GoalChanged(
+        val channelId: String, val id: String, val step: String, val type: String, val description: String, val current: Long, val target: Long,
+    ) : LiveEvent
+
+    /** Around a hype train: one is about to start, [userName] gives the most ([source]: SUBS or BITS), one may start again. */
+    data class HypeTrainNews(val channelId: String, val kind: Kind, val id: String = "", val userName: String = "", val source: String = "") : LiveEvent {
+        enum class Kind { APPROACHING, CONDUCTOR, READY_AGAIN }
+    }
+
     /** The viewer earned points in [channelId] ([reason] e.g. WATCH, CLAIM, WATCH_STREAK, RAID). */
     data class PointsEarned(val userId: String, val channelId: String, val amount: Long, val reason: String, val balance: Long?) : LiveEvent
 
@@ -115,6 +147,8 @@ data class RewardState(
     val inStock: Boolean? = null,
     val paused: Boolean? = null,
     val enabled: Boolean? = null,
+    val title: String? = null,
+    val cost: Long? = null,
 )
 
 /**
@@ -130,12 +164,19 @@ object LiveEventParser {
         when {
             topic.startsWith("polls.") -> data?.obj("poll")?.let { poll(it) }?.let { LiveEvent.PollChanged(id, it) }
             topic.startsWith("predictions-channel-v1.") -> data?.obj("event")?.let { prediction(it) }?.let { LiveEvent.PredictionChanged(id, it) }
-            topic.startsWith("hype-train-events-v1.") -> data?.let { hypeTrain(type, id, it) }?.let { LiveEvent.HypeTrainChanged(it) }
+            topic.startsWith("hype-train-events-v1.") -> hypeTrainNews(type, id, data ?: JsonObject(emptyMap()))
+                ?: data?.let { hypeTrain(type, id, it) }?.let { LiveEvent.HypeTrainChanged(it) }
+            topic.startsWith("broadcast-settings-update.") -> streamInfo(id, payload)
+            topic.startsWith("creator-goals-events-v1.") -> (data?.obj("goal") ?: data)?.let { goal(id, type, it) }
             topic.startsWith("pinned-chat-updates-v1.") -> data?.let { pin(type, id, it) }
             topic.startsWith("community-points-channel-v1.") -> when (type) {
                 "reward-redeemed" -> data?.obj("redemption")?.let { redemption(id, it, automatic = false) }
                 "automatic-reward-redeemed" -> (data?.obj("redemption") ?: data?.obj("automatic_reward_redemption"))?.let { redemption(id, it, automatic = true) }
                 "custom-reward-updated" -> data?.obj("updated_reward")?.let { rewardState(it) }?.let { LiveEvent.RewardUpdated(it.first ?: id, it.second) }
+                "custom-reward-created" -> (data?.obj("new_reward") ?: data?.obj("created_reward"))?.let { rewardListed(id, it, added = true) }
+                "custom-reward-deleted" -> data?.obj("deleted_reward")?.let { rewardListed(id, it, added = false) }
+                "community-goal-created", "community-goal-updated", "community-goal-deleted" ->
+                    data?.obj("community_goal")?.let { communityGoal(id, type, it) }
                 "community-goal-contribution" -> data?.obj("contribution")?.let { goalContribution(id, it, data.str("timestamp").orEmpty()) }
                 // A name of its own for the channel's power-ups, should Twitch have one.
                 else -> if (type.endsWith("-redeemed")) data?.obj("redemption")?.let { redemption(id, it, automatic = false, powerUp = true) } else null
@@ -231,6 +272,40 @@ object LiveEventParser {
         else -> null
     }
 
+    /** `hype-train-approaching` {approaching_hype_train_id}, `hype-train-conductor-update` {source, user{…}}, `hype-train-cooldown-expiration`. */
+    private fun hypeTrainNews(type: String, channelId: String, d: JsonObject): LiveEvent.HypeTrainNews? = when (type) {
+        "hype-train-approaching" ->
+            LiveEvent.HypeTrainNews(channelId, LiveEvent.HypeTrainNews.Kind.APPROACHING, id = d.str("approaching_hype_train_id").orEmpty())
+        "hype-train-conductor-update" -> d.obj("user")?.let { u ->
+            val name = u.str("display_name")?.ifBlank { null } ?: u.str("login").orEmpty()
+            if (name.isBlank()) null
+            else LiveEvent.HypeTrainNews(channelId, LiveEvent.HypeTrainNews.Kind.CONDUCTOR, userName = name, source = d.str("source").orEmpty().uppercase())
+        }
+        "hype-train-cooldown-expiration" -> LiveEvent.HypeTrainNews(channelId, LiveEvent.HypeTrainNews.Kind.READY_AGAIN)
+        else -> null
+    }
+
+    // ---- The stream's title and category, creator goals ----------------------------------------------------------
+
+    /** `broadcast_settings_update` {status, old_status, game, old_game}, as open-source clients log it (no `data` around it). */
+    private fun streamInfo(channelId: String, p: JsonObject): LiveEvent? {
+        val title = p.str("status")
+        val category = p.str("game")
+        if (title == null && category == null) return null
+        return LiveEvent.StreamInfoChanged(channelId, title.orEmpty(), category.orEmpty(), p.str("old_status"), p.str("old_game"))
+    }
+
+    /** `goal_created` / `goal_updated` / `goal_achieved` / `goal_finished`, as open-source clients log them. */
+    private fun goal(channelId: String, type: String, g: JsonObject): LiveEvent? = LiveEvent.GoalChanged(
+        channelId = channelId,
+        id = g.str("id") ?: return null,
+        step = type.removePrefix("goal_"),
+        type = g.str("contributionType").orEmpty(),
+        description = g.str("description").orEmpty(),
+        current = g.long("currentContributions") ?: 0,
+        target = g.long("targetContributions") ?: 0,
+    )
+
     /** A running hype train as Twitch's GraphQL API writes it ([LiveStateGql]). */
     internal fun hypeTrainExecution(channelId: String, d: JsonObject): HypeTrain {
         val progress = d.obj("progress")
@@ -325,6 +400,16 @@ object LiveEventParser {
         )
     }
 
+    private fun rewardListed(channelId: String, r: JsonObject, added: Boolean): LiveEvent? = LiveEvent.RewardListed(
+        channelId, added, rewardId = r.str("id") ?: return null, title = r.str("title").orEmpty(), cost = r.long("cost") ?: 0,
+    )
+
+    /** `community_goal` {id, title, status, goal_amount, points_contributed}, as in twitch4j. */
+    private fun communityGoal(channelId: String, type: String, g: JsonObject): LiveEvent? = LiveEvent.CommunityGoalChanged(
+        channelId, id = g.str("id") ?: return null, step = type.removePrefix("community-goal-"), title = g.str("title").orEmpty(),
+        status = g.str("status").orEmpty().uppercase(), points = g.long("goal_amount") ?: 0, given = g.long("points_contributed") ?: 0,
+    )
+
     /** `community-goal-contribution`, as in twitch4j's CommunityGoalContribution; not seen live here yet. */
     private fun goalContribution(channelId: String, c: JsonObject, at: String): LiveEvent? {
         val goal = c.obj("goal")
@@ -366,6 +451,8 @@ object LiveEventParser {
             inStock = inStock,
             paused = reward.bool("is_paused"),
             enabled = reward.bool("is_enabled"),
+            title = reward.str("title"),
+            cost = reward.long("cost"),
         )
     }
 
