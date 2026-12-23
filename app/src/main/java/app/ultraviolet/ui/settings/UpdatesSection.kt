@@ -242,7 +242,7 @@ private fun TokenDialog(hasToken: Boolean, onSave: (String) -> Unit, onDismiss: 
         dismissButton = {
             Row {
                 if (hasToken) TextButton(onClick = { onSave("") }) { Text(stringResource(R.string.update_token_remove)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
