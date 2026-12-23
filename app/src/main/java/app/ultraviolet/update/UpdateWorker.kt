@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
@@ -22,6 +23,7 @@ import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.notify.canPostNotifications
 import app.ultraviolet.ui.common.ForegroundActivity
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -48,8 +50,7 @@ class UpdateWorker @AssistedInject constructor(
         val prefs = updates.current()
         if (!prefs.autoCheck || !AppUpdates.supported) return Result.success()
         val found = updates.check(force = true) ?: return Result.success()
-        if (updates.markNotified(found.version) || !canNotify(applicationContext)) return Result.success()
-        notify(applicationContext, found)
+        if (!updates.markNotified(found.version)) notify(applicationContext, found)
         return Result.success()
     }
 
@@ -80,73 +81,38 @@ class UpdateWorker @AssistedInject constructor(
             wm.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
-        private fun canNotify(context: Context): Boolean = app.ultraviolet.notify.canPostNotifications(context)
+        private fun notify(context: Context, update: AvailableUpdate) = post(
+            context, context.getString(R.string.update_notify_title, update.version), R.string.update_notify_text,
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_SHOW_UPDATE, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
 
-        private fun ensureChannel(context: Context) {
+        /** The update is installed: Android closed the app and doesn't reopen it, so a notification does. */
+        internal fun notifyInstalled(context: Context) = post(
+            context, context.getString(R.string.update_done_title, app.ultraviolet.BuildConfig.VERSION_NAME), R.string.update_done_text,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+
+        /** Android's confirmation screen while the app isn't on screen: a notification that opens it. */
+        internal fun notifyConfirm(context: Context, confirm: Intent) = post(
+            context, context.getString(R.string.update_confirm_title), R.string.update_confirm_text,
+            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), requestCode = CONFIRM_ID,
+        )
+
+        /** The one update notification, now saying this; a tap starts [open]. Nothing where notifications are off. */
+        private fun post(context: Context, title: String, @StringRes text: Int, open: Intent, requestCode: Int = NOTIFICATION_ID) {
+            if (!canPostNotifications(context)) return
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, context.getString(R.string.update_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
             )
-        }
-
-        private fun notify(context: Context, update: AvailableUpdate) {
-            ensureChannel(context)
-            val open = PendingIntent.getActivity(
-                context, NOTIFICATION_ID,
-                Intent(context, MainActivity::class.java).putExtra(EXTRA_SHOW_UPDATE, true)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
             @Suppress("MissingPermission")
             NotificationManagerCompat.from(context).notify(
                 NOTIFICATION_ID,
                 NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(context.getString(R.string.update_notify_title, update.version))
-                    .setContentText(context.getString(R.string.update_notify_text))
-                    .setContentIntent(open)
-                    .setAutoCancel(true)
-                    .build(),
-            )
-        }
-
-        /** The update is installed: Android closed the app and doesn't reopen it, so a notification does. */
-        internal fun notifyInstalled(context: Context) {
-            if (!canNotify(context)) return
-            ensureChannel(context)
-            val open = PendingIntent.getActivity(
-                context, NOTIFICATION_ID,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            @Suppress("MissingPermission")
-            NotificationManagerCompat.from(context).notify(
-                NOTIFICATION_ID,
-                NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(context.getString(R.string.update_done_title, app.ultraviolet.BuildConfig.VERSION_NAME))
-                    .setContentText(context.getString(R.string.update_done_text))
-                    .setContentIntent(open)
-                    .setAutoCancel(true)
-                    .build(),
-            )
-        }
-
-        /** Android's confirmation screen while the app isn't on screen: a notification that opens it. */
-        internal fun notifyConfirm(context: Context, confirm: Intent) {
-            if (!canNotify(context)) return
-            ensureChannel(context)
-            val open = PendingIntent.getActivity(
-                context, CONFIRM_ID, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            @Suppress("MissingPermission")
-            NotificationManagerCompat.from(context).notify(
-                NOTIFICATION_ID,
-                NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(context.getString(R.string.update_confirm_title))
-                    .setContentText(context.getString(R.string.update_confirm_text))
-                    .setContentIntent(open)
+                    .setContentTitle(title)
+                    .setContentText(context.getString(text))
+                    .setContentIntent(PendingIntent.getActivity(context, requestCode, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                     .setAutoCancel(true)
                     .build(),
             )
