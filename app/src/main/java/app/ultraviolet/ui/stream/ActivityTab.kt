@@ -99,7 +99,8 @@ private fun describe(e: StreamEvent): Pair<ImageVector, String> = when (e) {
     is StreamEvent.RaidSent -> Icons.Default.Groups to
         pluralStringResource(R.plurals.activity_raid_out, e.viewers, e.to.name, e.viewers)
     is StreamEvent.RedemptionAdded -> Icons.Default.Paid to
-        stringResource(R.string.activity_redemption, e.redemption.userName, e.redemption.reward.title) +
+        (if (e.kind == null) stringResource(R.string.activity_redemption, e.redemption.userName, e.redemption.reward.title)
+        else e.redemption.userName + ": " + app.ultraviolet.ui.channel.redemptionText(e.kind, e.redemption.reward.title, e.emote)) +
         (if (e.redemption.userInput.isNotBlank()) ": “${e.redemption.userInput}”" else "")
     is StreamEvent.AdBreakBegan -> Icons.Default.Tv to stringResource(
         if (e.isAutomatic) R.string.activity_ad_auto else R.string.activity_ad_manual,

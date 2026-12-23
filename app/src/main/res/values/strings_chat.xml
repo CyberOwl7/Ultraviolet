@@ -22,6 +22,12 @@
     <string name="chat_redeemed">Redeemed %1$s</string>
     <string name="chat_redeemed_reward">Redeemed a reward</string>
     <string name="chat_price_points">%1$s points</string>
+    <string name="chat_price_bits">%1$s Bits</string>
+    <!-- A channel's own power-up, bought with Bits, by its name. -->
+    <string name="chat_used">Used %1$s</string>
+    <string name="chat_used_power_up">Used a power-up</string>
+    <string name="chat_goal">Contributed to the community goal</string>
+    <string name="chat_goal_named">Contributed to %1$s</string>
     <string name="chat_bits">Bits</string>
     <string name="chat_points">Points</string>
     <string name="chat_power_up_highlight">Highlighted their message</string>
@@ -29,6 +35,9 @@
     <string name="chat_power_up_gigantify">Gigantified an emote</string>
     <string name="chat_power_up_effect">Sent with a message effect</string>
     <string name="chat_power_up_celebration">Started an on-screen celebration</string>
+    <string name="chat_power_up_random_emote">Unlocked a random emote</string>
+    <string name="chat_power_up_chosen_emote">Unlocked an emote</string>
+    <string name="chat_power_up_modified_emote">Modified an emote</string>
     <string name="chat_mention">Mention</string>
     <string name="chat_copy_name">Copy name</string>
     <string name="chat_user_card">User card</string>
@@ -177,6 +186,8 @@
     <string name="settings_keep_keyboard">Keep keyboard open after sending a message</string>
     <string name="settings_keep_keyboard_summary">Off: the keyboard closes once a message is sent</string>
     <string name="settings_event_cards_summary">Subs, gifts, raids, announcements and watch streaks as colored cards that can be dismissed</string>
+    <string name="settings_live_cards">Polls and hype trains in chat</string>
+    <string name="settings_live_cards_summary">Polls, predictions, hype trains and raids to other channels also show as lines in chat, not only as banners over it</string>
     <string name="settings_stack">Stack redemptions</string>
     <string name="settings_stack_summary">The same channel point reward redeemed again by the same viewer within a minute and a half shows once, ×N</string>
     <string name="settings_badges">Badges</string>

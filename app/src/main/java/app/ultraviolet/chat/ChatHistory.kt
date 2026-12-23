@@ -7,6 +7,7 @@ import app.ultraviolet.twitch.chat.ChatLogArchive
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.RecentMessages
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.ui.common.epochMillis
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -16,8 +17,16 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import javax.inject.Inject
 
-/** Chat from before the channel was opened: [messages] oldest first, each with whether it was deleted since. */
-data class PastChat(val messages: List<Pair<ChatMessage, Boolean>>, val sources: Set<Source>, val failed: Boolean) {
+/**
+ * Chat from before the channel was opened: [messages] oldest first, each with whether it was deleted since, and the
+ * [notices] (subs, raids, announcements, ...) from the same time, whose own messages are among [messages] too.
+ */
+data class PastChat(
+    val messages: List<Pair<ChatMessage, Boolean>>,
+    val sources: Set<Source>,
+    val failed: Boolean,
+    val notices: List<ChatEvent.Notice> = emptyList(),
+) {
     /** [Phone]: the app's own log; [Service]: recent-messages. */
     enum class Source { Phone, Service }
 }
@@ -78,6 +87,7 @@ class ChatHistory @Inject constructor(
                 if (!fromService.isNullOrEmpty()) add(PastChat.Source.Service)
             },
             failed = prefs.loadRecent && fromService == null,
+            notices = notices(fromService.orEmpty(), merged),
         )
     }
 
@@ -180,6 +190,14 @@ class ChatHistory @Inject constructor(
                 }
             }
             return byId.values.sortedBy { ChatLog.sentAt(it.first) }
+        }
+
+        /** The notices of [remote], oldest first, from no earlier than the oldest of the [shown] messages. */
+        fun notices(remote: List<ChatEvent>, shown: List<Pair<ChatMessage, Boolean>>): List<ChatEvent.Notice> {
+            val from = shown.firstOrNull()?.let { ChatLog.sentAt(it.first) } ?: return emptyList()
+            return remote.filterIsInstance<ChatEvent.Notice>()
+                .mapNotNull { n -> epochMillis(n.info.timestamp)?.takeIf { it >= from }?.let { it to n } }
+                .sortedBy { it.first }.map { it.second }
         }
     }
 }

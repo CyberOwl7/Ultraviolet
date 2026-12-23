@@ -34,12 +34,24 @@ class ChatRepository(private val eventSub: EventSubClient, private val helix: He
                     if (status is ConnectionStatus.Waiting) send(ChatEvent.Reconnecting(status.reason))
                 }
             }
+            var modes: String? = null
             eventSub.subscribe(specs).collect { event ->
                 when (event) {
                     EventSubEvent.Subscribed -> send(ChatEvent.Connected)
-                    is EventSubEvent.Failed ->
-                        if (event.spec.type == ChatTypes.MESSAGE) send(ChatEvent.Problem(CANT_READ + event.reason))
-                    is EventSubEvent.Notification -> toChatEvent(event)?.let { send(it) }
+                    is EventSubEvent.Failed -> when (event.spec.type) {
+                        ChatTypes.MESSAGE -> send(ChatEvent.Problem(CANT_READ + event.reason))
+                        // Said out loud: without it no sub, gift, raid or announcement appears, and nothing would tell.
+                        ChatTypes.NOTIFICATION -> send(ChatEvent.Problem("Subs, raids and announcements won't show here: " + event.reason))
+                    }
+                    is EventSubEvent.Notification -> toChatEvent(event)?.let { e ->
+                        // Twitch sends the modes once per setting changed, each time all of them: one line is enough.
+                        if (event.message.subscriptionType == ChatTypes.SETTINGS) {
+                            val text = (e as? ChatEvent.Info)?.text
+                            if (text == modes) return@let
+                            modes = text
+                        }
+                        send(e)
+                    }
                 }
             }
         }
@@ -63,6 +75,7 @@ class ChatRepository(private val eventSub: EventSubClient, private val helix: He
             "channel.poll.begin", "channel.poll.progress", "channel.poll.end",
             "channel.prediction.begin", "channel.prediction.progress", "channel.prediction.lock", "channel.prediction.end",
             "channel.channel_points_custom_reward_redemption.add",
+            StreamEvents.AUTOMATIC_REDEMPTION, StreamEvents.CUSTOM_POWER_UP,
         )
 
         fun specs(channelId: String, userId: String): List<SubscriptionSpec> {

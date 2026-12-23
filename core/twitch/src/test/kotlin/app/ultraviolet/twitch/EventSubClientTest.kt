@@ -144,6 +144,31 @@ class EventSubClientTest {
         }
     }
 
+    @Test
+    fun `a subscription Twitch's server failed on is asked for again`() = runBlocking {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.url.encodedPath == "/ws" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.send(Fixtures.welcome("s-1"))
+                    }
+                }).build()
+                request.method == "DELETE" -> MockResponse.Builder().code(204).build()
+                request.method == "GET" -> MockResponse.Builder().code(200).body("""{"data":[],"pagination":{}}""").build()
+                asked.incrementAndGet() == 1 -> MockResponse.Builder().code(503).body("""{"error":"Service Unavailable","status":503,"message":""}""").build()
+                else -> MockResponse.Builder().code(202).body(Fixtures.subscriptionCreated("t")).build()
+            }
+        }
+        server.start()
+        val http = OkHttpClient()
+        val helix = HelixClient(http, "client", Fixtures.FakeTokens(), server.url("/helix").toString())
+        val eventSub = EventSubClient(http, helix, scope, server.url("/ws").toString().replace("http", "ws"))
+        val first = withTimeout(20_000) { eventSub.subscribe(listOf(SubscriptionSpec("t", "1", mapOf("broadcaster_user_id" to "1")))).first() }
+        assertEquals(EventSubEvent.Subscribed, first)
+        assertEquals(2, asked.get())
+    }
+
     /** A server whose answers to new subscriptions wait for [gate]; [waiting] counts those asked for, [deleted] the ones ended. */
     private fun gatedServer(gate: CountDownLatch, waiting: CountDownLatch, deleted: CountDownLatch) = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse = when {

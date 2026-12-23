@@ -39,7 +39,7 @@ class LiveStreamEvents @Inject constructor(
     fun raids(channelId: String): Flow<RaidEvent> =
         parsed(LiveExtraTopics.raid(channelId), "raid", LiveExtrasParser::raid).map { it.onDeviceClock(clock.deviceAheadMs ?: 0L) }
 
-    /** Shoutouts given in [channelId], for chat (see LiveExtraTopics.shoutout). */
+    /** Shoutouts given in [channelId], for chat (LiveChannelEvents.chatEvents; see LiveExtraTopics.shoutout). */
     fun shoutouts(channelId: String): Flow<Shoutout> = parsed(LiveExtraTopics.shoutout(channelId), "shoutout", LiveExtrasParser::shoutout)
 
     fun playback(channelId: String): Flow<PlaybackEvent> = parsed(LiveExtraTopics.playback(channelId), "playback", LiveExtrasParser::playback)

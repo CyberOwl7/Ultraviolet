@@ -99,6 +99,37 @@ class StreamEventsTest {
     }
 
     @Test
+    fun `power-ups and Twitch's own rewards`() {
+        val celebration = parse(
+            "channel.channel_points_automatic_reward_redemption.add",
+            """{"id":"a1",$broadcaster,"user_id":"9001","user_login":"cooler_user","user_name":"Cooler_User",
+               "reward":{"type":"celebration","cost":0,"unlocked_emote":null},"message":{"text":"","emotes":null},"user_input":"","redeemed_at":"2026-12-23T10:00:00Z"}""",
+        ) as StreamEvent.RedemptionAdded
+        assertEquals("CELEBRATION", celebration.kind)
+        assertEquals(null, celebration.bits)
+        // Nothing to fulfil: not in the streamer's queue.
+        assertEquals("FULFILLED", celebration.redemption.status)
+
+        val unlock = parse(
+            "channel.channel_points_automatic_reward_redemption.add",
+            """{"id":"a2",$broadcaster,"user_id":"9001","user_login":"cooler_user","user_name":"Cooler_User",
+               "reward":{"type":"random_sub_emote_unlock","cost":300,"unlocked_emote":{"id":"25","name":"Kappa"}},"redeemed_at":"2026-12-23T10:00:00Z"}""",
+        ) as StreamEvent.RedemptionAdded
+        assertEquals("Kappa", unlock.emote)
+        assertEquals(300L, unlock.redemption.reward.cost)
+
+        val custom = parse(
+            "channel.custom_power_up_redemption.add",
+            """{"id":"a3",$broadcaster,"user_id":"9001","user_login":"cooler_user","user_name":"Cooler_User","user_input":"now",
+               "status":"fulfilled","custom_power_up":{"id":"p1","title":"Hydrate","bits":100,"prompt":""},"redeemed_at":"2026-12-23T10:00:00Z"}""",
+        ) as StreamEvent.RedemptionAdded
+        assertEquals("CUSTOM", custom.kind)
+        assertEquals(100L, custom.bits)
+        assertEquals("Hydrate", custom.redemption.reward.title)
+        assertEquals("now", custom.redemption.userInput)
+    }
+
+    @Test
     fun `ad break`() {
         val e = parse(
             "channel.ad_break.begin",

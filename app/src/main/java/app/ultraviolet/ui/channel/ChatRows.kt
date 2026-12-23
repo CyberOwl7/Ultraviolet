@@ -25,10 +25,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.HowToVote
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stars
+import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.Icon
@@ -77,6 +80,8 @@ import app.ultraviolet.chat.TimestampStyle
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.chat.NoticeKinds
+import app.ultraviolet.twitch.publicapi.ChannelPoints
+import app.ultraviolet.twitch.stream.StreamEvent
 import coil3.compose.AsyncImage
 import java.time.Instant
 import java.time.ZoneId
@@ -184,9 +189,9 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
     val info = line.info
     val accent = eventAccent(line)
     val tag = info.sourceChannelId?.let { decor.channels[it] } ?: if (decor.markAllChannels || decor.sharedChat) decor.channels[info.channelId] else null
-    // A shoutout opens the channel it's for, like a channel link in chat (the stream when live, its page when not).
+    // A shoutout or a raid out opens the channel it's for, like a channel link in chat (the stream when live, its page when not).
     val links = LocalUriHandler.current
-    val opens = if (info.category == NoticeCategory.SHOUTOUT && info.login.isNotBlank()) {
+    val opens = if ((info.category == NoticeCategory.SHOUTOUT || info.category == NoticeCategory.RAID_OUT) && info.login.isNotBlank()) {
         Modifier.clickable { links.openUri(app.ultraviolet.channels.twitchChannelUrl(info.login)) }
     } else {
         Modifier
@@ -206,6 +211,7 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
                 ChatLabel(stringResource(R.string.chat_shared_from, tag.name), fontSize, MaterialTheme.colorScheme.outline)
             }
             Text(headline(line), fontSize = fontSize, lineHeight = fontSize * LINE_HEIGHT, fontWeight = FontWeight.SemiBold)
+            line.info.params["detail"]?.let { ChatLabel(it, fontSize, MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4) }
             if (line.recipients.isNotEmpty()) {
                 ChatLabel(
                     pluralStringResource(R.plurals.chat_gift_recipients, line.recipients.size, line.recipients.size, line.recipients.joinToString(", ")),
@@ -278,7 +284,11 @@ private fun eventAccent(line: ChatEventLine): Color {
         NoticeCategory.BITS_BADGE -> Color(0xFFB98CFF)
         NoticeCategory.CHARITY -> Color(0xFF00DB84)
         NoticeCategory.WATCH_STREAK -> Flame
-        NoticeCategory.SHOUTOUT -> TwitchPurple
+        NoticeCategory.SHOUTOUT, NoticeCategory.HYPE_TRAIN -> TwitchPurple
+        NoticeCategory.MODIVERSARY -> Color(0xFF00AD03) // the moderator badge's green
+        NoticeCategory.GIFTED_DROPS -> Color(0xFFFF75E6)
+        NoticeCategory.POLL, NoticeCategory.PREDICTION -> scheme.primary
+        NoticeCategory.RAID_OUT -> Color(0xFFFFB31A)
         NoticeCategory.OTHER -> runCatching { Color(info.color.toColorInt()) }.getOrDefault(scheme.tertiary)
     }
 }
@@ -286,31 +296,70 @@ private fun eventAccent(line: ChatEventLine): Color {
 private fun eventIcon(category: NoticeCategory): ImageVector = when (category) {
     NoticeCategory.ANNOUNCEMENT -> Icons.Default.Campaign
     NoticeCategory.SUB, NoticeCategory.RESUB, NoticeCategory.UPGRADE -> Icons.Default.Star
-    NoticeCategory.GIFT, NoticeCategory.COMMUNITY_GIFT, NoticeCategory.PAY_IT_FORWARD -> Icons.Default.CardGiftcard
-    NoticeCategory.RAID, NoticeCategory.UNRAID -> Icons.Default.Groups
+    NoticeCategory.GIFT, NoticeCategory.COMMUNITY_GIFT, NoticeCategory.PAY_IT_FORWARD, NoticeCategory.GIFTED_DROPS -> Icons.Default.CardGiftcard
+    NoticeCategory.RAID, NoticeCategory.UNRAID, NoticeCategory.RAID_OUT -> Icons.Default.Groups
     NoticeCategory.BITS_BADGE -> Icons.Default.Diamond
     NoticeCategory.CHARITY -> Icons.Default.VolunteerActivism
     NoticeCategory.WATCH_STREAK -> Icons.Default.LocalFireDepartment
     NoticeCategory.SHOUTOUT -> Icons.Default.Campaign
+    NoticeCategory.MODIVERSARY -> Icons.Default.Shield
+    NoticeCategory.POLL, NoticeCategory.PREDICTION -> Icons.Default.HowToVote
+    NoticeCategory.HYPE_TRAIN -> Icons.Default.Train
     NoticeCategory.OTHER -> Icons.Default.Stars
 }
 
-/** A redemption on your own channel (broadcaster only), stacked ×N when repeated. */
+/** What a redemption line says after the name: "Redeemed Hydrate", "Started an on-screen celebration (Kappa)", ... */
+@Composable
+fun redemptionText(kind: String?, title: String, emote: String?): String {
+    val what = when (kind) {
+        null -> return stringResource(R.string.chat_redeemed, title)
+        StreamEvent.RedemptionAdded.CUSTOM_POWER_UP ->
+            return if (title.isBlank()) stringResource(R.string.chat_used_power_up) else stringResource(R.string.chat_used, title)
+        StreamEvent.RedemptionAdded.GOAL ->
+            return if (title.isBlank()) stringResource(R.string.chat_goal) else stringResource(R.string.chat_goal_named, title)
+        else -> powerUpText(kind, title)
+    }
+    return if (emote.isNullOrBlank()) what else "$what ($emote)"
+}
+
+/** What using one of Twitch's own power-ups is called; [title] (or the type itself) for one not known here. */
+@Composable
+private fun powerUpText(type: String, title: String = ""): String = when (type) {
+    "SEND_HIGHLIGHTED_MESSAGE" -> stringResource(R.string.chat_power_up_highlight)
+    "SINGLE_MESSAGE_BYPASS_SUB_MODE" -> stringResource(R.string.chat_power_up_sub_mode)
+    "GIGANTIFY_AN_EMOTE" -> stringResource(R.string.chat_power_up_gigantify)
+    "MESSAGE_EFFECT" -> stringResource(R.string.chat_power_up_effect)
+    "CELEBRATION", "ON_SCREEN_CELEBRATION" -> stringResource(R.string.chat_power_up_celebration)
+    "RANDOM_SUB_EMOTE_UNLOCK" -> stringResource(R.string.chat_power_up_random_emote)
+    "CHOSEN_SUB_EMOTE_UNLOCK" -> stringResource(R.string.chat_power_up_chosen_emote)
+    "CHOSEN_MODIFIED_SUB_EMOTE_UNLOCK" -> stringResource(R.string.chat_power_up_modified_emote)
+    else -> title.ifBlank { type.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() } }
+}
+
+/** A redemption or power-up that came without a chat message, stacked ×N when repeated. */
 @Composable
 fun RedemptionRow(line: ChatRedemptionLine, fontSize: TextUnit, decor: ChatDecor) {
-    val accent = MaterialTheme.colorScheme.tertiary
+    // Bought with Bits: Twitch's Bits diamond and purple, never the points star (as over messages: PowerUpHeader).
+    val inBits = line.kind == StreamEvent.RedemptionAdded.CUSTOM_POWER_UP || line.kind in ChannelPoints.BITS_POWER_UP_TYPES
+    val accent = if (inBits) twitchPurpleText else MaterialTheme.colorScheme.tertiary
+    val price = if (inBits) {
+        (line.bits ?: line.kind?.let { decor.powerUpPrices[it]?.bits } ?: decor.rewards[line.rewardId]?.bits)
+            ?.let { stringResource(R.string.chat_price_bits, compactCount(it)) }
+    } else {
+        line.cost.takeIf { it > 0 }?.let { stringResource(R.string.chat_price_points, compactCount(it)) }
+    }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.14f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Stars, null, tint = accent, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+        Icon(if (inBits) Icons.Default.Diamond else Icons.Default.Stars, null, tint = accent, modifier = Modifier.padding(start = 8.dp).size(18.dp))
         Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 6.dp)) {
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.userName) }
                     append(" · ")
-                    append(stringResource(R.string.chat_redeemed, line.rewardTitle))
-                    if (line.cost > 0) append(" · " + stringResource(R.string.chat_price_points, compactCount(line.cost)))
+                    append(redemptionText(line.kind, line.rewardTitle, line.emote))
+                    if (price != null) append(" · $price")
                     if (line.count > 1) withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = accent)) { append("  ×${line.count}") }
                 },
                 fontSize = fontSize,
@@ -326,7 +375,8 @@ fun RedemptionRow(line: ChatRedemptionLine, fontSize: TextUnit, decor: ChatDecor
 @Composable
 fun RedemptionHeader(m: ChatMessage, count: Int, decor: ChatDecor, fontSize: TextUnit) {
     val label = m.rewardId?.let { decor.rewards[it] }
-    val cost = label?.cost?.let { stringResource(R.string.chat_price_points, compactCount(it)) }
+    val cost = label?.bits?.let { stringResource(R.string.chat_price_bits, compactCount(it)) }
+        ?: label?.cost?.let { stringResource(R.string.chat_price_points, compactCount(it)) }
     ChatLabel(
         buildAnnotatedString {
             append(if (label != null) stringResource(R.string.chat_redeemed, label.title) else stringResource(R.string.chat_redeemed_reward))
@@ -340,17 +390,10 @@ fun RedemptionHeader(m: ChatMessage, count: Int, decor: ChatDecor, fontSize: Tex
 /** The small "Highlighted their message · 150 points" line over a message sent with a power-up. */
 @Composable
 fun PowerUpHeader(type: String, m: ChatMessage, decor: ChatDecor, fontSize: TextUnit) {
-    val what = when (type) {
-        "SEND_HIGHLIGHTED_MESSAGE" -> stringResource(R.string.chat_power_up_highlight)
-        "SINGLE_MESSAGE_BYPASS_SUB_MODE" -> stringResource(R.string.chat_power_up_sub_mode)
-        "GIGANTIFY_AN_EMOTE" -> stringResource(R.string.chat_power_up_gigantify)
-        "MESSAGE_EFFECT" -> stringResource(R.string.chat_power_up_effect)
-        "CELEBRATION", "ON_SCREEN_CELEBRATION" -> stringResource(R.string.chat_power_up_celebration)
-        else -> type.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
-    }
+    val what = powerUpText(type)
     val price = powerUpPrice(type, m.bits, decor.powerUpPrices)
     // Bought with Bits: Twitch's Bits diamond, never the points star (even when the price isn't known).
-    val bits = type in app.ultraviolet.twitch.publicapi.ChannelPoints.BITS_POWER_UP_TYPES || price?.bits != null
+    val bits = type in ChannelPoints.BITS_POWER_UP_TYPES || price?.bits != null
     val amount = (if (bits) price?.bits else price?.points)?.let { compactCount(it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         ChatLabel("$what · ", fontSize, MaterialTheme.colorScheme.tertiary)
