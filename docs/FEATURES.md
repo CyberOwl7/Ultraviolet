@@ -389,7 +389,7 @@ of its usual 2,000 lines (up to 8,000 more).
   network (`background/BackgroundDownloads.kt`, for any later background work too).
 - **GIFs:** animated emotes play everywhere (animated WebP from Android 9, GIF versions before). GIFs sent with Twitch's
   own picker (EventSub `gif` fragments, the IRC `gifs` tag) are pictures on a line of their own, loaded from the address
-  Twitch gives, GIPHY's; Settings › Emotes › **Show GIFs in chat** (on) off: only their title. **Preview GIF
+  Twitch gives, GIPHY's; Settings › Chat › **Show GIFs in chat** (on) off: only their title. **Preview GIF
   links** (Settings, off): a small preview under messages linking a `.gif`, a Giphy or a Tenor page (Tenor's animated
   GIF from the `og:image` in the page's head, at most 64 KB of it read; Tenor's oEmbed still if that fails); tap to
   open. Nothing is loaded while it's off.
