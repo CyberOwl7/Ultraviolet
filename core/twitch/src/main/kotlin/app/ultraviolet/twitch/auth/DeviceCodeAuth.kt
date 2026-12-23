@@ -19,7 +19,10 @@ data class TokenSet(
     val refreshToken: String?,
     val expiresAtEpochSeconds: Long,
     val scopes: List<String>,
-)
+) {
+    /** Without the tokens, in case one ends up in a log or an error message. */
+    override fun toString() = "TokenSet(refreshable ${refreshToken != null}, expires $expiresAtEpochSeconds, scopes $scopes)"
+}
 
 /** What the user must do to log in: open [verificationUri] (it already contains [userCode]) and approve. */
 data class DeviceCode(
@@ -28,7 +31,10 @@ data class DeviceCode(
     val verificationUri: String,
     val expiresInSeconds: Int,
     val intervalSeconds: Int,
-)
+) {
+    /** Without the codes: whoever has the device code gets the login once it's approved. */
+    override fun toString() = "DeviceCode(expires in $expiresInSeconds s)"
+}
 
 /** Who a token belongs to, from Twitch's validate endpoint. */
 data class TokenOwner(val userId: String, val login: String, val scopes: List<String>, val expiresInSeconds: Long)

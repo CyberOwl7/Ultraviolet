@@ -142,3 +142,15 @@ fun SignedInPageNote(page: SignedInPage) {
         }
     }
 }
+
+/** The page is on [host], not on Twitch: says so in place of the address bar a browser would have. */
+@Composable
+fun SitePageNote(host: String) {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.websession_page_elsewhere, host),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
+}

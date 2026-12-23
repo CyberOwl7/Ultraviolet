@@ -34,6 +34,17 @@ class RedactorTest {
         hidden("OBS at 192.168.1.20:4455", "192.168.1.20")
     }
 
+    @Test fun `ipv6 addresses, but not times and code`() {
+        val failed = "ConnectException: failed to connect to gql.twitch.tv/2a04:4e42:600::347 (port 443) from /2a02:810d:4bc0:59f4:1c2d:aeff:fe12:3456 (port 41234)"
+        hidden(failed, "2a04:4e42")
+        hidden(failed, "810d")
+        assertTrue(Redactor.redact(failed), "gql.twitch.tv" in Redactor.redact(failed) && "port 41234" in Redactor.redact(failed))
+        hidden("from /fe80::1c2d:aeff%wlan0 (port 1)", "fe80")
+        hidden("[2001:db8::]:4455", "2001:db8")
+        val text = "12:34:56.789 W playback: AdBlocker::process stalled 1:02:03 at 10:20"
+        assertEquals(text, Redactor.redact(text))
+    }
+
     @Test fun `github and web tokens`() {
         hidden("token ghp_0123456789ABCDEFghijklmnopqrstuvWXYZ set", "ghp_0123456789ABCDEFghijklmnopqrstuvWXYZ")
         hidden("github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz")

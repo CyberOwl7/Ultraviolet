@@ -4,6 +4,9 @@ package app.ultraviolet.ui.common
 object TwitchLinks {
     val HOSTS = setOf("www.twitch.tv", "twitch.tv", "m.twitch.tv")
 
+    /** Whether [host] is twitch.tv or one of its subdomains. */
+    fun isTwitchHost(host: String?): Boolean = host?.lowercase()?.let { it == "twitch.tv" || it.endsWith(".twitch.tv") } == true
+
     /**
      * twitch.tv pages that aren't channels. The app can't show them, and its channel link (twitch.tv/<name>) would
      * otherwise read e.g. twitch.tv/activate as a channel called "activate". Login and device approval pages are

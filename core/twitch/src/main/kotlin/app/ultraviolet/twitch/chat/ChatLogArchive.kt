@@ -7,6 +7,7 @@ import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.parsing
 import kotlinx.serialization.json.JsonObject
+import okhttp3.ConnectionSpec
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -23,13 +24,20 @@ import java.time.LocalDate
  * The service learns which channel is looked at (and the phone's IP address), never the login.
  */
 class ChatLogArchive(private val http: OkHttpClient) {
+    /** For a service the user entered with http:// (one on the home network, say); [http] itself may be TLS only. */
+    private val plainHttp by lazy {
+        http.newBuilder().connectionSpecs(listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.CLEARTEXT)).build()
+    }
+
+    private fun client(url: HttpUrl): OkHttpClient = if (url.isHttps) http else plainHttp
+
     /**
      * The UTC days [login] has logs for at [baseUrl], newest first. Empty when the service doesn't log the channel
      * (it answers 404 then); throws on network errors.
      */
     suspend fun days(baseUrl: String, login: String): List<LocalDate> {
         val url = base(baseUrl).newBuilder().addPathSegment("list").addQueryParameter("channel", login.lowercase()).build()
-        val text = http.getText(url, "Chat logs") ?: return emptyList()
+        val text = client(url).getText(url, "Chat logs") ?: return emptyList()
         return parsing { parseDays(text) }
     }
 
@@ -111,7 +119,7 @@ class ChatLogArchive(private val http: OkHttpClient) {
             .addQueryParameter("limit", limit.toString())
             .apply { if (offset > 0) addQueryParameter("offset", offset.toString()) }
             .build()
-        return http.newCall(Request.Builder().url(url).build()).await {
+        return client(url).newCall(Request.Builder().url(url).build()).await {
             if (it.code == 404) return@await emptyList()
             if (!it.isSuccessful) throw IOException("Chat logs: HTTP ${it.code}")
             val lines = ArrayList<String>()

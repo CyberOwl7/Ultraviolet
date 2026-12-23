@@ -1,8 +1,10 @@
 package app.ultraviolet.ui
 
 import app.ultraviolet.ui.channelpage.ChannelPageLinks
+import app.ultraviolet.ui.channelpage.ChannelPageLinks.Target
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.login.LoginWebLinks
+import app.ultraviolet.websession.WebSessionPurpose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,6 +23,32 @@ class WebLinksTest {
         assertFalse(ChannelPageLinks.staysInside("passport.twitch.tv", "/"))
         assertFalse(ChannelPageLinks.staysInside("example.com", "/"))
         assertFalse(ChannelPageLinks.staysInside("eviltwitch.tv", "/"))
+    }
+
+    @Test fun `a signed-in page only leaves twitch for a checkout`() {
+        fun go(url: String, purpose: WebSessionPurpose?, from: String): Target {
+            val uri = java.net.URI(url)
+            return ChannelPageLinks.target(uri.scheme, uri.host, uri.path, purpose, from)
+        }
+        val chat = "https://www.twitch.tv/popout/foo/chat"
+        val subs = "https://www.twitch.tv/subs/foo"
+        // Twitch's own pages stay; its login pages only for approving the TV login.
+        assertEquals(Target.Inside, go("https://www.twitch.tv/bits-checkout/x", WebSessionPurpose.BuyBits, chat))
+        assertEquals(Target.Browser, go("https://www.twitch.tv/login", WebSessionPurpose.BuyBits, chat))
+        assertEquals(Target.Inside, go("https://passport.twitch.tv/", WebSessionPurpose.Activate, "https://www.twitch.tv/activate"))
+        // A link in the chat of the Bits page: anyone can post one.
+        assertEquals(Target.Browser, go("https://twitch-bits.example/login", WebSessionPurpose.BuyBits, chat))
+        assertEquals(Target.Browser, go("https://notpaypal.com/", WebSessionPurpose.BuyBits, chat))
+        assertEquals(Target.Browser, go("https://twitch-bits.example/", WebSessionPurpose.Subscribe, "https://www.twitch.tv/foo"))
+        // Paying: the providers, and wherever the checkout and they lead (a bank's card check).
+        assertEquals(Target.Inside, go("https://www.paypal.com/checkoutnow", WebSessionPurpose.BuyBits, chat))
+        assertEquals(Target.Inside, go("https://pay.example/", WebSessionPurpose.Subscribe, subs))
+        assertEquals(Target.Inside, go("https://acs.bank.example/3ds", WebSessionPurpose.GiftSubs, "https://www.paypal.com/checkoutnow"))
+        // Not a checkout, not a web page, not encrypted.
+        assertEquals(Target.Browser, go("https://www.paypal.com/", WebSessionPurpose.Points, chat))
+        assertEquals(Target.Browser, go("https://example.com/", null, "https://m.twitch.tv/foo"))
+        assertEquals(Target.Browser, go("http://www.twitch.tv/foo", WebSessionPurpose.Subscribe, subs))
+        assertEquals(Target.Nowhere, go("intent://x", WebSessionPurpose.Subscribe, subs))
     }
 
     @Test fun `channel page blocks video`() {

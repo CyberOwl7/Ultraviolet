@@ -76,6 +76,37 @@ class SettingsBackupTest {
         assertEquals(0, SettingsBackup.applyStaged(staging, tmp.newFolder("d")))
     }
 
+    @Test fun `a file that holds far more than a backup is refused`() {
+        fun zip(entries: Int, bytes: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            ZipOutputStream(out).use { z ->
+                z.putNextEntry(ZipEntry(SettingsBackup.MANIFEST)); z.write("format=1\n".toByteArray()); z.closeEntry()
+                repeat(entries) { i ->
+                    z.putNextEntry(ZipEntry("datastore/store$i.preferences_pb")); z.write(ByteArray(bytes)); z.closeEntry()
+                }
+            }
+            return out.toByteArray()
+        }
+        // Small as a file, big once unpacked.
+        for (file in listOf(zip(entries = 6, bytes = 8 * 1024 * 1024), zip(entries = 300, bytes = 1))) {
+            val staging = File(tmp.root, "restore")
+            assertTrue(runCatching { SettingsBackup.stage(ByteArrayInputStream(file), staging) }.exceptionOrNull() is java.io.IOException)
+            assertFalse(staging.exists())
+        }
+    }
+
+    @Test fun `only the start of a manifest is read`() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            z.putNextEntry(ZipEntry(SettingsBackup.MANIFEST))
+            z.write(ByteArray(10_000) { ' '.code.toByte() })
+            z.write("format=1\n".toByteArray())
+            z.closeEntry()
+            z.putNextEntry(ZipEntry("datastore/playback.preferences_pb")); z.write("x".toByteArray()); z.closeEntry()
+        }
+        assertEquals(SettingsBackup.StageResult.NotABackup, SettingsBackup.stage(ByteArrayInputStream(out.toByteArray()), File(tmp.root, "r")))
+    }
+
     @Test fun `entries outside the datastore folder are ignored`() {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->

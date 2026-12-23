@@ -12,6 +12,8 @@
     <string name="websession_page_unfollow">Signed in as %1$s for this page only. Tap Twitch\'s own Following button to unfollow; when you go back, the app checks with Twitch.</string>
     <string name="websession_page_points">Signed in as %1$s for this page only. Claim the bonus with the button under Twitch\'s chat (it appears only while a bonus is waiting).</string>
     <string name="websession_page_privacy">Don\'t log out here: that would end the app\'s twitch.tv login too. Everything this page stores is wiped when you leave.</string>
+    <!-- %1$s is a site such as www.paypal.com -->
+    <string name="websession_page_elsewhere">This page is from %1$s, not from Twitch. Only pay or sign in here if you know this site.</string>
     <string name="websession_page_no_login">There\'s no twitch.tv login in the app to sign this page in with (Settings › twitch.tv login), so it shows logged out.</string>
 
     <!-- Background lurk for watch streaks -->

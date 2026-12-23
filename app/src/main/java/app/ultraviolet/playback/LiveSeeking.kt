@@ -1,7 +1,6 @@
 package app.ultraviolet.playback
 
 import android.os.SystemClock
-import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -22,15 +21,12 @@ import app.ultraviolet.twitch.playback.ProgramTimeDrift
 internal val Player.stoppedOnPurpose: Boolean
     get() = mediaItemCount > 0 && playbackState == Player.STATE_IDLE && playerError == null
 
-/** The master playlist an item plays; the request metadata's when the rest didn't survive the hand-over to the service. */
+/** The master playlist an item plays (on the player itself: a controller's copy of the item has no address). */
 internal val MediaItem.streamUrl: String?
-    get() = (localConfiguration?.uri ?: requestMetadata.mediaUri)?.toString()
+    get() = localConfiguration?.uri?.toString()
 
 /** The same item (channel, metadata) playing the stream at [url]: another copy, or a fresh link. */
-internal fun MediaItem.withUrl(url: String): MediaItem = buildUpon()
-    .setUri(url)
-    .setRequestMetadata(requestMetadata.buildUpon().setMediaUri(url.toUri()).build())
-    .build()
+internal fun MediaItem.withUrl(url: String): MediaItem = buildUpon().setUri(url).build()
 
 /**
  * Seeks a live stream to [targetPhoneMs] behind live (the latency target in the phone's clock, see

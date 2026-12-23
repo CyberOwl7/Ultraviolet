@@ -1,6 +1,7 @@
 package app.ultraviolet.ui.common
 
 import android.view.ViewGroup
+import android.webkit.WebSettings
 import android.webkit.WebView
 
 /**
@@ -10,4 +11,13 @@ import android.webkit.WebView
  */
 fun WebView.fillParent(): WebView = apply {
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+}
+
+/**
+ * For every web view of the app: its pages, most of them signed in to twitch.tv, have no business with the phone's files
+ * or with other apps' content (Android has file access off by default by now, content access not).
+ */
+fun WebSettings.noLocalAccess() {
+    allowFileAccess = false
+    allowContentAccess = false
 }
