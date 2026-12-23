@@ -97,6 +97,30 @@ class LiveEventsAppTest {
         assertTrue(other.current.value.isEmpty())
     }
 
+    @Test fun `what ended during a gap goes with the next snapshot, unless told of since`() = runTest {
+        val state = LiveBannerState(backgroundScope)
+        state.apply(LiveEvent.PollChanged("42", poll("ACTIVE")))
+        state.apply(LiveEvent.PredictionChanged("42", prediction("LOCKED")))
+        state.apply(LiveEvent.Pinned(pin()))
+        val told = System.currentTimeMillis()
+        state.fill(LiveSnapshot(), asked = told - 60_000)
+        assertEquals(3, state.current.value.size)
+        state.fill(LiveSnapshot(prediction = prediction("LOCKED")), asked = told + 60_000)
+        assertEquals(listOf("prediction:x1"), state.current.value.map { it.key })
+    }
+
+    @Test fun `a poll whose end was missed goes a little after its time`() = runTest {
+        val state = LiveBannerState(backgroundScope)
+        val started = java.time.Instant.now().toString()
+        state.apply(LiveEvent.PollChanged("42", poll("ACTIVE").copy(startedAt = started, duration = 60)))
+        advanceTimeBy(60_000L)
+        runCurrent()
+        assertEquals(1, state.current.value.size)
+        advanceTimeBy(LiveBannerState.POLL_GRACE_MS + 1)
+        runCurrent()
+        assertTrue(state.current.value.isEmpty())
+    }
+
     // ---- Dismissed banners -------------------------------------------------------------------------------------
 
     @Test fun `dismissals are stored with an expiry and come back after a restart`() = runTest {

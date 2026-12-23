@@ -119,7 +119,7 @@ class LiveBannerState(private val scope: CoroutineScope) {
         // Events first, so nothing that happens while the snapshot loads is missed.
         launch { live.banners(channelId).collect(::apply) }
         live.enabled.collectLatest { on ->
-            if (!on) return@collectLatest fill(LiveSnapshot())
+            if (!on) return@collectLatest fill(LiveSnapshot(), asked = System.currentTimeMillis())
             suspend fun read() {
                 val asked = System.currentTimeMillis()
                 live.snapshot(channelId)?.let { fill(it, asked) }
@@ -176,12 +176,12 @@ class LiveBannerState(private val scope: CoroutineScope) {
     }
 
     /**
-     * What is running according to Twitch, [asked] at that time: put up where nothing is yet, and what isn't running
-     * any more goes (its end was missed), unless an event told of it since.
+     * What is running according to Twitch: put up where nothing is yet. With the time it was [asked], what isn't
+     * running any more goes (its end was missed), unless an event told of it since.
      */
     @Synchronized
-    fun fill(snapshot: LiveSnapshot, asked: Long = System.currentTimeMillis()) {
-        fun missed(name: String) = (toldAt[name] ?: 0L) <= asked
+    fun fill(snapshot: LiveSnapshot, asked: Long = 0) {
+        fun missed(name: String) = asked > 0 && (toldAt[name] ?: 0L) <= asked
         if (poll?.isActive == true && snapshot.poll?.takeIf { it.isActive }?.id != poll?.id && missed("poll")) {
             poll = null
             timers.remove("poll")?.cancel()

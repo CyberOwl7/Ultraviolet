@@ -3,7 +3,10 @@ package app.ultraviolet.twitch
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.eventsub.EventSubClient
+import app.ultraviolet.twitch.eventsub.EventSubEvent
+import app.ultraviolet.twitch.eventsub.SubscriptionSpec
 import app.ultraviolet.twitch.helix.HelixClient
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,6 +14,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
@@ -85,5 +91,47 @@ class EventSubClientTest {
         val message = withTimeout(10_000) { received.await() }.message
         assertEquals("1971641", message.channelId)
         assertEquals("Hi chat Kappa @someone", message.text)
+    }
+
+    @Test
+    fun `refused and already existing types count as answered on a running session`() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.url.encodedPath == "/ws" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.send(Fixtures.welcome("s-1"))
+                    }
+                }).build()
+                request.method == "DELETE" -> MockResponse.Builder().code(204).build()
+                request.method == "GET" -> MockResponse.Builder().code(200).body("""{"data":[],"pagination":{}}""").build()
+                else -> {
+                    val type = Regex("\"type\":\"([^\"]+)\"").find(request.body!!.utf8())!!.groupValues[1]
+                    when (type) {
+                        "refused" -> MockResponse.Builder().code(403).body("""{"error":"Forbidden","status":403,"message":"no"}""").build()
+                        "there" -> MockResponse.Builder().code(409).body("""{"error":"Conflict","status":409,"message":"exists"}""").build()
+                        else -> MockResponse.Builder().code(202).body(Fixtures.subscriptionCreated(type)).build()
+                    }
+                }
+            }
+        }
+        server.start()
+        val http = OkHttpClient()
+        val helix = HelixClient(http, "client", Fixtures.FakeTokens(), server.url("/helix").toString())
+        val eventSub = EventSubClient(http, helix, scope, server.url("/ws").toString().replace("http", "ws"))
+        fun spec(type: String) = SubscriptionSpec(type, "1", mapOf("broadcaster_user_id" to "1"))
+
+        withTimeout(20_000) {
+            // Keeps the session running.
+            val connected = CompletableDeferred<Unit>()
+            val first = scope.launch { eventSub.subscribe(listOf(spec("fine"))).collect { if (it == EventSubEvent.Subscribed) connected.complete(Unit) } }
+            connected.await()
+            // The second time it is refused for someone else already, and said again.
+            repeat(2) {
+                val events = eventSub.subscribe(listOf(spec("fine"), spec("refused"), spec("there"))).take(2).toList()
+                assertEquals(listOf("refused"), events.filterIsInstance<EventSubEvent.Failed>().map { it.spec.type })
+                assertEquals(EventSubEvent.Subscribed, events.last())
+            }
+            first.cancel()
+        }
     }
 }

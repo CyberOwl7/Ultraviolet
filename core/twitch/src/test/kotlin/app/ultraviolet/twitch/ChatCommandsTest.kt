@@ -90,5 +90,7 @@ class ChatCommandsTest {
         assertNull(ChatCommands.parseDuration("10x", 1))
         assertNull(ChatCommands.parseDuration("abc", 1))
         assertNull(ChatCommands.parseDuration("99999999999", 60))
+        assertNull(ChatCommands.parseDuration("99999999999999999999s", 1))
+        assertNull(ChatCommands.parseDuration("9223372036854775807w", 1))
     }
 }
