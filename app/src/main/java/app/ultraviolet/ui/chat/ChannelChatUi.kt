@@ -498,7 +498,7 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
     LaunchedEffect(chatVm) { chatVm.toasts.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     card?.let { ViewerCardSheet(it, chatVm, vm, lines) }
     val rewards by chatVm.rewards.collectAsStateWithLifecycle()
-    val onPage = rememberClaimOnPage(vm)
+    val openPage = rememberSignedInPageFor(vm)
     val powerUpEmotes by chatVm.powerUpEmotes.collectAsStateWithLifecycle()
     // An emote unlocked with a power-up: the user's emotes again, so it is in the picker and works in messages.
     val unlocked = ((rewards?.state as? RedeemState.Done)?.result as? RedeemResult.Unlocked)?.emoteId
@@ -513,7 +513,7 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
             onPowerUp = chatVm::redeemPowerUp,
             ownEmotes = ownEmotes,
             onGigantify = chatVm::gigantify,
-            onPage = onPage,
+            onPage = openPage?.let { open -> { open(WebSessionPurpose.Points) } },
             onQuickMax = { max -> chatVm.setQuickRedeemMax(max) },
             onQuick = { on -> chatVm.setQuickRedeem(on) },
             onFavorite = { reward, on -> chatVm.setFavoriteReward(reward.id, on) },
@@ -522,7 +522,6 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
         )
     }
     val bitsSheet by chatVm.bitsSheet.collectAsStateWithLifecycle()
-    val openPage = rememberSignedInPageFor(vm)
     bitsSheet?.let {
         val state by vm.state.collectAsStateWithLifecycle()
         BitsSheet(
@@ -556,17 +555,11 @@ private fun BadgeSheet(badge: BadgeInfoUi, chatVm: ChannelChatViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewerCardSheet(card: ViewerCardUi, chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines: List<ChatLine>) {
-    val context = LocalContext.current
     val m = card.message
-    // Messages from this session that the phone log may not have yet (and recent-messages history).
-    val inChat = remember(lines.size, m.userId) {
-        lines.filterIsInstance<ChatLine.Message>().filter { it.message.userId == m.userId && it.message.channelId == m.channelId }
-            .map { it.message to it.deleted }.reversed()
-    }
-    val history = remember(inChat, card.history) { (inChat + card.history).distinctBy { it.first.id } }
+    val history = rememberCardHistory(card, lines)
     // History lines are drawn like chat (emotes, badges): see CardHistory.kt.
     val decor = rememberChatDecor(chatVm, vm)
     val badges by vm.badges.collectAsStateWithLifecycle()
@@ -574,7 +567,7 @@ private fun ViewerCardSheet(card: ViewerCardUi, chatVm: ChannelChatViewModel, vm
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item { ViewerCardHeader(card) }
             item { ViewerCardFacts(card) }
-            item { ViewerCardActions(card, chatVm, vm, lines) }
+            item { ViewerActions(m.userId, m.login, card.blocked, card.isMe, chatVm, vm, lines, onDone = chatVm::closeCard) }
             item { ViewerCardHistoryTitle(card, history.size) }
             items(history, key = { "h" + it.first.id }) { (msg, deleted) ->
                 ViewerCardHistoryRow(msg) { CardHistoryText(msg, deleted, vm.emotes.rooms, badges, decor) }
@@ -584,18 +577,7 @@ private fun ViewerCardSheet(card: ViewerCardUi, chatVm: ChannelChatViewModel, vm
     }
 }
 
-/**
- * What anyone can do with a user from chat: mention, reply to their last message, copy the name, open their
- * channel, block / unblock (logged in), and report on twitch.tv (Twitch has no report API). Also in the moderator's
- * card.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ViewerCardActions(card: ViewerCardUi, chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines: List<ChatLine>) {
-    ViewerActions(card.message.userId, card.message.login, card.blocked, card.isMe, chatVm, vm, lines, onDone = chatVm::closeCard)
-}
-
-/** The same actions on a moderator's user card (ui/mod). */
+/** [ViewerActions] on a moderator's user card (ui/mod). */
 @Composable
 fun ModCardViewerActions(card: app.ultraviolet.ui.mod.UserCardState, chatVm: ChannelChatViewModel, vm: ChannelViewModel, onDone: () -> Unit) {
     // onDone closes the card, as on everyone's card: left open behind the channel page, its sheet came back up
@@ -603,7 +585,10 @@ fun ModCardViewerActions(card: app.ultraviolet.ui.mod.UserCardState, chatVm: Cha
     ViewerActions(card.userId, card.login, chatVm.blockedState(card.userId), chatVm.isMe(card.userId), chatVm, vm, vm.lines, onDone = onDone)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * What anyone can do with a user from chat: mention, reply to their last message, copy the name, open their
+ * channel, block / unblock (logged in), and report on twitch.tv (Twitch has no report API).
+ */
 @Composable
 private fun ViewerActions(
     userId: String,

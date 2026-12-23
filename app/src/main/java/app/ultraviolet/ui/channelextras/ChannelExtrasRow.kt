@@ -146,8 +146,8 @@ class ChannelExtrasViewModel @Inject constructor(
 fun ChannelExtrasRow(
     user: User?,
     stream: Stream?,
-    /** Called after a follow (true) or unfollow (false) of this channel went through (e.g. to reload emotes). */
-    onFollowChanged: (Boolean) -> Unit = {},
+    /** Called after a follow or unfollow of this channel went through (e.g. to reload emotes). */
+    onFollowChanged: () -> Unit = {},
     /** The menu, and the channel's name: off on the channel's page itself, which has both on top. */
     showProfile: Boolean = true,
     /** Drawn over the video (landscape info overlay): no background of its own, white icons. */
@@ -158,7 +158,7 @@ fun ChannelExtrasRow(
     user ?: return
     LaunchedEffect(user.id) { vm.bind(user.id) }
     val followChanged by rememberUpdatedState(onFollowChanged)
-    LaunchedEffect(vm) { vm.followChanged.collect { followChanged(it) } }
+    LaunchedEffect(vm) { vm.followChanged.collect { followChanged() } }
     val following by vm.following.collectAsStateWithLifecycle()
     val notificationsOn by vm.notificationsOn.collectAsStateWithLifecycle()
     val muted by vm.muted.collectAsStateWithLifecycle()

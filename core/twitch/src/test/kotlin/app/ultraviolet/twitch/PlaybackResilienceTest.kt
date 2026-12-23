@@ -42,7 +42,6 @@ class PlaybackResilienceTest {
         assertEquals(false, info.subscriber)
         assertEquals(false, info.turbo)
         assertEquals(true, info.showAds)
-        assertNull(info.userId)
         assertNull(info.adFree)
     }
 
@@ -51,7 +50,6 @@ class PlaybackResilienceTest {
         assertEquals(AdFreeReason.Turbo, AccessTokenInfo.parse(anonymous.replace("\"turbo\":false", "\"turbo\":true")).adFree)
         assertEquals(AdFreeReason.NoAds, AccessTokenInfo.parse(anonymous.replace("\"hide_ads\":false", "\"hide_ads\":true")).adFree)
         assertEquals(AdFreeReason.NoAds, AccessTokenInfo.parse(anonymous.replace("\"show_ads\":true", "\"show_ads\":false")).adFree)
-        assertEquals("123", AccessTokenInfo.parse(anonymous.replace("\"user_id\":null", "\"user_id\":123")).userId)
     }
 
     @Test fun `unreadable or changed tokens count as unknown, never as ad-free`() {

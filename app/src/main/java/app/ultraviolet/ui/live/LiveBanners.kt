@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,9 +41,9 @@ import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.stream.rememberNow
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.isDark
-import kotlinx.coroutines.delay
 
 /** The viewer's live banners over the chat (inside ChatBanners): pinned message, hype train, prediction, poll. */
 @Composable
@@ -108,8 +107,7 @@ private fun HypeTrainBanner(train: HypeTrain, onDismiss: () -> Unit) {
                 }
                 Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f).padding(start = 4.dp), maxLines = 1)
                 if (!train.ended) {
-                    val left = rememberSecondsLeft(train.expiresAtMillis)
-                    if (left != null) Text(clock(left.toLong()), style = MaterialTheme.typography.labelMedium)
+                    train.expiresAtMillis?.let { Text(clock((it - rememberNow()) / 1000), style = MaterialTheme.typography.labelMedium) }
                 }
             }
             if (!train.ended && train.goal > 0) {
@@ -123,17 +121,5 @@ private fun HypeTrainBanner(train: HypeTrain, onDismiss: () -> Unit) {
             }
         }
     }
-}
-
-/** Seconds until [atMillis], ticking once a second; null when unknown. */
-@Composable
-private fun rememberSecondsLeft(atMillis: Long?): Int? {
-    val left by produceState<Int?>(null, atMillis) {
-        while (atMillis != null) {
-            value = ((atMillis - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(0)
-            delay(1_000)
-        }
-    }
-    return left
 }
 

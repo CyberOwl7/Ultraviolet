@@ -3,7 +3,6 @@ package app.ultraviolet.twitch.helix
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
-import okhttp3.RequestBody.Companion.toRequestBody
 
 // Pinned chat messages (Helix "Pinned Chat", generally available since 2026-05-29). All need
 // moderator:manage:chat_messages (reading also works with moderator:read:chat_messages); [moderatorId] is the
@@ -42,7 +41,7 @@ suspend fun HelixClient.pinChatMessage(broadcasterId: String, moderatorId: Strin
     sendRaw("PUT", "chat/pins", EMPTY_REQUEST) {
         ids(broadcasterId, moderatorId)
         addQueryParameter("message_id", messageId)
-        durationSeconds?.let { addQueryParameter("duration_seconds", it.coerceIn(MIN_PIN_SECONDS, MAX_PIN_SECONDS).toString()) }
+        duration(durationSeconds)
     }
 }
 
@@ -51,7 +50,7 @@ suspend fun HelixClient.updatePinnedChatMessage(broadcasterId: String, moderator
     sendRaw("PATCH", "chat/pins", EMPTY_REQUEST) {
         ids(broadcasterId, moderatorId)
         addQueryParameter("message_id", messageId)
-        durationSeconds?.let { addQueryParameter("duration_seconds", it.coerceIn(MIN_PIN_SECONDS, MAX_PIN_SECONDS).toString()) }
+        duration(durationSeconds)
     }
 }
 
@@ -63,14 +62,9 @@ suspend fun HelixClient.unpinChatMessage(broadcasterId: String, moderatorId: Str
     }
 }
 
-const val MIN_PIN_SECONDS = 30
-const val MAX_PIN_SECONDS = 1_800
-
-/** The body of a PUT/PATCH that carries everything in the query string. */
-internal val EMPTY_REQUEST = ByteArray(0).toRequestBody(null)
-
-private fun HttpUrl.Builder.ids(broadcasterId: String, moderatorId: String) {
-    addQueryParameter("broadcaster_id", broadcasterId)
-    addQueryParameter("moderator_id", moderatorId)
+private fun HttpUrl.Builder.duration(seconds: Int?) {
+    seconds?.let { addQueryParameter("duration_seconds", it.coerceIn(MIN_PIN_SECONDS, MAX_PIN_SECONDS).toString()) }
 }
 
+const val MIN_PIN_SECONDS = 30
+const val MAX_PIN_SECONDS = 1_800

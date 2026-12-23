@@ -1,12 +1,7 @@
 package app.ultraviolet.chat
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -108,29 +103,12 @@ class MentionAlerts @Inject constructor(
         val lines = shown.getOrPut(channel) { ArrayDeque() }
         lines.addLast("${m.displayName}: ${m.text}")
         while (lines.size > MAX_LINES) lines.removeFirst()
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.mention_alerts_channel), NotificationManager.IMPORTANCE_HIGH),
-        )
-        val style = NotificationCompat.InboxStyle()
-        lines.forEach { style.addLine(it) }
-        val open = PendingIntent.getActivity(
-            context, channel.hashCode(),
-            Intent(Intent.ACTION_VIEW, twitchChannelUrl(channel).toUri(), context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        @Suppress("MissingPermission")
-        NotificationManagerCompat.from(context).notify(
-            NOTIFICATION_TAG, channel.hashCode(),
-            NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.mention_alerts_title, channel))
-                .setContentText(lines.last())
-                .setStyle(style)
-                .setNumber(lines.size)
-                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .build(),
+        notifyMessages(
+            context, CHANNEL_ID, R.string.mention_alerts_channel, NOTIFICATION_TAG, channel.hashCode(),
+            title = context.getString(R.string.mention_alerts_title, channel),
+            lines = lines,
+            count = lines.size,
+            open = Intent(Intent.ACTION_VIEW, twitchChannelUrl(channel).toUri(), context, MainActivity::class.java),
         )
     }
 

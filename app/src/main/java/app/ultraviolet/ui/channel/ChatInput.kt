@@ -45,6 +45,8 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
@@ -71,7 +74,6 @@ import app.ultraviolet.emotes.EmoteSuggestions
 import app.ultraviolet.emotes.emoteQueryAt
 import app.ultraviolet.emotes.insertEmote
 import app.ultraviolet.emotes.suggestEmotes
-import app.ultraviolet.twitch.emotes.Emote
 import kotlinx.coroutines.launch
 
 private const val MAX_LENGTH = 500
@@ -110,10 +112,10 @@ internal fun Modifier.clearChatFocusOnTouchOutside(bounds: ChatInputBounds, focu
 internal fun ChatInput(
     vm: ChannelViewModel,
     replyingTo: String?,
-    bounds: ChatInputBounds? = null,
+    bounds: ChatInputBounds,
     /** Hidden by holding the badge button: only a handle shows (swipe up on it or the chat, or tap it, to show). */
-    hidden: Boolean = false,
-    onHiddenChange: (Boolean) -> Unit = {},
+    hidden: Boolean,
+    onHiddenChange: (Boolean) -> Unit,
 ) {
     // Starts from what was typed here before PiP or minimizing, and keeps that up to date (dropped once the stream
     // is left or another channel plays: NowPlaying.chatDraft).
@@ -124,9 +126,8 @@ internal fun ChatInput(
     val scope = rememberCoroutineScope()
     // Back while typing closes the keyboard and leaves the box as before it was tapped, instead of leaving the stream
     // (minimizing): composed after ChannelScreen's own back handler, so it goes first while it's on.
-    var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    BackHandler(enabled = focused) { focusManager.clearFocus() }
+    BackHandler(enabled = bounds.focused) { focusManager.clearFocus() }
     val keepKeyboard by vm.keepKeyboardAfterSend.collectAsStateWithLifecycle()
     val identityVm: ChatIdentityViewModel = hiltViewModel()
     val hasWebLogin by identityVm.hasWebLogin.collectAsStateWithLifecycle()
@@ -168,13 +169,9 @@ internal fun ChatInput(
     val mention = if (value.selection.collapsed) mentionQueryAt(value.text, value.selection.start, plainWords) else null
     val mentions = remember(mention) { mention?.let { vm.mentionSuggestions(it.prefix) }.orEmpty() }
 
-    fun insert(emote: Emote, start: Int, end: Int) {
-        val (text, cursor) = insertEmote(value.text, start, end, emote.name, MAX_LENGTH)
-        value = TextFieldValue(text, TextRange(cursor))
-    }
-
-    fun insert(chatter: Chatter, query: MentionQuery) {
-        val (text, cursor) = insertEmote(value.text, query.start, query.end, "@" + chatter.mention, MAX_LENGTH)
+    /** Puts [word] (an emote's name, "@name") in place of [start] until [end]. */
+    fun insert(word: String, start: Int, end: Int) {
+        val (text, cursor) = insertEmote(value.text, start, end, word, MAX_LENGTH)
         value = TextFieldValue(text, TextRange(cursor))
     }
 
@@ -182,7 +179,7 @@ internal fun ChatInput(
         EmotePickerSheet(
             emotes = vm.emotes,
             onPick = { emote ->
-                insert(emote, value.selection.min, value.selection.max)
+                insert(emote.name, value.selection.min, value.selection.max)
                 picker = false
             },
             onDismiss = { picker = false },
@@ -193,7 +190,7 @@ internal fun ChatInput(
         HiddenInputHandle(onShow = { onHiddenChange(false) })
         return
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).onGloballyPositioned { bounds?.input = it }.onFocusChanged { bounds?.focused = it.hasFocus; focused = it.hasFocus }) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).onGloballyPositioned { bounds.input = it }.onFocusChanged { bounds.focused = it.hasFocus }) {
         if (replyingTo != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.replying_to, replyingTo), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
@@ -201,7 +198,7 @@ internal fun ChatInput(
             }
         }
         if (query != null && suggestions.isNotEmpty()) {
-            EmoteSuggestions(suggestions, onPick = { insert(it, query.start, query.end) }, Modifier.fillMaxWidth())
+            EmoteSuggestions(suggestions, onPick = { insert(it.name, query.start, query.end) }, Modifier.fillMaxWidth())
         }
         if (mention != null && mentions.isNotEmpty()) {
             val avatars by vm.chatterAvatars.collectAsStateWithLifecycle()
@@ -211,7 +208,7 @@ internal fun ChatInput(
                 items(mentions, key = { it.login }) { chatter ->
                     if (showAvatars) LaunchedEffect(chatter.login) { vm.wantAvatar(chatter) }
                     SuggestionChip(
-                        onClick = { insert(chatter, mention) },
+                        onClick = { insert("@" + chatter.mention, mention.start, mention.end) },
                         label = { Text("@" + chatter.mention, maxLines = 1) },
                         icon = if (showAvatars) ({
                             coil3.compose.AsyncImage(
@@ -318,20 +315,20 @@ private fun HiddenInputHandle(onShow: () -> Unit) {
  * shows the box again.
  */
 @Composable
-internal fun rememberSwipeUpToShowInput(enabled: Boolean, onShow: () -> Unit): androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+internal fun rememberSwipeUpToShowInput(enabled: Boolean, onShow: () -> Unit): NestedScrollConnection {
     val on by androidx.compose.runtime.rememberUpdatedState(enabled)
     val show by androidx.compose.runtime.rememberUpdatedState(onShow)
     val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { SWIPE_TO_SHOW.toPx() }
     return remember(threshold) {
-        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        object : NestedScrollConnection {
             var pulled = 0f
 
             override fun onPostScroll(
-                consumed: androidx.compose.ui.geometry.Offset,
-                available: androidx.compose.ui.geometry.Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
-            ): androidx.compose.ui.geometry.Offset {
-                if (!on || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (!on || source != NestedScrollSource.UserInput) {
                     pulled = 0f
                 } else if (available.y < 0f) {
                     pulled -= available.y
@@ -342,12 +339,12 @@ internal fun rememberSwipeUpToShowInput(enabled: Boolean, onShow: () -> Unit): a
                 } else if (consumed.y != 0f) {
                     pulled = 0f
                 }
-                return androidx.compose.ui.geometry.Offset.Zero
+                return Offset.Zero
             }
 
-            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            override suspend fun onPreFling(available: Velocity): Velocity {
                 pulled = 0f
-                return androidx.compose.ui.unit.Velocity.Zero
+                return Velocity.Zero
             }
         }
     }

@@ -48,7 +48,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -89,6 +88,7 @@ import app.ultraviolet.ui.player.PlaybackStatusOverlay
 import app.ultraviolet.ui.player.VideoSurface
 import app.ultraviolet.ui.player.playerGestures
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
+import app.ultraviolet.ui.stream.rememberNow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -200,7 +200,7 @@ fun PlayerBox(
             GestureAction.ToggleChat -> if (landscape) onToggleChat() else onToggleFullscreen?.invoke()
             // Where the app can't turn the screen, hiding the chat is what makes the video larger.
             GestureAction.ToggleFullscreen -> if (onToggleFullscreen != null) onToggleFullscreen() else if (landscape) onToggleChat()
-            GestureAction.PlayPause -> player?.let { if (it.isPlaying) it.pause() else { it.seekToDefaultPosition(); it.play() } }
+            GestureAction.PlayPause -> player?.pauseOrPlayLive()
             GestureAction.Mute -> player?.let {
                 if (it.volume > 0f) { volumeBeforeMute = it.volume; it.volume = 0f } else it.volume = volumeBeforeMute
             }
@@ -335,7 +335,7 @@ fun PlayerBox(
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().onSizeChanged { infoHeight = it.height }) { infoOverlay(this, controls) }
         }
         AnimatedVisibility(controls, enter = fadeIn(Motion.enter(Motion.SHORT)), exit = fadeOut(Motion.exit(Motion.MEDIUM)), modifier = Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().then(if (landscape && !avoidCutout) Modifier.windowInsetsPadding(cutout) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(noteInsets)) {
                 Row(
                     // Measured with its padding: the notes keep below it.
                     Modifier.fillMaxWidth().align(Alignment.TopStart).onSizeChanged { topRowHeight = it.height }.padding(top = 2.dp, end = 4.dp),
@@ -379,7 +379,7 @@ fun PlayerBox(
                 }
                 if (video is VideoState.Ready && player != null && !adNoteShown) {
                     FilledIconButton(
-                        onClick = { if (player.isPlaying) player.pause() else { player.seekToDefaultPosition(); player.play() }; poke() },
+                        onClick = { player.pauseOrPlayLive(); poke() },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.45f),
                             contentColor = Color.White,
@@ -427,6 +427,14 @@ fun PlayerBox(
     }
     // A dialog is a window of its own: it would sit over the picture-in-picture window.
     if (!inPip) ClipDialog(clips)
+}
+
+/** Pauses, or plays on at live: where it was paused may be gone from the playlist. */
+private fun Player.pauseOrPlayLive() {
+    if (isPlaying) pause() else {
+        seekToDefaultPosition()
+        play()
+    }
 }
 
 /** The red "LIVE" pill next to the title, with the viewer count when known. */
@@ -567,13 +575,7 @@ private fun AdBlockedNote(
     onSupport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(adBreak) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1000)
-        }
-    }
+    val now = rememberNow()
     val secondsLeft = adBreak.endsAtMillis?.let { ((it - now) / 1000).coerceAtLeast(0) }
     Column(
         modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -655,8 +657,7 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
             val tracks = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { group ->
                 (0 until group.length).filter { group.isTrackSupported(it) }.map { i ->
                     val f = group.getTrackFormat(i)
-                    val fps = f.frameRate.takeIf { it > 0 }?.let { if (it > 50) "60" else "" } ?: ""
-                    Triple(group, i, f.label?.substringBefore(" (")?.takeIf { it.isNotBlank() } ?: "${f.height}p$fps")
+                    Triple(group, i, f.label?.substringBefore(" (")?.takeIf { it.isNotBlank() } ?: LiveInfoText.resolution(f.height, f.frameRate))
                 }
             }.sortedByDescending { (group, i, _) -> group.getTrackFormat(i).height }
             val repeated = tracks.groupingBy { it.third }.eachCount().filterValues { it > 1 }.keys
@@ -718,9 +719,10 @@ internal val BOTTOM_SCRIM = Brush.verticalGradient(listOf(Color.Transparent, Col
 data class PlayerUiState(
     val playing: Boolean = false,
     val buffering: Boolean = false,
-    val muted: Boolean = false,
     val volume: Float = 1f,
-)
+) {
+    val muted: Boolean get() = volume == 0f
+}
 
 @Composable
 fun rememberPlayerUiState(player: Player?): PlayerUiState {
@@ -730,7 +732,6 @@ fun rememberPlayerUiState(player: Player?): PlayerUiState {
         fun read() = PlayerUiState(
             playing = player.isPlaying,
             buffering = player.playbackState == Player.STATE_BUFFERING,
-            muted = player.volume == 0f,
             volume = player.volume,
         )
         state = read()
