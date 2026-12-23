@@ -30,15 +30,13 @@ data class ChatFilterRules(
     private val highlightPatterns: List<Regex> by lazy { highlightWords.mapNotNull(::pattern) }
     private val hidePatterns: List<Regex> by lazy { hideWords.mapNotNull(::pattern) }
 
-    val isEmpty: Boolean get() = highlightWords.isEmpty() && highlightUsers.isEmpty() && hideWords.isEmpty() && hideUsers.isEmpty()
-
     /** [m] gets the highlight. */
     fun highlights(m: ChatMessage): Boolean =
-        m.login.lowercase() in highlightUsers || (highlightPatterns.isNotEmpty() && highlightPatterns.any { it.containsMatchIn(m.text) })
+        m.login.lowercase() in highlightUsers || highlightPatterns.any { it.containsMatchIn(m.text) }
 
     /** [m] is left out of chat. */
     fun hides(m: ChatMessage): Boolean =
-        m.login.lowercase() in hideUsers || (hidePatterns.isNotEmpty() && hidePatterns.any { it.containsMatchIn(m.text) })
+        m.login.lowercase() in hideUsers || hidePatterns.any { it.containsMatchIn(m.text) }
 
     companion object {
         val NONE = ChatFilterRules()

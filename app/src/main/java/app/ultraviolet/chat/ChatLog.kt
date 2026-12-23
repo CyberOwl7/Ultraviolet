@@ -68,8 +68,8 @@ interface ChatLogDao {
     suspend fun deleteOlderThan(before: Long)
 
     @Query(
-        "DELETE FROM chat_log WHERE channelId = :channelId AND id NOT IN " +
-            "(SELECT id FROM chat_log WHERE channelId = :channelId ORDER BY sentAt DESC LIMIT :keep)",
+        "DELETE FROM chat_log WHERE id IN " +
+            "(SELECT id FROM chat_log WHERE channelId = :channelId ORDER BY sentAt DESC LIMIT -1 OFFSET :keep)",
     )
     suspend fun trimChannel(channelId: String, keep: Int)
 
@@ -125,7 +125,7 @@ class ChatLog @Inject constructor(
                 LoggedMessage(it.id, it.channelId, sentAt(it), json = json.encodeToString(StoredChat.serializer(), StoredChat.of(it)), userId = it.userId)
             }
             runCatching { dao.insert(rows) }
-            prune(rows.map { it.channelId }.toSet())
+            prune(rows)
         }
     }
 
@@ -168,14 +168,15 @@ class ChatLog @Inject constructor(
 
     suspend fun clear() = runCatching { dao.clear() }
 
-    private suspend fun prune(channels: Set<String>) {
+    /** Every [PRUNE_EVERY_MS], with the batch just written ([rows]): drops what is over the limits. */
+    private suspend fun prune(rows: List<LoggedMessage>) {
         val now = System.currentTimeMillis()
         if (now - lastPrune < PRUNE_EVERY_MS) return
         lastPrune = now
         val days = runCatching { settings.prefs.first().keepDays }.getOrDefault(ChatHistoryPrefs.DEFAULT_KEEP_DAYS)
         runCatching {
             dao.deleteOlderThan(now - days * DAY_MS)
-            channels.forEach { dao.trimChannel(it, PER_CHANNEL) }
+            rows.map { it.channelId }.distinct().forEach { dao.trimChannel(it, PER_CHANNEL) }
             dao.trimTo(MAX_TOTAL)
         }
     }
