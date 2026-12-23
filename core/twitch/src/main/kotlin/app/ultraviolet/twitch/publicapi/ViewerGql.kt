@@ -102,9 +102,14 @@ data class ChannelPoints(
         val bits: Long? = null,
         /** A custom power-up's own name (Twitch's own ones are named after [type]). */
         val title: String? = null,
-    )
+    ) {
+        /** A custom power-up's reward ID, else null. */
+        val customId: String? get() = type.takeIf { it.startsWith(CUSTOM) }?.removePrefix(CUSTOM)
+    }
 
     companion object {
+        private const val CUSTOM = "CUSTOM:"
+
         /** Twitch's own power-ups bought with Bits (Twitch pays them out as automatic rewards for 0 points). */
         val BITS_POWER_UP_TYPES = setOf("MESSAGE_EFFECT", "GIGANTIFY_AN_EMOTE", "CELEBRATION", "ON_SCREEN_CELEBRATION")
 
@@ -113,6 +118,21 @@ data class ChannelPoints(
             "SEND_HIGHLIGHTED_MESSAGE", "SINGLE_MESSAGE_BYPASS_SUB_MODE", "RANDOM_SUB_EMOTE_UNLOCK",
             "CHOSEN_SUB_EMOTE_UNLOCK", "CHOSEN_MODIFIED_SUB_EMOTE_UNLOCK",
         )
+
+        /** Power-ups sent with a chat message, which shows them: the others only show as a line of their own. */
+        val MESSAGE_POWER_UP_TYPES = setOf(
+            "SEND_HIGHLIGHTED_MESSAGE", "SINGLE_MESSAGE_BYPASS_SUB_MODE", "MESSAGE_EFFECT", "GIGANTIFY_AN_EMOTE",
+        )
+
+        /**
+         * [type] under the name used here: Twitch's website connections call two of them SEND_ANIMATED_MESSAGE and
+         * SEND_GIGANTIFIED_EMOTE, EventSub writes all of them in lower case.
+         */
+        fun powerUpType(type: String): String = when (val t = type.uppercase()) {
+            "SEND_ANIMATED_MESSAGE" -> "MESSAGE_EFFECT"
+            "SEND_GIGANTIFIED_EMOTE" -> "GIGANTIFY_AN_EMOTE"
+            else -> t
+        }
     }
 }
 
@@ -773,7 +793,7 @@ class ViewerGql(
                 }
             val automatic = settings?.objects("automaticRewards").orEmpty()
                 .mapNotNull { r ->
-                    val type = r.str("type")?.uppercase() ?: return@mapNotNull null
+                    val type = r.str("type")?.let(ChannelPoints::powerUpType) ?: return@mapNotNull null
                     // Unset (null) cost means the default one; Bits power-ups pay out for 0 points.
                     val points = r.firstLong("cost", "defaultCost") ?: 0
                     val bits = r.bitsPrice()

@@ -34,12 +34,32 @@ class ChatRepository(private val eventSub: EventSubClient, private val helix: He
                     if (status is ConnectionStatus.Waiting) send(ChatEvent.Reconnecting(status.reason))
                 }
             }
+            var modes: String? = null
+            // Refused on this session, by type; told once Twitch answered for all of them.
+            val refused = HashMap<String, String>()
             eventSub.subscribe(specs).collect { event ->
                 when (event) {
-                    EventSubEvent.Subscribed -> send(ChatEvent.Connected)
-                    is EventSubEvent.Failed ->
+                    EventSubEvent.Subscribed -> {
+                        send(ChatEvent.Connected)
+                        // Said out loud: without it no sub, gift, raid or announcement appears, and nothing would tell.
+                        // Not when messages were refused too: chat is then read over IRC, which has them.
+                        val reason = refused[ChatTypes.NOTIFICATION]
+                        if (reason != null && ChatTypes.MESSAGE !in refused) send(ChatEvent.Problem(NO_NOTICES + reason))
+                        refused.clear()
+                    }
+                    is EventSubEvent.Failed -> {
+                        refused[event.spec.type] = event.reason
                         if (event.spec.type == ChatTypes.MESSAGE) send(ChatEvent.Problem(CANT_READ + event.reason))
-                    is EventSubEvent.Notification -> toChatEvent(event)?.let { send(it) }
+                    }
+                    is EventSubEvent.Notification -> toChatEvent(event)?.let { e ->
+                        // Twitch sends the modes once per setting changed, each time all of them: one line is enough.
+                        if (event.message.subscriptionType == ChatTypes.SETTINGS) {
+                            val text = (e as? ChatEvent.Info)?.text
+                            if (text == modes) return@let
+                            modes = text
+                        }
+                        send(e)
+                    }
                 }
             }
         }
@@ -57,12 +77,14 @@ class ChatRepository(private val eventSub: EventSubClient, private val helix: He
     companion object {
         /** Starts the [ChatEvent.Problem] text when Twitch refuses the chat subscription (Twitch's reason follows). */
         const val CANT_READ = "Can't read chat: "
+        internal const val NO_NOTICES = "Subs, raids and announcements won't show here: "
 
         /** What the user's own channel adds to its chat: polls, predictions and redemptions (broadcaster scopes). */
         val OWN_CHANNEL_TYPES = listOf(
             "channel.poll.begin", "channel.poll.progress", "channel.poll.end",
             "channel.prediction.begin", "channel.prediction.progress", "channel.prediction.lock", "channel.prediction.end",
             "channel.channel_points_custom_reward_redemption.add",
+            StreamEvents.AUTOMATIC_REDEMPTION, StreamEvents.CUSTOM_POWER_UP,
         )
 
         fun specs(channelId: String, userId: String): List<SubscriptionSpec> {

@@ -72,8 +72,6 @@ class MultiChatViewModel @Inject constructor(
     private val source: ChatSource,
     private val repository: ChatRepository,
     private val session: SessionStore,
-    /** Shoutouts per room (Hermes), shown as chat cards. */
-    private val streamEvents: app.ultraviolet.live.LiveStreamEvents,
     /** 7TV/BTTV/FFZ emotes per room, shared app-wide: each message gets those of the channel it was written in. */
     private val roomEmotes: RoomEmotes,
     /** Only for the emote info sheet (tap an emote); not started, so "usable here" stays unknown. */
@@ -141,6 +139,7 @@ class MultiChatViewModel @Inject constructor(
             display.prefs.collect { p ->
                 feed.reducer.stackRedemptions = p.stackRedemptions
                 feed.reducer.eventCards = p.eventCards
+                feed.reducer.liveEventCards = p.liveEventCards
             }
         }
         viewModelScope.launch { chatFilters.rules.collect { feed.reducer.filters = it } }
@@ -217,10 +216,6 @@ class MultiChatViewModel @Inject constructor(
         }
         // Live banners (polls, predictions, hype trains, pins), as LiveBannersViewModel reads them.
         room.scope.launch(Dispatchers.Default) { followBanners(user) }
-        // Shoutouts come over Hermes, not chat (as in a single stream's chat: ChannelViewModel).
-        room.scope.launch(Dispatchers.Default) {
-            streamEvents.shoutouts(user.id).collect { incoming.add(user.id to app.ultraviolet.ui.channel.shoutoutNotice(it, user.id)) }
-        }
     }
 
     private suspend fun followBanners(user: User) {

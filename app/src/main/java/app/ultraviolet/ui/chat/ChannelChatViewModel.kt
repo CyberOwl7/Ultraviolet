@@ -249,7 +249,10 @@ class ChannelChatViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     private val _points = MutableStateFlow<ChannelPoints?>(null)
-    val rewardLabels: StateFlow<Map<String, RewardLabel>> = _points.map { p -> p?.rewards?.mapValues { RewardLabel(it.value.title, it.value.cost.takeIf { c -> c > 0 }) }.orEmpty() }
+    val rewardLabels: StateFlow<Map<String, RewardLabel>> = _points.map { p ->
+        p?.rewards?.mapValues { RewardLabel(it.value.title, it.value.cost.takeIf { c -> c > 0 }) }.orEmpty() +
+            p?.powerUps.orEmpty().mapNotNull { up -> up.customId?.let { id -> up.title?.let { t -> id to RewardLabel(t, bits = up.bits) } } }
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     /** Power-up type -> its price, for the labels over power-up messages in chat. */
     val powerUpPrices: StateFlow<Map<String, PowerUpPrice>> = _points.map { p ->

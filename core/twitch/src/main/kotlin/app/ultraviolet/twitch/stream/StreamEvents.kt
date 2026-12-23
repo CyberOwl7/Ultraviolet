@@ -9,6 +9,7 @@ import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.publicapi.ChannelPoints
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -30,7 +31,25 @@ sealed interface StreamEvent {
 
     data class PollUpdate(val phase: Phase, val poll: Poll, override val at: String) : StreamEvent
     data class PredictionUpdate(val phase: Phase, val prediction: Prediction, override val at: String) : StreamEvent
-    data class RedemptionAdded(val redemption: Redemption, override val at: String) : StreamEvent
+
+    /**
+     * A channel point reward or a power-up. [kind] is null for the streamer's own rewards; else what it is: one of
+     * Twitch's power-up types (ChannelPoints.powerUpType), [CUSTOM_POWER_UP] or [GOAL] (points given to a community
+     * goal, named in the reward's title). [bits]: its price, when it was paid in Bits and Twitch said how many.
+     * [emote]: the emote a celebration shows or an unlock gave.
+     */
+    data class RedemptionAdded(
+        val redemption: Redemption,
+        override val at: String,
+        val kind: String? = null,
+        val bits: Long? = null,
+        val emote: String? = null,
+    ) : StreamEvent {
+        companion object {
+            const val CUSTOM_POWER_UP = "CUSTOM"
+            const val GOAL = "GOAL"
+        }
+    }
     data class AdBreakBegan(
         val durationSeconds: Int,
         val startedAt: String,
@@ -67,6 +86,11 @@ sealed interface StreamEvent {
 }
 
 object StreamEvents {
+    /** Twitch's own rewards and power-ups (highlight, emote unlocks, message effect, celebration, ...). */
+    const val AUTOMATIC_REDEMPTION = "channel.channel_points_automatic_reward_redemption.add"
+    /** The channel's own power-ups, bought with Bits. */
+    const val CUSTOM_POWER_UP = "channel.custom_power_up_redemption.add"
+
     /**
      * Everything the stream manager listens to on [broadcasterId]'s channel. The token must belong to that
      * broadcaster: polls/predictions/redemptions/ads/subs/cheers need its channel scopes, `channel.follow` v2 takes
@@ -83,6 +107,9 @@ object StreamEvents {
             SubscriptionSpec("channel.prediction.lock", "1", b),
             SubscriptionSpec("channel.prediction.end", "1", b),
             SubscriptionSpec("channel.channel_points_custom_reward_redemption.add", "1", b),
+            // Version 1: the second one leaves the power-ups bought with Bits out.
+            SubscriptionSpec(AUTOMATIC_REDEMPTION, "1", b),
+            SubscriptionSpec(CUSTOM_POWER_UP, "1", b),
             SubscriptionSpec("channel.ad_break.begin", "1", b),
             SubscriptionSpec("channel.follow", "2", b + ("moderator_user_id" to broadcasterId)),
             SubscriptionSpec("channel.subscribe", "1", b),
@@ -132,6 +159,28 @@ object StreamEvents {
                     at,
                 )
             }
+            AUTOMATIC_REDEMPTION -> {
+                val reward = e.obj("reward")
+                val kind = ChannelPoints.powerUpType(reward.str("type"))
+                val cost = reward.long("cost") ?: 0
+                val inBits = kind in ChannelPoints.BITS_POWER_UP_TYPES
+                StreamEvent.RedemptionAdded(
+                    e.toRedemption(reward, points = if (inBits) 0 else cost),
+                    at,
+                    kind = kind,
+                    bits = cost.takeIf { inBits && it > 0 },
+                    emote = reward.obj("unlocked_emote").str("name").ifEmpty { null },
+                )
+            }
+            CUSTOM_POWER_UP -> {
+                val powerUp = e.obj("custom_power_up")
+                StreamEvent.RedemptionAdded(
+                    e.toRedemption(powerUp, points = 0),
+                    at,
+                    kind = StreamEvent.RedemptionAdded.CUSTOM_POWER_UP,
+                    bits = powerUp.long("bits")?.takeIf { it > 0 },
+                )
+            }
             "channel.ad_break.begin" -> StreamEvent.AdBreakBegan(
                 durationSeconds = e.int("duration_seconds") ?: 0,
                 startedAt = e.str("started_at"),
@@ -176,6 +225,18 @@ object StreamEvents {
             else -> null
         }
     }
+
+    /** A power-up's redemption: always done, so it never waits in the streamer's queue. */
+    private fun JsonObject.toRedemption(reward: JsonObject, points: Long) = Redemption(
+        id = str("id"),
+        userId = str("user_id"),
+        userLogin = str("user_login"),
+        userName = str("user_name"),
+        userInput = str("user_input").ifEmpty { obj("message").str("text") },
+        status = "FULFILLED",
+        redeemedAt = str("redeemed_at"),
+        reward = Redemption.Reward(id = reward.str("id"), title = reward.str("title"), prompt = reward.str("prompt"), cost = points),
+    )
 
     private fun JsonObject.toPoll(status: String): Poll {
         val started = str("started_at")

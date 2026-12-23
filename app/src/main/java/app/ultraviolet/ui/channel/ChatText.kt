@@ -115,6 +115,8 @@ private fun AnnotatedString.Builder.appendFragments(
     val cheerWords = m.bits > 0 && Cheers.loaded
     // Spaced as on Twitch's website: no double gaps from repeated spaces or bots' invisible filler (ChatSpacing).
     val fragments = ChatSpacing.forDisplay(m.fragments)
+    // The Gigantify power-up: Twitch draws the last emote big, on a line of its own.
+    val giant = if (m.messageType == "power_ups_gigantified_emote") fragments.indexOfLast { it.emoteImage(dark) != null && !it.isZeroWidth() } else -1
     var i = 0
     while (i < fragments.size) {
         val f = fragments[i]
@@ -127,12 +129,14 @@ private fun AnnotatedString.Builder.appendFragments(
                 layers += fragments[next + 1].emoteImage(dark)!!
                 next += 2
             }
-            val key = layers.joinToString("+", prefix = "e:") { it.key }
+            val size = if (i == giant) emoteSize * GIANT_EMOTE else emoteSize
+            if (i == giant && i > 0) append('\n')
+            val key = layers.joinToString("+", prefix = if (i == giant) "g:" else "e:") { it.key }
             appendInlineContent(key, fragments.subList(i, next).joinToString("") { it.text })
             inline.getOrPut(key) {
                 val aspect = layers.maxOf { it.aspectRatio }
-                InlineTextContent(Placeholder(emoteSize * aspect, emoteSize, PlaceholderVerticalAlign.Center)) {
-                    EmoteStack(layers, emoteSize, roomId)
+                InlineTextContent(Placeholder(size * aspect, size, PlaceholderVerticalAlign.Center)) {
+                    EmoteStack(layers, size, roomId)
                 }
             }
             i = next
@@ -183,6 +187,9 @@ private fun AnnotatedString.Builder.appendWithMentions(text: String, from: Int, 
     }
     if (at < to) append(text.substring(at, to))
 }
+
+/** A gigantified emote's size, in normal ones. */
+private const val GIANT_EMOTE = 3f
 
 private val CHEER_TEXT = Color(0xFFB98CFF)
 /** A cheer word: letters (a prefix) then the amount, a word on its own ("Cheer100", "uni5000"). */

@@ -111,6 +111,7 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.shared_marker_name, of = R.string.settings_shared_marker),
             SearchEntry(R.string.shared_marker_none, of = R.string.settings_shared_marker),
             SearchEntry(R.string.settings_event_cards, R.string.settings_event_cards_summary),
+            SearchEntry(R.string.settings_live_cards, R.string.settings_live_cards_summary),
             SearchEntry(R.string.settings_stack, R.string.settings_stack_summary),
             SearchEntry(R.string.settings_keep_keyboard, R.string.settings_keep_keyboard_summary),
             SearchEntry(R.string.settings_floating_buttons, R.string.settings_floating_buttons_summary),

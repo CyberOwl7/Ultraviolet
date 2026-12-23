@@ -10,6 +10,7 @@ import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.live.HermesClient
 import app.ultraviolet.twitch.live.HermesEvent
 import app.ultraviolet.twitch.live.LiveEvent
+import app.ultraviolet.twitch.live.LiveEventCards
 import app.ultraviolet.twitch.live.LiveEventParser
 import app.ultraviolet.twitch.live.LiveSnapshot
 import app.ultraviolet.twitch.live.LiveStateGql
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -55,10 +57,22 @@ class LiveChannelEvents @Inject constructor(
     private val webLogin: WebLoginStore,
     private val directory: ChannelDirectory,
     private val liveEmotes: LiveEmotes,
+    private val stream: LiveStreamEvents,
 ) {
     private val _rewardLabels = MutableStateFlow<Map<String, RewardLabel>>(emptyMap())
     /** Reward ID -> name and cost, learned from redemptions seen (so messages sent with a reward can be labelled). */
     val rewardLabels: StateFlow<Map<String, RewardLabel>> = _rewardLabels.asStateFlow()
+
+    private fun cards(channelId: String): Flow<ChatEvent> = flow {
+        val cards = LiveEventCards(channelId)
+        emitAll(
+            merge(
+                whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId)).mapNotNull(cards::of),
+                stream.raids(channelId).mapNotNull(cards::of),
+                stream.shoutouts(channelId).map(cards::of),
+            ),
+        )
+    }
 
     /** Poll, prediction, hype train and pin events of [channelId] while collected (nothing when switched off). */
     fun banners(channelId: String): Flow<LiveEvent> =
@@ -89,19 +103,21 @@ class LiveChannelEvents @Inject constructor(
     }
 
     /**
-     * Chat extras for [channelId]'s chat (channel screen and multi-view): channel point redemptions as
-     * [ChatEvent.ChannelActivity] lines for viewers, and 7TV's live emote changes (applied to RoomEmotes; nothing
-     * is emitted for them). Redemptions with text are left out: they arrive as chat messages already (with their
-     * reward ID). On the user's own channel EventSub brings redemptions, so Hermes isn't asked for them.
+     * Chat extras for [channelId]'s chat (channel screen and multi-view): channel point redemptions and power-ups as
+     * [ChatEvent.ChannelActivity] lines for viewers, cards for polls, predictions, hype trains, raids out and
+     * shoutouts ([LiveEventCards]), and 7TV's live emote changes (applied to RoomEmotes; nothing is emitted for
+     * them). Rewards with text are left out: they arrive as chat messages already (with their reward ID). On the
+     * user's own channel EventSub brings redemptions, so Hermes' ones aren't used.
      */
-    fun chatEvents(channelId: String): Flow<ChatEvent> = merge(redemptions(channelId), liveEmotes.follow(channelId))
+    fun chatEvents(channelId: String): Flow<ChatEvent> = merge(redemptions(channelId), cards(channelId), liveEmotes.follow(channelId))
 
     private fun redemptions(channelId: String): Flow<ChatEvent> = whileOn(channelId, LiveTopics.redemptions(channelId)).mapNotNull { e ->
+        if (e is LiveEvent.GoalContribution) return@mapNotNull LiveEventCards.redemptionOf(e)
         val r = e as? LiveEvent.Redeemed ?: return@mapNotNull null
-        if (r.powerUp) return@mapNotNull null // power-ups aren't points rewards; their chat messages show them
-        remember(r.redemption.reward.id, r.redemption.reward.title, r.redemption.reward.cost)
-        if (r.inputRequired || session.account?.userId == channelId) null
-        else ChatEvent.ChannelActivity(StreamEvent.RedemptionAdded(r.redemption, r.redemption.redeemedAt))
+        val reward = r.redemption.reward
+        if (!r.powerUp || r.kind == StreamEvent.RedemptionAdded.CUSTOM_POWER_UP) remember(reward.id, RewardLabel(reward.title, reward.cost.takeIf { it > 0 }, r.bits))
+        // A power-up always goes on to chat, which leaves out the ones its messages show (ChatReducer).
+        if ((r.inputRequired && !r.powerUp) || session.account?.userId == channelId) null else LiveEventCards.redemptionOf(r)
     }
 
     /**
@@ -157,9 +173,8 @@ class LiveChannelEvents @Inject constructor(
 
     private fun Flow<HermesEvent>.parsed(): Flow<LiveEvent> = mapNotNull { e -> if (e is HermesEvent.Message) parse(e.topic, e.type, e.payload) else null }
 
-    private fun remember(rewardId: String, title: String, cost: Long) {
-        if (rewardId.isEmpty() || title.isEmpty()) return
-        val label = RewardLabel(title, cost.takeIf { it > 0 })
+    private fun remember(rewardId: String, label: RewardLabel) {
+        if (rewardId.isEmpty() || label.title.isEmpty()) return
         _rewardLabels.update { if (it[rewardId] == label) it else (it - rewardId + (rewardId to label)).entries.toList().takeLast(MAX_TITLES).associate { e -> e.toPair() } }
     }
 
@@ -171,7 +186,7 @@ class LiveChannelEvents @Inject constructor(
         val IGNORED = setOf(
             "custom-reward-updated", "custom-reward-created", "custom-reward-deleted", "redemption-status-update",
             "hype-train-conductor-update", "hype-train-approaching", "hype-train-cooldown-expiration",
-            "community-goal-updated", "community-goal-contribution", "points-spent", "reward-redeemed", "automatic-reward-redeemed",
+            "community-goal-updated", "points-spent", "reward-redeemed", "automatic-reward-redeemed",
         )
     }
 }
@@ -183,5 +198,5 @@ sealed interface PointsSignal {
     data class Event(val event: LiveEvent) : PointsSignal
 }
 
-/** A channel point reward as chat labels it: its name and, when known, its cost in points. */
-data class RewardLabel(val title: String, val cost: Long? = null)
+/** A reward as chat labels it: its name and, when known, its cost in points, or in [bits] for a custom power-up. */
+data class RewardLabel(val title: String, val cost: Long? = null, val bits: Long? = null)
