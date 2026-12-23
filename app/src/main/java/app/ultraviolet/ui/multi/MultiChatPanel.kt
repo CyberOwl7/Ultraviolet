@@ -143,8 +143,8 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
                             if (tabs) tab = room.login
                             else hidden = if (room.login in hidden) hidden - room.login else hidden + room.login
                         },
-                        label = { Text(room.tag?.name ?: room.login, maxLines = 1) },
-                        leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(color)) },
+                        label = { Text(room.name, maxLines = 1) },
+                        leadingIcon = { ColorDot(color) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.copy(alpha = 0.25f)),
                     )
                 }
@@ -201,6 +201,10 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
     }
 }
 
+/** The channel's color, as on its tile's border. */
+@Composable
+private fun ColorDot(color: Color) = Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+
 @Composable
 private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, default: String?) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
@@ -209,7 +213,6 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
     var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    val keepKeyboard by vm.keepKeyboardAfterSend.collectAsStateWithLifecycle()
     ChatInsertsEffect(vm.inserts) { value = insertText(value, it, MAX_LENGTH) }
     val replyTo by vm.replyTo.collectAsStateWithLifecycle()
     // A reply goes to the channel its message was written in.
@@ -217,6 +220,7 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
 
     val target = replyLogin ?: picked?.takeIf { p -> rooms.any { it.login == p } } ?: default
     val index = rooms.indexOfFirst { it.login == target }
+    val room = rooms.getOrNull(index)
 
     // Emotes of the channel being written to (the user's Twitch ones for it and its 7TV/BTTV/FFZ ones): the picker
     // and suggestions for the word being typed, as under a single stream's chat (ChatInput).
@@ -254,7 +258,7 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
                 if (vm.send(to, text)) {
                     value = TextFieldValue()
                     vm.inputEmotes.value[to]?.recordSent(text) // for the picker's Recently / Most used
-                    if (!keepKeyboard) focusManager.clearFocus() // Settings › Chat › Keep keyboard open
+                    if (!vm.prefs.value.keepKeyboardAfterSend) focusManager.clearFocus() // Settings › Chat › Keep keyboard open
                 }
                 sending = false
             }
@@ -263,9 +267,8 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
     val reply = replyTo
     if (reply != null && replyLogin != null) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val room = rooms.getOrNull(index)
             Text(
-                stringResource(R.string.multi_reply_to, reply.login, room?.let { it.tag?.name ?: it.login } ?: replyLogin),
+                stringResource(R.string.multi_reply_to, reply.login, room?.name ?: replyLogin),
                 style = MaterialTheme.typography.labelMedium,
                 color = if (index >= 0) multiColor(index) else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
@@ -285,20 +288,20 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.widthIn(max = pickerMax)) {
             TextButton(onClick = { menu = true }, enabled = replyLogin == null) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(if (index >= 0) multiColor(index) else Color.Gray))
+                ColorDot(if (index >= 0) multiColor(index) else Color.Gray)
                 Text(
-                    rooms.getOrNull(index)?.let { it.tag?.name ?: it.login } ?: "…",
+                    room?.name ?: "…",
                     modifier = Modifier.padding(start = 6.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             AppDropdownMenu(menu, onDismissRequest = { menu = false }) {
-                rooms.forEachIndexed { i, room ->
+                rooms.forEachIndexed { i, option ->
                     AppMenuItem(
-                        text = { Text(room.tag?.name ?: room.login) },
-                        leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(multiColor(i))) },
-                        onClick = { picked = room.login; menu = false },
+                        text = { Text(option.name) },
+                        leadingIcon = { ColorDot(multiColor(i)) },
+                        onClick = { picked = option.login; menu = false },
                     )
                 }
             }
@@ -309,7 +312,7 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
                 onValueChange = { value = if (it.text.length <= MAX_LENGTH) it else TextFieldValue(it.text.take(MAX_LENGTH), TextRange(MAX_LENGTH)) },
                 placeholder = {
                     Text(
-                        stringResource(R.string.multi_chat_send_to, rooms.getOrNull(index)?.let { it.tag?.name ?: it.login } ?: ""),
+                        stringResource(R.string.multi_chat_send_to, room?.name.orEmpty()),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

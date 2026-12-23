@@ -71,7 +71,7 @@ class ChatReplayController(
             launch { catching { roomEmotes.load(user.id) } }
             launch {
                 val sets = catching { directory.badges(user) }.getOrDefault(emptyList())
-                _ui.update { it.copy(badges = sets.flatMap { s -> s.versions.map { v -> "${s.setId}/${v.id}" to v.imageUrl2x } }.toMap()) }
+                _ui.update { it.copy(badges = sets.pictures()) }
             }
             while (isActive) {
                 follow(position())
