@@ -68,7 +68,6 @@ import app.ultraviolet.ui.channel.pauseOrPlayLive
 import app.ultraviolet.ui.channel.rememberPlayerUiState
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.Motion
-import app.ultraviolet.ui.common.secondsLeft
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
@@ -157,7 +156,9 @@ fun MiniPlayer(
     // in the same corner after rotating.
     val dock = LocalMiniDock.current
     val compact = choices.lurking || choices.audioOnly
+    // Only once the picture stands still: most blocked breaks play through.
     val adCut = adBreak?.takeIf { it.mode == app.ultraviolet.playback.AdBreakMode.Paused }
+        .let { cut -> cut.takeIf { adStall(waiting = cut != null, buffering = ui.buffering) } }
     BoxWithConstraints(modifier.fillMaxSize().navigationBarsPadding().padding(MiniDock.PAD)) {
         val width = if (compact) MiniDock.COMPACT_WIDTH else MiniDock.WIDTH
         val height = if (compact) MiniDock.COMPACT_HEIGHT else width * 9f / 16f + MiniDock.BAR
@@ -224,7 +225,7 @@ fun MiniPlayer(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (choices.lurking) Icon(Icons.Default.VisibilityOff, null, Modifier.padding(end = 4.dp).size(14.dp))
                             Text(
-                                if (adCut != null) miniAdText(adCut) else stringResource(if (choices.lurking) R.string.lurking else R.string.audio_only),
+                                if (adCut != null) adBlockedLine(adCut.endsAtMillis, adCut.beforeStream) else stringResource(if (choices.lurking) R.string.lurking else R.string.audio_only),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -241,13 +242,10 @@ fun MiniPlayer(
                     Box(Modifier.aspectRatio(16f / 9f).background(Color.Black)) {
                         video(Modifier.fillMaxSize(), false)
                         if (adCut != null) {
-                            Text(
-                                miniAdText(adCut),
-                                color = Color.White,
+                            VideoNote(
+                                adBlockedLine(adCut.endsAtMillis, adCut.beforeStream),
+                                Modifier.align(Alignment.BottomStart).padding(4.dp),
                                 style = MaterialTheme.typography.labelSmall,
-                                maxLines = 2,
-                                modifier = Modifier.align(Alignment.Center).padding(8.dp)
-                                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }
@@ -275,14 +273,6 @@ fun MiniPlayer(
 private const val EDGE_FX = 0.98f
 /** A flick at least this fast (per second) out over the edge closes it. */
 private val MINI_FLING = 400.dp
-
-/** "Ad break blocked" with the seconds left when Twitch said how long it is, ticking once a second. */
-@Composable
-private fun miniAdText(adBreak: app.ultraviolet.playback.AdBreak): String {
-    val left = secondsLeft(adBreak.endsAtMillis)
-    val title = stringResource(if (adBreak.rollType == "PREROLL") R.string.ad_blocked_preroll else R.string.ad_blocked)
-    return if (left != null) title + " · " + stringResource(R.string.ad_mini_left, left) else title
-}
 
 @Composable
 private fun PlayPause(player: Player, playing: Boolean, tint: Color, size: Int = 48) {

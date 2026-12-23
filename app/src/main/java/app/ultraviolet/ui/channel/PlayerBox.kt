@@ -87,7 +87,12 @@ import app.ultraviolet.ui.common.WhileOpen
 import app.ultraviolet.ui.player.ClipDialog
 import app.ultraviolet.ui.player.ClipViewModel
 import app.ultraviolet.ui.player.PlaybackStatusOverlay
+import app.ultraviolet.ui.player.VideoNote
 import app.ultraviolet.ui.player.VideoSurface
+import app.ultraviolet.ui.player.adBlockedLine
+import app.ultraviolet.ui.player.adReplacedLine
+import app.ultraviolet.ui.player.adStall
+import app.ultraviolet.ui.player.beforeStream
 import app.ultraviolet.ui.player.playerGestures
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
 import app.ultraviolet.ui.common.secondsLeft
@@ -271,44 +276,39 @@ fun PlayerBox(
         // Landscape without the "avoid" cutout mode: the controls keep clear of the camera cutout, so do the notes.
         val noteInsets = if (landscape && !avoidCutout && !inPip) Modifier.windowInsetsPadding(cutout) else Modifier
 
-        // A blocked break says so only once the picture really stands still: a moment the backup fills a second
-        // later shows nothing, and the stream is never covered (a small note over the frozen frame instead).
-        val adStall = heldFor(video is VideoState.Ready && adBreak?.mode == AdBreakMode.Paused && ps.buffering, AD_NOTE_AFTER_STALL_MS)
-        // With the controls up, the note takes the middle (in place of the play/pause button, which a cut-out break
-        // has no use for), between the top and bottom rows: below the top row, it ran into the button in portrait.
-        val adNoteShown = video is VideoState.Ready && adBreak?.mode == AdBreakMode.Paused && (adStall || showControls)
+        // With the controls up, a blocked break's note takes the middle (in place of the play/pause button, which a
+        // cut-out break has no use for), between the top and bottom rows: below the top row, it ran into the button
+        // in portrait. Without them it keeps to a line at the edge (below), except where there is no picture yet.
+        val cut = adBreak?.takeIf { video is VideoState.Ready && it.mode == AdBreakMode.Paused }
+        val adStall = adStall(waiting = cut != null, buffering = ps.buffering)
+        val adCardShown = cut != null && (showControls || (adStall && cut.beforeStream && !inPip))
         Leaving(
-            adBreak.takeIf { adNoteShown },
+            cut.takeIf { adCardShown },
             Modifier.fillMaxSize().then(noteInsets).padding(top = topClear, bottom = if (inPip) 4.dp else bottomClear),
         ) { shown ->
             Box(Modifier.fillMaxSize()) {
-                AdBlockedNote(
+                AdBlockedCard(
                     shown,
                     title,
-                    compact = inPip,
                     // (Going with the controls, it keeps its button until it is gone.)
-                    showSupport = showControls || (!adNoteShown && !inPip),
+                    showSupport = showControls || (!adCardShown && !inPip),
                     onSupport = { onSupportMode(true) },
-                    modifier = Modifier.align(if (inPip) Alignment.TopCenter else Alignment.Center),
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
         }
         val adNote = when {
-            inPip || video !is VideoState.Ready || adBreak == null || adBreak.mode == AdBreakMode.Paused -> null
-            adBreak.mode == AdBreakMode.Replaced -> if (controls || supportMode) stringResource(R.string.ad_replaced, adBreak.backupQuality ?: "") else null
+            video !is VideoState.Ready || adBreak == null -> null
+            adBreak.mode == AdBreakMode.Paused -> if (adStall && !adCardShown) adBlockedLine(adBreak.endsAtMillis, adBreak.beforeStream) else null
+            inPip -> null
+            adBreak.mode == AdBreakMode.Replaced -> if (controls || supportMode) adReplacedLine(adBreak.backupQuality, adBreak.recording) else null
             supportMode -> stringResource(R.string.ad_supporting, title)
             else -> null
         }
         // Above the bottom row (volume, lurk, PiP...) while it shows: under it, the note was hidden.
-        Leaving(adNote, Modifier.align(Alignment.BottomStart).then(noteInsets).padding(start = 8.dp, end = 8.dp, bottom = bottomClear)) { text ->
-            Text(
-                text,
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+        val noteEdge = if (inPip) 4.dp else 8.dp
+        Leaving(adNote, Modifier.align(Alignment.BottomStart).then(noteInsets).padding(start = noteEdge, end = noteEdge, bottom = if (inPip) noteEdge else bottomClear)) { text ->
+            VideoNote(text)
         }
 
         if (video is VideoState.Ready) {
@@ -383,7 +383,7 @@ fun PlayerBox(
                     }
                 }
                 AnimatedVisibility(
-                    video is VideoState.Ready && player != null && !adNoteShown,
+                    video is VideoState.Ready && player != null && !adCardShown,
                     modifier = Modifier.align(Alignment.Center),
                     enter = fadeIn(Motion.enter()),
                     exit = fadeOut(Motion.exit()),
@@ -564,29 +564,11 @@ internal fun VolumeControl(
 /** The volume slider's track height. */
 private val VOLUME_TRACK = 4.dp
 
-/**
- * [condition] has held for [ms] (false again as soon as it doesn't): for notes that would only flicker on a
- * moment's wait.
- */
+/** While ads are cut out and nothing fills them: how long until the stream is back, and a way to watch them instead. */
 @Composable
-private fun heldFor(condition: Boolean, ms: Long): Boolean {
-    var held by remember { mutableStateOf(false) }
-    LaunchedEffect(condition) {
-        held = false
-        if (condition) {
-            delay(ms)
-            held = true
-        }
-    }
-    return held && condition
-}
-
-/** Over the frozen frame while ads are cut out: how long until the stream is back, and a way to watch them instead. */
-@Composable
-private fun AdBlockedNote(
+private fun AdBlockedCard(
     adBreak: AdBreak,
     channel: String,
-    compact: Boolean,
     showSupport: Boolean,
     onSupport: () -> Unit,
     modifier: Modifier = Modifier,
@@ -597,19 +579,16 @@ private fun AdBlockedNote(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            stringResource(if (adBreak.rollType == "PREROLL") R.string.ad_blocked_preroll else R.string.ad_blocked),
+            stringResource(if (adBreak.beforeStream) R.string.ad_blocked_preroll else R.string.ad_blocked),
             color = Color.White,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
         )
-        if (!compact) {
-            Text(
-                if (left != null) stringResource(R.string.ad_back_in, left)
-                else stringResource(R.string.ad_back_soon),
-                color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        Text(
+            if (left != null) stringResource(R.string.ad_back_in, left) else stringResource(R.string.ad_back_soon),
+            color = Color.White.copy(alpha = 0.8f),
+            style = MaterialTheme.typography.bodySmall,
+        )
         if (showSupport) {
             TextButton(onClick = onSupport) {
                 Icon(Icons.Default.Favorite, null, tint = SupportPink, modifier = Modifier.padding(end = 6.dp))
@@ -623,9 +602,6 @@ private fun AdBlockedNote(
 private val CONTROLS_ROW = 50.dp
 /** Space between a note and the controls it keeps clear of. */
 private val NOTE_GAP = 6.dp
-
-/** How long the picture must stand still in a blocked break before the note says why. */
-private const val AD_NOTE_AFTER_STALL_MS = 1_500L
 
 @Composable
 private fun Message(text: String, onRetry: () -> Unit) {

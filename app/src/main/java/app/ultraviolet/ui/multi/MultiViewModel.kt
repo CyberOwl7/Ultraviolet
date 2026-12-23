@@ -103,6 +103,8 @@ data class TileUi(
     val adEndsAtMillis: Long? = null,
     /** An ad break is filled by a backup copy of the stream (its quality, when known): the tile plays on. */
     val onBackup: Boolean = false,
+    /** What fills it is the stream's recording, some 20 s behind live. */
+    val onRecording: Boolean = false,
     val backupQuality: String? = null,
     /** "No connection" / "Reconnecting…" while the tile's PlaybackResilience works on it. */
     val connection: ConnectionStatus = ConnectionStatus.Ok,
@@ -359,7 +361,7 @@ class MultiViewModel @Inject constructor(
                 tile.speed.ignoreStalls = cut || b?.recording == true
                 tile.speed.hold = b?.recording == true
                 setTile(tile.login) {
-                    it.copy(adBreak = cut, adEndsAtMillis = b?.endsAtMillis?.takeIf { cut }, onBackup = filled, backupQuality = b?.backupQuality?.takeIf { filled })
+                    it.copy(adBreak = cut, adEndsAtMillis = b?.endsAtMillis?.takeIf { cut }, onBackup = filled, onRecording = b?.recording == true, backupQuality = b?.backupQuality?.takeIf { filled })
                 }
             }
         }
@@ -591,7 +593,7 @@ class MultiViewModel @Inject constructor(
         // Nothing left to restart: the tile's resilience (network back) and the data saver restart only a player
         // that still has its stream. It comes back through load() (stream up again, Try again).
         tile.player.clearMediaItems()
-        setTile(login) { it.copy(status = TileStatus.Offline, adBreak = false, onBackup = false) }
+        setTile(login) { it.copy(status = TileStatus.Offline, adBreak = false, onBackup = false, onRecording = false) }
         publishPlaying()
         DebugLog.log("multi", "Tile's stream ended: stopped")
     }
@@ -602,7 +604,7 @@ class MultiViewModel @Inject constructor(
         tile.resilience.forgetFailures()
         setTile(tile.login) {
             it.copy(
-                status = TileStatus.Loading, adBreak = false, adEndsAtMillis = null, onBackup = false, backupQuality = null,
+                status = TileStatus.Loading, adBreak = false, adEndsAtMillis = null, onBackup = false, onRecording = false, backupQuality = null,
                 connection = if (it.connection is ConnectionStatus.Failed) ConnectionStatus.Ok else it.connection,
             )
         }
