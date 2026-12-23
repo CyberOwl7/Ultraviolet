@@ -169,6 +169,45 @@ class EventSubClientTest {
         assertEquals(2, asked.get())
     }
 
+    /** The first [count] events of a chat for which Twitch refuses [refused]. */
+    private suspend fun chatWithout(refused: Set<String>, count: Int): List<ChatEvent> {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.url.encodedPath == "/ws" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.send(Fixtures.welcome("s-1"))
+                    }
+                }).build()
+                request.method == "DELETE" -> MockResponse.Builder().code(204).build()
+                request.method == "GET" -> MockResponse.Builder().code(200).body("""{"data":[],"pagination":{}}""").build()
+                else -> {
+                    val type = Regex("\"type\":\"([^\"]+)\"").find(request.body!!.utf8())!!.groupValues[1]
+                    if (type in refused) MockResponse.Builder().code(403).body("""{"error":"Forbidden","status":403,"message":"no"}""").build()
+                    else MockResponse.Builder().code(202).body(Fixtures.subscriptionCreated(type)).build()
+                }
+            }
+        }
+        server.start()
+        val http = OkHttpClient()
+        val helix = HelixClient(http, "client", Fixtures.FakeTokens(), server.url("/helix").toString())
+        val eventSub = EventSubClient(http, helix, scope, server.url("/ws").toString().replace("http", "ws"))
+        return withTimeout(20_000) { ChatRepository(eventSub, helix).events("1", "2").take(count).toList() }
+    }
+
+    @Test
+    fun `chat says when Twitch refuses its subs and raids`() = runBlocking {
+        val events = chatWithout(setOf("channel.chat.notification"), 2)
+        assertEquals(ChatEvent.Connected, events[0])
+        assertTrue((events[1] as ChatEvent.Problem).text.startsWith("Subs, raids and announcements"))
+    }
+
+    @Test
+    fun `chat refused altogether only says that, as IRC takes over`() = runBlocking {
+        val events = chatWithout(setOf("channel.chat.notification", "channel.chat.message"), 2)
+        assertTrue((events[0] as ChatEvent.Problem).text.startsWith(ChatRepository.CANT_READ))
+        assertEquals(ChatEvent.Connected, events[1])
+    }
+
     /** A server whose answers to new subscriptions wait for [gate]; [waiting] counts those asked for, [deleted] the ones ended. */
     private fun gatedServer(gate: CountDownLatch, waiting: CountDownLatch, deleted: CountDownLatch) = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse = when {
