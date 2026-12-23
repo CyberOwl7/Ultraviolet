@@ -79,6 +79,7 @@ import app.ultraviolet.settings.ResizeMode
 import app.ultraviolet.twitch.playback.VideoCodec
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.FullscreenButton
+import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
@@ -233,12 +234,16 @@ fun PlayerBox(
             )
         }
 
-        when (video) {
-            VideoState.Loading -> CircularProgressIndicator(color = Color.White)
-            VideoState.Offline -> Message(stringResource(R.string.offline), onRetry)
-            is VideoState.Failed -> Message(video.message, onRetry)
-            is VideoState.NeedsTwitch -> NeedsTwitchMessage(video.login, onRetry)
-            is VideoState.Ready -> if (ps.buffering && adBreak?.blocked != true) CircularProgressIndicator(color = Color.White)
+        // One spinner from looking for the stream to its first picture, so it turns on instead of starting over.
+        val waiting = video is VideoState.Loading || (video is VideoState.Ready && ps.buffering && adBreak?.blocked != true)
+        AnimatedVisibility(waiting, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) { CircularProgressIndicator(color = Color.White) }
+        Leaving(video.takeUnless { it is VideoState.Loading || it is VideoState.Ready }) { stopped ->
+            when (stopped) {
+                VideoState.Offline -> Message(stringResource(R.string.offline), onRetry)
+                is VideoState.Failed -> Message(stopped.message, onRetry)
+                is VideoState.NeedsTwitch -> NeedsTwitchMessage(stopped.login, onRetry)
+                VideoState.Loading, is VideoState.Ready -> Unit
+            }
         }
 
         // Where the notes over the video may go without running into the controls: below the top row (or, in
@@ -272,37 +277,38 @@ fun PlayerBox(
         // With the controls up, the note takes the middle (in place of the play/pause button, which a cut-out break
         // has no use for), between the top and bottom rows: below the top row, it ran into the button in portrait.
         val adNoteShown = video is VideoState.Ready && adBreak?.mode == AdBreakMode.Paused && (adStall || showControls)
-        if (video is VideoState.Ready && adBreak != null) {
-            if (adBreak.mode == AdBreakMode.Paused) {
-                if (adNoteShown) {
-                    Box(Modifier.fillMaxSize().then(noteInsets).padding(top = topClear, bottom = if (inPip) 4.dp else bottomClear)) {
-                        AdBlockedNote(
-                            adBreak,
-                            title,
-                            compact = inPip,
-                            showSupport = showControls,
-                            onSupport = { onSupportMode(true) },
-                            modifier = Modifier.align(if (inPip) Alignment.TopCenter else Alignment.Center),
-                        )
-                    }
-                }
-            } else if (!inPip && (supportMode || (adBreak.mode == AdBreakMode.Replaced && controls))) {
-                // Above the bottom row (volume, lurk, PiP...) while it shows: under it, the note was hidden.
-                Text(
-                    if (adBreak.mode == AdBreakMode.Replaced) {
-                        stringResource(R.string.ad_replaced, adBreak.backupQuality ?: "")
-                    } else {
-                        stringResource(R.string.ad_supporting, title)
-                    },
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart).then(noteInsets)
-                        .padding(start = 8.dp, end = 8.dp, bottom = bottomClear)
-                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        Leaving(
+            adBreak.takeIf { adNoteShown },
+            Modifier.fillMaxSize().then(noteInsets).padding(top = topClear, bottom = if (inPip) 4.dp else bottomClear),
+        ) { shown ->
+            Box(Modifier.fillMaxSize()) {
+                AdBlockedNote(
+                    shown,
+                    title,
+                    compact = inPip,
+                    // (Going with the controls, it keeps its button until it is gone.)
+                    showSupport = showControls || (!adNoteShown && !inPip),
+                    onSupport = { onSupportMode(true) },
+                    modifier = Modifier.align(if (inPip) Alignment.TopCenter else Alignment.Center),
                 )
             }
+        }
+        val adNote = when {
+            inPip || video !is VideoState.Ready || adBreak == null || adBreak.mode == AdBreakMode.Paused -> null
+            adBreak.mode == AdBreakMode.Replaced -> if (controls || supportMode) stringResource(R.string.ad_replaced, adBreak.backupQuality ?: "") else null
+            supportMode -> stringResource(R.string.ad_supporting, title)
+            else -> null
+        }
+        // Above the bottom row (volume, lurk, PiP...) while it shows: under it, the note was hidden.
+        Leaving(adNote, Modifier.align(Alignment.BottomStart).then(noteInsets).padding(start = 8.dp, end = 8.dp, bottom = bottomClear)) { text ->
+            Text(
+                text,
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+            )
         }
 
         if (video is VideoState.Ready) {
@@ -376,14 +382,19 @@ fun PlayerBox(
                         PlayerMenuButton(player, menu) { menuOpen = it }
                     }
                 }
-                if (video is VideoState.Ready && player != null && !adNoteShown) {
+                AnimatedVisibility(
+                    video is VideoState.Ready && player != null && !adNoteShown,
+                    modifier = Modifier.align(Alignment.Center),
+                    enter = fadeIn(Motion.enter()),
+                    exit = fadeOut(Motion.exit()),
+                ) {
                     FilledIconButton(
-                        onClick = { player.pauseOrPlayLive(); poke() },
+                        onClick = { player?.pauseOrPlayLive(); poke() },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.45f),
                             contentColor = Color.White,
                         ),
-                        modifier = Modifier.align(Alignment.Center).size(56.dp),
+                        modifier = Modifier.size(56.dp),
                     ) {
                         Icon(
                             if (ps.playing) Icons.Default.Pause else Icons.Default.PlayArrow,

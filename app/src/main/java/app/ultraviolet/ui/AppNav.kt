@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.ultraviolet.settings.pipAllowed
 import app.ultraviolet.ui.player.AwayBehaviour
@@ -124,12 +126,20 @@ fun AppNav(session: SessionStore) {
     CompositionLocalProvider(LocalUriHandler provides links) {
         Surface(Modifier.fillMaxSize()) {
             when {
-                state == SessionState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                state == SessionState.Loading -> StartingUp()
                 state == SessionState.LoggedOut || finishing -> LoginScreen()
                 else -> MainNav(guest = state == SessionState.Guest, logIn = { scope.launch { session.leaveGuest() } })
             }
         }
     }
+}
+
+/** Until the login is read. That is a moment, so a spinner only comes up when it takes longer: else it just flickered. */
+@Composable
+private fun StartingUp() {
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(shown) { shown.animateTo(1f, Motion.enter(delay = 300)) }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 }
 
 /** The app once logged in (or as a guest): screens, plus the one player and its mini window / PiP. */

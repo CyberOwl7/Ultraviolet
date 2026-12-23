@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.multi
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
@@ -53,12 +53,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -74,6 +76,8 @@ import app.ultraviolet.ui.channel.roomId
 import app.ultraviolet.ui.channel.withWord
 import app.ultraviolet.ui.channel.withoutSent
 import app.ultraviolet.ui.chat.ChatInsertsEffect
+import app.ultraviolet.ui.common.Motion
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
@@ -254,13 +258,12 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
             }
         }
     }
-    val reply = replyTo
-    if (reply != null && replyLogin != null) {
+    app.ultraviolet.ui.channel.InputExtra(replyTo?.takeIf { replyLogin != null }?.let { it.login to index }) { (name, at) ->
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.multi_reply_to, reply.login, room?.name ?: replyLogin),
+                stringResource(R.string.multi_reply_to, name, rooms.getOrNull(at)?.name.orEmpty()),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (index >= 0) multiColor(index) else MaterialTheme.colorScheme.onSurface,
+                color = if (at >= 0) multiColor(at) else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -337,21 +340,39 @@ private const val PICKER_SHARE = 0.35f
  * The tiles ([content]) and, when [showChat], the chat beside them (landscape) or under them (portrait). While
  * [typing] (keyboard open; the screen is already above it) the streams shrink to give the chat more room: in
  * portrait the chat takes most of what's left, in landscape it drops its channel chips. The input stays visible.
+ * One layout for all of it: the tiles stay where they are in the composition (built anew, their videos went black for
+ * a moment) and the chat slides in and out beside them.
  */
 @Composable
 fun MultiChatSplit(showChat: Boolean, landscape: Boolean, typing: Boolean = false, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    when {
-        !showChat -> Box(modifier.clipToBounds(), content = content)
-        landscape -> Row(modifier) {
-            Box(Modifier.weight(1f).fillMaxHeight().clipToBounds(), content = content)
-            MultiChatPanel(Modifier.width(320.dp).fillMaxHeight(), compact = typing)
-        }
-        else -> Column(modifier) {
-            Box(Modifier.weight(if (typing) TYPING_TILES_WEIGHT else 1f).fillMaxWidth().clipToBounds(), content = content)
-            MultiChatPanel(Modifier.weight(1f).fillMaxWidth())
+    val open = animateFloatAsState(if (showChat) 1f else 0f, Motion.move(), label = "multiChat")
+    val tilesShare = animateFloatAsState(if (typing) TYPING_TILES_WEIGHT else 1f, Motion.move(), label = "multiTiles")
+    // Kept until it is all the way out.
+    val chatInSight by remember { derivedStateOf { open.value > 0f } }
+    Layout(
+        content = {
+            Box(Modifier.clipToBounds(), content = content)
+            if (showChat || chatInSight) MultiChatPanel(compact = landscape && typing)
+        },
+        modifier = modifier.clipToBounds(),
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val chat = measurables.getOrNull(1)
+        val chatSize = if (landscape) minOf(CHAT_WIDTH.roundToPx(), width) else (height / (1f + tilesShare.value)).roundToInt()
+        val taken = if (chat == null) 0 else (chatSize * open.value).roundToInt()
+        val tiles = measurables[0].measure(if (landscape) Constraints.fixed(width - taken, height) else Constraints.fixed(width, height - taken))
+        // Its full size from the start: it slides in, its lines aren't broken anew on the way.
+        val panel = chat?.measure(if (landscape) Constraints.fixed(chatSize, height) else Constraints.fixed(width, chatSize))
+        layout(width, height) {
+            tiles.place(0, 0)
+            if (landscape) panel?.place(width - taken, 0) else panel?.place(0, height - taken)
         }
     }
 }
+
+/** The chat's width beside the tiles. */
+private val CHAT_WIDTH = 320.dp
 
 /** Portrait, typing: the streams' share of the height next to the chat's 1 (they keep their 16:9 inside). */
 private const val TYPING_TILES_WEIGHT = 0.6f

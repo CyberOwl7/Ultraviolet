@@ -1,5 +1,9 @@
 package app.ultraviolet.ui.channel
 
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.ultraviolet.ui.chat.ChatIdentityButton
 import app.ultraviolet.ui.chat.ChatIdentitySheet
@@ -75,6 +79,8 @@ import app.ultraviolet.emotes.EmoteSuggestions
 import app.ultraviolet.emotes.emoteQueryAt
 import app.ultraviolet.emotes.insertEmote
 import app.ultraviolet.emotes.suggestEmotes
+import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.Motion
 import kotlinx.coroutines.launch
 
 private const val MAX_LENGTH = 500
@@ -188,22 +194,22 @@ internal fun ChatInput(
         return
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).onGloballyPositioned { bounds.input = it }.onFocusChanged { bounds.focused = it.hasFocus }) {
-        if (replyingTo != null) {
+        InputExtra(replyingTo) { name ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.replying_to, replyingTo), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.replying_to, name), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                 IconButton(onClick = { vm.replyTo(null) }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
             }
         }
         EmoteSuggestionRow(value, vm.emotes, plainWords, MAX_LENGTH, onChange = { value = it }, Modifier.fillMaxWidth())
-        if (mention != null && mentions.isNotEmpty()) {
+        InputExtra(mention?.takeIf { mentions.isNotEmpty() }?.let { it to mentions }) { (asked, people) ->
             val avatars by vm.chatterAvatars.collectAsStateWithLifecycle()
             // People, not emotes: a frame in their own colour (and their avatar), so the two rows can't be mixed up.
             val frame = MaterialTheme.colorScheme.secondary
             LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(mentions, key = { it.login }) { chatter ->
+                items(people, key = { it.login }) { chatter ->
                     if (showAvatars) LaunchedEffect(chatter.login) { vm.wantAvatar(chatter) }
                     SuggestionChip(
-                        onClick = { insert("@" + chatter.mention, mention.start, mention.end) },
+                        onClick = { if (asked == mention) insert("@" + chatter.mention, asked.start, asked.end) },
                         label = { Text("@" + chatter.mention, maxLines = 1) },
                         icon = if (showAvatars) ({
                             coil3.compose.AsyncImage(
@@ -304,10 +310,22 @@ internal fun EmoteSuggestionRow(value: TextFieldValue, emotes: ChatEmotes, plain
     val pool = catalog?.usable.orEmpty()
     val query = if (value.selection.collapsed) emoteQueryAt(value.text, value.selection.start, plainWords) else null
     val suggestions = remember(query, pool, usage) { query?.let { suggestEmotes(it.prefix, pool, counts = usage.counts, loose = it.colon) }.orEmpty() }
-    if (query != null && suggestions.isNotEmpty()) {
-        EmoteSuggestions(suggestions, onPick = { onChange(value.withWord(it.name, query.start, query.end, max)) }, modifier)
+    InputExtra(query?.takeIf { suggestions.isNotEmpty() }?.let { it to suggestions }) { (asked, found) ->
+        EmoteSuggestions(found, onPick = { if (asked == query) onChange(value.withWord(it.name, asked.start, asked.end, max)) }, modifier)
     }
 }
+
+/**
+ * A row over the message box while there is a [value] for it: it grows and folds, so the chat above glides instead of
+ * jumping at every other word typed. While it folds, [content] still gets the last value.
+ */
+@Composable
+internal fun <T : Any> InputExtra(value: T?, content: @Composable (T) -> Unit) = Leaving(
+    value,
+    enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+    exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+    content = content,
+)
 
 /** What shows of a hidden message box: a handle to tap or swipe up on (as on the chat itself). */
 @Composable

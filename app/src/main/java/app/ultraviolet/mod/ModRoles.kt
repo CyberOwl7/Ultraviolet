@@ -40,15 +40,19 @@ class ModRoles @Inject constructor(
         val cached = dao.moderatedChannelsNow(me.userId)
         val listed = cached.any { it.channelId == channelId }
         // Listed: recheck now and then (mod status can be taken away). Not listed: recheck sooner.
-        if (age(me.userId, cached) <= if (listed) MAX_AGE_MS else RECHECK_MS) return listed
+        val maxAge = if (listed) MAX_AGE_MS else RECHECK_MS
+        if (age(me.userId, cached) <= maxAge) return listed
+        // Opening a channel asks from several places at once: those who waited take the list the first one fetched.
         // Offline or failing: keep the cached answer.
-        if (runCatching { refresh() }.isFailure) return listed
+        if (runCatching { mutex.withLock { if (age(me.userId, dao.moderatedChannelsNow(me.userId)) > maxAge) fetch() } }.isFailure) return listed
         return dao.moderatedChannelsNow(me.userId).any { it.channelId == channelId }
     }
 
     /** Fetches the list from Twitch and replaces the cache. */
-    suspend fun refresh() = mutex.withLock {
-        val me = session.account ?: return@withLock
+    suspend fun refresh() = mutex.withLock { fetch() }
+
+    private suspend fun fetch() {
+        val me = session.account ?: return
         val now = System.currentTimeMillis()
         val rows = helix.getAllModeratedChannels(me.userId).map {
             ModeratedChannelRow(me.userId, it.broadcasterId, it.broadcasterLogin, it.broadcasterName, now)

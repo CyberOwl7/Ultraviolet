@@ -4,14 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -76,6 +75,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
@@ -597,11 +598,20 @@ private fun MenuDivider() = HorizontalDivider(Modifier.padding(horizontal = 12.d
 private fun HidingBar(visible: Boolean, top: Boolean, gap: Dp, modifier: Modifier, content: @Composable () -> Unit) {
     val bars = WindowInsets.systemBars.asPaddingValues()
     val out = with(LocalDensity.current) { (gap + BAR_SHADOW + if (top) bars.calculateTopPadding() else bars.calculateBottomPadding()).roundToPx() }
-    AnimatedVisibility(
-        visible = visible,
-        enter = slideInVertically(Motion.enter()) { if (top) -(it + out) else it + out },
-        exit = slideOutVertically(Motion.move()) { if (top) -(it + out) else it + out },
-        modifier = modifier,
+    val shown = animateFloatAsState(if (visible) 1f else 0f, if (visible) Motion.enter() else Motion.move(), label = "bar")
+    // Stays composed while away: built anew at every change of scroll direction, it held up the scroll it reacts to.
+    // Not placed, it takes no touches and screen readers skip it.
+    Box(
+        modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) {
+                val part = shown.value
+                if (part > 0f) {
+                    val away = ((1f - part) * (placeable.height + out)).roundToInt()
+                    placeable.placeWithLayer(0, if (top) -away else away)
+                }
+            }
+        },
     ) { content() }
 }
 
