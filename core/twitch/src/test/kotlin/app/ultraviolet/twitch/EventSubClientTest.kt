@@ -125,12 +125,18 @@ class EventSubClientTest {
             val connected = CompletableDeferred<Unit>()
             val first = scope.launch { eventSub.subscribe(listOf(spec("fine"))).collect { if (it == EventSubEvent.Subscribed) connected.complete(Unit) } }
             connected.await()
-            // The second time it is refused for someone else already, and said again.
-            repeat(2) {
+            suspend fun check() {
                 val events = eventSub.subscribe(listOf(spec("fine"), spec("refused"), spec("there"))).take(2).toList()
-                assertEquals(listOf("refused"), events.filterIsInstance<EventSubEvent.Failed>().map { it.spec.type })
-                assertEquals(EventSubEvent.Subscribed, events.last())
+                assertEquals("refused", (events[0] as EventSubEvent.Failed).spec.type)
+                assertEquals(EventSubEvent.Subscribed, events[1])
             }
+            check()
+            // Refused for someone else already: said again.
+            val refused = CompletableDeferred<Unit>()
+            val other = scope.launch { eventSub.subscribe(listOf(spec("refused"))).collect { if (it is EventSubEvent.Failed) refused.complete(Unit) } }
+            refused.await()
+            check()
+            other.cancel()
             first.cancel()
         }
     }

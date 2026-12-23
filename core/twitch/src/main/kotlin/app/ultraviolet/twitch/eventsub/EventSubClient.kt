@@ -83,8 +83,8 @@ class EventSubClient(
     @Volatile private var orphansCheckedAt = 0L
 
     private val notifications = MutableSharedFlow<EventSubMessage.Notification>(extraBufferCapacity = 1024)
-    private val problems = MutableSharedFlow<EventSubEvent.Failed>(extraBufferCapacity = 64)
-    private val sessions = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    /** One flow for both, so that what was refused is always told before [EventSubEvent.Subscribed]. */
+    private val signals = MutableSharedFlow<Signal>(extraBufferCapacity = 64)
     private val _status = MutableStateFlow<ConnectionStatus>(ConnectionStatus.Idle)
     val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
     private val reconnect = Reconnector.seconds()
@@ -98,6 +98,12 @@ class EventSubClient(
     /** The network went away: give up the socket at once instead of waiting for the keepalive timeout. */
     override fun connectionLost() {
         current?.close("Network lost")
+    }
+
+    private sealed interface Signal {
+        class Refused(val event: EventSubEvent.Failed) : Signal
+        /** Twitch answered for all that [only] this collector wants, or (null) for everything on a new session. */
+        class Answered(val only: Any?) : Signal
     }
 
     private class Entry(val spec: SubscriptionSpec) {
@@ -114,16 +120,19 @@ class EventSubClient(
                 if (specs.any { it.matches(n.subscriptionType, n.condition) }) send(EventSubEvent.Notification(n))
             }
         }
+        val own = Any()
         launch(start = CoroutineStart.UNDISPATCHED) {
-            problems.collect { if (it.spec in specs) send(it) }
-        }
-        launch(start = CoroutineStart.UNDISPATCHED) {
-            sessions.collect { if (mutex.withLock { answered(specs) }) send(EventSubEvent.Subscribed) }
+            signals.collect { s ->
+                when (s) {
+                    is Signal.Refused -> if (s.event.spec in specs) send(s.event)
+                    is Signal.Answered ->
+                        if ((s.only == null || s.only === own) && mutex.withLock { answered(specs) }) send(EventSubEvent.Subscribed)
+                }
+            }
         }
         // Refused for someone else before: not asked for again on this session, so said here.
         mutex.withLock { specs.mapNotNull { s -> failed[s]?.let { EventSubEvent.Failed(s, it) } } }.forEach { send(it) }
-        val ready = register(specs)
-        if (ready) send(EventSubEvent.Subscribed)
+        if (register(specs)) signals.emit(Signal.Answered(own))
         try {
             awaitCancellation()
         } finally {
@@ -211,7 +220,7 @@ class EventSubClient(
                 // socket and this request went together) is no refusal: the next session subscribes again. Reported
                 // as one, chat fell back to anonymous IRC for the rest of its time on screen.
                 val refused = mutex.withLock { isCurrent(session, entry).also { if (it) failed[entry.spec] = reason } }
-                if (refused) problems.emit(EventSubEvent.Failed(entry.spec, reason))
+                if (refused) signals.emit(Signal.Refused(EventSubEvent.Failed(entry.spec, reason)))
             }
         }
     }
@@ -308,7 +317,7 @@ class EventSubClient(
                             }
                         }
                         createAll(message.sessionId, toCreate)
-                        sessions.emit(Unit)
+                        signals.emit(Signal.Answered(only = null))
                     }
                 }
                 is EventSubMessage.Reconnect -> return Outcome.Reconnect(message.reconnectUrl)
@@ -322,7 +331,7 @@ class EventSubClient(
                             failed[it.spec] = reason
                         }
                     }
-                    if (entry != null) problems.emit(EventSubEvent.Failed(entry.spec, reason))
+                    if (entry != null) signals.emit(Signal.Refused(EventSubEvent.Failed(entry.spec, reason)))
                 }
                 EventSubMessage.Keepalive, is EventSubMessage.Unknown, null -> Unit
             }
