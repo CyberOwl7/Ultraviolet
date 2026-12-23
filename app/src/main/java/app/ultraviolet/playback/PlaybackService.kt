@@ -813,7 +813,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** [newSession]: another channel; a reload of the same one keeps the counters and the governor's state. */
-    private fun resetStats(newSession: Boolean = true, channel: String? = lastMediaId) {
+    private fun resetStats(newSession: Boolean, channel: String?) {
         skipOnReady = true
         streamHasPrefetch = null
         speedControl.reset(newSession, channel)

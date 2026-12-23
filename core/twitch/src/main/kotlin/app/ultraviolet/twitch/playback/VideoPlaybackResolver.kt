@@ -20,7 +20,7 @@ import okhttp3.Request
 import kotlin.random.Random
 
 /** A past broadcast, highlight or upload, ready to play: its HLS master playlist. */
-data class VideoPlayback(val url: String, val authenticated: Boolean)
+data class VideoPlayback(val url: String)
 
 /** A clip's MP4 files, best first ([Quality.label] e.g. "1080p60"). */
 data class ClipPlayback(val qualities: List<Quality>) {
@@ -53,7 +53,7 @@ class VideoPlaybackResolver(
 
     /** Video [id]'s master playlist URL (checked: usher answers it). */
     suspend fun video(id: String): VideoPlayback {
-        val (data, authenticated) = askWithLoginThenWithout(id) { auth, persisted -> videoTokenRequest(id, auth, persisted) }
+        val data = askWithLoginThenWithout(id) { auth, persisted -> videoTokenRequest(id, auth, persisted) }
         val token = data["videoPlaybackAccessToken"] as? JsonObject ?: throw VideoPlaybackException.NotFound(id)
         val value = token.string("value") ?: throw VideoPlaybackException.NotFound(id)
         val signature = token.string("signature") ?: throw VideoPlaybackException.NotFound(id)
@@ -70,7 +70,7 @@ class VideoPlaybackResolver(
             .build()
         http.newCall(Request.Builder().url(url).build()).await().use {
             when {
-                it.isSuccessful -> return VideoPlayback(url.toString(), authenticated)
+                it.isSuccessful -> return VideoPlayback(url.toString())
                 it.code == 403 -> throw VideoPlaybackException.SubscribersOnly(id)
                 it.code == 404 -> throw VideoPlaybackException.NotFound(id)
                 else -> throw TwitchApiException(it.code, "Video playlist request failed")
@@ -80,7 +80,7 @@ class VideoPlaybackResolver(
 
     /** Clip [slug]'s files, best quality first. */
     suspend fun clip(slug: String): ClipPlayback {
-        val (data, _) = askWithLoginThenWithout(slug) { auth, persisted -> if (persisted) clipTokenRequest(slug, auth) else null }
+        val data = askWithLoginThenWithout(slug) { auth, persisted -> if (persisted) clipTokenRequest(slug, auth) else null }
         val clip = data["clip"] as? JsonObject ?: throw VideoPlaybackException.NotFound(slug)
         val token = clip["playbackAccessToken"] as? JsonObject
         val value = token?.string("value")
@@ -105,21 +105,18 @@ class VideoPlaybackResolver(
     /**
      * Asks with the twitch.tv login first, then without it when Twitch won't take it (expired, or an integrity check
      * only its website passes); each time the persisted query, then the written-out one (if [request] has one) when
-     * Twitch no longer knows the hash. The answer's "data", and whether it was asked with the login.
+     * Twitch no longer knows the hash. The answer's "data".
      */
-    private suspend fun askWithLoginThenWithout(
-        id: String,
-        request: (auth: String?, persisted: Boolean) -> Request?,
-    ): Pair<JsonObject, Boolean> {
+    private suspend fun askWithLoginThenWithout(id: String, request: (auth: String?, persisted: Boolean) -> Request?): JsonObject {
         val login = webAuthToken()?.takeIf { it.isNotBlank() }
         if (login != null) {
             try {
-                return ask(id, login, request) to true
+                return ask(id, login, request)
             } catch (e: LoginRefused) {
                 // Asked again without it below.
             }
         }
-        return ask(id, null, request) to false
+        return ask(id, null, request)
     }
 
     private class LoginRefused : Exception()
