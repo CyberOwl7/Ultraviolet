@@ -4,6 +4,7 @@ import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.gqlRequest
+import app.ultraviolet.twitch.playback.PlaybackResolver.Companion.putPersistedQuery
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -48,10 +49,7 @@ class VideoPlaybackResolver(
     private val webAuthToken: () -> String? = { null },
     private val random: Random = Random.Default,
 ) {
-    private val deviceId: String = buildString {
-        val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
-        repeat(32) { append(chars[random.nextInt(chars.length)]) }
-    }
+    private val deviceId: String = PlaybackResolver.newDeviceId(random)
 
     /** Video [id]'s master playlist URL (checked: usher answers it). */
     suspend fun video(id: String): VideoPlayback {
@@ -144,26 +142,7 @@ class VideoPlaybackResolver(
 
     private fun videoTokenRequest(id: String, auth: String?, persisted: Boolean): Request = gqlRequest(
         gqlUrl, PlaybackResolver.WEB_PLAYER_CLIENT_ID,
-        buildJsonObject {
-            put("operationName", "PlaybackAccessToken")
-            if (!persisted) put("query", VIDEO_TOKEN_QUERY)
-            putJsonObject("variables") {
-                put("login", "")
-                put("isLive", false)
-                put("isVod", true)
-                put("vodID", id)
-                put("playerType", "site")
-                put("platform", "web")
-            }
-            if (persisted) {
-                putJsonObject("extensions") {
-                    putJsonObject("persistedQuery") {
-                        put("version", 1)
-                        put("sha256Hash", PlaybackResolver.PERSISTED_QUERY_HASH)
-                    }
-                }
-            }
-        },
+        PlaybackResolver.tokenRequestBody(login = "", vodId = id, PlayerIdentity("site", "web"), persisted),
         auth = auth,
         headers = mapOf("X-Device-Id" to deviceId),
     )
@@ -177,12 +156,7 @@ class VideoPlaybackResolver(
                 put("platform", "web")
                 putJsonArray("supportedCodecs") { add(JsonPrimitive("AVC")) }
             }
-            putJsonObject("extensions") {
-                putJsonObject("persistedQuery") {
-                    put("version", 1)
-                    put("sha256Hash", CLIP_TOKEN_HASH)
-                }
-            }
+            putPersistedQuery(CLIP_TOKEN_HASH)
         },
         auth = auth,
         headers = mapOf("X-Device-Id" to deviceId),
@@ -193,19 +167,5 @@ class VideoPlaybackResolver(
     private companion object {
         /** The website's clip token query (as Xtra sends it, 2026). */
         const val CLIP_TOKEN_HASH = "c5ca7c4143e42f257b91b97b37fbb19206460f42f564a02095bb504fd0a31af8"
-
-        /** The VOD half of the website's PlaybackAccessToken query, for when Twitch no longer knows its hash. */
-        val VIDEO_TOKEN_QUERY = """
-            query PlaybackAccessToken(${'$'}login: String!, ${'$'}isLive: Boolean!, ${'$'}vodID: ID!, ${'$'}isVod: Boolean!, ${'$'}playerType: String!, ${'$'}platform: String!) {
-              streamPlaybackAccessToken(channelName: ${'$'}login, params: {platform: ${'$'}platform, playerBackend: "mediaplayer", playerType: ${'$'}playerType}) @include(if: ${'$'}isLive) {
-                value
-                signature
-              }
-              videoPlaybackAccessToken(id: ${'$'}vodID, params: {platform: ${'$'}platform, playerBackend: "mediaplayer", playerType: ${'$'}playerType}) @include(if: ${'$'}isVod) {
-                value
-                signature
-              }
-            }
-        """.trimIndent()
     }
 }
