@@ -17,7 +17,7 @@ data class EmoteMatch(val tier: Int, val exactCase: Boolean, val at: Int, val sp
         /** How [name] matches [query] (any case), or null when it doesn't. */
         fun of(name: String, query: String, loose: Boolean = false): EmoteMatch? {
             val q = query
-            if (q.isEmpty() || q.length > name.length) return null
+            if (q.isEmpty() || !mayMatch(name, q)) return null
             if (name.equals(q, ignoreCase = true)) return EmoteMatch(0, name == q, 0)
             if (name.startsWith(q, ignoreCase = true)) return EmoteMatch(1, name.startsWith(q), 0)
             // Every place it occurs: the first one at a word's start wins, else the first one anywhere.
@@ -33,6 +33,20 @@ data class EmoteMatch(val tier: Int, val exactCase: Boolean, val at: Int, val sp
             if (q.length >= 2) wordStarts(name, q)?.let { return EmoteMatch(4, false, it) }
             if (q.length >= MIN_INSIDE) inOrder(name, q)?.let { (at, spread) -> return EmoteMatch(5, false, at, spread) }
             return null
+        }
+
+        /**
+         * Whether [query]'s letters are all in [name] in order (any case), as every tier needs. False for nearly all of a
+         * channel's thousands of emotes on each keystroke, so it goes first, in one pass and without allocating.
+         */
+        fun mayMatch(name: String, query: String): Boolean {
+            if (query.length > name.length) return false
+            var n = 0
+            for (c in query) {
+                while (n < name.length && !name[n].equals(c, ignoreCase = true)) n++
+                if (n++ >= name.length) return false
+            }
+            return true
         }
 
         /**

@@ -2,6 +2,7 @@ package app.ultraviolet.twitch
 
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatRepository
+import app.ultraviolet.twitch.eventsub.ConnectionStatus
 import app.ultraviolet.twitch.eventsub.EventSubClient
 import app.ultraviolet.twitch.eventsub.EventSubEvent
 import app.ultraviolet.twitch.eventsub.SubscriptionSpec
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -138,6 +140,54 @@ class EventSubClientTest {
             check()
             other.cancel()
             first.cancel()
+        }
+    }
+
+    /** A server whose answers to new subscriptions wait for [gate]; [waiting] counts those asked for, [deleted] the ones ended. */
+    private fun gatedServer(gate: CountDownLatch, waiting: CountDownLatch, deleted: CountDownLatch) = object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse = when {
+            request.url.encodedPath == "/ws" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    webSocket.send(Fixtures.welcome("s-1"))
+                }
+            }).build()
+            request.method == "DELETE" -> MockResponse.Builder().code(204).build().also { deleted.countDown() }
+            request.method == "GET" -> MockResponse.Builder().code(200).body("""{"data":[],"pagination":{}}""").build()
+            else -> {
+                val type = Regex("\"type\":\"([^\"]+)\"").find(request.body!!.utf8())!!.groupValues[1]
+                if (type != "first") {
+                    waiting.countDown()
+                    gate.await(10, TimeUnit.SECONDS)
+                }
+                MockResponse.Builder().code(202).body(Fixtures.subscriptionCreated(type)).build()
+            }
+        }
+    }
+
+    @Test
+    fun `subscriptions are created side by side, and a collector leaving meanwhile leaves nothing behind`() = runBlocking {
+        val gate = CountDownLatch(1)
+        val waiting = CountDownLatch(3)
+        val deleted = CountDownLatch(4) // the first one, and the three under way
+        server.dispatcher = gatedServer(gate, waiting, deleted)
+        server.start()
+        val http = OkHttpClient()
+        val helix = HelixClient(http, "client", Fixtures.FakeTokens(), server.url("/helix").toString())
+        val eventSub = EventSubClient(http, helix, scope, server.url("/ws").toString().replace("http", "ws"))
+        fun spec(type: String) = SubscriptionSpec(type, "1", mapOf("broadcaster_user_id" to "1"))
+
+        withTimeout(20_000) {
+            val connected = CompletableDeferred<Unit>()
+            val first = scope.launch { eventSub.subscribe(listOf(spec("first"))).collect { if (it == EventSubEvent.Subscribed) connected.complete(Unit) } }
+            connected.await()
+            val leaving = scope.launch { eventSub.subscribe(listOf("a", "b", "c", "d").map(::spec)).collect {} }
+            assertTrue("not asked for at once", waiting.await(5, TimeUnit.SECONDS))
+            leaving.cancelAndJoin()
+            gate.countDown()
+            first.cancelAndJoin()
+            // Nobody listens any more: the connection closes, and what was created is deleted.
+            eventSub.status.first { it == ConnectionStatus.Idle }
+            assertTrue("subscriptions left behind", deleted.await(5, TimeUnit.SECONDS))
         }
     }
 }

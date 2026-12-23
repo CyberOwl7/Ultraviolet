@@ -155,12 +155,9 @@ class BackupStreams(
         )
     }
 
-    private suspend fun fetch(url: String): String {
-        val response = http.newCall(Request.Builder().url(url).build()).await()
-        return response.use {
-            if (!it.isSuccessful) throw TwitchApiException(it.code, "Backup playlist request failed")
-            it.body.string()
-        }
+    private suspend fun fetch(url: String): String = http.newCall(Request.Builder().url(url).build()).await {
+        if (!it.isSuccessful) throw TwitchApiException(it.code, "Backup playlist request failed")
+        it.body.string()
     }
 
     companion object {

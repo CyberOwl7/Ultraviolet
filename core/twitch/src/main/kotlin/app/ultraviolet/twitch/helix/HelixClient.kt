@@ -4,6 +4,7 @@ import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.answer
 import app.ultraviolet.twitch.auth.TokenProvider
+import app.ultraviolet.twitch.parsing
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -130,14 +131,17 @@ class HelixClient(
     // (helix/HelixModeration.kt, helix/HelixStreamManager.kt, ...) without all editing this one.
 
     @PublishedApi internal suspend inline fun <reified T> get(path: String, noinline query: HttpUrl.Builder.() -> Unit = {}): T =
-        TwitchJson.decodeFromString(sendRaw("GET", path, null, query))
+        send("GET", path, null, query)
 
     @PublishedApi internal suspend inline fun <reified T> send(
         method: String,
         path: String,
         body: RequestBody?,
         noinline query: HttpUrl.Builder.() -> Unit = {},
-    ): T = TwitchJson.decodeFromString(sendRaw(method, path, body, query))
+    ): T {
+        val text = sendRaw(method, path, body, query)
+        return parsing { TwitchJson.decodeFromString<T>(text) }
+    }
 
     @PublishedApi internal suspend fun sendRaw(
         method: String,

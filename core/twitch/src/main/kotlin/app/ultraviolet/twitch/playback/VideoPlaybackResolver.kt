@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.playback
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.answer
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.gqlRequest
 import app.ultraviolet.twitch.playback.PlaybackResolver.Companion.putPersistedQuery
@@ -124,15 +125,14 @@ class VideoPlaybackResolver(
     private suspend fun ask(id: String, auth: String?, request: (String?, Boolean) -> Request?): JsonObject {
         for (persisted in listOf(true, false)) {
             val call = request(auth, persisted) ?: break
-            val response = http.newCall(call).await()
-            val text = response.use { it.body.string() }
+            val (code, text) = http.answer(call)
             val integrity = PlaybackResolver.isIntegrity(text)
-            if (auth != null && (response.code == 401 || response.code == 403 || integrity)) throw LoginRefused()
+            if (auth != null && (code == 401 || code == 403 || integrity)) throw LoginRefused()
             if (integrity) throw VideoPlaybackException.IntegrityRequired(id)
-            if (!response.isSuccessful) throw TwitchApiException(response.code, "Playback token request failed")
+            if (code !in 200..299) throw TwitchApiException(code, "Playback token request failed")
             if (persisted && "PersistedQueryNotFound" in text) continue
             val root = TwitchJson.parseToJsonElement(text) as? JsonObject ?: break
-            return root["data"] as? JsonObject ?: throw TwitchApiException(response.code, "Unexpected playback token response")
+            return root["data"] as? JsonObject ?: throw TwitchApiException(code, "Unexpected playback token response")
         }
         throw TwitchApiException(200, "Twitch no longer answers this request")
     }
