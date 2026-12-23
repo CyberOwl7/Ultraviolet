@@ -112,11 +112,7 @@ class EmoteRepository(
 
     /** The entry in memory, else the one on disk (which then counts from when it was saved). */
     private suspend fun known(key: String): Entry? = cache[key] ?: store?.let { s ->
-        val stored = catching {
-            s.read(key)
-        }.orElse { _ ->
-            null
-        } ?: return@let null
+        val stored = catching { s.read(key) }.getOrNull() ?: return@let null
         Entry(stored.emotes, stored.savedAt, failed = false, stored.validators).also { cache.putIfAbsent(key, it) }
     }
 

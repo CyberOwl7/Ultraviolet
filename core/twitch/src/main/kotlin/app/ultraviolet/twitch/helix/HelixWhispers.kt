@@ -1,10 +1,10 @@
 package app.ultraviolet.twitch.helix
 
 import app.ultraviolet.twitch.eventsub.SubscriptionSpec
+import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 // Whispers: scope user:manage:whispers (requested at login since the start, so nobody has to log in again). Twitch
@@ -39,7 +39,7 @@ object WhisperEvents {
     /** The whisper in a `user.whisper.message` event; null without a sender or text. */
     fun parse(event: JsonObject): Whisper? {
         val from = event.str("from_user_id") ?: return null
-        val text = event["whisper"]?.let { runCatching { it.jsonObject }.getOrNull() }?.str("text") ?: return null
+        val text = event.obj("whisper")?.str("text") ?: return null
         val login = event.str("from_user_login").orEmpty()
         return Whisper(
             id = event.str("whisper_id").orEmpty(),

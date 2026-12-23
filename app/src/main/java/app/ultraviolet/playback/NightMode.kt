@@ -29,18 +29,15 @@ object NightMode {
     val on: StateFlow<Boolean> = _on.asStateFlow()
 
     /** Read by the audio thread for every buffer. */
-    @Volatile var enabled: Boolean = false
-        private set
+    val enabled: Boolean get() = _on.value
 
     fun install(context: Context) {
         val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         prefs = p
-        enabled = p.getBoolean(KEY, false)
-        _on.value = enabled
+        _on.value = p.getBoolean(KEY, false)
     }
 
     fun set(on: Boolean) {
-        enabled = on
         _on.value = on
         prefs?.edit()?.putBoolean(KEY, on)?.apply()
         DebugLog.log("playback", "Night mode ${if (on) "on" else "off"}")

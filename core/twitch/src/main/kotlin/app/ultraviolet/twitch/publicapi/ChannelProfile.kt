@@ -1,12 +1,11 @@
 package app.ultraviolet.twitch.publicapi
 
-import app.ultraviolet.twitch.live.obj
+import app.ultraviolet.twitch.live.bool
+import app.ultraviolet.twitch.live.int
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.str
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.intOrNull
 
 /**
  * What a channel's page shows that Twitch's API doesn't have (or not without being the channel's mod): the banner,
@@ -56,20 +55,19 @@ internal object ChannelProfileGql {
 
     /** The side bar's "similar streamers" shelf of a SideNav answer (the first shelf with "similar" in its id). */
     fun suggestions(data: JsonObject): List<ChannelProfile.Suggestion> {
-        val shelves = (data.obj("sideNav")?.obj("sections")?.get("edges") as? JsonArray).orEmpty()
-            .mapNotNull { (it as? JsonObject)?.obj("node") }
+        val shelves = data.obj("sideNav")?.obj("sections")?.objects("edges").orEmpty().mapNotNull { it.obj("node") }
         val similar = shelves.firstOrNull { it.str("id")?.contains("similar", ignoreCase = true) == true } ?: return emptyList()
-        return (similar.obj("content")?.get("edges") as? JsonArray).orEmpty().mapNotNull { e ->
-            val node = (e as? JsonObject)?.obj("node") ?: return@mapNotNull null
+        return similar.obj("content")?.objects("edges").orEmpty().mapNotNull { edge ->
+            val node = edge.obj("node") ?: return@mapNotNull null
             val b = node.obj("broadcaster") ?: return@mapNotNull null
-            val login = b.str("login")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val login = b.text("login") ?: return@mapNotNull null
             ChannelProfile.Suggestion(
                 login = login,
-                displayName = b.str("displayName")?.takeIf { it.isNotBlank() } ?: login,
-                profileImageUrl = b.str("profileImageURL")?.takeIf { it.isNotBlank() },
+                displayName = b.text("displayName") ?: login,
+                profileImageUrl = b.text("profileImageURL"),
                 title = b.obj("broadcastSettings")?.str("title").orEmpty(),
-                game = node.obj("game")?.str("displayName")?.takeIf { it.isNotBlank() },
-                viewers = (node["viewersCount"] as? JsonPrimitive)?.intOrNull ?: 0,
+                game = node.obj("game")?.text("displayName"),
+                viewers = node.int("viewersCount") ?: 0,
             )
         }.distinctBy { it.login.lowercase() }
     }
@@ -91,7 +89,7 @@ internal object ChannelProfileGql {
 
     /** The `user` of a [QUERY] answer; null when there's no such channel. */
     fun parse(data: JsonObject): ChannelProfile? {
-        val u = data["user"] as? JsonObject ?: return null
+        val u = data.obj("user") ?: return null
         val id = u.str("id")?.takeIf { it.isNotEmpty() } ?: return null
         val stream = u.obj("stream")
         val roles = u.obj("roles")
@@ -100,37 +98,37 @@ internal object ChannelProfileGql {
             login = u.str("login").orEmpty(),
             displayName = u.str("displayName").orEmpty(),
             description = u.str("description").orEmpty().trim(),
-            profileImageUrl = u.str("profileImageURL")?.takeIf { it.isNotBlank() },
-            bannerUrl = u.str("bannerImageURL")?.takeIf { it.isNotBlank() },
-            createdAt = u.str("createdAt")?.takeIf { it.isNotBlank() },
-            followers = (u.obj("followers")?.get("totalCount") as? JsonPrimitive)?.intOrNull,
-            lastBroadcastAt = u.obj("lastBroadcast")?.str("startedAt")?.takeIf { it.isNotBlank() },
-            partner = (roles?.get("isPartner") as? JsonPrimitive)?.booleanOrNull == true,
-            affiliate = (roles?.get("isAffiliate") as? JsonPrimitive)?.booleanOrNull == true,
+            profileImageUrl = u.text("profileImageURL"),
+            bannerUrl = u.text("bannerImageURL"),
+            createdAt = u.text("createdAt"),
+            followers = u.obj("followers")?.int("totalCount"),
+            lastBroadcastAt = u.obj("lastBroadcast")?.text("startedAt"),
+            partner = roles?.bool("isPartner") == true,
+            affiliate = roles?.bool("isAffiliate") == true,
             live = stream?.takeIf { it.str("id") != null }?.let { s ->
                 ChannelProfile.Live(
                     title = s.str("title").orEmpty(),
-                    game = s.obj("game")?.str("displayName")?.takeIf { it.isNotBlank() },
-                    viewers = (s["viewersCount"] as? JsonPrimitive)?.intOrNull ?: 0,
+                    game = s.obj("game")?.text("displayName"),
+                    viewers = s.int("viewersCount") ?: 0,
                     startedAt = s.str("createdAt"),
                 )
             },
-            socials = (u.obj("channel")?.get("socialMedias") as? JsonArray).orEmpty().mapNotNull { e ->
-                val o = e as? JsonObject ?: return@mapNotNull null
+            socials = u.obj("channel")?.objects("socialMedias").orEmpty().mapNotNull { o ->
                 val url = o.str("url")?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
-                ChannelProfile.SocialLink(o.str("title")?.takeIf { it.isNotBlank() } ?: url, url)
+                ChannelProfile.SocialLink(o.text("title") ?: url, url)
             },
-            panels = (u["panels"] as? JsonArray).orEmpty().mapNotNull { e ->
-                val o = e as? JsonObject ?: return@mapNotNull null
-                val panel = ChannelProfile.Panel(
-                    title = o.str("title")?.takeIf { it.isNotBlank() },
-                    imageUrl = o.str("imageURL")?.takeIf { it.isNotBlank() },
-                    linkUrl = o.str("linkURL")?.takeIf { it.isNotBlank() },
-                    description = o.str("description")?.takeIf { it.isNotBlank() },
+            panels = u.objects("panels").map { o ->
+                ChannelProfile.Panel(
+                    title = o.text("title"),
+                    imageUrl = o.text("imageURL"),
+                    linkUrl = o.text("linkURL"),
+                    description = o.text("description"),
                 )
-                panel.takeIf { it.title != null || it.imageUrl != null || it.description != null }
-            },
-            team = u.obj("primaryTeam")?.str("displayName")?.takeIf { it.isNotBlank() },
+            }.filter { it.title != null || it.imageUrl != null || it.description != null },
+            team = u.obj("primaryTeam")?.text("displayName"),
         )
     }
+
+    /** [str], with a blank text counting as none. */
+    private fun JsonObject.text(key: String): String? = str(key)?.takeIf { it.isNotBlank() }
 }

@@ -7,6 +7,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,6 +25,7 @@ import app.ultraviolet.twitch.helix.blockUser
 import app.ultraviolet.twitch.helix.getBlockedUsers
 import app.ultraviolet.twitch.helix.unblockUser
 import app.ultraviolet.twitch.publicapi.ViewerGql
+import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.formatFullTime
 import app.ultraviolet.ui.channel.sentAtMillis
 import app.ultraviolet.ui.common.Avatar
@@ -112,6 +115,25 @@ class ViewerCards @Inject constructor(
 
     /** Whether [userId] is blocked, if the block list was loaded (it is with the first user card). */
     fun blockedState(userId: String): Boolean? = blockedIds?.let { userId in it }
+}
+
+/**
+ * Their messages, newest first, each with whether it was deleted: those in [lines] (the phone's log may not have them
+ * yet), then the log's.
+ */
+@Composable
+internal fun rememberCardHistory(card: ViewerCardUi, lines: List<ChatLine>): List<Pair<ChatMessage, Boolean>> {
+    val m = card.message
+    // Derived, so a busy chat redraws the card only when something of theirs changes.
+    val inChat = remember(lines, m.userId, m.channelId) {
+        derivedStateOf {
+            lines.mapNotNull { line ->
+                (line as? ChatLine.Message)?.takeIf { it.message.userId == m.userId && it.message.channelId == m.channelId }
+                    ?.let { it.message to it.deleted }
+            }.asReversed()
+        }
+    }.value
+    return remember(inChat, card.history) { (inChat + card.history).distinctBy { it.first.id } }
 }
 
 /** The card's top: avatar and names, then [below] (the multi-view says which channel). */

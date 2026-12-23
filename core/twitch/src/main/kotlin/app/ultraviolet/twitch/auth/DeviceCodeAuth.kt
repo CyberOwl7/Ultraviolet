@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.auth
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.answer
 import app.ultraviolet.twitch.await
 import kotlinx.coroutines.delay
 import kotlinx.serialization.SerialName
@@ -79,21 +80,16 @@ class DeviceCodeAuth(
                 .add("device_code", code.deviceCode)
                 .add("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
                 .build()
-            val response = try {
-                http.newCall(Request.Builder().url("$baseUrl/oauth2/token").post(body).build()).await()
+            val (status, text) = try {
+                http.answer(Request.Builder().url("$baseUrl/oauth2/token").post(body).build())
             } catch (_: IOException) {
                 continue
             }
-            val text = try {
-                response.use { it.body.string() }
-            } catch (_: IOException) {
-                continue
-            }
-            if (response.isSuccessful) return DeviceCodeResult.Success(parseTokens(text))
+            if (status in 200..299) return DeviceCodeResult.Success(parseTokens(text))
             // Twitch having trouble (5xx) is no answer about the code either: ask again at the next poll, and
             // more slowly when it says the polls come too fast (429).
-            if (response.code >= 500) continue
-            if (response.code == 429) {
+            if (status >= 500) continue
+            if (status == 429) {
                 interval += 5
                 continue
             }
@@ -102,7 +98,7 @@ class DeviceCodeAuth(
                 "slow_down" -> interval += 5
                 "expired_token", "invalid device code" -> return DeviceCodeResult.Expired
                 "access_denied" -> return DeviceCodeResult.Denied
-                else -> throw TwitchApiException(response.code, errorMessage(text) ?: text)
+                else -> throw refusal(status, text)
             }
         }
         return DeviceCodeResult.Expired
@@ -122,10 +118,9 @@ class DeviceCodeAuth(
     suspend fun validate(accessToken: String): TokenOwner? {
         val request = Request.Builder().url("$baseUrl/oauth2/validate")
             .header("Authorization", "OAuth $accessToken").build()
-        val response = http.newCall(request).await()
-        val text = response.use { it.body.string() }
-        if (response.code == 401) return null
-        if (!response.isSuccessful) throw TwitchApiException(response.code, errorMessage(text) ?: text)
+        val (status, text) = http.answer(request)
+        if (status == 401) return null
+        if (status !in 200..299) throw refusal(status, text)
         val r = TwitchJson.decodeFromString<ValidateResponse>(text)
         return TokenOwner(r.userId, r.login, r.scopes, r.expiresIn)
     }
@@ -139,9 +134,8 @@ class DeviceCodeAuth(
     }
 
     private suspend fun post(path: String, body: FormBody): String {
-        val response = http.newCall(Request.Builder().url(baseUrl + path).post(body).build()).await()
-        val text = response.use { it.body.string() }
-        if (!response.isSuccessful) throw TwitchApiException(response.code, errorMessage(text) ?: text)
+        val (status, text) = http.answer(Request.Builder().url(baseUrl + path).post(body).build())
+        if (status !in 200..299) throw refusal(status, text)
         return text
     }
 
@@ -149,6 +143,8 @@ class DeviceCodeAuth(
         val r = TwitchJson.decodeFromString<TokenResponse>(json)
         return TokenSet(r.accessToken, r.refreshToken, now() + r.expiresIn, r.scope)
     }
+
+    private fun refusal(status: Int, text: String) = TwitchApiException(status, errorMessage(text) ?: text)
 
     private fun errorMessage(json: String): String? =
         runCatching { TwitchJson.decodeFromString<ErrorResponse>(json).message }.getOrNull()
@@ -179,5 +175,5 @@ class DeviceCodeAuth(
     )
 
     @Serializable
-    private data class ErrorResponse(val status: Int = 0, val message: String? = null)
+    private data class ErrorResponse(val message: String? = null)
 }

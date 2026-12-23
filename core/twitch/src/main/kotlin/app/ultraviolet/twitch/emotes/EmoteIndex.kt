@@ -1,6 +1,5 @@
 package app.ultraviolet.twitch.emotes
 
-import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 
@@ -25,13 +24,6 @@ class EmoteIndex(unordered: List<EmoteSet>, val failed: Set<EmoteProvider> = emp
     val isEmpty: Boolean get() = byName.isEmpty()
 
     operator fun get(name: String): Emote? = byName[name]
-
-    fun resolve(event: ChatEvent): ChatEvent = when {
-        isEmpty -> event
-        event is ChatEvent.Message -> event.copy(message = resolve(event.message))
-        event is ChatEvent.Notice && event.userMessage != null -> event.copy(userMessage = resolve(event.userMessage))
-        else -> event
-    }
 
     fun resolve(message: ChatMessage): ChatMessage {
         val fragments = resolve(message.fragments)
@@ -87,16 +79,10 @@ class EmoteIndex(unordered: List<EmoteSet>, val failed: Set<EmoteProvider> = emp
         return pieces
     }
 
-    /**
-     * This index with [provider]'s channel set changed live: emotes with an ID in [removedIds] or in [replaced] go,
-     * then [replaced] (renamed ones) and [added] come in. A channel set is created if there was none.
-     */
+    /** This index with [provider]'s channel set [changed] live. A channel set is created if there was none. */
     fun withChannelChanges(provider: EmoteProvider, added: List<Emote>, removedIds: Collection<String>, replaced: List<Emote> = emptyList()): EmoteIndex {
-        val drop = removedIds.toHashSet() + replaced.map { it.id }
         val old = sets.firstOrNull { it.channel && it.provider == provider }
-        val kept = old?.emotes.orEmpty().filter { it.id !in drop }
-        val keptIds = kept.mapTo(HashSet()) { it.id }
-        val emotes = kept + (replaced + added).filter { keptIds.add(it.id) }
+        val emotes = old?.emotes.orEmpty().changed(added, removedIds, replaced)
         val others = sets.filter { it !== old }
         return EmoteIndex(others + EmoteSet(provider, channel = true, emotes = emotes), failed)
     }
@@ -104,4 +90,15 @@ class EmoteIndex(unordered: List<EmoteSet>, val failed: Set<EmoteProvider> = emp
     companion object {
         val Empty = EmoteIndex(emptyList())
     }
+}
+
+/**
+ * A set's emotes after a live change: those with an ID in [removedIds] or in [replaced] go, then [replaced] (renamed
+ * ones) and [added] come in, each ID once.
+ */
+fun List<Emote>.changed(added: List<Emote>, removedIds: Collection<String>, replaced: List<Emote>): List<Emote> {
+    val drop = removedIds.toHashSet() + replaced.map { it.id }
+    val kept = filter { it.id !in drop }
+    val ids = kept.mapTo(HashSet()) { it.id }
+    return kept + (replaced + added).filter { ids.add(it.id) }
 }

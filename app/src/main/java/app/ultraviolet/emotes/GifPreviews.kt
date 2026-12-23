@@ -25,14 +25,12 @@ import androidx.compose.ui.unit.sp
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.emotes.GifLink
 import app.ultraviolet.twitch.emotes.GifLinks
-import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.Browser
 import coil3.compose.AsyncImage
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
 
@@ -77,19 +75,9 @@ private fun GifPreview(link: GifLink) {
     val image by produceState(link.image ?: GifPreviews.tenor[link.link]?.ifEmpty { null }, link) {
         if (value != null || !link.needsLookup || GifPreviews.tenor.containsKey(link.link)) return@produceState
         val http = EntryPointAccessors.fromApplication(context.applicationContext, GifPreviewEntryPoint::class.java).http()
-        val found = catching {
-            // The animated GIF from the page's metadata; Tenor's oEmbed still picture if the page has none.
-            val gif = try {
-                GifLinks.tenorGif(http, link.link)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-            gif ?: GifLinks.tenorImage(http, link.link)
-        }.orElse { _ ->
-            null
-        }
+        // The animated GIF from the page's metadata; Tenor's oEmbed still picture if the page has none.
+        val found = catching { GifLinks.tenorGif(http, link.link) }.getOrNull()
+            ?: catching { GifLinks.tenorImage(http, link.link) }.getOrNull()
         GifPreviews.tenor[link.link] = found.orEmpty()
         value = found
     }
