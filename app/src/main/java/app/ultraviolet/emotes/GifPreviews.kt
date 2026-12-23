@@ -7,22 +7,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.emotes.GifLink
 import app.ultraviolet.twitch.emotes.GifLinks
 import app.ultraviolet.ui.common.Browser
@@ -35,11 +40,13 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Optional previews of GIF links in chat (Settings, off by default). When off, nothing about a link is fetched.
- * [enabled] is snapshot state, so chat rows redraw when the setting changes; ChatEmotes keeps it in sync.
+ * GIFs in chat: optional previews of links to them ([enabled]; Settings, off by default: when off, nothing about a link is
+ * fetched) and the ones sent with Twitch's own picker ([chatGifs], on by default). Both are snapshot state, so chat rows
+ * redraw when a setting changes; ChatEmotes keeps them in sync.
  */
 object GifPreviews {
     var enabled by mutableStateOf(false)
+    var chatGifs by mutableStateOf(true)
 
     /** Tenor page -> preview image ("" = Tenor had none), for the app's run. */
     internal val tenor = ConcurrentHashMap<String, String>()
@@ -61,7 +68,44 @@ fun AnnotatedString.Builder.appendGifPreview(text: String, fontSize: TextUnit, i
     }
 }
 
+/**
+ * [gif] on a line of its own, [fontSize] × 7 high; false when they are switched off (the caller writes its title).
+ */
+fun AnnotatedString.Builder.appendChatGif(gif: Fragment.Gif, fontSize: TextUnit, inline: MutableMap<String, InlineTextContent>): Boolean {
+    if (!GifPreviews.chatGifs) return false
+    val key = "chatgif:${gif.url}"
+    if (length > 0) append('\n')
+    appendInlineContent(key, gif.text.ifEmpty { "GIF" })
+    inline.getOrPut(key) {
+        val height = (fontSize.value * CHAT_GIF_LINES).sp
+        InlineTextContent(Placeholder((height.value * 1.6f).sp, height, PlaceholderVerticalAlign.TextBottom)) { ChatGif(gif) }
+    }
+    return true
+}
+
 private const val PREVIEW_LINES = 5f
+private const val CHAT_GIF_LINES = 7f
+
+/** The GIF at the start of its box, whatever its shape (Twitch doesn't say); its title if it can't be loaded. */
+@Composable
+private fun ChatGif(gif: Fragment.Gif) {
+    var loading by remember(gif.url) { mutableStateOf(true) }
+    var failed by remember(gif.url) { mutableStateOf(false) }
+    val background = if (loading) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6)).background(background), contentAlignment = Alignment.CenterStart) {
+        if (failed) {
+            Text(gif.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, overflow = TextOverflow.Ellipsis)
+        } else {
+            AsyncImage(
+                gif.url, gif.text, Modifier.fillMaxSize(),
+                onSuccess = { loading = false },
+                onError = { loading = false; failed = true },
+                alignment = Alignment.CenterStart,
+                contentScale = ContentScale.Fit,
+            )
+        }
+    }
+}
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)

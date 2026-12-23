@@ -95,6 +95,12 @@ class ChatEmotes @Inject constructor(
     @Volatile private var chatScale = 2
     @Volatile private var dark = true
 
+    /** Keeps [GifPreviews] as the settings say while [scope] lives (also done by [start]). */
+    fun followGifSettings(scope: CoroutineScope) {
+        scope.launch { prefs.gifPreviews.collect { GifPreviews.enabled = it } }
+        scope.launch { prefs.chatGifs.collect { GifPreviews.chatGifs = it } }
+    }
+
     /**
      * Loads the emotes for [channelId] off the main thread (7TV's channel responses can be megabytes of JSON),
      * reloads when the providers change in Settings and every [REFRESH_MS] (the repository only re-fetches what is
@@ -107,7 +113,7 @@ class ChatEmotes @Inject constructor(
         chatScale = prefetcher.chatScale()
         dark = prefetcher.dark()
         scheduler.ensureStarted()
-        scope.launch { prefs.gifPreviews.collect { GifPreviews.enabled = it } }
+        followGifSettings(scope)
         scope.launch(Dispatchers.Default) {
             // What this chat used most last time: downloaded before anything else.
             prefetcher.enqueue(usageStore.hot(channelId), EmotePrefetcher.Priority.Now)

@@ -350,7 +350,7 @@ object IrcChatMapper {
             displayName = m.tags["display-name"]?.takeIf { it.isNotBlank() } ?: login,
             color = m.tags["color"] ?: "",
             badges = badges(m.tags["badges"].orEmpty()),
-            fragments = fragments(text, m.tags["emotes"].orEmpty()),
+            fragments = fragments(text, m.tags["emotes"].orEmpty(), m.tags["gifs"].orEmpty()),
             text = text,
             messageType = when (m.tags["msg-id"]) {
                 "highlighted-message" -> "channel_points_highlighted"
@@ -445,35 +445,50 @@ object IrcChatMapper {
     private const val PARAM = "msg-param-"
 
     /**
-     * Splits [text] into text, Twitch emote and @mention fragments. The `emotes` tag gives each emote's ranges in
-     * Unicode code points (not UTF-16 chars), e.g. `25:0-4,12-16/1902:6-10`.
+     * Splits [text] into text, Twitch emote, GIF and @mention fragments. The `emotes` tag gives each emote's ranges in
+     * Unicode code points (not UTF-16 chars), e.g. `25:0-4,12-16/1902:6-10`; the `gifs` tag each GIF's, its ID and its
+     * address: `0-33|joSNxeswxuc74Juo8X|https://media4.giphy.com/…`, several with commas between.
      */
-    fun fragments(text: String, emotesTag: String): List<Fragment> {
+    fun fragments(text: String, emotesTag: String, gifsTag: String = ""): List<Fragment> {
         // Most messages: no Twitch emotes to cut out.
-        if (emotesTag.isEmpty()) return mentions(text).ifEmpty { listOf(Fragment.Text(text)) }
-        val ranges = emotesTag.split('/').filter { ':' in it }.flatMap { entry ->
+        if (emotesTag.isEmpty() && gifsTag.isEmpty()) return mentions(text).ifEmpty { listOf(Fragment.Text(text)) }
+        val gifs = if (gifsTag.isEmpty()) emptyList() else gifsTag.split(NEXT_GIF).mapNotNull { entry ->
+            val (range, id, url) = entry.split('|', limit = 3).takeIf { it.size == 3 } ?: return@mapNotNull null
+            piece(range) { ChatParser.gif(it, id, url) ?: Fragment.Text(it) }
+        }
+        val emotes = emotesTag.split('/').filter { ':' in it }.flatMap { entry ->
             val id = entry.substringBefore(':')
-            entry.substringAfter(':').split(',').mapNotNull { r ->
-                val start = r.substringBefore('-').toIntOrNull()
-                val end = r.substringAfter('-').toIntOrNull()
-                if (start == null || end == null || end < start) null else Triple(start, end, id)
-            }
-        }.sortedBy { it.first }
+            // IRC doesn't say whether an emote is animated; Twitch's "default" image format is the animated one
+            // when there is one and the static one otherwise, so asking for that is right either way.
+            entry.substringAfter(':').split(',').mapNotNull { r -> piece(r) { Fragment.Emote(it, id, animated = true) } }
+        }
+        val pieces = (gifs + emotes).sortedBy { it.start } // the GIF first where both start: its title isn't an emote
         val codePoints = text.codePoints().toArray()
         fun slice(from: Int, to: Int) = String(codePoints, from, to - from)
         val out = mutableListOf<Fragment>()
         var pos = 0
-        for ((start, end, id) in ranges) {
+        for ((start, end, fragment) in pieces) {
             if (start < pos || end >= codePoints.size) continue
             if (start > pos) out += mentions(slice(pos, start))
-            // IRC doesn't say whether an emote is animated; Twitch's "default" image format is the animated one
-            // when there is one and the static one otherwise, so asking for that is right either way.
-            out += Fragment.Emote(slice(start, end + 1), id, animated = true)
+            out += fragment(slice(start, end + 1))
             pos = end + 1
         }
         if (pos < codePoints.size) out += mentions(slice(pos, codePoints.size))
         return out.ifEmpty { listOf(Fragment.Text(text)) }
     }
+
+    /** Part of a message that isn't text, by its first and last code point; [fragment] makes it from its words. */
+    private data class Piece(val start: Int, val end: Int, val fragment: (String) -> Fragment)
+
+    /** [range] (`0-33`) as a [Piece], or null when it isn't one. */
+    private fun piece(range: String, fragment: (String) -> Fragment): Piece? {
+        val start = range.substringBefore('-').toIntOrNull() ?: return null
+        val end = range.substringAfter('-').toIntOrNull() ?: return null
+        return if (end < start) null else Piece(start, end, fragment)
+    }
+
+    /** The comma before another GIF: an address may have commas of its own. */
+    private val NEXT_GIF = Regex(""",(?=\d+-\d+\|)""")
 
     private val MENTION = Regex("""@([A-Za-z0-9_]{1,25})""")
 

@@ -38,6 +38,22 @@ class ChatHistoryTest {
         assertEquals(emptyList<ChatEvent.Notice>(), ChatHistory.notices(remote, emptyList()))
     }
 
+    @Test fun `earlier notices end where the chat shown starts`() {
+        fun notice(id: String, at: String) = ChatEvent.Notice(
+            id, "sub", "text", null, app.ultraviolet.twitch.chat.NoticeInfo(app.ultraviolet.twitch.chat.NoticeCategory.SUB, timestamp = at),
+        )
+        val shown = listOf(msg("a", "1", "2026-11-25T10:00:00Z") to false)
+        val before = java.time.Instant.parse("2026-11-25T10:00:05Z").toEpochMilli()
+        val page = listOf(notice("in", "2026-11-25T10:00:01Z"), notice("shown already", "2026-11-25T10:00:05Z"))
+        assertEquals(listOf("in"), ChatHistory.notices(page, shown, before).map { it.id })
+    }
+
+    @Test fun `a GIF is stored with its address`() {
+        val original = msg("g", "1", "2026-11-25T10:00:00Z", listOf(Fragment.Text("look "), Fragment.Gif("[Yes]", "x", "https://g/x.gif?a=b"), Fragment.Text(" !")))
+        val json = Json.encodeToString(StoredChat.serializer(), StoredChat.of(original))
+        assertEquals(original, Json.decodeFromString(StoredChat.serializer(), json).toMessage())
+    }
+
     @Test fun `a stored message comes back the same, minus third-party emotes which turn into text`() {
         val emote = app.ultraviolet.twitch.emotes.Emote(
             name = "Clap", id = "7tv1", provider = app.ultraviolet.twitch.emotes.EmoteProvider.SevenTv,

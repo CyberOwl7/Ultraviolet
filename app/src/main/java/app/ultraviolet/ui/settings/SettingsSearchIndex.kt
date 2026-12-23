@@ -137,6 +137,7 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.suggest_avatars, R.string.suggest_avatars_summary),
             SearchEntry(R.string.emotes_precache, R.string.emotes_precache_summary),
             SearchEntry(R.string.background_wifi_only, R.string.background_wifi_only_summary),
+            SearchEntry(R.string.emotes_chat_gifs, R.string.emotes_chat_gifs_summary),
             SearchEntry(R.string.emotes_gif_previews, R.string.emotes_gif_previews_summary),
             SearchEntry(R.string.settings_chat_history),
             SearchEntry(R.string.chat_history_keep, R.string.chat_history_keep_summary),

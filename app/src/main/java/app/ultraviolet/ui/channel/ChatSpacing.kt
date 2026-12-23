@@ -21,7 +21,7 @@ object ChatSpacing {
         var changed = false
         val out = fragments.map { f ->
             if (f !is Fragment.Text) {
-                // Emotes, mentions and cheers are kept as they are (their text has no spaces).
+                // Emotes, mentions, cheers and GIFs are kept as they are.
                 if (f.text.isNotEmpty()) afterSpace = isSpace(f.text.last())
                 return@map f
             }

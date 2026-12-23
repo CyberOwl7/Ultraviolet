@@ -102,6 +102,8 @@ sealed interface ChatLine {
         val important: Boolean = false,
         /** A button under the text (see [app.ultraviolet.playback.NoteAction]); null: text only. */
         val action: app.ultraviolet.playback.NoteAction? = null,
+        /** When it happened, for an event shown as a plain line; null for the app's own notes. */
+        val atMillis: Long? = null,
     ) : ChatLine
 }
 
@@ -405,7 +407,7 @@ class ChannelViewModel @Inject constructor(
     private object LetGo
 
     /** A page of older chat, for [flush] to put at the very top. */
-    private class Earlier(val lines: List<ChatLine.Message>, val page: EarlierChat)
+    private class Earlier(val lines: List<ChatLine.Message>, val notices: List<ChatEvent.Notice>, val page: EarlierChat)
 
     /** Loads the next page of chat from before the oldest message shown (the phone's log, then a log service). */
     fun loadEarlier() {
@@ -416,21 +418,23 @@ class ChannelViewModel @Inject constructor(
         val cursor = earlierCursor
         viewModelScope.launch(Dispatchers.Default) {
             val page = chatHistory.earlier(channelId, login, before, cursor)
-            if (cursor === earlierCursor) incoming.add(Earlier(pastLines(page.messages), page))
+            if (cursor === earlierCursor) incoming.add(Earlier(pastLines(page.messages), page.notices.map(::resolved), page))
         }
     }
 
     private fun pastLines(past: List<Pair<ChatMessage, Boolean>>): List<ChatLine.Message> =
         feed.pastLines(past) { (emotes.resolve(ChatEvent.Message(it)) as? ChatEvent.Message)?.message ?: it }
 
-    /** The lines of [past] that aren't shown yet (ChatFeed.fresh); notes all their chatters as seen. */
-    private fun fresh(past: List<ChatLine.Message>): List<ChatLine.Message> {
+    private fun resolved(n: ChatEvent.Notice): ChatEvent.Notice = emotes.resolve(n) as? ChatEvent.Notice ?: n
+
+    /** What of [past] and [notices] isn't shown yet (ChatFeed.freshWithNotices); notes all their chatters as seen. */
+    private fun fresh(past: List<ChatLine.Message>, notices: List<ChatEvent.Notice>): List<ChatLine> {
         past.forEach { chatters.seen(it.message) }
-        return feed.fresh(past)
+        return feed.freshWithNotices(past, notices)
     }
 
     private fun insertEarlier(earlier: Earlier) {
-        val fresh = fresh(earlier.lines)
+        val fresh = fresh(earlier.lines, earlier.notices)
         lines.addAll(0, fresh)
         extraLines = (extraLines + fresh.size).coerceAtMost(MAX_EXTRA_LINES)
         _earlier.value = when {
@@ -450,7 +454,7 @@ class ChannelViewModel @Inject constructor(
             incoming.add(
                 History(
                     pastLines(past.messages), past.sources, past.failed,
-                    past.notices.map { emotes.resolve(it) as? ChatEvent.Notice ?: it },
+                    past.notices.map(::resolved),
                 ),
             )
         }
@@ -524,8 +528,7 @@ class ChannelViewModel @Inject constructor(
 
     /** Puts [history] above the live chat (minus anything already shown), with a divider line under it. */
     private fun insertHistory(history: History) {
-        history.lines.forEach { chatters.seen(it.message) }
-        val fresh = feed.freshWithNotices(history.lines, history.notices)
+        val fresh = fresh(history.lines, history.notices)
         val note = when {
             fresh.isEmpty() && history.failed -> "Couldn't load earlier messages"
             fresh.isEmpty() -> return

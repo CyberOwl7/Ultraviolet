@@ -56,6 +56,8 @@
     <string name="emotes_precache_summary">In the background, a few channels at a time: the emotes of followed and saved channels that were live in the last 7 days, so their chat shows them at once. Never while you watch.</string>
     <string name="background_wifi_only">Background downloads on Wi-Fi only</string>
     <string name="background_wifi_only_summary">Pre-loading waits for Wi-Fi (an unmetered network).</string>
+    <string name="emotes_chat_gifs">Show GIFs in chat</string>
+    <string name="emotes_chat_gifs_summary">GIFs sent with Twitch\'s GIF picker show as pictures. They load from GIPHY, which sees your IP address. Off: only their title.</string>
     <string name="emotes_gif_previews">Preview GIF links in chat</string>
     <string name="emotes_gif_previews_summary">A small preview under messages with links to GIFs (Giphy, Tenor, .gif files); tap it to open the link. Loading a preview lets that site see your IP address.</string>
     <string name="emotes_recent_count">Recently used emotes</string>

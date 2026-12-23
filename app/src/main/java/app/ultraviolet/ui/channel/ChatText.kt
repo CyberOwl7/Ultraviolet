@@ -29,6 +29,7 @@ import app.ultraviolet.emotes.Cheers
 import app.ultraviolet.emotes.EmoteTap
 import app.ultraviolet.emotes.EmoteTaps
 import app.ultraviolet.emotes.animatesWebp
+import app.ultraviolet.emotes.appendChatGif
 import app.ultraviolet.emotes.appendGifPreview
 import app.ultraviolet.emotes.emoteScale
 import app.ultraviolet.emotes.onQuickTap
@@ -52,7 +53,6 @@ fun buildChatText(
     look: ChatTextLook = ChatTextLook(),
 ): Pair<AnnotatedString, Map<String, InlineTextContent>> {
     val m = line.message
-    val emoteSize = (fontSize.value * 2).sp
     val badgeSize = (fontSize.value * 1.3f * look.badgeScale).sp
     val inline = HashMap<String, InlineTextContent>()
     val text = buildAnnotatedString {
@@ -80,9 +80,9 @@ fun buildChatText(
         append(if (m.action) " " else ": ")
         if (line.deleted && appendDeleted(m.text, look, muted)) return@buildAnnotatedString
         if (m.action) {
-            withStyle(look.meStyle.span(nameColor)) { appendFragments(m, emoteSize, dark, inline) }
+            withStyle(look.meStyle.span(nameColor)) { appendFragments(m, fontSize, dark, inline) }
         } else {
-            appendFragments(m, emoteSize, dark, inline)
+            appendFragments(m, fontSize, dark, inline)
         }
         appendGifPreview(m.text, fontSize, inline)
     }
@@ -96,19 +96,20 @@ fun buildChatText(
 fun buildMessageText(m: ChatMessage, fontSize: TextUnit, dark: Boolean): Pair<AnnotatedString, Map<String, InlineTextContent>> {
     val inline = HashMap<String, InlineTextContent>()
     val text = buildAnnotatedString {
-        appendFragments(m, (fontSize.value * 2).sp, dark, inline)
+        appendFragments(m, fontSize, dark, inline)
         appendGifPreview(m.text, fontSize, inline)
     }
     return text to inline
 }
 
-/** [m]'s fragments: text, mentions, cheers, and emotes (zero-width ones stacked on the one before) as inline images. */
+/** [m]'s fragments: text, mentions, cheers, GIFs, and emotes (zero-width ones stacked on the one before) as inline images. */
 private fun AnnotatedString.Builder.appendFragments(
     m: ChatMessage,
-    emoteSize: TextUnit,
+    fontSize: TextUnit,
     dark: Boolean,
     inline: MutableMap<String, InlineTextContent>,
 ) {
+    val emoteSize = (fontSize.value * EMOTE_LINES).sp
     // Tapping an emote opens its info sheet; it was sent in this room (Shared Chat: the source channel).
     val roomId = m.originChannelId
     // Anonymous chat doesn't mark cheers: words like "Cheer100" in a message with Bits, matched by name.
@@ -140,6 +141,11 @@ private fun AnnotatedString.Builder.appendFragments(
                 }
             }
             i = next
+            continue
+        }
+        if (f is Fragment.Gif && appendChatGif(f, fontSize, inline)) {
+            i++
+            if (fragments.subList(i, fragments.size).any { it.text.isNotBlank() }) append('\n')
             continue
         }
         if ((f is Fragment.Mention || f is Fragment.Text) && !cheerWords) {
@@ -187,6 +193,9 @@ private fun AnnotatedString.Builder.appendWithMentions(text: String, from: Int, 
     }
     if (at < to) append(text.substring(at, to))
 }
+
+/** An emote's height against the text's size. */
+private const val EMOTE_LINES = 2f
 
 /** A gigantified emote's size, in normal ones. */
 private const val GIANT_EMOTE = 3f

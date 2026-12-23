@@ -70,6 +70,11 @@ sealed interface Fragment {
     }
     data class Mention(override val text: String, val userId: String, val login: String) : Fragment
     data class Cheermote(override val text: String, val prefix: String, val bits: Int, val tier: Int) : Fragment
+    /**
+     * A GIF sent with Twitch's own GIF picker; [text] is its title ("[Yes GIF by Someone]"). [url] is loaded as it is:
+     * Twitch's rules don't allow changing it.
+     */
+    data class Gif(override val text: String, val id: String, val url: String) : Fragment
     /** A 7TV, BTTV or FFZ emote found in the message text (see emotes.EmoteIndex). */
     data class ThirdPartyEmote(override val text: String, val emote: app.ultraviolet.twitch.emotes.Emote) : Fragment
 }

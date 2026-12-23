@@ -54,6 +54,7 @@ class EmoteSettingsViewModel @Inject constructor(
     val precache = prefs.precache.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val wifiOnly = background.wifiOnly.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val gifPreviews = prefs.gifPreviews.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val chatGifs = prefs.chatGifs.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val recentCount = prefs.recentCount.stateIn(viewModelScope, SharingStarted.Eagerly, EmotePrefs.DEFAULT_RECENT)
     val plainWords = prefs.suggestPlainWords.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val avatars = prefs.suggestAvatars.stateIn(viewModelScope, SharingStarted.Eagerly, true)
@@ -65,17 +66,19 @@ class EmoteSettingsViewModel @Inject constructor(
     fun setPrecache(on: Boolean) = viewModelScope.launch { prefs.setPrecache(on) }
     fun setWifiOnly(on: Boolean) = viewModelScope.launch { background.setWifiOnly(on) }
     fun setGifPreviews(on: Boolean) = viewModelScope.launch { prefs.setGifPreviews(on) }
+    fun setChatGifs(on: Boolean) = viewModelScope.launch { prefs.setChatGifs(on) }
     fun setRecentCount(n: Int) = viewModelScope.launch { prefs.setRecentCount(n) }
     fun setPlainWords(on: Boolean) = viewModelScope.launch { prefs.setSuggestPlainWords(on) }
     fun setAvatars(on: Boolean) = viewModelScope.launch { prefs.setSuggestAvatars(on) }
 }
 
-/** Pre-loading emotes in the background, the Wi-Fi rule for all background downloads, GIF link previews. */
+/** Pre-loading emotes in the background, the Wi-Fi rule for all background downloads, GIFs in chat. */
 @Composable
 private fun EmoteDownloadSettings(vm: EmoteSettingsViewModel = hiltViewModel()) {
     val precache by vm.precache.collectAsStateWithLifecycle()
     val wifiOnly by vm.wifiOnly.collectAsStateWithLifecycle()
     val gifPreviews by vm.gifPreviews.collectAsStateWithLifecycle()
+    val chatGifs by vm.chatGifs.collectAsStateWithLifecycle()
     val recentCount by vm.recentCount.collectAsStateWithLifecycle()
     val plainWords by vm.plainWords.collectAsStateWithLifecycle()
     val avatars by vm.avatars.collectAsStateWithLifecycle()
@@ -88,6 +91,7 @@ private fun EmoteDownloadSettings(vm: EmoteSettingsViewModel = hiltViewModel()) 
         SwitchRow(stringResource(R.string.suggest_avatars), stringResource(R.string.suggest_avatars_summary), avatars) { vm.setAvatars(it) }
         SwitchRow(stringResource(R.string.emotes_precache), stringResource(R.string.emotes_precache_summary), precache) { vm.setPrecache(it) }
         SwitchRow(stringResource(R.string.background_wifi_only), stringResource(R.string.background_wifi_only_summary), wifiOnly) { vm.setWifiOnly(it) }
+        SwitchRow(stringResource(R.string.emotes_chat_gifs), stringResource(R.string.emotes_chat_gifs_summary), chatGifs) { vm.setChatGifs(it) }
         SwitchRow(stringResource(R.string.emotes_gif_previews), stringResource(R.string.emotes_gif_previews_summary), gifPreviews) { vm.setGifPreviews(it) }
     }
 }

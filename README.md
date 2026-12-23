@@ -114,7 +114,7 @@ much more.
   text size, message times and many look-and-feel options.
 - **Live events for every viewer:** polls, predictions, hype trains, pinned messages and raid banners over chat,
   channel point redemptions in chat, and a live viewer count.
-- **Shared Chat**, **clip previews**, **GIF previews**, **whispers** (with your earlier ones from twitch.tv), and **mention alerts** while you're away.
+- **Shared Chat**, **clip previews**, **GIFs and previews of links to them**, **whispers** (with your earlier ones from twitch.tv), and **mention alerts** while you're away.
 - **Chat identity:** pick your global badge, channel badge and name colour.
 
 ### Watch streaks, channel points and auto-lurk
@@ -207,7 +207,8 @@ also add `https://github.com/CyberOwl7/Ultraviolet` to [Obtainium](https://githu
 - Your Twitch login is stored encrypted with a key from the Android Keystore and only ever sent to Twitch.
 - No analytics, no ads SDKs, no Firebase or Google Play Services.
 - Chat logs, notes, favourites and settings stay on the phone. Third-party services (7TV, BTTV, FFZ,
-  recent-messages, the chat log service) are only asked for what they serve, and each can be turned off in Settings.
+  GIPHY for GIFs in chat, recent-messages, the chat log service) are only asked for what they serve, and each can be
+  turned off in Settings.
 
 ## Good to know
 

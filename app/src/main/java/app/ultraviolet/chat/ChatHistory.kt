@@ -32,13 +32,15 @@ data class PastChat(
 }
 
 /**
- * One page of "Load earlier messages": [messages] oldest first (deletions applied). [done]: nothing
- * older to be had; [failed]: the log service couldn't be reached (tapping again tries again).
+ * One page of "Load earlier messages": [messages] oldest first (deletions applied) and, from the log service, the
+ * [notices] (subs, raids, ...) between them. [done]: nothing older to be had; [failed]: the log service couldn't be
+ * reached (tapping again tries again).
  */
 data class EarlierChat(
     val messages: List<Pair<ChatMessage, Boolean>>,
     val done: Boolean,
     val failed: Boolean = false,
+    val notices: List<ChatEvent.Notice> = emptyList(),
 )
 
 /** Where "Load earlier messages" goes on from, one per open chat: the phone's log first, then the log service. */
@@ -151,7 +153,8 @@ class ChatHistory @Inject constructor(
             }
             if (older.isNotEmpty()) {
                 if (cursor.dayIndex >= days.size) cursor.archiveDone = true
-                return EarlierChat(older.takeLast(PAGE), done = cursor.done)
+                val shown = older.takeLast(PAGE)
+                return EarlierChat(shown, done = cursor.done, notices = notices(page.events, shown, before))
             }
         }
         // Only newer lines so far (a busy day): the next tap goes on from here.
@@ -192,11 +195,11 @@ class ChatHistory @Inject constructor(
             return byId.values.sortedBy { ChatLog.sentAt(it.first) }
         }
 
-        /** The notices of [remote], oldest first, from no earlier than the oldest of the [shown] messages. */
-        fun notices(remote: List<ChatEvent>, shown: List<Pair<ChatMessage, Boolean>>): List<ChatEvent.Notice> {
+        /** The notices of [remote], oldest first, from no earlier than the oldest of the [shown] messages and before [before]. */
+        fun notices(remote: List<ChatEvent>, shown: List<Pair<ChatMessage, Boolean>>, before: Long = Long.MAX_VALUE): List<ChatEvent.Notice> {
             val from = shown.firstOrNull()?.let { ChatLog.sentAt(it.first) } ?: return emptyList()
             return remote.filterIsInstance<ChatEvent.Notice>()
-                .mapNotNull { n -> epochMillis(n.info.timestamp)?.takeIf { it >= from }?.let { it to n } }
+                .mapNotNull { n -> epochMillis(n.info.timestamp)?.takeIf { it in from until before }?.let { it to n } }
                 .sortedBy { it.first }.map { it.second }
         }
     }

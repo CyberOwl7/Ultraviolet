@@ -3,6 +3,7 @@ package app.ultraviolet.twitch
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatParser
 import app.ultraviolet.twitch.chat.ChatRepository
+import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.chat.IrcChatMapper
 import app.ultraviolet.twitch.chat.IrcMessage
 import app.ultraviolet.twitch.chat.NoticeCategory
@@ -125,6 +126,17 @@ class ChatEventsTest {
         assertEquals("Something new happened in chat", NoticeKinds.fallbackText("unknown", "", emptyMap()))
         assertEquals("Announcement", NoticeKinds.fallbackText("shared_chat_announcement", "A", emptyMap()))
         assertEquals("A gifted drops to 1 viewer", NoticeKinds.fallbackText("gifted_drops_summary", "A", mapOf("total" to "1")))
+    }
+
+    @Test fun `a GIF from EventSub`() {
+        fun fragments(gif: String) = ChatParser.message(
+            kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"message_id":"m","message":{"text":"[Yes GIF by A]","fragments":[{"type":"gif","text":"[Yes GIF by A]","emote":null,"gif":$gif}]}}""",
+            ) as kotlinx.serialization.json.JsonObject,
+            "2026-12-23T10:00:00Z",
+        ).fragments
+        assertEquals(listOf<Fragment>(Fragment.Gif("[Yes GIF by A]", "x", "https://media.giphy.com/x.gif?a=b")), fragments("""{"id":"x","url":"https://media.giphy.com/x.gif?a=b"}"""))
+        assertEquals(listOf<Fragment>(Fragment.Text("[Yes GIF by A]")), fragments("null"))
     }
 
     @Test fun `chat modes as a line`() {

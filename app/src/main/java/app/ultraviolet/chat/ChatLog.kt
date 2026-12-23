@@ -224,7 +224,7 @@ data class StoredChat(
     /** A /me message. */
     @SerialName("me") val action: Boolean = false,
 ) {
-    /** Text, or a Twitch emote ([emote] = its ID, [animated]), or a mention ([mention] = login). */
+    /** Text, or a Twitch emote ([e] = its ID, [a]: animated), a mention ([m] = login, [mu] = user ID) or a GIF ([g] = address, [gi] = ID). */
     @Serializable
     data class Part(
         val t: String,
@@ -232,13 +232,18 @@ data class StoredChat(
         val a: Boolean = false,
         val m: String? = null,
         val mu: String? = null,
-    )
+        val g: String? = null,
+        val gi: String? = null,
+    ) {
+        val isText: Boolean get() = e == null && m == null && g == null
+    }
 
     fun toMessage(): ChatMessage {
         val fragments = parts.map { p ->
             when {
                 p.e != null -> Fragment.Emote(p.t, p.e, p.a)
                 p.m != null -> Fragment.Mention(p.t, p.mu ?: "", p.m)
+                p.g != null -> Fragment.Gif(p.t, p.gi.orEmpty(), p.g)
                 else -> Fragment.Text(p.t)
             }
         }
@@ -278,6 +283,7 @@ data class StoredChat(
                     when (f) {
                         is Fragment.Emote -> Part(f.text, e = f.id, a = f.animated)
                         is Fragment.Mention -> Part(f.text, m = f.login, mu = f.userId.ifEmpty { null })
+                        is Fragment.Gif -> Part(f.text, g = f.url, gi = f.id.ifEmpty { null })
                         else -> Part(f.text)
                     }
                 },
@@ -298,7 +304,7 @@ data class StoredChat(
             val out = mutableListOf<Part>()
             for (p in parts) {
                 val last = out.lastOrNull()
-                if (last != null && p.e == null && p.m == null && last.e == null && last.m == null) {
+                if (last != null && p.isText && last.isText) {
                     out[out.lastIndex] = last.copy(t = last.t + p.t)
                 } else {
                     out += p
