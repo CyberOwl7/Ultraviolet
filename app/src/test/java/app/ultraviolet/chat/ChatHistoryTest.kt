@@ -28,6 +28,16 @@ class ChatHistoryTest {
         assertEquals(listOf(true, true, false), merged.map { it.second })
     }
 
+    @Test fun `notices come along from the time of the messages shown`() {
+        fun notice(id: String, at: String) = ChatEvent.Notice(
+            id, "sub", "text", null, app.ultraviolet.twitch.chat.NoticeInfo(app.ultraviolet.twitch.chat.NoticeCategory.SUB, timestamp = at),
+        )
+        val remote = listOf(notice("late", "2026-11-25T10:00:09Z"), notice("old", "2026-11-25T09:59:00Z"), notice("in", "2026-11-25T10:00:01Z"))
+        val shown = listOf(msg("a", "1", "2026-11-25T10:00:00Z") to false)
+        assertEquals(listOf("in", "late"), ChatHistory.notices(remote, shown).map { it.id })
+        assertEquals(emptyList<ChatEvent.Notice>(), ChatHistory.notices(remote, emptyList()))
+    }
+
     @Test fun `a stored message comes back the same, minus third-party emotes which turn into text`() {
         val emote = app.ultraviolet.twitch.emotes.Emote(
             name = "Clap", id = "7tv1", provider = app.ultraviolet.twitch.emotes.EmoteProvider.SevenTv,

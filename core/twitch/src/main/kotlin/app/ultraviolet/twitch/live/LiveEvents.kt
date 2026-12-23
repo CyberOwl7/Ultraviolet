@@ -8,6 +8,7 @@ import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.publicapi.ChannelPoints
+import app.ultraviolet.twitch.stream.StreamEvent
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
@@ -73,7 +74,7 @@ sealed interface LiveEvent {
     /**
      * A channel point reward was redeemed; [inputRequired] ones also arrive as chat messages with a reward ID.
      * [powerUp]: one of Twitch's own power-ups (highlight, Gigantify, message effect, ...) or one bought with Bits,
-     * not a channel point reward; their chat messages show them already.
+     * not a channel point reward; [kind], [bits] and [emote] then say which, as in StreamEvent.RedemptionAdded.
      */
     data class Redeemed(
         val channelId: String,
@@ -82,7 +83,13 @@ sealed interface LiveEvent {
         val powerUp: Boolean = false,
         /** The reward's state as the message has it (cooldown, stock, pause), when it says. */
         val rewardState: RewardState? = null,
+        val kind: String? = null,
+        val bits: Long? = null,
+        val emote: String? = null,
     ) : LiveEvent
+
+    /** A viewer gave points to one of the channel's community goals (its title is the [redemption]'s reward). */
+    data class GoalContribution(val channelId: String, val redemption: Redemption) : LiveEvent
 
     /** The streamer changed one of [channelId]'s rewards, or it rested, sold out or came back (`custom-reward-updated`). */
     data class RewardUpdated(val channelId: String, val state: RewardState) : LiveEvent
@@ -129,7 +136,9 @@ object LiveEventParser {
                 "reward-redeemed" -> data?.obj("redemption")?.let { redemption(id, it, automatic = false) }
                 "automatic-reward-redeemed" -> (data?.obj("redemption") ?: data?.obj("automatic_reward_redemption"))?.let { redemption(id, it, automatic = true) }
                 "custom-reward-updated" -> data?.obj("updated_reward")?.let { rewardState(it) }?.let { LiveEvent.RewardUpdated(it.first ?: id, it.second) }
-                else -> null
+                "community-goal-contribution" -> data?.obj("contribution")?.let { goalContribution(id, it, data.str("timestamp").orEmpty()) }
+                // A name of its own for the channel's power-ups, should Twitch have one.
+                else -> if (type.endsWith("-redeemed")) data?.obj("redemption")?.let { redemption(id, it, automatic = false, powerUp = true) } else null
             }
             topic.startsWith("community-points-user-v1.") -> data?.let { userPoints(type, id, it) }
             else -> null
@@ -268,14 +277,26 @@ object LiveEventParser {
 
     // ---- Redemptions -------------------------------------------------------------------------------------------
 
-    private fun redemption(channelId: String, r: JsonObject, automatic: Boolean): LiveEvent? {
-        val id = r.str("id") ?: return null
+    /**
+     * Automatic rewards as Chatterino reads them: `reward {reward_type, pricing_type, cost, bits_cost (often 0),
+     * default_bits_cost}` and, for a celebration, its emote under `redemption_metadata`.
+     */
+    private fun redemption(channelId: String, r: JsonObject, automatic: Boolean, powerUp: Boolean = false): LiveEvent? {
         val reward = r.obj("reward") ?: return null
-        val rewardType = (reward.str("reward_type") ?: reward.str("type"))?.uppercase().orEmpty()
-        val pricedInBits = listOf("pricing_type", "cost_type", "currency").any { reward.str(it).equals("BITS", ignoreCase = true) } ||
-            (reward.long("bits_cost") ?: reward.long("bits") ?: 0) > 0
-        val powerUp = automatic || pricedInBits || rewardType in ChannelPoints.BITS_POWER_UP_TYPES || rewardType in ChannelPoints.POINTS_POWER_UP_TYPES
         val user = r.obj("user")
+        val redeemedAt = r.str("redeemed_at").orEmpty()
+        val id = r.str("id")?.ifEmpty { null } ?: user?.str("id")?.takeIf { redeemedAt.isNotEmpty() }?.let { "$it-$redeemedAt" } ?: return null
+        val rewardType = ChannelPoints.powerUpType(reward.str("reward_type") ?: reward.str("type") ?: "")
+        val saysBits = listOf("pricing_type", "cost_type", "currency").any { reward.str(it).equals("BITS", ignoreCase = true) }
+        val bits = listOf("bits_cost", "bits", "default_bits_cost").firstNotNullOfOrNull { k -> reward.long(k)?.takeIf { it > 0 } }
+        val pricedInBits = saysBits || (reward.long("bits_cost") ?: reward.long("bits") ?: 0) > 0 || rewardType in ChannelPoints.BITS_POWER_UP_TYPES
+        // A points reward costs at least 1 point: one at 0 is a power-up, whatever else it says.
+        @Suppress("NAME_SHADOWING")
+        val powerUp = powerUp || automatic || pricedInBits || rewardType in ChannelPoints.POINTS_POWER_UP_TYPES || reward.long("cost") == 0L
+        // Twitch's own ones are known by their type, the channel's by their title.
+        val kind = if (!powerUp) null else rewardType.takeIf {
+            it.isNotEmpty() && (automatic || it in ChannelPoints.BITS_POWER_UP_TYPES || it in ChannelPoints.POINTS_POWER_UP_TYPES)
+        } ?: StreamEvent.RedemptionAdded.CUSTOM_POWER_UP
         val input = r.str("user_input").orEmpty()
         return LiveEvent.Redeemed(
             channelId = r.str("channel_id") ?: reward.str("channel_id") ?: channelId,
@@ -286,17 +307,41 @@ object LiveEventParser {
                 userName = user?.str("display_name").orEmpty(),
                 userInput = input,
                 status = r.str("status").orEmpty(),
-                redeemedAt = r.str("redeemed_at").orEmpty(),
+                redeemedAt = redeemedAt,
                 reward = Redemption.Reward(
                     id = reward.str("id").orEmpty(),
                     title = reward.str("title").orEmpty(),
                     prompt = reward.str("prompt").orEmpty(),
-                    cost = reward.long("cost") ?: 0,
+                    cost = if (pricedInBits) 0 else reward.long("cost") ?: reward.long("default_cost") ?: 0,
                 ),
             ),
             inputRequired = reward.bool("is_user_input_required") == true || input.isNotBlank(),
             powerUp = powerUp,
             rewardState = if (powerUp) null else rewardState(reward)?.second,
+            kind = kind,
+            bits = bits.takeIf { powerUp && (pricedInBits || kind == StreamEvent.RedemptionAdded.CUSTOM_POWER_UP) },
+            emote = r.obj("redemption_metadata")?.obj("celebration_emote_metadata")?.obj("emote")?.str("token")?.ifEmpty { null }
+                ?: reward.obj("unlocked_emote")?.let { it.str("name") ?: it.str("token") }?.ifEmpty { null },
+        )
+    }
+
+    /** `community-goal-contribution`, as in twitch4j's CommunityGoalContribution; not seen live here yet. */
+    private fun goalContribution(channelId: String, c: JsonObject, at: String): LiveEvent? {
+        val goal = c.obj("goal")
+        val user = c.obj("user") ?: return null
+        val amount = c.long("amount")?.takeIf { it > 0 } ?: return null
+        val goalId = goal?.str("id").orEmpty()
+        return LiveEvent.GoalContribution(
+            channelId = c.str("channel_id") ?: channelId,
+            redemption = Redemption(
+                // It has no ID: the viewer's running total tells one from the next (and repeats of one apart).
+                id = c.str("id") ?: listOf("goal", goalId, user.str("id"), c.long("total_contribution") ?: at).joinToString("-"),
+                userId = user.str("id").orEmpty(),
+                userLogin = user.str("login").orEmpty(),
+                userName = user.str("display_name").orEmpty(),
+                redeemedAt = at,
+                reward = Redemption.Reward(id = "goal:$goalId", title = goal?.str("title").orEmpty(), cost = amount),
+            ),
         )
     }
 

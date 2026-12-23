@@ -97,6 +97,9 @@ sealed interface ChatEvent {
     data object Connected : ChatEvent
     data class Problem(val text: String) : ChatEvent
 
+    /** Something about the chat itself, to show as a plain line (its modes changed, a held message was approved). */
+    data class Info(val text: String) : ChatEvent
+
     /** The connection dropped; it is being re-established (with backoff). Followed by [Connected] once it's back. */
     data class Reconnecting(val reason: String) : ChatEvent
 
@@ -109,7 +112,7 @@ sealed interface ChatEvent {
      */
     data class Backfill(val events: List<ChatEvent>) : ChatEvent
 
-    /** Something on the user's own channel (polls, predictions, redemptions), from the stream manager's events. */
+    /** Polls, predictions and redemptions on the user's own channel (EventSub), and redemptions on any (Hermes). */
     data class ChannelActivity(val event: app.ultraviolet.twitch.stream.StreamEvent) : ChatEvent
 }
 

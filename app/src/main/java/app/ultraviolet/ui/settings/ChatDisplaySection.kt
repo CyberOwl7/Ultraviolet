@@ -63,6 +63,7 @@ class ChatDisplayViewModel @Inject constructor(
     fun setTextScale(v: Float) = viewModelScope.launch { settings.setTextScale(v) }
     fun setStack(on: Boolean) = viewModelScope.launch { settings.setStackRedemptions(on) }
     fun setCards(on: Boolean) = viewModelScope.launch { settings.setEventCards(on) }
+    fun setLiveCards(on: Boolean) = viewModelScope.launch { settings.setLiveEventCards(on) }
     fun setKeepKeyboard(on: Boolean) = viewModelScope.launch { settings.setKeepKeyboardAfterSend(on) }
     fun setBackgroundMinutes(minutes: Int) = viewModelScope.launch { settings.setBackgroundMinutes(minutes) }
     fun setAutoClaim(on: Boolean) = viewModelScope.launch { settings.setAutoClaim(on) }
@@ -133,6 +134,7 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
             summary = R.string.settings_me_style_summary,
         )
         SwitchRow(stringResource(R.string.settings_event_cards), stringResource(R.string.settings_event_cards_summary), prefs.eventCards, vm::setCards)
+        SwitchRow(stringResource(R.string.settings_live_cards), stringResource(R.string.settings_live_cards_summary), prefs.liveEventCards, vm::setLiveCards)
         SwitchRow(stringResource(R.string.settings_stack), stringResource(R.string.settings_stack_summary), prefs.stackRedemptions, vm::setStack)
         SwitchRow(stringResource(R.string.settings_keep_keyboard), stringResource(R.string.settings_keep_keyboard_summary), prefs.keepKeyboardAfterSend, vm::setKeepKeyboard)
         app.ultraviolet.ui.live.ClipPreviewSetting()

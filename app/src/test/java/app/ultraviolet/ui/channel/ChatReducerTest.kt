@@ -160,6 +160,95 @@ class ChatReducerTest {
         assertEquals("100", line.channelId)
     }
 
+    private fun powerUp(id: String, kind: String, input: String = "", at: String = "2026-11-25T10:00:00Z", cost: Long = 0, bits: Long? = 100) =
+        ChatEvent.ChannelActivity(
+            StreamEvent.RedemptionAdded(
+                Redemption(id, userId = "u1", userName = "U", userInput = input, redeemedAt = at, reward = Redemption.Reward("r", "Hydrate", cost = cost)),
+                at, kind = kind, bits = bits,
+            ),
+        )
+
+    @Test fun `power-ups show, except the ones their message shows`() {
+        reducer.apply(powerUp("1", "CELEBRATION"), roomId = "100")
+        reducer.apply(powerUp("2", "CUSTOM"), roomId = "100")
+        reducer.apply(powerUp("3", "GIGANTIFY_AN_EMOTE"), roomId = "100")
+        reducer.apply(powerUp("4", "SEND_HIGHLIGHTED_MESSAGE"), roomId = "100")
+        val shown = lines.map { it as ChatRedemptionLine }
+        assertEquals(listOf("CELEBRATION", "CUSTOM"), shown.map { it.kind })
+        assertEquals(listOf(100L, 100L), shown.map { it.bits })
+    }
+
+    @Test fun `a power-up with text shows once, whether its message comes before, after or not at all`() {
+        reducer.apply(powerUp("1", "CUSTOM", input = "go"), roomId = "100")
+        assertEquals("go", (lines.single() as ChatRedemptionLine).input)
+        reducer.apply(ChatEvent.Message(msg("m1", text = "go", reward = "r", at = "2026-11-25T10:00:01Z")))
+        assertEquals("m1", (lines.single() as ChatLine.Message).message.id)
+        reducer.apply(powerUp("2", "CUSTOM", input = "go", at = "2026-11-25T10:00:02Z"), roomId = "100")
+        assertEquals(1, lines.size)
+        reducer.apply(powerUp("3", "CUSTOM", input = "other", at = "2026-11-25T10:00:03Z"), roomId = "100")
+        assertEquals(2, lines.size)
+    }
+
+    @Test fun `points for a goal add up in one line`() {
+        reducer.apply(powerUp("1", "GOAL", cost = 100, bits = null), roomId = "100")
+        reducer.apply(powerUp("2", "GOAL", cost = 250, bits = null), roomId = "100")
+        val line = lines.single() as ChatRedemptionLine
+        assertEquals(350L, line.cost)
+        assertEquals(1, line.count)
+    }
+
+    private fun notice(id: String, category: NoticeCategory, at: String, message: ChatMessage? = null, params: Map<String, String> = emptyMap()) =
+        ChatEvent.Notice(id, category.name.lowercase(), "text $id", message, NoticeInfo(category, channelId = "100", userId = "g", timestamp = at, params = params))
+
+    @Test fun `polls and the like can be left to their banners`() {
+        reducer.liveEventCards = false
+        reducer.apply(notice("p", NoticeCategory.POLL, "2026-11-25T10:00:00Z"))
+        reducer.apply(notice("s", NoticeCategory.SUB, "2026-11-25T10:00:00Z"))
+        assertEquals(listOf("n:s"), lines.map { it.key })
+        reducer.liveEventCards = true
+        reducer.eventCards = false
+        reducer.apply(notice("q", NoticeCategory.POLL, "2026-11-25T10:00:00Z", params = mapOf("detail" to "A · B")))
+        assertEquals("text q (A · B)", (lines.last() as ChatLine.System).text)
+    }
+
+    @Test fun `missed subs go where they belong in time`() {
+        reducer.apply(ChatEvent.Message(msg("a", at = "2026-11-25T10:00:00Z")))
+        reducer.apply(ChatEvent.Message(msg("z", at = "2026-11-25T10:01:00Z")))
+        reducer.apply(
+            ChatEvent.Backfill(
+                listOf(
+                    notice("s1", NoticeCategory.SUB, "2026-11-25T10:00:10Z"),
+                    notice("s2", NoticeCategory.SUB, "2026-11-25T10:00:20Z"),
+                    ChatEvent.Message(msg("b", at = "2026-11-25T10:00:30Z")),
+                ),
+            ),
+        )
+        assertEquals(listOf("m:a", "n:s1", "n:s2", "m:b", "m:z"), lines.map { it.key })
+    }
+
+    @Test fun `earlier subs show as cards among the earlier messages`() {
+        val feed = ChatFeed(lines) { _, _ -> }
+        val resub = msg("r1", text = "still here", at = "2026-11-25T10:00:10Z")
+        val past = listOf(msg("a", at = "2026-11-25T10:00:00Z") to false, resub to true, msg("b", at = "2026-11-25T10:00:30Z") to false)
+        val notices = listOf(
+            notice("n1", NoticeCategory.RESUB, "2026-11-25T10:00:10Z", resub),
+            notice("n2", NoticeCategory.COMMUNITY_GIFT, "2026-11-25T10:00:20Z", params = mapOf("total" to "2")),
+            notice("n3", NoticeCategory.GIFT, "2026-11-25T10:00:21Z", params = mapOf("recipient" to "X")),
+        )
+        val block = feed.freshWithNotices(feed.pastLines(past) { it }, notices)
+        assertEquals(listOf("m:a", "n:n1", "n:n2", "m:b"), block.map { it.key })
+        assertTrue((block[1] as ChatEventLine).deleted)
+        assertEquals(listOf("X"), (block[2] as ChatEventLine).recipients)
+        lines += block
+        // The same ones again: nothing new, not even the resub's message on its own.
+        assertEquals(emptyList<ChatLine>(), feed.freshWithNotices(feed.pastLines(past) { it }, notices))
+
+        // Without cards: the sentence, then the message.
+        lines.clear()
+        val plain = ChatFeed(lines) { _, _ -> }.also { it.reducer.eventCards = false }
+        assertEquals(listOf("m:a", "n:n1", "m:r1", "n:n2", "n:n3", "m:b"), plain.freshWithNotices(plain.pastLines(past) { it }, notices).map { it.key })
+    }
+
     @Test fun `connection status and backfill notes`() {
         val system = mutableListOf<String>()
         val feed = ChatFeed(lines) { text, _ -> system += text }

@@ -19,6 +19,8 @@ object ChatParser {
         ChatTypes.CLEAR_USER_MESSAGES -> event.str("target_user_id")?.let { ChatEvent.UserCleared(it) }
         ChatTypes.CLEAR -> ChatEvent.ChatCleared
         ChatTypes.NOTIFICATION -> notice(event, timestamp)
+        ChatTypes.SETTINGS -> ChatEvent.Info(chatModes(event))
+        ChatTypes.OWN_MESSAGE_UPDATE -> ownMessageUpdate(event)?.let { ChatEvent.Info(it) }
         in SharedChatEvents.types -> ChatEvent.SharedChatChanged(SharedChatEvents.parse(subscriptionType, event))
         else -> null
     }
@@ -63,6 +65,35 @@ object ChatParser {
         )
     }
 
+    /** The channel's chat modes now, as a line for chat: `channel.chat_settings.update` has them all, on or off. */
+    fun chatModes(e: JsonObject): String {
+        fun length(seconds: Int) = if (seconds % 60 == 0) "${seconds / 60} min" else "$seconds s"
+        fun minutes(m: Int) = when {
+            m % (24 * 60) == 0 -> if (m == 24 * 60) "1 day" else "${m / (24 * 60)} days"
+            m % 60 == 0 -> if (m == 60) "1 hour" else "${m / 60} hours"
+            else -> "$m min"
+        }
+        fun limit(text: String?) = text?.let { " ($it)" }.orEmpty()
+        val on = buildList {
+            if (e.bool("subscriber_mode") == true) add("subscribers only")
+            if (e.bool("follower_mode") == true) {
+                add("followers only" + limit(e.int("follower_mode_duration_minutes")?.takeIf { it > 0 }?.let(::minutes)))
+            }
+            if (e.bool("emote_mode") == true) add("emotes only")
+            if (e.bool("slow_mode") == true) add("slow mode" + limit(e.int("slow_mode_wait_time_seconds")?.takeIf { it > 0 }?.let(::length)))
+            if (e.bool("unique_chat_mode") == true) add("unique messages only")
+        }
+        return if (on.isEmpty()) "Chat modes are off: everyone can chat" else "Chat is now: " + on.joinToString(", ")
+    }
+
+    /** What became of the user's own message that AutoMod had held. */
+    private fun ownMessageUpdate(e: JsonObject): String? = when (e.str("status")) {
+        "approved" -> "Your held message was approved"
+        "denied" -> "Your held message was denied by a moderator"
+        "invalid" -> "Your held message expired before a moderator saw it"
+        else -> null
+    }
+
     /** What a /me message's text starts with; it ends with another "\u0001". */
     internal const val ACTION_START = "\u0001ACTION "
 
@@ -72,10 +103,12 @@ object ChatParser {
         val kind = e.str("notice_type") ?: ""
         val userText = e.obj("message")?.str("text").orEmpty()
         val anonymous = e.bool("chatter_is_anonymous") == true
+        val name = if (anonymous) "" else e.str("chatter_user_name") ?: ""
+        val params = e.obj(kind)?.let(::noticeParams).orEmpty()
         return ChatEvent.Notice(
             id = e.str("message_id") ?: "",
             kind = kind,
-            text = e.str("system_message")?.takeIf { it.isNotBlank() } ?: kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
+            text = e.str("system_message")?.takeIf { it.isNotBlank() } ?: NoticeKinds.fallbackText(kind, name, params),
             userMessage = if (userText.isNotBlank()) message(e, timestamp) else null,
             info = NoticeInfo(
                 category = NoticeKinds.categoryOf(kind),
@@ -83,10 +116,10 @@ object ChatParser {
                 sourceChannelId = e.str("source_broadcaster_user_id")?.takeIf { it.isNotEmpty() },
                 userId = if (anonymous) "" else e.str("chatter_user_id") ?: "",
                 login = if (anonymous) "" else e.str("chatter_user_login") ?: "",
-                displayName = if (anonymous) "" else e.str("chatter_user_name") ?: "",
+                displayName = name,
                 color = e.str("color") ?: "",
                 timestamp = timestamp,
-                params = e.obj(kind)?.let(::noticeParams).orEmpty(),
+                params = params,
             ),
         )
     }
@@ -111,9 +144,11 @@ object ChatParser {
         alias("avatar", "profile_image_url")
         alias("raider", "user_name", "user_login")
         alias("charity", "charity_name")
+        alias("reward", "channel_points_awarded")
+        alias("total", "total", "recipient_count")
         alias("milestone", "streak_count") // watch_streak; IRC's msg-param-value becomes the same "milestone"
         o.obj("amount")?.let { a ->
-            a.long("value")?.let { out["amount"] = formatAmount(it, a.int("decimal_place") ?: 0, a.str("currency") ?: "") }
+            a.long("value")?.let { out["amount"] = formatAmount(it, a.int("decimal_places") ?: a.int("decimal_place") ?: 0, a.str("currency") ?: "") }
         }
         return out.filterValues { it.isNotEmpty() }
     }
@@ -149,5 +184,10 @@ object ChatTypes {
     const val CLEAR = "channel.chat.clear"
     const val NOTIFICATION = "channel.chat.notification"
 
-    val all = listOf(MESSAGE, MESSAGE_DELETE, CLEAR_USER_MESSAGES, CLEAR, NOTIFICATION)
+    /** Chat modes (slow, followers only, ...) changed. IRC says so in a NOTICE, EventSub chat only here. */
+    const val SETTINGS = "channel.chat_settings.update"
+    /** The reading user's own message, held by AutoMod, was approved or denied. */
+    const val OWN_MESSAGE_UPDATE = "channel.chat.user_message_update"
+
+    val all = listOf(MESSAGE, MESSAGE_DELETE, CLEAR_USER_MESSAGES, CLEAR, NOTIFICATION, SETTINGS, OWN_MESSAGE_UPDATE)
 }

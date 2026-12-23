@@ -193,8 +193,17 @@ of its usual 2,000 lines (up to 8,000 more).
   `GET /shared_chat/session` and EventSub `channel.shared_chat.begin/update/end`; without a login, from the
   channels messages come from.
 - **Events:** `channel.chat.notification` (and IRC USERNOTICE for guests and history) become cards; watch streak
-  milestones are IRC `viewermilestone` (Twitch shows them when a viewer shares one). On your own channel, polls,
-  predictions and every redemption come from EventSub (broadcaster scopes).
+  milestones are IRC `viewermilestone` (Twitch shows them when a viewer shares one). A notice Twitch sends without a
+  sentence gets one from `NoticeKinds.fallbackText`. The recent-messages service's notices show as cards among the
+  earlier messages too. Chat mode changes (EventSub `channel.chat_settings.update`; IRC NOTICE for guests) and what
+  became of your own held message are plain lines. On your own channel, polls, predictions, every redemption and every
+  power-up come from EventSub (broadcaster scopes).
+- **Power-ups:** the ones sent with a message (highlight, sub-only, message effect, Gigantify, which draws the last emote
+  big) are a label over it; the others (on-screen celebration, emote unlocks, a channel's own power-ups) and points given
+  to a community goal are rows of their own with their price in Bits or points, stacked ×N.
+- **Polls, predictions, hype trains, raids out and shoutouts** also get a card in chat (core `live/LiveEventCards.kt`):
+  a start and a result each, not every vote. Settings › Chat › **Polls and hype trains in chat** (on) turns the ones that
+  have a banner off; shoutouts stay.
 - **Live events for every viewer** (Settings › Live events, on; `live/`, `twitch/live/`): polls, predictions, hype
   trains and the pinned message show as dismissible banners over the chat of any channel, with the result for a
   while after a poll or prediction ends; redemptions without text join the chat as rows that stack (×N), also in

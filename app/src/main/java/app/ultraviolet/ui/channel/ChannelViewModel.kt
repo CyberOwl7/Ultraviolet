@@ -144,7 +144,6 @@ class ChannelViewModel @Inject constructor(
     /** 7TV/BTTV/FFZ emotes for chat, the picker and autocomplete. */
     val emotes: ChatEmotes,
     private val avatars: app.ultraviolet.channels.ChannelAvatars,
-    private val streamEvents: app.ultraviolet.live.LiveStreamEvents,
 ) : ViewModel() {
     /** Settings › Chat: the keyboard stays open after sending (off: the chat box lets go of it). */
     val keepKeyboardAfterSend: StateFlow<Boolean> =
@@ -268,6 +267,7 @@ class ChannelViewModel @Inject constructor(
             chatDisplay.prefs.collect { p ->
                 feed.reducer.stackRedemptions = p.stackRedemptions
                 feed.reducer.eventCards = p.eventCards
+                feed.reducer.liveEventCards = p.liveEventCards
             }
         }
         viewModelScope.launch { chatFilters.rules.collect { feed.reducer.filters = it } }
@@ -394,7 +394,12 @@ class ChannelViewModel @Inject constructor(
     }
 
     /** Messages from before the channel opened, for [flush] to put above the live ones. */
-    private class History(val lines: List<ChatLine.Message>, val sources: Set<PastChat.Source>, val failed: Boolean)
+    private class History(
+        val lines: List<ChatLine.Message>,
+        val sources: Set<PastChat.Source>,
+        val failed: Boolean,
+        val notices: List<ChatEvent.Notice>,
+    )
 
     /** Chat was closed in the background, for [flush] to note after the messages that came before. */
     private object LetGo
@@ -442,7 +447,12 @@ class ChannelViewModel @Inject constructor(
             if (past.messages.isEmpty() && !past.failed) return@launch
             // Give the channel's 7TV/BTTV/FFZ emotes a moment to load, so old messages show them too.
             withTimeoutOrNull(EMOTE_WAIT_MS) { emotes.index.first { it !== EmoteIndex.Empty } }
-            incoming.add(History(pastLines(past.messages), past.sources, past.failed))
+            incoming.add(
+                History(
+                    pastLines(past.messages), past.sources, past.failed,
+                    past.notices.map { emotes.resolve(it) as? ChatEvent.Notice ?: it },
+                ),
+            )
         }
     }
 
@@ -465,8 +475,6 @@ class ChannelViewModel @Inject constructor(
         // Logged in: EventSub as the user. Guest: Twitch's chat server as an anonymous reader. See ChatSource.
         val events = chatSource.events(channelId, login, resumed)
         chatJob = viewModelScope.launch(Dispatchers.Default) {
-            // Shoutouts come over Hermes, not chat: shown as chat cards, like Twitch's own chat does.
-            launch { streamEvents.shoutouts(channelId).collect { incoming.add(shoutoutNotice(it, channelId)) } }
             events.collect { incoming.add(it.resolveEach(emotes::resolve)) }
         }
     }
@@ -516,7 +524,8 @@ class ChannelViewModel @Inject constructor(
 
     /** Puts [history] above the live chat (minus anything already shown), with a divider line under it. */
     private fun insertHistory(history: History) {
-        val fresh = fresh(history.lines)
+        history.lines.forEach { chatters.seen(it.message) }
+        val fresh = feed.freshWithNotices(history.lines, history.notices)
         val note = when {
             fresh.isEmpty() && history.failed -> "Couldn't load earlier messages"
             fresh.isEmpty() -> return
@@ -670,19 +679,3 @@ class ChannelViewModel @Inject constructor(
         const val LIVE_VIEWERS_FRESH_MS = 2 * 60_000L
     }
 }
-
-/** A shoutout as a chat card (ChatEventLine), for the stream's chat and the multi-view's. */
-internal fun shoutoutNotice(s: app.ultraviolet.twitch.live.Shoutout, channelId: String) = ChatEvent.Notice(
-    id = "shoutout-" + s.id,
-    kind = "shoutout",
-    text = "Shoutout to ${s.targetName}",
-    userMessage = null,
-    info = app.ultraviolet.twitch.chat.NoticeInfo(
-        app.ultraviolet.twitch.chat.NoticeCategory.SHOUTOUT,
-        channelId = channelId,
-        userId = s.targetId,
-        login = s.targetLogin,
-        displayName = s.targetName,
-        params = mapOf("by" to s.byLogin),
-    ),
-)

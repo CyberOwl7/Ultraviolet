@@ -98,6 +98,50 @@ class LiveEventsTest {
         assertTrue(automatic.powerUp)
     }
 
+    @Test fun `power-ups say what they are, under Twitch's names for its website`() {
+        fun redeemed(type: String, reward: String, more: String = "") = parse(
+            "community-points-channel-v1.7",
+            """{"type":"$type","data":{"redemption":{"id":"z","user":{"id":"1","login":"a","display_name":"A"},"redeemed_at":"2026-12-23T10:00:00Z",
+               "reward":$reward$more}}}""",
+        ) as LiveEvent.Redeemed
+
+        val celebration = redeemed(
+            "automatic-reward-redeemed",
+            """{"id":"c","reward_type":"CELEBRATION","pricing_type":"BITS","cost":0,"bits_cost":0,"default_bits_cost":75}""",
+            ""","redemption_metadata":{"celebration_emote_metadata":{"emote":{"id":"25","token":"Kappa"}}}""",
+        )
+        assertEquals("CELEBRATION", celebration.kind)
+        assertEquals(75L, celebration.bits)
+        assertEquals("Kappa", celebration.emote)
+        assertEquals(0L, celebration.redemption.reward.cost)
+
+        assertEquals("GIGANTIFY_AN_EMOTE", redeemed("automatic-reward-redeemed", """{"id":"g","reward_type":"SEND_GIGANTIFIED_EMOTE","cost":0}""").kind)
+        assertEquals("MESSAGE_EFFECT", redeemed("automatic-reward-redeemed", """{"id":"g","reward_type":"SEND_ANIMATED_MESSAGE","cost":0}""").kind)
+        val unlock = redeemed("automatic-reward-redeemed", """{"id":"u","reward_type":"RANDOM_SUB_EMOTE_UNLOCK","cost":300}""")
+        assertEquals("RANDOM_SUB_EMOTE_UNLOCK", unlock.kind)
+        assertEquals(300L, unlock.redemption.reward.cost)
+        assertNull(unlock.bits)
+
+        val custom = redeemed("reward-redeemed", """{"id":"h","title":"Hydrate","cost":0,"bits_cost":100,"pricing_type":"BITS"}""")
+        assertEquals("CUSTOM", custom.kind)
+        assertEquals(100L, custom.bits)
+        // Nothing but its price says so: a points reward costs at least 1 point.
+        assertEquals("CUSTOM", redeemed("reward-redeemed", """{"id":"h","title":"Hydrate","cost":0}""").kind)
+        assertNull(redeemed("reward-redeemed", """{"id":"h","title":"Hydrate","cost":1,"bits_cost":0,"default_bits_cost":0}""").kind)
+    }
+
+    @Test fun `points given to a community goal`() {
+        val e = parse(
+            "community-points-channel-v1.7",
+            """{"type":"community-goal-contribution","data":{"timestamp":"2026-12-23T10:00:00Z","contribution":{"channel_id":"7",
+               "goal":{"id":"g1","title":"New mic"},"user":{"id":"1","login":"a","display_name":"A"},"amount":500,"total_contribution":1500}}}""",
+        ) as LiveEvent.GoalContribution
+        assertEquals("New mic", e.redemption.reward.title)
+        assertEquals(500L, e.redemption.reward.cost)
+        assertEquals("A", e.redemption.userName)
+        assertEquals("goal-g1-1-1500", e.redemption.id)
+    }
+
     @Test fun `polls (documented shape)`() {
         // MiniTwitch's PubSub test payload (POLL_CREATE), cut down.
         val created = parse(

@@ -392,21 +392,25 @@ object IrcChatMapper {
         val msgId = m.tags["msg-id"] ?: ""
         val kind = if (msgId == "sharedchatnotice") m.tags["source-msg-id"]?.takeIf { it.isNotEmpty() } ?: msgId else msgId
         val login = m.tags["login"] ?: ""
+        val name = m.tags["display-name"]?.takeIf { it.isNotBlank() } ?: login
+        val params = noticeParams(m.tags)
+        // Milestones other than the watch streak (Twitch names them in the category): just Twitch's sentence.
+        val otherMilestone = kind == "viewermilestone" && params["category"].let { it != null && it != "watch-streak" }
         return ChatEvent.Notice(
             id = m.tags["id"] ?: "",
             kind = kind,
-            text = m.tags["system-msg"]?.takeIf { it.isNotBlank() } ?: kind.replace('-', ' ').replaceFirstChar { it.uppercase() },
+            text = m.tags["system-msg"]?.takeIf { it.isNotBlank() } ?: NoticeKinds.fallbackText(kind, name, params),
             userMessage = if (m.params.size >= 2 && m.params[1].isNotBlank()) message(m) else null,
             info = NoticeInfo(
-                category = NoticeKinds.categoryOf(kind),
+                category = if (otherMilestone) NoticeCategory.OTHER else NoticeKinds.categoryOf(kind),
                 channelId = m.tags["room-id"] ?: "",
                 sourceChannelId = sourceRoom(m),
                 userId = m.tags["user-id"] ?: "",
                 login = login,
-                displayName = m.tags["display-name"]?.takeIf { it.isNotBlank() } ?: login,
+                displayName = name,
                 color = m.tags["color"] ?: "",
                 timestamp = timestamp(m),
-                params = noticeParams(m.tags),
+                params = params,
             ),
         )
     }

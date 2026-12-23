@@ -20,11 +20,25 @@ enum class NoticeCategory {
     WATCH_STREAK,
     /** A shoutout to another channel (`/shoutout`), from the `shoutout` Hermes topic (no chat notice carries it). */
     SHOUTOUT,
+    /** A moderator's anniversary (`modiversary`). */
+    MODIVERSARY,
+    /** Drops a viewer gifted to others (`gifted_drops_summary`). */
+    GIFTED_DROPS,
+
+    // The four below come from Hermes topics, like shoutouts: no chat notice carries them (see live.LiveEventCards).
+    POLL,
+    PREDICTION,
+    HYPE_TRAIN,
+    /** A raid out of this channel ([RAID] is one that came in). */
+    RAID_OUT,
     OTHER,
     ;
 
     /** Gifts come in bursts (a community gift, then one notice per recipient); the app groups them. */
     val isGift: Boolean get() = this == GIFT || this == COMMUNITY_GIFT
+
+    /** Shown as a banner too: Settings › Chat can leave these out of the chat itself. */
+    val isLiveEvent: Boolean get() = this == POLL || this == PREDICTION || this == HYPE_TRAIN || this == RAID_OUT
 }
 
 /**
@@ -37,9 +51,9 @@ object NoticeKinds {
 
     fun categoryOf(kind: String): NoticeCategory = when (kind.removePrefix(SHARED_PREFIX)) {
         "sub" -> NoticeCategory.SUB
-        "resub" -> NoticeCategory.RESUB
-        "sub_gift", "subgift" -> NoticeCategory.GIFT
-        "community_sub_gift", "submysterygift" -> NoticeCategory.COMMUNITY_GIFT
+        "resub", "extendsub" -> NoticeCategory.RESUB
+        "sub_gift", "subgift", "anonsubgift" -> NoticeCategory.GIFT
+        "community_sub_gift", "submysterygift", "anonsubmysterygift" -> NoticeCategory.COMMUNITY_GIFT
         "gift_paid_upgrade", "prime_paid_upgrade", "giftpaidupgrade", "anongiftpaidupgrade", "primepaidupgrade" ->
             NoticeCategory.UPGRADE
         "pay_it_forward", "standardpayforward", "communitypayforward" -> NoticeCategory.PAY_IT_FORWARD
@@ -50,7 +64,35 @@ object NoticeKinds {
         "charity_donation", "charitydonation" -> NoticeCategory.CHARITY
         "watch_streak", "viewermilestone" -> NoticeCategory.WATCH_STREAK
         "shoutout" -> NoticeCategory.SHOUTOUT
+        "modiversary" -> NoticeCategory.MODIVERSARY
+        "gifted_drops_summary" -> NoticeCategory.GIFTED_DROPS
         else -> NoticeCategory.OTHER
+    }
+
+    /**
+     * What a notice says when Twitch sent no sentence with it, from its [name] (empty: anonymous) and [params]
+     * (see [NoticeInfo.params]), so that none is an empty or cryptic line.
+     */
+    fun fallbackText(kind: String, name: String, params: Map<String, String>): String {
+        val who = name.ifBlank { "Someone" }
+        fun count(key: String, one: String, many: String): String? =
+            params[key]?.toLongOrNull()?.let { if (it == 1L) "1 $one" else "$it $many" }
+        return when (categoryOf(kind)) {
+            NoticeCategory.SUB -> "$who subscribed"
+            NoticeCategory.RESUB -> count("months", "month", "months")?.let { "$who resubscribed: $it" } ?: "$who resubscribed"
+            NoticeCategory.GIFT -> "$who gifted a sub" + params["recipient"]?.let { " to $it" }.orEmpty()
+            NoticeCategory.COMMUNITY_GIFT -> "$who gifted ${count("total", "sub", "subs") ?: "subs"} to the community"
+            NoticeCategory.MODIVERSARY ->
+                count("months", "month", "months")?.let { "$who has been a moderator here for $it" } ?: "$who is celebrating being a moderator here"
+            NoticeCategory.GIFTED_DROPS -> "$who gifted drops" + count("total", "viewer", "viewers")?.let { " to $it" }.orEmpty()
+            NoticeCategory.CHARITY ->
+                "$who donated" + params["amount"]?.let { " $it" }.orEmpty() + params["charity"]?.let { " to $it" }.orEmpty()
+            else -> when (val plain = kind.removePrefix(SHARED_PREFIX)) {
+                // EventSub's word for something newer than its own list.
+                "", "unknown" -> if (name.isBlank()) "Something new happened in chat" else "Something new happened in chat, by $name"
+                else -> plain.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() }
+            }
+        }
     }
 
     /** An announcement's colour name (BLUE, GREEN, ORANGE, PURPLE or PRIMARY) as an ARGB value; PRIMARY is the channel's. */

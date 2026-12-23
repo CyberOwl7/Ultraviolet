@@ -108,6 +108,35 @@ class ChatEventsTest {
         assertEquals("112233", shared.info.originChannelId)
     }
 
+    @Test fun `newer notices, and ones without a sentence from Twitch`() {
+        val charity = parse(ChatFixtures.notice("charity_donation", """"charity_donation":{"charity_name":"Good Cause","amount":{"value":1550,"decimal_places":2,"currency":"USD"}}""")) as ChatEvent.Notice
+        assertEquals("15.50 USD", charity.info.params["amount"])
+        val streak = parse(ChatFixtures.notice("watch_streak", """"watch_streak":{"streak_count":5,"channel_points_awarded":350}""")) as ChatEvent.Notice
+        assertEquals("5", streak.info.params["milestone"])
+        assertEquals("350", streak.info.params["reward"])
+        assertEquals(NoticeCategory.MODIVERSARY, NoticeKinds.categoryOf("shared_chat_modiversary"))
+        assertEquals(NoticeCategory.GIFTED_DROPS, NoticeKinds.categoryOf("gifted_drops_summary"))
+
+        fun usernotice(tags: String) = IrcChatMapper.toEvent(IrcMessage.parse("@id=n;login=a;display-name=A;room-id=1;$tags :tmi.twitch.tv USERNOTICE #c")!!) as ChatEvent.Notice
+        assertEquals("A has been a moderator here for 12 months", usernotice("msg-id=modiversary;msg-param-months=12").text)
+        assertEquals("Twitch's words", usernotice("msg-id=modiversary;msg-param-months=12;system-msg=Twitch's\\swords").text)
+        assertEquals(NoticeCategory.OTHER, usernotice("msg-id=viewermilestone;msg-param-category=other;msg-param-value=3").info.category)
+        assertEquals(NoticeCategory.WATCH_STREAK, usernotice("msg-id=viewermilestone;msg-param-category=watch-streak;msg-param-value=3").info.category)
+        assertEquals("Something new happened in chat", NoticeKinds.fallbackText("unknown", "", emptyMap()))
+        assertEquals("Announcement", NoticeKinds.fallbackText("shared_chat_announcement", "A", emptyMap()))
+        assertEquals("A gifted drops to 1 viewer", NoticeKinds.fallbackText("gifted_drops_summary", "A", mapOf("total" to "1")))
+    }
+
+    @Test fun `chat modes as a line`() {
+        fun modes(json: String) = ChatParser.chatModes(kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject)
+        assertEquals("Chat modes are off: everyone can chat", modes("""{"emote_mode":false,"slow_mode":false,"slow_mode_wait_time_seconds":null}"""))
+        assertEquals(
+            "Chat is now: followers only (1 day), slow mode (30 s)",
+            modes("""{"follower_mode":true,"follower_mode_duration_minutes":1440,"slow_mode":true,"slow_mode_wait_time_seconds":30}"""),
+        )
+        assertEquals("Chat is now: followers only", modes("""{"follower_mode":true,"follower_mode_duration_minutes":0}"""))
+    }
+
     @Test fun `notice kinds from both protocols`() {
         assertEquals(NoticeCategory.COMMUNITY_GIFT, NoticeKinds.categoryOf("submysterygift"))
         assertEquals(NoticeCategory.GIFT, NoticeKinds.categoryOf("shared_chat_sub_gift"))

@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.eventsub
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.helix.EventSubSubscription
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.live.LiveConnection
 import app.ultraviolet.twitch.live.Reconnector
@@ -18,6 +19,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
+import java.io.IOException
 
 /** What a [EventSubClient.subscribe] flow emits. */
 sealed interface EventSubEvent {
@@ -214,9 +217,7 @@ class EventSubClient(
         // create. The next session creates what is still wanted.
         if (!mutex.withLock { isCurrent(session, entry) }) return
         catching {
-            val created = helix.createWebSocketSubscription(
-                entry.spec.type, entry.spec.version, entry.spec.condition, session,
-            )
+            val created = createPatiently(session, entry)
             val kept = mutex.withLock {
                 isCurrent(session, entry).also {
                     if (it) {
@@ -244,6 +245,23 @@ class EventSubClient(
             val refused = mutex.withLock { isCurrent(session, entry).also { if (it) failed[entry.spec] = reason } }
             if (refused) signals.emit(Signal.Refused(EventSubEvent.Failed(entry.spec, reason)))
         }
+    }
+
+    /**
+     * Asks Twitch for [entry]; twice more when the network or Twitch's server failed, as a type given up on is missing
+     * until the socket reconnects (all subs and raids, for one). A refusal is an answer: that isn't repeated.
+     */
+    private suspend fun createPatiently(session: String, entry: Entry): EventSubSubscription {
+        for (wait in RETRY_AFTER_MS) {
+            try {
+                return helix.createWebSocketSubscription(entry.spec.type, entry.spec.version, entry.spec.condition, session)
+            } catch (e: IOException) {
+                if (e is TwitchApiException && e.status < 500) throw e
+                delay(wait)
+                if (!mutex.withLock { isCurrent(session, entry) }) throw e
+            }
+        }
+        return helix.createWebSocketSubscription(entry.spec.type, entry.spec.version, entry.spec.condition, session)
     }
 
     /** Whether [session] is still the live session and [entry] still the wanted subscription. Call with [mutex] held. */
@@ -413,6 +431,8 @@ class EventSubClient(
         const val STALE_WAIT_MS = 3_000L
         /** Subscriptions asked for side by side (OkHttp sends at most five requests to one host at once: room for others). */
         const val CREATE_AT_ONCE = 3
+        /** Waits before asking again for a subscription that failed on the way (not one Twitch refused). */
+        val RETRY_AFTER_MS = longArrayOf(1_000, 3_000)
         /** How long the leftover clean-up may hold up a new session's subscriptions. */
         const val CLEANUP_WAIT_MS = 4_000L
         const val ORPHAN_AGE_MS = 12 * 3_600_000L

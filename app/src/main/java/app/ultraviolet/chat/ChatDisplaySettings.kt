@@ -50,6 +50,8 @@ data class ChatDisplayPrefs(
     val stackRedemptions: Boolean = true,
     /** Subs, gifts, raids, announcements and the like as cards in chat (off: one plain line each). */
     val eventCards: Boolean = true,
+    /** Polls, predictions, hype trains and raids out in chat too, not only as banners over it. */
+    val liveEventCards: Boolean = true,
     /** The keyboard stays open after sending a message, ready for the next (off: it closes). */
     val keepKeyboardAfterSend: Boolean = true,
     /** Claim the channel points bonus chest automatically while watching (needs the twitch.tv login). Off by default. */
@@ -85,6 +87,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     private val textScaleKey = floatPreferencesKey("text_scale")
     private val stackKey = booleanPreferencesKey("stack_redemptions")
     private val cardsKey = booleanPreferencesKey("event_cards")
+    private val liveCardsKey = booleanPreferencesKey("live_event_cards")
     private val keepKeyboardKey = booleanPreferencesKey("keep_keyboard_after_send")
     private val meStyleKey = stringPreferencesKey("me_style")
     private val autoClaimKey = booleanPreferencesKey("auto_claim")
@@ -108,6 +111,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
             textScale = (p[textScaleKey] ?: d.textScale).coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE),
             stackRedemptions = p[stackKey] ?: d.stackRedemptions,
             eventCards = p[cardsKey] ?: d.eventCards,
+            liveEventCards = p[liveCardsKey] ?: d.liveEventCards,
             keepKeyboardAfterSend = p[keepKeyboardKey] ?: d.keepKeyboardAfterSend,
             autoClaim = p[autoClaimKey] ?: d.autoClaim,
             claimOnPage = p[claimOnPageKey] ?: d.claimOnPage,
@@ -126,6 +130,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     suspend fun setBadgeScale(scale: Float) = context.chatDisplay.edit { it[badgeScaleKey] = scale.coerceIn(MIN_BADGE_SCALE, MAX_BADGE_SCALE) }
     suspend fun setStackRedemptions(on: Boolean) = context.chatDisplay.edit { it[stackKey] = on }
     suspend fun setEventCards(on: Boolean) = context.chatDisplay.edit { it[cardsKey] = on }
+    suspend fun setLiveEventCards(on: Boolean) = context.chatDisplay.edit { it[liveCardsKey] = on }
     suspend fun setKeepKeyboardAfterSend(on: Boolean) = context.chatDisplay.edit { it[keepKeyboardKey] = on }
     suspend fun setMeStyle(style: MeStyle) = context.chatDisplay.edit { it[meStyleKey] = style.name }
     suspend fun setAutoClaim(on: Boolean) = context.chatDisplay.edit { it[autoClaimKey] = on }
