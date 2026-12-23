@@ -45,10 +45,7 @@ class DateTimeSettings @Inject constructor(@ApplicationContext private val conte
     private val dateKey = stringPreferencesKey("date")
 
     val prefs: Flow<DateTimePrefs> = context.dateTimeSettings.data.map { p ->
-        DateTimePrefs(
-            time = TimeFormat.entries.firstOrNull { it.name == p[timeKey] } ?: TimeFormat.System,
-            date = DateOrder.entries.firstOrNull { it.name == p[dateKey] } ?: DateOrder.System,
-        )
+        DateTimePrefs(time = enumOr(p[timeKey], TimeFormat.System), date = enumOr(p[dateKey], DateOrder.System))
     }.distinctUntilChanged()
 
     init {

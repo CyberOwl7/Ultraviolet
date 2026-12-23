@@ -109,6 +109,6 @@ fun ShareStreakDialog(
                 Text(stringResource(R.string.share))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(R.string.cancel)) } },
     )
 }

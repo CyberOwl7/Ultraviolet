@@ -543,10 +543,12 @@ private fun share(context: Context, login: String) {
 
 /** Twitch's "3h8m33s" as "3:08:33". */
 internal fun videoDuration(twitch: String): String? {
-    val m = Regex("^(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?$").find(twitch.trim())?.takeIf { twitch.isNotBlank() } ?: return null
+    val m = DURATION.find(twitch.trim())?.takeIf { twitch.isNotBlank() } ?: return null
     val (h, min, s) = m.destructured
     return clock((h.toLongOrNull() ?: 0) * 3600 + (min.toLongOrNull() ?: 0) * 60 + (s.toLongOrNull() ?: 0))
 }
+
+private val DURATION = Regex("^(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?$")
 
 private val AVATAR = 84.dp
 private val THUMB_WIDTH = 128.dp

@@ -265,14 +265,8 @@ class BrowseViewModel @Inject constructor(
             return
         }
         openJob = viewModelScope.launch {
-            val live = try {
-                helix.searchChannels(login, first = 20).firstOrNull { it.login.equals(login, ignoreCase = true) }?.isLive
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            open(login, live ?: true)
+            val found = catching { helix.searchChannels(login, first = 20) }.orElse { emptyList() }
+            open(login, found.firstOrNull { it.login.equals(login, ignoreCase = true) }?.isLive ?: true)
         }
     }
 

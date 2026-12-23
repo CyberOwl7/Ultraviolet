@@ -27,9 +27,9 @@ class LoginChromeClient(private val onProgress: (Int) -> Unit) : WebChromeClient
  */
 class LoginWebViewClient(
     private val watch: BlankPageWatch,
-    private val onBlockedSignIn: (WebView) -> Unit,
+    private val onBlockedSignIn: () -> Unit,
     private val onHistory: (WebView) -> Unit,
-    private val onPageDone: () -> Unit = {},
+    private val onPageDone: () -> Unit,
 ) : WebViewClient() {
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail) = WebViewCrash.handle(view, "auth")
 
@@ -39,7 +39,7 @@ class LoginWebViewClient(
         return when {
             uri.scheme == "https" && LoginWebLinks.staysInside(uri.host) -> false
             LoginWebLinks.isBlockedSignIn(uri.host) -> {
-                onBlockedSignIn(view)
+                onBlockedSignIn()
                 true
             }
             uri.scheme == "https" || uri.scheme == "http" -> {

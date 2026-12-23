@@ -89,8 +89,7 @@ class NavSettingsViewModel @Inject constructor(
 }
 
 /** Go-live notification timing, under the go-live switch: interval, quiet hours, muted channels. */
-internal fun LazyListScope.notificationTimerSettings(enabled: Boolean) {
-    if (!enabled) return
+internal fun LazyListScope.notificationTimerSettings() {
     item(key = "notify-interval") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val p by vm.notify.collectAsStateWithLifecycle()

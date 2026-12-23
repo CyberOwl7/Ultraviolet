@@ -78,7 +78,7 @@ fun PinDurationDialog(title: String, onDismiss: () -> Unit, onPick: (Int?) -> Un
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

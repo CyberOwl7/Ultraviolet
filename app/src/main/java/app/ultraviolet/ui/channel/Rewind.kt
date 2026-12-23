@@ -121,6 +121,6 @@ fun RewindDialog(user: User, stream: Stream?, onDismiss: () -> Unit, vm: RewindV
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

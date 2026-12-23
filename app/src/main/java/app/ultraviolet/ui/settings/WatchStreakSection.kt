@@ -1,9 +1,5 @@
 package app.ultraviolet.ui.settings
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -11,16 +7,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
@@ -68,20 +59,15 @@ internal fun LazyListScope.watchStreakSettings(playback: PlaybackPrefs, vm: Sett
 @Composable
 private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
     val streaks by vm.prefs.collectAsStateWithLifecycle()
-    // Granted in Android's dialog or settings: looked at again on coming back (as AutoLurkSettings does).
-    var exempt by remember { mutableStateOf(vm.exempt()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = vm.exempt() }
-    val askNotifyKept = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> vm.setNotifyKept(granted) }
+    val exempt = rememberOnResume(vm::exempt)
+    val setNotifyKept = rememberNotificationSwitch(vm::setNotifyKept)
     Column {
         SwitchRow(stringResource(R.string.settings_streak_feed), stringResource(R.string.settings_streak_feed_summary), streaks.showOnFeed, vm::setShowOnFeed)
 
         Label(stringResource(R.string.settings_streaks), stringResource(R.string.settings_streaks_summary))
         ChannelChips(streaks.channels, R.string.settings_streaks_none, R.string.settings_streak_remove, vm::removeChannel)
         SwitchRow(stringResource(R.string.settings_streak_lurk), stringResource(R.string.settings_streak_lurk_summary), streaks.offerLurk, vm::setOfferLurk)
-        SwitchRow(stringResource(R.string.settings_streak_kept), stringResource(R.string.settings_streak_kept_summary), streaks.notifyKept) { on ->
-            if (on && Build.VERSION.SDK_INT >= 33) askNotifyKept.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else vm.setNotifyKept(on)
-        }
+        SwitchRow(stringResource(R.string.settings_streak_kept), stringResource(R.string.settings_streak_kept_summary), streaks.notifyKept, setNotifyKept)
         SwitchRow(stringResource(R.string.settings_streak_auto_save), stringResource(R.string.settings_streak_auto_save_summary), streaks.autoSave, vm::setAutoSave)
         if (streaks.autoSave && !exempt) {
             Hint(stringResource(R.string.settings_streak_auto_save_needs_exemption), error = true)

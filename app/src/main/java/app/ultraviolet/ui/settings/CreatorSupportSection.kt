@@ -26,9 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
@@ -78,8 +76,10 @@ class CreatorSupportViewModel @Inject constructor(
     val loggedIn: Boolean get() = session.account != null
 
     /** Asks Twitch whether the account follows the creator's channel. */
-    fun checkFollowing() = viewModelScope.launch {
-        if (session.account != null) _following.value = follows.isFollowing(CreatorSupport.CREATOR_ID)
+    fun checkFollowing() = viewModelScope.launch { readFollowing() }
+
+    private suspend fun readFollowing() {
+        if (loggedIn) _following.value = follows.isFollowing(CreatorSupport.CREATOR_ID)
     }
 
     /** The creator's channel for the follow actions (FollowActionsViewModel). */
@@ -96,7 +96,7 @@ class CreatorSupportViewModel @Inject constructor(
         support.ensureScheduled()
         val due = support.checkPrompt()
         // Following is offered in the question too: known before it shows, so the box doesn't jump in.
-        if (due && session.account != null) _following.value = follows.isFollowing(CreatorSupport.CREATOR_ID)
+        if (due) readFollowing()
         _prompt.value = due
     }
 
@@ -130,9 +130,7 @@ private fun CreatorSupportSection(vm: CreatorSupportViewModel = hiltViewModel())
     val context = LocalContext.current
     val followVm: FollowActionsViewModel = hiltViewModel()
     LaunchedEffect(Unit) { vm.checkFollowing() }
-    var exempt by remember { mutableStateOf(vm.exempt()) }
-    // Back from Android's dialog or settings.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = vm.exempt() }
+    val exempt = rememberOnResume(vm::exempt)
     Column {
         Text(
             stringResource(R.string.creator_support_intro, login),

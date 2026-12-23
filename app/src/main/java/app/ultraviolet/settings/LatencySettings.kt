@@ -32,7 +32,7 @@ class LatencySettings @Inject constructor(@ApplicationContext private val contex
         val d = LatencyPrefs()
         LatencyPrefs(
             adapt = it[adaptKey] ?: d.adapt,
-            floor = it[floorKey]?.let { name -> LatencyFloor.entries.firstOrNull { f -> f.name == name } } ?: d.floor,
+            floor = enumOr(it[floorKey], d.floor),
         )
     }.distinctUntilChanged()
 
