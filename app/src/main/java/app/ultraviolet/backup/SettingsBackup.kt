@@ -109,25 +109,19 @@ object SettingsBackup {
             stagingDir.deleteRecursively()
             throw e
         }
-        if (!manifest) {
-            stagingDir.deleteRecursively()
-            return StageResult.NotABackup
+        val result = when {
+            !manifest -> StageResult.NotABackup
+            stores.isEmpty() -> StageResult.Empty
+            else -> StageResult.Ok(stores.sorted())
         }
-        if (stores.isEmpty()) {
-            stagingDir.deleteRecursively()
-            return StageResult.Empty
-        }
-        return StageResult.Ok(stores.sorted())
+        if (result !is StageResult.Ok) stagingDir.deleteRecursively()
+        return result
     }
 
     /** Moves staged DataStores into [dataStoreDir] (replacing those files); returns how many. Run before any DataStore opens. */
     fun applyStaged(stagingDir: File, dataStoreDir: File): Int {
         val staged = stagingDir.listFiles().orEmpty().filter { it.isFile && included(it.name) }
-        if (staged.isEmpty()) {
-            stagingDir.deleteRecursively()
-            return 0
-        }
-        dataStoreDir.mkdirs()
+        if (staged.isNotEmpty()) dataStoreDir.mkdirs()
         staged.forEach { f -> f.copyTo(File(dataStoreDir, f.name), overwrite = true) }
         stagingDir.deleteRecursively()
         return staged.size

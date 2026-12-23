@@ -14,10 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
-import kotlinx.coroutines.delay
 
 /** A titled card; every tab is a column of these. */
 @Composable
@@ -107,17 +103,4 @@ internal fun NumberField(value: String, onValueChange: (String) -> Unit, label: 
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier,
     )
-}
-
-/** The wall clock, ticking every [periodMs] while composed (for countdowns). */
-@Composable
-internal fun rememberNow(periodMs: Long = 1_000): Long {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(periodMs) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(periodMs - now % periodMs)
-        }
-    }
-    return now
 }

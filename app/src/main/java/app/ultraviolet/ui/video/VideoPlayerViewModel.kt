@@ -190,10 +190,12 @@ class VideoPlayerViewModel @Inject constructor(
                 _state.update { it.copy(loading = false, problem = problem) }
                 return@launch
             }
-            // A link's start time, else where it was left.
-            val start = route.startSeconds.takeIf { it > 0 && !route.isClip }?.let { it * 1000L }
-            val resume = if (route.isClip) null else positions.get(route.id)
-            val at = if (player.currentMediaItem != null) player.currentPosition else start ?: resume ?: 0L
+            val at = when {
+                player.currentMediaItem != null -> player.currentPosition // Try again
+                route.isClip -> 0L
+                route.startSeconds > 0 -> route.startSeconds * 1000L // a link's start time
+                else -> positions.get(route.id) ?: 0L // where it was left
+            }
             player.setMediaItem(item, at)
             player.prepare()
             player.playWhenReady = true

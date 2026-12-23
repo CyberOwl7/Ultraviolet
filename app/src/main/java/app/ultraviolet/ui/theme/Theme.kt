@@ -192,13 +192,10 @@ private fun colourScheme(appearance: AppearancePrefs, dark: Boolean, context: Co
 }
 
 /** The swatch colour of [colour] in Settings (Dynamic: Material You's primary where there is one). */
-fun swatchOf(colour: ColourTheme, dark: Boolean, context: Context, appearance: AppearancePrefs): Color = when (colour) {
-    ColourTheme.Seasonal -> PALETTES.getValue(resolvedColour(appearance.copy(colour = ColourTheme.Seasonal))).let { if (dark) it.dark.accent else it.light.accent }
-    ColourTheme.Dynamic -> if (Build.VERSION.SDK_INT >= 31) {
-        (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
-    } else {
-        if (dark) Dark.primary else Light.primary
+fun swatchOf(colour: ColourTheme, dark: Boolean, context: Context, appearance: AppearancePrefs): Color {
+    if (colour == ColourTheme.Dynamic && Build.VERSION.SDK_INT >= 31) {
+        return (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
     }
-    ColourTheme.Ultraviolet -> if (dark) Dark.primary else Light.primary
-    else -> PALETTES.getValue(colour).let { if (dark) it.dark.accent else it.light.accent }
+    val palette = PALETTES[resolvedColour(appearance.copy(colour = colour))] ?: return (if (dark) Dark else Light).primary
+    return (if (dark) palette.dark else palette.light).accent
 }

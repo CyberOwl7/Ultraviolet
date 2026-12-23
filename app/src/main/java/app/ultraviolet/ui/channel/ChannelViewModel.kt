@@ -18,6 +18,7 @@ import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.emotes.EmoteIndex
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.ui.common.pictures
 import kotlinx.coroutines.withTimeoutOrNull
 import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.mod.ChatCommandRouter
@@ -369,7 +370,7 @@ class ChannelViewModel @Inject constructor(
 
     private suspend fun loadBadges(user: User) {
         val sets = runCatching { directory.badges(user) }.getOrDefault(emptyList()) // channel's own override global ones
-        _badges.value = sets.flatMap { set -> set.versions.map { "${set.setId}/${it.id}" to it.imageUrl2x } }.toMap()
+        _badges.value = sets.pictures()
         emotePrefetcher.prefetch(channelEmotes = emptyList(), badgeUrls = _badges.value.values)
     }
 
@@ -399,20 +400,13 @@ class ChannelViewModel @Inject constructor(
         }
     }
 
-    /** [past] chat (message, deleted) as lines: filtered, with emotes and highlights, as the reducer does for live chat. */
-    private fun pastLines(past: List<Pair<ChatMessage, Boolean>>): List<ChatLine.Message> {
-        val filters = feed.reducer.filters
-        return past.filterNot { (message, _) -> filters.hides(message) }.map { (message, deleted) ->
-            val resolved = (emotes.resolve(ChatEvent.Message(message)) as? ChatEvent.Message)?.message ?: message
-            ChatLine.Message(resolved, deleted, feed.reducer.mentions(resolved), historical = true)
-        }
-    }
+    private fun pastLines(past: List<Pair<ChatMessage, Boolean>>): List<ChatLine.Message> =
+        feed.pastLines(past) { (emotes.resolve(ChatEvent.Message(it)) as? ChatEvent.Message)?.message ?: it }
 
-    /** The lines of [past] that aren't shown yet, for the caller to put in; notes them as shown and all chatters as seen. */
+    /** The lines of [past] that aren't shown yet (ChatFeed.fresh); notes all their chatters as seen. */
     private fun fresh(past: List<ChatLine.Message>): List<ChatLine.Message> {
         past.forEach { chatters.seen(it.message) }
-        val shown = lines.mapNotNullTo(HashSet()) { (it as? ChatLine.Message)?.message?.id }
-        return past.filter { it.message.id !in shown }.also { new -> feed.reducer.noteShown(new.map { it.message.id }) }
+        return feed.fresh(past)
     }
 
     private fun insertEarlier(earlier: Earlier) {

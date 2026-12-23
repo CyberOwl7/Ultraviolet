@@ -44,7 +44,7 @@ import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
-import app.ultraviolet.ui.stream.rememberNow
+import app.ultraviolet.ui.common.rememberNow
 
 /** How long a message can be pinned for: Twitch allows 30 s to 30 min, or until the stream ends (null). */
 val PIN_DURATIONS: List<Int?> = listOf(60, 5 * 60, 10 * 60, 30 * 60, null)

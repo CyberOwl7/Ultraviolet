@@ -15,7 +15,6 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
-import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.twitch.orElse
@@ -25,6 +24,7 @@ import app.ultraviolet.ui.channel.ChatInserts
 import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.channel.resolveEach
+import app.ultraviolet.ui.common.pictures
 import app.ultraviolet.ui.theme.TwitchPurple
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,7 +54,9 @@ val MULTI_COLORS = listOf(TwitchPurple, Color(0xFF00C8AF), Color(0xFFFFB31A), Co
 fun multiColor(index: Int): Color = MULTI_COLORS[index.coerceAtLeast(0) % MULTI_COLORS.size]
 
 /** One channel of the multi-view's chat. */
-data class MultiChatRoom(val login: String, val tag: ChatChannelTag? = null)
+data class MultiChatRoom(val login: String, val tag: ChatChannelTag? = null) {
+    val name: String get() = tag?.name ?: login
+}
 
 /**
  * The multi-view's chat: the chats of all its channels in one list (in the order messages arrive, so interleaved by
@@ -96,7 +97,7 @@ class MultiChatViewModel @Inject constructor(
     val lines = mutableStateListOf<ChatLine>()
     private val incoming = BatchQueue<Pair<String?, Any>>()
     private var counter = 0L
-    private val feed = ChatFeed(lines) { text, important -> lines += ChatLine.System("s:" + counter++, text, important) }
+    private val feed = ChatFeed(lines, ::note)
     val status: StateFlow<ChatStatus> = feed.status
     val inserts = ChatInserts()
 
@@ -133,10 +134,6 @@ class MultiChatViewModel @Inject constructor(
     private class Room(val login: String, val scope: CoroutineScope, var user: User? = null)
     private val connected = LinkedHashMap<String, Room>()
     private var active = false
-
-    /** Settings › Chat: the keyboard stays open after sending (off: the chat box lets go of it). */
-    val keepKeyboardAfterSend: StateFlow<Boolean> =
-        display.prefs.map { it.keepKeyboardAfterSend }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     init {
         viewModelScope.launch { setup.collect { sync() } }
@@ -193,18 +190,14 @@ class MultiChatViewModel @Inject constructor(
     private fun MultiChatRoom.recolor(index: Int) = copy(tag = tag?.copy(color = multiColor(index)))
 
     private suspend fun open(room: Room) {
-        val user = catching {
-            room.user ?: directory.user(room.login)
-        }.orElse { _ ->
-            null
-        } ?: return
+        val user = catching { directory.user(room.login) }.getOrNull() ?: return
         room.user = user
         val index = setup.value.logins.indexOf(room.login)
         val tag = ChatChannelTag(user.id, user.login, user.displayName, user.profileImageUrl.ifBlank { null }, multiColor(index))
         _rooms.update { list -> list.map { if (it.login == room.login) it.copy(tag = tag) else it } }
         room.scope.launch {
             val sets = runCatching { directory.badges(user) }.getOrDefault(emptyList())
-            _badges.update { it + (user.id to sets.flatMap { s -> s.versions.map { v -> "${s.setId}/${v.id}" to v.imageUrl2x } }.toMap()) }
+            _badges.update { it + (user.id to sets.pictures()) }
         }
         // Load this room's emotes ahead of its first message (RoomEmotes would start it on that message anyway), and
         // again after a while as long as a provider couldn't be reached.
@@ -250,16 +243,13 @@ class MultiChatViewModel @Inject constructor(
     private class History(val lines: List<ChatLine.Message>)
 
     private suspend fun loadHistory(user: User) {
-        val past = catching { chatHistory.load(user.id, user.login, HISTORY_LIMIT) }.orElse { _ -> null } ?: return
+        val past = catching { chatHistory.load(user.id, user.login, HISTORY_LIMIT) }.getOrNull() ?: return
         if (past.messages.isEmpty()) return
         // The room's 7TV/BTTV/FFZ emotes first (being loaded alongside), so old messages show them too.
         withTimeoutOrNull(EMOTE_WAIT_MS) { roomEmotes.loaded.first { roomEmotes.loadedIndex(user.id) != null } }
-        val me = session.account?.login
-        val lines = past.messages.map { (message, deleted) ->
+        val lines = feed.pastLines(past.messages) { m ->
             // Messages of this room are filtered by channel in the panel: make sure each says which one.
-            val own = if (message.channelId.isBlank()) message.copy(channelId = user.id) else message
-            val resolved = roomEmotes.resolve(own, user.id)
-            ChatLine.Message(resolved, deleted, mentions(resolved, me), historical = true)
+            roomEmotes.resolve(if (m.channelId.isBlank()) m.copy(channelId = user.id) else m, user.id)
         }
         incoming.add(user.id to History(lines))
     }
@@ -269,20 +259,18 @@ class MultiChatViewModel @Inject constructor(
      * own, so the block is put together again, from the lines as they are now (deletions since kept).
      */
     private fun insertHistory(history: History) {
-        val shown = lines.mapNotNullTo(HashSet()) { (it as? ChatLine.Message)?.message?.id }
-        val fresh = history.lines.filter { it.message.id !in shown }
+        val fresh = feed.fresh(history.lines)
         if (fresh.isEmpty()) return
         val earlier = lines.filterIsInstance<ChatLine.Message>().filter { it.historical }
         lines.removeAll { (it is ChatLine.Message && it.historical) || it.key == HISTORY_NOTE }
         val block = (earlier + fresh).sortedBy { it.message.timestampMillis ?: 0L }.takeLast(HISTORY_SHOWN)
         lines.addAll(0, block + ChatLine.System(HISTORY_NOTE, "Earlier messages", false))
-        feed.reducer.noteShown(fresh.map { it.message.id })
     }
 
-    private fun mentions(m: ChatMessage, me: String?): Boolean = me != null && m.login != me && (
-        m.fragments.any { it is Fragment.Mention && it.login.equals(me, ignoreCase = true) } ||
-            m.reply?.parentUserLogin.equals(me, ignoreCase = true)
-        )
+    /** A line of the app's own at the end of the chat; on the main thread only. */
+    private fun note(text: String, important: Boolean) {
+        lines += ChatLine.System("s:" + counter++, text, important)
+    }
 
     private fun flush() {
         if (incoming.isEmpty()) return
@@ -322,23 +310,23 @@ class MultiChatViewModel @Inject constructor(
         val parent = _replyTo.value?.takeIf { it.channelId == user.id }?.id
         app.ultraviolet.chat.MeCommand.body(trimmed)?.let { body ->
             val problem = if (body.isEmpty()) "Usage: /me <message>" else meCommand.send(user.login, body, parent)
-            if (problem != null) lines += ChatLine.System("s:" + counter++, "Not sent to ${user.displayName}: $problem", true)
+            if (problem != null) note("Not sent to ${user.displayName}: $problem", important = true)
             else if (parent != null) _replyTo.value = null
             return problem == null
         }
         if (app.ultraviolet.twitch.moderation.ChatCommands.isCommand(trimmed)) {
             // Moderator commands are API calls, not chat messages, as in a single stream's chat (ChannelViewModel.send).
             val reply = commands.run(user.id, trimmed)
-            lines += ChatLine.System("s:" + counter++, "${user.displayName}: ${reply.text}", !reply.ok)
+            note("${user.displayName}: ${reply.text}", important = !reply.ok)
             return reply.ok
         }
         return catching {
             val result = withContext(Dispatchers.IO) { repository.send(user.id, me.userId, trimmed, parent) }
-            if (!result.isSent) lines += ChatLine.System("s:" + counter++, "Not sent to ${user.displayName}: ${result.dropText}", true)
+            if (!result.isSent) note("Not sent to ${user.displayName}: ${result.dropText}", important = true)
             if (result.isSent && parent != null) _replyTo.value = null
             result.isSent
         }.orElse { e ->
-            lines += ChatLine.System("s:" + counter++, "Not sent to ${user.displayName}: ${e.message}", true)
+            note("Not sent to ${user.displayName}: ${e.message}", important = true)
             false
         }
     }

@@ -16,7 +16,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -31,6 +30,7 @@ import app.ultraviolet.ui.chat.ViewerCardHeader
 import app.ultraviolet.ui.chat.ViewerCardHistoryRow
 import app.ultraviolet.ui.chat.ViewerCardHistoryTitle
 import app.ultraviolet.ui.chat.ViewerCardUi
+import app.ultraviolet.ui.chat.rememberCardHistory
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.rememberCopy
@@ -48,11 +48,7 @@ internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: Ch
     val copy = rememberCopy()
     val m = card.message
     val lines = vm.lines
-    val inChat = remember(lines.size, m.userId) {
-        lines.filterIsInstance<ChatLine.Message>().filter { it.message.userId == m.userId && it.message.channelId == m.channelId }
-            .map { it.message to it.deleted }.reversed()
-    }
-    val history = remember(inChat, card.history) { (inChat + card.history).distinctBy { it.first.id } }
+    val history = rememberCardHistory(card, lines)
     LaunchedEffect(vm) {
         vm.toasts.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }

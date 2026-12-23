@@ -16,8 +16,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -80,7 +78,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -120,6 +117,7 @@ import app.ultraviolet.ui.common.LightStatusBarIcons
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.secondsLeft
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
 
@@ -304,35 +302,26 @@ private fun MultiLayoutBox(
                 Row(fitted(ratio), horizontalArrangement = gap) {
                     tile(main, Modifier.weight(FOCUS_SLOTS.toFloat()).fillMaxHeight())
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap) {
-                        StripSlots(rest.size) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
+                        StripSlots(rest.size, { Modifier.weight(it) }) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
                     }
                 }
             } else {
                 Column(fitted(ratio), verticalArrangement = gap) {
                     tile(main, Modifier.weight(FOCUS_SLOTS.toFloat()).fillMaxWidth())
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = gap) {
-                        StripSlots(rest.size) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
+                        StripSlots(rest.size, { Modifier.weight(it) }) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
                     }
                 }
             }
         }
-        layout == MultiLayout.Stack -> {
-            if (landscape) {
-                Row(fitted(ratio), horizontalArrangement = gap) {
-                    tiles.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
-                }
-            } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = gap) {
-                    tiles.forEach { tile(it, Modifier.fillMaxWidth().aspectRatio(TILE)) }
-                }
+        layout == MultiLayout.Stack && !landscape ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                tiles.forEach { tile(it, Modifier.fillMaxWidth().aspectRatio(TILE)) }
             }
-        }
-        // Grid: two in a line (side by side in landscape, stacked in portrait), then 2×2.
-        n == 2 -> if (landscape) {
+        // The Grid has two in a line (side by side in landscape, as the Stack; one over the other in portrait), then 2×2.
+        layout == MultiLayout.Stack || (n == 2 && landscape) ->
             Row(fitted(ratio), horizontalArrangement = gap) { tiles.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
-        } else {
-            Column(fitted(ratio), verticalArrangement = gap) { tiles.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
-        }
+        n == 2 -> Column(fitted(ratio), verticalArrangement = gap) { tiles.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
         else -> Column(fitted(ratio), verticalArrangement = gap) {
             tiles.chunked(2).forEach { pair ->
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = gap) {
@@ -349,22 +338,15 @@ private fun fitted(ratio: Float) = Modifier.fillMaxSize().wrapContentSize(Alignm
 
 /**
  * The Focus strip's [FOCUS_SLOTS] equal slots, [used] of them filled by [content] (weight 1 each) and the rest split as
- * empty space on both sides, so the small tiles stay centred and the same size; Fit letterboxes the 2dp gaps.
+ * empty space on both sides ([weight] is the row's or column's), so the small tiles stay centred and the same size; Fit
+ * letterboxes the 2dp gaps.
  */
 @Composable
-private fun RowScope.StripSlots(used: Int, content: @Composable RowScope.() -> Unit) {
+private fun StripSlots(used: Int, weight: (Float) -> Modifier, content: @Composable () -> Unit) {
     val spare = (FOCUS_SLOTS - used) / 2f
-    if (spare > 0f) Box(Modifier.weight(spare))
+    if (spare > 0f) Box(weight(spare))
     content()
-    if (spare > 0f) Box(Modifier.weight(spare))
-}
-
-@Composable
-private fun ColumnScope.StripSlots(used: Int, content: @Composable ColumnScope.() -> Unit) {
-    val spare = (FOCUS_SLOTS - used) / 2f
-    if (spare > 0f) Box(Modifier.weight(spare))
-    content()
-    if (spare > 0f) Box(Modifier.weight(spare))
+    if (spare > 0f) Box(weight(spare))
 }
 
 @OptIn(UnstableApi::class)
@@ -622,14 +604,7 @@ private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismis
  */
 @Composable
 private fun AdBreakNotice(endsAtMillis: Long?, modifier: Modifier = Modifier) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(endsAtMillis) {
-        while (endsAtMillis != null) {
-            now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1_000)
-        }
-    }
-    val left = endsAtMillis?.let { ((it - now) / 1000).toInt() }?.takeIf { it > 0 }
+    val left = secondsLeft(endsAtMillis)
     Column(
         modifier.padding(12.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

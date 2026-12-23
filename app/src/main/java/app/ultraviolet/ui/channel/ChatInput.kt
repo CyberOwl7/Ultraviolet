@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import app.ultraviolet.R
+import app.ultraviolet.emotes.ChatEmotes
 import app.ultraviolet.emotes.EmotePickerSheet
 import app.ultraviolet.emotes.EmoteSuggestions
 import app.ultraviolet.emotes.emoteQueryAt
@@ -155,15 +156,9 @@ internal fun ChatInput(
         onHiddenChange(false) // a mention or reply needs the box
     }
     LaunchedEffect(replyingTo) { if (replyingTo != null && hidden) onHiddenChange(false) }
-    // Only what can be used in this channel (no other channels' follower or 7TV/BTTV/FFZ emotes).
-    val catalog by vm.emotes.catalog.collectAsStateWithLifecycle()
-    val usage by vm.emotes.usage.collectAsStateWithLifecycle()
-    val pool = catalog?.usable.orEmpty()
     // Settings › Emotes: suggestions for any word (not only after ":" and "@"), and avatars on chatter suggestions.
     val plainWords by vm.emotes.prefs.suggestPlainWords.collectAsStateWithLifecycle(true)
     val showAvatars by vm.emotes.prefs.suggestAvatars.collectAsStateWithLifecycle(true)
-    val query = if (value.selection.collapsed) emoteQueryAt(value.text, value.selection.start, plainWords) else null
-    val suggestions = remember(query, pool, usage) { query?.let { suggestEmotes(it.prefix, pool, counts = usage.counts, loose = it.colon) }.orEmpty() }
 
     // "@name": people seen chatting here (see ChatterList), latest first; a bare "@" lists the latest.
     val mention = if (value.selection.collapsed) mentionQueryAt(value.text, value.selection.start, plainWords) else null
@@ -171,8 +166,7 @@ internal fun ChatInput(
 
     /** Puts [word] (an emote's name, "@name") in place of [start] until [end]. */
     fun insert(word: String, start: Int, end: Int) {
-        val (text, cursor) = insertEmote(value.text, start, end, word, MAX_LENGTH)
-        value = TextFieldValue(text, TextRange(cursor))
+        value = value.withWord(word, start, end, MAX_LENGTH)
     }
 
     if (picker) {
@@ -197,9 +191,7 @@ internal fun ChatInput(
                 IconButton(onClick = { vm.replyTo(null) }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
             }
         }
-        if (query != null && suggestions.isNotEmpty()) {
-            EmoteSuggestions(suggestions, onPick = { insert(it.name, query.start, query.end) }, Modifier.fillMaxWidth())
-        }
+        EmoteSuggestionRow(value, vm.emotes, plainWords, MAX_LENGTH, onChange = { value = it }, Modifier.fillMaxWidth())
         if (mention != null && mentions.isNotEmpty()) {
             val avatars by vm.chatterAvatars.collectAsStateWithLifecycle()
             // People, not emotes: a frame in their own colour (and their avatar), so the two rows can't be mixed up.
@@ -282,6 +274,28 @@ internal fun ChatInput(
             onPage = rememberClaimOnPage(vm),
             onDismiss = { identityOpen = false },
         )
+    }
+}
+
+/** [this] with [word] in place of [start] until [end] and the cursor after it, at most [max] characters long. */
+internal fun TextFieldValue.withWord(word: String, start: Int, end: Int, max: Int): TextFieldValue {
+    val (changed, cursor) = insertEmote(text, start, end, word, max)
+    return TextFieldValue(changed, TextRange(cursor))
+}
+
+/**
+ * Emotes for the word being typed in [value]: only what can be used in this channel (no other channels' follower or
+ * 7TV/BTTV/FFZ emotes). One tapped takes the word's place ([onChange]).
+ */
+@Composable
+internal fun EmoteSuggestionRow(value: TextFieldValue, emotes: ChatEmotes, plainWords: Boolean, max: Int, onChange: (TextFieldValue) -> Unit, modifier: Modifier) {
+    val catalog by emotes.catalog.collectAsStateWithLifecycle()
+    val usage by emotes.usage.collectAsStateWithLifecycle()
+    val pool = catalog?.usable.orEmpty()
+    val query = if (value.selection.collapsed) emoteQueryAt(value.text, value.selection.start, plainWords) else null
+    val suggestions = remember(query, pool, usage) { query?.let { suggestEmotes(it.prefix, pool, counts = usage.counts, loose = it.colon) }.orEmpty() }
+    if (query != null && suggestions.isNotEmpty()) {
+        EmoteSuggestions(suggestions, onPick = { onChange(value.withWord(it.name, query.start, query.end, max)) }, modifier)
     }
 }
 

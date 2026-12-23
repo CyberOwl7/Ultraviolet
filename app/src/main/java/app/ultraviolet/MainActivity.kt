@@ -50,16 +50,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Reopened from Recents after the activity was gone (closed with back on Android 8-11, or the phone was
-        // restarted): Android starts it with the intent it was first started with. That link or notification was
-        // dealt with then, so the app just opens.
-        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
-            intent = Intent(intent).setData(null).replaceExtras(Bundle())
+        if (savedInstanceState == null) {
+            // Reopened from Recents after the activity was gone (closed with back on Android 8-11, or the phone was
+            // restarted): Android starts it with the intent it was first started with. That link or notification was
+            // dealt with then, so the app just opens.
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
+                intent = Intent(intent).setData(null).replaceExtras(Bundle())
+            }
+            intent = sendWebPagesToBrowser(takeVideoLinks(intent))
+            whispers.handle(intent) // a whisper notification tapped
+            drops.handle(intent) // a drops notification tapped
+            showUpdate(intent)
         }
-        if (savedInstanceState == null) intent = sendWebPagesToBrowser(takeVideoLinks(intent))
-        if (savedInstanceState == null) whispers.handle(intent) // a whisper notification tapped
-        if (savedInstanceState == null) drops.handle(intent) // a drops notification tapped
-        if (savedInstanceState == null) showUpdate(intent)
         // Read once before the first frame, so a chosen light/dark or colour theme doesn't flash the default.
         val initial = kotlinx.coroutines.runBlocking { appearanceSettings.prefs.first() }
         // Back at the start screen while a stream plays: PiP unless Settings › Picture-in-picture says no. Android's

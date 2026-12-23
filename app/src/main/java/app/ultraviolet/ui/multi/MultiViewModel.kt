@@ -24,6 +24,7 @@ import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.multi.MultiViewService
 import app.ultraviolet.multi.MultiViewSetup
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.playback.mediaMs
 import app.ultraviolet.playback.stoppedOnPurpose
 import app.ultraviolet.settings.AwayAction
 import app.ultraviolet.settings.PlayerUiPrefs
@@ -106,11 +107,11 @@ data class TileUi(
 enum class TileStatus { Loading, Playing, Offline, Failed }
 
 /**
- * Several streams at once. Each gets its own player in this view model (not the playback service: the multi-view
- * plays only while it's on screen), with the same playlist handling as the main player: ads cut out (no backup
- * stream: that is for the single stream), low-latency prefetch, the stepless catch-up. One or several are heard,
- * each in both ears or one ([Ear]); the others play muted. While more than one plays, all but the large one get at
- * most 720p to spare the connection and the decoders.
+ * Several streams at once. Each gets its own player in this view model (not the playback service; [MultiViewService]
+ * holds the process while they play out of sight), with the same playlist handling as the main player: ads cut out or
+ * filled from a backup copy, low-latency prefetch, the stepless catch-up. One or several are heard, each in both ears
+ * or one ([Ear]); the others play muted. While more than one plays, all but the large one get at most 720p to spare
+ * the connection and the decoders.
  */
 @OptIn(UnstableApi::class)
 @HiltViewModel
@@ -218,7 +219,6 @@ class MultiViewModel @Inject constructor(
         // The single stream (channel screen / mini player) would play on top: one sound at a time.
         nowPlaying.send(PlayerCommand.Stop)
         viewModelScope.launch {
-            prefs = playbackSettings.prefs.first()
             combine(settings.blockAds, settings.keepPlayingDuringAds) { block, keep -> block to keep }.collect { (block, keep) ->
                 blockAds = block
                 keepPlaying = keep
@@ -291,7 +291,6 @@ class MultiViewModel @Inject constructor(
 
     /** Two or more heard: the first to the left ear, the second to the right (more alternate); again: both ears. */
     fun splitEars() = viewModelScope.launch { store.splitEars() }
-    fun clear() = viewModelScope.launch { store.clear() }
 
     private val _undoReset = MutableStateFlow<MultiViewSetup?>(null)
     /** What the reset button removed, while it can still be undone (a few seconds), else null. */
@@ -375,8 +374,22 @@ class MultiViewModel @Inject constructor(
         .setMediaId(tile.login)
         .setUri(url)
         .setMimeType(MimeTypes.APPLICATION_M3U8)
-        .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(tile.speed.targetMs()).build())
+        .setLiveConfiguration(liveConfiguration(tile.speed))
         .build()
+
+    private fun liveConfiguration(speed: LiveSpeedControl) =
+        MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(speed.targetMs()).build()
+
+    /**
+     * [login]'s stream URL by the single stream's rules: the login's token first (ad-free for a subscriber or Turbo),
+     * the proxy if set up. The tile's ad blocker learns whether ads are possible, and only then prepares a backup.
+     */
+    private suspend fun streamUrl(login: String, ads: AdBlocker): String {
+        webLogin.awaitLoaded()
+        val resolved = StreamSource.resolve(login, resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
+        ads.setAdFree(login, resolved.adFree)
+        return resolved.playback.masterPlaylistUrl
+    }
 
     /**
      * The app went out of sight ([screenOff]: the screen turned off) with the multi-view open: the streams do as
@@ -460,12 +473,12 @@ class MultiViewModel @Inject constructor(
         val several = s.logins.size > 1
         // Out of sight: no picture to show, so the lowest quality, except for the streams heard while keeping on.
         val lowest = away != null
+        // The data saver's cap is for the whole connection: shared between the tiles.
+        val shared = networkLimits.maxBitrate?.let { networkLimits.copy(maxBitrate = it / s.logins.size.coerceAtLeast(1)) } ?: networkLimits
         players.values.forEach { t ->
             t.player.volume = if (t.login in heard) prefs.volume else 0f
             t.routing.ear = s.ear(t.login)
             val limit = several && t.login != big
-            // The data saver's cap is for the whole connection: shared between the tiles.
-            val shared = networkLimits.maxBitrate?.let { networkLimits.copy(maxBitrate = it / s.logins.size.coerceAtLeast(1)) } ?: networkLimits
             val cap = when {
                 lowest && (t.login !in heard || away != AwayAction.KeepPlaying) -> AUDIO_ONLY_TILE_HEIGHT
                 limit -> SMALL_TILE_HEIGHT
@@ -501,7 +514,7 @@ class MultiViewModel @Inject constructor(
                         }
                         is app.ultraviolet.twitch.live.PlaybackEvent.StreamUp -> {
                             ending?.cancel()
-                            if (players[login]?.ended == true || _tiles.value.firstOrNull { it.login == login }?.status == TileStatus.Offline) {
+                            if (players[login]?.ended == true || tileUi(login)?.status == TileStatus.Offline) {
                                 DebugLog.log("multi", "Tile's stream came up again: loading it")
                                 viewModelScope.launch { retry(login) }
                             }
@@ -567,12 +580,7 @@ class MultiViewModel @Inject constructor(
         tile.ads.reset()
         tile.ads.setPolicy(tile.login, blockAds, keepPlaying)
         val url = try {
-            // By the single stream's rules: the login's token first (ad-free for a subscriber or Turbo), the proxy
-            // if set up. The tile's ad blocker learns whether ads are possible, and only then prepares a backup.
-            webLogin.awaitLoaded()
-            val resolved = StreamSource.resolve(tile.login, resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
-            tile.ads.setAdFree(tile.login, resolved.adFree)
-            resolved.playback.masterPlaylistUrl
+            streamUrl(tile.login, tile.ads)
         } catch (e: CancellationException) {
             throw e
         } catch (_: TwitchPlaybackException.Offline) {
@@ -592,6 +600,8 @@ class MultiViewModel @Inject constructor(
         }
         setTile(tile.login) { it.copy(status = TileStatus.Playing) }
     }
+
+    private fun tileUi(login: String): TileUi? = _tiles.value.firstOrNull { it.login == login }
 
     private fun setTile(login: String, change: (TileUi) -> TileUi) =
         _tiles.update { list -> list.map { if (it.login == login) change(it) else it } }
@@ -620,7 +630,7 @@ class MultiViewModel @Inject constructor(
         // with "No connection" / "Reconnecting…" on the tile and "Try again" once it gives up.
         val tileScope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
         val sink = object : ConnectionSink {
-            override val current: ConnectionStatus get() = _tiles.value.firstOrNull { it.login == login }?.connection ?: ConnectionStatus.Ok
+            override val current: ConnectionStatus get() = tileUi(login)?.connection ?: ConnectionStatus.Ok
             override fun publish(status: ConnectionStatus) = setTile(login) {
                 if (status is ConnectionStatus.Failed) it.copy(connection = status, status = TileStatus.Failed) else it.copy(connection = status)
             }
@@ -646,27 +656,13 @@ class MultiViewModel @Inject constructor(
             adBlocker = ads,
             speedControl = speed,
             mode = { prefs.latencyMode to prefs.catchUpSpeed },
-            freshUrl = { name ->
-                webLogin.awaitLoaded()
-                val resolved = StreamSource.resolve(name, resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
-                ads.setAdFree(name, resolved.adFree)
-                resolved.playback.masterPlaylistUrl
-            },
-            withLiveConfiguration = { item ->
-                item.buildUpon().setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(speed.targetMs()).build()).build()
-            },
+            freshUrl = { name -> streamUrl(name, ads) },
+            withLiveConfiguration = { item -> item.buildUpon().setLiveConfiguration(liveConfiguration(speed)).build() },
         )
         resilience.start()
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
-                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && mediaLoadData.mediaStartTimeMs != C.TIME_UNSET &&
-                    mediaLoadData.mediaEndTimeMs != C.TIME_UNSET
-                ) {
-                    bandwidth.onSegmentLoaded(
-                        loadEventInfo.bytesLoaded, loadEventInfo.loadDurationMs,
-                        mediaLoadData.mediaEndTimeMs - mediaLoadData.mediaStartTimeMs,
-                    )
-                }
+                mediaLoadData.mediaMs()?.let { bandwidth.onSegmentLoaded(loadEventInfo.bytesLoaded, loadEventInfo.loadDurationMs, it) }
                 resilience.onLoadCompleted()
                 // How late the live edge's segments arrive: what bounds the latency (not during a break).
                 if (ads.adBreak.value == null) {
