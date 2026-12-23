@@ -4,21 +4,22 @@ import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.gql.IntegrityToken
 import app.ultraviolet.twitch.gql.withIntegrity
+import app.ultraviolet.twitch.gqlPersisted
+import app.ultraviolet.twitch.gqlQuery
+import app.ultraviolet.twitch.live.bool
+import app.ultraviolet.twitch.live.long
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.playback.IntegrityGrab
-import app.ultraviolet.twitch.live.obj
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
+import app.ultraviolet.twitch.randomHexId
 import app.ultraviolet.twitch.str
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
@@ -191,32 +192,20 @@ class ViewerGql(
     }
 
     /** Claims the bonus chest [claimId] in [channelId]. */
-    suspend fun claim(channelId: String, claimId: String): ClaimResult {
-        val token = webToken() ?: return ClaimResult.Failed("No twitch.tv login")
-        return withIntegrity<ClaimResult>(integrity(), integrityGrab, refused = { it == ClaimResult.IntegrityRequired }) { claimWith(token, it, channelId, claimId) }
-    }
-
-    private suspend fun claimWith(token: String, integrityToken: IntegrityToken?, channelId: String, claimId: String): ClaimResult =
-        try {
+    suspend fun claim(channelId: String, claimId: String): ClaimResult =
+        mutate(ClaimResult.IntegrityRequired, ClaimResult::Failed) { token, integrityToken ->
             val data = persisted("ClaimCommunityPoints", CLAIM_HASH, token, integrityToken) {
                 putJsonObject("input") {
                     put("channelID", channelId)
                     put("claimID", claimId)
                 }
             }
-            val error = (data["claimCommunityPoints"] as? JsonObject)?.obj("error")?.str("code")
+            val error = data.obj("claimCommunityPoints")?.obj("error")?.str("code")
             when {
                 error == null -> ClaimResult.Claimed
                 isIntegrity(error) -> ClaimResult.IntegrityRequired
                 else -> ClaimResult.Failed(error)
             }
-        } catch (e: TwitchApiException) {
-            if (isIntegrity(e.message.orEmpty())) ClaimResult.IntegrityRequired else ClaimResult.Failed(e.message.orEmpty())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
-            ClaimResult.Failed(e.javaClass.simpleName)
         }
 
     /**
@@ -224,22 +213,8 @@ class ViewerGql(
      * title and prompt against the reward as it is now (PROPERTIES_MISMATCH when it changed meanwhile). The request
      * is the website's `RedeemCustomReward` mutation (its shape confirmed against Twitch's schema).
      */
-    suspend fun redeem(channelId: String, reward: ChannelPoints.Reward, text: String?, transactionId: String = newTransactionId()): RedeemResult {
-        val token = webToken() ?: return RedeemResult.Failed("No twitch.tv login")
-        return withIntegrity<RedeemResult>(integrity(), integrityGrab, refused = { it == RedeemResult.IntegrityRequired }) {
-            redeemWith(token, it, channelId, reward, text, transactionId)
-        }
-    }
-
-    private suspend fun redeemWith(
-        token: String,
-        integrityToken: IntegrityToken?,
-        channelId: String,
-        reward: ChannelPoints.Reward,
-        text: String?,
-        transactionId: String,
-    ): RedeemResult =
-        try {
+    suspend fun redeem(channelId: String, reward: ChannelPoints.Reward, text: String?, transactionId: String = newTransactionId()): RedeemResult =
+        mutate(RedeemResult.IntegrityRequired, RedeemResult::Failed) { token, integrityToken ->
             val data = query(REDEEM_MUTATION, token, integrityToken) {
                 putJsonObject("input") {
                     put("channelID", channelId)
@@ -252,13 +227,6 @@ class ViewerGql(
                 }
             }
             parseRedeem(data)
-        } catch (e: TwitchApiException) {
-            if (isIntegrity(e.message.orEmpty())) RedeemResult.IntegrityRequired else RedeemResult.Failed(e.message.orEmpty())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
-            RedeemResult.Failed(e.javaClass.simpleName)
         }
 
     /**
@@ -282,40 +250,28 @@ class ViewerGql(
         text: String?,
         emoteId: String?,
         transactionId: String = newTransactionId(),
-    ): RedeemResult {
-        val token = webToken() ?: return RedeemResult.Failed("No twitch.tv login")
-        val op = POWER_UP_OPS[powerUp.type.uppercase()] ?: return RedeemResult.Failed("Not supported here: ${powerUp.type}")
-        if (op.input == PowerUpInput.Message && text.isNullOrBlank()) return RedeemResult.Failed("No message")
-        if (op.input == PowerUpInput.Emote && emoteId.isNullOrBlank()) return RedeemResult.Failed("No emote")
-        return withIntegrity<RedeemResult>(integrity(), integrityGrab, refused = { it == RedeemResult.IntegrityRequired }) { integrityToken ->
-            try {
-                val variables: JsonObjectBuilder.() -> Unit = {
-                    putJsonObject("input") {
-                        put("channelID", channelId)
-                        put("cost", powerUp.cost)
-                        put("transactionID", transactionId)
-                        if (op.input == PowerUpInput.Message) put("message", text!!.trim())
-                        if (op.input == PowerUpInput.Emote) put("emoteID", emoteId)
-                    }
-                }
-                val data = if (op.hash == null) {
-                    query(op.query, token, integrityToken, variables)
-                } else try {
-                    persisted(op.operation, op.hash, token, integrityToken, variables = variables)
-                } catch (e: TwitchApiException) {
-                    if (!e.message.orEmpty().contains("PersistedQueryNotFound", ignoreCase = true)) throw e
-                    query(op.query, token, integrityToken, variables)
-                }
-                parsePowerUp(data, op.field, emoteId.takeIf { op.input == PowerUpInput.Emote })
-            } catch (e: TwitchApiException) {
-                if (isIntegrity(e.message.orEmpty())) RedeemResult.IntegrityRequired else RedeemResult.Failed(e.message.orEmpty())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
-                RedeemResult.Failed(e.javaClass.simpleName)
+    ): RedeemResult = mutate(RedeemResult.IntegrityRequired, RedeemResult::Failed) { token, integrityToken ->
+        val op = POWER_UP_OPS[powerUp.type.uppercase()] ?: return@mutate RedeemResult.Failed("Not supported here: ${powerUp.type}")
+        if (op.input == PowerUpInput.Message && text.isNullOrBlank()) return@mutate RedeemResult.Failed("No message")
+        if (op.input == PowerUpInput.Emote && emoteId.isNullOrBlank()) return@mutate RedeemResult.Failed("No emote")
+        val variables: JsonObjectBuilder.() -> Unit = {
+            putJsonObject("input") {
+                put("channelID", channelId)
+                put("cost", powerUp.cost)
+                put("transactionID", transactionId)
+                if (op.input == PowerUpInput.Message) put("message", text!!.trim())
+                if (op.input == PowerUpInput.Emote) put("emoteID", emoteId)
             }
         }
+        val data = if (op.hash == null) {
+            query(op.query, token, integrityToken, variables)
+        } else try {
+            persisted(op.operation, op.hash, token, integrityToken, variables = variables)
+        } catch (e: TwitchApiException) {
+            if (!e.message.orEmpty().contains("PersistedQueryNotFound", ignoreCase = true)) throw e
+            query(op.query, token, integrityToken, variables)
+        }
+        parsePowerUp(data, op.field, emoteId.takeIf { op.input == PowerUpInput.Emote })
     }
 
     /** The viewer's Bits to spend; null without a web login or when Twitch doesn't say. Throws when refused. */
@@ -359,21 +315,8 @@ class ViewerGql(
         }
     }
 
-    /** A Bits mutation with the integrity token when Twitch asks for one; failures come back, never thrown. */
-    private suspend fun spendBits(mutation: String, parse: (JsonObject) -> BitsResult, variables: JsonObjectBuilder.() -> Unit): BitsResult {
-        val token = webToken() ?: return BitsResult.Failed("No twitch.tv login")
-        return withIntegrity<BitsResult>(integrity(), integrityGrab, refused = { it == BitsResult.IntegrityRequired }) { integrityToken ->
-            try {
-                parse(query(mutation, token, integrityToken, variables))
-            } catch (e: TwitchApiException) {
-                if (isIntegrity(e.message.orEmpty())) BitsResult.IntegrityRequired else BitsResult.Failed(e.message.orEmpty())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                BitsResult.Failed(e.javaClass.simpleName)
-            }
-        }
-    }
+    private suspend fun spendBits(mutation: String, parse: (JsonObject) -> BitsResult, variables: JsonObjectBuilder.() -> Unit): BitsResult =
+        mutate(BitsResult.IntegrityRequired, BitsResult::Failed) { token, integrityToken -> parse(query(mutation, token, integrityToken, variables)) }
 
     /**
      * The viewer's current watch streak in [channelId], from the website's `RewardList` query (persisted hash, its
@@ -399,20 +342,15 @@ class ViewerGql(
      * Should Twitch refuse the message anyway, the share is sent without it ([ShareResult.SharedWithoutMessage]).
      */
     suspend fun shareStreak(channelId: String, milestoneId: String, message: String?): ShareResult {
-        val token = webToken() ?: return ShareResult.Failed("No twitch.tv login")
         val text = message?.trim()?.takeIf { it.isNotEmpty() }
-        val first = withIntegrity<ShareResult>(integrity(), integrityGrab, refused = { it == ShareResult.IntegrityRequired }) {
-            shareWith(token, it, channelId, milestoneId, text)
-        }
+        val first = share(channelId, milestoneId, text)
         if (text == null || first !is ShareResult.Failed || !rejectsMessage(first.reason)) return first
-        val again = withIntegrity<ShareResult>(integrity(), integrityGrab, refused = { it == ShareResult.IntegrityRequired }) {
-            shareWith(token, it, channelId, milestoneId, null)
-        }
+        val again = share(channelId, milestoneId, null)
         return if (again == ShareResult.Shared) ShareResult.SharedWithoutMessage else again
     }
 
-    private suspend fun shareWith(token: String, integrityToken: IntegrityToken?, channelId: String, milestoneId: String, message: String?): ShareResult =
-        try {
+    private suspend fun share(channelId: String, milestoneId: String, message: String?): ShareResult =
+        mutate(ShareResult.IntegrityRequired, ShareResult::Failed) { token, integrityToken ->
             val data = query(SHARE_MILESTONE_MUTATION, token, integrityToken) {
                 putJsonObject("input") {
                     put("channelID", channelId)
@@ -420,7 +358,7 @@ class ViewerGql(
                     if (message != null) put("messageBody", message)
                 }
             }
-            val result = data["shareViewerMilestone"] as? JsonObject
+            val result = data.obj("shareViewerMilestone")
             val error = result?.obj("error")?.str("code")
             when {
                 error != null && isIntegrity(error) -> ShareResult.IntegrityRequired
@@ -428,13 +366,6 @@ class ViewerGql(
                 result?.obj("milestone") == null -> ShareResult.Failed("Twitch didn't confirm the share")
                 else -> ShareResult.Shared
             }
-        } catch (e: TwitchApiException) {
-            if (isIntegrity(e.message.orEmpty())) ShareResult.IntegrityRequired else ShareResult.Failed(e.message.orEmpty())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
-            ShareResult.Failed(e.javaClass.simpleName)
         }
 
     /** [userId] is live now, or when their last broadcast started (ISO-8601; null: never, or Twitch didn't say). */
@@ -446,8 +377,8 @@ class ViewerGql(
      */
     suspend fun lastLive(userId: String): LastLive? {
         val data = query(LAST_LIVE_QUERY, token = null) { put("userID", userId) }
-        val user = data["user"] as? JsonObject ?: return null
-        return LastLive(liveNow = user["stream"] is JsonObject, startedAt = user.obj("lastBroadcast")?.str("startedAt"))
+        val user = data.obj("user") ?: return null
+        return LastLive(liveNow = user.obj("stream") != null, startedAt = user.obj("lastBroadcast")?.str("startedAt"))
     }
 
     /** When [userId] followed [channelId] (ISO-8601), or null if they don't. Anonymous; throws when Twitch refuses. */
@@ -456,7 +387,7 @@ class ViewerGql(
             put("userID", userId)
             put("channelID", channelId)
         }
-        return (data["user"] as? JsonObject)?.obj("follow")?.str("followedAt")
+        return data.obj("user")?.obj("follow")?.str("followedAt")
     }
 
     /**
@@ -570,34 +501,48 @@ class ViewerGql(
         field: String,
         variables: JsonObjectBuilder.() -> Unit,
     ): Pair<IdentityResult, JsonObject?> {
-        val token = webToken() ?: return IdentityResult.Failed("No twitch.tv login") to null
         var answer: JsonObject? = null
-        val result = withIntegrity<IdentityResult>(integrity(), integrityGrab, refused = { it == IdentityResult.IntegrityRequired }) { integrityToken ->
-            try {
-                val data = query(mutation, token, integrityToken, variables)
-                val payload = data[field] as? JsonObject
-                when {
-                    payload == null -> IdentityResult.Failed("No answer from Twitch")
-                    payload.bool("isSuccessful") == false -> IdentityResult.Failed("Twitch didn't take it")
-                    else -> {
-                        answer = data
-                        IdentityResult.Done
-                    }
+        val result = mutate(IdentityResult.IntegrityRequired, IdentityResult::Failed) { token, integrityToken ->
+            val data = query(mutation, token, integrityToken, variables)
+            val payload = data.obj(field)
+            when {
+                payload == null -> IdentityResult.Failed("No answer from Twitch")
+                payload.bool("isSuccessful") == false -> IdentityResult.Failed("Twitch didn't take it")
+                else -> {
+                    answer = data
+                    IdentityResult.Done
                 }
-            } catch (e: TwitchApiException) {
-                if (isIntegrity(e.message.orEmpty())) IdentityResult.IntegrityRequired else IdentityResult.Failed(e.message.orEmpty())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
-                IdentityResult.Failed(e.javaClass.simpleName)
             }
         }
         return result to answer
     }
 
+    /**
+     * A mutation ([send]) with the web login, and with the integrity token when Twitch asks for one ([withIntegrity]).
+     * What goes wrong comes back as [integrityRequired] or [failed], never thrown.
+     */
+    private suspend fun <R> mutate(
+        integrityRequired: R,
+        failed: (reason: String) -> R,
+        send: suspend (token: String, integrityToken: IntegrityToken?) -> R,
+    ): R {
+        val token = webToken() ?: return failed("No twitch.tv login")
+        return withIntegrity(integrity(), integrityGrab, refused = { it == integrityRequired }) { integrityToken ->
+            try {
+                send(token, integrityToken)
+            } catch (e: TwitchApiException) {
+                if (isIntegrity(e.message.orEmpty())) integrityRequired else failed(e.message.orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No network, the data saver's cut, an answer that isn't JSON: a failure to show, never a crash.
+                failed(e.javaClass.simpleName)
+            }
+        }
+    }
+
     /** One device ID for this app run, for the requests that need one (recommendations). */
-    private val deviceId = java.util.UUID.randomUUID().toString().replace("-", "")
+    private val deviceId = randomHexId()
 
     private suspend fun persisted(
         operation: String,
@@ -606,22 +551,10 @@ class ViewerGql(
         integrityToken: IntegrityToken? = null,
         headers: Map<String, String> = emptyMap(),
         variables: JsonObjectBuilder.() -> Unit,
-    ): JsonObject {
-        val body = buildJsonObject {
-            put("operationName", operation)
-            putJsonObject("variables", variables)
-            putJsonObject("extensions") {
-                putJsonObject("persistedQuery") {
-                    put("version", 1)
-                    put("sha256Hash", hash)
-                }
-            }
-        }
-        return post(body, token, integrityToken, headers)
-    }
+    ): JsonObject = post(gqlPersisted(operation, hash, variables), token, integrityToken, headers)
 
     private suspend fun query(query: String, token: String?, integrityToken: IntegrityToken? = null, variables: JsonObjectBuilder.() -> Unit): JsonObject =
-        post(buildJsonObject { put("query", query); putJsonObject("variables", variables) }, token, integrityToken)
+        post(gqlQuery(query, variables = variables), token, integrityToken)
 
     /** Reads go without an integrity token: only the mutations Twitch guards with it get one. */
     private suspend fun post(
@@ -630,8 +563,7 @@ class ViewerGql(
         integrityToken: IntegrityToken? = null,
         headers: Map<String, String> = emptyMap(),
     ): JsonObject {
-        val copied = integrityToken?.takeIf { token != null }
-        val text = http.postGql(gqlUrl, copied?.clientId ?: clientId, body, auth = token, headers = headers + copied?.headers().orEmpty()) { _, t -> t.take(200) }
+        val text = http.postGql(gqlUrl, integrityToken?.clientId ?: clientId, body, auth = token, headers = headers + integrityToken?.headers().orEmpty()) { _, t -> t.take(200) }
         return parseResponse(text)
     }
 
@@ -707,7 +639,7 @@ class ViewerGql(
          * with [emoteId] (the chosen one) or, for a random one, the emote Twitch names if it does.
          */
         fun parsePowerUp(data: JsonObject, field: String, emoteId: String?): RedeemResult {
-            val payload = data[field] as? JsonObject ?: return RedeemResult.Failed("No answer from Twitch")
+            val payload = data.obj(field) ?: return RedeemResult.Failed("No answer from Twitch")
             val code = payload.obj("error")?.str("code")
             val won = (payload.obj("emote") ?: payload.obj("unlockedEmote"))?.let { e -> e.str("id")?.let { it to e.str("token") } }
             return when {
@@ -720,18 +652,16 @@ class ViewerGql(
 
         /** `community.channel.communityPointsSettings.emoteVariants`; null when the answer has no such list. */
         fun parseEmoteVariants(data: JsonObject): List<EmoteVariant>? {
-            val list = (data["community"] as? JsonObject)?.obj("channel")?.obj("communityPointsSettings")
-                ?.get("emoteVariants") as? JsonArray ?: return null
-            return list.mapNotNull { v ->
-                val variant = v as? JsonObject ?: return@mapNotNull null
+            val settings = data.obj("community")?.obj("channel")?.obj("communityPointsSettings")
+            if (settings?.get("emoteVariants") !is JsonArray) return null
+            return settings.objects("emoteVariants").mapNotNull { variant ->
                 val emote = variant.obj("emote") ?: return@mapNotNull null
                 val id = emote.str("id")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 EmoteVariant(
                     id = id,
                     token = emote.str("token") ?: id,
                     unlockable = variant.bool("isUnlockable") ?: false,
-                    modifications = (variant["modifications"] as? JsonArray).orEmpty().mapNotNull { m ->
-                        val mod = m as? JsonObject ?: return@mapNotNull null
+                    modifications = variant.objects("modifications").mapNotNull { mod ->
                         val modEmote = mod.obj("emote") ?: return@mapNotNull null
                         val modId = modEmote.str("id")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                         EmoteVariant.Modification(modId, mod.obj("modifier")?.str("id") ?: "", modEmote.str("token") ?: modId)
@@ -755,10 +685,10 @@ class ViewerGql(
         """.trimIndent()
 
         /** 32 hex digits, like the website's: Twitch uses it to drop a repeated request. */
-        fun newTransactionId(): String = java.util.UUID.randomUUID().toString().replace("-", "")
+        fun newTransactionId(): String = randomHexId()
 
         fun parseRedeem(data: JsonObject): RedeemResult {
-            val payload = data["redeemCommunityPointsCustomReward"] as? JsonObject ?: return RedeemResult.Failed("No answer from Twitch")
+            val payload = data.obj("redeemCommunityPointsCustomReward") ?: return RedeemResult.Failed("No answer from Twitch")
             val code = payload.obj("error")?.str("code")
             return when {
                 code == null -> RedeemResult.Redeemed
@@ -767,8 +697,7 @@ class ViewerGql(
             }
         }
 
-        fun parseBitsBalance(data: JsonObject): Long? =
-            (data["currentUser"] as? JsonObject)?.get("bitsBalance")?.takeUnless { it is JsonNull }?.jsonPrimitive?.longOrNull
+        fun parseBitsBalance(data: JsonObject): Long? = data.obj("currentUser")?.long("bitsBalance")
 
         /**
          * `channel.self.watchStreakMilestone`: its `watchStreakMilestone.value` (a number, sent as a string). With the
@@ -777,13 +706,12 @@ class ViewerGql(
          * Null only when the answer says nothing about the viewer (no channel, no `self`) or the value isn't a number.
          */
         fun parseWatchStreak(data: JsonObject): WatchStreakInfo? {
-            val self = (data["channel"] as? JsonObject)?.obj("self") ?: return null
+            val self = data.obj("channel")?.obj("self") ?: return null
             val streak = self.obj("watchStreakMilestone") ?: return WatchStreakInfo(0, null)
             val milestone = streak.obj("watchStreakMilestone")
-            val value = milestone?.get("value")?.takeUnless { it is JsonNull }?.jsonPrimitive?.contentOrNull
-                ?: return WatchStreakInfo(0, streak.str("state"))
+            val value = milestone?.str("value") ?: return WatchStreakInfo(0, streak.str("state"))
             val count = value.toIntOrNull()?.coerceAtLeast(0) ?: return null
-            return WatchStreakInfo(count, streak.str("state"), milestone?.str("id"), milestone?.str("shareStatus"))
+            return WatchStreakInfo(count, streak.str("state"), milestone.str("id"), milestone.str("shareStatus"))
         }
 
         fun isIntegrity(text: String): Boolean = text.contains("integrity", ignoreCase = true)
@@ -803,8 +731,8 @@ class ViewerGql(
         fun parseResponse(text: String): JsonObject {
             val root = TwitchJson.parseToJsonElement(text).let { if (it is JsonArray) it.firstOrNull() else it } as? JsonObject
                 ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
-            val data = root["data"] as? JsonObject
-            val error = (root["errors"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonObject)?.str("message") }
+            val data = root.obj("data")
+            val error = root.objects("errors").firstOrNull()?.str("message")
             if (data == null || (error != null && data.values.all { it is JsonNull })) {
                 throw TwitchApiException(200, error ?: "No data from Twitch")
             }
@@ -812,10 +740,11 @@ class ViewerGql(
         }
 
         fun parseChannelPoints(data: JsonObject): ChannelPoints? {
-            val community = data["community"] as? JsonObject ?: return null
+            val community = data.obj("community") ?: return null
             val channel = community.obj("channel") ?: return null
             val points = channel.obj("self")?.obj("communityPoints")
-            val custom = (channel.obj("communityPointsSettings")?.get("customRewards") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+            val settings = channel.obj("communityPointsSettings")
+            val custom = settings?.objects("customRewards").orEmpty()
             // Custom power-ups (bought with Bits) come with the rewards: they are no points rewards. Twitch's answer
             // here may not say so, but a points reward costs at least 1 point, so one at 0 is a power-up.
             val (bitsCustom, pointsCustom) = custom.partition { it.bitsPrice() != null || it.saysBits() || it.firstLong("cost", "pointsCost") == 0L }
@@ -828,7 +757,7 @@ class ViewerGql(
                         cost = r.firstLong("cost", "pointsCost", "defaultCost") ?: 0,
                         color = r.str("backgroundColor") ?: "",
                         prompt = r.str("prompt"),
-                        imageUrl = (r.obj("image") ?: r.obj("defaultImage"))?.let { it.str("url2x") ?: it.str("url") },
+                        imageUrl = r.image(),
                         enabled = r.bool("isEnabled") ?: true,
                         paused = r.bool("isPaused") ?: false,
                         inStock = r.bool("isInStock") ?: true,
@@ -841,8 +770,7 @@ class ViewerGql(
                         redeemedThisStream = r.firstLong("redemptionsRedeemedCurrentStream")?.toInt(),
                     )
                 }
-            val automatic = (channel.obj("communityPointsSettings")?.get("automaticRewards") as? JsonArray).orEmpty()
-                .mapNotNull { it as? JsonObject }
+            val automatic = settings?.objects("automaticRewards").orEmpty()
                 .mapNotNull { r ->
                     val type = r.str("type")?.uppercase() ?: return@mapNotNull null
                     // Unset (null) cost means the default one; Bits power-ups pay out for 0 points.
@@ -854,7 +782,7 @@ class ViewerGql(
                         type = type,
                         cost = if (bitsPriced) 0 else points,
                         color = r.str("backgroundColor") ?: r.str("defaultBackgroundColor") ?: "",
-                        imageUrl = (r.obj("image") ?: r.obj("defaultImage"))?.let { it.str("url2x") ?: it.str("url") },
+                        imageUrl = r.image(),
                         enabled = r.bool("isEnabled") ?: true,
                         bitsPriced = bitsPriced,
                         bits = bits,
@@ -866,15 +794,13 @@ class ViewerGql(
                     type = "CUSTOM:$id",
                     cost = 0,
                     color = r.str("backgroundColor") ?: "",
-                    imageUrl = (r.obj("image") ?: r.obj("defaultImage"))?.let { it.str("url2x") ?: it.str("url") },
+                    imageUrl = r.image(),
                     enabled = (r.bool("isEnabled") ?: true) && r.bool("isPaused") != true,
                     bitsPriced = true,
                     bits = r.bitsPrice(),
                     title = r.str("title"),
                 )
             }
-            val powerUps = automatic + customPowerUps
-            val settings = channel.obj("communityPointsSettings")
             val streakBonus = settings?.obj("earning")?.get("watchStreakPoints")
             val watchStreaks = when {
                 settings?.bool("isEnabled") == false -> false
@@ -885,18 +811,20 @@ class ViewerGql(
             }
             return ChannelPoints(
                 channelId = channel.str("id") ?: community.str("id") ?: "",
-                balance = points?.get("balance")?.takeUnless { it is JsonNull }?.jsonPrimitive?.longOrNull,
+                balance = points?.long("balance"),
                 claimId = points?.obj("availableClaim")?.str("id"),
                 rewards = rewards.associateBy { it.id },
-                powerUps = powerUps,
+                powerUps = automatic + customPowerUps,
                 watchStreaks = watchStreaks,
                 emoteVariants = parseEmoteVariants(data),
             )
         }
 
         /** The first of [keys] that holds a number (a key present as null counts as missing). */
-        private fun JsonObject.firstLong(vararg keys: String): Long? =
-            keys.firstNotNullOfOrNull { k -> (this[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeUnless { it is JsonNull }?.longOrNull }
+        private fun JsonObject.firstLong(vararg keys: String): Long? = keys.firstNotNullOfOrNull { long(it) }
+
+        /** A reward's picture: the streamer's, else Twitch's own. */
+        private fun JsonObject.image(): String? = (obj("image") ?: obj("defaultImage"))?.let { it.str("url2x") ?: it.str("url") }
 
         /** A Bits price, under the names Twitch uses for it (Helix says `bits`), when above 0. */
         private fun JsonObject.bitsPrice(): Long? =
@@ -907,13 +835,12 @@ class ViewerGql(
         private fun JsonObject.saysBits(): Boolean =
             listOf("pricingType", "costType", "currency", "priceType").any { str(it)?.equals("BITS", ignoreCase = true) == true } ||
                 bool("isBitsPowerUp") == true || bool("isPoweredByBits") == true || obj("pricing")?.let { p -> listOf("type", "currency").any { p.str(it)?.equals("BITS", true) == true } } == true
-        private fun JsonObject.bool(key: String): Boolean? = this[key]?.takeUnless { it is JsonNull }?.jsonPrimitive?.booleanOrNull
 
         /** A reward's `{ isEnabled, <value> }` setting: the value when it is on and above 0, else null. */
         private fun JsonObject.setting(key: String, value: String): Int? {
             val o = obj(key) ?: return null
             if (o.bool("isEnabled") != true) return null
-            return o[value]?.takeUnless { it is JsonNull }?.jsonPrimitive?.longOrNull?.toInt()?.takeIf { it > 0 }
+            return o.long(value)?.toInt()?.takeIf { it > 0 }
         }
     }
 }

@@ -2,23 +2,20 @@ package app.ultraviolet.twitch.gql
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.helix.Stream
-import app.ultraviolet.twitch.live.obj
+import app.ultraviolet.twitch.live.int
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.publicapi.TwitchPublic
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 
 /** Live streams with a tag; [more]: Twitch has more than these (only the first page can be read, see below). */
@@ -46,15 +43,11 @@ class GqlTagStreams(
     private val clientId: String = PlaybackResolver.WEB_PLAYER_CLIENT_ID,
 ) {
     suspend fun streams(tag: String, first: Int = PAGE): TagStreamsPage {
-        val body = buildJsonObject {
-            put("query", QUERY)
-            putJsonObject("variables") {
-                putJsonArray("tags") { add(JsonPrimitive(tag.trim())) }
-                put("first", first.coerceIn(1, PAGE))
-            }
+        val body = gqlQuery(QUERY) {
+            putJsonArray("tags") { add(JsonPrimitive(tag.trim())) }
+            put("first", first.coerceIn(1, PAGE))
         }
-        val text = http.postGql(gqlUrl, clientId, body) { _, _ -> "Twitch didn't answer the tag request" }
-        return parse(text)
+        return parse(http.postGql(gqlUrl, clientId, body) { _, _ -> "Twitch didn't answer the tag request" })
     }
 
     companion object {
@@ -64,11 +57,9 @@ class GqlTagStreams(
         /** The answer's streams (ones without a broadcaster are left out) and whether Twitch has more. */
         fun parse(text: String): TagStreamsPage {
             val root = TwitchJson.parseToJsonElement(text).jsonObject
-            val streams = (root["data"] as? JsonObject)?.obj("streams")
-                ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
-            val edges = (streams["edges"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+            val streams = root.obj("data")?.obj("streams") ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
             // Each stream once: the grid showing them is keyed by stream ID, and a repeated key crashes it.
-            val list = edges.mapNotNull { edge -> edge.obj("node")?.let(::stream) }.distinctBy { it.id }
+            val list = streams.objects("edges").mapNotNull { edge -> edge.obj("node")?.let(::stream) }.distinctBy { it.id }
             val more = streams.obj("pageInfo")?.str("hasNextPage") == "true"
             return TagStreamsPage(list, more)
         }
@@ -88,16 +79,13 @@ class GqlTagStreams(
                 gameId = game?.str("id") ?: "",
                 gameName = game?.str("displayName") ?: "",
                 title = settings?.str("title") ?: "",
-                viewerCount = node["viewersCount"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.intOrNull ?: 0,
+                viewerCount = node.int("viewersCount") ?: 0,
                 startedAt = node.str("createdAt") ?: "",
                 language = settings?.str("language")?.lowercase() ?: "",
                 thumbnailUrl = TwitchPublic.thumbnailTemplate(node.str("previewImageURL") ?: ""),
-                tags = (node["freeformTags"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("name") },
+                tags = node.objects("freeformTags").mapNotNull { it.str("name") },
             )
         }
-
-        private fun JsonObject.str(key: String): String? =
-            (this[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.contentOrNull
 
         private val QUERY = """
             query TagStreams(${'$'}tags: [String!], ${'$'}first: Int) {

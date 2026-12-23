@@ -2,10 +2,10 @@ package app.ultraviolet.twitch.chat
 
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.await
-import kotlinx.serialization.json.JsonArray
+import app.ultraviolet.twitch.getText
+import app.ultraviolet.twitch.live.int
+import app.ultraviolet.twitch.objects
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -28,12 +28,7 @@ class ChatLogArchive(private val http: OkHttpClient) {
      */
     suspend fun days(baseUrl: String, login: String): List<LocalDate> {
         val url = base(baseUrl).newBuilder().addPathSegment("list").addQueryParameter("channel", login.lowercase()).build()
-        val body = http.newCall(Request.Builder().url(url).build()).await().use {
-            if (it.code == 404) return emptyList()
-            if (!it.isSuccessful) throw IOException("Chat logs: HTTP ${it.code}")
-            it.body.string()
-        }
-        return parseDays(body)
+        return http.getText(url, "Chat logs")?.let(::parseDays).orEmpty()
     }
 
     /**
@@ -140,10 +135,7 @@ class ChatLogArchive(private val http: OkHttpClient) {
         private fun base(baseUrl: String): HttpUrl = baseUrl.trim().trimEnd('/').toHttpUrl()
 
         /** Whether [url] can be used as a service address (http or https, with a host). */
-        fun isValidUrl(url: String): Boolean = runCatching {
-            val u = base(url)
-            u.host.isNotEmpty()
-        }.getOrDefault(false)
+        fun isValidUrl(url: String): Boolean = runCatching { base(url).host.isNotEmpty() }.getOrDefault(false)
 
         /**
          * The service's list of log dates, newest first: `{"availableLogs":[{"year":"2025","month":"6","day":"3"}]}`
@@ -151,13 +143,10 @@ class ChatLogArchive(private val http: OkHttpClient) {
          */
         fun parseDays(body: String): List<LocalDate> {
             val root = runCatching { TwitchJson.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return emptyList()
-            val list = root["availableLogs"] as? JsonArray ?: return emptyList()
-            return list.mapNotNull { entry ->
-                val o = entry as? JsonObject ?: return@mapNotNull null
-                fun num(key: String): Int? = (o[key] as? JsonPrimitive)?.let { p -> p.intOrNull ?: p.content.toIntOrNull() }
-                val y = num("year") ?: return@mapNotNull null
-                val m = num("month") ?: return@mapNotNull null
-                val d = num("day") ?: return@mapNotNull null
+            return root.objects("availableLogs").mapNotNull { o ->
+                val y = o.int("year") ?: return@mapNotNull null
+                val m = o.int("month") ?: return@mapNotNull null
+                val d = o.int("day") ?: return@mapNotNull null
                 runCatching { LocalDate.of(y, m, d) }.getOrNull()
             }.distinct().sortedDescending()
         }

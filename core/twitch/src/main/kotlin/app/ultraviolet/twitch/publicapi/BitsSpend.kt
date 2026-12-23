@@ -1,11 +1,8 @@
 package app.ultraviolet.twitch.publicapi
 
-import app.ultraviolet.twitch.live.obj
+import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.str
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 
 /** How spending Bits went (a cheer, a Bits power-up). */
 sealed interface BitsResult {
@@ -35,17 +32,17 @@ object BitsSpend {
 
     /** `sendCheer`'s answer: no validation error is success, with the balance Twitch gives back. */
     fun parseCheer(data: JsonObject): BitsResult {
-        val payload = data["sendCheer"] as? JsonObject ?: return BitsResult.Failed("No answer from Twitch")
+        val payload = data.obj("sendCheer") ?: return BitsResult.Failed("No answer from Twitch")
         val code = payload.obj("validationError")?.str("code")
         return when {
             code != null -> if (ViewerGql.isIntegrity(code)) BitsResult.IntegrityRequired else BitsResult.Refused(code)
-            else -> BitsResult.Sent(payload.obj("currentUser")?.balance())
+            else -> BitsResult.Sent(ViewerGql.parseBitsBalance(payload))
         }
     }
 
     /** `sendGigantifiedChatEmote`'s answer: no error is success (Twitch says no balance here). */
     fun parseGigantify(data: JsonObject): BitsResult {
-        val payload = data["sendGigantifiedChatEmote"] as? JsonObject ?: return BitsResult.Failed("No answer from Twitch")
+        val payload = data.obj("sendGigantifiedChatEmote") ?: return BitsResult.Failed("No answer from Twitch")
         val code = payload.obj("error")?.str("code")
         return when {
             code == null || code == "TRANSACTION_ALREADY_COMMITTED" -> BitsResult.Sent(null)
@@ -53,8 +50,6 @@ object BitsSpend {
             else -> BitsResult.Refused(code)
         }
     }
-
-    private fun JsonObject.balance(): Long? = get("bitsBalance")?.takeUnless { it is JsonNull }?.jsonPrimitive?.longOrNull
 
     internal val CHEER_MUTATION = """
         mutation ChatInput_SendCheer(${'$'}input: SendCheerInput!) {
