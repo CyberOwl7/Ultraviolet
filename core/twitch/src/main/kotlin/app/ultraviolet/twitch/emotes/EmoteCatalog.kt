@@ -1,9 +1,12 @@
 package app.ultraviolet.twitch.emotes
 
+import kotlinx.serialization.Serializable
+
 /**
  * How the user has used emotes, for the picker's Favorites, Recently used and Most used. Keys are [Emote.key];
- * [recent] is newest first.
+ * [recent] is newest first. Stored on the phone as it is here, so renaming a field loses what was stored.
  */
+@Serializable
 data class EmoteUsage(
     val favorites: List<String> = emptyList(),
     val recent: List<String> = emptyList(),

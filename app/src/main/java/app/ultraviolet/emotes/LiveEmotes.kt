@@ -2,10 +2,12 @@ package app.ultraviolet.emotes
 
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteIndex
 import app.ultraviolet.twitch.emotes.EmoteProvider
+import app.ultraviolet.twitch.emotes.EmoteRepository
 import app.ultraviolet.twitch.emotes.EmoteSet
 import app.ultraviolet.twitch.emotes.RoomEmotes
 import app.ultraviolet.twitch.emotes.SevenTvChannelRef
@@ -13,6 +15,7 @@ import app.ultraviolet.twitch.emotes.SevenTvEmotes
 import app.ultraviolet.twitch.emotes.SevenTvEvent
 import app.ultraviolet.twitch.emotes.SevenTvEventApi
 import app.ultraviolet.twitch.emotes.StvSubscription
+import app.ultraviolet.twitch.emotes.changed
 import app.ultraviolet.twitch.orElse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +48,7 @@ import javax.inject.Singleton
 class LiveEmotes @Inject constructor(
     private val api: SevenTvEventApi,
     private val sevenTv: SevenTvEmotes,
+    private val repository: EmoteRepository,
     private val rooms: RoomEmotes,
     private val settings: SettingsStore,
     private val cosmetics: ChatCosmetics,
@@ -70,6 +74,9 @@ class LiveEmotes @Inject constructor(
 
     private fun followOn(roomId: String): Flow<Nothing> = flow {
         val ref = catching {
+            // The chat being opened loads these emotes as well: through the repository both share one download, which
+            // also tells sevenTv the channel's set.
+            repository.index(roomId, setOf(EmoteProvider.SevenTv))
             sevenTv.channelRef(roomId)
         }.orElse { _ ->
             null // no 7TV account (or 7TV unreachable): personal emotes still come with the channel's context
@@ -124,14 +131,10 @@ class LiveEmotes @Inject constructor(
 }
 
 /** Personal 7TV sets seen in open chats and who has them (bounded; thread-safe). */
-internal class PersonalEmotes(private val maxSets: Int = 400, private val maxUsers: Int = 4_000) {
+internal class PersonalEmotes(maxSets: Int = 400, maxUsers: Int = 4_000) {
     private val lock = Any()
-    private val sets = object : LinkedHashMap<String, List<Emote>>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Emote>>?) = size > maxSets
-    }
-    private val users = object : LinkedHashMap<String, Set<String>>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Set<String>>?) = size > maxUsers
-    }
+    private val sets = LruMap<String, List<Emote>>(maxSets)
+    private val users = LruMap<String, Set<String>>(maxUsers)
     private val indexes = HashMap<String, EmoteIndex>()
 
     /** The personal emotes of Twitch user [userId], or null when they have none (that we know of). */
@@ -149,10 +152,7 @@ internal class PersonalEmotes(private val maxSets: Int = 400, private val maxUse
     }
 
     fun setChanged(e: SevenTvEvent.EmoteSetChanged) = synchronized(lock) {
-        val drop = e.removed.toHashSet() + e.renamed.map { it.id }
-        val kept = sets[e.setId].orEmpty().filter { it.id !in drop }
-        val ids = kept.mapTo(HashSet()) { it.id }
-        sets[e.setId] = kept + (e.renamed + e.added).filter { ids.add(it.id) }
+        sets[e.setId] = sets[e.setId].orEmpty().changed(e.added, e.removed, e.renamed)
         indexes.clear()
     }
 
