@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -160,6 +161,21 @@ internal fun <T> Choices(options: List<T>, selected: T, onPick: (T) -> Unit, lab
             Text(label(o), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp))
         }
     }
+}
+
+/** [this] with [value] in it: an odd one stored by an older version or a backup still shows among a menu's choices. */
+internal fun List<Int>.including(value: Int): List<Int> = if (value in this) this else (this + value).sorted()
+
+/** A box for a list the user types, one entry per line (saved with [SaveTyped]), at most [max] characters. */
+@Composable
+internal fun LinesBox(label: String, value: String, max: Int = 2_000, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value, { onChange(it.take(max)) },
+        label = { Text(label) },
+        minLines = 2,
+        maxLines = 6,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    )
 }
 
 /** Things picked by the user as chips; tapping one takes it off ([removeLabel] says so to screen readers). */

@@ -57,7 +57,14 @@ private fun DataSaverSection(vm: DataSaverViewModel = hiltViewModel()) {
     Column {
         ChoiceRow(R.string.data_saver_action, prefs.action, MeteredAction.entries, ::meteredLabel, vm::setAction, R.string.data_saver_action_summary)
         if (prefs.action == MeteredAction.LimitBandwidth) {
-            KbpsRow(prefs.maxVideoKbps, vm::setMaxVideoKbps)
+            ChoiceMenuRow(
+                R.string.data_saver_limit,
+                prefs.maxVideoKbps,
+                DataSaverDecision.KBPS_CHOICES.including(prefs.maxVideoKbps),
+                { kbpsLabel(it) },
+                vm::setMaxVideoKbps,
+                R.string.data_saver_limit_summary,
+            )
         }
         if (prefs.action == MeteredAction.StopStreams || prefs.action == MeteredAction.CutConnection) {
             SwitchRow(stringResource(R.string.data_saver_resume), stringResource(R.string.data_saver_resume_summary), prefs.resumeUnmetered, vm::setResumeUnmetered)
@@ -85,7 +92,7 @@ private fun DataUsageRows(vm: DataSaverViewModel, prefs: DataSaverPrefs) {
     ChoiceMenuRow(
         R.string.data_cap_title,
         prefs.dailyCapMb,
-        DataSaverDecision.CAP_CHOICES.let { if (prefs.dailyCapMb in it) it else (it + prefs.dailyCapMb).sorted() },
+        DataSaverDecision.CAP_CHOICES.including(prefs.dailyCapMb),
         { if (it == 0) stringResource(R.string.data_cap_none) else size(it * 1_000_000L) },
         vm::setDailyCapMb,
         R.string.data_cap_summary,
@@ -102,17 +109,6 @@ private fun capLabel(a: CapAction): Int = when (a) {
     CapAction.AudioOnly -> R.string.data_cap_audio
     CapAction.StopStreams -> R.string.data_cap_stop
 }
-
-@Composable
-private fun KbpsRow(current: Int, onChoose: (Int) -> Unit) =
-    ChoiceMenuRow(
-        R.string.data_saver_limit,
-        current,
-        DataSaverDecision.KBPS_CHOICES.let { if (current in it) it else (it + current).sorted() },
-        { kbpsLabel(it) },
-        onChoose,
-        R.string.data_saver_limit_summary,
-    )
 
 /** "1.5 Mbit/s (≈ 0.7 GB an hour)": the cap and what an hour at it costs at most. */
 @Composable

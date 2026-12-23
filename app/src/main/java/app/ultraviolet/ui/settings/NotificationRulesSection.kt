@@ -4,21 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,7 +33,6 @@ import app.ultraviolet.notify.QuietMode
 import app.ultraviolet.ui.common.ChipChoices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -59,8 +53,7 @@ class NotificationRulesViewModel @Inject constructor(private val prefs: Notifica
  * Settings › Notifications, under the go-live timing: favorites only, favorite channels (own Android channel, may
  * break through quiet hours), categories that don't notify, the repeat cooldown (notify/GoLiveFilter.kt).
  */
-internal fun LazyListScope.notificationRuleSettings(enabled: Boolean) {
-    if (!enabled) return
+internal fun LazyListScope.notificationRuleSettings() {
     item(key = "notify-rules") { NotificationRulesSection() }
 }
 
@@ -107,26 +100,11 @@ private fun NotificationRulesSection(vm: NotificationRulesViewModel = hiltViewMo
     }
 }
 
-/** Typed text is saved a moment after the last key, and when the screen goes away within that pause. */
 @Composable
 private fun SkipCategoriesBox(stored: String, onSave: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(stored) }
-    val latest by rememberUpdatedState(text)
-    val saved by rememberUpdatedState(stored)
-    val save by rememberUpdatedState(onSave)
-    DisposableEffect(Unit) { onDispose { if (latest != saved) save(latest) } }
-    LaunchedEffect(text) {
-        if (text == stored) return@LaunchedEffect
-        delay(600)
-        save(text)
-    }
-    OutlinedTextField(
-        text, { text = it.take(2_000) },
-        label = { Text(stringResource(R.string.notify_skip_categories)) },
-        minLines = 2,
-        maxLines = 6,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-    )
+    SaveTyped(text, stored, onSave)
+    LinesBox(stringResource(R.string.notify_skip_categories), text) { text = it }
 }
 
 /** Android's page for the favorites' notification type (made first, so it is there before the first one). */

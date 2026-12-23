@@ -221,6 +221,6 @@ private val ColourTheme.label: Int
 /** A size in percent of the phone's own ("Default" at 100); tap for the list. */
 @Composable
 private fun PercentRow(@StringRes title: Int, current: Int, options: List<Int>, onChoose: (Int) -> Unit) =
-    ChoiceMenuRow(title, current, if (current in options) options else (options + current).sorted(), {
+    ChoiceMenuRow(title, current, options.including(current), {
         if (it == 100) stringResource(R.string.appearance_size_default) else stringResource(R.string.appearance_size_percent, it)
     }, onChoose)

@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -19,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,9 +28,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
@@ -79,14 +75,9 @@ class AutoLurkViewModel @Inject constructor(
 fun AutoLurkSettings(vm: AutoLurkViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var exempt by remember { mutableStateOf(vm.exempt()) }
-    var canNotify by remember { mutableStateOf(canPostNotifications(context)) }
+    val exempt = rememberOnResume(vm::exempt)
+    val canNotify = rememberOnResume { canPostNotifications(context) }
     val setup = rememberLurkSetup(vm)
-    // Back from Android's dialog or settings.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        exempt = vm.exempt()
-        canNotify = canPostNotifications(context)
-    }
 
     SwitchRow(stringResource(R.string.autolurk_title), stringResource(R.string.autolurk_summary), prefs.enabled) { on ->
         if (on) setup.start { vm.setEnabled(true) } else vm.setEnabled(false)
@@ -125,13 +116,8 @@ private fun StatusRow(icon: ImageVector, text: String, ok: Boolean, onFix: () ->
 
 /** Android's "let this app run in the background?" dialog, or its list of apps where the dialog doesn't exist. */
 internal fun requestAutoLurkExemption(context: Context) {
-    try {
-        context.startActivity(AutoLurk.exemptionRequest(context))
-    } catch (_: ActivityNotFoundException) {
-        runCatching { context.startActivity(AutoLurk.exemptionSettings()) }
-    } catch (_: SecurityException) {
-        runCatching { context.startActivity(AutoLurk.exemptionSettings()) }
-    }
+    runCatching { context.startActivity(AutoLurk.exemptionRequest(context)) }
+        .onFailure { runCatching { context.startActivity(AutoLurk.exemptionSettings()) } }
 }
 
 /** Android's notification settings of the app (they also work after the permission was refused for good). */

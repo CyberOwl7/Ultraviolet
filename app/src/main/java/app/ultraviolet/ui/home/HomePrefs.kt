@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.settings.enumOr
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,7 +57,7 @@ class HomePrefs @Inject constructor(@ApplicationContext private val context: Con
 
     /** Where stream cards show the channel's avatar on the preview (default: bottom left). */
     val avatarCorner: Flow<AvatarCorner> = context.homePrefs.data
-        .map { p -> p[avatarCornerKey]?.let { runCatching { AvatarCorner.valueOf(it) }.getOrNull() } ?: AvatarCorner.BottomStart }
+        .map { enumOr(it[avatarCornerKey], AvatarCorner.BottomStart) }
         .distinctUntilChanged()
 
     suspend fun setAvatarCorner(corner: AvatarCorner) = context.homePrefs.edit { it[avatarCornerKey] = corner.name }
