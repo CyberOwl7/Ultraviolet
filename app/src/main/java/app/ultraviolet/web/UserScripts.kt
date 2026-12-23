@@ -37,7 +37,7 @@ data class ScriptRule(val domains: List<String>, val name: String, val args: Lis
 
 /**
  * uBlock Origin style scriptlet rules for the app's own Twitch pages (Twitch presence, the channel page, the hidden
- * bonus page; never the login pages), e.g.
+ * bonus page; never the login or payment pages), e.g.
  * ```
  * twitch.tv##+js(vaft-ublock-origin)
  * twitch.tv##+js(no-fetch-if, edge.ads.twitch.tv)

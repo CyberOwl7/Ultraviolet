@@ -3,7 +3,9 @@ package app.ultraviolet.ui.channelpage
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.MenuEntry
+import app.ultraviolet.ui.common.TwitchLinks
 import app.ultraviolet.ui.common.fillParent
+import app.ultraviolet.ui.common.noLocalAccess
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
@@ -48,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.login.LoginWebLinks
@@ -84,10 +87,41 @@ object ChannelPageLinks {
     /** Twitch's checkout for subscribing to the channel or gifting subs in it. */
     fun subsUrl(login: String): String = "https://www.twitch.tv/subs/$login"
 
+    enum class Target { Inside, Browser, Nowhere }
+
+    /**
+     * Where a link in the page leads that stands on [from] (the page's address), for a page opened for [purpose] (null:
+     * logged out). twitch.tv stays in the view. So does a payment provider's page during a checkout (PayPal, and from
+     * there a bank's card check), but any other site only from the checkout itself: Twitch's chat is on the Bits page,
+     * and a link someone posts there must not open in a page that looks like a part of the app. Anything that isn't a
+     * web page (intent://, twitch:// and the like) goes nowhere.
+     */
+    fun target(scheme: String?, host: String?, path: String?, purpose: WebSessionPurpose?, from: String?): Target = when {
+        scheme == "http" -> Target.Browser
+        scheme != "https" -> Target.Nowhere
+        staysInside(host, path) -> Target.Inside
+        // Approving the TV login: the activation page (a login page otherwise) stays too.
+        purpose == WebSessionPurpose.Activate && LoginWebLinks.staysInside(host) -> Target.Inside
+        purpose?.purchase == true && (isPaymentProvider(host) || inCheckout(from)) -> Target.Inside
+        else -> Target.Browser
+    }
+
+    /** Whether [url] is one of Twitch's checkout pages, or a page the checkout has led to. */
+    private fun inCheckout(url: String?): Boolean {
+        val uri = runCatching { java.net.URI(url.orEmpty()) }.getOrNull() ?: return false
+        if (uri.scheme?.lowercase() != "https" || uri.host == null) return false
+        return !TwitchLinks.isTwitchHost(uri.host) || uri.path.orEmpty().trim('/').substringBefore('/').lowercase() in CHECKOUT_PAGES
+    }
+
+    private fun isPaymentProvider(host: String?): Boolean {
+        val h = host?.lowercase() ?: return false
+        return PAYMENT_PROVIDERS.any { h == it || h.endsWith(".$it") }
+    }
+
     /** twitch.tv pages stay in the view (login pages excepted); everything else opens in the browser. */
     fun staysInside(host: String?, path: String?): Boolean {
         val h = host?.lowercase() ?: return false
-        if (h != "twitch.tv" && !h.endsWith(".twitch.tv")) return false
+        if (!TwitchLinks.isTwitchHost(h)) return false
         val first = path.orEmpty().trim('/').substringBefore('/').lowercase()
         return first !in LOGIN_PAGES && h != "id.twitch.tv" && h != "passport.twitch.tv"
     }
@@ -105,6 +139,11 @@ object ChannelPageLinks {
     }
 
     private val LOGIN_PAGES = setOf("login", "signup", "passport-callback", "activate")
+    private val CHECKOUT_PAGES = setOf("subs", "products", "checkout", "bits", "bits-checkout", "payments", "wallet")
+    private val PAYMENT_PROVIDERS = setOf(
+        "paypal.com", "xsolla.com", "adyen.com", "adyenpayments.com", "stripe.com", "recurly.com", "klarna.com", "skrill.com",
+        "paysafecard.com", "amazon.com", "amazon.co.uk", "amazon.de",
+    )
 }
 
 /**
@@ -129,6 +168,8 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
     var canGoBack by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // The site a signed-in page is on, when that isn't Twitch (a payment provider's): there's no address bar to see it in.
+    var elsewhere by remember { mutableStateOf<String?>(null) }
     val url = when (signedIn?.purpose) {
         WebSessionPurpose.Points, WebSessionPurpose.BuyBits -> ChannelPageLinks.chatUrl(route.login)
         WebSessionPurpose.Subscribe, WebSessionPurpose.GiftSubs -> ChannelPageLinks.subsUrl(route.login)
@@ -163,6 +204,7 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             signedIn?.let { SignedInPageNote(it) }
+            elsewhere?.let { SitePageNote(it) }
             if (signedIn?.purpose?.chat != true) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 SegmentedButton(
                     selected = !desktop, onClick = { desktop = false },
@@ -184,8 +226,12 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
                             WebView(ctx).fillParent().apply {
-                                app.ultraviolet.web.UserScripts.installInto(this) // Settings › Scripts
+                                // Settings › Scripts, but never where a payment or a login is approved.
+                                if (signedIn?.purpose?.let { it.purchase || it == WebSessionPurpose.Activate } != true) {
+                                    app.ultraviolet.web.UserScripts.installInto(this)
+                                }
                                 settings.javaScriptEnabled = true
+                                settings.noLocalAccess()
                                 settings.domStorageEnabled = true
                                 settings.mediaPlaybackRequiresUserGesture = true
                                 settings.setSupportMultipleWindows(false)
@@ -206,15 +252,11 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
                                     override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail) = app.ultraviolet.ui.common.WebViewCrash.handle(view, "channelpage")
                                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                         val uri: Uri = request.url
-                                        if (uri.scheme == "https" && ChannelPageLinks.staysInside(uri.host, uri.path)) return false
-                                        // Approving the TV login: the activation page (a login page otherwise) stays too.
-                                        if (uri.scheme == "https" && signedIn?.purpose == WebSessionPurpose.Activate && LoginWebLinks.staysInside(uri.host)) return false
-                                        // Checkout: a payment provider's page (PayPal, a bank's card check) belongs to it.
-                                        if (uri.scheme == "https" && signedIn?.purpose?.purchase == true) return false
-                                        if (uri.scheme == "http" || uri.scheme == "https") {
-                                            Browser.openOrTell(view.context, uri)
-                                        }
-                                        return true // intent://, twitch:// and the like: never
+                                        // A frame inside the page, such as a bank's card check in the checkout.
+                                        if (!request.isForMainFrame && uri.scheme == "https") return false
+                                        val target = ChannelPageLinks.target(uri.scheme, uri.host, uri.path, signedIn?.purpose, view.url)
+                                        if (target == ChannelPageLinks.Target.Browser) Browser.openOrTell(view.context, uri)
+                                        return target != ChannelPageLinks.Target.Inside
                                     }
 
                                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -236,8 +278,13 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
                                         }
                                     }
 
-                                    override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { canGoBack = view.canGoBack() }
-                                    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { canGoBack = view.canGoBack() }
+                                    override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = moved(view, url)
+                                    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = moved(view, url)
+
+                                    private fun moved(view: WebView, url: String?) {
+                                        canGoBack = view.canGoBack()
+                                        elsewhere = url?.toUri()?.host?.takeIf { signedIn != null && !TwitchLinks.isTwitchHost(it) }
+                                    }
                                 }
                                 tag = url
                                 loadUrl(url)

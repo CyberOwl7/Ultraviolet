@@ -1,6 +1,7 @@
 package app.ultraviolet.backup
 
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -27,6 +28,10 @@ object SettingsBackup {
     private const val DIR = "datastore/"
     private const val SUFFIX = ".preferences_pb"
     private const val MAX_FILE_BYTES = 8L * 1024 * 1024
+    /** A backup has one small entry per DataStore; a file with far more, or far bigger, isn't one. */
+    private const val MAX_ENTRIES = 200
+    private const val MAX_TOTAL_BYTES = 32L * 1024 * 1024
+    private const val MAX_MANIFEST_BYTES = 4096
 
     /**
      * DataStores never exported or restored: logins, tokens and other secrets, and caches. Also the user scripts
@@ -66,21 +71,28 @@ object SettingsBackup {
     /**
      * Checks the backup in [input] and unpacks its DataStores into [stagingDir] (emptied first), for [applyStaged]
      * at the next start. Entries outside `datastore/`, excluded ones and oversized ones are skipped. A file that
-     * can't be read to its end throws and leaves nothing in [stagingDir].
+     * can't be read to its end, or holds far more than a backup does, throws and leaves nothing in [stagingDir].
      */
     fun stage(input: InputStream, stagingDir: File): StageResult {
         stagingDir.deleteRecursively()
         stagingDir.mkdirs()
         var manifest = false
+        var entries = 0
+        var total = 0L
         val stores = mutableListOf<String>()
         try {
             ZipInputStream(input).use { zip ->
                 while (true) {
                     val e = zip.nextEntry ?: break
+                    if (++entries > MAX_ENTRIES || total > MAX_TOTAL_BYTES) throw IOException("Too much in this file for a backup")
                     when {
                         e.isDirectory -> Unit
                         e.name == MANIFEST -> {
-                            val text = zip.readBytes().take(4096).toByteArray().decodeToString()
+                            // Never more than that of it: a small zip can unpack to gigabytes.
+                            val buf = ByteArray(MAX_MANIFEST_BYTES)
+                            var read = 0
+                            while (read < buf.size) read += zip.read(buf, read, buf.size - read).takeIf { it > 0 } ?: break
+                            val text = buf.decodeToString(0, read)
                             val format = Regex("format=(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()
                             manifest = format != null && format <= FORMAT
                         }
@@ -94,6 +106,7 @@ object SettingsBackup {
                                     val n = zip.read(buf)
                                     if (n < 0) break
                                     size += n
+                                    total += n
                                     if (size > MAX_FILE_BYTES) break
                                     o.write(buf, 0, n)
                                 }

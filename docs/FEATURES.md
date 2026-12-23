@@ -248,8 +248,9 @@ of its usual 2,000 lines (up to 8,000 more).
   the web chat box's `sendCheer` mutation (`ViewerGql.sendCheer`, AutoMod check on); Twitch's integrity check, when
   it asks, sends the user to Twitch's chat to cheer there. **Get Bits**, **Subscribe** and **Gift subs** open
   Twitch's own checkout (popout chat's Bits button, `twitch.tv/subs/<channel>`) signed in for that page only
-  (`WebSessionPurpose.BuyBits/Subscribe/GiftSubs`); payment providers' pages stay in that view. No API sells Bits or
-  subs, so the app never sees payment details. In the power-ups tab, **Gigantify an emote** is used in the app
+  (`WebSessionPurpose.BuyBits/Subscribe/GiftSubs`); payment providers' pages stay in that view, with a line that names
+  the site, other links go to the browser (`ChannelPageLinks.target`), and user scripts don't run there. No API sells
+  Bits or subs, so the app never sees payment details. In the power-ups tab, **Gigantify an emote** is used in the app
   (`sendGigantifiedChatEmote`, one of your still Twitch emotes) when Twitch says its price; message effects and
   celebrations stay on Twitch's page. Mutation shapes come from open-source clients and weren't checked live.
 - **Floating rewards and Bits buttons** (`ui/chat/FloatingChatButtons.kt`): **Rewards** and **Bits & subs** also

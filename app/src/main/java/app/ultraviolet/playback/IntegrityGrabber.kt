@@ -15,6 +15,8 @@ import app.ultraviolet.settings.PlaybackSettings
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.gql.IntegrityToken
 import app.ultraviolet.twitch.playback.IntegrityGrab
+import app.ultraviolet.ui.common.noLocalAccess
+import app.ultraviolet.web.HiddenWebView
 import app.ultraviolet.websession.WebSessionCookies
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -131,8 +133,7 @@ class IntegrityGrabber @Inject constructor(
                 view.settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
-                    allowFileAccess = false // a page that may hold the twitch.tv login: no files, no apps' content
-                    allowContentAccess = false
+                    noLocalAccess()
                     blockNetworkImage = true
                     mediaPlaybackRequiresUserGesture = true
                 }
@@ -140,12 +141,15 @@ class IntegrityGrabber @Inject constructor(
                 // Attached (invisible, off to the side) to the window on screen when there is one, as the bonus
                 // clicker's page: Chromium throttles the timers of a page that was never attached, and Twitch's
                 // integrity script may then not finish within the timeout. Without a window it runs unattached.
-                attachedTo = app.ultraviolet.web.HiddenWebView.attach(view, WIDTH_PX, HEIGHT_PX)
+                attachedTo = HiddenWebView.attach(view, WIDTH_PX, HEIGHT_PX)
                 DebugLog.log("integrity", if (attachedTo != null) "Grab page attached out of sight" else "Grab page not attached (no window on screen)")
                 val userAgent = view.settings.userAgentString
                 return suspendCancellableCoroutine<IntegrityToken?> { cont ->
                     val done = AtomicBoolean(false)
                     view.webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean =
+                            HiddenWebView.leavesTwitch(request)
+
                         override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
                             if (request.url.host == "gql.twitch.tv" && !done.get()) {
                                 val token = IntegrityToken.fromRequestHeaders(request.requestHeaders, userAgent)

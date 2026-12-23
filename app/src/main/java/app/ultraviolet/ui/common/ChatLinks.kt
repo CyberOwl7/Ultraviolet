@@ -106,17 +106,18 @@ object ChatLinks {
         uri.rawQuery?.split('&')?.firstNotNullOfOrNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 && it[0] == key }?.get(1) }
 
     /** Whether [url] is on Twitch (any page). */
-    fun isTwitch(url: String): Boolean {
-        val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return false
-        return host == "twitch.tv" || host.endsWith(".twitch.tv")
-    }
+    fun isTwitch(url: String): Boolean = TwitchLinks.isTwitchHost(runCatching { java.net.URI(url).host }.getOrNull())
+
+    /** Whether [url] is a web page: nothing else that Android could open (another app's own scheme, a file). */
+    fun isWeb(url: String): Boolean = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
 
     /**
      * Opens a chat link: a Twitch channel in the app ([onChannel] when given, else the stream screen), and a clip
      * or video in its player when [openVideo] is given;
      * another twitch.tv page (clips, videos, settings, ...) in the
      * browser, not Twitch's own app (it claims every twitch.tv link); anything else wherever Android sends it (the
-     * browser, or an app that handles it, like YouTube), the browser if nothing does.
+     * browser, or an app that handles it, like YouTube), the browser if nothing does. Only web links: what the text
+     * of a chat message or a profile says goes no further than that.
      */
     fun open(
         context: Context,
@@ -124,6 +125,7 @@ object ChatLinks {
         openVideo: ((VideoRoute) -> Unit)? = null,
         onChannel: ((login: String) -> Unit)? = null,
     ) {
+        if (!isWeb(url)) return
         if (openVideo != null) videoRoute(url)?.let { route ->
             openVideo(route)
             return
