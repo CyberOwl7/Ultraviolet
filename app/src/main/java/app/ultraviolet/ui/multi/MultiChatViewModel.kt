@@ -143,6 +143,7 @@ class MultiChatViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { chatFilters.rules.collect { feed.reducer.filters = it } }
+        emotes.followGifSettings(viewModelScope) // a guest's rooms start no ChatEmotes that would
         feed.reducer.me = session.account?.login
         viewModelScope.launch { incoming.batches(FLUSH_MS, ::flush) }
         viewModelScope.launch {
@@ -232,8 +233,8 @@ class MultiChatViewModel @Inject constructor(
         }
     }
 
-    /** A room's messages from before it was opened, for [flush] to put among the others at the top. */
-    private class History(val lines: List<ChatLine.Message>)
+    /** A room's messages, subs, raids, ... from before it was opened, for [flush] to put among the others at the top. */
+    private class History(val lines: List<ChatLine.Message>, val notices: List<ChatEvent.Notice>)
 
     private suspend fun loadHistory(user: User) {
         val past = catching { chatHistory.load(user.id, user.login, HISTORY_LIMIT) }.getOrNull() ?: return
@@ -244,27 +245,14 @@ class MultiChatViewModel @Inject constructor(
             // Messages of this room are filtered by channel in the panel: make sure each says which one.
             roomEmotes.resolve(if (m.channelId.isBlank()) m.copy(channelId = user.id) else m, user.id)
         }
-        incoming.add(user.id to History(lines))
+        val notices = past.notices.map { n ->
+            val own = if (n.info.channelId.isBlank()) n.copy(info = n.info.copy(channelId = user.id)) else n
+            roomEmotes.resolve(own, user.id) as? ChatEvent.Notice ?: own
+        }
+        incoming.add(user.id to History(lines, notices))
     }
 
-    /**
-     * All rooms' earlier messages together at the top, in time order, under one note: each room's arrive on their
-     * own, so the block is put together again, from the lines as they are now (deletions since kept). Messages from a
-     * gap (the chat was hidden for a while) go among the live ones, by time.
-     */
-    private fun insertHistory(history: History) {
-        val liveFrom = lines.firstNotNullOfOrNull { l -> (l as? ChatLine.Message)?.takeIf { !it.historical }?.message?.timestampMillis } ?: Long.MAX_VALUE
-        val (gap, fresh) = feed.fresh(history.lines).partition { (it.message.timestampMillis ?: 0L) > liveFrom }
-        for (line in gap) {
-            val at = line.message.timestampMillis ?: continue
-            lines.add(lines.indexOfLast { l -> l is ChatLine.Message && (l.message.timestampMillis ?: 0L) <= at } + 1, line.copy(historical = false))
-        }
-        if (fresh.isEmpty()) return
-        val earlier = lines.filterIsInstance<ChatLine.Message>().filter { it.historical }
-        lines.removeAll { (it is ChatLine.Message && it.historical) || it.key == HISTORY_NOTE }
-        val block = (earlier + fresh).sortedBy { it.message.timestampMillis ?: 0L }.takeLast(HISTORY_SHOWN)
-        lines.addAll(0, block + ChatLine.System(HISTORY_NOTE, "Earlier messages", false))
-    }
+    private fun insertHistory(history: History) = MultiHistory.insert(lines, feed.freshWithNotices(history.lines, history.notices), HISTORY_SHOWN)
 
     /** A line of the app's own at the end of the chat; on the main thread only. */
     private fun note(text: String, important: Boolean) {
@@ -357,7 +345,6 @@ class MultiChatViewModel @Inject constructor(
         const val HISTORY_LIMIT = 100
         const val HISTORY_SHOWN = 300
         const val EMOTE_WAIT_MS = 3_000L
-        const val HISTORY_NOTE = "h:multi"
         const val CARD_HISTORY = 50
     }
 }

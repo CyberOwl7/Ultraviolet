@@ -97,9 +97,9 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
         val messages = fresh(past)
         val cards = reducer.pastNotices(notices, past.filter { it.deleted }.mapTo(HashSet()) { it.message.id })
         if (cards.isEmpty()) return messages
-        val inCards = cards.mapNotNullTo(HashSet()) { (_, line) -> (line as? ChatEventLine)?.userMessage?.id }
+        val inCards = cards.mapNotNullTo(HashSet()) { line -> (line as? ChatEventLine)?.userMessage?.id }
         // Stable: a notice's sentence stays before the message sent with it.
-        return (cards + messages.filter { it.message.id !in inCards }.map { it.message.sentAtMillis() to it }).sortedBy { it.first }.map { it.second }
+        return (cards + messages.filter { it.message.id !in inCards }).sortedBy { it.sentAtMillis ?: 0L }
     }
 
     /**

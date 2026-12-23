@@ -10,7 +10,7 @@ Asked: check every Twitch event again and make sure all can show in chat, power-
 | Community goal contributions | ignored | rows, points added up |
 | Polls, predictions, hype trains, raids out | banners only | cards too (`LiveEventCards`), switch in Settings › Chat |
 | Chat mode changes, own held message (signed in) | not subscribed | plain lines (`ChatEvent.Info`) |
-| Notices from before the channel was opened | only their message | cards by time (`ChatFeed.freshWithNotices`), single stream only |
+| Notices from before the channel was opened | only their message | cards by time (`ChatFeed.freshWithNotices`) |
 | `modiversary`, `gifted_drops_summary`, `unknown` | generic card, cryptic if Twitch sent no sentence | own cards, `NoticeKinds.fallbackText` |
 | All notices, when creating the subscription failed once | gone until the next reconnect, silently | asked twice more on network or 5xx errors; a refusal is a line in chat |
 
@@ -37,6 +37,7 @@ in Settings › Debug, tag `live`.
 
 ## Left as is
 
-- GIFs in messages show as Twitch's text for them, not as pictures.
 - Follows and ad breaks aren't chat events on Twitch either: the stream manager and the player show them.
-- Hype train levels in between are in the banner only; multi-view history has no past cards.
+- Hype train levels in between are in the banner only.
+
+GIFs and earlier events in the multi-view came right after: 2026-12-23-gifs-and-earlier-events.md.

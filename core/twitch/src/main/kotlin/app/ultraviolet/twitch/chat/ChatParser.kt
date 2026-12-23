@@ -171,9 +171,14 @@ object ChatParser {
             "cheermote" -> f.obj("cheermote")?.let { c ->
                 Fragment.Cheermote(text, c.str("prefix") ?: "", c.int("bits") ?: 0, c.int("tier") ?: 0)
             } ?: Fragment.Text(text)
+            "gif" -> gif(text, f.obj("gif")?.str("id"), f.obj("gif")?.str("url")) ?: Fragment.Text(text)
             else -> Fragment.Text(text)
         }
     }
+
+    /** A GIF fragment, or null without an address the app may load (https only). */
+    internal fun gif(text: String, id: String?, url: String?): Fragment.Gif? =
+        url?.takeIf { it.startsWith("https://", ignoreCase = true) }?.let { Fragment.Gif(text, id.orEmpty(), it) }
 }
 
 /** EventSub chat subscription types used for reading a channel's chat. */

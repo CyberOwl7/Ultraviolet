@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.emotes.Cheers
+import app.ultraviolet.emotes.GifPreviews
 import app.ultraviolet.mod.db.StoredMessage
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
@@ -46,7 +47,7 @@ fun CardHistoryText(
     val dark = MaterialTheme.colorScheme.isDark
     val muted = MaterialTheme.colorScheme.outline
     val nameColor = readableNameColor(message.color, message.userId, dark)
-    val (text, inline) = remember(resolved, badges, decor.channelBadges, decor.prefs, dark, nameColor, muted, fontSize, Cheers.version) {
+    val (text, inline) = remember(resolved, badges, decor.channelBadges, decor.prefs, dark, nameColor, muted, fontSize, Cheers.version, GifPreviews.enabled, GifPreviews.chatGifs) {
         val look = ChatTextLook(badgeScale = decor.prefs.badgeScale, showBadge = decor::showBadge, meStyle = decor.prefs.meStyle)
         buildChatText(ChatLine.Message(resolved, deleted = false, mentionsMe = false), decor.badgesFor(resolved, badges), fontSize, dark, nameColor, muted, look)
     }
