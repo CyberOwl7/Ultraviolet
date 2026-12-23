@@ -3,7 +3,6 @@ package app.ultraviolet.ui.live
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -19,9 +18,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,7 +31,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
-import app.ultraviolet.twitch.live.Raid
 import androidx.compose.runtime.remember
 import app.ultraviolet.ui.channel.ChannelViewModel
 import app.ultraviolet.ui.channel.VideoState
@@ -43,6 +42,7 @@ import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.player.LocalPlayer
+import app.ultraviolet.ui.stream.rememberNow
 import kotlinx.coroutines.delay
 
 /**
@@ -136,19 +136,9 @@ fun LiveStreamBanners(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltVie
     Leaving(raid) { r -> RaidBanner(r, onGo = { live.dismissRaid(); actions.followRaid(r.raid.targetLogin, state.login) }, onDismiss = live::dismissRaid) }
     // Only once the screen shows it as offline (the player played out what it had).
     AnimatedVisibility(ended && raid == null && state.video is VideoState.Offline, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) {
-        BannerFrame(onDismiss = live::dismissEnded) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.TvOff, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    stringResource(R.string.live_extras_stream_ended, name),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f).padding(start = 6.dp),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                TextButton(onClick = { actions.openProfile(state.login) }) { Text(stringResource(R.string.live_extras_channel_page)) }
-                TextButton(onClick = live::dismissEnded) { Text(stringResource(R.string.live_extras_stay_in_chat)) }
-            }
+        StreamNote(Icons.Default.TvOff, MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.live_extras_stream_ended, name), live::dismissEnded) {
+            TextButton(onClick = { actions.openProfile(state.login) }) { Text(stringResource(R.string.live_extras_channel_page)) }
+            TextButton(onClick = live::dismissEnded) { Text(stringResource(R.string.live_extras_stay_in_chat)) }
         }
     }
     // The stream came up while this screen doesn't play it: offer to start.
@@ -156,18 +146,26 @@ fun LiveStreamBanners(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltVie
         up && state.video !is VideoState.Ready && state.video !is VideoState.Loading,
         enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit()),
     ) {
-        BannerFrame(onDismiss = live::dismissUp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.LiveTv, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    stringResource(R.string.live_extras_stream_up, name),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f).padding(start = 6.dp),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                TextButton(onClick = { live.dismissUp(); vm.retry() }) { Text(stringResource(R.string.live_extras_play)) }
-            }
+        StreamNote(Icons.Default.LiveTv, MaterialTheme.colorScheme.primary, stringResource(R.string.live_extras_stream_up, name), live::dismissUp) {
+            TextButton(onClick = { live.dismissUp(); vm.retry() }) { Text(stringResource(R.string.live_extras_play)) }
+        }
+    }
+}
+
+/** What the stream did ([text]) and, in [buttons], what to do about it. */
+@Composable
+private fun StreamNote(icon: ImageVector, tint: Color, text: String, onDismiss: () -> Unit, buttons: @Composable () -> Unit) {
+    BannerFrame(onDismiss) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(16.dp), tint = tint)
+            Text(
+                text,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f).padding(start = 6.dp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            buttons()
         }
     }
 }
@@ -182,7 +180,7 @@ private fun RaidBanner(r: RaidUi, onGo: () -> Unit, onDismiss: () -> Unit) {
                 Icon(Icons.Default.Groups, null, Modifier.size(20.dp), tint = RAID_COLOR)
             }
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                val left = rememberRaidSecondsLeft(r.raid)
+                val left = StreamLive.secondsLeft(r.raid, rememberNow())
                 Text(
                     when {
                         r.gone -> stringResource(R.string.live_extras_raided, r.raid.targetName)
@@ -206,15 +204,4 @@ private fun RaidBanner(r: RaidUi, onGo: () -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-@Composable
-private fun rememberRaidSecondsLeft(raid: Raid): Int? {
-    val left by produceState(StreamLive.secondsLeft(raid, System.currentTimeMillis()), raid.goesAtMillis) {
-        while (true) {
-            value = StreamLive.secondsLeft(raid, System.currentTimeMillis())
-            delay(1_000)
-        }
-    }
-    return left
-}
-
-private val RAID_COLOR = androidx.compose.ui.graphics.Color(0xFFFFB31A)
+private val RAID_COLOR = Color(0xFFFFB31A)

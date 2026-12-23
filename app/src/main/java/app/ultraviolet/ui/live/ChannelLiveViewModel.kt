@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -180,11 +182,14 @@ class ChannelLiveViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { followRaids.collect { checkFollow() } }
-        // Banners that outlived their raid.
+        // Banners that outlived their raid (no ticking without one).
         viewModelScope.launch {
-            while (true) {
-                delay(TICK_MS)
-                if (_state.value.raid != null) _state.update { StreamLive.expire(it, now()) }
+            _state.map { it.raid }.distinctUntilChanged().collectLatest { raid ->
+                if (raid == null) return@collectLatest
+                while (true) {
+                    delay(TICK_MS)
+                    _state.update { StreamLive.expire(it, now()) }
+                }
             }
         }
     }

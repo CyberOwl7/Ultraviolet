@@ -196,7 +196,7 @@ class ChannelViewModel @Inject constructor(
     /** How the stream is doing (latency, buffer, speed, quality), once a second. */
     val stats: StateFlow<LiveStats?> = nowPlaying.stats
     /** Whether this channel is in the user's saved channels (on the phone). */
-    val saved: StateFlow<Boolean> = combine(savedChannels.channels, _state) { list, s -> list.any { it.login == s.login } }
+    val saved: StateFlow<Boolean> = savedChannels.channels.map { list -> list.any { it.login == login } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val policyApplied = CompletableDeferred<Unit>()
     private var videoJob: Job? = null

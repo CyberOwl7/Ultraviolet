@@ -40,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.TextLayoutResult
@@ -94,13 +93,10 @@ import app.ultraviolet.ui.common.rememberCopy
 val canBlur: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /**
- * "14:05", "2:05:09 PM", ... as Settings › Chat says, in 12 or 24 hours and with the date order of Settings ›
- * Appearance › Date and time (the phone's by default); null for no time.
+ * For "14:05", "2:05:09 PM", ... as Settings › Chat says, in 12 or 24 hours and with the date order of Settings ›
+ * Appearance › Date and time (the phone's by default); null for no time. The settings are read each call, the
+ * formatter is reused.
  */
-fun formatChatTime(context: Context, millis: Long, style: TimestampStyle): String? =
-    chatTimeFormatter(context, style)?.format(Instant.ofEpochMilli(millis))
-
-/** The formatter [formatChatTime] uses (null for no time): the settings are read each call, the formatter is reused. */
 fun chatTimeFormatter(context: Context, style: TimestampStyle): DateTimeFormatter? {
     if (style == TimestampStyle.None) return null
     val prefs = app.ultraviolet.settings.AppDateTime
@@ -201,8 +197,7 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
             .clip(RoundedCornerShape(10.dp))
             .background(accent.copy(alpha = 0.14f))
             .drawBehind { drawRect(accent, size = Size(3.dp.toPx(), size.height)) }
-            .then(opens)
-            .alpha(if (line.historical) 0.7f else 1f),
+            .then(opens),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(eventIcon(info.category), null, tint = accent, modifier = Modifier.padding(start = 11.dp, top = 8.dp).size(18.dp))
@@ -241,11 +236,16 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
                 }
             }
         }
-        if (decor.onDismiss != null) {
-            IconButton(onClick = { decor.onDismiss.invoke(line.key) }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
-            }
-        }
+        DismissButton(line, decor)
+    }
+}
+
+/** The ✕ of a card, where cards can be dismissed. */
+@Composable
+private fun DismissButton(line: ChatLine, decor: ChatDecor) {
+    val dismiss = decor.onDismiss ?: return
+    IconButton(onClick = { dismiss(line.key) }, modifier = Modifier.size(32.dp)) {
+        Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -318,11 +318,7 @@ fun RedemptionRow(line: ChatRedemptionLine, fontSize: TextUnit, decor: ChatDecor
             )
             if (line.input.isNotBlank()) Text(line.input, fontSize = fontSize, lineHeight = fontSize * LINE_HEIGHT)
         }
-        if (decor.onDismiss != null) {
-            IconButton(onClick = { decor.onDismiss.invoke(line.key) }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
-            }
-        }
+        DismissButton(line, decor)
     }
 }
 
@@ -420,7 +416,7 @@ fun chatLineText(
 fun Modifier.channelStripe(decor: ChatDecor, channelId: String?): Modifier {
     if (!decor.markAllChannels || channelId == null) return this
     val color = decor.channels[channelId]?.color?.takeIf { it.isSpecified } ?: return this
-    return this.drawBehind { drawRect(color, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }.padding(start = 6.dp)
+    return this.drawBehind { drawRect(color, size = Size(3.dp.toPx(), size.height)) }.padding(start = 6.dp)
 }
 
 /**
