@@ -15,6 +15,7 @@ import app.ultraviolet.twitch.live.ChannelEventCards
 import app.ultraviolet.twitch.live.LiveConnection
 import app.ultraviolet.ui.common.epochMillis
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -68,6 +69,8 @@ class ChatSource @Inject constructor(
         val me = session.account
         val cards = ChannelEventCards(channelId)
         val eventSubWorks = MutableStateFlow(me != null)
+        // Known once per open chat: asked at each timeout, it made all of the chat wait for the answer.
+        val modLogTold = AtomicBoolean(false)
         var via = if (me != null) "EventSub" else "anonymous IRC"
         val live = if (me != null) {
             signedIn(channelId, login, me.userId) { reason ->
@@ -107,7 +110,7 @@ class ChatSource @Inject constructor(
                 listOfNotNull(
                     chat,
                     liveExtras.chatEvents(channelId, cards),
-                    if (me != null) eventSubWorks.flatMapLatest { if (it) activity.chatEvents(channelId, me.userId, cards) else emptyFlow() } else null,
+                    if (me != null) eventSubWorks.flatMapLatest { if (it) activity.chatEvents(channelId, me.userId, cards) { modLogTold.set(true) } else emptyFlow() } else null,
                     streakEarned.chatEvents(channelId),
                     drops.chatEvents(channelId),
                     if (me != null) anonymous.extras(login) else null,
@@ -115,7 +118,7 @@ class ChatSource @Inject constructor(
             }
             .map { e ->
                 // Moderators read it in the mod log's words, with who did it.
-                if (e is ChatEvent.UserCleared && e.name.isNotEmpty() && eventSubWorks.value && activity.tellsModLog(channelId)) ChatEvent.UserCleared(e.userId) else e
+                if (e is ChatEvent.UserCleared && e.name.isNotEmpty() && modLogTold.get() && eventSubWorks.value) ChatEvent.UserCleared(e.userId) else e
             }
             .onStart { network.acquire() }
             .onCompletion { network.release() }

@@ -4,11 +4,13 @@ import android.content.res.Configuration
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,8 +24,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -35,10 +35,8 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,6 +77,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,9 +86,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -97,6 +100,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import android.os.PowerManager
@@ -115,6 +119,7 @@ import app.ultraviolet.playback.Ear
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChoiceMenuItem
 import app.ultraviolet.ui.common.LabelBadge
+import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.LightStatusBarIcons
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
@@ -122,6 +127,7 @@ import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.secondsLeft
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
+import kotlin.math.roundToInt
 
 /**
  * Several streams at once: Grid, Focus (one large) or Stack. Tap a stream to hear only it; its speaker icon adds it to
@@ -214,7 +220,11 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                 }
             }
         }
-        undoReset?.let {
+        Leaving(
+            undoReset,
+            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+            exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+        ) {
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.inverseSurface).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -238,7 +248,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                 EmptyMulti(onAdd = { adding = true }, modifier = Modifier.align(Alignment.Center))
             } else {
                 val heard = setup.heard
-                val tile: @Composable (TileUi, Modifier) -> Unit = { t, modifier ->
+                val tile: @Composable (TileUi) -> Unit = { t ->
                     StreamTile(
                         tile = t,
                         vm = vm,
@@ -249,7 +259,6 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                         count = tiles.size,
                         onToggleChrome = { chrome = !chrome },
                         openChannel = openChannel,
-                        modifier = modifier,
                     )
                 }
                 // A shrunk layout leaves black margins: a tap there shows or hides the bar, as a tap on a tile does.
@@ -278,78 +287,47 @@ private val MultiLayout.label
     }
 
 /**
- * Arranges the tiles for [layout]; in landscape the Focus strip goes to the side and the Stack becomes a row.
- * Every arrangement but the portrait Stack (which scrolls) keeps its tiles 16:9: the whole group is sized to the
- * largest box of its shape that fits ([fitted]) and centred, so a short space (chat open, keyboard up) scales the
- * layout down instead of squashing the tiles or pushing the small ones out of sight.
+ * The tiles where [layout] puts them ([tileRects]). One place in the composition for each stream whatever the
+ * arrangement, so its video is never taken down and built up again (black for a moment); they glide to their new places.
  */
 @Composable
 private fun MultiLayoutBox(
     tiles: List<TileUi>,
     layout: MultiLayout,
     landscape: Boolean,
-    tile: @Composable (TileUi, Modifier) -> Unit,
+    tile: @Composable (TileUi) -> Unit,
 ) {
-    val gap = Arrangement.spacedBy(2.dp)
-    val n = tiles.size
-    // The group's shape (null: the portrait Stack scrolls instead).
-    val ratio = groupRatio(layout, n, landscape) ?: 0f
-    when {
-        n == 1 -> tile(tiles[0], fitted(ratio))
-        layout == MultiLayout.Focus -> {
-            // One large and, beside or under it, a strip with room for FOCUS_SLOTS small ones (each 16:9).
-            val main = tiles.first()
-            val rest = tiles.drop(1)
-            if (landscape) {
-                Row(fitted(ratio), horizontalArrangement = gap) {
-                    tile(main, Modifier.weight(FOCUS_SLOTS.toFloat()).fillMaxHeight())
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap) {
-                        StripSlots(rest.size, { Modifier.weight(it) }) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
-                    }
-                }
-            } else {
-                Column(fitted(ratio), verticalArrangement = gap) {
-                    tile(main, Modifier.weight(FOCUS_SLOTS.toFloat()).fillMaxWidth())
-                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = gap) {
-                        StripSlots(rest.size, { Modifier.weight(it) }) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
-                    }
-                }
-            }
+    val scrolls = groupRatio(layout, tiles.size, landscape) == null
+    val scroll = remember(scrolls) { ScrollState(0) }
+    // Where each tile was last, for the next arrangement to start from. Not across a rotation: nothing to follow there.
+    val places = remember(landscape) { HashMap<String, Rect>() }
+    val logins = tiles.map { it.login }
+    val from = remember(places, layout, logins) { HashMap(places) }
+    val moved = remember(places, layout, logins) { Animatable(if (from.isEmpty()) 1f else 0f) }
+    LaunchedEffect(moved) { moved.animateTo(1f, Motion.move()) }
+    Layout(
+        content = { tiles.forEach { t -> key(t.login) { Box(propagateMinConstraints = true) { tile(t) } } } },
+        // (Only where it scrolls: it would keep taps beside the tiles from what is under them.)
+        modifier = Modifier.fillMaxSize().then(if (scrolls) Modifier.verticalScroll(scroll) else Modifier),
+    ) { measurables, constraints ->
+        // (Scrolling, the height is unbounded; the room there is comes as the minimum.)
+        val space = Size(constraints.maxWidth.toFloat(), constraints.minHeight.toFloat())
+        val targets = tileRects(layout, measurables.size, landscape, space, TILE_GAP.toPx())
+        val now = targets.mapIndexed { i, to -> from[logins[i]]?.let { lerp(it, to, moved.value) } ?: to }
+        val placeables = measurables.mapIndexed { i, m ->
+            m.measure(Constraints.fixed(now[i].width.roundToInt().coerceAtLeast(0), now[i].height.roundToInt().coerceAtLeast(0)))
         }
-        layout == MultiLayout.Stack && !landscape ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = gap) {
-                tiles.forEach { tile(it, Modifier.fillMaxWidth().aspectRatio(TILE)) }
-            }
-        // The Grid has two in a line (side by side in landscape, as the Stack; one over the other in portrait), then 2×2.
-        layout == MultiLayout.Stack || (n == 2 && landscape) ->
-            Row(fitted(ratio), horizontalArrangement = gap) { tiles.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
-        n == 2 -> Column(fitted(ratio), verticalArrangement = gap) { tiles.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
-        else -> Column(fitted(ratio), verticalArrangement = gap) {
-            tiles.chunked(2).forEach { pair ->
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = gap) {
-                    pair.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
-                    if (pair.size == 1) Box(Modifier.weight(1f))
-                }
+        layout(constraints.maxWidth, maxOf(constraints.minHeight, targets.maxOfOrNull { it.bottom }?.roundToInt() ?: 0)) {
+            places.keys.retainAll(logins.toSet())
+            placeables.forEachIndexed { i, p ->
+                places[logins[i]] = now[i].translate(0f, -scroll.value.toFloat())
+                p.place(now[i].left.roundToInt(), now[i].top.roundToInt())
             }
         }
     }
 }
 
-/** The largest box of [ratio] (width / height) that fits the space, centred in it. */
-private fun fitted(ratio: Float) = Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(ratio)
-
-/**
- * The Focus strip's [FOCUS_SLOTS] equal slots, [used] of them filled by [content] (weight 1 each) and the rest split as
- * empty space on both sides ([weight] is the row's or column's), so the small tiles stay centred and the same size; Fit
- * letterboxes the 2dp gaps.
- */
-@Composable
-private fun StripSlots(used: Int, weight: (Float) -> Modifier, content: @Composable () -> Unit) {
-    val spare = (FOCUS_SLOTS - used) / 2f
-    if (spare > 0f) Box(weight(spare))
-    content()
-    if (spare > 0f) Box(weight(spare))
-}
+private val TILE_GAP = 2.dp
 
 /** Why a tile doesn't play ([text]), with a [button] to go on. */
 @Composable
@@ -380,12 +358,11 @@ private fun StreamTile(
     count: Int,
     onToggleChrome: () -> Unit,
     openChannel: (String) -> Unit,
-    modifier: Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     val player = vm.player(tile.login)
     Box(
-        modifier
+        Modifier
             .background(Color.Black)
             // Each channel has its colour (the chat marks its messages with it); the one heard has a thicker frame.
             .border(if (heard && count > 1) 3.dp else 1.dp, if (count > 1) multiColor(index) else Color.Transparent)
