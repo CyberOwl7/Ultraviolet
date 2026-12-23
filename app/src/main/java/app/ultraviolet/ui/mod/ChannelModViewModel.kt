@@ -147,11 +147,8 @@ class ChannelModViewModel @Inject constructor(
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
 
     private val _channelId = MutableStateFlow<String?>(null)
-    /** The channel's ID, once known. */
+    /** The channel's ID once it's known that the user is the broadcaster or a moderator here; all mod UI depends on it. */
     val channelId: StateFlow<String?> = _channelId.asStateFlow()
-    private val _isMod = MutableStateFlow(false)
-    /** True once it's known that the user is the broadcaster or a moderator here; all mod UI depends on it. */
-    val isMod: StateFlow<Boolean> = _isMod.asStateFlow()
 
     private val _bar = MutableStateFlow(ModBarState())
     val bar: StateFlow<ModBarState> = _bar.asStateFlow()
@@ -209,7 +206,6 @@ class ChannelModViewModel @Inject constructor(
         val channel = directory.userOnceReachable(login) ?: return // shared with the rest of the channel screen
         if (!roles.canModerate(channel.id)) return
         _channelId.value = channel.id
-        _isMod.value = true
         historyUsable = history.coverageMillis(channel.id) >= HISTORY_NEEDED_MS
 
         viewModelScope.launch { feeds.follow(channel.id) }
@@ -225,6 +221,8 @@ class ChannelModViewModel @Inject constructor(
         }
         viewModelScope.launch {
             (actions.chatSettings(channel.id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(settings = r.value) } }
+        }
+        viewModelScope.launch {
             (actions.shieldMode(channel.id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(shield = r.value.isActive) } }
         }
         viewModelScope.launch(Dispatchers.Default) {
@@ -594,7 +592,7 @@ class ChannelModViewModel @Inject constructor(
     }
 
     /** Broadcaster and mods can't be acted on (Twitch refuses); swipes and menu entries are hidden for them. */
-    fun canActOn(m: ChatMessage): Boolean = _isMod.value && !isProtected(m) && m.userId != session.account?.userId
+    fun canActOn(m: ChatMessage): Boolean = _channelId.value != null && !isProtected(m) && m.userId != session.account?.userId
 
     companion object {
         const val PIN_POLL_MS = 20_000L

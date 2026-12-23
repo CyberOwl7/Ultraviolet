@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.collectLatest
 /** Row actions for ChatList, or null while the user isn't known to moderate this channel. */
 @Composable
 fun rememberChatModHooks(vm: ChannelModViewModel): ChatModHooks? {
-    val isMod by vm.isMod.collectAsStateWithLifecycle()
+    val isMod = vm.channelId.collectAsStateWithLifecycle().value != null
     var banTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var warnTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var pinTarget by remember { mutableStateOf<ChatMessage?>(null) }
@@ -92,14 +92,12 @@ fun ModSnackbarHost(snackbar: Flow<ModSnack>, modifier: Modifier = Modifier, clo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChannelModBar(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
-    val isMod by vm.isMod.collectAsStateWithLifecycle()
-    if (!isMod) return
+    val channelId = vm.channelId.collectAsStateWithLifecycle().value ?: return
     val bar by vm.bar.collectAsStateWithLifecycle()
     var queue by rememberSaveable { mutableStateOf(false) }
     var lists by rememberSaveable { mutableStateOf(false) }
     ModBar(bar, vm, onOpenQueue = { queue = true }, onOpenLists = { lists = true }, modifier = modifier)
-    val channelId by vm.channelId.collectAsStateWithLifecycle()
-    if (lists) channelId?.let { id -> ModListsSheet(id, onDismiss = { lists = false }) }
+    if (lists) ModListsSheet(channelId, onDismiss = { lists = false })
     if (queue) {
         val feed by vm.feed.collectAsStateWithLifecycle()
         ModalBottomSheet(onDismissRequest = { queue = false }) {
