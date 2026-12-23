@@ -3,8 +3,8 @@
 Gestures added across the app, each where nothing else used that movement. Finger movements were simulated on the real screens
 on a desktop JVM; nothing has run on a device.
 
-- **Swipe right to reply** (`ChatList.kt`, `SwipeActions`): only without mod hooks. A moderator's swipe never replies, not even on
-  messages they can't act on, since the same swipe would delete the next message.
+- **Swipe right to reply** (`ChatList.kt`, `SwipeActions`): since then also where the user moderates, see
+  `2026-12-23-safer-moderation-gestures.md`.
 - **Pinch chat text** (`TextPinch.kt`): steps of 5 %, saved when the fingers lift. `ChatDecor.onTextScale` null means no pinching.
   `Modifier.onPinch` (`PinchGrid.kt`) is shared with the grids. A size between Settings' steps gets its own chip there.
 - **Mini player** (`MiniDock.dragX`, `over`, `closes`): closes when 35 % of it is past the side edge, or on a flick outwards that

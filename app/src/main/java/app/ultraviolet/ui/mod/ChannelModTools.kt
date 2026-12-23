@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -26,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.ui.channel.ChatModHooks
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 
@@ -38,6 +40,10 @@ fun rememberChatModHooks(vm: ChannelModViewModel): ChatModHooks? {
     var banTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var warnTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var pinTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    var timeoutTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    var actionsTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    // Not read here: only the held messages' rows are drawn again when it changes.
+    val held = vm.held.collectAsStateWithLifecycle()
     warnTarget?.let { m ->
         WarnDialog(m.displayName, onDismiss = { warnTarget = null }) { reason -> vm.warn(m.userId, m.displayName, reason) }
     }
@@ -51,18 +57,30 @@ fun rememberChatModHooks(vm: ChannelModViewModel): ChatModHooks? {
     banTarget?.let { m ->
         BanDialog(m.displayName, onDismiss = { banTarget = null }) { reason -> vm.ban(m.userId, m.displayName, reason) }
     }
-    return remember(vm, isMod) {
+    timeoutTarget?.let { m ->
+        CustomTimeoutDialog(m.displayName, onDismiss = { timeoutTarget = null }) { seconds, reason ->
+            timeoutTarget = null
+            vm.timeout(m.userId, m.displayName, seconds, reason)
+        }
+    }
+    val hooks = remember(vm, isMod) {
         if (!isMod) null else ChatModHooks(
             canAct = vm::canActOn,
             onUser = { vm.openUserCard(it) },
             onDelete = vm::delete,
-            onTimeout = { vm.timeout(it.userId, it.displayName, ChannelModViewModel.SWIPE_TIMEOUT_SECONDS) },
+            onActions = { actionsTarget = it },
+            onTimeout = { m, seconds -> vm.timeout(m.userId, m.displayName, seconds) },
+            onCustomTimeout = { timeoutTarget = it },
             onBan = { banTarget = it },
             onBotWave = vm::openBotWave,
             onWarn = { warnTarget = it },
             onPin = { pinTarget = it },
+            held = held,
+            onHeld = vm::resolveAutoMod,
         )
     }
+    actionsTarget?.let { m -> hooks?.let { MessageActionsSheet(m, it, onDismiss = { actionsTarget = null }) } }
+    return hooks
 }
 
 /**
@@ -96,7 +114,22 @@ fun ChannelModBar(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
     val bar by vm.bar.collectAsStateWithLifecycle()
     var queue by rememberSaveable { mutableStateOf(false) }
     var lists by rememberSaveable { mutableStateOf(false) }
-    ModBar(bar, vm, onOpenQueue = { queue = true }, onOpenLists = { lists = true }, modifier = modifier)
+    var undo by rememberSaveable { mutableStateOf(false) }
+    val punished by vm.punished.collectAsStateWithLifecycle()
+    // Timeouts that ran out leave the list by themselves.
+    val now by produceState(System.currentTimeMillis(), punished) {
+        while (punished.isNotEmpty()) {
+            value = System.currentTimeMillis()
+            delay(UNDO_TICK_MS)
+        }
+    }
+    val undoable = remember(punished, now) { punished.filter { it.lastsAt(now) } }
+    ModBar(bar, vm, undoable.size, onOpenUndo = { undo = true }, onOpenQueue = { queue = true }, onOpenLists = { lists = true }, modifier = modifier)
+    if (undo) {
+        // The last one undone (or run out): nothing left to show.
+        if (undoable.isEmpty()) LaunchedEffect(Unit) { undo = false }
+        else PunishmentsSheet(undoable, onUndo = { p -> vm.undo(p, onFailed = { undo = false }) }, onDismiss = { undo = false })
+    }
     if (lists) ModListsSheet(channelId, onDismiss = { lists = false })
     if (queue) {
         val feed by vm.feed.collectAsStateWithLifecycle()
@@ -110,6 +143,8 @@ fun ChannelModBar(vm: ChannelModViewModel, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private const val UNDO_TICK_MS = 5_000L
 
 /** The user card and bot-wave dialog, whenever the view model has one open. */
 @Composable

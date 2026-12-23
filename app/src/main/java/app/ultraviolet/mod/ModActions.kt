@@ -35,8 +35,15 @@ import app.ultraviolet.twitch.helix.pinChatMessage
 import app.ultraviolet.twitch.helix.unpinChatMessage
 import app.ultraviolet.twitch.helix.updatePinnedChatMessage
 import app.ultraviolet.twitch.moderation.ModError
+import app.ultraviolet.twitch.moderation.Punishment
+import app.ultraviolet.twitch.moderation.with
+import app.ultraviolet.twitch.moderation.without
 import app.ultraviolet.twitch.orElse
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -67,16 +74,35 @@ class ModActions @Inject constructor(
         }
     }
 
-    suspend fun timeout(channelId: String, userId: String, seconds: Int, reason: String? = null) = call {
-        helix.banUser(channelId, it, userId, seconds, reason).also { history.markUserCleared(channelId, userId) }
+    private val _punished = MutableStateFlow<List<Punishment>>(emptyList())
+    /** The timeouts and bans given from this app since it started, newest first, for undoing them later. Lifted ones leave it. */
+    val punished: StateFlow<List<Punishment>> = _punished.asStateFlow()
+
+    /** [name]: how the list of what can be undone calls them. */
+    suspend fun timeout(channelId: String, userId: String, name: String, seconds: Int, reason: String? = null) = call {
+        helix.banUser(channelId, it, userId, seconds, reason)
+        punished(channelId, it, userId, name, seconds)
+        history.markUserCleared(channelId, userId)
     }
 
-    suspend fun ban(channelId: String, userId: String, reason: String? = null) = call {
-        helix.banUser(channelId, it, userId, null, reason).also { history.markUserCleared(channelId, userId) }
+    suspend fun ban(channelId: String, userId: String, name: String, reason: String? = null) = call {
+        helix.banUser(channelId, it, userId, null, reason)
+        punished(channelId, it, userId, name, null)
+        history.markUserCleared(channelId, userId)
     }
+
+    /** Notes a timeout ([seconds]) or ban (null) in [punished]; those of a ban wave are given by BulkBan. */
+    fun punished(channelId: String, moderatorId: String, userId: String, name: String, seconds: Int?) =
+        _punished.update { it.with(Punishment(channelId, moderatorId, userId, name, seconds, System.currentTimeMillis())) }
+
+    /** [userId] may chat again in [channelId], whoever lifted it. */
+    fun lifted(channelId: String, userId: String) = _punished.update { it.without(channelId, userId) }
 
     /** Ends a ban or timeout (also the "undo" of a timeout). */
-    suspend fun unban(channelId: String, userId: String) = call { helix.unbanUser(channelId, it, userId) }
+    suspend fun unban(channelId: String, userId: String): ModResult<*> = call { helix.unbanUser(channelId, it, userId) }.also {
+        // Not banned any more also when someone else, or time, was first.
+        if (it is ModResult.Ok || (it as? ModResult.Failed)?.error is ModError.NotBanned) lifted(channelId, userId)
+    }
 
     /** [userId]'s current ban or timeout in the user's own channel (Twitch shows it to the broadcaster only); null: none. */
     suspend fun banOf(channelId: String, userId: String) = call {
