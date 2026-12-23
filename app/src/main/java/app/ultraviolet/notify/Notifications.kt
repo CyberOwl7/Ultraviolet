@@ -1,0 +1,39 @@
+package app.ultraviolet.notify
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.annotation.StringRes
+import androidx.core.app.NotificationCompat
+import androidx.core.net.toUri
+import app.ultraviolet.MainActivity
+import app.ultraviolet.R
+import app.ultraviolet.channels.twitchChannelUrl
+import app.ultraviolet.twitch.helix.Stream
+
+/** Makes Android's notification channel [id], or renames it (another language); its [importance] is the user's from then on. */
+fun ensureNotificationChannel(context: Context, id: String, @StringRes name: Int, importance: Int = NotificationManager.IMPORTANCE_DEFAULT) {
+    context.getSystemService(NotificationManager::class.java)
+        .createNotificationChannel(NotificationChannel(id, context.getString(name), importance))
+}
+
+/** Opens [url], a twitch.tv link, in this app. */
+fun appLinkIntent(context: Context, url: String): Intent = Intent(Intent.ACTION_VIEW, url.toUri(), context, MainActivity::class.java)
+
+/** What a tap on a notification or the widget does: [appLinkIntent]. */
+fun openInApp(context: Context, url: String, requestCode: Int): PendingIntent =
+    PendingIntent.getActivity(context, requestCode, appLinkIntent(context, url), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+/** A notification about the live stream [s], in Android's channel [channelId]: what is played and the stream's title; a tap opens it. */
+internal fun streamNotification(context: Context, channelId: String, title: String, s: Stream): NotificationCompat.Builder {
+    val text = listOf(s.gameName, s.title).filter { it.isNotBlank() }.joinToString(" · ")
+    return NotificationCompat.Builder(context, channelId)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setContentIntent(openInApp(context, twitchChannelUrl(s.userLogin), s.userLogin.hashCode()))
+        .setAutoCancel(true)
+}

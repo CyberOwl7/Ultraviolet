@@ -25,8 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -57,7 +55,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -72,10 +69,13 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import app.ultraviolet.R
+import app.ultraviolet.ui.channel.BOTTOM_SCRIM
+import app.ultraviolet.ui.channel.TOP_SCRIM
 import app.ultraviolet.ui.channel.VolumeControl
 import app.ultraviolet.ui.channel.rememberPlayerUiState
+import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.FullscreenButton
 import app.ultraviolet.ui.common.WhileOpen
-import app.ultraviolet.ui.common.canTurnScreen
 import app.ultraviolet.ui.common.clock
 import kotlinx.coroutines.delay
 import app.ultraviolet.ui.common.AppDropdownMenu
@@ -93,7 +93,7 @@ fun BoxScope.VideoHud(
     player: Player,
     vm: VideoPlayerViewModel,
     onBack: () -> Unit,
-    onFullscreen: () -> Unit,
+    onFullscreen: (() -> Unit)?,
     onPip: (() -> Unit)?,
     onProfile: (() -> Unit)?,
     /** Shows or hides the chat replay beside the picture (landscape). */
@@ -224,15 +224,7 @@ fun BoxScope.VideoHud(
                         modifier = Modifier.padding(start = 8.dp).weight(1f),
                     )
                     VolumeControl(player, ui, onUse = ::poke, onVolumeChosen = vm::saveVolume)
-                    if (canTurnScreen()) {
-                        IconButton(onClick = { onFullscreen(); poke() }) {
-                            Icon(
-                                if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                stringResource(if (landscape) R.string.video_exit_fullscreen else R.string.fullscreen),
-                                tint = Color.White,
-                            )
-                        }
-                    }
+                    if (onFullscreen != null) FullscreenButton(landscape) { onFullscreen(); poke() }
                 }
             }
         }
@@ -390,9 +382,9 @@ private fun Problem(problem: VideoProblem, route: VideoRoute, onRetry: () -> Uni
         )
         Spacer(Modifier.size(8.dp))
         Row {
-            if (problem == VideoProblem.Failed) TextButton(onClick = onRetry) { Text(stringResource(R.string.video_retry)) }
+            if (problem == VideoProblem.Failed) TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
             if (problem != VideoProblem.NotFound) {
-                TextButton(onClick = { app.ultraviolet.ui.common.Browser.open(context, twitchUrl(route)) }) { Text(stringResource(R.string.video_on_twitch)) }
+                TextButton(onClick = { Browser.openOrTell(context, twitchUrl(route)) }) { Text(stringResource(R.string.video_on_twitch)) }
             }
         }
     }
@@ -409,7 +401,6 @@ private fun clockMs(ms: Long): String = clock(ms / 1000)
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val HIDE_AFTER_MS = 3500L
 private const val POSITION_EVERY_MS = 250L
-private val TOP_SCRIM = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))
-private val BOTTOM_SCRIM = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))
+
 
 private val SEEK_BAR_DROP = 20.dp

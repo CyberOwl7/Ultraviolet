@@ -32,7 +32,7 @@ private val Context.dismissedStore by preferencesDataStore("dismissed_banners")
 class DismissedBanners internal constructor(
     private val load: suspend () -> Set<String>,
     private val save: suspend (Set<String>) -> Unit,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val clock: () -> Long,
 ) {
     @Inject constructor(@ApplicationContext context: Context, @AppScope scope: CoroutineScope) : this(
@@ -47,7 +47,6 @@ class DismissedBanners internal constructor(
     private val _version = MutableStateFlow(0)
     /** Counts up on every change (and once when the stored ones are loaded): banner flows recompute on it. */
     val version: StateFlow<Int> = _version.asStateFlow()
-    private val writer = scope
     private val writes = Mutex()
     private val loaded = CompletableDeferred<Unit>()
 
@@ -90,7 +89,7 @@ class DismissedBanners internal constructor(
 
     /** Writes the current list (after the stored one was read, so nothing stored is lost; the last write wins). */
     private fun persist() {
-        writer.launch {
+        scope.launch {
             loaded.await()
             writes.withLock {
                 val now = clock()

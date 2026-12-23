@@ -79,12 +79,12 @@ class AppearanceSettings @Inject constructor(@ApplicationContext private val con
     val prefs: Flow<AppearancePrefs> = context.appearanceSettings.data.map { p ->
         val d = AppearancePrefs()
         AppearancePrefs(
-            mode = p[modeKey].toEnum(d.mode),
-            colour = p[colourKey].toEnum(d.colour),
+            mode = enumOr(p[modeKey], d.mode),
+            colour = enumOr(p[colourKey], d.colour),
             blackDark = p[blackDarkKey] ?: d.blackDark,
             pureBlack = p[pureBlackKey] ?: d.pureBlack,
-            hemisphere = p[hemisphereKey].toEnum(d.hemisphere),
-            font = p[fontKey].toEnum(d.font),
+            hemisphere = enumOr(p[hemisphereKey], d.hemisphere),
+            font = enumOr(p[fontKey], d.font),
             textScale = UiScales.clamp(p[textScaleKey], 50..250),
             displayScale = UiScales.clamp(p[displayScaleKey], 50..200),
         )
@@ -99,5 +99,3 @@ class AppearanceSettings @Inject constructor(@ApplicationContext private val con
     suspend fun setTextScale(percent: Int) = context.appearanceSettings.edit { it[textScaleKey] = percent }
     suspend fun setDisplayScale(percent: Int) = context.appearanceSettings.edit { it[displayScaleKey] = percent }
 }
-
-private inline fun <reified E : Enum<E>> String?.toEnum(default: E): E = enumValues<E>().firstOrNull { it.name == this } ?: default

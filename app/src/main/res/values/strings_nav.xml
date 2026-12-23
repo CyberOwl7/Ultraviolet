@@ -3,9 +3,7 @@
 <resources>
     <!-- Start screen -->
     <string name="nav_search">Search</string>
-    <string name="nav_refresh">Refresh</string>
     <string name="nav_clear">Clear</string>
-    <string name="nav_close">Close</string>
     <string name="nav_relogin_banner">This version needs more Twitch permissions. Tap to log in again: you stay logged in until it\'s done.</string>
     <string name="nav_followed_short">Followed</string>
     <string name="nav_saved_short">Saved on device</string>
@@ -17,7 +15,6 @@
     <string name="nav_recommended_from">Live in the categories you watch most and your follows stream in now: %1$s</string>
     <string name="nav_top_categories">Top categories</string>
     <string name="nav_top_streams">Top live streams</string>
-    <string name="nav_load_more">Load more</string>
     <string name="nav_channel_menu">More for %1$s</string>
 
     <!-- Follows -->

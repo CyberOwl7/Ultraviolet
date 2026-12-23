@@ -40,6 +40,7 @@ import app.ultraviolet.downloads.VideoDownloads
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.FullScreenDialog
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.video.VideoPlayerViewModel
@@ -77,22 +78,14 @@ fun DownloadMenuSection(vm: VideoPlayerViewModel, close: () -> Unit) {
             leadingIcon = { Icon(if (d.done) Icons.Default.DownloadDone else Icons.Default.Download, null) },
             onClick = close,
         )
-        AppMenuItem(
-            text = { Text(stringResource(R.string.downloads_delete)) },
-            leadingIcon = { Icon(Icons.Default.Delete, null) },
-            onClick = { close(); vm.removeDownload() },
-        )
+        MenuEntry(R.string.downloads_delete, Icons.Default.Delete) { close(); vm.removeDownload() }
     }
 }
 
 /** The home screen menu's Downloads entry; [onOpen] shows the list. */
 @Composable
 fun DownloadsMenuItem(close: () -> Unit, onOpen: () -> Unit) {
-    AppMenuItem(
-        text = { Text(stringResource(R.string.downloads_title)) },
-        leadingIcon = { Icon(Icons.Default.Download, null) },
-        onClick = { close(); onOpen() },
-    )
+    MenuEntry(R.string.downloads_title, Icons.Default.Download) { close(); onOpen() }
 }
 
 /** Every download, newest video first: progress, size, play (a tap) and delete. */

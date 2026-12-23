@@ -1,6 +1,7 @@
 package app.ultraviolet.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 
@@ -42,6 +45,20 @@ fun EmptyState(icon: ImageVector, title: String?, text: String, modifier: Modifi
             modifier = Modifier.padding(top = if (title != null) 4.dp else 12.dp).widthIn(max = 420.dp),
         )
         if (actions != null) FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) { actions() }
+    }
+}
+
+/** In place of a list or a page's part while it loads. */
+@Composable
+fun Loading(padding: Dp = 24.dp) =
+    Box(Modifier.fillMaxWidth().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+
+/** In place of a list that has nothing to show, or didn't load ([onRetry]): why, in one quiet sentence. */
+@Composable
+fun QuietNote(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
+    Column(modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
     }
 }
 

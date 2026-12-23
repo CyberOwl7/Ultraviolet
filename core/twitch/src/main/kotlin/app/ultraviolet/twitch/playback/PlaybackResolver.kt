@@ -6,6 +6,7 @@ import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.gql.IntegrityToken
 import app.ultraviolet.twitch.gqlRequest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -17,6 +18,7 @@ import okhttp3.Credentials
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -144,10 +146,8 @@ class PlaybackResolver(
     private val integrityGrab: IntegrityGrab? = null,
 ) {
     /** A device ID like the web player's (32 lowercase letters/digits), the same for every request of this run. */
-    private val deviceId: String = buildString {
-        val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
-        repeat(32) { append(chars[random.nextInt(chars.length)]) }
-    }
+    private val deviceId: String = newDeviceId(random)
+
     suspend fun live(
         login: String,
         /** Null: the [TokenStyle]'s codecs. */
@@ -189,15 +189,17 @@ class PlaybackResolver(
         response.use {
             when {
                 it.isSuccessful -> return LivePlayback(
-                    name, url.toString(), withContext(Dispatchers.IO) { it.body.string() }, token.authenticated, token = AccessTokenInfo.parse(token.value),
+                    name, url.toString(), it.text(), token.authenticated, token = AccessTokenInfo.parse(token.value),
                     loginRefusal = token.refusal,
                 )
                 it.code == 404 -> throw PlaybackException.Offline(name)
-                it.code == 403 -> throw PlaybackException.Forbidden(withContext(Dispatchers.IO) { it.body.string() }.take(200))
+                it.code == 403 -> throw PlaybackException.Forbidden(it.text().take(200))
                 else -> throw TwitchApiException(it.code, "Stream playlist request failed")
             }
         }
     }
+
+    private suspend fun Response.text(): String = withContext(Dispatchers.IO) { body.string() }
 
     private data class AccessToken(val value: String, val signature: String, val authenticated: Boolean, val refusal: LoginRefusal?)
 
@@ -219,7 +221,7 @@ class PlaybackResolver(
         response.use {
             if (it.code == 404) throw PlaybackException.Offline(name)
             if (!it.isSuccessful) throw PlaybackException.ProxyFailed("HTTP ${it.code}")
-            val text = withContext(Dispatchers.IO) { it.body.string() }
+            val text = it.text()
             if (!text.trimStart().startsWith("#EXTM3U") || "#EXT-X-STREAM-INF" !in text) {
                 throw PlaybackException.ProxyFailed("didn't return a stream playlist")
             }
@@ -318,29 +320,9 @@ class PlaybackResolver(
         proxy: HttpProxy?,
         integrity: IntegrityToken? = null,
     ): JsonObject? {
-        val body = buildJsonObject {
-            put("operationName", "PlaybackAccessToken")
-            if (!persisted) put("query", QUERY)
-            putJsonObject("variables") {
-                put("login", login)
-                put("isLive", true)
-                put("isVod", false)
-                put("vodID", "")
-                put("playerType", player.playerType)
-                put("platform", player.platform)
-            }
-            if (persisted) {
-                putJsonObject("extensions") {
-                    putJsonObject("persistedQuery") {
-                        put("version", 1)
-                        put("sha256Hash", PERSISTED_QUERY_HASH)
-                    }
-                }
-            }
-        }
         // An integrity token is bound to the page's client, device ID and user agent: those go with it.
         val request = gqlRequest(
-            gqlUrl, integrity?.clientId ?: webClientId, body, auth = auth,
+            gqlUrl, integrity?.clientId ?: webClientId, tokenRequestBody(login, vodId = null, player, persisted), auth = auth,
             headers = mapOf("X-Device-Id" to deviceId) + integrity?.headers().orEmpty(),
         )
         val response = if (proxy == null) {
@@ -352,7 +334,7 @@ class PlaybackResolver(
                 throw PlaybackException.ProxyFailed("token proxy: ${e.message ?: "not reachable"}")
             }
         }
-        val text = response.use { withContext(Dispatchers.IO) { it.body.string() } }
+        val text = response.use { it.text() }
         if (proxy != null && response.code == 407) throw PlaybackException.ProxyFailed("token proxy refused its login")
         val integrity = isIntegrity(text)
         if (auth != null && (response.code == 401 || response.code == 403)) {
@@ -403,7 +385,7 @@ class PlaybackResolver(
         )
 
         /** Twitch web player's persisted PlaybackAccessToken query (as used by TwitchAdSolutions, 2026-03). */
-        const val PERSISTED_QUERY_HASH = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9"
+        private const val PERSISTED_QUERY_HASH = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9"
 
         /** Twitch's "failed integrity check" / `IntegrityCheckFailed` refusal, in a response body. */
         fun isIntegrity(text: String): Boolean = text.contains("integrity", ignoreCase = true)
@@ -415,6 +397,39 @@ class PlaybackResolver(
 
         /** The public client ID of Twitch's own web player. */
         const val WEB_PLAYER_CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko"
+
+        /** A device ID as the web player makes one: 32 lowercase letters/digits. */
+        internal fun newDeviceId(random: Random): String = buildString {
+            val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
+            repeat(32) { append(chars[random.nextInt(chars.length)]) }
+        }
+
+        /**
+         * The web player's request for the playback token of [login]'s live stream, or of the video [vodId] when given:
+         * by the query's hash ([persisted]), or written out for when Twitch no longer knows that.
+         */
+        internal fun tokenRequestBody(login: String, vodId: String?, player: PlayerIdentity, persisted: Boolean): JsonObject = buildJsonObject {
+            put("operationName", "PlaybackAccessToken")
+            if (!persisted) put("query", QUERY)
+            putJsonObject("variables") {
+                put("login", login)
+                put("isLive", vodId == null)
+                put("isVod", vodId != null)
+                put("vodID", vodId.orEmpty())
+                put("playerType", player.playerType)
+                put("platform", player.platform)
+            }
+            if (persisted) putPersistedQuery(PERSISTED_QUERY_HASH)
+        }
+
+        internal fun JsonObjectBuilder.putPersistedQuery(hash: String) {
+            putJsonObject("extensions") {
+                putJsonObject("persistedQuery") {
+                    put("version", 1)
+                    put("sha256Hash", hash)
+                }
+            }
+        }
 
         private val QUERY = """
             query PlaybackAccessToken(${'$'}login: String!, ${'$'}isLive: Boolean!, ${'$'}vodID: ID!, ${'$'}isVod: Boolean!, ${'$'}playerType: String!, ${'$'}platform: String!) {

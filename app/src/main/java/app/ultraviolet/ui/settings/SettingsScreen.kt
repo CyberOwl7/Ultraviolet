@@ -1,9 +1,5 @@
 package app.ultraviolet.ui.settings
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -138,9 +134,7 @@ fun SettingsScreen(
     val notifications by vm.goLiveNotifications.collectAsStateWithLifecycle()
     val emoteProviders by vm.emoteProviders.collectAsStateWithLifecycle()
     val playback by vm.playback.collectAsStateWithLifecycle()
-    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        vm.setGoLiveNotifications(granted)
-    }
+    val setNotifications = rememberNotificationSwitch(vm::setGoLiveNotifications)
 
     if (riskDialog) {
         RiskDialog(
@@ -156,7 +150,8 @@ fun SettingsScreen(
     // The search on the main list: what every page shows, in the app's language (SettingsSearchIndex).
     var search by rememberSaveable { mutableStateOf("") }
     val resources = androidx.compose.ui.platform.LocalResources.current
-    val searchTexts = remember(resources) { SettingsSearch.texts { id -> runCatching { resources.getString(id) }.getOrDefault("") } }
+    // Read once something is typed: some four hundred texts.
+    val searchTexts = remember(resources) { lazy { SettingsSearch.texts { id -> runCatching { resources.getString(id) }.getOrDefault("") } } }
     BackHandler(enabled = page != null) { page = null }
     // A large title that folds into the bar as the list scrolls.
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -191,6 +186,7 @@ fun SettingsScreen(
     ) { padding ->
         // A fresh list per page, so each opens at its top.
         key(page) {
+        val hits = remember(search, searchTexts) { if (search.isBlank()) emptyList() else SettingsSearch.find(search, searchTexts.value) }
         LazyColumn(Modifier.padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding)) {
             when (page) {
                 null -> {
@@ -208,7 +204,6 @@ fun SettingsScreen(
                         )
                     }
                     if (search.isNotBlank()) {
-                        val hits = SettingsSearch.find(search, searchTexts)
                         if (hits.isEmpty()) item(key = "search-none") {
                             Text(stringResource(R.string.settings_search_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -285,14 +280,13 @@ fun SettingsScreen(
                 SettingsPage.WatchStreak -> watchStreakSettings(playback, vm, webLogin) // WatchStreakSection.kt
                 SettingsPage.Notifications -> {
                     item {
-                        SwitchRow(stringResource(R.string.go_live_notifications), stringResource(R.string.go_live_summary), notifications) { on ->
-                            if (on && Build.VERSION.SDK_INT >= 33) askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            else vm.setGoLiveNotifications(on)
-                        }
+                        SwitchRow(stringResource(R.string.go_live_notifications), stringResource(R.string.go_live_summary), notifications, setNotifications)
                     }
-                    notificationTimerSettings(notifications) // interval, quiet hours, muted channels (NavLoginSettings.kt)
-                    notificationRuleSettings(notifications) // favorites, skipped categories, cooldown (NotificationRulesSection.kt)
-                    streamAlertSettings(notifications) // category and title alerts (StreamAlertsSection.kt)
+                    if (notifications) {
+                        notificationTimerSettings() // interval, quiet hours, muted channels (NavLoginSettings.kt)
+                        notificationRuleSettings() // favorites, skipped categories, cooldown (NotificationRulesSection.kt)
+                        streamAlertSettings() // category and title alerts (StreamAlertsSection.kt)
+                    }
                     liveEventsSettings()
                 }
                 SettingsPage.Support -> {

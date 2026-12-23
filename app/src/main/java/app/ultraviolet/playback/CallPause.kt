@@ -24,13 +24,18 @@ class CallPause(context: Context, private val enabled: () -> Boolean, private va
         if (inCall(mode)) {
             if (enabled() && isPlaying()) {
                 DebugLog.log("playback", "Paused for a call")
-                pausedForCall = true
                 setPlaying(false)
+                pausedForCall = true // after the pause: onPlayPause hears that one too
             }
         } else if (pausedForCall) {
             pausedForCall = false
             setPlaying(true)
         }
+    }
+
+    /** The player was paused or started: during a call that is the user, whose choice stands when the call ends. */
+    fun onPlayPause() {
+        pausedForCall = false
     }
 
     fun release() {

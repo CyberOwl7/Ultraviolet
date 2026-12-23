@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mail
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +61,7 @@ import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.FullScreenDialog
 import app.ultraviolet.whispers.Whispers
@@ -86,7 +86,8 @@ fun WhispersHost(vm: WhispersViewModel = hiltViewModel()) {
     val current = open ?: return
     val list = current.isEmpty()
     val conversations by vm.whispers.conversations.collectAsStateWithLifecycle()
-    val name = conversations.firstOrNull { it.userId == current }?.let { it.displayName.ifBlank { it.login } }.orEmpty()
+    val conversation = conversations.firstOrNull { it.userId == current }
+    val name = conversation?.let { it.displayName.ifBlank { it.login } }.orEmpty()
     var deleting by remember(current) { mutableStateOf(false) }
     FullScreenDialog(
         if (list) stringResource(R.string.whispers_title) else name,
@@ -95,23 +96,20 @@ fun WhispersHost(vm: WhispersViewModel = hiltViewModel()) {
         actions = {
             if (!list) IconButton(onClick = { deleting = true }) { Icon(Icons.Default.Delete, stringResource(R.string.whispers_delete)) }
         },
-    ) { if (list) ConversationList(vm) else ConversationView(vm, current) }
+    ) { if (list) ConversationList(vm, conversations) else ConversationView(vm, current, conversation) }
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(stringResource(R.string.whispers_delete_title)) },
-            text = { Text(stringResource(R.string.whispers_delete_text, name)) },
-            confirmButton = {
-                TextButton(onClick = { vm.whispers.delete(current); vm.whispers.openList() }) { Text(stringResource(R.string.whispers_delete_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
+        ConfirmDialog(
+            stringResource(R.string.whispers_delete_title),
+            stringResource(R.string.whispers_delete_text, name),
+            stringResource(R.string.delete),
+            onConfirm = { vm.whispers.delete(current); vm.whispers.openList() },
+            onDismiss = { deleting = false },
         )
     }
 }
 
 @Composable
-private fun ColumnScope.ConversationList(vm: WhispersViewModel) {
-    val conversations by vm.whispers.conversations.collectAsStateWithLifecycle()
+private fun ColumnScope.ConversationList(vm: WhispersViewModel, conversations: List<Whispers.Conversation>) {
     val scope = rememberCoroutineScope()
     var login by rememberSaveable { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -169,9 +167,7 @@ private fun ColumnScope.ConversationList(vm: WhispersViewModel) {
 }
 
 @Composable
-private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String) {
-    val conversations by vm.whispers.conversations.collectAsStateWithLifecycle()
-    val c = conversations.firstOrNull { it.userId == userId }
+private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String, c: Whispers.Conversation?) {
     BackHandler { vm.whispers.openList() }
     DisposableEffect(userId) {
         vm.whispers.openConversation = userId

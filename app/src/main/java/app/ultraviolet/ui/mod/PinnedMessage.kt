@@ -24,9 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,12 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.PinnedChatMessage
-import kotlinx.coroutines.delay
 import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.rememberNow
 
 /** How long a message can be pinned for: Twitch allows 30 s to 30 min, or until the stream ends (null). */
 val PIN_DURATIONS: List<Int?> = listOf(60, 5 * 60, 10 * 60, 30 * 60, null)
@@ -80,7 +78,7 @@ fun PinDurationDialog(title: String, onDismiss: () -> Unit, onPick: (Int?) -> Un
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -114,13 +112,6 @@ fun PinnedMessageBanner(vm: ChannelModViewModel, modifier: Modifier = Modifier) 
 private fun PinnedCard(pin: PinnedChatMessage, onUnpin: () -> Unit, onExtend: () -> Unit, onHide: () -> Unit) {
     var expanded by rememberSaveable(pin.messageId) { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(pin.messageId) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1_000)
-        }
-    }
     val endsAt = epochMillis(pin.endsAt)
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -144,7 +135,7 @@ private fun PinnedCard(pin: PinnedChatMessage, onUnpin: () -> Unit, onExtend: ()
                     )
                     Text(
                         "  ·  " + if (endsAt == null) stringResource(R.string.mod_pin_until_end_short)
-                        else stringResource(R.string.mod_pin_left, formatLeft(((endsAt - now) / 1000).coerceAtLeast(0))),
+                        else stringResource(R.string.mod_pin_left, formatLeft(((endsAt - rememberNow()) / 1000).coerceAtLeast(0))),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                     )

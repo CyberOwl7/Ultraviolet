@@ -39,11 +39,8 @@ object TapCounting {
     }
 
     /** Which tap counts have an action in [prefs]. */
-    fun actionable(prefs: PlayerUiPrefs): Set<Int> = buildSet {
-        if (prefs.singleTap != GestureAction.None) add(1)
-        if (prefs.doubleTap != GestureAction.None) add(2)
-        if (prefs.tripleTap != GestureAction.None) add(3)
-    }
+    fun actionable(prefs: PlayerUiPrefs): Set<Int> =
+        (1..MAX_TAPS).filter { prefs.actionFor(gestureFor(it)) != GestureAction.None }.toSet()
 
     fun gestureFor(taps: Int): Gesture = when (taps) {
         1 -> Gesture.SingleTap

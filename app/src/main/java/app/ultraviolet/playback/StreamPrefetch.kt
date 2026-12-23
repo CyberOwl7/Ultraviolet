@@ -86,15 +86,14 @@ class StreamPrefetch @Inject constructor(
         val key = "${webLogin.login.value}|${proxy.usable}|${proxy.template}"
         val now = SystemClock.elapsedRealtime()
         entries.values.removeAll { now - it.at > FRESH_MS } // bounded: only what was pressed in the last moments
-        var created: Entry? = null
         val e = entries.compute(name) { _, old ->
             if (old != null && old.key == key && now - old.at <= FRESH_MS && !old.job.isFailed()) {
                 old
             } else {
-                Entry(key, now, scope.async(start = CoroutineStart.LAZY) { find(name, prefetched = true) }).also { created = it }
+                Entry(key, now, scope.async(start = CoroutineStart.LAZY) { find(name, prefetched = true) })
             }
         }!!
-        created?.job?.start()
+        e.job.start() // outside the map's lock; nothing happens when it runs already
         return e
     }
 

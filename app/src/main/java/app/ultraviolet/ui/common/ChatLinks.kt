@@ -46,12 +46,11 @@ object ChatLinks {
     }
 
     private val CHANNEL = Regex("^[a-zA-Z0-9_]{2,25}$")
-    private val TWITCH_HOSTS = setOf("twitch.tv", "www.twitch.tv", "m.twitch.tv")
 
     /** The channel a link shows, when it's a twitch.tv/<channel> page the app opens itself; else null. */
     fun channelLogin(url: String): String? {
         val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
-        if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host?.lowercase() !in TWITCH_HOSTS) return null
+        if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host?.lowercase() !in TwitchLinks.HOSTS) return null
         val parts = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
         val name = parts.singleOrNull() ?: return null
         if (!CHANNEL.matches(name)) return null
@@ -78,7 +77,7 @@ object ChatLinks {
                 ?.let { VideoRoute(VideoRoute.KIND_CLIP, it, login = login, channelName = "", title = "") }
         return when {
             host == "clips.twitch.tv" -> clip(if (parts.firstOrNull() == "embed") param(uri, "clip") else parts.singleOrNull())
-            host !in TWITCH_HOSTS -> null
+            host !in TwitchLinks.HOSTS -> null
             parts.size == 3 && parts[1].lowercase() == "clip" && CHANNEL.matches(parts[0]) -> clip(parts[2], parts[0].lowercase())
             // Twitch's mobile site shares clips as m.twitch.tv/clip/<slug>.
             parts.size == 2 && parts[0].lowercase() == "clip" -> clip(parts[1])

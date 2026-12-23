@@ -6,6 +6,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.Player
 import androidx.navigation.toRoute
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.chat.ChatHistory
@@ -17,6 +18,7 @@ import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.emotes.EmoteIndex
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.ui.common.pictures
 import kotlinx.coroutines.withTimeoutOrNull
 import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.mod.ChatCommandRouter
@@ -40,10 +42,10 @@ import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.ChatRepository
-import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.twitch.moderation.ChatCommands
+import app.ultraviolet.twitch.playback.AdFreeReason
 import app.ultraviolet.twitch.playback.LivePlayback
 import app.ultraviolet.twitch.playback.PlaybackException
 import app.ultraviolet.ui.ChannelRoute
@@ -87,6 +89,8 @@ sealed interface ChatLine {
         val historical: Boolean = false,
         /** The same channel point redemption repeated by the same viewer, shown once with ×[count] (see ChatReducer). */
         val count: Int = 1,
+        /** The messages of the [count] stacked ones after [message], newest last. */
+        val stacked: List<ChatMessage> = emptyList(),
     ) : ChatLine {
         override val key get() = "m:" + message.id
     }
@@ -196,7 +200,7 @@ class ChannelViewModel @Inject constructor(
     /** How the stream is doing (latency, buffer, speed, quality), once a second. */
     val stats: StateFlow<LiveStats?> = nowPlaying.stats
     /** Whether this channel is in the user's saved channels (on the phone). */
-    val saved: StateFlow<Boolean> = combine(savedChannels.channels, _state) { list, s -> list.any { it.login == s.login } }
+    val saved: StateFlow<Boolean> = savedChannels.channels.map { list -> list.any { it.login == login } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val policyApplied = CompletableDeferred<Unit>()
     private var videoJob: Job? = null
@@ -285,7 +289,8 @@ class ChannelViewModel @Inject constructor(
             system("Couldn't load $login: ${e.message}", important = true)
             // The stream may well play (it was looked for separately): then only chat is missing.
             _state.update { if (it.video is VideoState.Ready) it else it.copy(video = VideoState.Failed(e.message ?: "Error")) }
-            return
+            // The stream may play all along, without a Try again anywhere: chat comes once Twitch can be asked.
+            directory.userOnceReachable(login).also { if (it != null && _state.value.video is VideoState.Failed) resolveVideo() }
         }
         if (user == null) {
             _state.update { it.copy(notFound = true, video = VideoState.Failed("No channel called $login")) }
@@ -333,11 +338,17 @@ class ChannelViewModel @Inject constructor(
         }
     }
 
+    /** Whether the stream found last plays without ads (null: it doesn't), once one was found ([adFreeKnown]). */
+    private var adFree: AdFreeReason? = null
+    private var adFreeKnown = false
+
     /** Ad-free with the twitch.tv login if Twitch says so, else through the user's proxy, else from Twitch (StreamSource). */
     private suspend fun resolveStream(): LivePlayback {
         webLogin.awaitLoaded()
         val resolved = streamPrefetch.resolve(login)
         resolved.notes.forEach { system(it.text, it.important, it.action) }
+        adFree = resolved.adFree
+        adFreeKnown = true
         adBlocker.setAdFree(login, resolved.adFree)
         return resolved.playback
     }
@@ -369,7 +380,7 @@ class ChannelViewModel @Inject constructor(
 
     private suspend fun loadBadges(user: User) {
         val sets = runCatching { directory.badges(user) }.getOrDefault(emptyList()) // channel's own override global ones
-        _badges.value = sets.flatMap { set -> set.versions.map { "${set.setId}/${it.id}" to it.imageUrl2x } }.toMap()
+        _badges.value = sets.pictures()
         emotePrefetcher.prefetch(channelEmotes = emptyList(), badgeUrls = _badges.value.values)
     }
 
@@ -391,28 +402,27 @@ class ChannelViewModel @Inject constructor(
         val channelId = chatChannelId ?: return
         if (_earlier.value == EarlierState.Loading || _earlier.value == EarlierState.Done) return
         _earlier.value = EarlierState.Loading
-        val before = lines.minOfOrNull { (it as? ChatLine.Message)?.message?.timestampMillis ?: Long.MAX_VALUE }
-            ?.takeIf { it != Long.MAX_VALUE } ?: System.currentTimeMillis()
+        val before = lines.mapNotNull { (it as? ChatLine.Message)?.message?.timestampMillis }.minOrNull() ?: System.currentTimeMillis()
         val cursor = earlierCursor
         viewModelScope.launch(Dispatchers.Default) {
             val page = chatHistory.earlier(channelId, login, before, cursor)
-            val me = session.account?.login
-            val filters = feed.reducer.filters
-            val lines = page.messages.filterNot { (message, _) -> filters.hides(message) }.map { (message, deleted) ->
-                val resolved = (emotes.resolve(ChatEvent.Message(message)) as? ChatEvent.Message)?.message ?: message
-                ChatLine.Message(resolved, deleted, mentions(resolved, me) || filters.highlights(resolved), historical = true)
-            }
-            if (cursor === earlierCursor) incoming.add(Earlier(lines, page))
+            if (cursor === earlierCursor) incoming.add(Earlier(pastLines(page.messages), page))
         }
     }
 
+    private fun pastLines(past: List<Pair<ChatMessage, Boolean>>): List<ChatLine.Message> =
+        feed.pastLines(past) { (emotes.resolve(ChatEvent.Message(it)) as? ChatEvent.Message)?.message ?: it }
+
+    /** The lines of [past] that aren't shown yet (ChatFeed.fresh); notes all their chatters as seen. */
+    private fun fresh(past: List<ChatLine.Message>): List<ChatLine.Message> {
+        past.forEach { chatters.seen(it.message) }
+        return feed.fresh(past)
+    }
+
     private fun insertEarlier(earlier: Earlier) {
-        earlier.lines.forEach { chatters.seen(it.message) }
-        val shown = lines.mapNotNullTo(HashSet()) { (it as? ChatLine.Message)?.message?.id }
-        val fresh = earlier.lines.filter { it.message.id !in shown }
+        val fresh = fresh(earlier.lines)
         lines.addAll(0, fresh)
         extraLines = (extraLines + fresh.size).coerceAtMost(MAX_EXTRA_LINES)
-        feed.reducer.noteShown(fresh.map { it.message.id })
         _earlier.value = when {
             earlier.page.failed -> EarlierState.Failed
             earlier.page.done -> EarlierState.Done
@@ -427,26 +437,18 @@ class ChannelViewModel @Inject constructor(
             if (past.messages.isEmpty() && !past.failed) return@launch
             // Give the channel's 7TV/BTTV/FFZ emotes a moment to load, so old messages show them too.
             withTimeoutOrNull(EMOTE_WAIT_MS) { emotes.index.first { it !== EmoteIndex.Empty } }
-            val me = session.account?.login
-            val filters = feed.reducer.filters
-            val lines = past.messages.filterNot { (message, _) -> filters.hides(message) }.map { (message, deleted) ->
-                val resolved = (emotes.resolve(ChatEvent.Message(message)) as? ChatEvent.Message)?.message ?: message
-                ChatLine.Message(resolved, deleted, mentions(resolved, me) || filters.highlights(resolved), historical = true)
-            }
-            incoming.add(History(lines, past.sources, past.failed))
+            incoming.add(History(pastLines(past.messages), past.sources, past.failed))
         }
     }
 
     private fun startChat(channelId: String) {
-        val me = session.account
         chatJob?.cancel()
         earlierCursor = EarlierCursor()
         extraLines = 0
         _earlier.value = EarlierState.Idle
+        feed.reducer.me = session.account?.login // before the history, whose mentions are marked with it
         loadHistory(channelId)
         system("Joining chat…")
-        // Logged in: EventSub as the user. Guest: Twitch's chat server as an anonymous reader. See ChatSource.
-        feed.reducer.me = me?.login
         chatChannelId = channelId
         // Out of sight for longer than the setting already: joined when the app is back (see init).
         chatLetGo = !backgroundChat.policy.connected.value
@@ -455,6 +457,7 @@ class ChannelViewModel @Inject constructor(
 
     private fun collectChat(channelId: String) {
         chatJob?.cancel()
+        // Logged in: EventSub as the user. Guest: Twitch's chat server as an anonymous reader. See ChatSource.
         val events = chatSource.events(channelId, login)
         chatJob = viewModelScope.launch(Dispatchers.Default) {
             // Shoutouts come over Hermes, not chat: shown as chat cards, like Twitch's own chat does.
@@ -507,9 +510,7 @@ class ChannelViewModel @Inject constructor(
 
     /** Puts [history] above the live chat (minus anything already shown), with a divider line under it. */
     private fun insertHistory(history: History) {
-        history.lines.forEach { chatters.seen(it.message) }
-        val shown = lines.mapNotNullTo(HashSet()) { (it as? ChatLine.Message)?.message?.id }
-        val fresh = history.lines.filter { it.message.id !in shown }
+        val fresh = fresh(history.lines)
         val note = when {
             fresh.isEmpty() && history.failed -> "Couldn't load earlier messages"
             fresh.isEmpty() -> return
@@ -517,16 +518,10 @@ class ChannelViewModel @Inject constructor(
             else -> "Earlier messages"
         }
         lines.addAll(0, fresh + ChatLine.System("h:" + counter++, note))
-        feed.reducer.noteShown(fresh.map { it.message.id })
     }
 
     /** Removes a card (sub, raid, ...) from chat for good. */
     fun dismissLine(key: String) = feed.reducer.dismiss(key)
-
-    private fun mentions(m: ChatMessage, me: String?): Boolean = me != null && m.login != me && (
-        m.fragments.any { it is Fragment.Mention && it.login.equals(me, ignoreCase = true) } ||
-            m.reply?.parentUserLogin.equals(me, ignoreCase = true)
-        )
 
     private fun system(text: String, important: Boolean = false, action: app.ultraviolet.playback.NoteAction? = null) {
         incoming.add(ChatLine.System("s:" + counter++, text, important, action))
@@ -544,8 +539,11 @@ class ChannelViewModel @Inject constructor(
     fun onShown() {
         shown.value = true
         // Coming back from the mini player to the same stream: it's still the same stream, keep its ad state.
-        if (nowPlaying.channel.value?.login != login) adBlocker.reset()
+        val sameStream = nowPlaying.channel.value?.login == login
+        if (!sameStream) adBlocker.reset()
         adBlocker.setPolicy(login, wantBlock, wantBackup)
+        // Back from another channel: the stream isn't looked for again, which would have told whether it is ad-free.
+        if (!sameStream && adFreeKnown) adBlocker.setAdFree(login, adFree)
     }
 
     fun onHidden() {
@@ -580,8 +578,12 @@ class ChannelViewModel @Inject constructor(
     }
     fun jumpToLive() = nowPlaying.send(PlayerCommand.JumpToLive)
 
-    /** Leaving the screen without the mini player: the stream is over. */
-    fun playbackEnded() = nowPlaying.cleared()
+    /** The stream in [player] is over (left without the mini player, replaced by this channel's, or ended). */
+    fun endPlayback(player: Player) {
+        player.stop()
+        player.clearMediaItems()
+        nowPlaying.cleared()
+    }
 
     fun replyTo(message: ChatMessage?) = _state.update { it.copy(replyTo = message) }
 
@@ -593,9 +595,8 @@ class ChannelViewModel @Inject constructor(
         viewModelScope.launch { runCatching { network.recordRaid(incoming = true, info.userId, info.login, info.displayName) } }
     }
 
-    /** The user followed (true) or unfollowed (false) this channel in the app: follower emotes come or go. */
-    @Suppress("UNUSED_PARAMETER")
-    fun onFollowChanged(following: Boolean) = emotes.refreshTwitch()
+    /** The user followed or unfollowed this channel in the app: follower emotes come or go. */
+    fun onFollowChanged() = emotes.refreshTwitch()
 
     /** Chatters for "@[prefix]" in the chat box, latest first, not the user themselves (main thread). */
     fun mentionSuggestions(prefix: String): List<Chatter> {
@@ -616,17 +617,10 @@ class ChannelViewModel @Inject constructor(
             system(reply.text, important = !reply.ok)
             return reply.ok
         }
-        val replyId = _state.value.replyTo?.id
+        val parent = _state.value.replyTo
         return catching {
-            val result = withContext(Dispatchers.IO) { chat.send(channel.id, me.userId, trimmed, replyId) }
-            if (!result.isSent) {
-                system("Not sent: ${result.dropText}", important = true)
-            } else {
-                _state.value.replyTo?.takeIf { replyId != null && it.userId != me.userId }?.let { parent ->
-                    runCatching { network.recordReply(parent.userId, parent.login, parent.displayName) }
-                }
-                replyTo(null)
-            }
+            val result = withContext(Dispatchers.IO) { chat.send(channel.id, me.userId, trimmed, parent?.id) }
+            if (result.isSent) sentReply(parent, me.userId) else system("Not sent: ${result.dropText}", important = true)
             result.isSent
         }.orElse { e ->
             system("Not sent: ${e.message}", important = true)
@@ -646,9 +640,14 @@ class ChannelViewModel @Inject constructor(
             system("Not sent: $problem", important = true)
             return false
         }
+        sentReply(parent, myId)
+        return true
+    }
+
+    /** A message went out, as an answer to [parent] if there is one: noted for Browse › Networking, and no longer replying. */
+    private suspend fun sentReply(parent: ChatMessage?, myId: String) {
         parent?.takeIf { it.userId != myId }?.let { runCatching { network.recordReply(it.userId, it.login, it.displayName) } }
         replyTo(null)
-        return true
     }
 
     private companion object {

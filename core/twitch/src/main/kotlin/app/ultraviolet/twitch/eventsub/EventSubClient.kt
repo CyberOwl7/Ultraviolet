@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -69,7 +70,8 @@ class EventSubClient(
     private val entries = mutableMapOf<SubscriptionSpec, Entry>()
     private var connection: Job? = null
     private var sessionId: String? = null
-    private val failed = mutableSetOf<SubscriptionSpec>()
+    /** What Twitch refused on this session, and why. */
+    private val failed = mutableMapOf<SubscriptionSpec, String>()
     /**
      * Subscriptions of this app's own lost sessions, deleted once a new session is welcomed. A socket lost with its
      * network (Wi-Fi ↔ mobile) can't be closed, so Twitch keeps counting it as one of the user's 3 WebSocket
@@ -81,8 +83,8 @@ class EventSubClient(
     @Volatile private var orphansCheckedAt = 0L
 
     private val notifications = MutableSharedFlow<EventSubMessage.Notification>(extraBufferCapacity = 1024)
-    private val problems = MutableSharedFlow<EventSubEvent.Failed>(extraBufferCapacity = 64)
-    private val sessions = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    /** One flow for both, so that what was refused is always told before [EventSubEvent.Subscribed]. */
+    private val signals = MutableSharedFlow<Signal>(extraBufferCapacity = 64)
     private val _status = MutableStateFlow<ConnectionStatus>(ConnectionStatus.Idle)
     val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
     private val reconnect = Reconnector.seconds()
@@ -98,9 +100,17 @@ class EventSubClient(
         current?.close("Network lost")
     }
 
+    private sealed interface Signal {
+        class Refused(val event: EventSubEvent.Failed) : Signal
+        /** Twitch answered for all that [only] this collector wants, or (null) for everything on a new session. */
+        class Answered(val only: Any?) : Signal
+    }
+
     private class Entry(val spec: SubscriptionSpec) {
         var refs = 0
         var id: String? = null
+        /** Twitch delivers it on this session: created, or there already (then without an [id]). */
+        var active = false
     }
 
     /** Events for [specs] while collected. Cancel collection to unsubscribe. */
@@ -110,14 +120,19 @@ class EventSubClient(
                 if (specs.any { it.matches(n.subscriptionType, n.condition) }) send(EventSubEvent.Notification(n))
             }
         }
+        val own = Any()
         launch(start = CoroutineStart.UNDISPATCHED) {
-            problems.collect { if (it.spec in specs) send(it) }
+            signals.collect { s ->
+                when (s) {
+                    is Signal.Refused -> if (s.event.spec in specs) send(s.event)
+                    is Signal.Answered ->
+                        if ((s.only == null || s.only === own) && mutex.withLock { answered(specs) }) send(EventSubEvent.Subscribed)
+                }
+            }
         }
-        launch(start = CoroutineStart.UNDISPATCHED) {
-            sessions.collect { if (mutex.withLock { specs.all { entries[it]?.id != null || it in failed } }) send(EventSubEvent.Subscribed) }
-        }
-        val ready = register(specs)
-        if (ready) send(EventSubEvent.Subscribed)
+        // Refused for someone else before: not asked for again on this session, so said here.
+        mutex.withLock { specs.mapNotNull { s -> failed[s]?.let { EventSubEvent.Failed(s, it) } } }.forEach { send(it) }
+        if (register(specs)) signals.emit(Signal.Answered(own))
         try {
             awaitCancellation()
         } finally {
@@ -125,7 +140,10 @@ class EventSubClient(
         }
     }
 
-    /** Adds references; creates new subscriptions on the live session. True if all are active already. */
+    /** Twitch said yes or no to every one of [specs] on this session. Call with [mutex] held. */
+    private fun answered(specs: List<SubscriptionSpec>): Boolean = specs.all { entries[it]?.active == true || it in failed }
+
+    /** Adds references; creates new subscriptions on the live session. True if Twitch answered for all of them. */
     private suspend fun register(specs: List<SubscriptionSpec>): Boolean {
         val toCreate = mutableListOf<Entry>()
         val session = mutex.withLock {
@@ -141,7 +159,7 @@ class EventSubClient(
             sessionId
         } ?: return false
         createAll(session, toCreate)
-        return mutex.withLock { specs.all { entries[it]?.id != null } }
+        return mutex.withLock { answered(specs) }
     }
 
     private suspend fun unregister(specs: List<SubscriptionSpec>) {
@@ -181,6 +199,7 @@ class EventSubClient(
                     isCurrent(session, entry).also {
                         if (it) {
                             entry.id = created.id
+                            entry.active = true
                             failed.remove(entry.spec)
                         }
                     }
@@ -192,12 +211,16 @@ class EventSubClient(
                 if (!kept) runCatching { helix.deleteSubscription(created.id) }
             }.orElse { e ->
                 val reason = (e as? TwitchApiException)?.message ?: e.toString()
-                if ((e as? TwitchApiException)?.status == 409) continue // already subscribed on this session
+                if ((e as? TwitchApiException)?.status == 409) {
+                    // Already subscribed on this session.
+                    mutex.withLock { if (isCurrent(session, entry)) entry.active = true }
+                    continue
+                }
                 // A request that failed because its session went away while it was out (the network dropped, so the
                 // socket and this request went together) is no refusal: the next session subscribes again. Reported
                 // as one, chat fell back to anonymous IRC for the rest of its time on screen.
-                val refused = mutex.withLock { isCurrent(session, entry).also { if (it) failed += entry.spec } }
-                if (refused) problems.emit(EventSubEvent.Failed(entry.spec, reason))
+                val refused = mutex.withLock { isCurrent(session, entry).also { if (it) failed[entry.spec] = reason } }
+                if (refused) signals.emit(Signal.Refused(EventSubEvent.Failed(entry.spec, reason)))
             }
         }
     }
@@ -245,9 +268,11 @@ class EventSubClient(
                 is Outcome.Lost -> {
                     mutex.withLock {
                         sessionId = null
+                        failed.clear() // the next session asks again
                         entries.values.forEach { e ->
                             e.id?.let { if (stale.size < MAX_STALE) stale += it }
                             e.id = null
+                            e.active = false
                         }
                     }
                     val wait = reconnect.nextWaitSeconds()
@@ -286,33 +311,33 @@ class EventSubClient(
                     scope.launch {
                         // Both wait a few seconds at most (the new session must subscribe within 10 s).
                         withTimeoutOrNull(CLEANUP_WAIT_MS) {
-                            kotlinx.coroutines.coroutineScope {
+                            coroutineScope {
                                 launch { deleteStale() }
                                 launch { deleteOrphans(message.sessionId) }
                             }
                         }
                         createAll(message.sessionId, toCreate)
-                        sessions.emit(Unit)
+                        signals.emit(Signal.Answered(only = null))
                     }
                 }
                 is EventSubMessage.Reconnect -> return Outcome.Reconnect(message.reconnectUrl)
                 is EventSubMessage.Notification -> notifications.emit(message)
                 is EventSubMessage.Revocation -> {
-                    val spec = mutex.withLock {
-                        entries.keys.firstOrNull { it.matches(message.subscriptionType, message.condition) }
-                            ?.also { entries[it]?.id = null; failed += it }
+                    val reason = "Revoked: ${message.status}"
+                    val entry = mutex.withLock {
+                        entries.values.firstOrNull { it.spec.matches(message.subscriptionType, message.condition) }?.also {
+                            it.id = null
+                            it.active = false
+                            failed[it.spec] = reason
+                        }
                     }
-                    if (spec != null) problems.emit(EventSubEvent.Failed(spec, "Revoked: ${message.status}"))
+                    if (entry != null) signals.emit(Signal.Refused(EventSubEvent.Failed(entry.spec, reason)))
                 }
                 EventSubMessage.Keepalive, is EventSubMessage.Unknown, null -> Unit
             }
         }
     }
 
-    /**
-     * Deletes [stale] subscriptions, all at once (best effort: Twitch may have removed them already). Waits at most
-     * [STALE_WAIT_MS] (the new session must subscribe within 10 s); slower deletions finish in the background.
-     */
     /**
      * Deletes this app's subscriptions left on other WebSocket sessions opened over [ORPHAN_AGE_MS] ago: no phone or
      * tablet keeps one socket that long, but Twitch counts such a session against the user's 3 connections until
@@ -332,16 +357,21 @@ class EventSubClient(
         if (old.isEmpty()) return
         val sessions = old.mapNotNull { it.transport.str("session_id") }.distinct().size
         log("Deleting ${old.size} leftover EventSub subscription(s) on $sessions connection(s) opened over ${ORPHAN_AGE_MS / 3_600_000} h ago (they held Twitch's connection slots)")
-        val jobs = old.map { s -> scope.launch { runCatching { helix.deleteSubscription(s.id) } } }
-        jobs.joinAll()
+        deleteAll(old.map { it.id })
     }
 
+    /** Deletes the [stale] subscriptions. Waits at most [STALE_WAIT_MS] (the new session must subscribe within 10 s). */
     private suspend fun deleteStale() {
         val ids = mutex.withLock { stale.toList().also { stale.clear() } }
-        if (ids.isEmpty()) return
-        val jobs = ids.map { id -> scope.launch { runCatching { helix.deleteSubscription(id) } } }
-        withTimeoutOrNull(STALE_WAIT_MS) { jobs.joinAll() }
+        withTimeoutOrNull(STALE_WAIT_MS) { deleteAll(ids) }
     }
+
+    /**
+     * Deletes these subscriptions side by side (best effort: Twitch may have removed them already). A caller that stops
+     * waiting doesn't stop them.
+     */
+    private suspend fun deleteAll(ids: List<String>) =
+        ids.map { id -> scope.launch { runCatching { helix.deleteSubscription(id) } } }.joinAll()
 
     private suspend fun dispatch(text: String) {
         val message = runCatching { EventSubMessage.parse(text) }.getOrNull()

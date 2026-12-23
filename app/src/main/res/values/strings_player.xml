@@ -105,7 +105,6 @@
     <string name="scripts_rules">Rules</string>
     <string name="scripts_sources">Resource lists (one URL per line)</string>
     <string name="scripts_sources_hint">e.g. a uBlock Origin resource file such as vaft-ublock-origin.js; its file name and its "name.js text/javascript" entries become script names</string>
-    <string name="scripts_save">Save</string>
     <string name="scripts_update">Update lists</string>
     <plurals name="scripts_active">
         <item quantity="one">%1$d rule active</item>

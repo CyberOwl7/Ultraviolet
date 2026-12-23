@@ -1,7 +1,6 @@
 package app.ultraviolet.ui.channel
 
 import androidx.activity.compose.BackHandler
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateContentSize
@@ -61,6 +60,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.TextUnit
 import app.ultraviolet.ui.common.LightStatusBarIcons
+import app.ultraviolet.ui.common.rememberFullscreenToggle
 import coil3.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
 import app.ultraviolet.ui.nav.splitCard
@@ -146,11 +146,7 @@ fun ChannelScreen(
     // Opening a channel replaces whatever the mini player was playing, even before (or if) this one plays.
     LaunchedEffect(player) {
         val other = player?.currentMediaItem?.mediaId
-        if (player != null && other != null && other != state.login) {
-            player.stop()
-            player.clearMediaItems()
-            vm.playbackEnded()
-        }
+        if (player != null && other != null && other != state.login) vm.endPlayback(player)
     }
     // Start the stream once both the URL and the player are there.
     LaunchedEffect(player, state.video) {
@@ -166,28 +162,22 @@ fun ChannelScreen(
     }
     // Leaving the channel: the stream goes on in the mini player (if that's on and it plays), else it stops.
     // PiP and keeping the screen on are handled app-wide (AppNav), as the mini player needs them too.
-    val keepInMiniPlayer by rememberUpdatedState(prefs.miniPlayer && state.video is VideoState.Ready)
+    val ready = state.video is VideoState.Ready
+    val playable by rememberUpdatedState(ready)
+    val miniPlayer by rememberUpdatedState(prefs.miniPlayer)
     // Pulled down (or the chevron): the user asked for the mini player, whatever the setting says.
     val minimizing = remember { mutableStateOf(false) }
-    val playable by rememberUpdatedState(state.video is VideoState.Ready)
     // Back set to "close the player" (Settings › Picture-in-picture & background): the stream stops with the screen.
     val closing = remember { mutableStateOf(false) }
     DisposableEffect(player) {
         onDispose {
-            val keep = !closing.value && (keepInMiniPlayer || (minimizing.value && playable))
+            val keep = playable && !closing.value && (miniPlayer || minimizing.value)
             // Only this channel's own stream: another channel screen may already have started its own.
-            if (!keep && player?.currentMediaItem?.mediaId == state.login) {
-                player?.stop()
-                player?.clearMediaItems()
-                vm.playbackEnded()
-            }
+            if (!keep && player != null && player.currentMediaItem?.mediaId == state.login) vm.endPlayback(player)
         }
     }
     FullscreenSystemBars(activity, landscape)
-    val toggleFullscreen = {
-        activity?.requestedOrientation =
-            if (landscape) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
-    }
+    val toggleFullscreen = rememberFullscreenToggle(activity)
 
     val minimize = rememberMinimizeState()
     // Called once the screen has shrunk into the mini window's spot (by a swipe, or the chevron below).
@@ -195,7 +185,7 @@ fun ChannelScreen(
         minimizing.value = true
         onBack()
     }
-    val canMinimize = !inPip && state.video is VideoState.Ready && !minimize.leaving
+    val canMinimize = ready && !inPip && !minimize.leaving // on its way out: back is for the screen under it
     // While it shrinks, the screen it covers shows behind it (its last picture, see NavMotion's Backdrop).
     DisposableEffect(minimize) {
         val stop = app.ultraviolet.ui.nav.Backdrop.want { minimize.progress > 0f }
@@ -204,17 +194,16 @@ fun ChannelScreen(
     // Back while the stream plays, as Settings › Picture-in-picture & background says. With the mini player: the same
     // shrink into it, instead of the screen sliding off first.
     val uiPrefs by rememberPlayerUiViewModel().prefs.collectAsStateWithLifecycle()
-    val backPlaying = !inPip && state.video is VideoState.Ready && !minimize.leaving // on its way out: back is for the screen under it
     val pipAllowed = pip?.supported == true && uiPrefs.pipAllowed(choices.lurking, choices.lurkSound)
-    BackHandler(enabled = canMinimize && keepInMiniPlayer && !landscape && uiPrefs.playerBack == PlayerBackAction.MiniPlayer) {
+    BackHandler(enabled = canMinimize && prefs.miniPlayer && !landscape && uiPrefs.playerBack == PlayerBackAction.MiniPlayer) {
         minimize.collapse(onMinimize)
     }
-    BackHandler(enabled = backPlaying && (uiPrefs.playerBack == PlayerBackAction.Pip || uiPrefs.playerBack == PlayerBackAction.Background)) {
+    BackHandler(enabled = canMinimize && (uiPrefs.playerBack == PlayerBackAction.Pip || uiPrefs.playerBack == PlayerBackAction.Background)) {
         // PiP isn't offered while lurking muted (unless Settings says so): out of the app without a window then.
         if (uiPrefs.playerBack == PlayerBackAction.Pip && pipAllowed) pip?.enter()
         else if (pip != null) pip.leaveWithoutPip() else activity?.moveTaskToBack(true)
     }
-    BackHandler(enabled = backPlaying && uiPrefs.playerBack == PlayerBackAction.Close) {
+    BackHandler(enabled = canMinimize && uiPrefs.playerBack == PlayerBackAction.Close) {
         closing.value = true
         onBack()
     }
@@ -222,7 +211,7 @@ fun ChannelScreen(
     // title shows and hides with the player controls; the stats above the chat fold the same way as in portrait.
     val portraitInfo = rememberStreamInfoState(landscape = false)
     val landscapeInfo = rememberStreamInfoState(landscape = true)
-    val landscapeStats = landscape && prefs.chatInLandscape && prefs.showStats && state.video is VideoState.Ready
+    val landscapeStats = landscape && prefs.chatInLandscape && prefs.showStats && ready
     // Lurking with the video folded away: a slim bar in its place, chat gets the room (in landscape too).
     val lurkCollapsed = choices.lurking && prefs.lurkCollapses && !inPip
     val videoSwipes = uiPrefs.videoSwipes
@@ -243,7 +232,7 @@ fun ChannelScreen(
             chatVisible = prefs.chatInLandscape,
             onBack = onBack,
             onRetry = vm::retry,
-            onPip = pip?.takeIf { pipAllowed && state.video is VideoState.Ready }?.let { { it.enter() } },
+            onPip = pip?.takeIf { pipAllowed && ready }?.let { { it.enter() } },
             onToggleFullscreen = toggleFullscreen,
             onToggleChat = { vm.setChatInLandscape(!prefs.chatInLandscape) },
             adBreak = adBreak,
@@ -296,7 +285,7 @@ fun ChannelScreen(
     val latestPlayerBox by rememberUpdatedState(playerBoxContent)
     val playerBox = remember { movableContentOf { modifier: Modifier -> latestPlayerBox(modifier) } }
     val infoBoxes = @Composable {
-        if (prefs.showStats && state.video is VideoState.Ready) LiveInfoBoxes(stats, onJumpToLive = vm::jumpToLive)
+        if (prefs.showStats && ready) LiveInfoBoxes(stats, onJumpToLive = vm::jumpToLive)
     }
     val inputBounds = remember { ChatInputBounds() }
     val focusManager = LocalFocusManager.current
@@ -349,12 +338,12 @@ fun ChannelScreen(
             },
         ) {
             ChatList(
-                vm.lines, badges, vm::replyTo, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor,
+                vm.lines, badges, if (chatVm.loggedIn) vm::replyTo else null, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor,
                 earlier = earlier, onLoadEarlier = vm::loadEarlier,
                 // Rewards and Bits & subs over the chat, clear of its newest lines (the points bar keeps its own).
                 overlay = { roomBelow -> FloatingChatButtons(chatVm, roomBelow, hidden = typing) },
             )
-            ModSnackbarHost(modVm, Modifier.align(Alignment.BottomCenter))
+            ModSnackbarHost(modVm.snackbar, Modifier.align(Alignment.BottomCenter))
         }
         ChannelModBar(modVm)
         chatInput()
@@ -418,7 +407,7 @@ fun ChannelScreen(
                 }
             }
             else -> Column(Modifier.fillMaxSize()) {
-                LightStatusBarIcons(activity)
+                LightStatusBarIcons()
                 Box(
                     Modifier.splitCard(fromTop = true).fillMaxWidth().background(Color.Black).statusBarsPadding(),
                     contentAlignment = Alignment.Center,

@@ -9,15 +9,12 @@
 
     <!-- Chat rows and user card (moderators) -->
     <string name="mod_user_card">User card</string>
-    <string name="mod_delete_message">Delete</string>
     <string name="mod_timeout_10m">Timeout 10 min</string>
     <string name="mod_ban_ellipsis">Ban…</string>
     <string name="mod_wave_menu">Ban everyone who sent this…</string>
-    <string name="mod_undo">Undo</string>
     <string name="mod_done">Done</string>
     <string name="mod_stop">Stop</string>
     <string name="mod_dismiss">Dismiss</string>
-    <string name="mod_refresh">Refresh</string>
     <string name="mod_ban">Ban</string>
     <string name="mod_unban">Unban</string>
     <string name="mod_warn">Warn</string>
@@ -69,7 +66,6 @@
     <string name="mod_announced">Announcement sent</string>
     <string name="mod_cmd_own_channel">Only the broadcaster can do that, in their own channel.</string>
     <string name="mod_raid_started">Raiding %1$s: Twitch counts down 90 seconds (/unraid stops it)</string>
-    <string name="mod_raid_cancelled">Raid canceled</string>
     <string name="mod_vip_added">%1$s is a VIP now</string>
     <string name="mod_vip_removed">%1$s isn\'t a VIP any more</string>
     <string name="mod_mod_added">%1$s is a moderator now</string>
@@ -83,7 +79,6 @@
     <string name="mod_blocked_terms_empty">No blocked terms.</string>
     <string name="mod_banned_empty">Nobody is banned or timed out.</string>
     <string name="mod_banned_own_only">Twitch shows the banned list only to the broadcaster.</string>
-    <string name="mod_load_more">Load more</string>
     <string name="mod_timeout_until">until %1$s</string>
     <string name="mod_lockdown_on">Lockdown on: followers-only (10 min) and emote-only</string>
     <string name="mod_lockdown_off">Lockdown lifted: chat modes are back as they were</string>

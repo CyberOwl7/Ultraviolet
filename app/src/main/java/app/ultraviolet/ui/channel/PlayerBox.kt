@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.channel
 
-import android.widget.Toast
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
@@ -31,8 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -49,9 +46,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -81,17 +78,18 @@ import app.ultraviolet.settings.GestureAction
 import app.ultraviolet.settings.ResizeMode
 import app.ultraviolet.twitch.playback.VideoCodec
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.FullscreenButton
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.WhileOpen
-import app.ultraviolet.ui.common.canTurnScreen
 import app.ultraviolet.ui.player.ClipDialog
 import app.ultraviolet.ui.player.ClipViewModel
 import app.ultraviolet.ui.player.PlaybackStatusOverlay
 import app.ultraviolet.ui.player.VideoSurface
 import app.ultraviolet.ui.player.playerGestures
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
+import app.ultraviolet.ui.common.secondsLeft
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -155,7 +153,8 @@ fun PlayerBox(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onPip: (() -> Unit)?,
-    onToggleFullscreen: () -> Unit,
+    /** Null where the app can't turn the screen (rememberFullscreenToggle). */
+    onToggleFullscreen: (() -> Unit)?,
     onToggleChat: () -> Unit,
     adBreak: AdBreak?,
     showSupportToggle: Boolean,
@@ -191,22 +190,19 @@ fun PlayerBox(
     val playerUi = rememberPlayerUiViewModel()
     val uiPrefs by playerUi.prefs.collectAsStateWithLifecycle()
     val clips: ClipViewModel = hiltViewModel()
-    var volumeBeforeMute by remember { mutableFloatStateOf(1f) }
+    val volumeBeforeMute = rememberSaveable { mutableFloatStateOf(1f) }
     val haptics = LocalHapticFeedback.current
-    val canTurn = canTurnScreen()
     val onGesture: (GestureAction) -> Unit = { action ->
         if (uiPrefs.gestureHaptics && action != GestureAction.None) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         when (action) {
             GestureAction.None -> Unit
             GestureAction.ToggleControls -> { controls = !controls; poke() }
             // Chat is always under the video in portrait: there, "hide chat" means fullscreen.
-            GestureAction.ToggleChat -> if (landscape) onToggleChat() else onToggleFullscreen()
+            GestureAction.ToggleChat -> if (landscape) onToggleChat() else onToggleFullscreen?.invoke()
             // Where the app can't turn the screen, hiding the chat is what makes the video larger.
-            GestureAction.ToggleFullscreen -> if (landscape && !canTurn) onToggleChat() else onToggleFullscreen()
-            GestureAction.PlayPause -> player?.let { if (it.isPlaying) it.pause() else { it.seekToDefaultPosition(); it.play() } }
-            GestureAction.Mute -> player?.let {
-                if (it.volume > 0f) { volumeBeforeMute = it.volume; it.volume = 0f } else it.volume = volumeBeforeMute
-            }
+            GestureAction.ToggleFullscreen -> if (onToggleFullscreen != null) onToggleFullscreen() else if (landscape) onToggleChat()
+            GestureAction.PlayPause -> player?.pauseOrPlayLive()
+            GestureAction.Mute -> player?.toggleMute(volumeBeforeMute)
             GestureAction.ToggleZoom -> { playerUi.toggleZoom() }
             GestureAction.JumpToLive -> playerUi.jumpToLive()
             GestureAction.PictureInPicture -> onPip?.invoke()
@@ -338,7 +334,7 @@ fun PlayerBox(
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().onSizeChanged { infoHeight = it.height }) { infoOverlay(this, controls) }
         }
         AnimatedVisibility(controls, enter = fadeIn(Motion.enter(Motion.SHORT)), exit = fadeOut(Motion.exit(Motion.MEDIUM)), modifier = Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().then(if (landscape && !avoidCutout) Modifier.windowInsetsPadding(cutout) else Modifier)) {
+            Box(Modifier.fillMaxSize().then(noteInsets)) {
                 Row(
                     // Measured with its padding: the notes keep below it.
                     Modifier.fillMaxWidth().align(Alignment.TopStart).onSizeChanged { topRowHeight = it.height }.padding(top = 2.dp, end = 4.dp),
@@ -382,7 +378,7 @@ fun PlayerBox(
                 }
                 if (video is VideoState.Ready && player != null && !adNoteShown) {
                     FilledIconButton(
-                        onClick = { if (player.isPlaying) player.pause() else { player.seekToDefaultPosition(); player.play() }; poke() },
+                        onClick = { player.pauseOrPlayLive(); poke() },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.45f),
                             contentColor = Color.White,
@@ -402,7 +398,7 @@ fun PlayerBox(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f)) {
-                        if (player != null) VolumeControl(player = player, ui = ps, onUse = { poke() }, onVolumeChosen = onVolumeChosen)
+                        if (player != null) VolumeControl(player = player, ui = ps, onUse = { poke() }, onVolumeChosen = onVolumeChosen, beforeMute = volumeBeforeMute)
                     }
                     // Lurk at hand (the same incognito icon as the media notification's, struck through when off).
                     if (video is VideoState.Ready) {
@@ -422,15 +418,7 @@ fun PlayerBox(
                             Icon(Icons.AutoMirrored.Filled.Chat, stringResource(if (chatVisible) R.string.hide_chat else R.string.show_chat), tint = Color.White)
                         }
                     }
-                    if (canTurn) {
-                        IconButton(onClick = onToggleFullscreen) {
-                            Icon(
-                                if (landscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                stringResource(if (landscape) R.string.video_exit_fullscreen else R.string.fullscreen),
-                                tint = Color.White,
-                            )
-                        }
-                    }
+                    if (onToggleFullscreen != null) FullscreenButton(landscape, onToggleFullscreen)
                 }
             }
         }
@@ -438,6 +426,14 @@ fun PlayerBox(
     }
     // A dialog is a window of its own: it would sit over the picture-in-picture window.
     if (!inPip) ClipDialog(clips)
+}
+
+/** Pauses, or plays on at live: where it was paused may be gone from the playlist. */
+internal fun Player.pauseOrPlayLive() {
+    if (isPlaying) pause() else {
+        seekToDefaultPosition()
+        play()
+    }
 }
 
 /** The red "LIVE" pill next to the title, with the viewer count when known. */
@@ -459,6 +455,16 @@ private fun LivePill(viewers: String?, modifier: Modifier = Modifier) {
     }
 }
 
+/** Mutes, noting the level in [before], or goes back to that level. */
+private fun Player.toggleMute(before: MutableFloatState) {
+    if (volume > 0f) {
+        before.floatValue = volume
+        volume = 0f
+    } else {
+        volume = before.floatValue.coerceAtLeast(MIN_UNMUTED)
+    }
+}
+
 /**
  * Mute button plus a volume slider. Tapping the speaker mutes and unmutes (back to the level before); the slider
  * sets the stream's own volume (on top of the phone's media volume), saved for next time when let go. The video
@@ -472,19 +478,15 @@ internal fun VolumeControl(
     onUse: () -> Unit,
     onVolumeChosen: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
+    /** The level unmuting goes back to; shared with whatever else mutes the player (the mute gesture). */
+    beforeMute: MutableFloatState = rememberSaveable { mutableFloatStateOf(1f) },
 ) {
-    var beforeMute by rememberSaveable { mutableFloatStateOf(1f) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: ui.volume
     val volumeLabel = stringResource(R.string.volume)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = {
-            if (ui.muted) {
-                player.volume = beforeMute.coerceAtLeast(MIN_UNMUTED)
-            } else {
-                beforeMute = player.volume
-                player.volume = 0f
-            }
+            player.toggleMute(beforeMute)
             onUse()
         }) {
             Icon(
@@ -578,14 +580,7 @@ private fun AdBlockedNote(
     onSupport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(adBreak) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1000)
-        }
-    }
-    val secondsLeft = adBreak.endsAtMillis?.let { ((it - now) / 1000).coerceAtLeast(0) }
+    val left = secondsLeft(adBreak.endsAtMillis)
     Column(
         modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -598,7 +593,7 @@ private fun AdBlockedNote(
         )
         if (!compact) {
             Text(
-                if (secondsLeft != null && secondsLeft > 0) stringResource(R.string.ad_back_in, secondsLeft)
+                if (left != null) stringResource(R.string.ad_back_in, left)
                 else stringResource(R.string.ad_back_soon),
                 color = Color.White.copy(alpha = 0.8f),
                 style = MaterialTheme.typography.bodySmall,
@@ -640,9 +635,7 @@ private fun NeedsTwitchMessage(login: String, onRetry: () -> Unit) {
         Text(stringResource(R.string.player_needs_integrity), color = Color.White, textAlign = TextAlign.Center)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             OutlinedButton(onClick = {
-                if (!Browser.open(context, twitchChannelUrl(login, mobile = true))) {
-                    Toast.makeText(context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
-                }
+                Browser.openOrTell(context, twitchChannelUrl(login, mobile = true))
             }) { Text(stringResource(R.string.player_watch_on_twitch), color = Color.White) }
             OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.try_again), color = Color.White) }
         }
@@ -668,8 +661,7 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
             val tracks = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { group ->
                 (0 until group.length).filter { group.isTrackSupported(it) }.map { i ->
                     val f = group.getTrackFormat(i)
-                    val fps = f.frameRate.takeIf { it > 0 }?.let { if (it > 50) "60" else "" } ?: ""
-                    Triple(group, i, f.label?.substringBefore(" (")?.takeIf { it.isNotBlank() } ?: "${f.height}p$fps")
+                    Triple(group, i, f.label?.substringBefore(" (")?.takeIf { it.isNotBlank() } ?: LiveInfoText.resolution(f.height, f.frameRate))
                 }
             }.sortedByDescending { (group, i, _) -> group.getTrackFormat(i).height }
             val repeated = tracks.groupingBy { it.third }.eachCount().filterValues { it > 1 }.keys
@@ -723,17 +715,18 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
     }
 }
 
-
 private const val MIN_UNMUTED = 0.1f
-private val TOP_SCRIM = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))
-private val BOTTOM_SCRIM = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))
+/** Behind the controls over a video, so they read on any picture. */
+internal val TOP_SCRIM = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))
+internal val BOTTOM_SCRIM = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))
 
 data class PlayerUiState(
     val playing: Boolean = false,
     val buffering: Boolean = false,
-    val muted: Boolean = false,
     val volume: Float = 1f,
-)
+) {
+    val muted: Boolean get() = volume == 0f
+}
 
 @Composable
 fun rememberPlayerUiState(player: Player?): PlayerUiState {
@@ -743,7 +736,6 @@ fun rememberPlayerUiState(player: Player?): PlayerUiState {
         fun read() = PlayerUiState(
             playing = player.isPlaying,
             buffering = player.playbackState == Player.STATE_BUFFERING,
-            muted = player.volume == 0f,
             volume = player.volume,
         )
         state = read()

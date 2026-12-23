@@ -1,13 +1,8 @@
 package app.ultraviolet.notify
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.net.toUri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -17,7 +12,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
@@ -42,10 +36,7 @@ class ScheduleReminders @Inject constructor(@ApplicationContext private val cont
     private val keysKey = stringSetPreferencesKey("keys")
 
     /** Keys of the reminders set ([key]). */
-    val keys: Flow<Set<String>> = context.scheduleReminderStore.data.map { p ->
-        val now = System.currentTimeMillis()
-        p[keysKey].orEmpty().filterTo(HashSet()) { k -> (atOf(k) ?: 0) > now - STALE_MS }
-    }
+    val keys: Flow<Set<String>> = context.scheduleReminderStore.data.map { fresh(it[keysKey]) }
 
     /**
      * The job and the list of keys change together, also when the caller's scope ends in between (the bell's row
@@ -68,8 +59,7 @@ class ScheduleReminders @Inject constructor(@ApplicationContext private val cont
             wm.cancelUniqueWork(WORK_PREFIX + key)
         }
         context.scheduleReminderStore.edit { p ->
-            val now = System.currentTimeMillis()
-            val kept = p[keysKey].orEmpty().filter { (atOf(it) ?: 0) > now - STALE_MS }.toSet()
+            val kept = fresh(p[keysKey])
             p[keysKey] = if (on) kept + key else kept - key
         }
         Unit
@@ -82,7 +72,11 @@ class ScheduleReminders @Inject constructor(@ApplicationContext private val cont
         private const val STALE_MS = 6 * 3600_000L
 
         fun key(channelId: String, at: Long) = "$channelId|$at"
-        private fun atOf(key: String): Long? = key.substringAfter('|', "").toLongOrNull()
+
+        private fun fresh(keys: Set<String>?): Set<String> {
+            val oldest = System.currentTimeMillis() - STALE_MS
+            return keys.orEmpty().filter { (it.substringAfter('|', "").toLongOrNull() ?: 0) > oldest }.toSet()
+        }
     }
 }
 
@@ -100,21 +94,12 @@ class ScheduleReminderWorker(context: Context, params: WorkerParameters) : Corou
             }
         }
         if (!canPostNotifications(applicationContext)) return Result.success()
-        val nm = applicationContext.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, applicationContext.getString(R.string.schedule_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT),
-        )
-        val open = PendingIntent.getActivity(
-            applicationContext,
-            key.hashCode(),
-            Intent(Intent.ACTION_VIEW, twitchChannelUrl(login).toUri(), applicationContext, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        ensureNotificationChannel(applicationContext, CHANNEL_ID, R.string.schedule_reminder_channel)
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(applicationContext.getString(R.string.schedule_reminder_title, name))
             .setContentText(title.ifBlank { applicationContext.getString(R.string.schedule_reminder_text) })
-            .setContentIntent(open)
+            .setContentIntent(openInApp(applicationContext, twitchChannelUrl(login), key.hashCode()))
             .setAutoCancel(true)
             .build()
         try {

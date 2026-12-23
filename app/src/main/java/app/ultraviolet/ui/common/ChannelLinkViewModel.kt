@@ -3,9 +3,9 @@ package app.ultraviolet.ui.common
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.twitch.catching
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -20,13 +20,7 @@ class ChannelLinkViewModel @Inject constructor(private val directory: ChannelDir
     fun open(login: String, go: (login: String, live: Boolean) -> Unit) {
         asking?.cancel()
         asking = viewModelScope.launch {
-            val live = try {
-                directory.user(login)?.let { directory.stream(it) != null }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
+            val live = catching { directory.user(login)?.let { directory.stream(it) != null } }.getOrNull()
             go(login, live ?: true)
         }
     }

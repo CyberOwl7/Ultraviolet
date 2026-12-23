@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,13 +39,12 @@ class ObsSettingsStore @Inject constructor(
     private val confirmScenesKey = booleanPreferencesKey("confirm_scene_switch_while_live")
 
     /** The saved connection, or null before the user has set one up. */
-    val config: Flow<ObsConfig?> = context.obsStore.data.map { prefs ->
-        val host = prefs[hostKey]?.takeIf { it.isNotBlank() } ?: return@map null
+    suspend fun current(): ObsConfig? = withContext(Dispatchers.IO) { // Keystore decryption is disk/IPC work
+        val prefs = context.obsStore.data.first()
+        val host = prefs[hostKey]?.takeIf { it.isNotBlank() } ?: return@withContext null
         val password = prefs[passwordKey]?.let(cipher::decrypt) ?: ""
         ObsConfig(host, prefs[portKey] ?: ObsConfig.DEFAULT_PORT, password)
-    }.flowOn(Dispatchers.IO) // Keystore decryption is disk/IPC work
-
-    suspend fun current(): ObsConfig? = config.first()
+    }
 
     suspend fun save(config: ObsConfig) {
         val encrypted = withContext(Dispatchers.IO) { config.password.takeIf { it.isNotEmpty() }?.let(cipher::encrypt) }

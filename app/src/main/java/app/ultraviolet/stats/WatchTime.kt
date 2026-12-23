@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -56,7 +57,7 @@ class WatchTime @Inject constructor(
     val log: StateFlow<WatchLog?> = _log.asStateFlow()
 
     private val enabledKey = booleanPreferencesKey("enabled")
-    val enabledFlow: Flow<Boolean> = context.watchTimeStore.data.map { it[enabledKey] ?: true }.distinctUntilChanged()
+    private val enabledFlow: Flow<Boolean> = context.watchTimeStore.data.map { it[enabledKey] ?: true }.distinctUntilChanged()
     val enabled: StateFlow<Boolean> = enabledFlow.stateIn(scope, SharingStarted.Eagerly, true)
 
     /** Login -> (read at, what it was): the category is read again every [SEEN_REREAD_MS]. */
@@ -100,13 +101,14 @@ class WatchTime @Inject constructor(
     private suspend fun count() {
         var sinceSave = 0L
         while (true) {
-            delay(TICK_MS)
-            val playing = withContext(Dispatchers.Main.immediate) {
-                reporter.active()
-                    .filter { runCatching { it.playing() }.getOrDefault(false) }
-                    .map { it.login.lowercase() }
-                    .distinct()
+            if (!reporter.watching.value) {
+                // Nothing plays anywhere: what was counted is written now, and the next player waited for.
+                save()
+                sinceSave = 0
+                reporter.watching.first { it }
             }
+            delay(TICK_MS)
+            val playing = withContext(Dispatchers.Main.immediate) { reporter.playing() }.map { it.login.lowercase() }.distinct()
             if (playing.isNotEmpty()) {
                 val channels = playing.associateWith { login -> seenFor(login) }
                 lock.withLock {
@@ -164,13 +166,6 @@ class WatchTime @Inject constructor(
         val log = _log.value ?: return emptyList()
         val today = LocalDate.now()
         return WatchSummary.of(log, today.minusDays(days - 1), today).categories.take(max).map { it.id to it.name }
-    }
-
-    /** Channels watched over the last [days] days (lowercase logins). */
-    fun watchedChannels(days: Long = 30): Set<String> {
-        val log = _log.value ?: return emptySet()
-        val today = LocalDate.now()
-        return WatchSummary.of(log, today.minusDays(days - 1), today).channels.mapTo(HashSet()) { it.login }
     }
 
     private companion object {

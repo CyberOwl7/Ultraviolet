@@ -7,6 +7,7 @@ import app.ultraviolet.twitch.emotes.RoomEmotes
 import app.ultraviolet.twitch.publicapi.ReplayComment
 import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.channel.ChatLine
+import app.ultraviolet.ui.common.pictures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -71,7 +72,7 @@ class ChatReplayController(
             launch { catching { roomEmotes.load(user.id) } }
             launch {
                 val sets = catching { directory.badges(user) }.getOrDefault(emptyList())
-                _ui.update { it.copy(badges = sets.flatMap { s -> s.versions.map { v -> "${s.setId}/${v.id}" to v.imageUrl2x } }.toMap()) }
+                _ui.update { it.copy(badges = sets.pictures()) }
             }
             while (isActive) {
                 follow(position())

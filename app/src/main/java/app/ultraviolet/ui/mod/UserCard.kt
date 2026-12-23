@@ -33,16 +33,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.mod.db.StoredMessage
+import app.ultraviolet.settings.AppDateTime
+import app.ultraviolet.twitch.helix.BannedUser
 import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.epochMillis
+import app.ultraviolet.ui.common.relativeTime
 
 /**
  * The user card a moderator gets by tapping a name: who this is (account and follow age), what they said here
@@ -54,9 +56,9 @@ import app.ultraviolet.ui.common.ChipRow
 fun UserCardSheet(
     card: UserCardState,
     vm: ChannelModViewModel,
-    extras: @Composable (UserCardState) -> Unit = {},
+    extras: @Composable (UserCardState) -> Unit,
     /** How a message of the history is drawn (the channel screen draws it like chat, with emotes). */
-    messageText: @Composable (StoredMessage) -> Unit = { PlainMessageText(it) },
+    messageText: @Composable (StoredMessage) -> Unit,
 ) {
     val context = LocalContext.current
     val messages by vm.cardMessages.collectAsStateWithLifecycle()
@@ -81,7 +83,7 @@ fun UserCardSheet(
             }
             item {
                 val created = card.user?.createdAt?.let { ageOf(context, it) }
-                Text(
+                if (created != null || !card.userRead) Text(
                     if (created != null) stringResource(R.string.mod_card_account_age, created) else stringResource(R.string.mod_card_loading),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -95,16 +97,7 @@ fun UserCardSheet(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 lastLiveText(context, card.lastLive)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                card.ban?.let { b ->
-                    val by = b.moderatorName.ifBlank { b.moderatorLogin }
-                    val text = if (b.isTimeout) stringResource(R.string.mod_card_timed_out_until, untilText(b.expiresAt), by)
-                    else stringResource(R.string.mod_card_banned_by, by)
-                    Text(
-                        text + b.reason.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                card.ban?.let { Text(banText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 Text(pluralStringResource(R.plurals.mod_card_message_count, count, count), style = MaterialTheme.typography.bodyMedium)
                 if (card.protected) {
                     Text(stringResource(R.string.mod_card_protected), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -126,7 +119,7 @@ fun UserCardSheet(
                     OutlinedButton(onClick = { vm.unban(card.userId, name) }) { Text(stringResource(R.string.mod_unban)) }
                     OutlinedButton(onClick = { dialog = WARN }) { Text(stringResource(R.string.mod_warn)) }
                     card.message?.takeIf { it.userId == card.userId }?.let { m ->
-                        OutlinedButton(onClick = { vm.delete(m) }) { Text(stringResource(R.string.mod_delete_message)) }
+                        OutlinedButton(onClick = { vm.delete(m) }) { Text(stringResource(R.string.delete)) }
                     }
                 }
             }
@@ -172,22 +165,8 @@ fun UserCardSheet(
     }
 
     when (dialog) {
-        BAN -> ReasonDialog(
-            title = stringResource(R.string.mod_ban_confirm_title, name),
-            text = stringResource(R.string.mod_ban_confirm_text),
-            confirm = stringResource(R.string.mod_ban),
-            reasonRequired = false,
-            onDismiss = { dialog = null },
-            onConfirm = { reason -> dialog = null; vm.ban(card.userId, name, reason) },
-        )
-        WARN -> ReasonDialog(
-            title = stringResource(R.string.mod_warn_title, name),
-            text = stringResource(R.string.mod_warn_text),
-            confirm = stringResource(R.string.mod_warn),
-            reasonRequired = true,
-            onDismiss = { dialog = null },
-            onConfirm = { reason -> dialog = null; vm.warn(card.userId, name, reason) },
-        )
+        BAN -> BanDialog(name, onDismiss = { dialog = null }) { reason -> vm.ban(card.userId, name, reason) }
+        WARN -> WarnDialog(name, onDismiss = { dialog = null }) { reason -> vm.warn(card.userId, name, reason) }
         CUSTOM -> CustomTimeoutDialog(
             name = name,
             onDismiss = { dialog = null },
@@ -196,18 +175,29 @@ fun UserCardSheet(
     }
 }
 
+/** Asks before a ban, with an optional reason. */
 @Composable
-private fun PlainMessageText(m: StoredMessage) {
-    Text(
-        m.text,
-        style = MaterialTheme.typography.bodyMedium,
-        fontStyle = if (m.deleted) FontStyle.Italic else null,
-        textDecoration = if (m.deleted) TextDecoration.LineThrough else null,
-        color = if (m.deleted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
-    )
-}
+fun BanDialog(name: String, onDismiss: () -> Unit, onConfirm: (reason: String) -> Unit) = ReasonDialog(
+    title = stringResource(R.string.mod_ban_confirm_title, name),
+    text = stringResource(R.string.mod_ban_confirm_text),
+    confirm = stringResource(R.string.mod_ban),
+    reasonRequired = false,
+    onDismiss = onDismiss,
+    onConfirm = onConfirm,
+)
 
-/** A confirmation with an optional (or required) reason, as Twitch shows it to the user. */
+/** Asks what to warn [name] for. */
+@Composable
+fun WarnDialog(name: String, onDismiss: () -> Unit, onConfirm: (reason: String) -> Unit) = ReasonDialog(
+    title = stringResource(R.string.mod_warn_title, name),
+    text = stringResource(R.string.mod_warn_text),
+    confirm = stringResource(R.string.mod_warn),
+    reasonRequired = true,
+    onDismiss = onDismiss,
+    onConfirm = onConfirm,
+)
+
+/** A confirmation with an optional (or required) reason, as Twitch shows it to the user. Closed by [onDismiss] on either answer. */
 @Composable
 fun ReasonDialog(
     title: String,
@@ -233,7 +223,7 @@ fun ReasonDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(reason.trim()) }, enabled = !reasonRequired || reason.isNotBlank()) {
+            TextButton(onClick = { onDismiss(); onConfirm(reason.trim()) }, enabled = !reasonRequired || reason.isNotBlank()) {
                 Text(confirm, fontWeight = FontWeight.Bold)
             }
         },
@@ -286,8 +276,18 @@ private const val WARN = "warn"
 private const val CUSTOM = "custom"
 private val TIMEOUT_PRESETS = listOf(60, 600, 3600, 86_400)
 
-/** The local time of [rfc3339] (a timeout's end), or the text itself when it can't be read. */
-internal fun untilText(rfc3339: String): String = runCatching {
-    java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.SHORT)
-        .format(java.time.Instant.parse(rfc3339).atZone(java.time.ZoneId.systemDefault()))
-}.getOrDefault(rfc3339)
+/** "Banned by x" or "Timed out until ... by x", with the reason when there is one. */
+@Composable
+internal fun banText(b: BannedUser): String {
+    val by = b.moderatorName.ifBlank { b.moderatorLogin }
+    val what = if (b.isTimeout) stringResource(R.string.mod_card_timed_out_until, untilText(b.expiresAt), by)
+    else stringResource(R.string.mod_card_banned_by, by)
+    return if (b.reason.isBlank()) what else "$what · ${b.reason}"
+}
+
+/** The local day and time of [rfc3339] (a timeout's end), or the text itself when it can't be read. */
+@Composable
+internal fun untilText(rfc3339: String): String {
+    val context = LocalContext.current
+    return epochMillis(rfc3339)?.let { AppDateTime.dayAndDate(context, it) + " " + AppDateTime.time(context, it) } ?: rfc3339
+}

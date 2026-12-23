@@ -1,9 +1,14 @@
 package app.ultraviolet.ui.common
 
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
+import android.icu.text.RelativeDateTimeFormatter.Direction
+import android.text.format.DateUtils
 import androidx.compose.ui.graphics.Color
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import kotlin.math.abs
 
 /** 1234 -> "1.2K", 1_500_000 -> "1.5M". */
 fun compactCount(n: Int): String = when {
@@ -25,6 +30,15 @@ fun uptime(startedAt: String, now: Instant = Instant.now()): String = runCatchin
 /** An RFC 3339 time from Twitch as epoch millis; null if blank or unreadable. */
 fun epochMillis(rfc3339: String?): Long? =
     rfc3339?.takeIf { it.isNotBlank() }?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+
+/** "5 minutes ago" for an RFC 3339 time from Twitch; empty if it can't be read. */
+fun relativeTime(rfc3339: String?, now: Long = System.currentTimeMillis()): String =
+    epochMillis(rfc3339)?.let { relativeTime(it, now) }.orEmpty()
+
+/** "5 min. ago", "in 2 hr.", "now" (the phone's own words for it would be "0 min. ago"). */
+fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()): String =
+    if (abs(now - millis) < DateUtils.MINUTE_IN_MILLIS) RelativeDateTimeFormatter.getInstance().format(Direction.PLAIN, AbsoluteUnit.NOW)
+    else DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
 
 /** 75 -> "1:15", 3725 -> "1:02:05". Negative counts as 0. */
 fun clock(seconds: Long): String {

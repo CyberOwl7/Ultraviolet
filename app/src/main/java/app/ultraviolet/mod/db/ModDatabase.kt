@@ -65,6 +65,9 @@ interface ModDao {
     @Query("UPDATE messages SET deleted = 1 WHERE channelId = :channelId AND userId = :userId AND sentAt >= :since")
     suspend fun markUserDeleted(channelId: String, userId: String, since: Long)
 
+    @Query("UPDATE messages SET deleted = 1 WHERE channelId = :channelId AND sentAt BETWEEN :since AND :until")
+    suspend fun markAllDeleted(channelId: String, since: Long, until: Long)
+
     @Query("SELECT * FROM messages WHERE channelId = :channelId AND userId = :userId ORDER BY sentAt DESC LIMIT :limit")
     fun recentMessages(channelId: String, userId: String, limit: Int): Flow<List<StoredMessage>>
 

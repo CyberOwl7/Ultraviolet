@@ -1,15 +1,12 @@
 package app.ultraviolet.twitch.chat
 
 import app.ultraviolet.twitch.TwitchJson
-import app.ultraviolet.twitch.await
-import kotlinx.serialization.json.JsonNull
+import app.ultraviolet.twitch.getText
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.IOException
 
 /**
@@ -29,14 +26,8 @@ class PronounsApi(private val http: OkHttpClient, private val baseUrl: String = 
      */
     suspend fun of(login: String): Pair<String, String?>? = get("users/" + login.lowercase())?.let(::parseUser)
 
-    private suspend fun get(path: String): String? {
-        val url = baseUrl.toHttpUrl().newBuilder().addPathSegments("v1/$path").build()
-        return http.newCall(Request.Builder().url(url).build()).await().use {
-            if (it.code == 404) return null
-            if (!it.isSuccessful) throw IOException("Pronouns: HTTP ${it.code}")
-            it.body.string()
-        }
-    }
+    private suspend fun get(path: String): String? =
+        http.getText(baseUrl.toHttpUrl().newBuilder().addPathSegments("v1/$path").build(), "Pronouns")
 
     companion object {
         const val BASE_URL = "https://api.pronouns.alejo.io/"
@@ -45,15 +36,15 @@ class PronounsApi(private val http: OkHttpClient, private val baseUrl: String = 
             val root = runCatching { TwitchJson.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return emptyMap()
             return root.mapNotNull { (id, v) ->
                 val o = v as? JsonObject ?: return@mapNotNull null
-                val subject = o.text("subject") ?: return@mapNotNull null
-                id to Pronoun(subject, o.text("object").orEmpty(), o["singular"]?.jsonPrimitive?.booleanOrNull ?: false)
+                val subject = o.str("subject") ?: return@mapNotNull null
+                id to Pronoun(subject, o.str("object").orEmpty(), o.bool("singular") ?: false)
             }.toMap()
         }
 
         fun parseUser(body: String): Pair<String, String?>? {
             val o = runCatching { TwitchJson.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
-            val main = o.text("pronoun_id")?.takeIf { it.isNotBlank() } ?: return null
-            return main to o.text("alt_pronoun_id")?.takeIf { it.isNotBlank() }
+            val main = o.str("pronoun_id")?.takeIf { it.isNotBlank() } ?: return null
+            return main to o.str("alt_pronoun_id")?.takeIf { it.isNotBlank() }
         }
 
         /**
@@ -69,8 +60,5 @@ class PronounsApi(private val http: OkHttpClient, private val baseUrl: String = 
                 else -> "${main.subject}/${main.objectForm}"
             }
         }
-
-        private fun JsonObject.text(key: String): String? =
-            this[key]?.takeUnless { it is JsonNull }?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
     }
 }

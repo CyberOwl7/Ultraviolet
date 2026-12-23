@@ -70,6 +70,24 @@ class ChatReducerTest {
         assertEquals(4, messages().size)
     }
 
+    @Test fun `a deleted copy leaves its stack, the last one is struck through`() {
+        for (i in 1..3) reducer.apply(ChatEvent.Message(msg("$i", reward = "r", at = "2026-11-25T10:00:0${i}Z")))
+        reducer.apply(ChatEvent.MessageDeleted("2"))
+        assertEquals(listOf(2), messages().map { it.count })
+        reducer.apply(ChatEvent.MessageDeleted("1"))
+        assertEquals("3", messages().single().message.id)
+        assertFalse(messages().single().deleted)
+        reducer.apply(ChatEvent.MessageDeleted("3"))
+        assertTrue(messages().single().deleted)
+    }
+
+    @Test fun `a timeout strikes a whole stack through`() {
+        for (i in 1..3) reducer.apply(ChatEvent.Message(msg("$i", reward = "r", at = "2026-11-25T10:00:0${i}Z")))
+        reducer.apply(ChatEvent.UserCleared("u1"))
+        assertEquals(3, messages().single().count)
+        assertTrue(messages().single().deleted)
+    }
+
     @Test fun `deletes match the shared chat source id and timeouts stay in their room`() {
         reducer.apply(ChatEvent.Message(msg("local", sourceId = "orig", source = "200")))
         reducer.apply(ChatEvent.Message(msg("b", user = "u2", room = "100")))

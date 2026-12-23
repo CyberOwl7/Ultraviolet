@@ -98,19 +98,16 @@ internal fun TvLoginSection(vm: TvLoginViewModel = hiltViewModel()) {
             Text(stringResource(R.string.tv_login_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             val current = login
-            when {
-                current != null -> {
-                    Text(stringResource(R.string.tv_login_as, current), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { vm.disconnect() }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.tv_login_disconnect)) }
-                }
-                else -> {
-                    (state as? TvLoginState.Waiting)?.let { Text(stringResource(R.string.tv_login_waiting, it.code), style = MaterialTheme.typography.bodyMedium) }
-                    (state as? TvLoginState.Failed)?.let { Text(stringResource(R.string.tv_login_failed, it.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    OutlinedButton(
-                        onClick = { vm.connect { code -> actions.openSignedInPage(code, "tv", WebSessionPurpose.Activate) } },
-                        enabled = state !is TvLoginState.Starting,
-                    ) { Text(stringResource(if (state is TvLoginState.Waiting) R.string.tv_login_reopen else R.string.tv_login_connect)) }
-                }
+            if (current != null) {
+                Text(stringResource(R.string.tv_login_as, current), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { vm.disconnect() }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.tv_login_disconnect)) }
+            } else {
+                (state as? TvLoginState.Waiting)?.let { Text(stringResource(R.string.tv_login_waiting, it.code), style = MaterialTheme.typography.bodyMedium) }
+                (state as? TvLoginState.Failed)?.let { Text(stringResource(R.string.tv_login_failed, it.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                OutlinedButton(
+                    onClick = { vm.connect { code -> actions.openSignedInPage(code, "tv", WebSessionPurpose.Activate) } },
+                    enabled = state !is TvLoginState.Starting,
+                ) { Text(stringResource(if (state is TvLoginState.Waiting) R.string.tv_login_reopen else R.string.tv_login_connect)) }
             }
         }
     }

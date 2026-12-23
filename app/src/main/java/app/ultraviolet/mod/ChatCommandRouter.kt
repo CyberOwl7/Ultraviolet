@@ -45,7 +45,7 @@ class ChatCommandRouter @Inject constructor(
             is ChatCommand.Raid -> withUser(command.login) { id ->
                 actions.raid(channelId, id).reply(R.string.mod_raid_started, command.login)
             }
-            ChatCommand.Unraid -> actions.cancelRaid(channelId).reply(R.string.mod_raid_cancelled)
+            ChatCommand.Unraid -> actions.cancelRaid(channelId).reply(R.string.raid_cancelled)
             is ChatCommand.Vip -> withUser(command.login) { id ->
                 actions.setVip(channelId, id, command.add).reply(if (command.add) R.string.mod_vip_added else R.string.mod_vip_removed, command.login)
             }

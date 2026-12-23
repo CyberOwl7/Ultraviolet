@@ -28,11 +28,6 @@ import app.ultraviolet.ui.nav.LocalAppActions
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** The categories followed in the app. */
-@Composable
-internal fun followedCategoryList(): List<FollowedCategory> =
-    rememberFollowedCategories().followedCategories().list.collectAsStateWithLifecycle(emptyList()).value
-
 /** Following: the followed categories ([list]) as a row of chips; a tap opens the category. */
 @Composable
 internal fun FollowedCategoriesRow(list: List<FollowedCategory>, modifier: Modifier = Modifier) {

@@ -14,10 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
-import kotlinx.coroutines.delay
 
 /** A titled card; every tab is a column of these. */
 @Composable
@@ -38,6 +34,15 @@ internal fun SectionCard(title: String, modifier: Modifier = Modifier, content: 
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             content()
         }
+    }
+}
+
+/** The title of a list in a tab, with its button ([action]) at the end. */
+@Composable
+internal fun ListTitle(title: String, action: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        action()
     }
 }
 
@@ -53,27 +58,6 @@ internal fun LabeledValue(label: String, value: String) {
 @Composable
 internal fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/**
- * Asks before something that changes the live stream (stop streaming, run an ad, raid, resolve a prediction...):
- * these can't be undone and a stray tap on a phone is easy.
- */
-@Composable
-internal fun ConfirmDialog(
-    title: String,
-    text: String,
-    confirmLabel: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
 }
 
 /** A dialog with one text field (marker description, preset name). [allowEmpty] lets "OK" through blank. */
@@ -119,17 +103,4 @@ internal fun NumberField(value: String, onValueChange: (String) -> Unit, label: 
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier,
     )
-}
-
-/** The wall clock, ticking every [periodMs] while composed (for countdowns). */
-@Composable
-internal fun rememberNow(periodMs: Long = 1_000): Long {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(periodMs) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(periodMs - now % periodMs)
-        }
-    }
-    return now
 }

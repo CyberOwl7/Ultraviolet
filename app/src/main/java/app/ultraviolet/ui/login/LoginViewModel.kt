@@ -92,7 +92,6 @@ class LoginViewModel @Inject constructor(
 
     /** Name of an account whose login expired or was revoked (the login screen explains). */
     val expiredAccount: StateFlow<String?> = session.expiredAccount
-    fun expiredNoticeShown() = session.expiredNoticeShown()
 
     private var job: Job? = null
     private var lastStep: Job? = null
@@ -114,9 +113,10 @@ class LoginViewModel @Inject constructor(
         }
     }
 
-    /** [inApp]: approve inside the app (default); false: in the browser with the code. */
-    fun start(inApp: Boolean = true) {
+    /** [inApp]: approve inside the app; false: in the browser with the code. */
+    fun start(inApp: Boolean) {
         if (_state.value == LoginUiState.MissingClientId) return
+        session.expiredNoticeShown()
         job?.cancel()
         job = viewModelScope.launch {
             _state.value = LoginUiState.Starting

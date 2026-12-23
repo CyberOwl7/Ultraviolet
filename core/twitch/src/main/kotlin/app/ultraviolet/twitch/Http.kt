@@ -3,14 +3,20 @@ package app.ultraviolet.twitch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -35,8 +41,42 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
     })
 }
 
+/** Sends [request] and returns the answer's status code and text. */
+internal suspend fun OkHttpClient.answer(request: Request): Pair<Int, String> =
+    newCall(request).await().use { it.code to it.body.string() }
+
+/** The text at [url], or null when there is none (404); another error status throws, naming the [service]. */
+internal suspend fun OkHttpClient.getText(url: HttpUrl, service: String): String? {
+    val (code, text) = answer(Request.Builder().url(url).build())
+    if (code == 404) return null
+    if (code !in 200..299) throw IOException("$service: HTTP $code")
+    return text
+}
+
 /** A Twitch API call that returned an error status. [status] is the HTTP status code. */
 class TwitchApiException(val status: Int, message: String) : IOException("Twitch API error $status: $message")
+
+/** The body of a GQL request with its [query] written out; [operation] names it when given. */
+internal fun gqlQuery(query: String, operation: String? = null, variables: JsonObjectBuilder.() -> Unit): JsonObject = buildJsonObject {
+    if (operation != null) put("operationName", operation)
+    put("query", query)
+    putJsonObject("variables", variables)
+}
+
+/** The body of a GQL request for one of the website's stored queries, known by its [hash]. */
+internal fun gqlPersisted(operation: String, hash: String, variables: JsonObjectBuilder.() -> Unit): JsonObject = buildJsonObject {
+    put("operationName", operation)
+    putJsonObject("variables", variables)
+    putJsonObject("extensions") {
+        putJsonObject("persistedQuery") {
+            put("version", 1)
+            put("sha256Hash", hash)
+        }
+    }
+}
+
+/** 32 random hex digits, as the website makes its device and transaction IDs. */
+internal fun randomHexId(): String = UUID.randomUUID().toString().replace("-", "")
 
 /**
  * A POST of [body] to Twitch's GQL endpoint [url] the way the web player sends it: as [clientId], signed in with
@@ -67,7 +107,7 @@ internal suspend fun OkHttpClient.postGql(
     headers: Map<String, String> = emptyMap(),
     error: (status: Int, text: String) -> String = { status, _ -> "Twitch answered $status" },
 ): String {
-    val (code, text) = newCall(gqlRequest(url, clientId, body, auth, headers)).await().use { it.code to it.body.string() }
+    val (code, text) = answer(gqlRequest(url, clientId, body, auth, headers))
     if (code !in 200..299) throw TwitchApiException(code, error(code, text))
     return text
 }
@@ -75,7 +115,7 @@ internal suspend fun OkHttpClient.postGql(
 /** The `data` object of a GQL answer [text]; throws [TwitchApiException] (200) when the answer has none. */
 internal fun gqlData(text: String): JsonObject {
     val root = TwitchJson.parseToJsonElement(text) as? JsonObject ?: throw TwitchApiException(200, "Unexpected answer")
-    return root["data"] as? JsonObject ?: throw TwitchApiException(200, "No data from Twitch")
+    return root.obj("data") ?: throw TwitchApiException(200, "No data from Twitch")
 }
 
 private val GQL_BODY_TYPE = "text/plain;charset=UTF-8".toMediaType()

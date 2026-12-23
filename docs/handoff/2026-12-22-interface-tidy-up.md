@@ -18,8 +18,7 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
   `MenuEntry` for a menu action with its icon; `EdgeRow` for a row that scrolls sideways in a list with 16 dp margins;
   `ChipRow` for chips on several lines.
 - Side pane (AppNav): 840 dp wide and 480 dp high. By width alone every larger phone on its side got it.
-- `LightStatusBarIcons` where the status bar lies over black (channel in portrait, multi-view). It waits a frame, because
-  MainActivity sets the icons for the theme in the same one.
+- `LightStatusBarIcons` where the status bar lies over black (channel in portrait, multi-view); MainActivity sets the icons.
 - A row whose buttons belong at the end gives its text `Row(Modifier.weight(1f)) { Text(weight(1f, fill = false)) … }`.
   `weight(1f, fill = false)` beside a tiny spacer doesn't hand on the room the text leaves, and the buttons bunch up.
 - `BrowseViewModel.typed` is the search box's text; `state` arrives a moment later, which lost letters.
@@ -30,7 +29,8 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - The controls over the video stay while the player's menu is open (`WhileOpen`, also in past videos): the menu closes with
   them.
 - `AppDropdownMenu(fromEdge = …)` for a menu whose button sits at the screen's right edge.
-- `canTurnScreen()` hides the full screen button where Android 16 ignores an app's orientation (600 dp and wider).
+- `rememberFullscreenToggle` is null, and the full screen button hidden, where Android 16 ignores an app's orientation
+  (600 dp and wider).
 - Left alone on purpose: the points bar and its buttons above chat, the stats boxes, the category grid, the animations.
 
 ## To check on a phone

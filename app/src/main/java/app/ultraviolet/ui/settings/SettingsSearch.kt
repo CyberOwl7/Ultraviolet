@@ -1,12 +1,15 @@
 package app.ultraviolet.ui.settings
 
-import app.ultraviolet.R
 import java.text.Normalizer
 
 /** A [SearchEntry] in the app's language. */
 internal data class SearchText(val name: String, val summary: String? = null, val of: String? = null) {
     /** As the results show it: "Message times: With the date", or just the name. */
     val title: String get() = if (of != null) "$of: $name" else name
+
+    // Folded once: the search goes through all of them for every letter typed.
+    val foldedName by lazy { SettingsSearch.fold(name) }
+    val foldedSummary by lazy { SettingsSearch.fold(summary.orEmpty()) }
 }
 
 /** The search on Settings' main list: which pages show a text, found by any part of it (case and accents ignored). */
@@ -32,25 +35,24 @@ internal object SettingsSearch {
         if (q.isEmpty()) return emptyList()
         val wordStart = Regex("""(?<![\p{L}\p{N}])""" + Regex.escape(q))
         class Hit(val page: SettingsPage, val text: SearchText, val index: Int) {
-            val name = fold(text.name)
-            val summary = fold(text.summary.orEmpty())
             val rank = when {
-                wordStart.containsMatchIn(name) -> 0
-                q in name -> 1
-                wordStart.containsMatchIn(summary) -> 2
-                q in summary -> 3
+                wordStart.containsMatchIn(text.foldedName) -> 0
+                q in text.foldedName -> 1
+                wordStart.containsMatchIn(text.foldedSummary) -> 2
+                q in text.foldedSummary -> 3
                 else -> null
             }
         }
         return texts.flatMap { (page, list) -> list.mapIndexed { i, t -> Hit(page, t, i) } }
             .filter { it.rank != null }
-            .sortedWith(compareBy({ it.rank }, { it.index > 0 }, { !it.name.startsWith(q) }, { it.name.length }))
+            .sortedWith(compareBy({ it.rank }, { it.index > 0 }, { !it.text.foldedName.startsWith(q) }, { it.text.foldedName.length }))
             .map { it.page to it.text }
             .distinct()
             .take(limit)
     }
 
-    private fun fold(s: String): String =
+    /** Lower case, accents off. */
+    fun fold(s: String): String =
         Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
 
     private val PLACEHOLDER = Regex("""%\d+\$[sd]|%[sd]""")

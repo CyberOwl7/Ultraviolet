@@ -1,20 +1,19 @@
 package app.ultraviolet.twitch.gql
 
 import app.ultraviolet.twitch.TwitchApiException
+import app.ultraviolet.twitch.gqlPersisted
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.publicapi.ViewerGql.Companion.isIntegrity
 import app.ultraviolet.twitch.publicapi.ViewerGql.Companion.parseResponse
-import kotlinx.serialization.json.JsonArray
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlinx.coroutines.async
@@ -183,16 +182,7 @@ class DropsGql(
         integrityToken: IntegrityToken? = null,
         variables: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
-        val body = buildJsonObject {
-            put("operationName", operation)
-            putJsonObject("variables", variables)
-            putJsonObject("extensions") {
-                putJsonObject("persistedQuery") {
-                    put("version", 1)
-                    put("sha256Hash", hash)
-                }
-            }
-        }
+        val body = gqlPersisted(operation, hash, variables)
         val text = http.postGql(gqlUrl, integrityToken?.clientId ?: clientId, body, auth = token, headers = integrityToken?.headers().orEmpty()) { _, t -> t.take(200) }
         return parseResponse(text)
     }
@@ -209,8 +199,8 @@ class DropsGql(
         fun parseInventory(data: JsonObject): DropsInventory {
             val inventory = data.obj("currentUser")?.obj("inventory") ?: return DropsInventory(emptyList())
             // One entry per ID, here and below: the drops window keys its rows by them (a repeated key would crash it).
-            val campaigns = inventory.arr("dropCampaignsInProgress").mapNotNull { campaign(it) }.distinctBy { it.id }
-            val earned = inventory.arr("gameEventDrops").mapNotNull { e ->
+            val campaigns = inventory.objects("dropCampaignsInProgress").mapNotNull { campaign(it) }.distinctBy { it.id }
+            val earned = inventory.objects("gameEventDrops").mapNotNull { e ->
                 val id = e.str("id") ?: return@mapNotNull null
                 EarnedReward(id, e.str("name").orEmpty(), e.str("imageURL"), millis(e.str("lastAwardedAt")))
             }.sortedByDescending { it.awardedAtMillis ?: 0L }.distinctBy { it.id }
@@ -218,7 +208,7 @@ class DropsGql(
         }
 
         fun parseDashboard(data: JsonObject): List<DropCampaign> =
-            data.obj("currentUser")?.arr("dropCampaigns").orEmpty().mapNotNull { campaign(it) }.distinctBy { it.id }
+            data.obj("currentUser")?.objects("dropCampaigns").orEmpty().mapNotNull { campaign(it) }.distinctBy { it.id }
 
         fun parseSession(data: JsonObject): DropSession? {
             val s = data.obj("currentUser")?.obj("dropCurrentSession") ?: return null
@@ -232,7 +222,7 @@ class DropsGql(
         }
 
         fun parseClaim(data: JsonObject): DropClaimResult {
-            val payload = data["claimDropRewards"] as? JsonObject ?: return DropClaimResult.Failed("No answer from Twitch")
+            val payload = data.obj("claimDropRewards") ?: return DropClaimResult.Failed("No answer from Twitch")
             val status = payload.str("status").orEmpty()
             return when {
                 status.equals("ELIGIBLE_FOR_ALL", ignoreCase = true) -> DropClaimResult.Claimed
@@ -246,7 +236,7 @@ class DropsGql(
         private fun campaign(c: JsonObject): DropCampaign? {
             val id = c.str("id") ?: return null
             val game = c.obj("game")
-            val drops = c.arr("timeBasedDrops").mapNotNull { d ->
+            val drops = c.objects("timeBasedDrops").mapNotNull { d ->
                 val dropId = d.str("id") ?: return@mapNotNull null
                 val self = d.obj("self")
                 val required = d.int("requiredMinutesWatched") ?: 0
@@ -262,7 +252,7 @@ class DropsGql(
                     preconditionsMet = self?.bool("hasPreconditionsMet"),
                     startAtMillis = millis(d.str("startAt")),
                     endAtMillis = millis(d.str("endAt")),
-                    rewards = d.arr("benefitEdges").mapNotNull { edge ->
+                    rewards = d.objects("benefitEdges").mapNotNull { edge ->
                         val b = edge.obj("benefit") ?: return@mapNotNull null
                         DropReward(b.str("id").orEmpty(), b.str("name").orEmpty(), b.str("imageAssetURL"))
                     },
@@ -285,10 +275,6 @@ class DropsGql(
 
         private fun millis(text: String?): Long? = text?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
-        private fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
-        private fun JsonObject.arr(key: String): List<JsonObject> = (this[key] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
-        private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.let { it.longOrNull ?: it.doubleOrNull?.toLong() }?.toInt()
-        private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
+        private fun JsonObject.int(key: String): Int? = long(key)?.toInt()
     }
 }

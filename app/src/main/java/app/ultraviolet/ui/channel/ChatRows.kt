@@ -38,26 +38,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import android.content.ClipData
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.TextLayoutResult
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.TwitchPurple
+import app.ultraviolet.ui.theme.isDark
 import app.ultraviolet.ui.theme.twitchPurpleText
-import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -90,6 +84,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.rememberCopy
 
 // Rendering of the chat lines that aren't plain messages (cards for subs, raids, announcements, redemptions on your
 // own channel) and the bits that go in front of a message (time, the channel it came from). ChatList places them.
@@ -98,13 +93,10 @@ import app.ultraviolet.ui.common.AppMenuItem
 val canBlur: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /**
- * "14:05", "2:05:09 PM", ... as Settings › Chat says, in 12 or 24 hours and with the date order of Settings ›
- * Appearance › Date and time (the phone's by default); null for no time.
+ * For "14:05", "2:05:09 PM", ... as Settings › Chat says, in 12 or 24 hours and with the date order of Settings ›
+ * Appearance › Date and time (the phone's by default); null for no time. The settings are read each call, the
+ * formatter is reused.
  */
-fun formatChatTime(context: Context, millis: Long, style: TimestampStyle): String? =
-    chatTimeFormatter(context, style)?.format(Instant.ofEpochMilli(millis))
-
-/** The formatter [formatChatTime] uses (null for no time): the settings are read each call, the formatter is reused. */
 fun chatTimeFormatter(context: Context, style: TimestampStyle): DateTimeFormatter? {
     if (style == TimestampStyle.None) return null
     val prefs = app.ultraviolet.settings.AppDateTime
@@ -155,7 +147,7 @@ fun chatPrefix(
                 SpanStyle(
                     color = if (tag.color.isSpecified) tag.color else muted,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = (fontSize.value * 0.85f).sp,
+                    fontSize = fontSize * LABEL_SIZE,
                 ),
             ) { append(tag.name + " · ") }
             app.ultraviolet.chat.SharedMarker.None -> Unit
@@ -205,19 +197,18 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
             .clip(RoundedCornerShape(10.dp))
             .background(accent.copy(alpha = 0.14f))
             .drawBehind { drawRect(accent, size = Size(3.dp.toPx(), size.height)) }
-            .then(opens)
-            .alpha(if (line.historical) 0.7f else 1f),
+            .then(opens),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(eventIcon(info.category), null, tint = accent, modifier = Modifier.padding(start = 11.dp, top = 8.dp).size(18.dp))
         Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 7.dp)) {
             if (tag != null) {
-                ChatLabel(AnnotatedString(stringResource(R.string.chat_shared_from, tag.name)), fontSize, MaterialTheme.colorScheme.outline)
+                ChatLabel(stringResource(R.string.chat_shared_from, tag.name), fontSize, MaterialTheme.colorScheme.outline)
             }
             Text(headline(line), fontSize = fontSize, lineHeight = fontSize * LINE_HEIGHT, fontWeight = FontWeight.SemiBold)
             if (line.recipients.isNotEmpty()) {
                 ChatLabel(
-                    AnnotatedString(pluralStringResource(R.plurals.chat_gift_recipients, line.recipients.size, line.recipients.size, line.recipients.joinToString(", "))),
+                    pluralStringResource(R.plurals.chat_gift_recipients, line.recipients.size, line.recipients.size, line.recipients.joinToString(", ")),
                     fontSize, MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3,
                 )
             }
@@ -232,7 +223,7 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
                     )
                 } else {
                     // The viewer's words with their Twitch and 7TV/BTTV/FFZ emotes, as in a normal chat line.
-                    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val dark = MaterialTheme.colorScheme.isDark
                     val (text, inline) = remember(m, fontSize, dark, Cheers.version) { buildMessageText(m, fontSize, dark) }
                     Text(
                         text,
@@ -245,11 +236,16 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor) {
                 }
             }
         }
-        if (decor.onDismiss != null) {
-            IconButton(onClick = { decor.onDismiss.invoke(line.key) }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
-            }
-        }
+        DismissButton(line, decor)
+    }
+}
+
+/** The ✕ of a card, where cards can be dismissed. */
+@Composable
+private fun DismissButton(line: ChatLine, decor: ChatDecor) {
+    val dismiss = decor.onDismiss ?: return
+    IconButton(onClick = { dismiss(line.key) }, modifier = Modifier.size(32.dp)) {
+        Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -322,11 +318,7 @@ fun RedemptionRow(line: ChatRedemptionLine, fontSize: TextUnit, decor: ChatDecor
             )
             if (line.input.isNotBlank()) Text(line.input, fontSize = fontSize, lineHeight = fontSize * LINE_HEIGHT)
         }
-        if (decor.onDismiss != null) {
-            IconButton(onClick = { decor.onDismiss.invoke(line.key) }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
-            }
-        }
+        DismissButton(line, decor)
     }
 }
 
@@ -361,18 +353,16 @@ fun PowerUpHeader(type: String, m: ChatMessage, decor: ChatDecor, fontSize: Text
     val bits = type in app.ultraviolet.twitch.publicapi.ChannelPoints.BITS_POWER_UP_TYPES || price?.bits != null
     val amount = (if (bits) price?.bits else price?.points)?.let { compactCount(it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        ChatLabel(AnnotatedString("$what · "), fontSize, MaterialTheme.colorScheme.tertiary)
+        ChatLabel("$what · ", fontSize, MaterialTheme.colorScheme.tertiary)
         Icon(
             if (bits) Icons.Default.Diamond else Icons.Default.Stars,
             stringResource(if (bits) R.string.chat_bits else R.string.chat_points),
             Modifier.size(with(LocalDensity.current) { (fontSize * LABEL_SIZE).toDp() }),
             tint = if (bits) twitchPurpleText else MaterialTheme.colorScheme.tertiary,
         )
-        if (amount != null) ChatLabel(AnnotatedString(" $amount"), fontSize, MaterialTheme.colorScheme.tertiary)
+        if (amount != null) ChatLabel(" $amount", fontSize, MaterialTheme.colorScheme.tertiary)
     }
 }
-
-/** Twitch's colour for Bits. */
 
 /**
  * A message's whole text: time and channel marker (see [chatPrefix]), then [buildChatText] with the badges of
@@ -426,7 +416,7 @@ fun chatLineText(
 fun Modifier.channelStripe(decor: ChatDecor, channelId: String?): Modifier {
     if (!decor.markAllChannels || channelId == null) return this
     val color = decor.channels[channelId]?.color?.takeIf { it.isSpecified } ?: return this
-    return this.drawBehind { drawRect(color, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }.padding(start = 6.dp)
+    return this.drawBehind { drawRect(color, size = Size(3.dp.toPx(), size.height)) }.padding(start = 6.dp)
 }
 
 /**
@@ -441,7 +431,7 @@ fun ChatLineBody(
     onTextLayout: (TextLayoutResult) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val lineHeight = (fontSize.value * 1.45f).sp
+    val lineHeight = fontSize * LINE_HEIGHT
     val laidOut: (TextLayoutResult) -> Unit = { placeNamePaints(it); onTextLayout(it) } // 7TV paints: NamePaints.kt
     val split = if (canBlur) remember(text) { splitForBlur(text) } else null
     if (split == null) {
@@ -469,27 +459,18 @@ fun insertText(value: androidx.compose.ui.text.input.TextFieldValue, text: Strin
  * was sent is on top.
  */
 @Composable
-fun MessageMenuExtras(m: ChatMessage, onDismiss: () -> Unit, onReply: (ChatMessage) -> Unit, decor: ChatDecor, showUserCard: Boolean) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+fun MessageMenuExtras(m: ChatMessage, onDismiss: () -> Unit, onReply: ((ChatMessage) -> Unit)?, decor: ChatDecor, showUserCard: Boolean) {
+    val copy = rememberCopy()
     AppMenuItem(
         text = { Text(formatFullTime(LocalContext.current, m.sentAtMillis()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline) },
         onClick = {},
         enabled = false,
     )
     // Only where one can write: not for guests, nor in a past video's chat.
-    decor.onMention?.let { mention ->
-        MenuEntry(R.string.chat_reply, Icons.AutoMirrored.Filled.Reply) { onDismiss(); onReply(m) }
-        MenuEntry(R.string.chat_mention, Icons.Default.AlternateEmail) { onDismiss(); mention(m) }
-    }
-    MenuEntry(R.string.chat_copy, Icons.Default.ContentCopy) {
-        onDismiss()
-        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.displayName, m.text))) }
-    }
-    MenuEntry(R.string.chat_copy_name, Icons.Default.Person) {
-        onDismiss()
-        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(m.login, m.login))) }
-    }
+    onReply?.let { reply -> MenuEntry(R.string.chat_reply, Icons.AutoMirrored.Filled.Reply) { onDismiss(); reply(m) } }
+    decor.onMention?.let { mention -> MenuEntry(R.string.chat_mention, Icons.Default.AlternateEmail) { onDismiss(); mention(m) } }
+    MenuEntry(R.string.chat_copy, Icons.Default.ContentCopy) { onDismiss(); copy(m.displayName, m.text) }
+    MenuEntry(R.string.chat_copy_name, Icons.Default.Person) { onDismiss(); copy(m.login, m.login) }
     if (m.text.isNotBlank()) {
         val context = LocalContext.current
         MenuEntry(R.string.translate_message, Icons.Default.Translate) {

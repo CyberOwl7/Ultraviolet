@@ -35,9 +35,11 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.obs.ObsClient
 import app.ultraviolet.ui.common.LiveBadge
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.common.uptime
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.clock
+import java.time.Instant
 
 /** Twitch's commercial lengths (the channel's maximum caps the longer ones). */
 private val AD_LENGTHS = listOf(30, 60, 90, 120, 150, 180)
@@ -48,7 +50,6 @@ internal fun OverviewTab(vm: StreamManagerViewModel, obsVm: ObsViewModel, openOb
     val state = vm.overview.collected()
     val info = vm.info.collected()
     val obs = obsVm.state.collected()
-    val now = rememberNow()
     var runAdDialog by rememberSaveable { mutableStateOf(false) }
     var markerDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -62,7 +63,7 @@ internal fun OverviewTab(vm: StreamManagerViewModel, obsVm: ObsViewModel, openOb
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             LiveBadge()
                             Text(pluralStringResource(R.plurals.overview_viewers, stream.viewerCount, compactCount(stream.viewerCount)))
-                            uptime(stream.startedAt).takeIf { it.isNotEmpty() }?.let { Text(stringResource(R.string.overview_uptime, it)) }
+                            Uptime(stream.startedAt)
                         }
                         Text(stream.title, style = MaterialTheme.typography.bodyLarge)
                         if (stream.gameName.isNotBlank()) Text(stream.gameName, color = MaterialTheme.colorScheme.primary)
@@ -80,6 +81,7 @@ internal fun OverviewTab(vm: StreamManagerViewModel, obsVm: ObsViewModel, openOb
         item {
             SectionCard(stringResource(R.string.overview_ads)) {
                 val ads = state.adSchedule
+                val now = rememberNow() // here, so the countdown draws only this card again
                 val nowSec = now / 1000
                 val breakEnds = state.adBreakEndsAt
                 if (breakEnds != null && breakEnds > now) {
@@ -170,6 +172,12 @@ internal fun OverviewTab(vm: StreamManagerViewModel, obsVm: ObsViewModel, openOb
             onDismiss = { markerDialog = false },
         )
     }
+}
+
+@Composable
+private fun Uptime(startedAt: String) {
+    val text = uptime(startedAt, Instant.ofEpochMilli(rememberNow()))
+    if (text.isNotEmpty()) Text(stringResource(R.string.overview_uptime, text))
 }
 
 /** Choosing the length is also the confirmation: running an ad can't be undone. */

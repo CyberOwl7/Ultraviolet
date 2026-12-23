@@ -4,11 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,10 +30,13 @@ import app.ultraviolet.chat.MeStyle
 import app.ultraviolet.chat.SharedMarker
 import app.ultraviolet.chat.TimestampStyle
 import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.twitch.emotes.EmoteProvider
+import app.ultraviolet.ui.common.ChipChoices
 import app.ultraviolet.ui.common.ChipRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.math.abs
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -50,7 +49,7 @@ class ChatDisplayViewModel @Inject constructor(
 ) : ViewModel() {
     val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, ChatDisplayPrefs())
     /** 7TV is on (Settings › Emotes): its paints and badges can be shown. */
-    val sevenTv = sevenTvOn(appSettings).stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val sevenTv = appSettings.emoteProviders.map { EmoteProvider.SevenTv in it }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     fun setStvPaints(on: Boolean) = viewModelScope.launch { settings.setStvPaints(on) }
     val webLogin = webLogin.login
 
@@ -80,6 +79,7 @@ internal fun LazyListScope.chatDisplaySettings() {
 private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val webLogin by vm.webLogin.collectAsStateWithLifecycle()
+    val sevenTv by vm.sevenTv.collectAsStateWithLifecycle()
     val openWebLogin = app.ultraviolet.ui.nav.LocalAppActions.current.openWebLogin
     Column {
         Heading(stringResource(R.string.settings_heading_messages))
@@ -144,22 +144,18 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         }
         if (prefs.hiddenBadgeSets.isNotEmpty()) {
             Hint(stringResource(R.string.settings_hidden_badges))
-            ChipRow(Modifier.padding(horizontal = 16.dp)) {
-                prefs.hiddenBadgeSets.sorted().forEach { set ->
-                    InputChip(
-                        selected = false,
-                        onClick = { vm.showSet(set) },
-                        label = { Text(set) },
-                        trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.settings_show_badge_again, set), Modifier.size(16.dp)) },
-                    )
-                }
-            }
+            RemovableChips(prefs.hiddenBadgeSets.sorted(), { it }, R.string.settings_show_badge_again) { vm.showSet(it) }
         }
         Label(stringResource(R.string.settings_chat_text_size_title))
         ScaleChoices(CHAT_TEXT_SCALES, prefs.textScale, vm::setTextScale)
         Label(stringResource(R.string.settings_badge_size_title))
         ScaleChoices(BADGE_SCALES, prefs.badgeScale, vm::setBadgeScale)
-        StvPaintsSwitch(prefs, vm)
+        // Shown off while 7TV itself is off, and then does nothing.
+        SwitchRow(
+            stringResource(R.string.settings_stv_paints),
+            stringResource(if (sevenTv) R.string.settings_stv_paints_summary else R.string.settings_stv_paints_needs_7tv),
+            prefs.stvPaints && sevenTv,
+        ) { on -> if (sevenTv) vm.setStvPaints(on) }
 
         // How long chat stays connected with the app in the background (BackgroundChat).
         Label(stringResource(R.string.settings_chat_background), stringResource(R.string.settings_chat_background_summary))

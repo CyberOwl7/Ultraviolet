@@ -48,6 +48,7 @@ import app.ultraviolet.settings.ColourTheme
 import app.ultraviolet.settings.Hemisphere
 import app.ultraviolet.settings.ThemeMode
 import app.ultraviolet.settings.UiScales
+import app.ultraviolet.ui.theme.isDark
 import app.ultraviolet.ui.theme.swatchOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -156,7 +157,7 @@ private fun SwatchGroup(title: String, colours: List<ColourTheme>, picked: Colou
 /** A circle in the theme's accent (for this light/dark), its name below; the picked one ringed and ticked. */
 @Composable
 private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePrefs, modifier: Modifier, onClick: () -> Unit) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dark = MaterialTheme.colorScheme.isDark
     val fill = swatchOf(colour, dark, LocalContext.current, prefs)
     val mark = if (fill.luminance() > 0.5f) Color.Black else Color.White
     Column(
@@ -220,6 +221,6 @@ private val ColourTheme.label: Int
 /** A size in percent of the phone's own ("Default" at 100); tap for the list. */
 @Composable
 private fun PercentRow(@StringRes title: Int, current: Int, options: List<Int>, onChoose: (Int) -> Unit) =
-    ChoiceMenuRow(title, current, if (current in options) options else (options + current).sorted(), {
+    ChoiceMenuRow(title, current, options.including(current), {
         if (it == 100) stringResource(R.string.appearance_size_default) else stringResource(R.string.appearance_size_percent, it)
     }, onChoose)

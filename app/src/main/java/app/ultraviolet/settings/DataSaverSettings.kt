@@ -114,11 +114,11 @@ class DataSaverSettings @Inject constructor(@ApplicationContext private val cont
     val prefs: Flow<DataSaverPrefs> = context.dataSaverSettings.data.map { p ->
         val d = DataSaverPrefs()
         DataSaverPrefs(
-            action = MeteredAction.entries.firstOrNull { it.name == p[actionKey] } ?: d.action,
+            action = enumOr(p[actionKey], d.action),
             maxVideoKbps = p[kbpsKey] ?: d.maxVideoKbps,
             resumeUnmetered = p[resumeKey] ?: d.resumeUnmetered,
             dailyCapMb = p[capKey] ?: d.dailyCapMb,
-            capAction = CapAction.entries.firstOrNull { it.name == p[capActionKey] } ?: d.capAction,
+            capAction = enumOr(p[capActionKey], d.capAction),
         )
     }.distinctUntilChanged()
 

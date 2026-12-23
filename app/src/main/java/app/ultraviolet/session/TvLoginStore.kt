@@ -11,6 +11,8 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.twitch.auth.DeviceCode
 import app.ultraviolet.twitch.auth.DeviceCodeAuth
 import app.ultraviolet.twitch.auth.DeviceCodeResult
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.gql.TvGqlRouting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -72,7 +74,7 @@ class TvLoginStore @Inject constructor(
     /** The token, when it belongs to [accountUserId] (the app's login). */
     fun tokenFor(accountUserId: String?): String? = token?.takeIf { accountUserId != null && userId == accountUserId }
 
-    fun currentAccountId(): String? = (session.get().state.value as? SessionState.LoggedIn)?.account?.userId
+    fun currentAccountId(): String? = session.get().account?.userId
 
     /** Starts the device-code flow for the TV client: the code to approve on twitch.tv/activate. */
     suspend fun start(): DeviceCode = auth.start(SCOPES)
@@ -123,34 +125,36 @@ class TvLoginStore @Inject constructor(
     /** Refreshes the token a while before it expires, for as long as the app runs. */
     private suspend fun keepFresh() {
         while (true) {
-            val p = store.data.first()
-            val expires = p[expiresKey]
-            val refresh = p[refreshKey]?.let(cipher::decrypt)
-            if (token != null && refresh != null && expires != null && expires > 0) {
-                val left = expires * 1000 - System.currentTimeMillis()
-                if (left < REFRESH_BEFORE_MS) {
-                    val before = token
-                    runCatching { auth.refresh(refresh) }
-                        .onSuccess { t ->
-                            val kept = changing.withLock {
-                                (token == before).also { same ->
-                                    if (same) save(t.accessToken, t.refreshToken ?: refresh, t.expiresAtEpochSeconds, userId.orEmpty(), _login.value.orEmpty())
-                                }
-                            }
-                            // Disconnected or logged out while Twitch answered: keeping the new token would
-                            // bring the login back. It goes the way of the old one.
-                            if (!kept) auth.revoke(t.accessToken)
-                        }
-                        .onFailure { e ->
-                            DebugLog.warn(TAG, "TV login not refreshed (${e.javaClass.simpleName})")
-                            // Expired and Twitch no longer takes it (revoked, password changed): drop it, so Settings
-                            // doesn't show it as connected and mutations stop trying it first.
-                            if (left <= 0) dropIfRejected()
-                        }
-                }
-            }
+            // A write that failed (storage full, keystore) is tried again the next time round.
+            catching { refreshIfDue() }.orElse { e -> DebugLog.warn(TAG, "TV login not checked (${e.javaClass.simpleName})") }
             delay(CHECK_EVERY_MS)
         }
+    }
+
+    private suspend fun refreshIfDue() {
+        val p = store.data.first()
+        val before = token ?: return
+        val expires: Long = p[expiresKey] ?: return
+        val left = expires * 1000 - System.currentTimeMillis()
+        if (expires <= 0 || left >= REFRESH_BEFORE_MS) return
+        val refresh = p[refreshKey]?.let(cipher::decrypt) ?: return
+        runCatching { auth.refresh(refresh) }
+            .onSuccess { t ->
+                val kept = changing.withLock {
+                    (token == before).also { same ->
+                        if (same) save(t.accessToken, t.refreshToken ?: refresh, t.expiresAtEpochSeconds, userId.orEmpty(), _login.value.orEmpty())
+                    }
+                }
+                // Disconnected or logged out while Twitch answered: keeping the new token would bring the login
+                // back. It goes the way of the old one.
+                if (!kept) auth.revoke(t.accessToken)
+            }
+            .onFailure { e ->
+                DebugLog.warn(TAG, "TV login not refreshed (${e.javaClass.simpleName})")
+                // Expired and Twitch no longer takes it (revoked, password changed): drop it, so Settings doesn't
+                // show it as connected and mutations stop trying it first.
+                if (left <= 0) dropIfRejected()
+            }
     }
 
     /** Forgets the TV login when Twitch says its token is no good (a network error keeps it). */

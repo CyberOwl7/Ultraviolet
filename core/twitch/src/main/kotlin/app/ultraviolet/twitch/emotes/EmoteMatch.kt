@@ -54,7 +54,14 @@ data class EmoteMatch(val tier: Int, val exactCase: Boolean, val at: Int, val sp
         private fun wordStarts(name: String, q: String): Int? {
             val starts = name.indices.filter { isWordStart(name, it) && name[it].isLetterOrDigit() }
             if (starts.size < 2) return null
-            fun end(part: Int) = if (part + 1 < starts.size) starts[part + 1] else name.length
+            // How many letters of q[qi..] word [part] starts with.
+            fun common(qi: Int, part: Int): Int {
+                val start = starts[part]
+                val end = if (part + 1 < starts.size) starts[part + 1] else name.length
+                var n = 0
+                while (qi + n < q.length && start + n < end && name[start + n].equals(q[qi + n], ignoreCase = true)) n++
+                return n
+            }
             // From word [part] on, can q[qi..] be split into word starts? Backtracking, with each (qi, part) that failed
             // remembered: names with many one-letter words ("a_b_c_d_…") would otherwise take exponential time, and
             // this runs on every keystroke for every emote.
@@ -63,23 +70,12 @@ data class EmoteMatch(val tier: Int, val exactCase: Boolean, val at: Int, val sp
                 if (qi == q.length) return true
                 val state = qi * (starts.size + 1) + part
                 if (state in failed) return false
-                for (p in part until starts.size) {
-                    var common = 0
-                    val s = starts[p]
-                    while (qi + common < q.length && s + common < end(p) && name[s + common].equals(q[qi + common], ignoreCase = true)) common++
-                    for (k in common downTo 1) if (match(qi + k, p + 1)) return true
-                }
+                for (p in part until starts.size) for (k in common(qi, p) downTo 1) if (match(qi + k, p + 1)) return true
                 failed += state
                 return false
             }
-            for (p in starts.indices) {
-                val s = starts[p]
-                if (!name[s].equals(q[0], ignoreCase = true)) continue
-                var common = 0
-                while (common < q.length && s + common < end(p) && name[s + common].equals(q[common], ignoreCase = true)) common++
-                // At least two words: one word alone is tier 1 or 2.
-                for (k in minOf(common, q.length - 1) downTo 1) if (match(k, p + 1)) return s
-            }
+            // At least two words: one word alone is tier 1 or 2.
+            for (p in starts.indices) for (k in minOf(common(0, p), q.length - 1) downTo 1) if (match(k, p + 1)) return starts[p]
             return null
         }
 

@@ -7,9 +7,11 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsService
 import androidx.core.net.toUri
+import app.ultraviolet.R
 
 /**
  * Opens web pages in the phone's browser, never in an app that claims the address.
@@ -40,6 +42,13 @@ object Browser {
             .map { it.serviceInfo.packageName }
             .toSet()
         return browsers.firstOrNull { it in withCustomTabs } ?: browsers.first()
+    }
+
+    /** [open], with a note when there is no browser. */
+    fun openOrTell(context: Context, url: String) = openOrTell(context, url.toUri())
+
+    fun openOrTell(context: Context, uri: Uri) {
+        if (!open(context, uri)) Toast.makeText(context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
     }
 
     /** Opens [url] in a browser tab. False if there is no browser to open it in. */

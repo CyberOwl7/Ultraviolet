@@ -41,6 +41,7 @@ import app.ultraviolet.ui.home.HomePrefs
 import app.ultraviolet.ui.home.SwipeZones
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.mutableFloatStateOf
+import app.ultraviolet.ui.common.ChipChoices
 import kotlin.math.roundToInt
 import app.ultraviolet.ui.nav.LocalAppActions
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -88,8 +89,7 @@ class NavSettingsViewModel @Inject constructor(
 }
 
 /** Go-live notification timing, under the go-live switch: interval, quiet hours, muted channels. */
-internal fun LazyListScope.notificationTimerSettings(enabled: Boolean) {
-    if (!enabled) return
+internal fun LazyListScope.notificationTimerSettings() {
     item(key = "notify-interval") {
         val vm: NavSettingsViewModel = hiltViewModel()
         val p by vm.notify.collectAsStateWithLifecycle()

@@ -60,6 +60,8 @@ data class BrowseState(
     val creator: ChannelSearchResult? = null,
     val searchCategories: List<Category> = emptyList(),
     val searching: Boolean = false,
+    /** Why the last search didn't work. */
+    val searchError: String? = null,
     val refreshing: Boolean = false,
     val error: String? = null,
     val loadedAtMs: Long = 0,
@@ -265,14 +267,8 @@ class BrowseViewModel @Inject constructor(
             return
         }
         openJob = viewModelScope.launch {
-            val live = try {
-                helix.searchChannels(login, first = 20).firstOrNull { it.login.equals(login, ignoreCase = true) }?.isLive
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            open(login, live ?: true)
+            val found = catching { helix.searchChannels(login, first = 20) }.orElse { emptyList() }
+            open(login, found.firstOrNull { it.login.equals(login, ignoreCase = true) }?.isLive ?: true)
         }
     }
 
@@ -281,7 +277,7 @@ class BrowseViewModel @Inject constructor(
         // Typing replaces a tag search.
         if (query.isNotEmpty()) clearTag()
         typed = query
-        _state.update { it.copy(query = query) }
+        _state.update { it.copy(query = query, searchError = null) }
         searchJob?.cancel()
         openJob?.cancel()
         val q = query.trim()
@@ -308,12 +304,15 @@ class BrowseViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(error = NetworkDiagnostics.explain(context, e)) }
+                _state.update { it.copy(searchError = NetworkDiagnostics.explain(context, e)) }
             } finally {
                 _state.update { it.copy(searching = false) }
             }
         }
     }
+
+    /** The typed search once more, after it failed. */
+    fun searchAgain() = search(typed)
 
     /** Live streams with [tag] (see [TagStreamSearch]); the text search is cleared. */
     fun searchTag(tag: String) {
@@ -324,7 +323,7 @@ class BrowseViewModel @Inject constructor(
         typed = ""
         _state.update {
             it.copy(
-                query = "", searchChannels = emptyList(), searchCategories = emptyList(), searching = false,
+                query = "", searchError = null, searchChannels = emptyList(), searchCategories = emptyList(), searching = false,
                 tag = clean, tagResults = it.tagResults?.takeIf { r -> r.tag.equals(clean, ignoreCase = true) }, tagLoading = true,
             )
         }

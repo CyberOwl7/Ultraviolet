@@ -66,7 +66,11 @@ object WebSessionCookies {
     fun restore(context: Context, token: String, ready: (Boolean) -> Unit) {
         WebLoginCleanup.clearWebView()
         runCatching { marker(context).writeText("1") }
-        val manager = runCatching { CookieManager.getInstance() }.getOrNull()
+        signIn(runCatching { CookieManager.getInstance() }.getOrNull(), token, ready)
+    }
+
+    /** Sets the cookie in [manager]'s store (null: there is none), then [ready]. */
+    private fun signIn(manager: CookieManager?, token: String, ready: (Boolean) -> Unit) {
         if (manager == null) {
             ready(false)
             return
@@ -122,16 +126,7 @@ object WebSessionCookies {
     fun restoreInProfile(context: Context, profile: String, token: String, ready: (Boolean) -> Unit) {
         wipeProfileStores(profile)
         runCatching { profileMarker(context, profile).writeText("1") }
-        val manager = runCatching { ProfileStore.getInstance().getOrCreateProfile(profile).cookieManager }.getOrNull()
-        if (manager == null) {
-            ready(false)
-            return
-        }
-        manager.setAcceptCookie(true)
-        manager.setCookie("https://www.twitch.tv", cookie(token)) { ok ->
-            manager.flush()
-            ready(ok)
-        }
+        signIn(runCatching { ProfileStore.getInstance().getOrCreateProfile(profile).cookieManager }.getOrNull(), token, ready)
     }
 
     /** Main thread. Everything [profile]'s web views held (cookies, site storage) goes. */

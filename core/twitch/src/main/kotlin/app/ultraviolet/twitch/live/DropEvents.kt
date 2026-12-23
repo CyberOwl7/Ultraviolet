@@ -1,5 +1,7 @@
 package app.ultraviolet.twitch.live
 
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.obj
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -25,7 +27,7 @@ object DropEvents {
 
     /** One message of the topic (its `type` and whole payload); null for other types or a payload missing the IDs. */
     fun parse(type: String, payload: JsonObject): DropEvent? = runCatching {
-        val data = payload["data"] as? JsonObject ?: return null
+        val data = payload.obj("data") ?: return null
         val dropId = data.text("drop_id") ?: return null
         val channelId = data.text("channel_id")
         when (type) {

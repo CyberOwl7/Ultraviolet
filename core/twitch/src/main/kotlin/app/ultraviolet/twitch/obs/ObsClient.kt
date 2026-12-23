@@ -3,10 +3,12 @@ package app.ultraviolet.twitch.obs
 import app.ultraviolet.twitch.live.LIVE_BACKOFF_SECONDS
 import app.ultraviolet.twitch.live.Reconnector
 import app.ultraviolet.twitch.live.TextSocket
-import app.ultraviolet.twitch.live.arr
-import app.ultraviolet.twitch.live.bool
-import app.ultraviolet.twitch.live.int
-import app.ultraviolet.twitch.live.long
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.int
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.str
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -26,13 +28,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import java.util.UUID
@@ -133,20 +133,28 @@ class ObsClient(
             } catch (e: TimeoutCancellationException) {
                 throw ObsNotConnectedException("OBS didn't answer $requestType")
             }
-            val status = response["requestStatus"]?.jsonObject ?: JsonObject(emptyMap())
+            val status = response.obj("requestStatus") ?: JsonObject(emptyMap())
             if (status.bool("result") != true) {
                 throw ObsRequestException(requestType, status.int("code") ?: 0, status.str("comment"))
             }
-            return response["responseData"] as? JsonObject ?: JsonObject(emptyMap())
+            return response.obj("responseData") ?: JsonObject(emptyMap())
         } finally {
             pending.remove(id)
         }
     }
 
+    /** [call], or null when OBS refuses it: what it asks about isn't there. */
+    private suspend fun callOrNull(requestType: String, data: JsonObject? = null): JsonObject? =
+        try {
+            call(requestType, data)
+        } catch (_: ObsRequestException) {
+            null
+        }
+
     suspend fun getSceneList(): ObsSceneList {
         val d = call("GetSceneList")
         // obs-websocket lists scenes bottom-up (sceneIndex 0 is the last one in OBS's Scenes dock).
-        val scenes = d.arr("scenes").mapNotNull { it as? JsonObject }
+        val scenes = d.objects("scenes")
             .sortedByDescending { it.int("sceneIndex") ?: 0 }
             .map { ObsScene(it.str("sceneName") ?: "", it.str("sceneUuid") ?: "") }
         return ObsSceneList(d.str("currentProgramSceneName"), scenes)
@@ -203,9 +211,6 @@ class ObsClient(
         )
     }
 
-    suspend fun getInputMute(inputName: String): Boolean =
-        call("GetInputMute", buildJsonObject { put("inputName", inputName) }).bool("inputMuted") ?: false
-
     /** Returns the new mute state. */
     suspend fun toggleInputMute(inputName: String): Boolean =
         call("ToggleInputMute", buildJsonObject { put("inputName", inputName) }).bool("inputMuted") ?: false
@@ -215,29 +220,25 @@ class ObsClient(
      * asks each one for its mute state; OBS refuses that for video-only inputs, which are left out.
      */
     suspend fun getAudioInputs(): List<ObsInput> {
-        val inputs = call("GetInputList").arr("inputs").mapNotNull { it as? JsonObject }
+        val inputs = call("GetInputList").objects("inputs")
         return coroutineScope {
             inputs.map { input ->
                 async {
                     val name = input.str("inputName") ?: return@async null
-                    val muted = try {
-                        getInputMute(name)
-                    } catch (_: ObsRequestException) {
-                        return@async null
-                    }
-                    ObsInput(name, input.str("inputUuid") ?: "", input.str("inputKind") ?: "", muted, getInputVolumeDb(name))
+                    val mute = callOrNull("GetInputMute", buildJsonObject { put("inputName", name) }) ?: return@async null
+                    ObsInput(
+                        name, input.str("inputUuid") ?: "", input.str("inputKind") ?: "",
+                        muted = mute.bool("inputMuted") ?: false,
+                        volumeDb = getInputVolumeDb(name),
+                    )
                 }
             }.awaitAll().filterNotNull()
         }
     }
 
     /** An input's volume in dB (OBS: -100 is silent, 0 is unchanged, up to +26), or null when it has none. */
-    suspend fun getInputVolumeDb(inputName: String): Double? =
-        try {
-            call("GetInputVolume", buildJsonObject { put("inputName", inputName) }).double("inputVolumeDb")
-        } catch (_: ObsRequestException) {
-            null
-        }
+    private suspend fun getInputVolumeDb(inputName: String): Double? =
+        callOrNull("GetInputVolume", buildJsonObject { put("inputName", inputName) })?.double("inputVolumeDb")
 
     suspend fun setInputVolumeDb(inputName: String, db: Double) {
         call("SetInputVolume", buildJsonObject {
@@ -256,11 +257,7 @@ class ObsClient(
 
     /** The preview scene; null outside studio mode (OBS refuses the request then). */
     suspend fun getCurrentPreviewScene(): String? =
-        try {
-            call("GetCurrentPreviewScene").let { it.str("sceneName") ?: it.str("currentPreviewSceneName") }
-        } catch (_: ObsRequestException) {
-            null
-        }
+        callOrNull("GetCurrentPreviewScene")?.let { it.str("sceneName") ?: it.str("currentPreviewSceneName") }
 
     suspend fun setCurrentPreviewScene(sceneName: String) {
         call("SetCurrentPreviewScene", buildJsonObject { put("sceneName", sceneName) })
@@ -272,20 +269,14 @@ class ObsClient(
     // ---- Transitions -------------------------------------------------------------------------------------------
 
     suspend fun getTransitions(): ObsTransitions = coroutineScope {
-        val currentRead = async {
-            try {
-                call("GetCurrentSceneTransition")
-            } catch (_: ObsRequestException) {
-                JsonObject(emptyMap())
-            }
-        }
+        val currentRead = async { callOrNull("GetCurrentSceneTransition") }
         val list = call("GetSceneTransitionList")
         val current = currentRead.await()
         ObsTransitions(
-            current = list.str("currentSceneTransitionName") ?: current.str("transitionName"),
-            durationMs = current.int("transitionDuration"),
-            fixed = current.bool("transitionFixed") ?: false,
-            transitions = list.arr("transitions").mapNotNull { it as? JsonObject }.mapNotNull { t ->
+            current = list.str("currentSceneTransitionName") ?: current?.str("transitionName"),
+            durationMs = current?.int("transitionDuration"),
+            fixed = current?.bool("transitionFixed") ?: false,
+            transitions = list.objects("transitions").mapNotNull { t ->
                 val name = t.str("transitionName") ?: return@mapNotNull null
                 ObsTransition(name, t.str("transitionKind") ?: "", t.bool("transitionFixed") ?: false)
             },
@@ -305,8 +296,7 @@ class ObsClient(
 
     /** [sceneName]'s sources, top of OBS's Sources dock first. */
     suspend fun getSceneItems(sceneName: String): List<ObsSceneItem> =
-        call("GetSceneItemList", buildJsonObject { put("sceneName", sceneName) }).arr("sceneItems")
-            .mapNotNull { it as? JsonObject }
+        call("GetSceneItemList", buildJsonObject { put("sceneName", sceneName) }).objects("sceneItems")
             .mapNotNull { i ->
                 val id = i.int("sceneItemId") ?: return@mapNotNull null
                 ObsSceneItem(id, i.str("sourceName") ?: "", i.bool("sceneItemEnabled") ?: true, i.int("sceneItemIndex") ?: 0, i.bool("isGroup") == true)
@@ -326,11 +316,7 @@ class ObsClient(
 
     /** Whether the replay buffer runs; null when OBS has none (it isn't turned on in OBS's output settings). */
     suspend fun getReplayBufferActive(): Boolean? =
-        try {
-            call("GetReplayBufferStatus").bool("outputActive") ?: false
-        } catch (_: ObsRequestException) {
-            null
-        }
+        callOrNull("GetReplayBufferStatus")?.let { it.bool("outputActive") ?: false }
 
     suspend fun startReplayBuffer() { call("StartReplayBuffer") }
     suspend fun stopReplayBuffer() { call("StopReplayBuffer") }
@@ -384,10 +370,10 @@ class ObsClient(
         // 1. Hello
         val hello = receive(socket, HANDSHAKE_TIMEOUT_MS) ?: return socket.outcome("OBS closed the connection")
         if (hello.int("op") != OP_HELLO) return Outcome.Lost("Not an obs-websocket v5 server")
-        val h = hello["d"]?.jsonObject ?: JsonObject(emptyMap())
+        val h = hello.obj("d") ?: JsonObject(emptyMap())
         val rpc = h.int("rpcVersion") ?: RPC_VERSION
         if (rpc < RPC_VERSION) return Outcome.Fatal(State.Reason.UNSUPPORTED, "rpcVersion $rpc")
-        val auth = h["authentication"] as? JsonObject
+        val auth = h.obj("authentication")
         if (auth != null && config.password.isEmpty()) {
             return Outcome.Fatal(State.Reason.AUTH_FAILED, "OBS asks for a password")
         }
@@ -419,8 +405,8 @@ class ObsClient(
         // 4. Events and responses until the socket closes
         while (true) {
             val text = socket.incoming.receiveCatching().getOrNull() ?: return socket.outcome("Connection to OBS lost")
-            val message = runCatching { JSON.parseToJsonElement(text).jsonObject }.getOrNull() ?: continue
-            val d = message["d"] as? JsonObject ?: continue
+            val message = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: continue
+            val d = message.obj("d") ?: continue
             when (message.int("op")) {
                 OP_EVENT -> _events.emit(parseEvent(d))
                 OP_REQUEST_RESPONSE -> d.str("requestId")?.let { pending[it]?.complete(d) }
@@ -434,7 +420,7 @@ class ObsClient(
         } catch (_: TimeoutCancellationException) {
             throw ObsNotConnectedException("OBS didn't answer in time")
         } ?: return null
-        return JSON.parseToJsonElement(text).jsonObject
+        return Json.parseToJsonElement(text).jsonObject
     }
 
     private fun TextSocket.outcome(fallback: String): Outcome {
@@ -456,7 +442,6 @@ class ObsClient(
         pending.clear()
         all.forEach { it.completeExceptionally(ObsNotConnectedException(reason)) }
     }
-
 
     companion object {
         const val RPC_VERSION = 1
@@ -481,12 +466,10 @@ class ObsClient(
         const val MIN_TRANSITION_MS = 50
         const val MAX_TRANSITION_MS = 20_000
 
-        private val JSON = Json { ignoreUnknownKeys = true }
-
         /** Decodes an Event message's `d` object. */
         fun parseEvent(d: JsonObject): ObsEvent {
             val type = d.str("eventType") ?: ""
-            val data = d["eventData"] as? JsonObject ?: JsonObject(emptyMap())
+            val data = d.obj("eventData") ?: JsonObject(emptyMap())
             return when (type) {
                 "CurrentProgramSceneChanged" -> ObsEvent.SceneChanged(data.str("sceneName") ?: "")
                 "StreamStateChanged" -> ObsEvent.StreamStateChanged(data.bool("outputActive") ?: false, data.str("outputState") ?: "")
@@ -512,8 +495,6 @@ class ObsClient(
             }
         }
 
-        private fun JsonObject.prim(key: String) = this[key]?.takeUnless { it is JsonNull }?.let { runCatching { it.jsonPrimitive }.getOrNull() }
-        private fun JsonObject.str(key: String): String? = prim(key)?.contentOrNull
-        private fun JsonObject.double(key: String): Double? = prim(key)?.doubleOrNull
+        private fun JsonObject.double(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull
     }
 }

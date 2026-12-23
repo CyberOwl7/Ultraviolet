@@ -5,8 +5,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteUsage
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -50,7 +52,7 @@ class EmoteUsageStore @Inject constructor(
     @Volatile private var loaded = false
 
     /** Room (channel ID) -> chat image URL -> times seen in that chat. Guarded by itself. */
-    private val rooms = LinkedHashMap<String, HashMap<String, Int>>(32, 0.75f, true)
+    private val rooms = LruMap<String, HashMap<String, Int>>(MAX_ROOMS)
 
     private val usageDirty = Channel<Unit>(Channel.CONFLATED)
     private val roomsDirty = Channel<Unit>(Channel.CONFLATED)
@@ -60,14 +62,18 @@ class EmoteUsageStore @Inject constructor(
         scope.launch {
             for (signal in usageDirty) {
                 delay(WRITE_DELAY_MS)
+                load()
+                if (!loaded) continue
                 val snapshot = _usage.value
                 // A write that fails (disk full) is tried again with the next change, instead of ending this loop.
-                catching { context.emoteUsageStore.edit { it[usageKey] = TwitchJson.encodeToString(StoredUsage.serializer(), StoredUsage.of(snapshot)) } }
+                catching { context.emoteUsageStore.edit { it[usageKey] = TwitchJson.encodeToString(EmoteUsage.serializer(), snapshot) } }
             }
         }
         scope.launch {
             for (signal in roomsDirty) {
                 delay(ROOMS_WRITE_DELAY_MS)
+                load()
+                if (!loaded) continue
                 val snapshot = synchronized(rooms) { trimmedRooms() }
                 catching { context.emoteUsageStore.edit { it[roomsKey] = TwitchJson.encodeToString(StoredRooms.serializer(), snapshot) } }
             }
@@ -79,11 +85,12 @@ class EmoteUsageStore @Inject constructor(
         if (loaded) return
         loadLock.withLock {
             if (loaded) return
-            val prefs = runCatching { context.emoteUsageStore.data.first() }.getOrNull()
-            val usage = prefs?.get(usageKey)?.let { runCatching { TwitchJson.decodeFromString(StoredUsage.serializer(), it) }.getOrNull() }
-            val stored = prefs?.get(roomsKey)?.let { runCatching { TwitchJson.decodeFromString(StoredRooms.serializer(), it) }.getOrNull() }
+            // Not read: still not loaded, so nothing is written over what is stored (see the loops above).
+            val prefs = catching { context.emoteUsageStore.data.first() }.orElse { return }
+            val usage = prefs[usageKey]?.let { runCatching { TwitchJson.decodeFromString(EmoteUsage.serializer(), it) }.getOrNull() }
+            val stored = prefs[roomsKey]?.let { runCatching { TwitchJson.decodeFromString(StoredRooms.serializer(), it) }.getOrNull() }
             // Anything recorded before loading finished is merged on top.
-            if (usage != null) _usage.update { now -> usage.toUsage().merge(now) }
+            if (usage != null) _usage.update { now -> usage.merge(now) }
             if (stored != null) synchronized(rooms) {
                 for ((room, counts) in stored.rooms) {
                     val live = rooms[room]
@@ -124,9 +131,8 @@ class EmoteUsageStore @Inject constructor(
         }
     }
 
-    /** Keeps the [MAX_ROOMS] most recently seen rooms and each one's [KEEP_PER_ROOM] most used images. */
+    /** The rooms to store, each cut down to its [KEEP_PER_ROOM] most used images. */
     private fun trimmedRooms(): StoredRooms {
-        while (rooms.size > MAX_ROOMS) rooms.remove(rooms.keys.first())
         for ((room, counts) in rooms.entries.toList()) {
             if (counts.size > KEEP_PER_ROOM) {
                 val keep = counts.entries.sortedByDescending { it.value }.take(KEEP_PER_ROOM)
@@ -135,15 +141,6 @@ class EmoteUsageStore @Inject constructor(
             }
         }
         return StoredRooms(rooms.mapValues { HashMap(it.value) })
-    }
-
-    @Serializable
-    private data class StoredUsage(val favorites: List<String> = emptyList(), val recent: List<String> = emptyList(), val counts: Map<String, Int> = emptyMap()) {
-        fun toUsage() = EmoteUsage(favorites, recent, counts)
-
-        companion object {
-            fun of(u: EmoteUsage) = StoredUsage(u.favorites, u.recent, u.counts)
-        }
     }
 
     @Serializable

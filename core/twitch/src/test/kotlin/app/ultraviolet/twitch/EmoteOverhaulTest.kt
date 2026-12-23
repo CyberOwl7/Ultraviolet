@@ -255,6 +255,20 @@ class EmoteOverhaulTest {
     }
 
     @Test
+    fun `a live change is still there when the channel opens again`() = runTest {
+        val source = ListSource(EmoteProvider.SevenTv)
+        val old = emote("OLD", EmoteProvider.SevenTv)
+        source.channels["a"] = listOf(old)
+        val repository = EmoteRepository(listOf(source))
+        val rooms = RoomEmotes(repository, TestScope(StandardTestDispatcher(testScheduler)))
+        rooms.load("a")
+        assertTrue(rooms.applyLive("a", EmoteProvider.SevenTv, listOf(emote("NEW", EmoteProvider.SevenTv)), listOf(old.id)))
+        val again = repository.cachedIndex("a", setOf(EmoteProvider.SevenTv))!!
+        assertEquals(listOf("NEW"), again.sets.single { it.channel }.emotes.map { it.name })
+        assertEquals(listOf("NEW"), repository.index("a", setOf(EmoteProvider.SevenTv)).sets.single { it.channel }.emotes.map { it.name })
+    }
+
+    @Test
     fun `turning a provider off drops loaded rooms`() = runTest {
         val source = ListSource(EmoteProvider.SevenTv)
         source.channels["a"] = listOf(emote("X", EmoteProvider.SevenTv))

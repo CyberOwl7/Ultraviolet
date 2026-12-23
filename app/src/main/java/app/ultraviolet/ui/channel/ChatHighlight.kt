@@ -56,8 +56,6 @@ fun powerUpPrice(type: String, messageBits: Int, prices: Map<String, PowerUpPric
     return known?.takeIf { it.points != null || it.bits != null }
 }
 
-/** Twitch's purple, for first-time chatters (as on twitch.tv). */
-
 @Composable
 @ReadOnlyComposable
 fun ChatHighlight?.background(): Color {
@@ -81,7 +79,7 @@ fun ChatterHeader(m: ChatMessage, fontSize: TextUnit) {
         m.returningChatter -> stringResource(R.string.chat_returning) to MaterialTheme.colorScheme.secondary
         else -> return
     }
-    ChatLabel(AnnotatedString(label), fontSize, color, FontWeight.Medium)
+    ChatLabel(label, fontSize, color, FontWeight.Medium)
 }
 
 /** A small line in or over a chat message: its labels, what it answers. [fontSize] is the chat's text size. */
@@ -91,6 +89,10 @@ internal fun ChatLabel(text: AnnotatedString, fontSize: TextUnit, color: Color, 
     // With its own line height: otherwise a line is as tall as the theme's body text, which leaves a gap over small text.
     Text(text, fontSize = size, lineHeight = size * LINE_HEIGHT, fontWeight = fontWeight, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
+
+@Composable
+internal fun ChatLabel(text: String, fontSize: TextUnit, color: Color, fontWeight: FontWeight? = null, maxLines: Int = 1) =
+    ChatLabel(AnnotatedString(text), fontSize, color, fontWeight, maxLines)
 
 /** A [ChatLabel]'s size against the chat's text, and a chat line's height against its text's size. */
 internal const val LABEL_SIZE = 0.85f

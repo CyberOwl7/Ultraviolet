@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,7 +26,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +40,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.publicapi.BitsResult
 import app.ultraviolet.twitch.publicapi.BitsSpend
 import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.theme.TwitchPurple
 import app.ultraviolet.ui.theme.twitchPurpleText
@@ -146,14 +145,12 @@ fun BitsSheet(
     }
     if (confirming && amount != null) {
         val shown = exact(amount)
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.bits_cheer_confirm_title, shown)) },
-            text = { Text(stringResource(R.string.bits_cheer_confirm, shown, channel)) },
-            confirmButton = {
-                TextButton(onClick = { confirming = false; onCheer(amount, message) }) { Text(stringResource(R.string.bits_cheer_button, shown)) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.rewards_cancel)) } },
+        ConfirmDialog(
+            stringResource(R.string.bits_cheer_confirm_title, shown),
+            stringResource(R.string.bits_cheer_confirm, shown, channel),
+            stringResource(R.string.bits_cheer_button, shown),
+            onConfirm = { onCheer(amount, message) },
+            onDismiss = { confirming = false },
         )
     }
 }
@@ -171,16 +168,8 @@ private fun CheerStatus(state: CheerState, onInChat: (() -> Unit)?) {
             is BitsResult.Failed -> stringResource(R.string.bits_cheer_failed) to true
         }
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        val integrity = (state as? CheerState.Done)?.result == BitsResult.IntegrityRequired
-        if (integrity && onInChat != null) TextButton(onClick = onInChat) { Text(stringResource(R.string.bits_cheer_in_chat)) }
-    }
+    val integrity = (state as? CheerState.Done)?.result == BitsResult.IntegrityRequired
+    OutcomeLine(text, isError, R.string.bits_cheer_in_chat, onInChat.takeIf { integrity })
 }
 
 /** Twitch's reason for refusing Bits, in words where it is a known one. */

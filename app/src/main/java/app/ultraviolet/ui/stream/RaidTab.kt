@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.compactCount
 import coil3.compose.AsyncImage
 
@@ -74,14 +75,8 @@ internal fun RaidTab(vm: StreamManagerViewModel) {
             }
         } else {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.raid_followed_live),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    TextButton(onClick = { vm.loadFollowedLive() }) { Text(stringResource(R.string.stream_refresh)) }
+                ListTitle(stringResource(R.string.raid_followed_live)) {
+                    TextButton(onClick = { vm.loadFollowedLive() }) { Text(stringResource(R.string.refresh)) }
                 }
             }
             val followed = state.followed

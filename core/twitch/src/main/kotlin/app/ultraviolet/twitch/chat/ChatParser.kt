@@ -1,18 +1,15 @@
 package app.ultraviolet.twitch.chat
 
-import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.arr
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.int
+import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 /** Turns EventSub chat events (channel.chat.*) into [ChatEvent]s. */
 object ChatParser {
@@ -32,7 +29,7 @@ object ChatParser {
         val raw = msg?.str("text") ?: ""
         val action = raw.startsWith(ACTION_START) && raw.endsWith('\u0001')
         val text = if (action) raw.removePrefix(ACTION_START).removeSuffix("\u0001") else raw
-        val fragments = msg?.arr("fragments")?.mapNotNull { fragment(it.jsonObject) }.orEmpty().let { list ->
+        val fragments = msg?.objects("fragments").orEmpty().mapNotNull(::fragment).let { list ->
             if (!action) list
             else list.map { if (it is Fragment.Text) Fragment.Text(it.text.removePrefix(ACTION_START).replace("\u0001", "")) else it }
         }
@@ -50,30 +47,31 @@ object ChatParser {
             login = e.str("chatter_user_login") ?: "",
             displayName = e.str("chatter_user_name") ?: e.str("chatter_user_login") ?: "",
             color = e.str("color") ?: "",
-            badges = e.arr("badges")?.map { badge(it.jsonObject) }.orEmpty(),
+            badges = e.objects("badges").map(::badge),
             fragments = fragments.ifEmpty { listOf(Fragment.Text(text)) },
             text = text,
             messageType = e.str("message_type") ?: "text",
-            bits = e.obj("cheer")?.get("bits")?.jsonPrimitive?.intOrNull ?: 0,
+            bits = e.obj("cheer")?.int("bits") ?: 0,
             reply = reply,
             sourceChannelId = e.str("source_broadcaster_user_id")?.takeIf { it.isNotEmpty() },
             timestamp = timestamp,
             sourceMessageId = e.str("source_message_id")?.takeIf { it.isNotEmpty() },
-            sourceBadges = e.arr("source_badges")?.map { badge(it.jsonObject) },
-            sourceOnly = e["is_source_only"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.booleanOrNull ?: false,
+            sourceBadges = if (e["source_badges"] is JsonArray) e.objects("source_badges").map(::badge) else null,
+            sourceOnly = e.bool("is_source_only") ?: false,
             rewardId = e.str("channel_points_custom_reward_id")?.takeIf { it.isNotEmpty() },
             action = action,
         )
     }
 
-    private const val ACTION_START = "\u0001ACTION "
+    /** What a /me message's text starts with; it ends with another "\u0001". */
+    internal const val ACTION_START = "\u0001ACTION "
 
     private fun badge(b: JsonObject) = ChatMessage.Badge(b.str("set_id") ?: "", b.str("id") ?: "")
 
     private fun notice(e: JsonObject, timestamp: String): ChatEvent.Notice {
         val kind = e.str("notice_type") ?: ""
         val userText = e.obj("message")?.str("text").orEmpty()
-        val anonymous = e["chatter_is_anonymous"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.booleanOrNull == true
+        val anonymous = e.bool("chatter_is_anonymous") == true
         return ChatEvent.Notice(
             id = e.str("message_id") ?: "",
             kind = kind,
@@ -99,10 +97,7 @@ object ChatParser {
      */
     private fun noticeParams(o: JsonObject): Map<String, String> {
         val out = LinkedHashMap<String, String>()
-        for ((key, value) in o) {
-            val primitive = (value as? JsonPrimitive)?.contentOrNull ?: continue
-            out[key] = primitive
-        }
+        for (key in o.keys) out[key] = o.str(key) ?: continue
         fun alias(to: String, vararg from: String) {
             from.firstNotNullOfOrNull { out[it]?.takeIf { v -> v.isNotEmpty() } }?.let { out[to] = it }
         }
@@ -118,9 +113,7 @@ object ChatParser {
         alias("charity", "charity_name")
         alias("milestone", "streak_count") // watch_streak; IRC's msg-param-value becomes the same "milestone"
         o.obj("amount")?.let { a ->
-            val value = a["value"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.longOrNull
-            val decimals = a["decimal_place"]?.takeUnless { it is JsonNull }?.jsonPrimitive?.intOrNull ?: 0
-            if (value != null) out["amount"] = formatAmount(value, decimals, a.str("currency") ?: "")
+            a.long("value")?.let { out["amount"] = formatAmount(it, a.int("decimal_place") ?: 0, a.str("currency") ?: "") }
         }
         return out.filterValues { it.isNotEmpty() }
     }
@@ -135,25 +128,17 @@ object ChatParser {
         val text = f.str("text") ?: return null
         return when (f.str("type")) {
             "emote" -> f.obj("emote")?.let { em ->
-                val formats = em.arr("format")?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
-                Fragment.Emote(text, em.str("id") ?: "", "animated" in formats)
+                Fragment.Emote(text, em.str("id") ?: "", animated = JsonPrimitive("animated") in em.arr("format"))
             } ?: Fragment.Text(text)
             "mention" -> f.obj("mention")?.let { m ->
                 Fragment.Mention(text, m.str("user_id") ?: "", m.str("user_login") ?: "")
             } ?: Fragment.Text(text)
             "cheermote" -> f.obj("cheermote")?.let { c ->
-                Fragment.Cheermote(
-                    text,
-                    c.str("prefix") ?: "",
-                    c["bits"]?.jsonPrimitive?.intOrNull ?: 0,
-                    c["tier"]?.jsonPrimitive?.intOrNull ?: 0,
-                )
+                Fragment.Cheermote(text, c.str("prefix") ?: "", c.int("bits") ?: 0, c.int("tier") ?: 0)
             } ?: Fragment.Text(text)
             else -> Fragment.Text(text)
         }
     }
-
-    private fun JsonObject.arr(key: String): JsonArray? = this[key]?.takeUnless { it is JsonNull }?.jsonArray
 }
 
 /** EventSub chat subscription types used for reading a channel's chat. */

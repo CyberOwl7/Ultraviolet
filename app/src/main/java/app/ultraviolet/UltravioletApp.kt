@@ -5,6 +5,8 @@ import android.os.Build
 import app.ultraviolet.debug.DebugLog
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import app.ultraviolet.di.AppScope
+import app.ultraviolet.notify.LiveCheckWorker
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -14,6 +16,9 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 @HiltAndroidApp
 class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoader.Factory {
@@ -38,6 +43,11 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     /** Started here: notes the streams watched in the app for the streak check (streaks/WatchedStreams). */
     @Inject lateinit var watchedStreams: app.ultraviolet.streaks.WatchedStreams
 
+    @Inject lateinit var settings: app.ultraviolet.settings.SettingsStore
+    @Inject lateinit var notificationPrefs: app.ultraviolet.notify.NotificationPrefs
+    @Inject lateinit var watchStreaks: app.ultraviolet.streaks.WatchStreaks
+    @Inject @AppScope lateinit var scope: CoroutineScope
+
     override fun onCreate() {
         // A restore picked in Settings › Backup & restore: its DataStores go in place before any is opened.
         val restored = runCatching {
@@ -47,7 +57,14 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         // above: a crash in one of them at start is kept too.
         DebugLog.installCrashSaver(this)
         super.onCreate()
-        if (restored > 0) DebugLog.log("backup", "Restored $restored settings stores from a backup")
+        if (restored > 0) {
+            DebugLog.log("backup", "Restored $restored settings stores from a backup")
+            // The background checks as the restored settings have them.
+            scope.launch {
+                LiveCheckWorker.schedule(this@UltravioletApp, settings.goLiveNotifications.first(), notificationPrefs.current().intervalMinutes)
+                watchStreaks.scheduleWorker()
+            }
+        }
         // Settings › Debug: log network changes (see debug/DebugLog).
         DebugLog.watchNetwork(this)
         // Bandwidth and latency learned in earlier launches: the first stream starts where the network left off.

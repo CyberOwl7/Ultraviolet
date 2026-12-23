@@ -94,13 +94,16 @@ class ChannelProfileViewModel @Inject constructor(
 
     private val _videoFilter = MutableStateFlow(VideoFilter.All)
     val videoFilter: StateFlow<VideoFilter> = _videoFilter.asStateFlow()
-    private val _videos = MutableStateFlow(Paged<Video>())
-    val videos: StateFlow<Paged<Video>> = _videos.asStateFlow()
+    private val videoPages = Pages<Video> { id, after -> helix.getVideos(id, _videoFilter.value.type, PAGE, after) }
+    val videos: StateFlow<Paged<Video>> = videoPages.list
 
     private val _clipPeriod = MutableStateFlow(ClipPeriod.Week)
     val clipPeriod: StateFlow<ClipPeriod> = _clipPeriod.asStateFlow()
-    private val _clips = MutableStateFlow(Paged<Clip>())
-    val clips: StateFlow<Paged<Clip>> = _clips.asStateFlow()
+    private val clipPages = Pages<Clip> { id, after ->
+        val since = _clipPeriod.value.days?.let { Instant.now().minus(it, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString() }
+        helix.getChannelClips(id, since, PAGE, after)
+    }
+    val clips: StateFlow<Paged<Clip>> = clipPages.list
 
     /** Live channels Twitch suggests here: null until read; empty when none (or they couldn't be read). */
     private val _suggestions = MutableStateFlow<List<ChannelProfile.Suggestion>?>(null)
@@ -108,9 +111,6 @@ class ChannelProfileViewModel @Inject constructor(
     private val _suggestionsFailed = MutableStateFlow(false)
     val suggestionsFailed: StateFlow<Boolean> = _suggestionsFailed.asStateFlow()
     private var suggestionsJob: Job? = null
-
-    private var videosJob: Job? = null
-    private var clipsJob: Job? = null
 
     init {
         refresh()
@@ -135,7 +135,7 @@ class ChannelProfileViewModel @Inject constructor(
                     it.copy(
                         user = helixUser ?: gqlProfile?.toUser() ?: it.user,
                         profile = gqlProfile ?: it.profile,
-                        stream = s.getOrNull(),
+                        stream = s.getOrElse { _ -> it.stream },
                         loading = false,
                         notFound = bothRead && helixUser == null && gqlProfile == null,
                         failed = helixUser == null && gqlProfile == null && !bothRead,
@@ -145,8 +145,8 @@ class ChannelProfileViewModel @Inject constructor(
             val id = _ui.value.user?.id ?: return@launch
             catching { helix.getSchedule(id, first = SCHEDULE_COUNT) }.onSuccess { sch -> _ui.update { it.copy(schedule = sch) } }
             if (_suggestions.value != null) loadSuggestions()
-            if (_videos.value.loaded) loadVideos(reset = true)
-            if (_clips.value.loaded) loadClips(reset = true)
+            if (videos.value.loaded) loadVideos(reset = true)
+            if (clips.value.loaded) loadClips(reset = true)
         }
     }
 
@@ -178,38 +178,30 @@ class ChannelProfileViewModel @Inject constructor(
     }
 
     /** The first page ([reset], or when none was read yet) or the next one. */
-    fun loadVideos(reset: Boolean = false) {
-        val id = _ui.value.user?.id ?: return
-        val now = _videos.value
-        if (!reset && (now.loading || (now.loaded && !now.more))) return
-        if (reset) videosJob?.cancel()
-        val after = if (reset) null else now.cursor
-        _videos.update { if (reset) Paged(loading = true) else it.copy(loading = true, failed = false) }
-        val filter = _videoFilter.value
-        videosJob = viewModelScope.launch {
-            catching { helix.getVideos(id, filter.type, PAGE, after) }
-                .onSuccess { page -> _videos.update { it.next(page) } }
-                .onFailure { _videos.update { p -> p.copy(loading = false, loaded = true, failed = true) } }
+    fun loadVideos(reset: Boolean = false) = videoPages.load(reset)
+
+    fun loadClips(reset: Boolean = false) = clipPages.load(reset)
+
+    /** A [Paged] list of the channel's; [read] gets the channel's ID and the cursor to go on from. */
+    private inner class Pages<T>(private val read: suspend (channelId: String, after: String?) -> HelixPage<T>) {
+        val list = MutableStateFlow(Paged<T>())
+        private var job: Job? = null
+
+        fun load(reset: Boolean) {
+            val id = _ui.value.user?.id ?: return
+            val now = list.value
+            if (!reset && (now.loading || (now.loaded && !now.more))) return
+            if (reset) job?.cancel()
+            list.value = if (reset) Paged(loading = true) else now.copy(loading = true, failed = false)
+            job = viewModelScope.launch {
+                catching { read(id, if (reset) null else now.cursor) }
+                    .onSuccess { page ->
+                        list.update { Paged(it.items + page.data, page.nextCursor, loaded = true) }
+                    }
+                    .onFailure { list.update { it.copy(loading = false, loaded = true, failed = true) } }
+            }
         }
     }
-
-    fun loadClips(reset: Boolean = false) {
-        val id = _ui.value.user?.id ?: return
-        val now = _clips.value
-        if (!reset && (now.loading || (now.loaded && !now.more))) return
-        if (reset) clipsJob?.cancel()
-        val after = if (reset) null else now.cursor
-        _clips.update { if (reset) Paged(loading = true) else it.copy(loading = true, failed = false) }
-        val since = _clipPeriod.value.days?.let { Instant.now().minus(it, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString() }
-        clipsJob = viewModelScope.launch {
-            catching { helix.getChannelClips(id, since, PAGE, after) }
-                .onSuccess { page -> _clips.update { it.next(page) } }
-                .onFailure { _clips.update { p -> p.copy(loading = false, loaded = true, failed = true) } }
-        }
-    }
-
-    private fun <T> Paged<T>.next(page: HelixPage<T>) =
-        copy(items = items + page.data, cursor = page.nextCursor, loading = false, loaded = true, failed = false)
 
     private fun ChannelProfile.toUser() = User(id, login.ifEmpty { this@ChannelProfileViewModel.login }, displayName, profileImageUrl.orEmpty(), description, "", createdAt.orEmpty())
 
