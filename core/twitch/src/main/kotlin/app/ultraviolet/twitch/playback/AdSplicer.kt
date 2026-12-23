@@ -1,0 +1,379 @@
+package app.ultraviolet.twitch.playback
+
+import java.time.Instant
+import java.util.Locale
+import java.util.TreeMap
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** What [AdSplicer.splice] made of one media playlist. */
+data class Splice(
+    /** The playlist to hand to the player; the very same text when there was nothing to do. */
+    val playlist: String,
+    /** The newest segment in it comes from the ad-free copy. */
+    val onCopy: Boolean = false,
+    /** Ads are in the way and nothing gets past them: no copy, or it lacks the next moment. The player waits. */
+    val starved: Boolean = false,
+    /** The copy can't go on where the stream left off: nothing tells which moment its segments hold, or another container. */
+    val misaligned: Boolean = false,
+    /** It ends with the segments that are still being made (Twitch's low latency). */
+    val lowLatency: Boolean = false,
+)
+
+/**
+ * Takes the ads out of a live stream's media playlists and plays the stream on from an ad-free copy of it meanwhile.
+ *
+ * It goes by what is *in* the segments, not by the slots Twitch's ads take: from the last segment given, the playlist
+ * continues with whichever source has the next moment of the broadcast, the stream itself or the copy, until the
+ * stream has it again. So nothing plays twice or is skipped, although ad segments and the stream's don't have the same
+ * lengths (every ad ends with a short segment); a break in which Twitch stops adding segments doesn't run dry; and the
+ * low-latency segments go on through the break, from the copy, so the distance to live stays the same. Which moment a
+ * segment holds goes by its number in the broadcast ([LiveSegment.liveNumber]), or by its time where Twitch gives none.
+ *
+ * Without a copy the playlist just ends before the ads: the player waits. When what comes next is more than
+ * [MAX_SKIP_MS] further on, the playlist starts over there with numbers the player hasn't had, which tells it that it
+ * fell behind (it starts again at the live edge); a smaller hole is played over.
+ *
+ * HLS players know a segment by its number (its place after `#EXT-X-MEDIA-SEQUENCE`) and time the ones after a
+ * playlist's first by adding up lengths, so each segment given keeps its number and time for good. After a break
+ * Twitch's own numbers and times are off by what the break changed: its playlists are given with that difference on
+ * them from then on ([Track]). Before a stream's first break they are handed on untouched.
+ *
+ * One splicer holds the playlists of all copies and qualities of one stream; a copy's times are brought onto the
+ * clock of the first one seen ([clock]), so a player that switches between copies lands on the same moment.
+ */
+class AdSplicer {
+    private class Entry(
+        val segment: LiveSegment,
+        val source: String,
+        val number: Long,
+        /** The discontinuity sequence it plays in (its own marker, [discontinuity], counted). */
+        val discontinuities: Long,
+        val discontinuity: Boolean,
+        /** Its `#EXT-X-PROGRAM-DATE-TIME` as given to the player (null: Twitch gave none). */
+        val timeMs: Long?,
+    )
+
+    /** What was last given for one playlist URL, and what to add to the numbers and times Twitch gives there. */
+    private class Track {
+        var given: List<Entry> = emptyList()
+        /** The last playlist given was put together here, not Twitch's own. */
+        var spliced = false
+        var numbers = 0L
+        var discontinuities = 0L
+        var timeMs = 0L
+    }
+
+    /**
+     * By URL. They outlive a reload: two players may read the same playlist for a moment (a second one taking over),
+     * and both have to be told the same. A new session at Twitch has URLs of its own.
+     */
+    private val tracks = object : LinkedHashMap<String, Track>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Track>?) = size > MAX_TRACKS
+    }
+
+    /** Live number → the time given for it: see the class comment. */
+    private val clock = TreeMap<Long, Long>()
+
+    /** Some playlist is no longer given with Twitch's own numbers and times. */
+    val altered: Boolean
+        @Synchronized get() = tracks.values.any { it.spliced || it.numbers != 0L || it.discontinuities != 0L }
+
+    /** A new stream. */
+    @Synchronized
+    fun clear() {
+        tracks.clear()
+        clock.clear()
+    }
+
+    /**
+     * [playlist] (at [url]) without its ads, continued from [copy] if there is one. [lowLatency]: the segments still
+     * being made are listed too (as LowLatencyPlaylist does for a playlist handed on untouched).
+     */
+    @Synchronized
+    fun splice(url: String, playlist: String, copy: CopyWindow? = null, lowLatency: Boolean = false): Splice {
+        if ("#EXTINF" !in playlist || "#EXT-X-ENDLIST" in playlist) return Splice(playlist)
+        val parsed = AdFilter.parse(playlist)
+        val live = parsed.live.filterNotNull()
+        val track = tracks.getOrPut(url) { Track() }
+        checkClock(live)
+        if (live.size == parsed.segments.size && !parsed.adAhead && (!track.spliced || rejoin(track, parsed, live))) {
+            return Splice(handOn(track, parsed, live, playlist))
+        }
+        track.spliced = true
+        // Nothing tells how the stream's segments follow on the last one given (no times, no numbers): by Twitch's own.
+        if (track.given.isNotEmpty() && live.isNotEmpty() && gapMs(live.last(), track.given.last()) == null) track.given = emptyList()
+        val usable = copy?.takeIf { it.segments.isNotEmpty() && fits(it, track, live) }
+        if (track.given.isEmpty()) start(track, parsed, usable)
+        if (track.given.isEmpty()) return Splice(write(parsed, emptyList(), emptyList(), null), starved = true)
+        val starved = !extend(track, parsed, live, usable)
+        track.given = track.given.takeLast(WINDOW)
+        remember(track)
+        val last = track.given.last()
+        val making = if (lowLatency) stillBeingMade(last, parsed, live, usable) else null
+        return Splice(
+            write(parsed, track.given, making?.segments.orEmpty(), making?.source),
+            onCopy = last.source != MAIN,
+            starved = starved,
+            misaligned = copy != null && usable == null && copy.segments.isNotEmpty(),
+            lowLatency = making?.segments?.isNotEmpty() == true,
+        )
+    }
+
+    // ---- No ads ------------------------------------------------------------------------------------------------
+
+    /** Twitch's own playlist, with this URL's differences on it; the same text while there are none. */
+    private fun handOn(track: Track, parsed: AdFilter.Parsed, live: List<LiveSegment>, playlist: String): String {
+        if (track.given.isEmpty() && !track.spliced) track.timeMs = clockDifference(live)
+        track.spliced = false
+        var discontinuities = parsed.discontinuitySequence + track.discontinuities
+        track.given = live.mapIndexed { i, s ->
+            if (s.discontinuity) discontinuities++
+            Entry(s, MAIN, parsed.mediaSequence + i + track.numbers, discontinuities, s.discontinuity, s.startMs?.plus(track.timeMs))
+        }
+        remember(track)
+        if (track.numbers == 0L && track.discontinuities == 0L && track.timeMs == 0L) return playlist
+        return buildString(playlist.length + 64) {
+            val header = parsed.mediaSequence + track.numbers to parsed.discontinuitySequence + track.discontinuities
+            var headerWritten = false
+            for (raw in playlist.lineSequence()) {
+                val line = raw.trim()
+                when {
+                    line.isEmpty() || line.startsWith(AdFilter.DISC_SEQUENCE) || line.startsWith(AdFilter.MEDIA_SEQUENCE) -> continue
+                    line.startsWith(AdFilter.PROGRAM_DATE_TIME) -> {
+                        val time = AdFilter.parseInstant(line.substringAfter(':'))
+                        append(if (time == null) line else AdFilter.PROGRAM_DATE_TIME + time.plusMillis(track.timeMs))
+                    }
+                    else -> append(line)
+                }
+                append('\n')
+                if (!headerWritten) {
+                    headerWritten = true
+                    appendHeader(header.first, header.second)
+                }
+            }
+        }
+    }
+
+    /**
+     * The ads have left Twitch's playlist after it was spliced: what its numbers and times are off by now, so that the
+     * segments already given keep theirs. False while it is still older than what was given (keep what we have).
+     */
+    private fun rejoin(track: Track, parsed: AdFilter.Parsed, live: List<LiveSegment>): Boolean {
+        val last = track.given.lastOrNull() ?: return true
+        var discontinuities = parsed.discontinuitySequence
+        val inPlaylist = live.map { s -> if (s.discontinuity) discontinuities++; discontinuities }
+        fun line(i: Int, number: Long, discontinuitySequence: Long, timeMs: Long?) {
+            track.numbers = number - (parsed.mediaSequence + i)
+            track.discontinuities = discontinuitySequence - inPlaylist[i]
+            track.timeMs = (timeMs ?: 0L) - (live[i].startMs ?: timeMs ?: 0L)
+        }
+        for (i in live.indices.reversed()) {
+            val same = track.given.lastOrNull { isSame(live[i], it) } ?: continue
+            line(i, same.number, same.discontinuities, same.timeMs)
+            return true
+        }
+        val next = live.indexOfFirst { (gapMs(it, last) ?: return@indexOfFirst false) > -last.segment.durationMs / 2 }
+        if (next < 0) return live.isEmpty() || gapMs(live.last(), last) == null
+        if (gapMs(live[next], last)!! <= MAX_SKIP_MS) {
+            line(next, last.number + 1, last.discontinuities + 1, last.timeMs?.plus(last.segment.durationMs))
+        } else {
+            line(next, last.number + JUMP, last.discontinuities + 1, live[next].startMs)
+        }
+        return true
+    }
+
+    // ---- Around ads --------------------------------------------------------------------------------------------
+
+    /** The first playlist of this URL has an ad in it (a pre-roll, a quality changed during a break). */
+    private fun start(track: Track, parsed: AdFilter.Parsed, copy: CopyWindow?) {
+        // The stream's own last stretch between ads; with only a segment or two of it, the copy's longer one.
+        val end = parsed.live.indexOfLast { it != null }
+        var from = end
+        while (from > 0 && parsed.live[from - 1] != null) from--
+        val own = if (end < 0) emptyList() else parsed.live.subList(from, end + 1).filterNotNull()
+        val first = if (copy != null && own.size < MIN_START) copy.segments else own
+        val source = if (first === own) MAIN else copy!!.source
+        val number = if (source == MAIN) parsed.mediaSequence + from else parsed.mediaSequence + parsed.segments.size
+        val shift = clockDifference(first)
+        var discontinuities = parsed.discontinuitySequence
+        track.given = first.mapIndexed { i, s ->
+            if (s.discontinuity && i > 0) discontinuities++
+            Entry(s, source, number + i, discontinuities, s.discontinuity && i > 0, s.startMs?.plus(shift))
+        }
+    }
+
+    /**
+     * Adds what comes after the last segment given: the stream's own where it has it, else the copy's. False when
+     * there are ads and nothing gets past them.
+     */
+    private fun extend(track: Track, parsed: AdFilter.Parsed, live: List<LiveSegment>, copy: CopyWindow?): Boolean {
+        val given = track.given.toMutableList()
+        val endsInAd = parsed.live.lastOrNull() == null
+        val liveTail = parsed.live.size - 1 - parsed.live.indexOfLast { it == null }
+
+        /** The first of [segments] (from [source]) that is later than the last one given, and by how much. */
+        class Next(val segment: LiveSegment, val source: String, val gapMs: Long) {
+            val follows = gapMs < given.last().segment.durationMs / 2
+        }
+        fun after(segments: List<LiveSegment>, source: String): Next? {
+            val last = given.last()
+            return segments.firstNotNullOfOrNull { s ->
+                gapMs(s, last)?.takeIf { it > -last.segment.durationMs / 2 }?.let { Next(s, source, it) }
+            }
+        }
+        fun append(next: Next) {
+            val last = given.last()
+            val discontinuity = !next.follows || next.source != last.source || next.segment.discontinuity
+            if (next.gapMs > MAX_SKIP_MS) {
+                given.clear()
+                val time = next.segment.startMs?.plus(clockDifference(listOf(next.segment)))
+                given += Entry(next.segment, next.source, last.number + JUMP, last.discontinuities + 1, true, time)
+            } else {
+                given += Entry(
+                    next.segment, next.source, last.number + 1, last.discontinuities + (if (discontinuity) 1 else 0), discontinuity,
+                    last.timeMs?.plus(last.segment.durationMs),
+                )
+            }
+        }
+
+        while (true) {
+            val own = after(live, MAIN)
+            if (own != null && own.follows) {
+                append(own)
+                continue
+            }
+            // Nothing missing: the playlist simply ends here (and the stream's own next segments are being made).
+            if (own == null && !endsInAd && (!parsed.adAhead || parsed.livePrefetch.isNotEmpty())) break
+            val other = copy?.let { after(it.segments, it.source) }
+            if (other != null && other.follows) {
+                append(other)
+                continue
+            }
+            // The stream is just back and the copy hasn't got the moment before that yet: worth waiting for.
+            if (own != null && other == null && copy != null && liveTail < 2 && own.gapMs <= MAX_SKIP_MS) {
+                track.given = given
+                return false
+            }
+            append(listOfNotNull(other, own).minByOrNull { it.gapMs } ?: break)
+        }
+        track.given = given
+        // A copy that is a little behind the last one given gets there in a moment.
+        return !endsInAd || (copy != null && (gapMs(copy.segments.last(), given.last()) ?: return false) > -COPY_LAG_MS)
+    }
+
+    private class Making(val segments: List<LiveSegment>, val source: String)
+
+    /** The segments being made right now that follow on [last]: the stream's own, or the copy's if it has more of them. */
+    private fun stillBeingMade(last: Entry, parsed: AdFilter.Parsed, live: List<LiveSegment>, copy: CopyWindow?): Making? {
+        val length = last.segment.durationSeconds
+        if (length <= 0 || length > MAX_GUESS_SECONDS) return null
+        fun after(segments: List<LiveSegment>, uris: List<String>, source: String): Making? {
+            val newest = segments.lastOrNull() ?: return null
+            // A source a moment behind the last one given: the first of its lines are that one, or before it.
+            val behind = -((gapMs(newest, last) ?: return null) + last.segment.durationMs)
+            if (behind < -last.segment.durationMs / 2) return null
+            val more = uris.drop((behind.toDouble() / last.segment.durationMs).roundToInt())
+            return Making(more.map { LiveSegment(it, length, startMs = null, map = newest.map) }, source).takeIf { more.isNotEmpty() }
+        }
+        val own = if (parsed.live.lastOrNull() == null) null else after(live, parsed.livePrefetch, MAIN)
+        val other = copy?.let { after(it.segments, it.prefetch, it.source) }
+        return if ((other?.segments?.size ?: 0) > (own?.segments?.size ?: 0)) other else own
+    }
+
+    /**
+     * Whether [copy]'s segments can go on where the stream's end: it is known which moment they hold, and they come in
+     * the same container (fMP4 and MPEG-TS can't follow one another in one playlist).
+     */
+    private fun fits(copy: CopyWindow, track: Track, live: List<LiveSegment>): Boolean {
+        val newest = copy.segments.last()
+        val ours = track.given.lastOrNull()?.segment ?: live.lastOrNull() ?: return true
+        val comparable = (newest.liveNumber != null && ours.liveNumber != null) || (newest.startMs != null && ours.startMs != null)
+        return comparable && (newest.map == null) == (ours.map == null)
+    }
+
+    private fun write(parsed: AdFilter.Parsed, given: List<Entry>, making: List<LiveSegment>, makingSource: String?): String = buildString {
+        for (line in parsed.header) {
+            // Twitch's own bookkeeping no longer fits what is listed; the numbers are written below.
+            if (line.startsWith(AdFilter.MEDIA_SEQUENCE) || line.startsWith(AdFilter.DISC_SEQUENCE) || line.startsWith("#EXT-X-TWITCH-")) continue
+            append(line).append('\n')
+        }
+        val first = given.firstOrNull()
+        appendHeader(
+            first?.number ?: parsed.mediaSequence,
+            if (first == null) parsed.discontinuitySequence else first.discontinuities - (if (first.discontinuity) 1 else 0),
+        )
+        var map: String? = null
+        fun segment(s: LiveSegment, discontinuity: Boolean, timeMs: Long?) {
+            if (discontinuity) append(AdFilter.DISCONTINUITY).append('\n')
+            if (s.map != null && s.map != map) append(s.map).append('\n')
+            map = s.map
+            if (timeMs != null) append(AdFilter.PROGRAM_DATE_TIME).append(Instant.ofEpochMilli(timeMs)).append('\n')
+            append("#EXTINF:%.3f,live".format(Locale.ROOT, s.durationSeconds)).append('\n').append(s.uri).append('\n')
+        }
+        for (e in given) segment(e.segment, e.discontinuity, e.timeMs)
+        making.forEachIndexed { i, s -> segment(s, i == 0 && makingSource != given.lastOrNull()?.source, timeMs = null) }
+    }
+
+    private fun StringBuilder.appendHeader(mediaSequence: Long, discontinuitySequence: Long) {
+        append(AdFilter.MEDIA_SEQUENCE).append(mediaSequence).append('\n')
+        if (discontinuitySequence != 0L) append(AdFilter.DISC_SEQUENCE).append(discontinuitySequence).append('\n')
+    }
+
+    // ---- Which moment a segment holds ----------------------------------------------------------------------------
+
+    /** How long after the end of [last] [s] starts (negative: before it); null when nothing tells. */
+    private fun gapMs(s: LiveSegment, last: Entry): Long? {
+        val number = s.liveNumber
+        val lastNumber = last.segment.liveNumber
+        if (number != null && lastNumber != null) return (number - lastNumber - 1) * maxOf(last.segment.durationMs, 1_000L)
+        val end = last.segment.startMs?.plus(last.segment.durationMs) ?: return null
+        return s.startMs?.minus(end)
+    }
+
+    private fun isSame(s: LiveSegment, given: Entry): Boolean {
+        val number = s.liveNumber
+        val other = given.segment.liveNumber
+        if (number != null && other != null) return number == other
+        return abs((s.startMs ?: return false) - (given.segment.startMs ?: return false)) < given.segment.durationMs / 2
+    }
+
+    /** What the times of [segments] need added to be on the [clock]; 0 when it knows none of them. */
+    private fun clockDifference(segments: List<LiveSegment>): Long {
+        for (s in segments.asReversed()) {
+            val time = s.liveNumber?.let { clock[it] } ?: continue
+            return time - (s.startMs ?: continue)
+        }
+        return 0L
+    }
+
+    private fun remember(track: Track) {
+        for (e in track.given) if (e.segment.liveNumber != null && e.timeMs != null) clock.putIfAbsent(e.segment.liveNumber, e.timeMs)
+        while (clock.size > CLOCK_SIZE) clock.pollFirstEntry()
+    }
+
+    /** Live numbers that mean another time than before: another broadcast (it was restarted). Nothing kept fits it. */
+    private fun checkClock(live: List<LiveSegment>) {
+        if (abs(clockDifference(live)) <= CLOCK_LIMIT_MS) return
+        clock.clear()
+        tracks.values.forEach { it.given = emptyList() }
+    }
+
+    companion object {
+        private const val MAIN = ""
+        /** The segments listed while splicing: about what Twitch lists. */
+        const val WINDOW = 15
+        /** A hole up to this long is played over; a longer one starts the player over at the live edge. */
+        const val MAX_SKIP_MS = 4_500L
+        /** How far the numbers jump then: past the low-latency segments the player may have had already. */
+        const val JUMP = 10L
+        /** A copy further behind the last segment given than this isn't about to catch up. */
+        const val COPY_LAG_MS = 8_000L
+        /** A stream's first playlist with fewer of its own segments than this starts on the copy. */
+        const val MIN_START = 3
+        private const val CLOCK_SIZE = 64
+        private const val MAX_TRACKS = 12
+        private const val CLOCK_LIMIT_MS = 60_000L
+        private const val MAX_GUESS_SECONDS = 6.0
+    }
+}

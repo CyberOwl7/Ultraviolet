@@ -205,11 +205,11 @@ class PlaybackService : MediaSessionService() {
             }
         }
         scope.launch {
-            // An ad break: its segments come without prefetch (a higher floor while it lasts); one waited out on
+            // An ad break without the segments still being made (a higher floor while it lasts); one waited out on
             // purpose (Paused) stalls by design, which says nothing about the connection.
             adBlocker.adBreak.collect { brk ->
                 speedControl.ignoreStalls = brk?.mode == AdBreakMode.Paused
-                speedControl.onAdBreak(brk != null)
+                speedControl.onAdBreak(brk != null && !brk.atLiveEdge)
             }
         }
         scope.launch { followChoices() }
@@ -257,7 +257,7 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             adBlocker.restarts.collect { immediate ->
                 if (immediate) {
-                    if (!player.stoppedOnPurpose) resilience.restart(fresh = false)
+                    if (!player.stoppedOnPurpose) resilience.reload(fresh = false, seamless = false)
                 } else {
                     // A blocked break ended; normally playback just continues. Restart only if it got stuck.
                     delay(4_000)
@@ -517,6 +517,7 @@ class PlaybackService : MediaSessionService() {
         val item = player.currentMediaItem ?: return
         // The playlists of both copies have been polled through the same HTTP client, so the connections are warm.
         adSwitch = true
+        adBlocker.keepSession(url)
         player.setMediaItem(withLiveConfiguration(item.withUrl(url)))
         player.prepare()
         player.play()
@@ -569,7 +570,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun rewritePlaylist(url: String, text: String): String {
-        val filtered = adBlocker.process(url, text)
+        val filtered = adBlocker.process(url, text, lowLatency = prefetch)
         val main = !adBlocker.isBackupCopy(url)
         return if ("#EXT-X-STREAM-INF" in filtered) {
             // A new timeline for Media3 (start, reload, switch): its program times start over.
@@ -584,7 +585,7 @@ class PlaybackService : MediaSessionService() {
             // Twitch's declared target duration (6 s) would make the player reload every 6 s: see the function.
             // Segments put back first, so the target duration covers them.
             val out = LowLatencyPlaylist.tightenTargetDuration(
-                playlistTail.hold(url, if (prefetch) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
+                playlistTail.hold("${adBlocker.numbering} $url", if (prefetch) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
             )
             if (main) {
                 val before = programTimes.latestMs

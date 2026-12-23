@@ -9,7 +9,7 @@ import java.util.Locale
  *
  * [addPrefetchSegments] turns them into ordinary segments (as Streamlink's `--twitch-low-latency` does), with the
  * duration of the newest real segment; the next playlist refresh brings the real ones with their exact durations.
- * The playlist is left alone around ads and discontinuities, where a guessed segment could be wrong.
+ * Just before an ad break Twitch lists the ad's first segment there too: those lines are left out (AdFilter.livePrefetch).
  */
 object LowLatencyPlaylist {
     private const val PREFETCH = "#EXT-X-TWITCH-PREFETCH:"
@@ -18,31 +18,18 @@ object LowLatencyPlaylist {
     fun hasPrefetch(mediaPlaylist: String): Boolean = PREFETCH in mediaPlaylist
 
     fun addPrefetchSegments(playlist: String): String {
-        // A break that is over leaves its DATERANGE in the playlist for a while: only an ad still to come counts.
-        if (PREFETCH !in playlist || "#EXT-X-ENDLIST" in playlist || AdFilter.adUpcomingOrOngoing(playlist)) return playlist
-        val lines = playlist.lines()
-        var lastDuration: Double? = null
-        var lastTitleIsLive = true
-        var lastTag: String? = null
-        for (raw in lines) {
-            val line = raw.trim()
-            if (line.isEmpty()) continue
-            if (line.startsWith("#EXTINF:")) {
-                lastDuration = line.substringAfter(':').substringBefore(',').trim().toDoubleOrNull()
-                lastTitleIsLive = line.substringAfter(',', "").trim().let { it.isEmpty() || it.startsWith("live", ignoreCase = true) }
-            }
-            if (line.startsWith("#") && !line.startsWith(PREFETCH)) lastTag = line
-        }
-        val duration = lastDuration?.takeIf { it > 0 && it <= MAX_GUESS_SECONDS } ?: return playlist
-        // An ad (or anything else that isn't the live stream) just before the prefetch: its next segment may be too.
-        if (!lastTitleIsLive || lastTag == "#EXT-X-DISCONTINUITY") return playlist
+        if (PREFETCH !in playlist || "#EXT-X-ENDLIST" in playlist) return playlist
+        val live = AdFilter.livePrefetch(playlist).size
+        val duration = segmentSeconds(playlist).lastOrNull()?.takeIf { it > 0 && it <= MAX_GUESS_SECONDS }
+        if (live == 0 || duration == null) return playlist
         val extinf = "#EXTINF:%.3f,live".format(Locale.ROOT, duration)
+        var added = 0
         return buildString {
-            for (raw in lines) {
+            for (raw in playlist.lineSequence()) {
                 val line = raw.trim()
                 if (line.startsWith(PREFETCH)) {
                     val uri = line.substringAfter(PREFETCH).trim()
-                    if (uri.isEmpty()) continue
+                    if (uri.isEmpty() || added++ >= live) continue
                     append(extinf).append('\n').append(uri).append('\n')
                 } else if (line.isNotEmpty()) {
                     append(line).append('\n')

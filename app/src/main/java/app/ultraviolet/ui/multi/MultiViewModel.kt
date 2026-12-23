@@ -26,6 +26,7 @@ import app.ultraviolet.multi.MultiViewSetup
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.playback.mediaMs
 import app.ultraviolet.playback.stoppedOnPurpose
+import app.ultraviolet.playback.streamUrl
 import app.ultraviolet.settings.AwayAction
 import app.ultraviolet.settings.PlayerUiPrefs
 import app.ultraviolet.settings.awayAction
@@ -367,6 +368,12 @@ class MultiViewModel @Inject constructor(
                 }
                 // Stopped meanwhile, or over: it starts from live anyway once it is started again.
                 if (tile.ended || tile.player.stoppedOnPurpose) return@collect
+                val url = tile.player.currentMediaItem?.streamUrl
+                if (immediate && url != null) {
+                    tile.ads.keepSession(url)
+                    switchTo(tile, url)
+                    return@collect
+                }
                 tile.player.seekToDefaultPosition()
                 tile.player.prepare()
                 if (started) tile.player.play()
@@ -715,14 +722,14 @@ class MultiViewModel @Inject constructor(
      * low-latency segments and a realistic reload interval. Runs on the player's loader threads.
      */
     private fun rewrite(ads: AdBlocker, url: String, text: String, tail: PlaylistTail, programTimes: ProgramTimeDrift): String {
-        val filtered = ads.process(url, text)
+        val filtered = ads.process(url, text, lowLatency = prefs.lowLatency)
         val main = !ads.isBackupCopy(url)
         if ("#EXT-X-STREAM-INF" in text) {
             if (main) programTimes.reset() // a new timeline for Media3: its program times start over
             return filtered
         }
         val out = LowLatencyPlaylist.tightenTargetDuration(
-            tail.hold(url, if (prefs.lowLatency) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
+            tail.hold("${ads.numbering} $url", if (prefs.lowLatency) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
         )
         // Not during a break: its playlists are timed by the ad server.
         if (main) programTimes.onPlaylist(out, if (ads.adBreak.value != null) null else System.currentTimeMillis() - (clock.deviceAheadMs ?: 0L))
