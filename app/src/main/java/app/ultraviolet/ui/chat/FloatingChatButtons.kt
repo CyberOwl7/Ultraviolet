@@ -59,7 +59,6 @@ import kotlinx.coroutines.delay
  *
  * [roomBelow]: the empty room under the newest line, in pixels (ChatList's overlay). [hidden]: not now (typing).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BoxScope.FloatingChatButtons(chatVm: ChannelChatViewModel, roomBelow: () -> Int, hidden: Boolean = false) {
     val prefs by chatVm.prefs.collectAsStateWithLifecycle()

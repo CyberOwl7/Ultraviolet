@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 data class IdentityUi(
     val identity: ChatIdentity? = null,
     val loading: Boolean = false,
-    /** The identity couldn't be read (the reason, for the sheet). */
+    /** The identity couldn't be read, and there is none from before. */
     val loadFailed: Boolean = false,
     /** What is being changed now ("global", "channel", "color"), or null. */
     val busy: String? = null,

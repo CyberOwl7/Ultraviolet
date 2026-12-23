@@ -69,7 +69,7 @@ class ChatSearchViewModel @Inject constructor(private val log: ChatLog, private 
         job?.cancel()
         job = viewModelScope.launch {
             delay(TYPING_PAUSE_MS)
-            val all = messages ?: withContext(Dispatchers.IO) { log.recent(channel, MAX_SEARCHED).map { it.first } }.also { messages = it }
+            val all = messages ?: log.recent(channel, MAX_SEARCHED).map { it.first }.also { messages = it }
             val found = withContext(Dispatchers.Default) { ChatQuery.search(all, ChatQuery.parse(text)) }
             _state.value = _state.value.copy(results = if (text.isBlank()) null else found, searched = all.size)
         }
@@ -77,7 +77,7 @@ class ChatSearchViewModel @Inject constructor(private val log: ChatLog, private 
 
     private companion object {
         const val TYPING_PAUSE_MS = 250L
-        /** The log keeps 3,000 messages a channel. */
+        /** The newest of a channel's messages in the log ([ChatLog.PER_CHANNEL]): searched again at every pause in typing. */
         const val MAX_SEARCHED = 3_000
     }
 }
