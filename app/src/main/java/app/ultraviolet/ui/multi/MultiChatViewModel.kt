@@ -8,7 +8,6 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
 import app.ultraviolet.chat.ChatSource
-import app.ultraviolet.chat.MentionAlerts
 import app.ultraviolet.emotes.ChatEmotes
 import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.multi.MultiViewSetup
@@ -248,12 +247,9 @@ class MultiChatViewModel @Inject constructor(
         if (past.messages.isEmpty()) return
         // The room's 7TV/BTTV/FFZ emotes first (being loaded alongside), so old messages show them too.
         withTimeoutOrNull(EMOTE_WAIT_MS) { roomEmotes.loaded.first { roomEmotes.loadedIndex(user.id) != null } }
-        val me = session.account?.login
-        val lines = past.messages.map { (message, deleted) ->
+        val lines = feed.pastLines(past.messages) { m ->
             // Messages of this room are filtered by channel in the panel: make sure each says which one.
-            val own = if (message.channelId.isBlank()) message.copy(channelId = user.id) else message
-            val resolved = roomEmotes.resolve(own, user.id)
-            ChatLine.Message(resolved, deleted, me != null && MentionAlerts.mentions(resolved, me), historical = true)
+            roomEmotes.resolve(if (m.channelId.isBlank()) m.copy(channelId = user.id) else m, user.id)
         }
         incoming.add(user.id to History(lines))
     }
@@ -263,14 +259,12 @@ class MultiChatViewModel @Inject constructor(
      * own, so the block is put together again, from the lines as they are now (deletions since kept).
      */
     private fun insertHistory(history: History) {
-        val shown = lines.mapNotNullTo(HashSet()) { (it as? ChatLine.Message)?.message?.id }
-        val fresh = history.lines.filter { it.message.id !in shown }
+        val fresh = feed.fresh(history.lines)
         if (fresh.isEmpty()) return
         val earlier = lines.filterIsInstance<ChatLine.Message>().filter { it.historical }
         lines.removeAll { (it is ChatLine.Message && it.historical) || it.key == HISTORY_NOTE }
         val block = (earlier + fresh).sortedBy { it.message.timestampMillis ?: 0L }.takeLast(HISTORY_SHOWN)
         lines.addAll(0, block + ChatLine.System(HISTORY_NOTE, "Earlier messages", false))
-        feed.reducer.noteShown(fresh.map { it.message.id })
     }
 
     /** A line of the app's own at the end of the chat; on the main thread only. */

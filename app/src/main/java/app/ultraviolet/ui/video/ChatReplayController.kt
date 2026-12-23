@@ -7,6 +7,7 @@ import app.ultraviolet.twitch.emotes.RoomEmotes
 import app.ultraviolet.twitch.publicapi.ReplayComment
 import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.channel.ChatLine
+import app.ultraviolet.ui.common.pictures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

@@ -88,7 +88,7 @@ import app.ultraviolet.ui.player.PlaybackStatusOverlay
 import app.ultraviolet.ui.player.VideoSurface
 import app.ultraviolet.ui.player.playerGestures
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
-import app.ultraviolet.ui.stream.rememberNow
+import app.ultraviolet.ui.common.secondsLeft
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -430,7 +430,7 @@ fun PlayerBox(
 }
 
 /** Pauses, or plays on at live: where it was paused may be gone from the playlist. */
-private fun Player.pauseOrPlayLive() {
+internal fun Player.pauseOrPlayLive() {
     if (isPlaying) pause() else {
         seekToDefaultPosition()
         play()
@@ -575,8 +575,7 @@ private fun AdBlockedNote(
     onSupport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val now = rememberNow()
-    val secondsLeft = adBreak.endsAtMillis?.let { ((it - now) / 1000).coerceAtLeast(0) }
+    val left = secondsLeft(adBreak.endsAtMillis)
     Column(
         modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -589,7 +588,7 @@ private fun AdBlockedNote(
         )
         if (!compact) {
             Text(
-                if (secondsLeft != null && secondsLeft > 0) stringResource(R.string.ad_back_in, secondsLeft)
+                if (left != null) stringResource(R.string.ad_back_in, left)
                 else stringResource(R.string.ad_back_soon),
                 color = Color.White.copy(alpha = 0.8f),
                 style = MaterialTheme.typography.bodySmall,

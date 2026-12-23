@@ -35,6 +35,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.obs.ObsClient
 import app.ultraviolet.ui.common.LiveBadge
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.common.uptime
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.clock

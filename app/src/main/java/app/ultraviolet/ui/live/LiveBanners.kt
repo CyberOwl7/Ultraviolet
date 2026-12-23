@@ -41,7 +41,7 @@ import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
-import app.ultraviolet.ui.stream.rememberNow
+import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.isDark
 

@@ -37,6 +37,7 @@ import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.PredictionEnd
+import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.theme.PredictionBlue
 import app.ultraviolet.ui.theme.PredictionPink
 

@@ -58,6 +58,7 @@ import app.ultraviolet.twitch.stream.StreamEvent
 import app.ultraviolet.twitch.stream.StreamEvents
 import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.channel.ChatChannelTag
+import app.ultraviolet.ui.common.pictures
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -244,7 +245,7 @@ class ChannelChatViewModel @Inject constructor(
     private val badgeSets = MutableStateFlow<Map<String, List<BadgeSet>>>(emptyMap())
     /** Channel ID -> badge images of other channels (Shared Chat sources). */
     val channelBadges: StateFlow<Map<String, Map<String, String>>> = badgeSets
-        .map { all -> all.mapValues { (_, sets) -> sets.flatMap { s -> s.versions.map { "${s.setId}/${it.id}" to it.imageUrl2x } }.toMap() } }
+        .map { all -> all.mapValues { (_, sets) -> sets.pictures() } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     private val _points = MutableStateFlow<ChannelPoints?>(null)

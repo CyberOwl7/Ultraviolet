@@ -44,7 +44,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -71,10 +70,10 @@ import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
+import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.theme.TwitchPurple
 import app.ultraviolet.ui.theme.twitchPurpleText
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.delay
 
 /**
  * The channel's rewards for the viewer (twitch.tv login): cost, what each asks, whether it can be redeemed now
@@ -119,12 +118,7 @@ fun RewardsSheet(
     var editingLimit by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(0) }
     // Cooldowns count down while the sheet is open.
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(1_000)
-            value = System.currentTimeMillis()
-        }
-    }
+    val now = rememberNow()
     val sending = ui.state is RedeemState.Sending
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {

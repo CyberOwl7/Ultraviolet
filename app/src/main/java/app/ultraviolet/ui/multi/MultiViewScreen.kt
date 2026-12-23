@@ -80,7 +80,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -120,6 +119,7 @@ import app.ultraviolet.ui.common.LightStatusBarIcons
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.secondsLeft
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
 
@@ -622,14 +622,7 @@ private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismis
  */
 @Composable
 private fun AdBreakNotice(endsAtMillis: Long?, modifier: Modifier = Modifier) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(endsAtMillis) {
-        while (endsAtMillis != null) {
-            now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1_000)
-        }
-    }
-    val left = endsAtMillis?.let { ((it - now) / 1000).toInt() }?.takeIf { it > 0 }
+    val left = secondsLeft(endsAtMillis)
     Column(
         modifier.padding(12.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

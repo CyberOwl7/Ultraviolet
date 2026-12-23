@@ -42,7 +42,7 @@ import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.player.LocalPlayer
-import app.ultraviolet.ui.stream.rememberNow
+import app.ultraviolet.ui.common.rememberNow
 import kotlinx.coroutines.delay
 
 /**

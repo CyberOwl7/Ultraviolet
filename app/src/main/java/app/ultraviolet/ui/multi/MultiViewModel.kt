@@ -24,6 +24,7 @@ import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.multi.MultiViewService
 import app.ultraviolet.multi.MultiViewSetup
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.playback.mediaMs
 import app.ultraviolet.playback.stoppedOnPurpose
 import app.ultraviolet.settings.AwayAction
 import app.ultraviolet.settings.PlayerUiPrefs
@@ -661,14 +662,7 @@ class MultiViewModel @Inject constructor(
         resilience.start()
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
-                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && mediaLoadData.mediaStartTimeMs != C.TIME_UNSET &&
-                    mediaLoadData.mediaEndTimeMs != C.TIME_UNSET
-                ) {
-                    bandwidth.onSegmentLoaded(
-                        loadEventInfo.bytesLoaded, loadEventInfo.loadDurationMs,
-                        mediaLoadData.mediaEndTimeMs - mediaLoadData.mediaStartTimeMs,
-                    )
-                }
+                mediaLoadData.mediaMs()?.let { bandwidth.onSegmentLoaded(loadEventInfo.bytesLoaded, loadEventInfo.loadDurationMs, it) }
                 resilience.onLoadCompleted()
                 // How late the live edge's segments arrive: what bounds the latency (not during a break).
                 if (ads.adBreak.value == null) {
