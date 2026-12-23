@@ -1,6 +1,9 @@
 package app.ultraviolet.settings
 
+import app.ultraviolet.R
+import app.ultraviolet.ui.settings.SettingsSearch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -25,5 +28,12 @@ class SettingsSearchIndexTest {
         val indexed = listOf("SettingsSearchIndex.kt", "SettingsPages.kt")
             .flatMap { f -> string.findAll(File(sources, "ui/settings/$f").readText()).map { it.groupValues[1] } }.toSet()
         assertEquals("missing in SettingsSearchIndex", emptySet<String>(), rows - indexed - onTheMainList)
+    }
+
+    @Test fun `a hidden setting isn't found`() {
+        val names = { hidden: Set<Int> -> SettingsSearch.texts(hidden) { "text $it" }.values.flatten().map { it.name } }
+        val shouts = "text ${R.string.shouts_setting}"
+        assertTrue(shouts in names(emptySet()))
+        assertFalse(shouts in names(setOf(R.string.shouts_setting)))
     }
 }

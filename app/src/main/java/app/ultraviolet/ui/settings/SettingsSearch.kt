@@ -14,10 +14,13 @@ internal data class SearchText(val name: String, val summary: String? = null, va
 
 /** The search on Settings' main list: which pages show a text, found by any part of it (case and accents ignored). */
 internal object SettingsSearch {
-    /** Each page's texts in the app's language ([text] resolves a string resource): the page itself first, then its settings. */
-    fun texts(text: (Int) -> String): Map<SettingsPage, List<SearchText>> = SettingsPage.entries.associateWith { p ->
+    /**
+     * Each page's texts in the app's language ([text] resolves a string resource): the page itself first, then its
+     * settings, without the ones named in [hidden].
+     */
+    fun texts(hidden: Set<Int> = emptySet(), text: (Int) -> String): Map<SettingsPage, List<SearchText>> = SettingsPage.entries.associateWith { p ->
         fun shown(id: Int?): String? = id?.let { clean(text(it)) }?.ifBlank { null }
-        (listOf(SearchEntry(p.title, p.summary)) + SettingsSearchIndex.PAGES[p].orEmpty())
+        (listOf(SearchEntry(p.title, p.summary)) + SettingsSearchIndex.PAGES[p].orEmpty().filter { it.name !in hidden })
             .mapNotNull { e -> shown(e.name)?.let { SearchText(it, shown(e.summary), shown(e.of)) } }
             .distinct()
     }
