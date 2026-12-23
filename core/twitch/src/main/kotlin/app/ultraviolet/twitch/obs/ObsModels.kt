@@ -10,6 +10,9 @@ data class ObsConfig(val host: String, val port: Int = DEFAULT_PORT, val passwor
     /** ws:// only: obs-websocket has no TLS. IPv6 literals need brackets in a URL. */
     val url: String get() = "ws://${if (':' in host && !host.startsWith("[")) "[$host]" else host}:$port"
 
+    /** Without the password: a config is part of the connection's state, which may end up in a log. */
+    override fun toString() = "ObsConfig($host:$port, password ${password.isNotEmpty()})"
+
     companion object {
         const val DEFAULT_PORT = 4455
     }

@@ -19,6 +19,8 @@ import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.ui.channelpage.ChannelPageLinks
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.TwitchLinks
+import app.ultraviolet.ui.common.noLocalAccess
 
 /**
  * Twitch's own channel page for the companion, the way a browser tab would show it. The app changes only how it
@@ -49,10 +51,7 @@ object PresencePage {
         with(view.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
-            // A signed-in page of Twitch's needs neither the phone's files nor other apps' content: off, as on the
-            // login pages (file access is off by default on current Android already; said outright here).
-            allowFileAccess = false
-            allowContentAccess = false
+            noLocalAccess()
             // Sound never starts by itself (muted video still autoplays); the script mutes the rest.
             mediaPlaybackRequiresUserGesture = true
             setSupportMultipleWindows(false)
@@ -85,7 +84,7 @@ object PresencePage {
                 val uri = request.url
                 if (uri.scheme == "https" && ChannelPageLinks.staysInside(uri.host, uri.path)) return false
                 // twitch.tv's login pages: the companion uses the app's web login only (Settings).
-                if (uri.scheme == "https" && isTwitch(uri.host)) return true
+                if (uri.scheme == "https" && TwitchLinks.isTwitchHost(uri.host)) return true
                 if (uri.scheme == "http" || uri.scheme == "https") Browser.open(v.context, uri)
                 return true
             }
@@ -130,8 +129,6 @@ object PresencePage {
         view.tag = compact
         runCatching { view.evaluateJavascript(compactScript(compact), null) }
     }
-
-    private fun isTwitch(host: String?): Boolean = host?.lowercase()?.let { it == "twitch.tv" || it.endsWith(".twitch.tv") } == true
 
     private fun compactScript(compact: Boolean) =
         "document.documentElement && document.documentElement.classList.toggle('uv-compact', $compact);"

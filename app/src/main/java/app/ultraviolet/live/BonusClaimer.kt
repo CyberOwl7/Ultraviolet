@@ -5,11 +5,14 @@ import android.content.Context
 import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewCompat
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.ui.channelpage.ChannelPageLinks
+import app.ultraviolet.ui.common.noLocalAccess
+import app.ultraviolet.web.HiddenWebView
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.websession.WebSessionCookies
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -92,7 +95,7 @@ class BonusClaimer @Inject constructor(
                 if (!signedIn.await()) return@withContext false
                 val clicked = CompletableDeferred<Unit>()
                 val view = createView(clicked)
-                val host = app.ultraviolet.web.HiddenWebView.attach(view, WIDTH_PX, HEIGHT_PX)
+                val host = HiddenWebView.attach(view, WIDTH_PX, HEIGHT_PX)
                 try {
                     DebugLog.log("points", "Pressing the bonus button on Twitch's page (accessibility)")
                     view.loadUrl(ChannelPageLinks.chatUrl(login))
@@ -126,11 +129,14 @@ class BonusClaimer @Inject constructor(
         app.ultraviolet.web.UserScripts.installInto(view)
         view.settings.javaScriptEnabled = true
         view.settings.domStorageEnabled = true
+        view.settings.noLocalAccess()
         view.settings.mediaPlaybackRequiresUserGesture = true
         // Never attached to a window: give it a phone-sized layout so Twitch's chat lays out as on a phone.
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH_PX, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(HEIGHT_PX, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, WIDTH_PX, HEIGHT_PX)
         view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean = HiddenWebView.leavesTwitch(request)
+
             // Unhandled, a renderer crash (or Android killing it for memory) would end the whole app; the claim then
             // simply times out.
             override fun onRenderProcessGone(v: WebView, detail: android.webkit.RenderProcessGoneDetail) =

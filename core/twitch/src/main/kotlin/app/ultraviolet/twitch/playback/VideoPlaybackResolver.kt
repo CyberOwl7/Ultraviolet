@@ -91,7 +91,7 @@ class VideoPlaybackResolver(
             ?: clip["videoQualities"] as? JsonArray
         val list = qualities.orEmpty().mapNotNull { q ->
             val o = q as? JsonObject ?: return@mapNotNull null
-            val source = o.string("sourceURL")?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+            val source = o.string("sourceURL")?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null
             val height = o.string("quality")?.toIntOrNull() ?: 0
             val fps = (o["frameRate"] as? JsonPrimitive)?.floatOrNull ?: 0f
             val url = if (value != null && signature != null) {

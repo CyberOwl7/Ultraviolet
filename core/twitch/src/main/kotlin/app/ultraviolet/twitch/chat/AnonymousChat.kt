@@ -72,6 +72,8 @@ class AnonymousChat(
     }
 
     private fun read(channel: String, messages: Boolean): Flow<ChatEvent> = channelFlow {
+        // Goes into a chat command as it is: a name with a line break in it would be a command of its own.
+        if (!IrcNames.isChannel(channel)) awaitCancellation()
         launch(start = CoroutineStart.UNDISPATCHED) {
             events.collect { (room, event) -> if (room == null || room == channel) send(event) }
         }
@@ -212,6 +214,18 @@ class AnonymousChat(
     private companion object {
         const val JOIN_BATCH = 20
     }
+}
+
+/** What may stand unquoted in a line sent to Twitch's chat server; anything else could end it and start another. */
+internal object IrcNames {
+    private val CHANNEL = Regex("[A-Za-z0-9_]{1,25}")
+    private val MESSAGE_ID = Regex("[A-Za-z0-9_-]{1,64}")
+
+    /** Whether [login] can be a channel's name. */
+    fun isChannel(login: String): Boolean = CHANNEL.matches(login)
+
+    /** Whether [id] can be a message's ID. Older chat comes from log services, which could put anything there. */
+    fun isMessageId(id: String): Boolean = MESSAGE_ID.matches(id)
 }
 
 /** One IRC line: `@tags :prefix COMMAND param param :trailing`. */

@@ -55,6 +55,32 @@ class ChatLinksTest {
     }
 
     @Test
+    fun `only web links are opened`() {
+        assertTrue(ChatLinks.isWeb("https://example.com/x"))
+        assertTrue(ChatLinks.isWeb("HTTP://example.com"))
+        for (url in listOf("intent://x#Intent;scheme=foo;end", "file:///sdcard/x", "content://contacts", "tel:123", "twitch://open", "")) {
+            assertFalse(url, ChatLinks.isWeb(url))
+        }
+    }
+
+    @Test
+    fun `a link another app opens is a plain channel link or nothing`() {
+        assertEquals("https://www.twitch.tv/xqc", IncomingIntent.channelLink("https://m.twitch.tv/xQc/?sr=a#top"))
+        val refused = listOf(
+            "https://www.twitch.tv/xqc%0D%0APRIVMSG%20%23foo%20:hi", // would be a command of its own in chat
+            "https://www.twitch.tv/xqc%2F..%2Ffoo",
+            "https://www.twitch.tv/a%20b",
+            "https://www.twitch.tv/directory",
+            "https://www.twitch.tv/",
+            "https://evil.example/xqc",
+            // What the navigation library calls the app's own screens.
+            "android-app://androidx.navigation/app.ultraviolet.ui.channelpage.ChannelPageRoute/x/true?webSession=Activate",
+            "not a link",
+        )
+        for (url in refused) assertNull(url, IncomingIntent.channelLink(url))
+    }
+
+    @Test
     fun `clip and video links open in the player`() {
         val clip = ChatLinks.videoRoute("https://clips.twitch.tv/FunnyClip-abc_123")!!
         assertTrue(clip.isClip)

@@ -24,9 +24,15 @@ class IrcActionSender(
         data class Failed(val reason: String) : Result
     }
 
-    /** Sends [text] as a /me in [channelLogin]'s chat as [login] (the owner of [token]), replying to [replyParentId]. */
+    /**
+     * Sends [text] as a /me in [channelLogin]'s chat as [login] (the owner of [token]), replying to [replyParentId].
+     * Names and the ID go into the commands as they are, on a signed-in connection: one that isn't what it should be
+     * ([IrcNames]) is refused before anything is sent.
+     */
     suspend fun send(token: String, login: String, channelLogin: String, text: String, replyParentId: String? = null): Result =
         withContext(Dispatchers.IO) {
+            if (!IrcNames.isChannel(channelLogin) || !IrcNames.isChannel(login)) return@withContext Result.Failed("not a channel name")
+            if (replyParentId != null && !IrcNames.isMessageId(replyParentId)) return@withContext Result.Failed("can't reply to this message")
             val channel = "#" + channelLogin.lowercase()
             val body = text.replace('\r', ' ').replace('\n', ' ').trim()
             val socket = TextSocket.open(http, url)

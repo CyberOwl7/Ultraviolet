@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
@@ -69,6 +70,10 @@ object AppModule {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .pingInterval(0, TimeUnit.SECONDS) // EventSub has its own keepalive
+        // Encrypted connections only, also when an answer names an http:// address or redirects to one. The phone would
+        // let those through (network_security_config.xml says why); OBS and a chat log service the user entered with
+        // http:// allow it for themselves (ObsClient, ChatLogArchive).
+        .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
         .addInterceptor { chain ->
             // Settings › Data saver: "Cut the connection" on metered networks refuses everything the app sends.
             if (dataSaver.blocksAll()) throw app.ultraviolet.settings.DataSaverBlocked()

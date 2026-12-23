@@ -72,7 +72,8 @@ class VideoPlaybackResolverTest {
             MockResponse.Builder().body(
                 """{"data":{"clip":{"playbackAccessToken":{"value":"v","signature":"s"},"assets":[{"videoQualities":[
                   {"quality":"480","frameRate":30,"sourceURL":"https://x/480.mp4"},
-                  {"quality":"1080","frameRate":60,"sourceURL":"https://x/1080.mp4"}]}]}}}""",
+                  {"quality":"1080","frameRate":60,"sourceURL":"https://x/1080.mp4"},
+                  {"quality":"2160","frameRate":60,"sourceURL":"http://x/unencrypted.mp4"}]}]}}}""",
             ).build(),
         )
         val clip = resolver.clip("Slug")

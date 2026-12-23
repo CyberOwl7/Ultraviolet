@@ -24,6 +24,7 @@ import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.PipController
 import app.ultraviolet.ui.common.ChatLinks
+import app.ultraviolet.ui.common.IncomingIntent
 import app.ultraviolet.ui.common.TwitchLinks
 import app.ultraviolet.ui.theme.UltravioletTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private val pip by lazy { PipController(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        intent = IncomingIntent.clean(intent) // before anything reads it
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
@@ -62,6 +64,8 @@ class MainActivity : ComponentActivity() {
             drops.handle(intent) // a drops notification tapped
             showUpdate(intent)
         }
+        // The navigation reads the activity's intent when it starts, also after Android recreated the activity.
+        intent = IncomingIntent.channelOnly(intent)
         // Read once before the first frame, so a chosen light/dark or colour theme doesn't flash the default.
         val initial = kotlinx.coroutines.runBlocking { appearanceSettings.prefs.first() }
         // Back at the start screen while a stream plays: PiP unless Settings › Picture-in-picture says no. Android's
@@ -105,10 +109,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(sendWebPagesToBrowser(takeVideoLinks(intent)))
-        whispers.handle(intent)
-        drops.handle(intent)
-        showUpdate(intent)
+        val clean = IncomingIntent.clean(intent)
+        super.onNewIntent(IncomingIntent.channelOnly(sendWebPagesToBrowser(takeVideoLinks(clean))))
+        whispers.handle(clean)
+        drops.handle(clean)
+        showUpdate(clean)
     }
 
     /** The update notification tapped: the release notes open even if the update was put off. */

@@ -34,6 +34,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -59,6 +60,7 @@ class ObsClient(
     private val backoffSeconds: IntArray = LIVE_BACKOFF_SECONDS,
 ) {
     private val http = http.newBuilder()
+        .connectionSpecs(listOf(ConnectionSpec.CLEARTEXT)) // ws:// only; the app's other connections are TLS only
         .pingInterval(10, TimeUnit.SECONDS)
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS) // idle is normal; the pings detect dead links

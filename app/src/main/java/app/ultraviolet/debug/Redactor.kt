@@ -8,6 +8,8 @@ package app.ultraviolet.debug
  */
 object Redactor {
     private const val HIDDEN = "‹hidden›"
+    /** One group of an IPv6 address. */
+    private const val HEX = "[0-9a-f]{1,4}"
 
     private val rules: List<Pair<Regex, String>> = listOf(
         // A JSON parse error quotes the piece of the answer it tripped over (names, chat text): the rest of that line.
@@ -19,6 +21,8 @@ object Redactor {
         Regex("(https?://[^\\s?#\"']+)\\?[^\\s\"']*") to "$1?$HIDDEN",
         Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}") to "‹e-mail›",
         Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b") to "‹ip›",
+        // IPv6, written out or shortened with "::" (a failed connection's message names the phone's own address).
+        Regex("(?i)(?<![\\w:.])(?:(?:$HEX:){7}$HEX|$HEX(?::$HEX)*::(?:$HEX(?::$HEX)*)?|::$HEX(?::$HEX)*)(?:%\\w+)?(?![\\w:])") to "‹ip›",
         // GitHub tokens (Settings › Updates): classic (ghp_, gho_, …) and fine-grained (github_pat_).
         Regex("\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})") to HIDDEN,
         // JSON Web Tokens and Twitch's integrity tokens (v4.public.…): header.payload, base64url.

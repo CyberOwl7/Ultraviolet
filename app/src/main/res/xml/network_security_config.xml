@@ -5,7 +5,8 @@
   Android blocks cleartext by default, and a network security config can't allow it for "private IP ranges" or for
   hosts only known at runtime: domain entries are fixed names, not CIDR ranges. So the base config permits
   cleartext, and every Twitch domain is pinned to HTTPS-only below, so nothing Twitch-related (login tokens, API,
-  chat, video) can ever go out unencrypted even by mistake. The app's only cleartext client is ObsClient, and the
+  chat, video) can ever go out unencrypted even by mistake. Everywhere else the app's own HTTP client is TLS only
+  (AppModule.okHttp); the exceptions are ObsClient and a chat log service the user entered with http://. The
   OBS settings warn when the address doesn't look like a home network or VPN (ObsAuth.isLocalHost).
   The OBS password itself never crosses the wire (obs-websocket's challenge-response); scene names and commands do.
   User-installed CAs stay untrusted (system trust anchors only, the platform default).

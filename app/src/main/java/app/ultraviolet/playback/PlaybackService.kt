@@ -3,6 +3,7 @@ package app.ultraviolet.playback
 import app.ultraviolet.debug.DebugLog
 import android.app.ActivityManager
 import android.os.Bundle
+import android.os.Process
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.annotation.OptIn
@@ -275,12 +276,21 @@ class PlaybackService : MediaSessionService() {
             // Lurk, Close and Mute in the media notification (and the lock screen / quick settings media controls).
             .setMediaButtonPreferences(mediaButtons(lurking = nowPlaying.choices.value.lurking, muted = player.volume == 0f))
             .setCallback(object : MediaSession.Callback {
-                override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
-                    MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                // Any installed app can ask to connect (the service has to be open to the system). Android's own media
+                // controllers only reach the system, apps with notification access and the like; the others are
+                // held to the same here. Those allowed in play, pause, seek and mute; what plays, and on which
+                // surface, is up to the app's own screens.
+                override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                    val platform = controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
+                    if (!platform && !controller.isTrusted) return MediaSession.ConnectionResult.reject()
+                    val own = controller.uid == Process.myUid()
+                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(
                             MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(LURK_COMMAND).add(CLOSE_COMMAND).add(MUTE_COMMAND).build(),
                         )
+                        .setAvailablePlayerCommands(if (own) MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS else OTHER_APPS_COMMANDS)
                         .build()
+                }
 
                 override fun onCustomCommand(
                     session: MediaSession,
@@ -299,7 +309,8 @@ class PlaybackService : MediaSessionService() {
                 }
 
                 // Items arrive from our own screens; rebuild the playable URI if it didn't survive the hand-over.
-                // The live target comes from the playback settings (see withLiveConfiguration).
+                // The live target comes from the playback settings (see withLiveConfiguration). The request metadata
+                // goes: Media3 shows it to every media controller, and the address in it carries the stream's token.
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
@@ -310,7 +321,7 @@ class PlaybackService : MediaSessionService() {
                         if (item.mediaId.isNotBlank() && item.mediaId != lastMediaId) speedControl.reset(newSession = true, channel = item.mediaId)
                         val playable = if (item.localConfiguration != null) item
                         else item.buildUpon().setUri(item.requestMetadata.mediaUri).setMimeType(MimeTypes.APPLICATION_M3U8).build()
-                        withLiveConfiguration(playable)
+                        withLiveConfiguration(playable.buildUpon().setRequestMetadata(MediaItem.RequestMetadata.EMPTY).build())
                     }.toMutableList(),
                 )
             })
@@ -961,6 +972,16 @@ class PlaybackService : MediaSessionService() {
         val CLOSE_COMMAND = SessionCommand(ACTION_CLOSE, Bundle.EMPTY)
         const val ACTION_MUTE = "app.ultraviolet.MUTE"
         val MUTE_COMMAND = SessionCommand(ACTION_MUTE, Bundle.EMPTY)
+        /** What a controller outside this app may do: anything but choose what plays, how it looks and where it shows. */
+        val OTHER_APPS_COMMANDS: Player.Commands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+            .removeAll(
+                Player.COMMAND_SET_MEDIA_ITEM,
+                Player.COMMAND_CHANGE_MEDIA_ITEMS,
+                Player.COMMAND_SET_PLAYLIST_METADATA,
+                Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS,
+                Player.COMMAND_SET_VIDEO_SURFACE,
+            )
+            .build()
         /** The least an unmute brings back (as the player screen's mute button). */
         const val MIN_UNMUTED = 0.1f
     }
