@@ -170,7 +170,10 @@ fun StreamCard(
                 }
                 Text(stream.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (stream.gameName.isNotBlank()) {
-                    Text(stream.gameName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stream.gameName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp),
+                    )
                 }
                 TagsAndStreak(stream.tags, onTag, streak)
             }
@@ -264,7 +267,7 @@ private val STREAK_BESIDE_TAGS = 300.dp
 @Composable
 private fun TagsAndStreak(tags: List<String>, onTag: (String) -> Unit, streak: StreakStatus?) {
     if (streak == null) return CardTags(tags, onTag)
-    val badge = @Composable { Box(Modifier.padding(top = 4.dp)) { LabelBadge(streakText(streak), streakColor(streak)) } }
+    val badge = @Composable { Box(Modifier.padding(top = 6.dp)) { LabelBadge(streakText(streak), streakColor(streak)) } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (tags.isNotEmpty() && maxWidth >= STREAK_BESIDE_TAGS) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -286,7 +289,7 @@ private fun TagsAndStreak(tags: List<String>, onTag: (String) -> Unit, streak: S
 private fun CardTags(tags: List<String>, onTag: (String) -> Unit) {
     if (tags.isEmpty()) return
     val (shown, more) = visibleTags(tags)
-    SubcomposeLayout(Modifier.padding(top = 4.dp).fillMaxWidth()) { constraints ->
+    SubcomposeLayout(Modifier.padding(top = 6.dp).fillMaxWidth()) { constraints ->
         val gap = 4.dp.roundToPx()
         val max = constraints.maxWidth
         fun upTo(width: Int) = if (constraints.hasBoundedWidth) Constraints(maxWidth = width.coerceAtLeast(0)) else Constraints()

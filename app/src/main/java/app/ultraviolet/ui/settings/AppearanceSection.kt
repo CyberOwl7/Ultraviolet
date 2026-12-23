@@ -48,6 +48,7 @@ import app.ultraviolet.settings.ColourTheme
 import app.ultraviolet.settings.Hemisphere
 import app.ultraviolet.settings.ThemeMode
 import app.ultraviolet.settings.UiScales
+import app.ultraviolet.ui.common.ChipChoices
 import app.ultraviolet.ui.theme.isDark
 import app.ultraviolet.ui.theme.swatchOf
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -81,7 +82,7 @@ private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
     Column {
         Heading(stringResource(R.string.settings_heading_theme))
         Label(stringResource(R.string.appearance_mode))
-        Choices(ThemeMode.entries, prefs.mode, vm::setMode) {
+        ChipChoices(ThemeMode.entries, prefs.mode, vm::setMode) {
             stringResource(
                 when (it) {
                     ThemeMode.System -> R.string.appearance_mode_system
@@ -104,7 +105,7 @@ private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
 
         if (prefs.colour == ColourTheme.Seasonal) {
             Label(stringResource(R.string.appearance_hemisphere))
-            Choices(Hemisphere.entries, prefs.hemisphere, vm::setHemisphere) {
+            ChipChoices(Hemisphere.entries, prefs.hemisphere, vm::setHemisphere) {
                 stringResource(
                     when (it) {
                         Hemisphere.Auto -> R.string.appearance_hemisphere_auto
@@ -116,18 +117,19 @@ private fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
         }
 
         Heading(stringResource(R.string.settings_heading_text))
-        Label(stringResource(R.string.appearance_font))
-        Choices(AppFont.entries, prefs.font, vm::setFont) {
-            stringResource(
+        ChoiceRow(
+            R.string.appearance_font, prefs.font, AppFont.entries,
+            label = {
                 when (it) {
                     AppFont.System -> R.string.appearance_font_system
                     AppFont.SansSerif -> R.string.appearance_font_sans
                     AppFont.Serif -> R.string.appearance_font_serif
                     AppFont.Monospace -> R.string.appearance_font_mono
                     AppFont.Cursive -> R.string.appearance_font_cursive
-                },
-            )
-        }
+                }
+            },
+            onChoose = vm::setFont,
+        )
         PercentRow(R.string.appearance_text_size, prefs.textScale, UiScales.TEXT, vm::setTextScale)
         PercentRow(R.string.appearance_display_size, prefs.displayScale, UiScales.DISPLAY, vm::setDisplayScale)
         Hint(stringResource(R.string.appearance_size_summary))

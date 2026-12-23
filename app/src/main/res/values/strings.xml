@@ -63,8 +63,7 @@
     <string name="web_login_button">Log in to twitch.tv</string>
     <string name="web_login_paste">Paste a token</string>
     <string name="web_login_paste_help">On a computer: open twitch.tv logged in, press F12, go to Application (Chrome) or Storage (Firefox) › Cookies › https://www.twitch.tv and copy the value of auth-token. Anyone with this value can use your account: paste it only here.</string>
-    <string name="web_login_as">Logged in to twitch.tv as %1$s</string>
-    <string name="web_login_log_out">Log out of twitch.tv</string>
+    <string name="web_login_as">Logged in as %1$s</string>
     <string name="web_login_expired">Twitch says this login has expired: streams play without it (ads possible), and points and redeems don\'t work until you log in again.</string>
     <string name="web_login_again">Log in again</string>
     <string name="integrity_test">Integrity token (Experimental)</string>

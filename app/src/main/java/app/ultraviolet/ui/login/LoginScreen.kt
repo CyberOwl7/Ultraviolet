@@ -2,7 +2,10 @@ package app.ultraviolet.ui.login
 
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -10,11 +13,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -32,7 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -76,10 +85,15 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.login_tagline), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(24.dp))
+        Logo()
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp))
+        Text(
+            stringResource(R.string.login_tagline),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 32.dp),
+        )
         expired?.let { name ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -93,28 +107,34 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
             LoginUiState.MissingClientId -> Card(Modifier.widthIn(max = 480.dp)) {
                 Text(stringResource(R.string.login_missing_client_id), Modifier.padding(16.dp))
             }
-            LoginUiState.Idle -> StartButtons(vm)
+            LoginUiState.Idle -> StartButtons(vm, allowGuest)
             LoginUiState.Starting, LoginUiState.Finishing, LoginUiState.Done -> CircularProgressIndicator()
             is LoginUiState.LastStep -> Unit // its own screen, above
             is LoginUiState.WaitingForApproval -> {
-                Text(stringResource(R.string.login_enter_code))
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    s.code.userCode,
-                    fontSize = 40.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(20.dp))
-                Button(onClick = {
-                    // In the browser by name: a plain link would open Twitch's app if it's installed (see Browser).
-                    if (!Browser.open(context, s.code.verificationUri)) {
-                        Toast.makeText(context, R.string.login_no_browser, Toast.LENGTH_LONG).show()
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = WIDE) {
+                    Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.login_enter_code), textAlign = TextAlign.Center)
+                        Text(
+                            s.code.userCode,
+                            fontSize = 40.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
                     }
-                }) { Text(stringResource(R.string.login_open_twitch)) }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { copy("code", s.code.userCode) }) { Text(stringResource(R.string.login_copy_code)) }
+                }
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = {
+                        // In the browser by name: a plain link would open Twitch's app if it's installed (see Browser).
+                        if (!Browser.open(context, s.code.verificationUri)) {
+                            Toast.makeText(context, R.string.login_no_browser, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = WIDE,
+                ) { Text(stringResource(R.string.login_open_twitch)) }
+                OutlinedButton(onClick = { copy("code", s.code.userCode) }, modifier = WIDE) { Text(stringResource(R.string.login_copy_code)) }
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
@@ -128,30 +148,53 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
             is LoginUiState.Failed -> {
                 Text(s.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
-                StartButtons(vm, retry = true)
+                StartButtons(vm, allowGuest, retry = true)
             }
         }
-        if (allowGuest && s !is LoginUiState.WaitingForApproval && s != LoginUiState.Finishing && s != LoginUiState.Done) {
+        // (Beside the login's buttons where those show: StartButtons.)
+        if (allowGuest && (s == LoginUiState.MissingClientId || s == LoginUiState.Starting)) {
             Spacer(Modifier.height(24.dp))
-            OutlinedButton(onClick = vm::continueAsGuest) { Text(stringResource(R.string.login_continue_as_guest)) }
-            Spacer(Modifier.height(4.dp))
-            Hint(stringResource(R.string.login_guest_explained))
+            GuestButton(vm)
         }
     }
 }
 
-/** "Log in with Twitch" (in the app), and the browser way as a fallback. */
+/** The app's icon, as the launcher shows it. */
 @Composable
-private fun StartButtons(vm: LoginViewModel, retry: Boolean = false) {
-    Button(onClick = { vm.start(inApp = true) }) {
-        Text(stringResource(if (retry) R.string.try_again else R.string.login_button))
+private fun Logo() {
+    Box(Modifier.size(LOGO).clip(RoundedCornerShape(28.dp)).background(colorResource(R.color.ic_launcher_background)), contentAlignment = Alignment.Center) {
+        // An adaptive icon's layer is 1.5 times as large as what shows of it.
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(LOGO * 1.5f))
     }
-    Spacer(Modifier.height(4.dp))
+}
+
+private val LOGO = 96.dp
+
+/** The buttons, one under the other, all as wide. */
+private val WIDE = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+
+/** "Log in with Twitch" (in the app), going on as a guest ([allowGuest]), and last the browser way as a fallback. */
+@Composable
+private fun StartButtons(vm: LoginViewModel, allowGuest: Boolean, retry: Boolean = false) {
+    Button(onClick = { vm.start(inApp = true) }, modifier = WIDE.heightIn(min = 52.dp)) {
+        Text(stringResource(if (retry) R.string.try_again else R.string.login_button), style = MaterialTheme.typography.titleMedium)
+    }
+    Spacer(Modifier.height(6.dp))
     Hint(stringResource(R.string.nav_login_in_app_explained))
-    Spacer(Modifier.height(24.dp))
-    OutlinedButton(onClick = { vm.start(inApp = false) }) { Text(stringResource(R.string.nav_login_use_browser)) }
-    Spacer(Modifier.height(4.dp))
+    if (allowGuest) {
+        Spacer(Modifier.height(20.dp))
+        GuestButton(vm)
+    }
+    Spacer(Modifier.height(20.dp))
+    TextButton(onClick = { vm.start(inApp = false) }) { Text(stringResource(R.string.nav_login_use_browser)) }
     Hint(stringResource(R.string.nav_login_browser_note))
+}
+
+@Composable
+private fun GuestButton(vm: LoginViewModel) {
+    OutlinedButton(onClick = vm::continueAsGuest, modifier = WIDE.heightIn(min = 52.dp)) { Text(stringResource(R.string.login_continue_as_guest)) }
+    Spacer(Modifier.height(6.dp))
+    Hint(stringResource(R.string.login_guest_explained))
 }
 
 /**

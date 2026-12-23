@@ -90,7 +90,7 @@ internal fun ObsTab(vm: ObsViewModel) {
             SectionCard(stringResource(R.string.obs_connection)) {
                 Text(state.connection.describe())
                 LabeledValue(stringResource(R.string.obs_host), "${config.host}:${config.port}")
-                if (!ObsAuth.isLocalHost(config.host)) Text(stringResource(R.string.obs_not_local_warning), color = MaterialTheme.colorScheme.error)
+                if (!ObsAuth.isLocalHost(config.host)) Text(stringResource(R.string.obs_not_local_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (state.connection is ObsClient.State.Disconnected ||
                         state.connection is ObsClient.State.Failed ||
@@ -373,7 +373,7 @@ private fun ObsSettingsForm(initial: ObsConfig?, onSave: (String, Int, String) -
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             SectionCard(stringResource(R.string.obs_settings)) {
-                Text(stringResource(R.string.obs_setup_help))
+                Hint(stringResource(R.string.obs_setup_help))
                 OutlinedTextField(
                     value = host,
                     onValueChange = { host = it.trim() },
@@ -384,7 +384,7 @@ private fun ObsSettingsForm(initial: ObsConfig?, onSave: (String, Int, String) -
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (hostOnly.isNotEmpty() && !ObsAuth.isLocalHost(hostOnly)) {
-                    Text(stringResource(R.string.obs_not_local_warning), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.obs_not_local_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 NumberField(port, { port = it }, stringResource(R.string.obs_port), Modifier.fillMaxWidth())
                 OutlinedSecureTextField(

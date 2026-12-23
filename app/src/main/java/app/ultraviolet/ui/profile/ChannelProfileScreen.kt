@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -94,7 +95,7 @@ import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.home.ScheduleReminderBell
-import app.ultraviolet.ui.login.GuestLoginRow
+import app.ultraviolet.ui.login.GuestLoginCard
 import app.ultraviolet.ui.mod.lastLiveText
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.theme.LiveRed
@@ -142,10 +143,10 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
             when {
                 ui.notFound -> item(key = "notFound") { QuietNote(stringResource(R.string.profile_not_found, vm.login)) }
                 ui.failed -> item(key = "failed") { QuietNote(stringResource(R.string.profile_failed), onRetry = vm::refresh) }
-                tab == ProfileTab.About -> about(ui)
+                tab == ProfileTab.About -> if (ui.loading && ui.profile == null) item(key = "loading") { Loading() } else about(ui)
                 tab == ProfileTab.Suggestions -> suggestions(vm)
                 // Twitch lists these to accounts only.
-                !vm.loggedIn -> item(key = "logIn") { GuestLoginRow(stringResource(R.string.profile_media_guest), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
+                !vm.loggedIn -> item(key = "logIn") { GuestLoginCard(stringResource(R.string.profile_media_guest), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
                 tab == ProfileTab.Videos -> videos(vm)
                 else -> clips(vm)
             }
@@ -172,10 +173,11 @@ private fun Header(ui: ProfileUi) {
     val context = LocalContext.current
     val actions = LocalAppActions.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Box(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             AsyncImage(
                 rememberCrossfadeImage(p?.bannerUrl), null,
-                Modifier.padding(bottom = AVATAR / 2).fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(20.dp))
+                // Three times as wide as high; on a wide screen a band, so what's below it still shows.
+                Modifier.padding(bottom = AVATAR / 2).fillMaxWidth().height(minOf(maxWidth / 3, BANNER_MAX_HEIGHT)).clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentScale = ContentScale.Crop,
             )
@@ -204,13 +206,10 @@ private fun Header(ui: ProfileUi) {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Button(onClick = { actions.watchChannel(ui.login) }, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Button(onClick = { actions.watchChannel(ui.login) }, modifier = Modifier.padding(vertical = 12.dp).widthIn(max = 480.dp).fillMaxWidth()) {
             Icon(if (ui.live) Icons.Default.PlayArrow else Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (ui.live) R.string.profile_watch_live else R.string.profile_open_chat))
-        }
-        if (ui.loading && p == null && ui.user == null) {
-            Loading(16.dp)
         }
     }
 }
@@ -355,6 +354,7 @@ private fun LazyListScope.suggestions(vm: ChannelProfileViewModel) {
     }
 }
 
+private val BANNER_MAX_HEIGHT = 200.dp
 private val CHIPS_MARGIN = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
 
 private fun LazyListScope.videos(vm: ChannelProfileViewModel) {

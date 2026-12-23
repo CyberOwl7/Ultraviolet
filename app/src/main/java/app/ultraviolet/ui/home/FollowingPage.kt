@@ -2,7 +2,7 @@ package app.ultraviolet.ui.home
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.IconButton
@@ -19,6 +19,9 @@ import app.ultraviolet.ui.continuewatching.ContinueWatchingRow
 import app.ultraviolet.ui.continuewatching.ContinueWatchingViewModel
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.onboarding.TipCard
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.outlined.NotificationAdd
@@ -63,6 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.SectionTitle
+import app.ultraviolet.ui.common.channelPlaceholders
+import app.ultraviolet.ui.common.streamPlaceholders
 import app.ultraviolet.ui.common.relativeTime
 import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.common.rememberStreamGrid
@@ -137,14 +143,14 @@ fun FollowingPage(
                     if (feed?.offline?.isEmpty() == true) {
                         wideItem("offlineEmpty") { EmptyState(Icons.Default.History, null, stringResource(R.string.offline_empty)) }
                     }
-                    offlineRows(feed?.offline.orEmpty(), "offline:")
+                    if (feed == null && state.error == null) channelPlaceholders() else offlineRows(feed?.offline.orEmpty(), "offline:")
                 }
                 HomeSection.Activity -> activityItems(state, openProfile)
                 else -> {
                     if (feed != null && feed.live.isEmpty() && feed.offline.isEmpty()) {
                         wideItem("noChannels") { NoChannels(guest, onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
                     } else if (feed != null && feed.live.isEmpty()) {
-                        wideItem("nobodyLive") { NobodyLive(onBrowse, Modifier.animateItem()) }
+                        wideItem("nobodyLive") { NobodyLive(onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
                     }
                     // Categories followed in the app (category screen's pin).
                     if (!guest && categories.isNotEmpty()) {
@@ -172,6 +178,7 @@ fun FollowingPage(
                         }
                         offlineRows(missed, "missed:")
                     }
+                    if (feed == null && state.error == null) streamPlaceholders()
                     items(feed?.live.orEmpty(), key = { it.stream.id }) { e ->
                         StreamCard(
                             modifier = Modifier.animateItem(),
@@ -188,7 +195,7 @@ fun FollowingPage(
                     // Adding channels saved on the phone: at the end of the list, out of the way.
                     if (feed != null) {
                         // (An empty page has the button with its others.)
-                        if (feed.live.isNotEmpty() || feed.offline.isNotEmpty()) {
+                        if (feed.live.isNotEmpty()) {
                             wideItem("add") {
                                 Box(Modifier.fillMaxWidth().animateItem(), contentAlignment = Alignment.Center) { AddChannelsButton(onAdd = { adding = true }) }
                             }
@@ -204,19 +211,36 @@ fun FollowingPage(
 }
 
 private fun LazyGridScope.activityItems(state: FollowingPageState, openProfile: (String) -> Unit) {
-    wideItem("activityHint") {
-        Column {
-            Hint(stringResource(R.string.activity_hint))
-            if (state.activityLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-        }
+    val list = state.activity
+    if (list == null) {
+        if (state.error == null) channelPlaceholders()
+        return
     }
-    val list = state.activity ?: return
+    if (state.activityLoading) wideItem("activityLoading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     if (list.isEmpty()) {
         wideItem("activityEmpty") { EmptyState(Icons.Default.EventBusy, null, stringResource(R.string.home_activity_empty)) }
     }
-    wideItems(list, key = { "act:" + it.channelId + ":" + it.at + ":" + (it as? ActivityItem.Scheduled)?.title }) { a ->
-        ActivityRow(a, onOpen = { openProfile(a.login) }, Modifier.animateItem())
+    // Day by day, each under its name.
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    list.groupBy { maxOf(Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate(), today) }.toSortedMap().forEach { (day, items) ->
+        wideItem("day:$day") { DayTitle(day, today, items.first().at, Modifier.animateItem()) }
+        wideItems(items, key = { "act:" + it.channelId + ":" + it.at + ":" + (it as? ActivityItem.Scheduled)?.title }) { a ->
+            ActivityRow(a, onOpen = { openProfile(a.login) }, Modifier.animateItem())
+        }
     }
+    if (list.isNotEmpty()) wideItem("activityHint") { Hint(stringResource(R.string.activity_hint)) }
+}
+
+/** "Today", "Tomorrow" or the date over a day's streams; [at]: a time on that [day]. */
+@Composable
+private fun DayTitle(day: LocalDate, today: LocalDate, at: Long, modifier: Modifier = Modifier) {
+    val title = when (day) {
+        today -> stringResource(R.string.activity_today)
+        today.plusDays(1) -> stringResource(R.string.activity_tomorrow)
+        else -> AppDateTime.dayAndDate(LocalContext.current, at)
+    }
+    SectionTitle(title, modifier.padding(top = 4.dp))
 }
 
 @Composable
@@ -230,16 +254,16 @@ private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifi
         modifier.listRow(onOpen),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(80.dp).heightIn(min = 40.dp).padding(start = 8.dp), verticalArrangement = Arrangement.Center) {
+        // (At least this wide, so the names line up; big text takes more.)
+        Column(Modifier.widthIn(min = 64.dp).heightIn(min = 44.dp), verticalArrangement = Arrangement.Center) {
             if (item is ActivityItem.Scheduled && item.at <= now) {
                 Text(stringResource(R.string.activity_now), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             } else if (item is ActivityItem.Scheduled && item.at - now <= STARTING_SOON_MS) {
-                // Starting soon: how long until, instead of the date.
-                Text(stringResource(R.string.activity_soon), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                Text(stringResource(R.string.activity_in_minutes, ((item.at - now) / 60_000).coerceAtLeast(1)), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                // Starting soon: how long until, too.
+                Text(time(item.at), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(stringResource(R.string.activity_in_minutes, ((item.at - now) / 60_000).coerceAtLeast(1)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
             } else {
-                Text(date(item.at), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                Text(time(item.at), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Text(time(item.at), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
@@ -303,14 +327,15 @@ private fun NoChannels(guest: Boolean, onBrowse: () -> Unit, onAdd: () -> Unit, 
 
 /** There are channels, all of them offline. */
 @Composable
-private fun NobodyLive(onBrowse: () -> Unit, modifier: Modifier = Modifier) {
+private fun NobodyLive(onBrowse: () -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     EmptyState(
         Icons.Default.Bedtime,
         stringResource(R.string.start_nobody_live_title),
         stringResource(R.string.start_nobody_live_text),
         modifier,
     ) {
-        OutlinedButton(onClick = onBrowse) { Text(stringResource(R.string.start_browse)) }
+        Button(onClick = onBrowse) { Text(stringResource(R.string.start_browse)) }
+        AddChannelsButton(onAdd)
     }
 }
 
@@ -322,6 +347,9 @@ private fun AddChannelsButton(onAdd: () -> Unit) {
         Text(stringResource(R.string.saved_add))
     }
 }
+
+/** "Yesterday" -> "yesterday" inside a sentence; dates ("Dec 3") keep their capital. */
+internal fun midSentence(time: String): String = if (time.any { it.isDigit() }) time else time.replaceFirstChar { it.lowercase() }
 
 /** An offline channel; hold it (or ⋮) for the menu, as on the live cards. */
 @Composable
@@ -336,12 +364,11 @@ private fun OfflineRow(
     modifier: Modifier = Modifier,
 ) {
     val menu = remember { mutableStateOf(false) }
-    val seen = channel.lastLive.takeIf { it > 0 }?.let { stringResource(R.string.offline_seen, relativeTime(it)) }
+    val seen = channel.lastLive.takeIf { it > 0 }?.let { stringResource(R.string.offline_seen, midSentence(relativeTime(it))) }
     ChannelRow(
         name = channel.displayName,
         line = listOfNotNull(
             seen ?: stringResource(R.string.offline_short),
-            stringResource(R.string.nav_followed_short).takeIf { followed },
             stringResource(R.string.nav_saved_short).takeIf { channel.saved },
         ).joinToString(" · "),
         avatarUrl = channel.avatarUrl,

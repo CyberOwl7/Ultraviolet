@@ -1,11 +1,9 @@
 package app.ultraviolet.ui.mod
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +37,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import app.ultraviolet.ui.common.ChannelRow
+import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.ErrorNote
+import app.ultraviolet.ui.common.LiveBadge
+import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.nav.cardScreen
 import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.UnbanRequest
@@ -74,7 +79,9 @@ fun ModerationScreen(
     vm: ModerationViewModel = hiltViewModel(),
     /** Shown as a page of the start screen (its own top bar and refresh button cover this one's). */
     embedded: Boolean = false,
+    follow: FollowActionsViewModel = hiltViewModel(),
 ) {
+    val avatars by follow.avatarUrls.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     Scaffold(
         contentWindowInsets = if (embedded) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
@@ -85,35 +92,25 @@ fun ModerationScreen(
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.refreshing) LinearProgressIndicator(Modifier.padding(horizontal = 16.dp))
             state.error?.let {
-                Text(stringResource(R.string.mod_list_failed, it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+                ErrorNote(stringResource(R.string.mod_list_failed, it), onRetry = vm::refresh, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
                 items(state.channels, key = { it.id }) { c ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { openChannel(c) }.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Default.LiveTv,
-                            null,
-                            tint = if (c.stream != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
-                        )
-                        Column(Modifier.padding(start = 16.dp)) {
-                            Text(c.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                when {
-                                    c.stream != null -> stringResource(R.string.mod_channel_live, compactCount(c.stream.viewerCount), c.stream.gameName)
-                                    c.own -> stringResource(R.string.mod_channel_own)
-                                    else -> stringResource(R.string.mod_channel_offline)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                    LaunchedEffect(c.id) { follow.wantAvatar(c.id, c.login) }
+                    ChannelRow(
+                        c.name,
+                        when {
+                            c.stream != null -> stringResource(R.string.mod_channel_live, compactCount(c.stream.viewerCount), c.stream.gameName)
+                            c.own -> stringResource(R.string.mod_channel_own)
+                            else -> stringResource(R.string.mod_channel_offline)
+                        },
+                        avatars[c.id],
+                        onClick = { openChannel(c) },
+                        badges = { if (c.stream != null) LiveBadge() },
+                    )
                 }
-                if (state.channels.size <= 1 && !state.refreshing) {
-                    item { Text(stringResource(R.string.mod_no_channels), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) }
+                if (state.channels.size <= 1 && !state.refreshing && state.error == null) {
+                    item { EmptyState(Icons.Default.Shield, null, stringResource(R.string.mod_no_channels)) }
                 }
             }
         }

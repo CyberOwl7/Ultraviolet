@@ -1,18 +1,16 @@
 package app.ultraviolet.ui.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -87,28 +85,27 @@ internal fun TvLoginSection(vm: TvLoginViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     if (login == null && web == null) return // it goes with a twitch.tv login: nothing to do here before that one
     val actions = LocalAppActions.current
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.tv_login_section), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.tv_login_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            val current = login
+    val current = login
+    Column {
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SettingText(
+                stringResource(R.string.tv_login_section),
+                if (current != null) stringResource(R.string.tv_login_as, current) else stringResource(R.string.tv_login_summary),
+                Modifier.weight(1f),
+            )
             if (current != null) {
-                Text(stringResource(R.string.tv_login_as, current), style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { vm.disconnect() }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.tv_login_disconnect)) }
+                TextButton(onClick = { vm.disconnect() }) { Text(stringResource(R.string.tv_login_disconnect)) }
             } else {
-                (state as? TvLoginState.Waiting)?.let { Text(stringResource(R.string.tv_login_waiting, it.code), style = MaterialTheme.typography.bodyMedium) }
-                (state as? TvLoginState.Failed)?.let { Text(stringResource(R.string.tv_login_failed, it.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                OutlinedButton(
+                TextButton(
                     onClick = { vm.connect { code -> actions.openSignedInPage(code, "tv", WebSessionPurpose.Activate) } },
                     enabled = state !is TvLoginState.Starting,
                 ) { Text(stringResource(if (state is TvLoginState.Waiting) R.string.tv_login_reopen else R.string.tv_login_connect)) }
             }
+        }
+        if (current == null) {
+            (state as? TvLoginState.Waiting)?.let { Hint(stringResource(R.string.tv_login_waiting, it.code)) }
+            (state as? TvLoginState.Failed)?.let { Hint(stringResource(R.string.tv_login_failed, it.reason), error = true) }
         }
     }
 }

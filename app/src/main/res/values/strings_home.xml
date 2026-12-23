@@ -13,17 +13,19 @@
     <string name="section_live">Live</string>
     <string name="section_activity">Activity</string>
     <string name="section_offline">Offline</string>
-    <string name="section_top_categories">Top Categories</string>
-    <string name="section_recommendations">Recommendations</string>
-    <string name="section_networking">Networking</string>
+    <string name="section_top_categories">Categories</string>
+    <string name="section_recommendations">For you</string>
+    <string name="section_networking">Network</string>
     <string name="section_mod">Channels</string>
 
-    <string name="activity_hint">Coming up on the channels you follow, from their stream schedules (most recently live channels first). Twitch doesn\'t let apps read stories.</string>
+    <string name="activity_today">Today</string>
+    <string name="activity_tomorrow">Tomorrow</string>
+    <string name="activity_hint">From the stream schedules of the channels you follow.</string>
     <string name="home_activity_empty">Nothing scheduled by your follows in the next 7 days.</string>
     <string name="activity_vacation">On a break until %1$s</string>
     <string name="activity_recurring">Recurring</string>
     <string name="activity_now">Now</string>
-    <string name="offline_seen">Live %1$s</string>
+    <string name="offline_seen">Last live %1$s</string>
     <string name="offline_empty">No offline channels.</string>
     <string name="recommendations_empty">Nothing to recommend right now: none of your follows is live.</string>
     <string name="network_hint">People you reply to a lot in chat, and channels that raided you or that you raided. Learned on this device from now on.</string>

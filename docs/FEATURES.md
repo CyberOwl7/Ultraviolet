@@ -31,7 +31,7 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   - *Following:* channels you follow on Twitch (`GET /channels/followed`, all pages, cached 30 min) and channels saved
     on the phone, merged: live ones first (by viewers, with uptime), then the offline ones by name.
   - *Browse:* search channels and categories, top categories (tap for that category's live streams), top live streams,
-    and *Recommended*: live channels you don't follow in the categories your live follows are streaming in (Helix has
+    and *For you*: live channels you don't follow in the categories your live follows are streaming in (Helix has
     no recommendations endpoint, so this is what "recommended" means here). Guests get the top streams and open by name.
     Channel results are ranked (`ui/home/ChannelRanking.kt`): the name typed in full first, then by followers,
     Partner status (shown as a tick), being live and how well the name matches. Follower counts come from Twitch's

@@ -391,7 +391,7 @@ fun chatLineText(
         deletedPlaceholder = placeholder,
         deletedNote = note,
         canBlur = canBlur,
-        stv = stvLook(rememberChatCosmetics(), m.userId, nameColor, LocalDensity.current.density, decor::showBadge),
+        stv = stvLook(rememberChatCosmetics(), m.userId, nameColor, LocalDensity.current.density, dark, decor::showBadge),
         meStyle = decor.prefs.meStyle,
         pronouns = app.ultraviolet.chat.chatPronounsOf(m.login),
     )

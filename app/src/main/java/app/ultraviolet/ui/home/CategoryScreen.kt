@@ -33,6 +33,7 @@ import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.getStreamsByGames
 import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.streamPlaceholders
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.NetworkDiagnostics
@@ -138,11 +139,12 @@ fun CategoryScreen(
             onRefresh = { Thumbnails.refresh(); vm.load(reset = true) },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            StreamGrid(pinch, PaddingValues(16.dp)) {
+            StreamGrid(pinch, PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)) {
                 state.error?.let { wideItem { ErrorNote(it, onRetry = { vm.load(reset = state.cursor == null) }) } }
                 if (state.streams?.isEmpty() == true && state.cursor == null && !state.loading) {
                     wideItem { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.category_nobody_live)) }
                 }
+                if (state.streams == null && state.error == null) streamPlaceholders()
                 items(state.streams.orEmpty(), key = { it.id }) { s ->
                     StreamCard(
                         modifier = Modifier.animateItem(),

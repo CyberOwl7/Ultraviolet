@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.UnbanRequest
 import app.ultraviolet.twitch.moderation.ModEvent
+import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.relativeTime
 
 // The four moderation lists (AutoMod queue, unban requests, mod log, suspicious users), used by the moderation
@@ -114,7 +117,7 @@ private fun <T> QueueList(
 ) {
     if (items.isEmpty()) {
         Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(empty, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            EmptyState(Icons.Default.Shield, null, empty)
         }
         return
     }

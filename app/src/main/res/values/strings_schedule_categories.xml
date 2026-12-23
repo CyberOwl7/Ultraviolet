@@ -5,7 +5,6 @@
     <string name="schedule_reminder_text">Tap to watch</string>
     <string name="schedule_reminder_on">Remind me</string>
     <string name="schedule_reminder_off">Don\'t remind me</string>
-    <string name="activity_soon">Soon</string>
     <string name="activity_in_minutes">in %1$d min</string>
     <string name="followed_categories_title">Your categories</string>
     <string name="followed_categories_follow">Follow category</string>

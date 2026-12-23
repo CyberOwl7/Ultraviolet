@@ -1,9 +1,11 @@
 package app.ultraviolet.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,8 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
@@ -21,7 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -74,7 +77,7 @@ internal fun SettingText(title: String, summary: String?, modifier: Modifier = M
     }
 }
 
-/** A setting's name and summary over controls of their own: [Choices], [ChipChoices], a list, a slider. */
+/** A setting's name and summary over controls of their own: [ChipChoices], a list, a slider. */
 @Composable
 internal fun Label(title: String, summary: String? = null) =
     SettingText(title, summary, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
@@ -149,20 +152,6 @@ internal fun <T> ChoiceRow(
     @StringRes summary: Int? = null,
 ) = ChoiceMenuRow(title, current, options, { stringResource(label(it)) }, onChoose, summary)
 
-/** A few choices, all in view, one under the other. */
-@Composable
-internal fun <T> Choices(options: List<T>, selected: T, onPick: (T) -> Unit, label: @Composable (T) -> String) {
-    options.forEach { o ->
-        Row(
-            Modifier.fillMaxWidth().selectable(o == selected, role = Role.RadioButton, onClick = { onPick(o) }).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RadioButton(selected = o == selected, onClick = null)
-            Text(label(o), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp))
-        }
-    }
-}
-
 /** [this] with [value] in it: an odd one stored by an older version or a backup still shows among a menu's choices. */
 internal fun List<Int>.including(value: Int): List<Int> = if (value in this) this else (this + value).sorted()
 
@@ -193,6 +182,14 @@ internal fun <T> RemovableChips(items: List<T>, name: (T) -> String, @StringRes 
     }
 }
 
+/** Rows that belong together on one card, on the main list. */
+@Composable
+internal fun SettingsCard(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = MaterialTheme.shapes.large, color = color) {
+        Column(content = content)
+    }
+}
+
 /** A row that opens a page, with an arrow; [icon] in front where the list has icons. */
 @Composable
 internal fun LinkRow(title: String, summary: String, icon: ImageVector? = null, onClick: () -> Unit) {
@@ -200,7 +197,11 @@ internal fun LinkRow(title: String, summary: String, icon: ImageVector? = null, 
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, null, Modifier.padding(end = 16.dp), tint = MaterialTheme.colorScheme.primary)
+        if (icon != null) {
+            Box(Modifier.padding(end = 16.dp).size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+        }
         SettingText(title, summary, Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.padding(start = 8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
