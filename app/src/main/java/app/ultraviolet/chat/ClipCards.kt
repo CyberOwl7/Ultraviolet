@@ -64,7 +64,11 @@ class ClipCards @Inject constructor(
                 else -> all
             }
         }
-        if (start) scope.launch { _cards.update { it + (slug to fetch(slug)) } }
+        if (start) scope.launch {
+            // Before the update, which runs again when another card changed meanwhile.
+            val card = fetch(slug)
+            _cards.update { it + (slug to card) }
+        }
     }
 
     private suspend fun fetch(slug: String): ClipCard {

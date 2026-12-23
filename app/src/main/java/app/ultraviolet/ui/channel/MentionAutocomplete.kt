@@ -17,18 +17,14 @@ data class MentionQuery(val start: Int, val end: Int, val prefix: String)
  * with [plainWords] (Settings › Chat › "Suggest without @ or :"), any word of two letters or more that isn't a
  * command ("/") or an emote search (":").
  */
-fun mentionQueryAt(text: String, cursor: Int, plainWords: Boolean): MentionQuery? {
+fun mentionQueryAt(text: String, cursor: Int, plainWords: Boolean = false): MentionQuery? {
     val (start, end, typed) = wordAt(text, cursor) ?: return null
-    if (!plainWords || typed.startsWith('@')) return mentionQueryAt(text, cursor)
-    if (typed.length < 2 || typed[0] == '/' || typed[0] == ':' || !typed[0].isLetterOrDigit()) return null
-    return MentionQuery(start, end, typed)
-}
-
-/** The mention being typed at [cursor]: a word starting with "@" (just "@" too, which lists the latest chatters). */
-fun mentionQueryAt(text: String, cursor: Int): MentionQuery? {
-    val (start, end, typed) = wordAt(text, cursor) ?: return null
-    if (!typed.startsWith('@') || typed.drop(1).contains('@')) return null
-    return MentionQuery(start, end, typed.drop(1))
+    val prefix = when {
+        typed.startsWith('@') -> typed.drop(1).takeIf { '@' !in it }
+        plainWords && typed.length >= 2 && typed[0].isLetterOrDigit() -> typed
+        else -> null
+    } ?: return null
+    return MentionQuery(start, end, prefix)
 }
 
 /**

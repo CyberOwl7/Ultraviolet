@@ -51,7 +51,6 @@ data class StreamTiming(
         /** The last few segments decide the length (an old odd one at the head doesn't count). */
         private const val RECENT_SEGMENTS = 4
 
-        private val EXTINF = Regex("""(?m)^#EXTINF:([0-9.]+)""")
         private val PART_TARGET = Regex("""(?m)^#EXT-X-PART-INF:.*?PART-TARGET=([0-9.]+)""")
         private val PART_HOLD_BACK = Regex("""(?m)^#EXT-X-SERVER-CONTROL:.*?PART-HOLD-BACK=([0-9.]+)""")
         private val HOLD_BACK = Regex("""(?m)^#EXT-X-SERVER-CONTROL:(?:.*?,)?HOLD-BACK=([0-9.]+)""")
@@ -59,7 +58,7 @@ data class StreamTiming(
         /** Reads a media playlist; null for a master playlist. */
         fun parse(mediaPlaylist: String): StreamTiming? {
             if ("#EXT-X-STREAM-INF" in mediaPlaylist) return null
-            val durations = EXTINF.findAll(mediaPlaylist).mapNotNull { it.groupValues[1].toDoubleOrNull() }.toList()
+            val durations = segmentSeconds(mediaPlaylist).toList()
             // To a tenth of a second: 2.000 / 2.002 s segments are the same stream timing (no floor flapping).
             val segment = durations.takeLast(RECENT_SEGMENTS).maxOrNull()?.takeIf { it > 0 }?.let { (it * 10).roundToLong() * 100 }
             // Twitch rarely sends these tags; a substring check skips the regex passes when they're absent.
@@ -225,6 +224,8 @@ class LatencyGovernor(
     private var slowSinceMs: Long? = null
     private var tight = false
     private val arrivals = ArrayDeque<Pair<Long, Long>>()
+    /** See [edgeLagMs]: worked out when an arrival comes, as it is asked for many times a second. */
+    private var edgeLagMs: Long? = null
 
     init {
         restart()
@@ -266,11 +267,7 @@ class LatencyGovernor(
         lastStepDownAtMs = null
         probationUntilMs = null
         cleanPeriodMs = tuning.cleanPeriodMs
-        thin = false
-        thinAt.clear()
-        slowSinceMs = null
-        tight = false
-        arrivals.clear()
+        forgetMeasurements()
         val remembered = rememberedMs?.takeIf { adapt && it > 0 }
         levelMs = remembered?.let { roundUp(it).coerceIn(lowestLevel(), maxOf(tuning.capMs, lowestLevel())) } ?: startLevel()
         probationPending = remembered != null
@@ -284,11 +281,7 @@ class LatencyGovernor(
      * step up from the current level, since a handover usually costs a moment of nothing arriving.
      */
     fun onNetworkChange(rememberedMs: Long?, nowMs: Long) {
-        arrivals.clear()
-        thinAt.clear()
-        thin = false
-        slowSinceMs = null
-        tight = false
+        forgetMeasurements()
         if (!adapt) return
         val remembered = rememberedMs?.takeIf { it > 0 }?.let(::roundUp)
         when {
@@ -301,6 +294,16 @@ class LatencyGovernor(
                 refresh(nowMs, TargetReason.NetworkChange)
             }
         }
+    }
+
+    /** What was measured of the connection: arrivals, throughput, near stalls. */
+    private fun forgetMeasurements() {
+        arrivals.clear()
+        edgeLagMs = null
+        thinAt.clear()
+        thin = false
+        slowSinceMs = null
+        tight = false
     }
 
     private fun startLevel(): Long =
@@ -335,11 +338,7 @@ class LatencyGovernor(
      * arrivals), or null before there are enough (or for a stream without prefetch, whose segments are only
      * requested once complete).
      */
-    fun edgeLagMs(): Long? {
-        if (arrivals.size < MIN_ARRIVALS) return null
-        val sorted = arrivals.map { it.second }.sorted()
-        return sorted[sorted.size / 2]
-    }
+    fun edgeLagMs(): Long? = edgeLagMs
 
     /** How much is buffered when playing exactly at the target: the target minus the delivery delay. */
     fun headroomMs(): Long = (targetMs - (edgeLagMs() ?: (targetMs / 3))).coerceAtLeast(0)
@@ -383,6 +382,7 @@ class LatencyGovernor(
         if (lagMs !in MIN_LAG_MS..MAX_LAG_MS) return
         arrivals.addLast(nowMs to lagMs.coerceAtLeast(0))
         while (arrivals.size > MAX_ARRIVALS || (arrivals.isNotEmpty() && nowMs - arrivals.first().first > ARRIVAL_WINDOW_MS)) arrivals.removeFirst()
+        edgeLagMs = if (arrivals.size < MIN_ARRIVALS) null else arrivals.map { it.second }.sorted().let { it[it.size / 2] }
         if (!adapt) return
         val needed = arrivalsNeedMs(nowMs)
         if (needed > targetMs) {

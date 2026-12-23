@@ -1,13 +1,10 @@
 package app.ultraviolet.twitch.helix
 
-import app.ultraviolet.twitch.TwitchJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 
 // Moderation endpoints of the Helix API (https://dev.twitch.tv/docs/api/reference), as extension functions so the
 // mod toolkit doesn't have to edit HelixClient. In every call [moderatorId] must be the logged-in user (Twitch
@@ -33,15 +30,13 @@ suspend fun HelixClient.banUser(
             reason?.takeIf { it.isNotBlank() }?.let { put("reason", it.take(MAX_REASON)) }
         }
     }
-    return sendJson<HelixData<BanResult>>("POST", "moderation/bans", body.toBody(), broadcasterId, moderatorId)
-        .data.first()
+    return send<HelixData<BanResult>>("POST", "moderation/bans", body.toBody()) { ids(broadcasterId, moderatorId) }.data.first()
 }
 
 /** Ends a ban or a timeout. `DELETE /moderation/bans`. */
 suspend fun HelixClient.unbanUser(broadcasterId: String, moderatorId: String, userId: String) {
     sendRaw("DELETE", "moderation/bans", null) {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
+        ids(broadcasterId, moderatorId)
         addQueryParameter("user_id", userId)
     }
 }
@@ -49,8 +44,7 @@ suspend fun HelixClient.unbanUser(broadcasterId: String, moderatorId: String, us
 /** Deletes one message (sent in the last 6 hours, not by a mod or the broadcaster), or all of chat when [messageId] is null. */
 suspend fun HelixClient.deleteChatMessages(broadcasterId: String, moderatorId: String, messageId: String?) {
     sendRaw("DELETE", "moderation/chat", null) {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
+        ids(broadcasterId, moderatorId)
         messageId?.let { addQueryParameter("message_id", it) }
     }
 }
@@ -63,8 +57,7 @@ suspend fun HelixClient.warnUser(broadcasterId: String, moderatorId: String, use
             put("reason", reason.take(MAX_REASON))
         }
     }
-    return sendJson<HelixData<Warning>>("POST", "moderation/warnings", body.toBody(), broadcasterId, moderatorId)
-        .data.first()
+    return send<HelixData<Warning>>("POST", "moderation/warnings", body.toBody()) { ids(broadcasterId, moderatorId) }.data.first()
 }
 
 // ---- AutoMod and unban requests ------------------------------------------------------------------------------
@@ -86,16 +79,13 @@ suspend fun HelixClient.getUnbanRequests(
     status: String = "pending",
     after: String? = null,
 ): HelixPage<UnbanRequest> = get("moderation/unban_requests") {
-    addQueryParameter("broadcaster_id", broadcasterId)
-    addQueryParameter("moderator_id", moderatorId)
+    ids(broadcasterId, moderatorId)
     addQueryParameter("status", status)
-    addQueryParameter("first", "100")
-    after?.let { addQueryParameter("after", it) }
+    page(after)
 }
 
 /**
- * Approves or denies an unban request, with an optional note to the user. Everything goes in the query string;
- * the empty body is only there because OkHttp needs one for PATCH. `PATCH /moderation/unban_requests`.
+ * Approves or denies an unban request, with an optional note to the user. `PATCH /moderation/unban_requests`.
  */
 suspend fun HelixClient.resolveUnbanRequest(
     broadcasterId: String,
@@ -104,14 +94,12 @@ suspend fun HelixClient.resolveUnbanRequest(
     approve: Boolean,
     resolutionText: String? = null,
 ): UnbanRequest {
-    val text = sendRaw("PATCH", "moderation/unban_requests", EMPTY_BODY.toRequestBody()) {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
+    return send<HelixData<UnbanRequest>>("PATCH", "moderation/unban_requests", EMPTY_REQUEST) {
+        ids(broadcasterId, moderatorId)
         addQueryParameter("unban_request_id", requestId)
         addQueryParameter("status", if (approve) "approved" else "denied")
         resolutionText?.takeIf { it.isNotBlank() }?.let { addQueryParameter("resolution_text", it.take(MAX_REASON)) }
-    }
-    return TwitchJson.decodeFromString<HelixData<UnbanRequest>>(text).data.first()
+    }.data.first()
 }
 
 // ---- Chat settings, shield mode, announcements ---------------------------------------------------------------
@@ -142,22 +130,17 @@ suspend fun HelixClient.updateChatSettings(
         update.subscriberMode?.let { put("subscriber_mode", it) }
         update.uniqueChatMode?.let { put("unique_chat_mode", it) }
     }
-    return sendJson<HelixData<ChatSettings>>("PATCH", "chat/settings", body.toBody(), broadcasterId, moderatorId)
-        .data.first()
+    return send<HelixData<ChatSettings>>("PATCH", "chat/settings", body.toBody()) { ids(broadcasterId, moderatorId) }.data.first()
 }
 
 /** `GET /moderation/shield_mode`. */
 suspend fun HelixClient.getShieldMode(broadcasterId: String, moderatorId: String): ShieldModeStatus =
-    get<HelixData<ShieldModeStatus>>("moderation/shield_mode") {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
-    }.data.first()
+    get<HelixData<ShieldModeStatus>>("moderation/shield_mode") { ids(broadcasterId, moderatorId) }.data.first()
 
 /** Turns shield mode on or off. `PUT /moderation/shield_mode`. */
 suspend fun HelixClient.setShieldMode(broadcasterId: String, moderatorId: String, active: Boolean): ShieldModeStatus {
     val body = buildJsonObject { put("is_active", active) }
-    return sendJson<HelixData<ShieldModeStatus>>("PUT", "moderation/shield_mode", body.toBody(), broadcasterId, moderatorId)
-        .data.first()
+    return send<HelixData<ShieldModeStatus>>("PUT", "moderation/shield_mode", body.toBody()) { ids(broadcasterId, moderatorId) }.data.first()
 }
 
 /** [color]: blue, green, orange, purple or primary. Twitch allows one announcement every 2 seconds per channel. */
@@ -166,10 +149,7 @@ suspend fun HelixClient.sendAnnouncement(broadcasterId: String, moderatorId: Str
         put("message", message.take(500))
         color?.let { put("color", it) }
     }
-    sendRaw("POST", "chat/announcements", body.toBody()) {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
-    }
+    sendRaw("POST", "chat/announcements", body.toBody()) { ids(broadcasterId, moderatorId) }
 }
 
 // ---- People --------------------------------------------------------------------------------------------------
@@ -185,28 +165,15 @@ suspend fun HelixClient.getFollow(broadcasterId: String, userId: String): Channe
         addQueryParameter("user_id", userId)
     }.data.firstOrNull()
 
-/** Every channel [userId] moderates (follows all pages of [HelixClient.getModeratedChannels]). */
-suspend fun HelixClient.getAllModeratedChannels(userId: String): List<ModeratedChannel> =
-    allPages(2000) { getModeratedChannels(userId, it) }
-
-// ---- Plumbing ------------------------------------------------------------------------------------------------
+/** Every channel [userId] moderates. `GET /moderation/channels`. */
+suspend fun HelixClient.getAllModeratedChannels(userId: String): List<ModeratedChannel> = allPages(2000) { cursor ->
+    get("moderation/channels") {
+        addQueryParameter("user_id", userId)
+        page(cursor)
+    }
+}
 
 private const val MAX_REASON = 500
-private const val EMPTY_BODY = ""
-
-/** For endpoints with broadcaster_id/moderator_id in the query string and a JSON body ([HelixClient.send] has no query). */
-private suspend inline fun <reified T> HelixClient.sendJson(
-    method: String,
-    path: String,
-    body: RequestBody,
-    broadcasterId: String,
-    moderatorId: String,
-): T = TwitchJson.decodeFromString(
-    sendRaw(method, path, body) {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
-    },
-)
 
 // ---- Models --------------------------------------------------------------------------------------------------
 

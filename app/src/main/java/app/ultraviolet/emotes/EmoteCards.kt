@@ -1,6 +1,7 @@
 package app.ultraviolet.emotes
 
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.gql.EmoteCard
@@ -22,11 +23,7 @@ import javax.inject.Singleton
 class EmoteCards(private val gql: EmoteCardGql) {
     @Inject constructor(http: OkHttpClient) : this(EmoteCardGql(http))
 
-    private val cache: MutableMap<String, EmoteCard?> = Collections.synchronizedMap(
-        object : LinkedHashMap<String, EmoteCard?>(64, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, EmoteCard?>?) = size > MAX
-        },
-    )
+    private val cache: MutableMap<String, EmoteCard?> = Collections.synchronizedMap(LruMap(MAX))
 
     /** The card of Twitch emote [emoteId]; null when Twitch doesn't know it or couldn't be asked. */
     suspend fun card(emoteId: String): EmoteCard? {

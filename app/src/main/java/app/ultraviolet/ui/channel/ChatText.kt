@@ -55,8 +55,6 @@ fun buildChatText(
     val emoteSize = (fontSize.value * 2).sp
     val badgeSize = (fontSize.value * 1.3f * look.badgeScale).sp
     val inline = HashMap<String, InlineTextContent>()
-    // Tapping an emote opens its info sheet; it was sent in this room (Shared Chat: the source channel).
-    val roomId = m.sourceChannelId ?: m.channelId
     val text = buildAnnotatedString {
         m.shownBadges.forEach { b ->
             if (!look.showBadge(b.setId)) return@forEach
@@ -82,9 +80,9 @@ fun buildChatText(
         append(if (m.action) " " else ": ")
         if (line.deleted && appendDeleted(m.text, look, muted)) return@buildAnnotatedString
         if (m.action) {
-            withStyle(look.meStyle.span(nameColor)) { appendFragments(m, emoteSize, dark, roomId, inline) }
+            withStyle(look.meStyle.span(nameColor)) { appendFragments(m, emoteSize, dark, inline) }
         } else {
-            appendFragments(m, emoteSize, dark, roomId, inline)
+            appendFragments(m, emoteSize, dark, inline)
         }
         appendGifPreview(m.text, fontSize, inline)
     }
@@ -98,7 +96,7 @@ fun buildChatText(
 fun buildMessageText(m: ChatMessage, fontSize: TextUnit, dark: Boolean): Pair<AnnotatedString, Map<String, InlineTextContent>> {
     val inline = HashMap<String, InlineTextContent>()
     val text = buildAnnotatedString {
-        appendFragments(m, (fontSize.value * 2).sp, dark, m.sourceChannelId ?: m.channelId, inline)
+        appendFragments(m, (fontSize.value * 2).sp, dark, inline)
         appendGifPreview(m.text, fontSize, inline)
     }
     return text to inline
@@ -109,9 +107,12 @@ private fun AnnotatedString.Builder.appendFragments(
     m: ChatMessage,
     emoteSize: TextUnit,
     dark: Boolean,
-    roomId: String,
     inline: MutableMap<String, InlineTextContent>,
 ) {
+    // Tapping an emote opens its info sheet; it was sent in this room (Shared Chat: the source channel).
+    val roomId = m.originChannelId
+    // Anonymous chat doesn't mark cheers: words like "Cheer100" in a message with Bits, matched by name.
+    val cheerWords = m.bits > 0 && Cheers.loaded
     // Spaced as on Twitch's website: no double gaps from repeated spaces or bots' invisible filler (ChatSpacing).
     val fragments = ChatSpacing.forDisplay(m.fragments)
     var i = 0
@@ -137,7 +138,7 @@ private fun AnnotatedString.Builder.appendFragments(
             i = next
             continue
         }
-        if ((f is Fragment.Mention || f is Fragment.Text) && !(m.bits > 0 && Cheers.loaded)) {
+        if ((f is Fragment.Mention || f is Fragment.Text) && !cheerWords) {
             // Text and mentions in a row, drawn as one: Twitch sends "youtube.com/@ShorkSeven" as a text piece and a
             // mention, and drawn apart the link stopped at the "@". Not with Bits (cheer words, below).
             var end = i
@@ -151,9 +152,7 @@ private fun AnnotatedString.Builder.appendFragments(
             is Fragment.Cheermote -> if (!appendCheer(f.prefix, f.bits, roomId, emoteSize, dark, inline)) {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = CHEER_TEXT)) { append(f.text) }
             }
-            // Anonymous chat doesn't mark cheers: words like "Cheer100" in a message with Bits, matched by name.
-            is Fragment.Text -> if (m.bits > 0 && Cheers.loaded) appendTextWithCheers(f.text, roomId, emoteSize, dark, inline) else appendLinked(f.text, dark)
-            else -> appendLinked(f.text, dark)
+            else -> appendTextWithCheers(f.text, roomId, emoteSize, dark, inline) // text with cheer words
         }
         i++
     }
@@ -161,11 +160,6 @@ private fun AnnotatedString.Builder.appendFragments(
 
 /** [run] (text and mentions) as one text: its links tappable across the pieces, mentions in bold outside links. */
 private fun AnnotatedString.Builder.appendTextRun(run: List<Fragment>, dark: Boolean) {
-    if (run.none { it is Fragment.Mention }) {
-        run.forEach { appendLinked(it.text, dark) }
-        return
-    }
-    val text = run.joinToString("") { it.text }
     val mentions = buildList {
         var at = 0
         run.forEach { f ->
@@ -173,14 +167,7 @@ private fun AnnotatedString.Builder.appendTextRun(run: List<Fragment>, dark: Boo
             at += f.text.length
         }
     }
-    val style = TextLinkStyles(SpanStyle(color = if (dark) LINK_ON_DARK else LINK_ON_LIGHT))
-    var at = 0
-    for (link in ChatLinks.find(text)) {
-        appendWithMentions(text, at, link.start, mentions)
-        withLink(LinkAnnotation.Url(link.url, style)) { append(text.substring(link.start, link.end)) }
-        at = link.end
-    }
-    appendWithMentions(text, at, text.length, mentions)
+    appendLinked(run.joinToString("") { it.text }, dark, mentions)
 }
 
 /** [text] from [from] until [to], the parts in [mentions] (in order) in bold. */
@@ -254,22 +241,18 @@ private fun AnnotatedString.Builder.appendTextWithCheers(
 /**
  * [text] with its links tappable (see ChatLinks: a Twitch channel opens in the app, anything else in the browser or
  * the app that handles it). They open through LocalUriHandler, which AppNav sets to ChatLinks.Handler. A tap on a
- * link doesn't also count as a tap on the chat line; a long press still opens the message menu.
+ * link doesn't also count as a tap on the chat line; a long press still opens the message menu. [mentions] (in
+ * order) are in bold outside links.
  */
-private fun AnnotatedString.Builder.appendLinked(text: String, dark: Boolean) {
-    val links = ChatLinks.find(text)
-    if (links.isEmpty()) {
-        append(text)
-        return
-    }
+private fun AnnotatedString.Builder.appendLinked(text: String, dark: Boolean, mentions: List<IntRange> = emptyList()) {
     val style = TextLinkStyles(SpanStyle(color = if (dark) LINK_ON_DARK else LINK_ON_LIGHT)) // colour only, as on Twitch's website
     var at = 0
-    for (link in links) {
-        append(text.substring(at, link.start))
+    for (link in ChatLinks.find(text)) {
+        appendWithMentions(text, at, link.start, mentions)
         withLink(LinkAnnotation.Url(link.url, style)) { append(text.substring(link.start, link.end)) }
         at = link.end
     }
-    append(text.substring(at))
+    appendWithMentions(text, at, text.length, mentions)
 }
 
 private val LINK_ON_DARK = Color(0xFF8AB4F8)

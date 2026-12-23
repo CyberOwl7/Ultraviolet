@@ -2,14 +2,15 @@ package app.ultraviolet.playback
 
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.gql.AdFreeDecision
+import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.playback.AdFreeReason
 import app.ultraviolet.twitch.playback.LivePlayback
 import app.ultraviolet.session.WebLoginHealth
 import app.ultraviolet.twitch.playback.LoginRefusal
 import app.ultraviolet.twitch.playback.PlaybackException
 import app.ultraviolet.twitch.playback.PlaybackResolver
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
@@ -54,28 +55,19 @@ object StreamSource {
         benefits: BenefitsLookup? = null,
     ): ResolvedStream = coroutineScope {
         val notes = mutableListOf<StreamNote>()
-        var direct: LivePlayback? = null
         /** Twitch wants its integrity check even anonymously: asking it again without the proxy is pointless. */
         var integrity: PlaybackException.IntegrityRequired? = null
         val check = if (webLogin != null && benefits != null) async { runCatching { benefits.lookup(login) }.getOrNull() } else null
-        if (webLogin != null) {
-            direct = try {
-                resolver.live(login)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: PlaybackException.Offline) {
-                check?.cancel()
-                throw e
-            } catch (e: Exception) {
-                if (e is PlaybackException.IntegrityRequired) integrity = e
-                // The proxy may still work; without one, this is the answer.
-                DebugLog.warn(TAG, "Stream with the twitch.tv login failed (${e.javaClass.simpleName})")
-                if (!proxy.usable) {
-                    check?.cancel()
-                    throw e
-                }
-                null
-            }
+        // An error thrown from here ends [check] too (it runs in this scope).
+        val direct: LivePlayback? = if (webLogin == null) null else catching {
+            resolver.live(login)
+        }.orElse { e ->
+            if (e is PlaybackException.Offline) throw e
+            if (e is PlaybackException.IntegrityRequired) integrity = e
+            // The proxy may still work; without one, this is the answer.
+            DebugLog.warn(TAG, "Stream with the twitch.tv login failed (${e.javaClass.simpleName})")
+            if (!proxy.usable) throw e
+            null
         }
         if (direct != null) {
             WebLoginHealth.report(!direct.authenticated && direct.loginRefusal == LoginRefusal.Expired)
@@ -119,18 +111,18 @@ object StreamSource {
         }
         check?.cancel() // not needed any more (or Twitch couldn't be asked with the login)
         if (proxy.usable) {
-            try {
-                val viaProxy = resolver.liveViaProxy(login, proxy.template)
+            val viaProxy = catching {
+                resolver.liveViaProxy(login, proxy.template)
+            }.orElse { e ->
+                if (e is PlaybackException.Offline) throw e
+                DebugLog.warn(TAG, "Proxy failed (${e.javaClass.simpleName}); playing directly from Twitch")
+                notes += StreamNote("Proxy didn't work (${e.message}); playing directly from Twitch", important = true)
+                null
+            }
+            if (viaProxy != null) {
                 DebugLog.log(TAG, "Playing through the proxy")
                 notes += StreamNote("Playing through your proxy")
                 return@coroutineScope ResolvedStream(viaProxy, notes)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: PlaybackException.Offline) {
-                throw e
-            } catch (e: Exception) {
-                DebugLog.warn(TAG, "Proxy failed (${e.javaClass.simpleName}); playing directly from Twitch")
-                notes += StreamNote("Proxy didn't work (${e.message}); playing directly from Twitch", important = true)
             }
         }
         ResolvedStream(direct ?: integrity?.let { throw it } ?: resolver.live(login), notes)

@@ -8,16 +8,8 @@ import okhttp3.Request
  * GETs [url] and returns the body, or null on 404: the emote services answer 404 for channels that never signed up,
  * which is the normal case for most channels, not a failure.
  */
-internal suspend fun OkHttpClient.getOrNull(url: String, provider: EmoteProvider): String? {
-    val response = newCall(Request.Builder().url(url).build()).await()
-    return response.use {
-        when {
-            it.code == 404 -> null
-            !it.isSuccessful -> throw EmoteApiException(provider, it.code)
-            else -> it.body.string()
-        }
-    }
-}
+internal suspend fun OkHttpClient.getOrNull(url: String, provider: EmoteProvider): String? =
+    (getIfChanged(url, provider, validators = null) as? Conditional.Body)?.text
 
 /**
  * Like [getOrNull], but sends [validators] as If-None-Match / If-Modified-Since: a 304 comes back as [NotModified],
@@ -49,17 +41,18 @@ internal fun absolute(url: String): String = if (url.startsWith("//")) "https:$u
 
 /**
  * An [EmoteSource] over HTTP that answers conditional requests: [url] says where the global (null) or a channel's
- * emotes are, [parse] reads the answer. No answer (no account on the service, or it failing) is no emotes.
+ * emotes are, [parse] reads the answer. A channel without an account on the service has no emotes.
  */
 abstract class ConditionalEmoteSource(private val http: OkHttpClient) : EmoteSource {
     protected abstract fun url(twitchUserId: String?): String
 
     protected abstract fun parse(twitchUserId: String?, body: String): List<Emote>
 
-    override suspend fun global(): List<Emote> =
-        http.getOrNull(url(null), provider)?.let { parse(null, it) }.orEmpty()
+    override suspend fun global(): List<Emote> = load(null)
 
-    override suspend fun channel(twitchUserId: String): List<Emote> =
+    override suspend fun channel(twitchUserId: String): List<Emote> = load(twitchUserId)
+
+    private suspend fun load(twitchUserId: String?): List<Emote> =
         http.getOrNull(url(twitchUserId), provider)?.let { parse(twitchUserId, it) }.orEmpty()
 
     override suspend fun fetchIfChanged(twitchUserId: String?, validators: Validators?): Fetched =

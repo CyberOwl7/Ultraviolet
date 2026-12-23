@@ -1,11 +1,11 @@
 package app.ultraviolet.twitch.chat
 
 import app.ultraviolet.twitch.TwitchJson
-import app.ultraviolet.twitch.await
+import app.ultraviolet.twitch.getText
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
+import java.io.IOException
 
 /**
  * A channel's chat from before the app joined, from a third-party service that logs Twitch chat. Twitch itself has
@@ -30,10 +30,7 @@ class RecentMessages(
             .addQueryParameter("limit", limit.toString())
             .addQueryParameter("hide_moderation_messages", "false")
             .build()
-        val body = http.newCall(Request.Builder().url(url).build()).await().use {
-            if (!it.isSuccessful) throw java.io.IOException("Recent messages: HTTP ${it.code}")
-            it.body.string()
-        }
+        val body = http.getText(url, "Recent messages") ?: throw IOException("Recent messages: HTTP 404")
         val response = TwitchJson.decodeFromString(Response.serializer(), body)
         return parse(response.messages)
     }

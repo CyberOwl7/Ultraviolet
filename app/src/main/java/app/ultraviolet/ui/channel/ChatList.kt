@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Block
@@ -368,7 +367,7 @@ private fun MessageMenu(
     onReply: ((ChatMessage) -> Unit)?,
     mod: ChatModHooks?,
     canAct: Boolean,
-    decor: ChatDecor = ChatDecor(),
+    decor: ChatDecor,
 ) {
     AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         MessageMenuExtras(m, onDismiss, onReply, decor, showUserCard = mod == null)
@@ -499,7 +498,7 @@ private fun SystemRow(line: ChatLine.System, fontSize: TextUnit) {
         )
         when (line.action) {
             app.ultraviolet.playback.NoteAction.Relogin ->
-                androidx.compose.material3.TextButton(onClick = actions.openRelogin) {
+                TextButton(onClick = actions.openRelogin) {
                     Text(stringResource(R.string.relogin_note_action))
                 }
             null -> Unit
