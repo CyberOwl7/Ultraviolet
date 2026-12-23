@@ -3,7 +3,6 @@ package app.ultraviolet.playback
 import app.ultraviolet.debug.DebugLog
 import android.os.SystemClock
 import androidx.annotation.OptIn
-import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -20,6 +19,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** The connection state a player's [PlaybackResilience] reports to. */
+interface ConnectionSink {
+    val current: ConnectionStatus
+    fun publish(status: ConnectionStatus)
+}
+
+/** The main player's: [NowPlaying.connection], which the channel screen and mini player show. */
+fun NowPlaying.asConnectionSink(): ConnectionSink = object : ConnectionSink {
+    override val current: ConnectionStatus get() = connection.value
+    override fun publish(status: ConnectionStatus) = publishConnection(status)
+}
+
 /**
  * Keeps the one stream going through bad networks, expired tokens and ad breaks (owned by PlaybackService, runs on
  * the main thread):
@@ -35,18 +46,6 @@ import kotlinx.coroutines.launch
  * - **Reloads** of a stream that plays (a refresh, audio only on or off) go through [seamlessReload] when given: a
  *   second player takes over in step instead of the picture freezing for a rebuffer.
  */
-/** The connection state a player's [PlaybackResilience] reports to. */
-interface ConnectionSink {
-    val current: ConnectionStatus
-    fun publish(status: ConnectionStatus)
-}
-
-/** The main player's: [NowPlaying.connection], which the channel screen and mini player show. */
-fun NowPlaying.asConnectionSink(): ConnectionSink = object : ConnectionSink {
-    override val current: ConnectionStatus get() = connection.value
-    override fun publish(status: ConnectionStatus) = publishConnection(status)
-}
-
 @OptIn(UnstableApi::class)
 class PlaybackResilience(
     /** The player playing now (it changes with a seamless switch between copies of the stream). */
@@ -194,52 +193,35 @@ class PlaybackResilience(
     fun retryNow() {
         attempts = 0
         status.publish(ConnectionStatus.Reconnecting(1))
-        scope.launch { restart(fresh = true) }
+        scope.launch { restart(fresh = true, play = true) }
     }
 
     /**
      * Loads the stream again from its master playlist, at the latency target. With [fresh] (or when the URL's token
      * has run out) the URL is fetched anew first; if that fails, the old one is tried anyway. [seamless]: while it
      * plays, a second player takes over in step (see [seamlessReload]); otherwise, or when that can't be done, the
-     * player loads it again itself (a short rebuffer).
+     * player loads it again itself (a short rebuffer). A paused stream stays paused, unless the user asked for it to
+     * [play].
      */
-    suspend fun reload(fresh: Boolean, seamless: Boolean = true) {
+    suspend fun reload(fresh: Boolean, seamless: Boolean = true, play: Boolean = false) {
         val item = player.currentMediaItem ?: return
         val updated = if (fresh || tokenExpired(item)) withFreshUrl(item) else item
         // The fetch took a moment: the stream may have been closed or another channel opened meanwhile.
         if (player.currentMediaItem?.mediaId != item.mediaId) return
         beforeReload()
         val swap = seamlessReload
-        if (seamless && swap != null) swap(updated) { loadAgain(updated) } else loadAgain(updated)
+        if (seamless && swap != null) swap(updated) { loadAgain(updated, play) } else loadAgain(updated, play)
     }
 
-    private fun loadAgain(item: MediaItem) {
+    /** The item is set anew, also when it is the same: it starts at the current latency target, not the one it had. */
+    private fun loadAgain(item: MediaItem, play: Boolean) {
         player.setMediaItem(withLiveConfiguration(item))
         player.prepare()
-        player.play()
+        if (play) player.play()
     }
 
-    /**
-     * After an error: like [reload] without the seamless path (the player is stuck), keeping the item when nothing
-     * about it changes. The item is set anew so it starts at the current latency target, not the one it started with.
-     */
-    suspend fun restart(fresh: Boolean) {
-        if (player.mediaItemCount == 0) return
-        val item = player.currentMediaItem
-        if (item != null && (fresh || tokenExpired(item))) {
-            reload(fresh = true, seamless = false)
-            return
-        }
-        if (item == null) {
-            player.stop()
-            player.seekToDefaultPosition()
-            player.prepare()
-            player.play()
-            return
-        }
-        beforeReload()
-        loadAgain(item)
-    }
+    /** After an error: [reload] without the seamless path (the player is stuck). */
+    suspend fun restart(fresh: Boolean, play: Boolean = false) = reload(fresh, seamless = false, play)
 
     /**
      * [recoverLatency] once the stream plays again (a switch or reload may still be loading), and the speed control
@@ -318,28 +300,18 @@ class PlaybackResilience(
         if (player.currentMediaItem?.mediaId != item.mediaId) return item
         DebugLog.log(TAG, "Fresh stream URL fetched")
         adBlocker.streamReloaded()
-        return item.buildUpon()
-            .setUri(url)
-            .setRequestMetadata(item.requestMetadata.buildUpon().setMediaUri(url.toUri()).build())
-            .build()
+        return item.withUrl(url)
     }
 
     private fun currentTokenExpired(): Boolean = player.currentMediaItem?.let(::tokenExpired) == true
 
     private fun tokenExpired(item: MediaItem): Boolean {
-        val uri = item.localConfiguration?.uri?.toString() ?: item.requestMetadata.mediaUri?.toString() ?: return false
-        return AccessTokenInfo.fromUsherUrl(uri).isExpired(System.currentTimeMillis(), TOKEN_MARGIN_MS)
+        val url = item.streamUrl ?: return false
+        return AccessTokenInfo.fromUsherUrl(url).isExpired(System.currentTimeMillis(), TOKEN_MARGIN_MS)
     }
 
-    private fun httpCode(error: PlaybackException): Int? {
-        var cause: Throwable? = error.cause
-        var depth = 0
-        while (cause != null && depth++ < 8) {
-            if (cause is HttpDataSource.InvalidResponseCodeException) return cause.responseCode
-            cause = cause.cause
-        }
-        return null
-    }
+    private fun httpCode(error: PlaybackException): Int? = generateSequence(error.cause) { it.cause }.take(8)
+        .firstNotNullOfOrNull { (it as? HttpDataSource.InvalidResponseCodeException)?.responseCode }
 
     private companion object {
         const val TAG = "playback"

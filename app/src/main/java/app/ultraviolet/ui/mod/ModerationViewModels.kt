@@ -15,17 +15,14 @@ import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.UnbanRequest
-import app.ultraviolet.twitch.moderation.ModError
 import app.ultraviolet.twitch.moderation.ModEvent
 import app.ultraviolet.twitch.orElse
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -94,8 +91,8 @@ class ModQueueViewModel @Inject constructor(
     val route = savedState.toRoute<ModChannelRoute>()
     val feed: StateFlow<ChannelModFeed> = feeds.state(route.channelId)
 
-    private val snacks = Channel<ModSnack>(Channel.BUFFERED)
-    val snackbar: Flow<ModSnack> = snacks.receiveAsFlow()
+    private val snacks = ModSnacks()
+    val snackbar: Flow<ModSnack> = snacks.flow
 
     init {
         viewModelScope.launch { feeds.follow(route.channelId) }
@@ -103,49 +100,38 @@ class ModQueueViewModel @Inject constructor(
 
     fun resolveAutoMod(item: ModEvent.AutoModHeld, allow: Boolean) {
         viewModelScope.launch {
-            when (val r = actions.resolveAutoMod(item.messageId, allow)) {
-                is ModResult.Ok -> feeds.removeAutoMod(route.channelId, item.messageId)
-                is ModResult.Failed -> {
-                    if (r.error is ModError.Gone) feeds.removeAutoMod(route.channelId, item.messageId)
-                    snacks.send(ModSnack(ModText.Error(r.error, R.string.mod_automod_failed)))
-                }
-            }
+            val r = feeds.resolveAutoMod(item, allow)
+            if (r is ModResult.Failed) snacks.failed(r.error, R.string.mod_automod_failed)
         }
     }
 
-    fun resolveUnbanRequest(request: UnbanRequest, approve: Boolean, note: String?) {
+    fun resolveUnbanRequest(request: UnbanRequest, approve: Boolean, note: String) {
         viewModelScope.launch {
-            when (val r = actions.resolveUnbanRequest(route.channelId, request.id, approve, note)) {
-                is ModResult.Ok -> {
-                    feeds.removeUnbanRequest(route.channelId, request.id)
-                    val name = request.userName.ifBlank { request.userLogin }
-                    snacks.send(ModSnack(ModText.Res(if (approve) R.string.mod_unban_request_approved else R.string.mod_unban_request_denied, listOf(name))))
-                }
-                is ModResult.Failed -> {
-                    if (r.error is ModError.Gone) feeds.removeUnbanRequest(route.channelId, request.id)
-                    snacks.send(ModSnack(ModText.Error(r.error, R.string.mod_unban_request_failed)))
-                }
-            }
+            val name = request.userName.ifBlank { request.userLogin }
+            snacks.report(
+                feeds.resolveUnbanRequest(route.channelId, request, approve, note),
+                ModText.Res(if (approve) R.string.mod_unban_request_approved else R.string.mod_unban_request_denied, listOf(name)),
+                R.string.mod_unban_request_failed,
+            )
         }
     }
 
     fun reloadUnbanRequests() = feeds.reloadUnbanRequests(route.channelId)
 
-    fun ban(userId: String, name: String, reason: String?) {
+    fun ban(userId: String, name: String, reason: String) {
         viewModelScope.launch {
-            when (val r = actions.ban(route.channelId, userId, reason)) {
-                is ModResult.Ok -> snacks.send(ModSnack(ModText.Res(R.string.mod_banned, listOf(name))) { unban(userId, name) })
-                is ModResult.Failed -> snacks.send(ModSnack(ModText.Error(r.error, R.string.mod_ban_failed)))
-            }
+            snacks.report(
+                actions.ban(route.channelId, userId, reason),
+                ModText.Res(R.string.mod_banned, listOf(name)),
+                R.string.mod_ban_failed,
+                undo = { unban(userId, name) },
+            )
         }
     }
 
     private fun unban(userId: String, name: String) {
         viewModelScope.launch {
-            when (val r = actions.unban(route.channelId, userId)) {
-                is ModResult.Ok -> snacks.send(ModSnack(ModText.Res(R.string.mod_unbanned, listOf(name))))
-                is ModResult.Failed -> snacks.send(ModSnack(ModText.Error(r.error, R.string.mod_unban_failed)))
-            }
+            snacks.report(actions.unban(route.channelId, userId), ModText.Res(R.string.mod_unbanned, listOf(name)), R.string.mod_unban_failed)
         }
     }
 }

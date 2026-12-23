@@ -1,8 +1,8 @@
 package app.ultraviolet.twitch.publicapi
 
-import app.ultraviolet.twitch.live.obj
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.str
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -114,18 +114,18 @@ internal object ChatIdentityGql {
     """.trimIndent()
 
     fun parse(data: JsonObject): ChatIdentity? {
-        val me = data["currentUser"] as? JsonObject ?: return null
+        val me = data.obj("currentUser") ?: return null
         val userId = me.str("id")?.takeIf { it.isNotEmpty() } ?: return null
-        val channel = data["user"] as? JsonObject
+        val channel = data.obj("user")
         val self = channel?.obj("self")
-        val channelAll = badges(self?.get("availableBadges"))
+        val channelAll = badges(self)
         val selectedChannel = self?.obj("selectedBadge")?.let(::badge)
         return ChatIdentity(
             userId = userId,
             login = me.str("login").orEmpty(),
             displayName = me.str("displayName").orEmpty(),
-            chatColor = me.str("chatColor")?.takeIf { it.isNotBlank() }?.let { if (it.startsWith("#")) it.uppercase() else "#${it.uppercase()}" },
-            globalBadges = badges(me["availableBadges"]).filter { it.setId !in NOT_PICKED },
+            chatColor = chatColor(me),
+            globalBadges = badges(me).filter { it.setId !in NOT_PICKED },
             selectedGlobal = me.obj("selectedBadge")?.let(::badge),
             channelId = channel?.str("id"),
             channelBadges = channelAll.filter { it.setId !in NOT_PICKED },
@@ -137,12 +137,14 @@ internal object ChatIdentityGql {
     }
 
     /** `currentUser.chatColor` in a [COLOR_QUERY] or [UPDATE_COLOR] answer, as "#RRGGBB". */
-    fun color(data: JsonObject): String? =
-        ((data["currentUser"] as? JsonObject) ?: (data["updateChatColor"] as? JsonObject)?.obj("user"))
-            ?.str("chatColor")?.takeIf { it.isNotBlank() }?.let { if (it.startsWith("#")) it.uppercase() else "#${it.uppercase()}" }
+    fun color(data: JsonObject): String? = (data.obj("currentUser") ?: data.obj("updateChatColor")?.obj("user"))?.let(::chatColor)
 
-    private fun badges(element: Any?): List<IdentityBadge> =
-        (element as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::badge) }.distinctBy { it.key }
+    private fun chatColor(user: JsonObject): String? =
+        user.str("chatColor")?.takeIf { it.isNotBlank() }?.let { "#" + it.removePrefix("#").uppercase() }
+
+    /** The `availableBadges` of the viewer, or of the viewer in a channel. */
+    private fun badges(of: JsonObject?): List<IdentityBadge> =
+        of?.objects("availableBadges").orEmpty().mapNotNull(::badge).distinctBy { it.key }
 
     private fun badge(o: JsonObject): IdentityBadge? {
         val setId = o.str("setID")?.takeIf { it.isNotEmpty() } ?: return null

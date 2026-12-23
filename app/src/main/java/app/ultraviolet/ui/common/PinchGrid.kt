@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -82,6 +85,14 @@ fun StreamGrid(
         content = content,
     )
 }
+
+/** An item over the grid's whole width: a heading, a note, a row that scrolls sideways. */
+fun LazyGridScope.wideItem(key: Any? = null, content: @Composable LazyGridItemScope.() -> Unit) =
+    item(key, span = { GridItemSpan(maxLineSpan) }, content = content)
+
+/** [list] as rows over the grid's whole width. */
+fun <T> LazyGridScope.wideItems(list: List<T>, key: (T) -> Any, content: @Composable LazyGridItemScope.(T) -> Unit) =
+    items(list, key, span = { GridItemSpan(maxLineSpan) }, itemContent = content)
 
 fun Modifier.pinchGrid(state: PinchGridState): Modifier = pointerInput(state) {
     awaitEachGesture {

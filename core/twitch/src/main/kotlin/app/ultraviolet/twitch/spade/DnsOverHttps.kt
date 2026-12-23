@@ -1,10 +1,10 @@
 package app.ultraviolet.twitch.spade
 
+import app.ultraviolet.twitch.int
+import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -39,10 +39,9 @@ class DnsOverHttps(private val http: OkHttpClient, private val resolvers: List<S
 
         /** The A records' addresses in a DNS JSON answer (CNAMEs skipped); none for a blocked or failed one. */
         fun addressesIn(json: String): List<String> = runCatching {
-            Json.parseToJsonElement(json).jsonObject["Answer"]?.jsonArray.orEmpty()
-                .map { it.jsonObject }
-                .filter { it["type"]?.jsonPrimitive?.int == 1 }
-                .mapNotNull { it["data"]?.jsonPrimitive?.content }
+            Json.parseToJsonElement(json).jsonObject.objects("Answer")
+                .filter { it.int("type") == 1 }
+                .mapNotNull { it.str("data") }
                 .filter { IPV4.matches(it) && !isBlockAnswer(it) }
         }.getOrDefault(emptyList())
 

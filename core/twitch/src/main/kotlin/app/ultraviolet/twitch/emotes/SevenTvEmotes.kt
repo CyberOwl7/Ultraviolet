@@ -29,6 +29,11 @@ class SevenTvEmotes(
         refs[twitchUserId]
     }
 
+    /** [twitchUserId]'s channel uses the set [setId] now (told live). */
+    fun switched(twitchUserId: String, setId: String) {
+        refs.computeIfPresent(twitchUserId) { _, ref -> ref.copy(emoteSetId = setId) }
+    }
+
     override suspend fun global(): List<Emote> = emoteSet("global")
 
     /** One emote set by its 7TV ID (e.g. a channel's new active set after a switch). */

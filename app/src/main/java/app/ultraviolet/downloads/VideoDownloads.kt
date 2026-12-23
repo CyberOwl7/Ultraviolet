@@ -153,8 +153,6 @@ class VideoDownloads @Inject constructor(
         }
     }
 
-    fun state(id: String): Item? = _items.value.firstOrNull { it.route.id == id }
-
     /** For the video player: reads downloaded segments from the cache, the rest from the network (nothing written). */
     fun playbackDataSource(): DataSource.Factory = CacheDataSource.Factory()
         .setCache(cache)

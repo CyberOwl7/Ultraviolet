@@ -48,6 +48,8 @@ class AdFreeBenefits(
     private data class Entry(val at: Long, val benefits: ViewerBenefits?)
 
     private val cache = ConcurrentHashMap<String, Entry>()
+    /** Counts the logins ([clear]). */
+    @Volatile private var account = 0
     private val _tiers = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** Channel login (lower case) -> the subscription tier ("1000"/"2000"/"3000", or "prime") last learned. */
@@ -60,7 +62,10 @@ class AdFreeBenefits(
             val maxAge = if (e.benefits == null || e.benefits.unknown) FAILED_MS else KNOWN_MS
             if (now() - e.at < maxAge) return e.benefits
         }
+        val asked = account
         val benefits = ask(key)
+        // The login changed meanwhile: the answer is the one before's.
+        if (asked != account) return benefits
         cache[key] = Entry(now(), benefits)
         if (benefits != null) {
             val source = if (benefits.official) "Twitch API" else "website"
@@ -127,6 +132,7 @@ class AdFreeBenefits(
 
     /** A new or no twitch.tv login: nothing known any more. */
     fun clear() {
+        account++
         cache.clear()
         _tiers.value = emptyMap()
     }

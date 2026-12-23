@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,7 +87,7 @@ private fun PresenceSettingsSection(vm: PresenceSettingsViewModel = hiltViewMode
         }
         if (!s.enabled) return@Column
         Hint(stringResource(R.string.presence_now, nowText(state.decision, state.runMs)))
-        ChoiceMenuRow(R.string.presence_channels, s.channels, PresenceChannels.entries, { channelsLabel(it) }, { vm.setChannels(it) })
+        ChoiceRow(R.string.presence_channels, s.channels, PresenceChannels.entries, ::channelsLabel, vm::setChannels)
         if (s.channels == PresenceChannels.Picked) {
             Hint(stringResource(R.string.presence_picked_hint))
             if (s.picked.isEmpty()) Hint(stringResource(R.string.presence_picked_empty))
@@ -94,10 +95,10 @@ private fun PresenceSettingsSection(vm: PresenceSettingsViewModel = hiltViewMode
                 ListedChannelRow(Icons.Default.Person, login, stringResource(R.string.presence_remove, login)) { vm.unpick(login) }
             }
         }
-        ChoiceMenuRow(R.string.presence_when, s.whenToRun, PresenceWhen.entries, { whenLabel(it) }, { vm.setWhen(it) })
-        ChoiceMenuRow(R.string.presence_network, s.network, PresenceNetwork.entries, { networkLabel(it) }, { vm.setNetwork(it) })
-        ChoiceMenuRow(R.string.presence_limit, s.limitMinutes, PresenceSettings.LIMITS, { limitLabel(it) }, { vm.setLimit(it) })
-        ChoiceMenuRow(R.string.presence_site, s.site, PresenceSite.entries, { siteLabel(it) }, { vm.setSite(it) })
+        ChoiceRow(R.string.presence_when, s.whenToRun, PresenceWhen.entries, ::whenLabel, vm::setWhen)
+        ChoiceRow(R.string.presence_network, s.network, PresenceNetwork.entries, ::networkLabel, vm::setNetwork)
+        ChoiceMenuRow(R.string.presence_limit, s.limitMinutes, PresenceSettings.LIMITS, { limitLabel(it) }, vm::setLimit)
+        ChoiceRow(R.string.presence_site, s.site, PresenceSite.entries, ::siteLabel, vm::setSite)
         val hour = PresenceBudget.perHour()
         val limit = PresenceBudget.forLimit(s.limitMinutes)
         Hint(
@@ -132,38 +133,30 @@ private fun nowText(decision: PresenceDecision, runMs: Long): String = when (dec
     )
 }
 
-@Composable
-private fun channelsLabel(v: PresenceChannels) = stringResource(
-    when (v) {
-        PresenceChannels.All -> R.string.presence_channels_all
-        PresenceChannels.Picked -> R.string.presence_channels_picked
-    },
-)
+@StringRes
+private fun channelsLabel(v: PresenceChannels): Int = when (v) {
+    PresenceChannels.All -> R.string.presence_channels_all
+    PresenceChannels.Picked -> R.string.presence_channels_picked
+}
 
-@Composable
-private fun whenLabel(v: PresenceWhen) = stringResource(
-    when (v) {
-        PresenceWhen.Watching -> R.string.presence_when_watching
-        PresenceWhen.Lurking -> R.string.presence_when_lurking
-    },
-)
+@StringRes
+private fun whenLabel(v: PresenceWhen): Int = when (v) {
+    PresenceWhen.Watching -> R.string.presence_when_watching
+    PresenceWhen.Lurking -> R.string.presence_when_lurking
+}
 
-@Composable
-private fun networkLabel(v: PresenceNetwork) = stringResource(
-    when (v) {
-        PresenceNetwork.WifiOnly -> R.string.presence_network_wifi
-        PresenceNetwork.Any -> R.string.presence_network_any
-    },
-)
+@StringRes
+private fun networkLabel(v: PresenceNetwork): Int = when (v) {
+    PresenceNetwork.WifiOnly -> R.string.presence_network_wifi
+    PresenceNetwork.Any -> R.string.presence_network_any
+}
 
 @Composable
 private fun limitLabel(minutes: Int) =
     if (minutes <= 0) stringResource(R.string.presence_limit_none) else stringResource(R.string.presence_limit_minutes, minutes)
 
-@Composable
-private fun siteLabel(v: PresenceSite) = stringResource(
-    when (v) {
-        PresenceSite.Desktop -> R.string.presence_site_desktop
-        PresenceSite.Mobile -> R.string.presence_site_mobile
-    },
-)
+@StringRes
+private fun siteLabel(v: PresenceSite): Int = when (v) {
+    PresenceSite.Desktop -> R.string.presence_site_desktop
+    PresenceSite.Mobile -> R.string.presence_site_mobile
+}

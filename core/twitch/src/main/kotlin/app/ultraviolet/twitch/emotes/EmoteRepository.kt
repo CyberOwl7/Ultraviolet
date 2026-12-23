@@ -87,6 +87,11 @@ class EmoteRepository(
             }
         }
 
+    /** [channelId]'s set of [provider] changed live: what is kept for the next time its chat opens follows. */
+    fun changed(channelId: String, provider: EmoteProvider, change: (List<Emote>) -> List<Emote>) {
+        cache.computeIfPresent(key(provider, channelId)) { _, e -> Entry(change(e.emotes), e.loadedAt, e.failed, e.validators) }
+    }
+
     /** One set; the Boolean is true when this fetch failed (the set may still hold older emotes). */
     private suspend fun load(source: EmoteSource, channelId: String?): Pair<EmoteSet, Boolean> {
         val key = key(source.provider, channelId)
@@ -112,11 +117,7 @@ class EmoteRepository(
 
     /** The entry in memory, else the one on disk (which then counts from when it was saved). */
     private suspend fun known(key: String): Entry? = cache[key] ?: store?.let { s ->
-        val stored = catching {
-            s.read(key)
-        }.orElse { _ ->
-            null
-        } ?: return@let null
+        val stored = catching { s.read(key) }.getOrNull() ?: return@let null
         Entry(stored.emotes, stored.savedAt, failed = false, stored.validators).also { cache.putIfAbsent(key, it) }
     }
 

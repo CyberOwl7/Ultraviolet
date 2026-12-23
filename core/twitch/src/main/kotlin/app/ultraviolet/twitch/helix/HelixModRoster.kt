@@ -1,12 +1,9 @@
 package app.ultraviolet.twitch.helix
 
-import app.ultraviolet.twitch.TwitchJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 
 // Banned users, blocked terms, VIPs and moderators (https://dev.twitch.tv/docs/api/reference/moderation, checked
 // 2026-12-13). Banned users and adding VIPs/moderators are the broadcaster's own channel only; blocked terms work
@@ -22,8 +19,7 @@ suspend fun HelixClient.getBannedUsers(broadcasterId: String, userIds: List<Stri
     get("moderation/banned") {
         addQueryParameter("broadcaster_id", broadcasterId)
         userIds.take(100).forEach { addQueryParameter("user_id", it) }
-        addQueryParameter("first", "100")
-        after?.let { addQueryParameter("after", it) }
+        page(after)
     }
 
 @Serializable
@@ -43,34 +39,25 @@ data class BannedUser(
 
 // ---- Blocked terms -------------------------------------------------------------------------------------------
 
-/** One page (up to 100) of the channel's blocked terms. `GET /moderation/blocked_terms`. */
-suspend fun HelixClient.getBlockedTerms(broadcasterId: String, moderatorId: String, after: String? = null): HelixPage<BlockedTerm> =
-    get("moderation/blocked_terms") {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
-        addQueryParameter("first", "100")
-        after?.let { addQueryParameter("after", it) }
-    }
-
-/** Every blocked term (all pages, up to [max]). */
+/** The channel's blocked terms (every page, up to [max]). `GET /moderation/blocked_terms`. */
 suspend fun HelixClient.getAllBlockedTerms(broadcasterId: String, moderatorId: String, max: Int = 1_000): List<BlockedTerm> =
-    allPages(max) { getBlockedTerms(broadcasterId, moderatorId, it) }
+    allPages(max) { cursor ->
+        get("moderation/blocked_terms") {
+            ids(broadcasterId, moderatorId)
+            page(cursor)
+        }
+    }
 
 /** Adds [text] (2..500 characters; `*` only at its start or end). `POST /moderation/blocked_terms`. */
 suspend fun HelixClient.addBlockedTerm(broadcasterId: String, moderatorId: String, text: String): BlockedTerm {
-    val body = buildJsonObject { put("text", text.take(500)) }.toString().toRequestBody(JSON_TYPE)
-    val answer = sendRaw("POST", "moderation/blocked_terms", body) {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
-    }
-    return TwitchJson.decodeFromString<HelixData<BlockedTerm>>(answer).data.first()
+    val body = buildJsonObject { put("text", text.take(500)) }
+    return send<HelixData<BlockedTerm>>("POST", "moderation/blocked_terms", body.toBody()) { ids(broadcasterId, moderatorId) }.data.first()
 }
 
 /** `DELETE /moderation/blocked_terms`. */
 suspend fun HelixClient.removeBlockedTerm(broadcasterId: String, moderatorId: String, id: String) {
     sendRaw("DELETE", "moderation/blocked_terms", null) {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("moderator_id", moderatorId)
+        ids(broadcasterId, moderatorId)
         addQueryParameter("id", id)
     }
 }
@@ -87,16 +74,14 @@ data class BlockedTerm(
 // ---- VIPs and moderators (own channel; needs channel:manage:vips / channel:manage:moderators) -----------------
 
 /** `POST /channels/vips` (or `DELETE` with [add] false). */
-suspend fun HelixClient.setVip(broadcasterId: String, userId: String, add: Boolean) {
-    sendRaw(if (add) "POST" else "DELETE", "channels/vips", if (add) EMPTY_JSON.toRequestBody(JSON_TYPE) else null) {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("user_id", userId)
-    }
-}
+suspend fun HelixClient.setVip(broadcasterId: String, userId: String, add: Boolean) = setMember("channels/vips", broadcasterId, userId, add)
 
 /** `POST /moderation/moderators` (or `DELETE` with [add] false). */
-suspend fun HelixClient.setModerator(broadcasterId: String, userId: String, add: Boolean) {
-    sendRaw(if (add) "POST" else "DELETE", "moderation/moderators", if (add) EMPTY_JSON.toRequestBody(JSON_TYPE) else null) {
+suspend fun HelixClient.setModerator(broadcasterId: String, userId: String, add: Boolean) =
+    setMember("moderation/moderators", broadcasterId, userId, add)
+
+private suspend fun HelixClient.setMember(path: String, broadcasterId: String, userId: String, add: Boolean) {
+    sendRaw(if (add) "POST" else "DELETE", path, if (add) EMPTY_JSON else null) {
         addQueryParameter("broadcaster_id", broadcasterId)
         addQueryParameter("user_id", userId)
     }
@@ -110,32 +95,20 @@ data class ChannelMember(
     @SerialName("user_name") val userName: String = "",
 )
 
-/** One page (up to 100) of the broadcaster's VIPs. `GET /channels/vips` (channel:read:vips or channel:manage:vips). */
-suspend fun HelixClient.getVips(broadcasterId: String, after: String? = null): HelixPage<ChannelMember> =
-    get("channels/vips") {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("first", "100")
-        after?.let { addQueryParameter("after", it) }
-    }
+/** The broadcaster's VIPs (every page, up to [max]). `GET /channels/vips` (channel:read:vips or channel:manage:vips). */
+suspend fun HelixClient.getAllVips(broadcasterId: String, max: Int = 1_000): List<ChannelMember> =
+    members("channels/vips", broadcasterId, max)
 
 /**
- * One page (up to 100) of the broadcaster's moderators. `GET /moderation/moderators` (moderation:read or
+ * The broadcaster's moderators (every page, up to [max]). `GET /moderation/moderators` (moderation:read or
  * channel:manage:moderators).
  */
-suspend fun HelixClient.getModerators(broadcasterId: String, after: String? = null): HelixPage<ChannelMember> =
-    get("moderation/moderators") {
-        addQueryParameter("broadcaster_id", broadcasterId)
-        addQueryParameter("first", "100")
-        after?.let { addQueryParameter("after", it) }
-    }
-
-/** Every VIP (all pages, up to [max]). */
-suspend fun HelixClient.getAllVips(broadcasterId: String, max: Int = 1_000): List<ChannelMember> =
-    allPages(max) { getVips(broadcasterId, it) }
-
-/** Every moderator (all pages, up to [max]). */
 suspend fun HelixClient.getAllModerators(broadcasterId: String, max: Int = 1_000): List<ChannelMember> =
-    allPages(max) { getModerators(broadcasterId, it) }
+    members("moderation/moderators", broadcasterId, max)
 
-private const val EMPTY_JSON = "{}"
-private val JSON_TYPE = "application/json".toMediaType()
+private suspend fun HelixClient.members(path: String, broadcasterId: String, max: Int): List<ChannelMember> = allPages(max) { cursor ->
+    get(path) {
+        addQueryParameter("broadcaster_id", broadcasterId)
+        page(cursor)
+    }
+}

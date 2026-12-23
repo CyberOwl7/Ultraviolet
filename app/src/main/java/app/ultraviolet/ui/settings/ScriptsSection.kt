@@ -88,7 +88,7 @@ private fun ScriptsEditor(vm: ScriptsSettingsViewModel = hiltViewModel()) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.save(rules.orEmpty(), sources.orEmpty()) }) { Text(stringResource(R.string.scripts_save)) }
+            Button(onClick = { vm.save(rules.orEmpty(), sources.orEmpty()) }) { Text(stringResource(R.string.save)) }
             OutlinedButton(onClick = vm::update) { Text(stringResource(R.string.scripts_update)) }
         }
         when (val s = status) {

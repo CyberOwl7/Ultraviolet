@@ -1,7 +1,9 @@
 package app.ultraviolet.playback
 
 import android.os.SystemClock
+import androidx.core.net.toUri
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
@@ -19,6 +21,16 @@ import app.ultraviolet.twitch.playback.ProgramTimeDrift
  */
 internal val Player.stoppedOnPurpose: Boolean
     get() = mediaItemCount > 0 && playbackState == Player.STATE_IDLE && playerError == null
+
+/** The master playlist an item plays; the request metadata's when the rest didn't survive the hand-over to the service. */
+internal val MediaItem.streamUrl: String?
+    get() = (localConfiguration?.uri ?: requestMetadata.mediaUri)?.toString()
+
+/** The same item (channel, metadata) playing the stream at [url]: another copy, or a fresh link. */
+internal fun MediaItem.withUrl(url: String): MediaItem = buildUpon()
+    .setUri(url)
+    .setRequestMetadata(requestMetadata.buildUpon().setMediaUri(url.toUri()).build())
+    .build()
 
 /**
  * Seeks a live stream to [targetPhoneMs] behind live (the latency target in the phone's clock, see
@@ -45,6 +57,11 @@ fun Player.seekToLatency(targetPhoneMs: Long) {
     }
     if (position == null) seekToDefaultPosition() else seekTo(position)
 }
+
+/** How much video or sound a finished load brought, in ms; null when it wasn't a media segment with times. */
+@UnstableApi
+internal fun MediaLoadData.mediaMs(): Long? =
+    if (dataType == C.DATA_TYPE_MEDIA && mediaStartTimeMs != C.TIME_UNSET && mediaEndTimeMs != C.TIME_UNSET) mediaEndTimeMs - mediaStartTimeMs else null
 
 /**
  * How long after its end (in Twitch's clock) a media segment loaded at the live edge finished arriving (see

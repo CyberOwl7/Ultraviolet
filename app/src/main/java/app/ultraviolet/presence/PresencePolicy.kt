@@ -75,7 +75,7 @@ sealed interface PresenceDecision {
  * One session per channel: switching channels (or the stream ending) starts over, with the timer at zero. Within
  * a session the timer counts only the time the companion actually ran; a pause of the player shorter than
  * [pauseGraceMs] (buffering, an ad switch) doesn't stop it; "stop" from the user holds until the channel changes;
- * the time limit can be extended once it's reached ([keepGoing]). When the cookie store is shared, another twitch.tv
+ * the time limit can be extended once it's reached ([restart]). When the cookie store is shared, another twitch.tv
  * web view gets it to itself, plus [handoverMs] after it closed (it wipes the store on its way out).
  */
 class PresenceTracker(
@@ -199,7 +199,7 @@ object PageHealth {
     /** Hosts Twitch's player streams video from (playlists and segments). */
     fun isVideoHost(host: String?): Boolean {
         val h = host?.lowercase() ?: return false
-        return h == "ttvnw.net" || h.endsWith(".ttvnw.net") || h == "usher.twitch.tv" || h.endsWith(".hls.ttvnw.net")
+        return h == "ttvnw.net" || h.endsWith(".ttvnw.net") || h == "usher.twitch.tv"
     }
 }
 

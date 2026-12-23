@@ -63,7 +63,7 @@ import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.FullScreenDialog
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.parseHexColor
-import app.ultraviolet.ui.mod.relativeTime
+import app.ultraviolet.ui.common.relativeTime
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.settings.PickRow
 import app.ultraviolet.ui.settings.Hint as SettingHint
@@ -155,7 +155,7 @@ private fun LinkReminder(c: DropCampaign, drops: Drops) {
             title = { Text(stringResource(R.string.drops_link_off_title)) },
             text = { Text(stringResource(R.string.drops_link_off_text)) },
             confirmButton = { TextButton(onClick = drops::stopLinkReminders) { Text(stringResource(R.string.drops_link_off_confirm)) } },
-            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text(stringResource(R.string.drops_link_off_cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text(stringResource(R.string.cancel)) } },
         )
         return
     }

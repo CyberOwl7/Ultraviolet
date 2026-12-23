@@ -50,8 +50,6 @@ import app.ultraviolet.twitch.stream.StreamEvents
 import app.ultraviolet.twitch.stream.StreamPreset
 import app.ultraviolet.twitch.stream.StreamPresets
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -75,6 +73,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
 import app.ultraviolet.ui.common.epochMillis
+import java.io.IOException
 
 /** A snackbar line, optionally with a link to open (e.g. a new clip's editor). */
 data class StreamMessage(val text: UiText, val actionLabel: UiText? = null, val url: String? = null)
@@ -93,6 +92,8 @@ enum class OverviewAction { Snooze, RunAd, Marker, Clip }
 
 data class InfoState(
     val loaded: Boolean = false,
+    /** Why it couldn't be loaded. */
+    val problem: UiText? = null,
     val title: String = "",
     val category: Category? = null,
     val tags: List<String> = emptyList(),
@@ -107,6 +108,8 @@ data class PollsState(
     /** The latest prediction (running, locked or ended). */
     val prediction: Prediction? = null,
     val busy: Boolean = false,
+    /** Why the poll or prediction under way couldn't be read. */
+    val problem: UiText? = null,
 )
 
 data class RewardsState(
@@ -186,7 +189,7 @@ class StreamManagerViewModel @Inject constructor(
     val categoryResults: StateFlow<List<Category>> = categoryQuery
         .debounce(300)
         .distinctUntilChanged()
-        .mapLatest { q -> if (q.isBlank()) emptyList() else runCatching { helix.searchCategories(q.trim()) }.getOrDefault(emptyList()) }
+        .mapLatest { q -> if (q.isBlank()) emptyList() else catching { helix.searchCategories(q.trim()) }.getOrDefault(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val raidQuery = MutableStateFlow("")
@@ -217,7 +220,7 @@ class StreamManagerViewModel @Inject constructor(
         }
         viewModelScope.launch {
             raidQuery.debounce(300).distinctUntilChanged().collect { q ->
-                val found = if (q.isBlank()) emptyList() else runCatching { helix.searchChannels(q.trim(), liveOnly = true) }.getOrDefault(emptyList())
+                val found = if (q.isBlank()) emptyList() else catching { helix.searchChannels(q.trim(), liveOnly = true) }.getOrDefault(emptyList())
                 _raid.update { it.copy(results = found.filter { r -> r.id != me }.distinctBy { r -> r.id }) }
             }
         }
@@ -247,17 +250,25 @@ class StreamManagerViewModel @Inject constructor(
 
     private suspend fun refreshOverview() {
         val first = _overview.value.loading
-        val stream = runCatching { helix.getStreams(userIds = listOf(me)).firstOrNull() }
-        val ads = runCatching { helix.getAdSchedule(me) }
+        val (stream, ads) = coroutineScope {
+            val stream = async { runCatching { helix.getStreams(userIds = listOf(me)).firstOrNull() } }
+            val ads = async { runCatching { helix.getAdSchedule(me) }.getOrNull() }
+            stream.await() to ads.await()
+        }
         _overview.update {
             it.copy(
                 loading = false,
                 stream = stream.getOrElse { _ -> it.stream },
-                adSchedule = ads.getOrNull() ?: it.adSchedule,
+                adSchedule = ads ?: it.adSchedule,
             )
         }
         // Say it once, not every minute while offline.
-        if (first) stream.exceptionOrNull()?.let { if (it !is CancellationException) say(it.toUiText()) }
+        if (first) stream.exceptionOrNull()?.let { say(it.toUiText()) }
+    }
+
+    private suspend fun refreshAds() {
+        val ads = runCatching { helix.getAdSchedule(me) }.getOrNull() ?: return
+        _overview.update { it.copy(adSchedule = ads) }
     }
 
     fun snoozeAd() = overviewAction(OverviewAction.Snooze) {
@@ -272,7 +283,7 @@ class StreamManagerViewModel @Inject constructor(
         val result = helix.startCommercial(me, lengthSeconds)
         _overview.update { it.copy(adBreakEndsAt = System.currentTimeMillis() + result.length * 1000L) }
         say(uiText(R.string.stream_ad_started, result.length, result.retryAfter / 60))
-        runCatching { helix.getAdSchedule(me) }.getOrNull()?.let { s -> _overview.update { it.copy(adSchedule = s) } }
+        refreshAds()
     }
 
     fun addMarker(description: String) = overviewAction(OverviewAction.Marker) {
@@ -301,14 +312,16 @@ class StreamManagerViewModel @Inject constructor(
                 if (notLive) uiText(R.string.stream_error_not_live) else e.toUiText()
             },
             done = { _overview.update { it.copy(busy = it.busy - action) } },
-        ) { block() }
+            block = block,
+        )
     }
 
     // ---- Stream info & presets ---------------------------------------------------------------------------------
 
-    private fun loadInfo() = viewModelScope.launch {
+    fun loadInfo() = viewModelScope.launch {
+        _info.update { it.copy(problem = null) }
         catching {
-            val c = helix.getChannelInformation(me) ?: return@launch
+            val c = helix.getChannelInformation(me) ?: throw IOException("No answer")
             _info.value = InfoState(
                 loaded = true,
                 title = c.title,
@@ -317,7 +330,7 @@ class StreamManagerViewModel @Inject constructor(
                 language = c.language,
             )
         }.orElse { e ->
-            say(e.toUiText())
+            _info.update { it.copy(problem = e.toUiText()) }
         }
     }
 
@@ -366,10 +379,16 @@ class StreamManagerViewModel @Inject constructor(
 
     // ---- Polls & predictions -----------------------------------------------------------------------------------
 
-    private fun loadPolls() = viewModelScope.launch {
-        val poll = runCatching { helix.getPolls(me, 1).firstOrNull() }.getOrNull()
-        val prediction = runCatching { helix.getPredictions(me, 1).firstOrNull() }.getOrNull()
-        _polls.update { it.copy(loading = false, poll = it.poll ?: poll, prediction = it.prediction ?: prediction) }
+    fun loadPolls() = viewModelScope.launch {
+        _polls.update { it.copy(loading = true, problem = null) }
+        val pollRead = async { catching { helix.getPolls(me, 1).firstOrNull() } }
+        val prediction = catching { helix.getPredictions(me, 1).firstOrNull() }
+        val poll = pollRead.await()
+        // 403: neither an Affiliate nor a Partner, who has no polls to show. Trying again wouldn't change that.
+        val problem = listOfNotNull(poll.exceptionOrNull(), prediction.exceptionOrNull()).firstOrNull { (it as? TwitchApiException)?.status != 403 }
+        _polls.update {
+            it.copy(loading = false, poll = it.poll ?: poll.getOrNull(), prediction = it.prediction ?: prediction.getOrNull(), problem = problem?.toUiText())
+        }
     }
 
     fun createPoll(title: String, choices: List<String>, durationSeconds: Int, pointsPerVote: Int?) = pollAction {
@@ -398,13 +417,14 @@ class StreamManagerViewModel @Inject constructor(
     private fun pollAction(block: suspend () -> Unit) {
         if (_polls.value.busy) return
         _polls.update { it.copy(busy = true) }
-        act(done = { _polls.update { it.copy(busy = false) } }) { block() }
+        act(done = { _polls.update { it.copy(busy = false) } }, block = block)
     }
 
     // ---- Channel points ----------------------------------------------------------------------------------------
 
     fun loadRewards() = viewModelScope.launch {
         _rewards.update { it.copy(loading = true) }
+        val before = _rewards.value.queue.mapTo(HashSet()) { it.id }
         catching {
             // Independent calls: ask them together (coroutineScope keeps a failure inside this try).
             val (all, manageable) = coroutineScope {
@@ -412,13 +432,15 @@ class StreamManagerViewModel @Inject constructor(
                 val manageable = async { helix.getCustomRewards(me, onlyManageable = true).map { it.id }.toSet() }
                 all.await() to manageable.await()
             }
-            val queue = coroutineScope {
-                manageable.map { id -> async { runCatching { helix.getRedemptions(me, id).data }.getOrDefault(emptyList()) } }
-                    .awaitAll().flatten()
+            // Each reward's open redemptions; null where Twitch didn't answer.
+            val open = coroutineScope {
+                manageable.map { id -> async { id to catching { helix.getRedemptions(me, id).data }.getOrNull() } }.awaitAll().toMap()
             }
+            val queue = open.values.filterNotNull().flatten()
             _rewards.update { r ->
-                // Keep redemptions of other apps' rewards that came in over EventSub (Twitch won't list those).
-                val fromEvents = r.queue.filter { it.reward.id !in manageable }
+                // Kept: redemptions of other apps' rewards that came in over EventSub (Twitch won't list those), of a
+                // reward that couldn't be read, and those made during this load.
+                val fromEvents = r.queue.filter { open[it.reward.id] == null || it.id !in before }
                 r.copy(
                     loading = false,
                     rewards = all,
@@ -529,7 +551,7 @@ class StreamManagerViewModel @Inject constructor(
                 _overview.update { it.copy(adBreakEndsAt = start + event.durationSeconds * 1000L) }
                 viewModelScope.launch {
                     delay(5_000) // the next ad's time is only known once this one is under way
-                    runCatching { helix.getAdSchedule(me) }.getOrNull()?.let { s -> _overview.update { it.copy(adSchedule = s) } }
+                    refreshAds()
                 }
             }
             is StreamEvent.RaidSent -> {
@@ -567,7 +589,7 @@ class StreamManagerViewModel @Inject constructor(
     private fun act(
         error: (Exception) -> UiText = { it.toUiText() },
         done: () -> Unit = {},
-        block: suspend CoroutineScope.() -> Unit,
+        block: suspend () -> Unit,
     ): Job = viewModelScope.launch {
         try {
             catching { block() }.orElse { say(error(it)) }

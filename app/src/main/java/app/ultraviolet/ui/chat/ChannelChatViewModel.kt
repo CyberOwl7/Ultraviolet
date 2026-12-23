@@ -58,6 +58,7 @@ import app.ultraviolet.twitch.stream.StreamEvent
 import app.ultraviolet.twitch.stream.StreamEvents
 import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.channel.ChatChannelTag
+import app.ultraviolet.ui.common.pictures
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -244,7 +245,7 @@ class ChannelChatViewModel @Inject constructor(
     private val badgeSets = MutableStateFlow<Map<String, List<BadgeSet>>>(emptyMap())
     /** Channel ID -> badge images of other channels (Shared Chat sources). */
     val channelBadges: StateFlow<Map<String, Map<String, String>>> = badgeSets
-        .map { all -> all.mapValues { (_, sets) -> sets.flatMap { s -> s.versions.map { "${s.setId}/${it.id}" to it.imageUrl2x } }.toMap() } }
+        .map { all -> all.mapValues { (_, sets) -> sets.pictures() } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     private val _points = MutableStateFlow<ChannelPoints?>(null)
@@ -335,7 +336,6 @@ class ChannelChatViewModel @Inject constructor(
     // ---- Redeeming the channel's rewards (twitch.tv login; ui/chat/RewardsSheet.kt) ---------------------------
     private val rewardsOpen = MutableStateFlow(false)
     private val redeemState = MutableStateFlow<RedeemState>(RedeemState.Idle)
-    /** The rewards sheet while it is open, else null. */
     private val bits = MutableStateFlow<Long?>(null)
     private val refusedOffline = MutableStateFlow<Set<String>>(emptySet())
     /** What this stream taught about the rewards (see RewardAvailability.kt); kept per channel while the app runs. */
@@ -343,6 +343,7 @@ class ChannelChatViewModel @Inject constructor(
     private val sheetExtras = combine(channelLive, bits, refusedOffline, prefs, streamRedeems) { live, b, refused, pr, sn ->
         SheetExtras(live, b, refused, pr.quickRedeemMax, pr.quickRedeem, sn)
     }
+    /** The rewards sheet while it is open, else null. */
     val rewards: StateFlow<RewardsUi?> = combine(rewardsOpen, _points, redeemState, sheetExtras, favoriteRewards.all) { open, p, r, x, favorites ->
         if (!open) return@combine null
         RewardsUi(
@@ -470,20 +471,27 @@ class ChannelChatViewModel @Inject constructor(
         updateSeen { it.settled(System.currentTimeMillis(), _points.value?.rewards.orEmpty().takeIf { fresh }) }
     }
 
-    /** Redeems [reward] (with [text] if it asks for one); the outcome shows in the sheet. One at a time. */
+    /** [id] (named [title]) is being sent from here on: the channel's ID, or null when another one still is (one at a time). */
+    private fun startRedeem(id: String, title: String): String? {
+        val channelId = rewardsChannelId()
+        if (channelId.isEmpty() || redeemState.value is RedeemState.Sending) return null
+        redeemState.value = RedeemState.Sending(id, title)
+        return channelId
+    }
+
+    /** [cost] points were just spent: off the balance at once, before Twitch's new one is read. */
+    private fun spent(cost: Long) = _points.update { p -> p?.copy(balance = p.balance?.minus(cost)?.coerceAtLeast(0)) }
+
+    /** Redeems [reward] (with [text] if it asks for one); the outcome shows in the sheet. */
     fun redeem(reward: ChannelPoints.Reward, text: String?) {
-        val points = _points.value ?: return
-        if (redeemState.value is RedeemState.Sending) return
-        val channelId = points.channelId.ifEmpty { _channel.value?.id.orEmpty() }
-        if (channelId.isEmpty()) return
-        redeemState.value = RedeemState.Sending(reward.id, reward.title)
+        val channelId = startRedeem(reward.id, reward.title) ?: return
         viewModelScope.launch {
             val result = gql.redeem(channelId, reward, text)
             redeemState.value = RedeemState.Done(reward.title, result)
             when (result) {
                 RedeemResult.Redeemed -> {
                     DebugLog.log("points", "Reward redeemed")
-                    _points.update { p -> p?.copy(balance = p.balance?.minus(reward.cost)?.coerceAtLeast(0)) }
+                    spent(reward.cost)
                     // Counted toward the viewer's limit, and resting at once (the list catches up below).
                     updateSeen { it.redeemed(reward, System.currentTimeMillis()) }
                     // The balance, the reward's cooldown and stock as Twitch now has them.
@@ -494,7 +502,7 @@ class ChannelChatViewModel @Inject constructor(
                 is RedeemResult.Refused -> {
                     DebugLog.warn("points", "Redeem refused: ${result.code}")
                     if (result.code.equals("STREAM_NOT_LIVE", ignoreCase = true)) {
-                        channelLive.value = false
+                        _channel.value?.let { readLive(it) } // Twitch may be a step behind a stream that just started
                         refusedOffline.update { it + reward.id }
                     }
                     // Kept, so the list shows it as such from now on (own limit, rest, sold out, paused).
@@ -534,11 +542,7 @@ class ChannelChatViewModel @Inject constructor(
      * sub-only-mode message, or the emote [emoteId] (named [emoteToken]) to unlock. The outcome shows in the sheet.
      */
     fun redeemPowerUp(powerUp: ChannelPoints.PowerUp, title: String, text: String?, emoteId: String?, emoteToken: String?) {
-        val points = _points.value ?: return
-        if (redeemState.value is RedeemState.Sending) return
-        val channelId = points.channelId.ifEmpty { _channel.value?.id.orEmpty() }
-        if (channelId.isEmpty()) return
-        redeemState.value = RedeemState.Sending(powerUp.type, title)
+        val channelId = startRedeem(powerUp.type, title) ?: return
         viewModelScope.launch {
             val result = catching { gql.redeemPowerUp(channelId, powerUp, text, emoteId) }.getOrElse { RedeemResult.Failed(it.javaClass.simpleName) }.let { r ->
                 if (r is RedeemResult.Unlocked && r.token == null && r.emoteId == emoteId) r.copy(token = emoteToken) else r
@@ -547,7 +551,7 @@ class ChannelChatViewModel @Inject constructor(
             when (result) {
                 RedeemResult.Redeemed, is RedeemResult.Unlocked -> {
                     DebugLog.log("points", "Power-up ${powerUp.type} used")
-                    _points.update { p -> p?.copy(balance = p.balance?.minus(powerUp.cost)?.coerceAtLeast(0)) }
+                    spent(powerUp.cost)
                     if (result is RedeemResult.Unlocked) _powerUpEmotes.value = PowerUpEmotes.Idle // that one is owned now
                     delay(REFRESH_AFTER_REDEEM_MS)
                     refreshPoints()
@@ -613,9 +617,7 @@ class ChannelChatViewModel @Inject constructor(
      */
     fun gigantify(powerUp: ChannelPoints.PowerUp, title: String, emote: Emote, message: String) {
         val price = powerUp.bits ?: return
-        val channelId = rewardsChannelId()
-        if (channelId.isEmpty() || redeemState.value is RedeemState.Sending) return
-        redeemState.value = RedeemState.Sending(powerUp.type, title)
+        val channelId = startRedeem(powerUp.type, title) ?: return
         viewModelScope.launch {
             val result = gql.gigantifyEmote(channelId, price, emote.id, emote.name, message)
             redeemState.value = RedeemState.Done(
@@ -766,14 +768,16 @@ class ChannelChatViewModel @Inject constructor(
     // ---- Channel points, auto-claim and watch streaks ---------------------------------------------------------
 
     /**
-     * While this channel plays: its streak, and the points every few minutes (claiming the bonus if allowed) unless Twitch's realtime points topic is delivering (with the twitch.tv login; then balance and
-     * "bonus ready" come as they happen, see [followPointsEvents]).
+     * While this channel plays: its streak, and the points every few minutes (claiming the bonus if allowed) unless
+     * Twitch's realtime points topic is delivering (with the twitch.tv login; then balance and "bonus ready" come as
+     * they happen, see [followPointsEvents]).
      */
     private suspend fun followPlayback(user: User) {
         viewModelScope.launch { readLive(user) }
-        refreshPoints() // reward names and the balance once, if there's a web login
-        refreshStreak(user.id)
-        nowPlaying.channel.map { it?.login == login }.collectLatest { playing ->
+        viewModelScope.launch { refreshPoints() } // reward names and the balance once, if there's a web login
+        // Playing already: the streak is read below, as whenever the playback starts here.
+        if (nowPlaying.channel.value?.login != login) refreshStreak(user.id)
+        nowPlaying.channel.map { it?.login == login }.distinctUntilChanged().collectLatest { playing ->
             playingSince.value = if (playing) playingSince.value ?: System.currentTimeMillis() else null
             if (!playing) return@collectLatest
             coroutineScope {
@@ -853,8 +857,7 @@ class ChannelChatViewModel @Inject constructor(
         catching { directory.stream(user) }.onSuccess { stream ->
             channelLive.value = stream != null
             if (stream != null && stream.id.isNotEmpty()) {
-                val started = runCatching { java.time.Instant.parse(stream.startedAt).toEpochMilli() }.getOrDefault(0L)
-                runCatching { streaks.sawLive(user.id, stream.id, started) }
+                runCatching { streaks.sawLive(user.id, stream.id, epochMillis(stream.startedAt) ?: 0L) }
             }
         }
     }
@@ -862,14 +865,23 @@ class ChannelChatViewModel @Inject constructor(
     /** The current watch streak as Twitch has it (website GQL, twitch.tv login): shown under the chat. */
     private suspend fun refreshStreak(channelId: String) {
         if (!gql.hasLogin) return
-        catching { gql.watchStreak(channelId) }
-            .onSuccess { s ->
-                if (s != null && s.count != lastStreakCount) DebugLog.log("streaks", "Watch streak here (Twitch): ${lastStreakCount?.let { "$it → " }.orEmpty()}${s.count}")
-                if (s != null) lastStreakCount = s.count
-                s?.let { streaks.recordCount(channelId, it.count) }
-                if (s != null) _shareableStreak.value = s.takeIf { it.shareable }
-            }
+        val s = catching { gql.watchStreak(channelId) }
             .onFailure { DebugLog.warn("points", "Watch streak not available: ${it.javaClass.simpleName}") }
+            .getOrNull() ?: return
+        if (s.count != lastStreakCount) DebugLog.log("streaks", "Watch streak here (Twitch): ${lastStreakCount?.let { "$it → " }.orEmpty()}${s.count}")
+        lastStreakCount = s.count
+        streaks.recordCount(channelId, s.count)
+        _shareableStreak.value = s.takeIf { it.shareable }
+    }
+
+    /** A rest known from a redemption stays until it ends when Twitch's list doesn't say (RewardAvailability). */
+    private fun showPoints(p: ChannelPoints) {
+        _points.value = keepKnownRests(_points.value, p, System.currentTimeMillis())
+    }
+
+    /** The points as they are after a claim; what was known stays when Twitch doesn't answer. */
+    private suspend fun rereadPoints() {
+        catching { gql.channelPoints(login) }.getOrNull()?.let(::showPoints)
     }
 
     /** Reads the points and rewards again; true when Twitch answered. */
@@ -884,8 +896,7 @@ class ChannelChatViewModel @Inject constructor(
         } ?: return false
         // Read again: the note about a failed read has had its day (it stayed until the screen was opened anew).
         if (pointsProblem.value == R.string.points_unavailable) pointsProblem.value = null
-        // A rest known from a redemption stays until it ends when Twitch's list doesn't say (RewardAvailability).
-        _points.value = keepKnownRests(_points.value, p, System.currentTimeMillis())
+        showPoints(p)
         p.claimId?.let { claimIfAllowed(p.channelId.ifEmpty { _channel.value?.id.orEmpty() }, it) }
         return true
     }
@@ -913,7 +924,7 @@ class ChannelChatViewModel @Inject constructor(
                     // The balance a moment later includes the bonus (with live points events it comes by itself).
                     if (pointsLive.value) return
                     delay(2_000)
-                    runCatching { gql.channelPoints(login) }.getOrNull()?.let { _points.value = it }
+                    rereadPoints()
                 }
                 ClaimResult.IntegrityRequired -> {
                     DebugLog.warn("points", "Claim refused: Twitch asks for an integrity check; auto-claim paused")
@@ -964,8 +975,10 @@ class ChannelChatViewModel @Inject constructor(
                 return@launch
             }
             delay(4_000)
-            if (_points.value?.claimId == claim) runCatching { gql.channelPoints(login) }.getOrNull()?.let { _points.value = it }
-            if (_points.value?.claimId != claim) DebugLog.log("points", "Bonus claimed on Twitch's page")
+            if (_points.value?.claimId == claim) rereadPoints()
+            // Tapped since the press, which did nothing after all.
+            if (_points.value?.claimId != claim) DebugLog.log("points", "Bonus claimed on Twitch's page") else askedFallback?.invoke()
+            askedFallback = null
         }
     }
 

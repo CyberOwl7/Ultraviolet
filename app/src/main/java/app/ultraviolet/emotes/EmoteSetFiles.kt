@@ -34,7 +34,7 @@ class EmoteSetFiles(context: Context) : EmoteSetStore {
         Unit
     }
 
-    private fun file(key: String) = File(dir, key.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+    private fun file(key: String) = File(dir, key.replace(NOT_IN_FILE_NAMES, "_") + ".json")
 
     private fun prune() {
         if (pruned) return
@@ -45,5 +45,6 @@ class EmoteSetFiles(context: Context) : EmoteSetStore {
 
     private companion object {
         const val MAX_AGE_MS = 30L * 24 * 60 * 60_000
+        val NOT_IN_FILE_NAMES = Regex("[^A-Za-z0-9_-]")
     }
 }

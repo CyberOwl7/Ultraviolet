@@ -1,11 +1,7 @@
 package app.ultraviolet.notify
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import androidx.core.net.toUri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.work.HiltWorker
@@ -17,11 +13,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
-import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.SavedChannels
@@ -115,26 +109,16 @@ class LiveCheckWorker @AssistedInject constructor(
             "${streams.size} live, ${newlyLive.size} new, ${shown.size} to show" + if (quiet) " (quiet hours)" else "",
         )
         if (shown.isNotEmpty() && canNotify()) {
-            ensureChannel()
+            ensureNotificationChannel(applicationContext, CHANNEL_ID, R.string.notify_channel_name)
             if (pick.favorites.isNotEmpty()) ensureFavoritesChannel(applicationContext)
             runCatching { notificationPrefs.recordNotified(shown.map { it.userId }, nowMillis) }
             val nm = NotificationManagerCompat.from(applicationContext)
             // Favorites first, so they are among the single ones when many go live at once.
             shown.sortedByDescending { it.userId in pick.favorites }.take(MAX_SINGLE).forEach { s ->
-                val text = listOf(s.gameName, s.title).filter { it.isNotBlank() }.joinToString(" · ")
+                val channel = if (s.userId in pick.favorites) FAVORITES_CHANNEL_ID else CHANNEL_ID
+                val title = applicationContext.getString(R.string.notify_is_live, s.userName)
                 @Suppress("MissingPermission")
-                nm.notify(
-                    s.userId.hashCode(),
-                    NotificationCompat.Builder(applicationContext, if (s.userId in pick.favorites) FAVORITES_CHANNEL_ID else CHANNEL_ID)
-                        .setSmallIcon(R.drawable.ic_notification)
-                        .setContentTitle(applicationContext.getString(R.string.notify_is_live, s.userName))
-                        .setContentText(text)
-                        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                        .setContentIntent(openChannel(s.userLogin))
-                        .setAutoCancel(true)
-                        .setGroup(GROUP)
-                        .build(),
-                )
+                nm.notify(s.userId.hashCode(), streamNotification(applicationContext, channel, title, s).setGroup(GROUP).build())
             }
             if (shown.size > MAX_SINGLE) {
                 @Suppress("MissingPermission")
@@ -164,24 +148,6 @@ class LiveCheckWorker @AssistedInject constructor(
 
     private fun canNotify(): Boolean = canPostNotifications(applicationContext)
 
-    private fun ensureChannel() {
-        val nm = applicationContext.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                applicationContext.getString(R.string.notify_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ),
-        )
-    }
-
-    private fun openChannel(login: String): PendingIntent = PendingIntent.getActivity(
-        applicationContext,
-        login.hashCode(),
-        Intent(Intent.ACTION_VIEW, twitchChannelUrl(login).toUri(), applicationContext, MainActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-
     companion object {
         private const val CHANNEL_ID = "go_live"
         const val FAVORITES_CHANNEL_ID = "go_live_favorites"
@@ -194,15 +160,8 @@ class LiveCheckWorker @AssistedInject constructor(
         private const val MAX_RETRIES = 3
 
         /** Favorite channels going live: heads-up by default; its sound can be set apart in Android's settings. */
-        fun ensureFavoritesChannel(context: Context) {
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(
-                    FAVORITES_CHANNEL_ID,
-                    context.getString(R.string.notify_favorites_channel_name),
-                    NotificationManager.IMPORTANCE_HIGH,
-                ),
-            )
-        }
+        fun ensureFavoritesChannel(context: Context) =
+            ensureNotificationChannel(context, FAVORITES_CHANNEL_ID, R.string.notify_favorites_channel_name, NotificationManager.IMPORTANCE_HIGH)
 
         /**
          * Starts or stops the periodic check. With [intervalMinutes] the schedule is replaced (interval changed);

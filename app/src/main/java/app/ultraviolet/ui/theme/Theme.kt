@@ -41,7 +41,7 @@ val TwitchPurple = Color(0xFF9147FF)
 /** [TwitchPurple] for text and small icons: lighter on a dark theme and darker on a light one, so they can be read. */
 val twitchPurpleText: Color
     @Composable @ReadOnlyComposable get() =
-        if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFBF94FF) else Color(0xFF772CE8)
+        if (MaterialTheme.colorScheme.isDark) Color(0xFFBF94FF) else Color(0xFF772CE8)
 /** The two sides of a prediction, as on twitch.tv. */
 val PredictionBlue = Color(0xFF387AFF)
 val PredictionPink = Color(0xFFF5009B)
@@ -51,6 +51,9 @@ val Flame = Color(0xFFFF7A3D)
 
 /** The heart of support mode (ads left playing for a channel). */
 val SupportPink = Color(0xFFFF6B9A)
+
+/** Whether this is a dark theme, for colors that aren't the theme's own (names in chat, status bar icons). */
+val ColorScheme.isDark: Boolean get() = background.luminance() < 0.5f
 
 private val Dark = darkColorScheme(
     primary = Color(0xFFCBB8FF),
@@ -189,13 +192,10 @@ private fun colourScheme(appearance: AppearancePrefs, dark: Boolean, context: Co
 }
 
 /** The swatch colour of [colour] in Settings (Dynamic: Material You's primary where there is one). */
-fun swatchOf(colour: ColourTheme, dark: Boolean, context: Context, appearance: AppearancePrefs): Color = when (colour) {
-    ColourTheme.Seasonal -> PALETTES.getValue(resolvedColour(appearance.copy(colour = ColourTheme.Seasonal))).let { if (dark) it.dark.accent else it.light.accent }
-    ColourTheme.Dynamic -> if (Build.VERSION.SDK_INT >= 31) {
-        (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
-    } else {
-        if (dark) Dark.primary else Light.primary
+fun swatchOf(colour: ColourTheme, dark: Boolean, context: Context, appearance: AppearancePrefs): Color {
+    if (colour == ColourTheme.Dynamic && Build.VERSION.SDK_INT >= 31) {
+        return (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
     }
-    ColourTheme.Ultraviolet -> if (dark) Dark.primary else Light.primary
-    else -> PALETTES.getValue(colour).let { if (dark) it.dark.accent else it.light.accent }
+    val palette = PALETTES[resolvedColour(appearance.copy(colour = colour))] ?: return (if (dark) Dark else Light).primary
+    return (if (dark) palette.dark else palette.light).accent
 }

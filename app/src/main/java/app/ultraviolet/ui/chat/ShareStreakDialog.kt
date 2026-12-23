@@ -106,9 +106,9 @@ fun ShareStreakDialog(
                 },
             ) {
                 if (sending) CircularProgressIndicator(Modifier.padding(end = 8.dp).size(16.dp), strokeWidth = 2.dp)
-                Text(stringResource(R.string.streak_share_confirm))
+                Text(stringResource(R.string.share))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(R.string.cancel)) } },
     )
 }

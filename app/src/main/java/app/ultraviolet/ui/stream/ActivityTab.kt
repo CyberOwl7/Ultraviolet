@@ -61,7 +61,6 @@ internal fun ActivityTab(vm: StreamManagerViewModel) {
     }
 }
 
-
 @Composable
 private fun ActivityRow(event: StreamEvent) {
     val (icon, text) = describe(event)

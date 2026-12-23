@@ -4,6 +4,7 @@ import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.gqlRequest
+import app.ultraviolet.twitch.playback.PlaybackResolver.Companion.putPersistedQuery
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -19,7 +20,7 @@ import okhttp3.Request
 import kotlin.random.Random
 
 /** A past broadcast, highlight or upload, ready to play: its HLS master playlist. */
-data class VideoPlayback(val url: String, val authenticated: Boolean)
+data class VideoPlayback(val url: String)
 
 /** A clip's MP4 files, best first ([Quality.label] e.g. "1080p60"). */
 data class ClipPlayback(val qualities: List<Quality>) {
@@ -48,14 +49,11 @@ class VideoPlaybackResolver(
     private val webAuthToken: () -> String? = { null },
     private val random: Random = Random.Default,
 ) {
-    private val deviceId: String = buildString {
-        val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
-        repeat(32) { append(chars[random.nextInt(chars.length)]) }
-    }
+    private val deviceId: String = PlaybackResolver.newDeviceId(random)
 
     /** Video [id]'s master playlist URL (checked: usher answers it). */
     suspend fun video(id: String): VideoPlayback {
-        val (data, authenticated) = askWithLoginThenWithout(id) { auth, persisted -> videoTokenRequest(id, auth, persisted) }
+        val data = askWithLoginThenWithout(id) { auth, persisted -> videoTokenRequest(id, auth, persisted) }
         val token = data["videoPlaybackAccessToken"] as? JsonObject ?: throw VideoPlaybackException.NotFound(id)
         val value = token.string("value") ?: throw VideoPlaybackException.NotFound(id)
         val signature = token.string("signature") ?: throw VideoPlaybackException.NotFound(id)
@@ -72,7 +70,7 @@ class VideoPlaybackResolver(
             .build()
         http.newCall(Request.Builder().url(url).build()).await().use {
             when {
-                it.isSuccessful -> return VideoPlayback(url.toString(), authenticated)
+                it.isSuccessful -> return VideoPlayback(url.toString())
                 it.code == 403 -> throw VideoPlaybackException.SubscribersOnly(id)
                 it.code == 404 -> throw VideoPlaybackException.NotFound(id)
                 else -> throw TwitchApiException(it.code, "Video playlist request failed")
@@ -82,7 +80,7 @@ class VideoPlaybackResolver(
 
     /** Clip [slug]'s files, best quality first. */
     suspend fun clip(slug: String): ClipPlayback {
-        val (data, _) = askWithLoginThenWithout(slug) { auth, persisted -> if (persisted) clipTokenRequest(slug, auth) else null }
+        val data = askWithLoginThenWithout(slug) { auth, persisted -> if (persisted) clipTokenRequest(slug, auth) else null }
         val clip = data["clip"] as? JsonObject ?: throw VideoPlaybackException.NotFound(slug)
         val token = clip["playbackAccessToken"] as? JsonObject
         val value = token?.string("value")
@@ -107,21 +105,18 @@ class VideoPlaybackResolver(
     /**
      * Asks with the twitch.tv login first, then without it when Twitch won't take it (expired, or an integrity check
      * only its website passes); each time the persisted query, then the written-out one (if [request] has one) when
-     * Twitch no longer knows the hash. The answer's "data", and whether it was asked with the login.
+     * Twitch no longer knows the hash. The answer's "data".
      */
-    private suspend fun askWithLoginThenWithout(
-        id: String,
-        request: (auth: String?, persisted: Boolean) -> Request?,
-    ): Pair<JsonObject, Boolean> {
+    private suspend fun askWithLoginThenWithout(id: String, request: (auth: String?, persisted: Boolean) -> Request?): JsonObject {
         val login = webAuthToken()?.takeIf { it.isNotBlank() }
         if (login != null) {
             try {
-                return ask(id, login, request) to true
+                return ask(id, login, request)
             } catch (e: LoginRefused) {
                 // Asked again without it below.
             }
         }
-        return ask(id, null, request) to false
+        return ask(id, null, request)
     }
 
     private class LoginRefused : Exception()
@@ -144,26 +139,7 @@ class VideoPlaybackResolver(
 
     private fun videoTokenRequest(id: String, auth: String?, persisted: Boolean): Request = gqlRequest(
         gqlUrl, PlaybackResolver.WEB_PLAYER_CLIENT_ID,
-        buildJsonObject {
-            put("operationName", "PlaybackAccessToken")
-            if (!persisted) put("query", VIDEO_TOKEN_QUERY)
-            putJsonObject("variables") {
-                put("login", "")
-                put("isLive", false)
-                put("isVod", true)
-                put("vodID", id)
-                put("playerType", "site")
-                put("platform", "web")
-            }
-            if (persisted) {
-                putJsonObject("extensions") {
-                    putJsonObject("persistedQuery") {
-                        put("version", 1)
-                        put("sha256Hash", PlaybackResolver.PERSISTED_QUERY_HASH)
-                    }
-                }
-            }
-        },
+        PlaybackResolver.tokenRequestBody(login = "", vodId = id, PlayerIdentity("site", "web"), persisted),
         auth = auth,
         headers = mapOf("X-Device-Id" to deviceId),
     )
@@ -177,12 +153,7 @@ class VideoPlaybackResolver(
                 put("platform", "web")
                 putJsonArray("supportedCodecs") { add(JsonPrimitive("AVC")) }
             }
-            putJsonObject("extensions") {
-                putJsonObject("persistedQuery") {
-                    put("version", 1)
-                    put("sha256Hash", CLIP_TOKEN_HASH)
-                }
-            }
+            putPersistedQuery(CLIP_TOKEN_HASH)
         },
         auth = auth,
         headers = mapOf("X-Device-Id" to deviceId),
@@ -193,19 +164,5 @@ class VideoPlaybackResolver(
     private companion object {
         /** The website's clip token query (as Xtra sends it, 2026). */
         const val CLIP_TOKEN_HASH = "c5ca7c4143e42f257b91b97b37fbb19206460f42f564a02095bb504fd0a31af8"
-
-        /** The VOD half of the website's PlaybackAccessToken query, for when Twitch no longer knows its hash. */
-        val VIDEO_TOKEN_QUERY = """
-            query PlaybackAccessToken(${'$'}login: String!, ${'$'}isLive: Boolean!, ${'$'}vodID: ID!, ${'$'}isVod: Boolean!, ${'$'}playerType: String!, ${'$'}platform: String!) {
-              streamPlaybackAccessToken(channelName: ${'$'}login, params: {platform: ${'$'}platform, playerBackend: "mediaplayer", playerType: ${'$'}playerType}) @include(if: ${'$'}isLive) {
-                value
-                signature
-              }
-              videoPlaybackAccessToken(id: ${'$'}vodID, params: {platform: ${'$'}platform, playerBackend: "mediaplayer", playerType: ${'$'}playerType}) @include(if: ${'$'}isVod) {
-                value
-                signature
-              }
-            }
-        """.trimIndent()
     }
 }

@@ -93,13 +93,14 @@ class DropFarm @Inject constructor(
         val now = System.currentTimeMillis()
         bad.entries.removeIf { it.value < now }
         val skip = streaks.lurkStopped() + lurk.failedStreams()
+        val lurked = lurk.running().map { it.channelId }.toSet()
         for (campaign in targets) {
             val gameId = campaign.gameId ?: continue
             val streams = catching { helix.getStreamsByGames(listOf(gameId), first = STREAMS_PER_GAME).data }.orElse { e ->
                 DebugLog.warn(TAG, "Farm: live streams not read (${e.javaClass.simpleName})")
                 return
             }
-            val candidates = order(streams).filter { !bad.containsKey(it.userId) && it.id !in skip && !lurk.userHas(it.userLogin) }.take(TRIES_PER_CAMPAIGN)
+            val candidates = order(streams).filter { !bad.containsKey(it.userId) && it.id !in skip && it.userId !in lurked && !player.userHas(it.userLogin) }.take(TRIES_PER_CAMPAIGN)
             for (stream in candidates) {
                 val pick = LurkPick(
                     LurkCandidate(stream.userId, stream.id, 0L, streakNeeded = false, streakListed = false, lurkListed = false),

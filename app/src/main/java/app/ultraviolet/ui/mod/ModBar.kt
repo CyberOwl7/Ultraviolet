@@ -50,7 +50,7 @@ import app.ultraviolet.ui.common.AppMenuItem
  * (kept current by channel.moderate events, so changes by other mods show up too).
  */
 @Composable
-fun ModBar(state: ModBarState, vm: ChannelModViewModel, onOpenQueue: () -> Unit, modifier: Modifier = Modifier, onOpenLists: () -> Unit = {}) {
+fun ModBar(state: ModBarState, vm: ChannelModViewModel, onOpenQueue: () -> Unit, onOpenLists: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         SpikeBanner(state, onLockdown = vm::lockdown, onLift = vm::liftLockdown)
         Row(
@@ -76,7 +76,8 @@ fun ModBar(state: ModBarState, vm: ChannelModViewModel, onOpenQueue: () -> Unit,
                 on = s?.slowMode == true,
                 enabled = s != null && !state.busy,
                 label = if (s?.slowMode == true) stringResource(R.string.mod_mode_slow_on, s.slowModeSeconds ?: 0) else stringResource(R.string.mod_mode_slow),
-                choices = SLOW_CHOICES.map { stringResource(R.string.mod_seconds_short, it) to it },
+                choices = SLOW_CHOICES,
+                choiceText = { stringResource(R.string.mod_seconds_short, it) },
                 onOff = { vm.setChatModes(ChatSettingsUpdate(slowMode = false)) },
                 onPick = { vm.setChatModes(ChatSettingsUpdate(slowMode = true, slowModeSeconds = it)) },
             )
@@ -89,9 +90,8 @@ fun ModBar(state: ModBarState, vm: ChannelModViewModel, onOpenQueue: () -> Unit,
                 } else {
                     stringResource(R.string.mod_mode_followers)
                 },
-                choices = FOLLOW_CHOICES.map { m ->
-                    (if (m == 0) stringResource(R.string.mod_followers_any) else formatDuration(context, m * 60)) to m
-                },
+                choices = FOLLOW_CHOICES,
+                choiceText = { if (it == 0) stringResource(R.string.mod_followers_any) else formatDuration(context, it * 60) },
                 onOff = { vm.setChatModes(ChatSettingsUpdate(followerMode = false)) },
                 onPick = { vm.setChatModes(ChatSettingsUpdate(followerMode = true, followerModeMinutes = it)) },
             )
@@ -128,7 +128,9 @@ private fun DurationChip(
     on: Boolean,
     enabled: Boolean,
     label: String,
-    choices: List<Pair<String, Int>>,
+    choices: List<Int>,
+    /** Called with the menu open only: the bar is drawn again every second while chat moves. */
+    choiceText: @Composable (Int) -> String,
     onOff: () -> Unit,
     onPick: (Int) -> Unit,
 ) {
@@ -136,8 +138,8 @@ private fun DurationChip(
     Box {
         FilterChip(selected = on, enabled = enabled, onClick = { if (on) onOff() else menu = true }, label = { Text(label) })
         AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            choices.forEach { (text, value) ->
-                AppMenuItem(text = { Text(text) }, onClick = { menu = false; onPick(value) })
+            choices.forEach { value ->
+                AppMenuItem(text = { Text(choiceText(value)) }, onClick = { menu = false; onPick(value) })
             }
         }
     }

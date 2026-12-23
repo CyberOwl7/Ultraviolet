@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelAvatars
 import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.channels.FollowedCategories
 import app.ultraviolet.channels.LiveSeen
 import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.follows.Follows
@@ -21,6 +22,7 @@ import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.getSchedule
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.NetworkDiagnostics
+import app.ultraviolet.ui.common.epochMillis
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -30,6 +32,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -42,7 +45,6 @@ data class FollowingPageState(
     val feed: FollowingFeed? = null,
     val refreshing: Boolean = false,
     val error: String? = null,
-    val message: String? = null,
     val loadedAtMs: Long = 0,
     /** Following › Activity; null until first loaded. */
     val activity: List<ActivityItem>? = null,
@@ -67,12 +69,18 @@ class FollowingPageViewModel @Inject constructor(
     mutedChannels: app.ultraviolet.channels.MutedChannels,
     private val streaks: WatchStreaks,
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
+    categories: FollowedCategories,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FollowingPageState())
     /** The page without muted channels (they stay followed on Twitch; MutedChannels). */
     val state: StateFlow<FollowingPageState> = kotlinx.coroutines.flow.combine(_state, mutedChannels.ids) { s, muted ->
         if (muted.isEmpty()) s else s.copy(feed = s.feed?.without(muted), activity = s.activity?.filter { it.channelId !in muted })
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, FollowingPageState())
+    private val _message = MutableStateFlow<String?>(null)
+    /** Something to tell once; on its own, as the start screen reads only this and not every change of [state]. */
+    val message: StateFlow<String?> = _message.asStateFlow()
+    /** Read ahead: a row that joins the list after it has drawn would sit above the screen's top edge, unseen. */
+    val followedCategories = categories.list.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
     private var job: Job? = null
     private var activityJob: Job? = null
     private var activityAtMs = 0L
@@ -106,8 +114,7 @@ class FollowingPageViewModel @Inject constructor(
                 val saved = savedChannels.current()
                 // Saved channels that are also followed and live are known already; ask only about the rest.
                 val known = followedLive.map { it.userId }.toSet() + followed.map { it.id }
-                val savedLive = directory.liveStreams(saved.map { it.id }.filter { it !in known }) +
-                    followedLive.filter { s -> saved.any { it.id == s.userId } }
+                val savedLive = directory.liveStreams(saved.map { it.id }.filter { it !in known })
                 // Emote pre-loading: followed and saved channels live in the last 7 days.
                 runCatching { liveSeen.record((followedLive + savedLive).distinctBy { it.userId }) }
                 val lastSeen = runCatching { liveSeen.all().associate { it.id to it.lastLive } }.getOrDefault(emptyMap())
@@ -137,11 +144,15 @@ class FollowingPageViewModel @Inject constructor(
         _state.update { it.copy(activityLoading = true) }
         activityJob = viewModelScope.launch {
             try {
-                val schedules = ids.chunked(PARALLEL).flatMap { chunk ->
-                    coroutineScope { chunk.map { id -> async { runCatching { helix.getSchedule(id) }.getOrNull() } }.awaitAll() }
-                }.filterNotNull()
-                activityAtMs = System.currentTimeMillis()
-                _state.update { it.copy(activity = Activity.upcoming(schedules, activityAtMs)) }
+                val read = ids.chunked(PARALLEL).flatMap { chunk ->
+                    coroutineScope { chunk.map { id -> async { catching { helix.getSchedule(id) } } }.awaitAll() }
+                }
+                val now = System.currentTimeMillis()
+                // Not all of them answered: that is no "nothing scheduled", so they are read again soon.
+                activityAtMs = if (read.any { it.isFailure }) now - ACTIVITY_MAX_AGE_MS + ACTIVITY_RETRY_MS else now
+                if (read.isEmpty() || read.any { it.isSuccess }) {
+                    _state.update { it.copy(activity = Activity.upcoming(read.mapNotNull { r -> r.getOrNull() }, now)) }
+                }
             } finally {
                 // Cancelled: the next load has started, and "activityLoading" is its to clear.
                 if (isActive) _state.update { it.copy(activityLoading = false) }
@@ -168,11 +179,11 @@ class FollowingPageViewModel @Inject constructor(
             // Live first (where the streak is decided now), then offline ones the app saw live lately.
             val sessions = streaks.sessions(feed.offline.map { it.id }) // one read for all of them
             val offline = feed.offline.filter { c -> sessions[c.id]?.let { now - it.lastSeenMillis < StreakStatus.RECOVERY_MS } == true }
-            val toRead = (feed.live.map { it.stream.userId } + offline.map { it.id })
+            val liveIds = feed.live.map { it.stream.userId }.toSet()
+            val toRead = (liveIds + offline.map { it.id })
                 .filter { now - (streakReadAt[it] ?: 0L) >= STREAK_READ_EVERY_MS }
                 .take(MAX_STREAK_READS)
             if (gql.hasLogin && toRead.isNotEmpty()) {
-                val liveIds = feed.live.map { it.stream.userId }.toSet()
                 toRead.chunked(PARALLEL).forEach { chunk ->
                     coroutineScope {
                         chunk.map { id ->
@@ -197,8 +208,7 @@ class FollowingPageViewModel @Inject constructor(
             for (e in feed.live) {
                 val id = e.stream.userId
                 if (id !in marked && (streaks.streak(id).first()?.count ?: 0) <= 0) continue
-                val started = runCatching { java.time.Instant.parse(e.stream.startedAt).toEpochMilli() }.getOrDefault(0L)
-                streaks.sawLive(id, e.stream.id, started)
+                streaks.sawLive(id, e.stream.id, epochMillis(e.stream.startedAt) ?: 0L)
                 streaks.status(id, live = true, marked = id in marked)?.let { result[id] = it }
             }
             for (c in offline) {
@@ -216,12 +226,12 @@ class FollowingPageViewModel @Inject constructor(
      */
     fun saveStreak(channelId: String, login: String, name: String, avatarUrl: String) {
         viewModelScope.launch {
+            val session = streaks.session(channelId) ?: return@launch
             val marked = streaks.prefs.first().channels.any { it.id == channelId }
             val status = streaks.status(channelId, live = false, marked = marked)
-            val streamId = (status as? StreakStatus.Missed)?.streamId ?: streaks.session(channelId)?.streamIds?.lastOrNull() ?: return@launch
-            val session = streaks.session(channelId) ?: return@launch
+            val streamId = (status as? StreakStatus.Missed)?.streamId ?: session.streamIds.lastOrNull() ?: return@launch
             val archives = catching { helix.getVideos(channelId, type = "archive", first = 5).data }.orElse { e ->
-                _state.update { it.copy(message = NetworkDiagnostics.explain(context, e)) }
+                _message.value = NetworkDiagnostics.explain(context, e)
                 return@launch
             }
             val vod = StreakStatus.pickVod(archives, session.streamIds, session.startMillis)
@@ -240,20 +250,18 @@ class FollowingPageViewModel @Inject constructor(
     private suspend fun saveWithClips(channelId: String, streamId: String, session: app.ultraviolet.streaks.StreakSession, login: String, name: String, avatarUrl: String) {
         // Only a clip of that stream counts (see StreakStatus.pickClips).
         val clips = catching { missedStreamClips(helix, channelId, session, streaks.sawOffline(channelId, session)) }.orElse { e ->
-            _state.update { it.copy(message = NetworkDiagnostics.explain(context, e)) }
+            _message.value = NetworkDiagnostics.explain(context, e)
             return
         }
         val first = clips.firstOrNull()
         if (first == null) {
-            _state.update { it.copy(message = context.getString(R.string.streak_save_no_vod)) }
+            _message.value = context.getString(R.string.streak_save_no_vod)
             return
         }
         streaks.startSaving(channelId, streamId, app.ultraviolet.streaks.SaveTarget.Clips(clips.map { it.id }).encode())
+        _message.value = context.getString(R.string.streak_save_with_clip)
         _state.update {
-            it.copy(
-                message = context.getString(R.string.streak_save_with_clip),
-                openVideo = VideoRoute(VideoRoute.KIND_CLIP, first.id, login, name, first.title.ifBlank { first.id }, first.createdAt, first.viewCount, avatarUrl),
-            )
+            it.copy(openVideo = VideoRoute(VideoRoute.KIND_CLIP, first.id, login, name, first.title.ifBlank { first.id }, first.createdAt, first.viewCount, avatarUrl))
         }
     }
 
@@ -275,20 +283,22 @@ class FollowingPageViewModel @Inject constructor(
                 savedChannels.save(users)
                 val missing = logins.filterNot { l -> users.any { it.login.equals(l, ignoreCase = true) } }
                 if (missing.isNotEmpty()) {
-                    _state.update { it.copy(message = context.getString(R.string.saved_not_found, missing.joinToString())) }
+                    _message.value = context.getString(R.string.saved_not_found, missing.joinToString())
                 }
             }.orElse { e ->
-                _state.update { it.copy(message = NetworkDiagnostics.explain(context, e)) }
+                _message.value = NetworkDiagnostics.explain(context, e)
             }
         }
     }
 
-    fun messageShown() = _state.update { it.copy(message = null) }
+    fun messageShown() { _message.value = null }
 
     private companion object {
         const val MAX_SCHEDULES = 40
         const val PARALLEL = 6
         const val ACTIVITY_MAX_AGE_MS = 30 * 60_000L
+        /** After some schedules couldn't be read. */
+        const val ACTIVITY_RETRY_MS = 2 * 60_000L
         const val MAX_STREAK_READS = 24
         const val STREAK_READ_EVERY_MS = 10 * 60_000L
     }

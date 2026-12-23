@@ -1,21 +1,13 @@
 package app.ultraviolet.notify
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.net.toUri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.chat.ChatFilterRules
-import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.helix.Stream
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -39,11 +31,9 @@ private val Context.streamAlerts by preferencesDataStore("stream_alerts")
 class StreamAlerts @Inject constructor(@ApplicationContext private val context: Context) {
     /** One category or word per line, as typed. */
     data class Rules(val categories: String = "", val words: String = "") {
-        val categoryList: List<String> get() = lines(categories)
-        val wordList: List<String> get() = lines(words)
+        val categoryList: List<String> get() = typedLines(categories)
+        val wordList: List<String> get() = typedLines(words)
         val isEmpty: Boolean get() = categoryList.isEmpty() && wordList.isEmpty()
-
-        private fun lines(text: String) = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
     }
 
     /** Why [stream] matches: the category or the word, as the user typed it. */
@@ -80,41 +70,17 @@ class StreamAlerts @Inject constructor(@ApplicationContext private val context: 
         val fresh = matches.filter { it.key !in before }.distinctBy { it.stream.userId }
         DebugLog.log("live-check", "Alerts: ${matches.size} matching, ${fresh.size} new" + if (silent) " (not shown)" else "")
         if (fresh.isEmpty() || silent) return
-        ensureChannel()
+        ensureNotificationChannel(context, CHANNEL_ID, R.string.alerts_channel_name)
         val nm = NotificationManagerCompat.from(context)
         fresh.take(MAX_SHOWN).forEach { m ->
             val s = m.stream
             val title = if (m.category != null) context.getString(R.string.alerts_playing, s.userName, s.gameName)
             else context.getString(R.string.alerts_word, s.userName, m.word)
-            val text = listOf(s.gameName, s.title).filter { it.isNotBlank() }.joinToString(" · ")
+            // The channel's go-live notification's ID: this one replaces it (it says more).
             @Suppress("MissingPermission")
-            nm.notify(
-                // The channel's go-live notification's ID: this one replaces it (it says more).
-                s.userId.hashCode(),
-                NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(title)
-                    .setContentText(text)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                    .setContentIntent(openChannel(s.userLogin))
-                    .setAutoCancel(true)
-                    .build(),
-            )
+            nm.notify(s.userId.hashCode(), streamNotification(context, CHANNEL_ID, title, s).build())
         }
     }
-
-    private fun ensureChannel() {
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.alerts_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
-        )
-    }
-
-    private fun openChannel(login: String): PendingIntent = PendingIntent.getActivity(
-        context,
-        login.hashCode(),
-        Intent(Intent.ACTION_VIEW, twitchChannelUrl(login).toUri(), context, MainActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
 
     companion object {
         private const val CHANNEL_ID = "stream_alerts"

@@ -1,7 +1,5 @@
 package app.ultraviolet.drops
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -14,6 +12,7 @@ import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.notify.inQuietHours
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.WebLoginStore
@@ -50,6 +49,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -205,10 +205,6 @@ class Drops @Inject constructor(
 
     fun closeWindow() {
         _open.value = false
-        markAllRead()
-    }
-
-    fun markAllRead() {
         if (_notes.value.none { !it.read }) return
         _notes.update { list -> list.map { it.copy(read = true) } }
         save()
@@ -346,8 +342,7 @@ class Drops @Inject constructor(
      */
     suspend fun farmTargets(): List<DropCampaign> {
         if (stale) read()
-        val now = System.currentTimeMillis()
-        return DropsState.farmTargets(current(), now)
+        return DropsState.farmTargets(current(), System.currentTimeMillis())
     }
 
     /** The drop cards for [channelId]'s chat, as they happen (nothing is replayed). */
@@ -435,9 +430,7 @@ class Drops @Inject constructor(
         if (!campaign.canClaim) return
         if (!tried.add(instance) && !byHand) return
         // Claim all, auto-claim and the pop-up can ask at once: only one of them claims a drop.
-        var mine = false
-        _claiming.update { if (drop.id in it) { mine = false; it } else { mine = true; it + drop.id } }
-        if (!mine) return
+        if (drop.id in _claiming.getAndUpdate { it + drop.id }) return
         val result = try {
             catching { gql.claim(instance) }.getOrElse { DropClaimResult.Failed(it.javaClass.simpleName) }
         } finally {
@@ -487,7 +480,6 @@ class Drops @Inject constructor(
     // ---- Telling ----------------------------------------------------------------------------------------------
 
     private suspend fun tell(kind: DropNote.Kind, campaign: DropCampaign, drop: TimedDrop, channelId: String?) {
-        val now = System.currentTimeMillis()
         val note = DropNote(
             id = "${kind.name}:${drop.id}",
             kind = kind,
@@ -495,7 +487,7 @@ class Drops @Inject constructor(
             gameName = campaign.gameName,
             campaignName = campaign.name,
             imageUrl = drop.imageUrl,
-            atMs = now,
+            atMs = System.currentTimeMillis(),
             read = _open.value,
         )
         _notes.update { DropsState.add(it, note) }
@@ -528,9 +520,7 @@ class Drops @Inject constructor(
             DebugLog.log(TAG, "Drop notification held back: quiet hours")
             return
         }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.drops_channel), NotificationManager.IMPORTANCE_DEFAULT),
-        )
+        ensureNotificationChannel(context, CHANNEL_ID, R.string.drops_channel)
         val open = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java).setAction(ACTION_OPEN)
@@ -578,14 +568,16 @@ class Drops @Inject constructor(
     }
 
     private fun save() {
-        val o = owner ?: return
-        val snapshot = Stored(o, _notes.value)
-        scope.launch(writes) {
-            runCatching {
-                val tmp = File(context.filesDir, "$FILE.tmp")
-                tmp.writeText(json.encodeToString(Stored.serializer(), snapshot))
-                if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
-            }.onFailure { DebugLog.warn(TAG, "Drop notes not saved (${it.javaClass.simpleName})") }
+        // Notes come from several threads: the list is taken and queued in one go, so an older one isn't written last.
+        synchronized(file) {
+            val snapshot = Stored(owner ?: return, _notes.value)
+            scope.launch(writes) {
+                runCatching {
+                    val tmp = File(context.filesDir, "$FILE.tmp")
+                    tmp.writeText(json.encodeToString(Stored.serializer(), snapshot))
+                    if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+                }.onFailure { DebugLog.warn(TAG, "Drop notes not saved (${it.javaClass.simpleName})") }
+            }
         }
     }
 

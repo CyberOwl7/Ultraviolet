@@ -1,10 +1,9 @@
 package app.ultraviolet.twitch.emotes
 
+import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
-import app.ultraviolet.twitch.chat.Fragment
-import app.ultraviolet.twitch.orElse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -24,7 +23,7 @@ import kotlinx.coroutines.launch
  * messages get global emotes only: a word in one channel never turns into another channel's emote.
  *
  * Rooms load on demand (the first message from a room starts it, or call [load]) through [EmoteRepository], so
- * their sets are cached and shared; the [maxRooms] most recently used indexes are kept. Thread-safe; [resolve] never
+ * their sets are cached and shared; the `maxRooms` most recently used indexes are kept. Thread-safe; [resolve] never
  * suspends, so it can run in a chat collector.
  *
  * ```
@@ -36,10 +35,10 @@ import kotlinx.coroutines.launch
 class RoomEmotes(
     private val repository: EmoteRepository,
     private val scope: CoroutineScope,
-    private val maxRooms: Int = 12,
+    maxRooms: Int = 12,
 ) {
     private val lock = Any()
-    private val rooms = LinkedHashMap<String, EmoteIndex>(16, 0.75f, true) // access order: eldest = least recently used
+    private val rooms = LruMap<String, EmoteIndex>(maxRooms)
     private val loading = HashSet<String>()
     private var enabled: Set<EmoteProvider> = EmoteProvider.entries.filter { it != EmoteProvider.Twitch }.toSet()
     private var generation = 0
@@ -96,6 +95,7 @@ class RoomEmotes(
      * room isn't loaded or the provider is switched off (the next load fetches the set as it is then).
      */
     fun applyLive(roomId: String, provider: EmoteProvider, added: List<Emote>, removedIds: Collection<String>, renamed: List<Emote> = emptyList()): Boolean {
+        repository.changed(roomId, provider) { it.changed(added, removedIds, renamed) }
         synchronized(lock) {
             if (provider !in enabled) return false
             val index = rooms[roomId] ?: return false
@@ -121,7 +121,6 @@ class RoomEmotes(
         synchronized(lock) {
             if (gen != generation) return // providers changed meanwhile: this index is out of date
             rooms[roomId] = index
-            while (rooms.size > maxRooms) rooms.remove(rooms.keys.first())
             if (globals.isEmpty) globals = EmoteIndex(index.sets.filter { !it.channel })
         }
         _loaded.update { it + 1 }
@@ -145,9 +144,6 @@ class RoomEmotes(
         val first = own?.resolve(message) ?: message
         return index(roomOf(message, fallbackRoom)).resolve(first)
     }
-
-    /** [fragments] resolved against [roomId]'s emotes. */
-    fun resolve(fragments: List<Fragment>, roomId: String?): List<Fragment> = index(roomId).resolve(fragments)
 
     private fun globalsOrLoad(): EmoteIndex {
         val current = globals
@@ -181,11 +177,8 @@ class RoomEmotes(
         }
     }
 
-    private suspend fun loadOrNull(block: suspend () -> EmoteIndex): EmoteIndex? = catching {
-        block()
-    }.orElse { _ ->
-        null // the repository already swallows provider errors; anything else just means "try on the next message"
-    }
+    /** Null means "try again on the next message" (the repository already swallows provider errors). */
+    private suspend fun loadOrNull(block: suspend () -> EmoteIndex): EmoteIndex? = catching { block() }.getOrNull()
 
     companion object {
         /**

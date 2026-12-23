@@ -26,22 +26,17 @@ class MutedChannels @Inject constructor(@ApplicationContext private val context:
     private val key = stringSetPreferencesKey("muted") // "id:login"
 
     /** Channel ID -> login (for the list in Settings). */
-    val muted: Flow<Map<String, String>> = context.mutedChannels.data.map { p -> parse(p[key]) }.distinctUntilChanged()
+    val muted: Flow<Map<String, String>> = context.mutedChannels.data.map { p -> p[key].channelLogins() }.distinctUntilChanged()
 
     val ids: Flow<Set<String>> = muted.map { it.keys }.distinctUntilChanged()
 
     suspend fun current(): Set<String> = ids.first()
 
     suspend fun setMuted(channelId: String, login: String, muted: Boolean) = context.mutedChannels.edit { p ->
-        if (channelId.isBlank()) return@edit
-        val others = p[key].orEmpty().filterNot { it.substringBefore(':') == channelId }.toSet()
-        p[key] = if (muted) others + "$channelId:$login" else others
+        if (channelId.isNotBlank()) p[key] = p[key].withChannel(channelId, login, muted)
     }
 
     companion object {
-        fun parse(raw: Set<String>?): Map<String, String> =
-            raw.orEmpty().filter { ':' in it }.associate { it.substringBefore(':') to it.substringAfter(':') }
-
         /** [streams] without the muted channels. Pure. */
         fun visible(streams: List<Stream>, muted: Set<String>): List<Stream> =
             if (muted.isEmpty()) streams else streams.filter { it.userId !in muted }

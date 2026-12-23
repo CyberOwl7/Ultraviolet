@@ -2,10 +2,14 @@ package app.ultraviolet.twitch.publicapi
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.helix.BadgeSet
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.User
-import app.ultraviolet.twitch.live.obj
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.int
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.str
@@ -13,14 +17,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 
 /**
@@ -36,15 +35,11 @@ class TwitchPublic(
 ) {
     /** The channels (with their live stream, if any) for [logins] or [ids]; unknown ones are left out. */
     suspend fun channels(logins: List<String> = emptyList(), ids: List<String> = emptyList()): List<PublicChannel> {
-        if (logins.isEmpty() && ids.isEmpty()) return emptyList()
-        return (logins.chunked(MAX_BATCH).map { it to emptyList<String>() } + ids.chunked(MAX_BATCH).map { emptyList<String>() to it })
-            .flatMap { (l, i) ->
-                val data = query(USERS_QUERY) {
-                    if (l.isNotEmpty()) putJsonArray("logins") { l.forEach { add(JsonPrimitive(it.lowercase())) } }
-                    if (i.isNotEmpty()) putJsonArray("ids") { i.forEach { add(JsonPrimitive(it)) } }
-                }
-                (data["users"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::channel) }
-            }
+        return users("logins", logins.map { it.lowercase() }) + users("ids", ids)
+    }
+
+    private suspend fun users(by: String, values: List<String>): List<PublicChannel> = values.chunked(MAX_BATCH).flatMap { batch ->
+        query(USERS_QUERY) { putJsonArray(by) { batch.forEach { add(JsonPrimitive(it)) } } }.objects("users").mapNotNull(::channel)
     }
 
     suspend fun channel(login: String): PublicChannel? = channels(logins = listOf(login)).firstOrNull()
@@ -52,14 +47,13 @@ class TwitchPublic(
     /** Follower count and Partner/Affiliate status by channel ID; unknown channels are left out. */
     suspend fun stats(ids: List<String>): Map<String, ChannelStats> = ids.chunked(MAX_BATCH).flatMap { batch ->
         val data = query(STATS_QUERY) { putJsonArray("ids") { batch.forEach { add(JsonPrimitive(it)) } } }
-        val users = data["users"] as? JsonArray ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
-        users.mapNotNull { e ->
-            val u = e as? JsonObject ?: return@mapNotNull null
+        if (data["users"] !is JsonArray) throw TwitchApiException(200, "Unexpected answer from Twitch")
+        data.objects("users").mapNotNull { u ->
             val roles = u.obj("roles")
             (u.str("id") ?: return@mapNotNull null) to ChannelStats(
-                followers = (u.obj("followers")?.get("totalCount") as? JsonPrimitive)?.intOrNull,
-                partner = (roles?.get("isPartner") as? JsonPrimitive)?.booleanOrNull == true,
-                affiliate = (roles?.get("isAffiliate") as? JsonPrimitive)?.booleanOrNull == true,
+                followers = u.obj("followers")?.int("totalCount"),
+                partner = roles?.bool("isPartner") == true,
+                affiliate = roles?.bool("isAffiliate") == true,
             )
         }
     }.toMap()
@@ -67,9 +61,8 @@ class TwitchPublic(
     /** The most watched live streams right now. */
     suspend fun topStreams(first: Int = 30): List<Stream> {
         val data = query(TOP_STREAMS_QUERY) { put("first", first) }
-        val edges = (data["streams"] as? JsonObject)?.get("edges") as? JsonArray
-        return edges.orEmpty().mapNotNull { edge ->
-            val node = (edge as? JsonObject)?.obj("node") ?: return@mapNotNull null
+        return data.obj("streams")?.objects("edges").orEmpty().mapNotNull { edge ->
+            val node = edge.obj("node") ?: return@mapNotNull null
             val broadcaster = node.obj("broadcaster") ?: return@mapNotNull null
             stream(node, user(broadcaster) ?: return@mapNotNull null, broadcaster.obj("broadcastSettings")?.str("title"))
         }
@@ -78,11 +71,8 @@ class TwitchPublic(
     /** Twitch's global chat badges and [login]'s own (subscriber, bits), in Helix's shape. */
     suspend fun badges(login: String): List<BadgeSet> {
         val data = query(BADGES_QUERY) { put("login", login.lowercase()) }
-        val global = (data["badges"] as? JsonArray).orEmpty()
-        val channel = (data["user"] as? JsonObject)?.get("broadcastBadges") as? JsonArray
         // Channel badges replace global ones of the same set and version: listed last, they win in the map.
-        return (global + channel.orEmpty())
-            .mapNotNull { it as? JsonObject }
+        return (data.objects("badges") + data.obj("user")?.objects("broadcastBadges").orEmpty())
             .mapNotNull { b ->
                 val set = b.str("setID") ?: return@mapNotNull null
                 val version = b.str("version") ?: return@mapNotNull null
@@ -122,20 +112,15 @@ class TwitchPublic(
             gameId = game?.str("id") ?: "",
             gameName = game?.str("displayName") ?: "",
             title = title ?: "",
-            viewerCount = s["viewersCount"]?.jsonPrimitive?.intOrNull ?: 0,
+            viewerCount = s.int("viewersCount") ?: 0,
             startedAt = s.str("createdAt") ?: "",
             thumbnailUrl = thumbnailTemplate(s.str("previewImageURL") ?: ""),
         )
     }
 
     private suspend fun query(query: String, variables: JsonObjectBuilder.() -> Unit): JsonObject {
-        val body = buildJsonObject {
-            put("query", query)
-            putJsonObject("variables", variables)
-        }
-        val text = http.postGql(gqlUrl, clientId, body) { _, _ -> "Twitch didn't answer the channel request" }
-        val root = TwitchJson.parseToJsonElement(text).jsonObject
-        return root["data"] as? JsonObject ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
+        val text = http.postGql(gqlUrl, clientId, gqlQuery(query, variables = variables)) { _, _ -> "Twitch didn't answer the channel request" }
+        return TwitchJson.parseToJsonElement(text).jsonObject.obj("data") ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
     }
 
     companion object {

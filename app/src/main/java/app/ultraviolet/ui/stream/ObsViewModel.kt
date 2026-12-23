@@ -12,17 +12,16 @@ import app.ultraviolet.twitch.obs.ObsInput
 import app.ultraviolet.twitch.obs.ObsRecordStatus
 import app.ultraviolet.twitch.obs.ObsScene
 import app.ultraviolet.twitch.obs.ObsSceneItem
-import app.ultraviolet.twitch.obs.ObsSceneList
 import app.ultraviolet.twitch.obs.ObsTransitions
 import app.ultraviolet.twitch.obs.ObsStreamStatus
 import app.ultraviolet.twitch.obs.StreamHealth
 import app.ultraviolet.twitch.orElse
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -182,7 +181,7 @@ class ObsViewModel @Inject constructor(
 
     fun setVolume(input: String, db: Double) = command("volume:$input") {
         obs.setInputVolumeDb(input, db)
-        _state.update { s -> s.copy(inputs = s.inputs.map { if (it.name == input) it.copy(volumeDb = db) else it }) }
+        updateInput(input) { it.copy(volumeDb = db) }
     }
 
     fun startStream() = command("stream") { obs.startStream() }
@@ -196,19 +195,18 @@ class ObsViewModel @Inject constructor(
 
     fun toggleMute(input: String) = command("input:$input") {
         val muted = obs.toggleInputMute(input)
-        _state.update { s -> s.copy(inputs = s.inputs.map { if (it.name == input) it.copy(muted = muted) else it }) }
+        updateInput(input) { it.copy(muted = muted) }
     }
+
+    private fun updateInput(name: String, change: (ObsInput) -> ObsInput) =
+        _state.update { s -> s.copy(inputs = s.inputs.map { if (it.name == name) change(it) else it }) }
 
     private fun command(key: String, block: suspend () -> Unit) {
         if (key in _state.value.busy) return
         _state.update { it.copy(busy = it.busy + key) }
         viewModelScope.launch {
             try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _messages.send(e.toUiText())
+                catching { block() }.orElse { _messages.send(it.toUiText()) }
             } finally {
                 _state.update { it.copy(busy = it.busy - key) }
             }
@@ -220,7 +218,7 @@ class ObsViewModel @Inject constructor(
     private suspend fun loadAll() {
         catching {
             // One websocket takes requests side by side: ask everything at once.
-            val (scenes, stream, record, inputs, studio, preview, transitions, replay) = coroutineScope {
+            coroutineScope {
                 val scenes = async { obs.getSceneList() }
                 val stream = async { obs.getStreamStatus() }
                 val record = async { obs.getRecordStatus() }
@@ -229,13 +227,14 @@ class ObsViewModel @Inject constructor(
                 val transitions = async { catching { obs.getTransitions() }.getOrNull() }
                 val replay = async { obs.getReplayBufferActive() }
                 val preview = if (studio.await()) obs.getCurrentPreviewScene() else null
-                Loaded(scenes.await(), stream.await(), record.await(), inputs.await(), studio.await(), preview, transitions.await(), replay.await())
-            }
-            _state.update {
-                it.copy(
-                    scenes = scenes.scenes, currentScene = scenes.current, stream = stream, record = record, inputs = inputs,
-                    studioMode = studio, previewScene = preview, transitions = transitions, replayBuffer = replay,
-                )
+                awaitAll(scenes, stream, record, inputs, transitions, replay)
+                _state.update { // every answer is here: these don't wait
+                    it.copy(
+                        scenes = scenes.await().scenes, currentScene = scenes.await().current, stream = stream.await(), record = record.await(),
+                        inputs = inputs.await(), studioMode = studio.await(), previewScene = preview, transitions = transitions.await(),
+                        replayBuffer = replay.await(),
+                    )
+                }
             }
             loadItems()
         }.orElse { e ->
@@ -276,9 +275,7 @@ class ObsViewModel @Inject constructor(
             is ObsEvent.SceneItemsChanged -> if (event.sceneName == _state.value.itemsScene) loadItems()
             is ObsEvent.ReplayBufferStateChanged -> _state.update { it.copy(replayBuffer = event.active) }
             is ObsEvent.ReplaySaved -> _messages.send(uiText(R.string.obs_replay_saved, event.path.orEmpty()))
-            is ObsEvent.InputVolumeChanged -> _state.update { s ->
-                s.copy(inputs = s.inputs.map { if (it.name == event.inputName) it.copy(volumeDb = event.db) else it })
-            }
+            is ObsEvent.InputVolumeChanged -> updateInput(event.inputName) { it.copy(volumeDb = event.db) }
             is ObsEvent.StreamStateChanged -> {
                 _state.update { it.copy(stream = (it.stream ?: ObsStreamStatus(false)).copy(active = event.active)) }
                 if (event.state.endsWith("STARTED") || event.state.endsWith("STOPPED")) {
@@ -289,9 +286,7 @@ class ObsViewModel @Inject constructor(
             is ObsEvent.RecordStateChanged -> _state.update {
                 it.copy(record = (it.record ?: ObsRecordStatus(false)).copy(active = event.active, paused = event.state.endsWith("PAUSED")))
             }
-            is ObsEvent.InputMuteChanged -> _state.update { s ->
-                s.copy(inputs = s.inputs.map { if (it.name == event.inputName) it.copy(muted = event.muted) else it })
-            }
+            is ObsEvent.InputMuteChanged -> updateInput(event.inputName) { it.copy(muted = event.muted) }
             ObsEvent.ScenesChanged -> runCatching { obs.getSceneList() }.getOrNull()?.let { l ->
                 _state.update { it.copy(scenes = l.scenes, currentScene = l.current ?: it.currentScene) }
             }
@@ -330,15 +325,3 @@ class ObsViewModel @Inject constructor(
         obs.disconnect()
     }
 }
-
-/** What [ObsViewModel] reads from OBS on connecting. */
-private data class Loaded(
-    val scenes: ObsSceneList,
-    val stream: ObsStreamStatus,
-    val record: ObsRecordStatus,
-    val inputs: List<ObsInput>,
-    val studio: Boolean,
-    val preview: String?,
-    val transitions: ObsTransitions?,
-    val replay: Boolean?,
-)

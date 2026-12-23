@@ -1,7 +1,9 @@
 package app.ultraviolet.twitch.emotes
 
+import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.live.str
-import kotlinx.serialization.json.JsonArray
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -72,7 +74,7 @@ object SevenTvCosmetics {
      * extension reads it; only the single-layer form was seen live). Null for anything else or unusable.
      */
     fun parse(obj: JsonObject): StvCosmetic? {
-        val data = obj["data"] as? JsonObject ?: return null
+        val data = obj.obj("data") ?: return null
         val id = obj.str("id") ?: data.str("id") ?: return null
         return when (obj.str("kind")) {
             "BADGE" -> badge(id, data)
@@ -82,10 +84,10 @@ object SevenTvCosmetics {
     }
 
     private fun badge(id: String, data: JsonObject): StvBadge? {
-        val host = data["host"] as? JsonObject ?: return null
-        val base = host.str("url")?.let { if (it.startsWith("//")) "https:$it" else it }?.trimEnd('/') ?: return null
+        val host = data.obj("host") ?: return null
+        val base = host.str("url")?.let(::absolute)?.trimEnd('/') ?: return null
         if (!base.startsWith("https://")) return null
-        val names = (host["files"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("name") }
+        val names = host.objects("files").mapNotNull { it.str("name") }
         val urls = (1..4).map { "${it}x.webp" }.filter { it in names }.map { "$base/$it" }
             .ifEmpty { names.map { "$base/$it" } }
         if (urls.isEmpty()) return null
@@ -93,15 +95,14 @@ object SevenTvCosmetics {
     }
 
     private fun paint(id: String, data: JsonObject): StvPaint? {
-        val layer = (data["gradients"] as? JsonArray)?.firstOrNull() as? JsonObject ?: data
+        val layer = data.objects("gradients").firstOrNull() ?: data
         val function = when (layer.str("function")) {
             "LINEAR_GRADIENT" -> PaintFunction.LinearGradient
             "RADIAL_GRADIENT" -> PaintFunction.RadialGradient
             "URL" -> PaintFunction.Url
             else -> return null
         }
-        val stops = (layer["stops"] as? JsonArray).orEmpty().mapNotNull { s ->
-            val o = s as? JsonObject ?: return@mapNotNull null
+        val stops = layer.objects("stops").mapNotNull { o ->
             val at = o.num("at") ?: return@mapNotNull null
             val color = o.long("color") ?: return@mapNotNull null
             PaintStop(at.toFloat(), argb(color))
@@ -109,8 +110,7 @@ object SevenTvCosmetics {
         val image = layer.str("image_url")?.takeIf { it.startsWith("https://") }
         if (function == PaintFunction.Url && image == null) return null
         if (function != PaintFunction.Url && stops.isEmpty()) return null
-        val shadows = (data["shadows"] as? JsonArray).orEmpty().mapNotNull { s ->
-            val o = s as? JsonObject ?: return@mapNotNull null
+        val shadows = data.objects("shadows").mapNotNull { o ->
             val color = o.long("color") ?: return@mapNotNull null
             PaintShadow(o.num("x_offset")?.toFloat() ?: 0f, o.num("y_offset")?.toFloat() ?: 0f, o.num("radius")?.toFloat() ?: 0f, argb(color))
         }
@@ -136,16 +136,12 @@ object SevenTvCosmetics {
  * Who has which 7TV paint and badge, and what those look like: bounded (least recently used users and cosmetics
  * are forgotten) and thread-safe. Entitlements may come before their cosmetic; they are looked up when asked.
  */
-class SevenTvCosmeticStore(private val maxUsers: Int = 3_000, private val maxCosmetics: Int = 1_500) {
+class SevenTvCosmeticStore(maxUsers: Int = 3_000, maxCosmetics: Int = 1_500) {
     private data class Owned(val paintId: String? = null, val badgeId: String? = null)
 
     private val lock = Any()
-    private val cosmetics = object : LinkedHashMap<String, StvCosmetic>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, StvCosmetic>?) = size > maxCosmetics
-    }
-    private val users = object : LinkedHashMap<String, Owned>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Owned>?) = size > maxUsers
-    }
+    private val cosmetics = LruMap<String, StvCosmetic>(maxCosmetics)
+    private val users = LruMap<String, Owned>(maxUsers)
 
     /** Takes a cosmetic or an entitlement; returns the Twitch user IDs whose look changed (empty: nobody's). */
     fun apply(event: SevenTvEvent): Set<String> = synchronized(lock) {

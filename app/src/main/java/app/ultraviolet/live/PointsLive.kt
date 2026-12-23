@@ -11,22 +11,16 @@ object PointsLive {
     /** Twitch's reason code for points from claiming the bonus chest. */
     private const val CLAIM = "CLAIM"
 
-    fun apply(points: ChannelPoints?, event: LiveEvent, channelId: String): ChannelPoints? = when (event) {
-        is LiveEvent.ClaimAvailable -> if (event.channelId != channelId) {
-            points
-        } else {
-            (points ?: ChannelPoints(channelId, balance = null, claimId = null, rewards = emptyMap())).copy(claimId = event.claimId)
-        }
-        is LiveEvent.PointsEarned -> if (event.channelId != channelId) {
-            points
-        } else {
-            val base = points ?: ChannelPoints(channelId, balance = null, claimId = null, rewards = emptyMap())
-            base.copy(
+    fun apply(points: ChannelPoints?, event: LiveEvent, channelId: String): ChannelPoints? {
+        val base = points ?: ChannelPoints(channelId, balance = null, claimId = null, rewards = emptyMap())
+        return when {
+            event is LiveEvent.ClaimAvailable && event.channelId == channelId -> base.copy(claimId = event.claimId)
+            event is LiveEvent.PointsEarned && event.channelId == channelId -> base.copy(
                 balance = event.balance ?: base.balance?.plus(event.amount),
                 // Claimed (here, on Twitch's page or on another device): nothing waits any more.
                 claimId = if (event.reason.equals(CLAIM, ignoreCase = true)) null else base.claimId,
             )
+            else -> points
         }
-        else -> points
     }
 }

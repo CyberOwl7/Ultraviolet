@@ -45,12 +45,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.setValue
 import app.ultraviolet.ui.common.Avatar
-import kotlinx.coroutines.delay
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import app.ultraviolet.R
@@ -60,8 +55,10 @@ import app.ultraviolet.playback.PlayingChannel
 import app.ultraviolet.playback.StreamChoices
 import app.ultraviolet.settings.PlaybackPrefs
 import app.ultraviolet.settings.PlaybackSettings
+import app.ultraviolet.ui.channel.pauseOrPlayLive
 import app.ultraviolet.ui.channel.rememberPlayerUiState
 import app.ultraviolet.ui.common.LocalPip
+import app.ultraviolet.ui.common.secondsLeft
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -231,14 +228,7 @@ fun MiniPlayer(
 /** "Ad break blocked" with the seconds left when Twitch said how long it is, ticking once a second. */
 @Composable
 private fun miniAdText(adBreak: app.ultraviolet.playback.AdBreak): String {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(adBreak) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1000)
-        }
-    }
-    val left = adBreak.endsAtMillis?.let { ((it - now) / 1000).toInt() }?.takeIf { it > 0 }
+    val left = secondsLeft(adBreak.endsAtMillis)
     val title = stringResource(if (adBreak.rollType == "PREROLL") R.string.ad_blocked_preroll else R.string.ad_blocked)
     return if (left != null) title + " · " + stringResource(R.string.ad_mini_left, left) else title
 }
@@ -246,7 +236,7 @@ private fun miniAdText(adBreak: app.ultraviolet.playback.AdBreak): String {
 @Composable
 private fun PlayPause(player: Player, playing: Boolean, tint: Color, size: Int = 48) {
     IconButton(
-        onClick = { if (playing) player.pause() else { player.seekToDefaultPosition(); player.play() } },
+        onClick = player::pauseOrPlayLive,
         modifier = Modifier.size(size.dp),
     ) {
         Icon(

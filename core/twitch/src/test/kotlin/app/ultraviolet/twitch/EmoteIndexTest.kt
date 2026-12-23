@@ -1,6 +1,5 @@
 package app.ultraviolet.twitch
 
-import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteIndex
@@ -93,8 +92,6 @@ class EmoteIndexTest {
         assertSame(fragments, index.resolve(fragments))
         val kekw = listOf(Fragment.Text("KEKW"))
         assertSame(kekw, EmoteIndex.Empty.resolve(kekw))
-        val event = ChatEvent.ChatCleared
-        assertSame(event, index.resolve(event))
     }
 
     @Test

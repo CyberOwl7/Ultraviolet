@@ -1,5 +1,11 @@
 package app.ultraviolet.streaks
 
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
 import app.ultraviolet.background.BackgroundDownloads
 import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.multi.MultiStreams
@@ -48,9 +54,7 @@ class BackgroundPlayer @Inject constructor(
      * exemption is only needed for starts from the background.
      */
     suspend fun blocked(enabled: Boolean = true): LurkBlock? {
-        val visible = withContext(Dispatchers.Main) {
-            appOnScreen()
-        }
+        val visible = withContext(Dispatchers.Main) { appOnScreen() }
         val full = free() <= 0
         return AutoLurk.blocked(
             enabled = enabled,
@@ -89,6 +93,17 @@ class BackgroundPlayer @Inject constructor(
         fun lurkKey(channelId: String) = "lurk:$channelId"
     }
 }
+
+/** An ExoPlayer that plays [sources] unseen: muted, in the lowest quality. */
+@OptIn(UnstableApi::class)
+internal fun mutedPlayer(context: Context, sources: MediaSource.Factory): ExoPlayer = ExoPlayer.Builder(context)
+    .setMediaSourceFactory(sources)
+    .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays
+    .build()
+    .apply {
+        volume = 0f
+        trackSelectionParameters = trackSelectionParameters.buildUpon().setForceLowestBitrate(true).build()
+    }
 
 /** Lanes held by key, each by one [T], up to a capacity given at each claim. Thread-safe. */
 class Lanes<T : Any> {

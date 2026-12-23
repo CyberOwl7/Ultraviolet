@@ -3,7 +3,6 @@ package app.ultraviolet.chat
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.chat.AnonymousChat
@@ -13,6 +12,7 @@ import app.ultraviolet.twitch.chat.RecentMessages
 import app.ultraviolet.twitch.chat.fillGaps
 import app.ultraviolet.twitch.eventsub.EventSubClient
 import app.ultraviolet.twitch.live.LiveConnection
+import app.ultraviolet.ui.common.epochMillis
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -86,16 +86,16 @@ class ChatSource @Inject constructor(
                 }
             }
             .let { chat ->
-                // EventSub lacks Twitch's first-time / returning chatter flags: read them from IRC alongside.
+                // EventSub lacks Twitch's first-time / returning chatter flags: read them from IRC alongside (one
+                // anonymous connection for all channels).
                 // The app's own cards (live events, streaks, drops) join the chat; new sources go in this one list.
-                val sources = listOfNotNull(
+                listOfNotNull(
                     chat,
                     liveExtras.chatEvents(channelId),
                     streakEarned.chatEvents(channelId),
                     drops.chatEvents(channelId),
-                    if (me != null) chatterFlags(login) else null,
-                )
-                merge(*sources.toTypedArray())
+                    if (me != null) anonymous.messageFlags(login) else null,
+                ).merge()
             }
             .onStart { network.acquire() }
             .onCompletion { network.release() }
@@ -134,8 +134,7 @@ class ChatSource @Inject constructor(
         val bySession = subs.filter { it.transport.field("method") == "websocket" }.groupBy { it.transport.field("session_id").orEmpty() }
         val now = System.currentTimeMillis()
         val lines = bySession.values.mapIndexed { i, list ->
-            val opened = list.firstNotNullOfOrNull { it.transport.field("connected_at") }
-                ?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+            val opened = epochMillis(list.firstNotNullOfOrNull { it.transport.field("connected_at") })
                 ?.let { "opened ${(now - it) / 60_000} min ago" } ?: "opened ?"
             val types = list.map { it.type }.distinct().joinToString()
             val channels = list.mapNotNull { it.condition.field("broadcaster_user_id") }.distinct().joinToString()
@@ -146,9 +145,6 @@ class ChatSource @Inject constructor(
 
     private fun kotlinx.serialization.json.JsonObject.field(key: String): String? =
         (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
-
-    /** Only the flags of IRC's copy of each message (the anonymous connection is shared by all channels read). */
-    private fun chatterFlags(login: String): Flow<ChatEvent> = anonymous.messageFlags(login)
 
     private companion object {
         /** Enough for a few minutes of a busy chat; the reducer drops what is already shown. */
@@ -203,8 +199,6 @@ class ChatNetworkWatcher @Inject constructor(
                 DebugLog.log("chat", "Network lost: dropping chat connections")
                 dropAll()
             }
-
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = Unit
         }
         runCatching { cm.registerDefaultNetworkCallback(cb) }.onSuccess { callback = cb }
     }

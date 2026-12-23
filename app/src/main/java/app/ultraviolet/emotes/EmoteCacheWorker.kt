@@ -1,7 +1,6 @@
 package app.ultraviolet.emotes
 
 import android.content.Context
-import android.content.res.Configuration
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
@@ -76,7 +75,7 @@ class EmoteCacheWorker @AssistedInject constructor(
         val now = System.currentTimeMillis()
         val enabled = settings.emoteProviders.first()
         val scale = prefetcher.chatScale()
-        val dark = (applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val dark = prefetcher.dark()
         val stop = { isStopped || background.inActiveUse() }
         var budget = IMAGES_PER_RUN
 

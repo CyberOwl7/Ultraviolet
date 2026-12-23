@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,7 +66,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -114,7 +112,9 @@ import app.ultraviolet.R
 import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.twitch.helix.Category
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.common.rememberCrossfadeImage
@@ -138,7 +138,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.animateContentSize
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 
 /**
  * The start screen: Following, Browse, (for moderators of active channels) Mod and Settings as pages, with a
@@ -176,14 +175,23 @@ fun HomeScreen(
     val zones by vm.swipeZones.collectAsStateWithLifecycle()
     val browseTag by browse.activeTag.collectAsStateWithLifecycle()
     val multi by follow.multi.collectAsStateWithLifecycle()
-    val followingState by following.state.collectAsStateWithLifecycle()
+    val message by following.message.collectAsStateWithLifecycle()
     val actions = LocalAppActions.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val autoLurkMenu = rememberAutoLurkMenu()
     val unfollow = rememberUnfollowConfirmation()
     var loggingOut by remember { mutableStateOf(false) }
-    if (loggingOut) LogOutDialog(onLogOut = { loggingOut = false; vm.signOut() }, onDismiss = { loggingOut = false })
+    // Logging out takes records off the phone and needs a new login: asked first.
+    if (loggingOut) {
+        ConfirmDialog(
+            stringResource(R.string.log_out_title),
+            stringResource(R.string.log_out_text),
+            stringResource(R.string.log_out),
+            onConfirm = vm::signOut,
+            onDismiss = { loggingOut = false },
+        )
+    }
     var menu by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
     if (showDownloads) app.ultraviolet.ui.downloads.DownloadsDialog(onDismiss = { showDownloads = false })
@@ -203,10 +211,8 @@ fun HomeScreen(
     val pager = rememberPagerState(pageCount = { pages.size })
     val current = pages.getOrElse(pager.currentPage) { HomePage.Following }
     // Each page's categories, swiped through on their own.
-    val followingSections = sectionsOf(HomePage.Following, guest)
-    val browseSections = sectionsOf(HomePage.Browse, guest)
-    val followingPager = rememberPagerState(pageCount = { followingSections.size })
-    val browsePager = rememberPagerState(pageCount = { browseSections.size })
+    val followingPager = rememberPagerState(pageCount = { sectionsOf(HomePage.Following, guest).size })
+    val browsePager = rememberPagerState(pageCount = { sectionsOf(HomePage.Browse, guest).size })
     val modPager = rememberPagerState(pageCount = { 1 })
     val settingsPager = rememberPagerState(pageCount = { 1 }) // its own: two pagers can't share one state
     fun sectionPager(page: HomePage): PagerState = when (page) {
@@ -214,11 +220,6 @@ fun HomeScreen(
         HomePage.Browse -> browsePager
         HomePage.Moderation -> modPager
         HomePage.Settings -> settingsPager
-    }
-    fun sectionsFor(page: HomePage): List<HomeSection> = when (page) {
-        HomePage.Following -> followingSections
-        HomePage.Browse -> browseSections
-        HomePage.Moderation, HomePage.Settings -> sectionsOf(page, guest)
     }
     fun select(page: HomePage) {
         barVisible = true
@@ -241,8 +242,8 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(followingState.message) {
-        followingState.message?.let {
+    LaunchedEffect(message) {
+        message?.let {
             snackbar.showSnackbar(it)
             following.messageShown()
         }
@@ -312,7 +313,7 @@ fun HomeScreen(
                 val haptics = LocalHapticFeedback.current
                 val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
                 val cleared = stringResource(R.string.multi_cleared)
-                val undo = stringResource(R.string.multi_reset_undo)
+                val undo = stringResource(R.string.undo)
                 val together = pluralStringResource(R.plurals.multi_watch_together, count, count)
                 LaunchedEffect(fabInteractions) {
                     fabInteractions.interactions.collectLatest { interaction ->
@@ -345,32 +346,8 @@ fun HomeScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            AnimatedVisibility(
-                missingScopes.isNotEmpty(),
-                enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-                exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
-            ) {
-                Card(
-                    onClick = actions.openRelogin,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Text(app.ultraviolet.ui.login.reloginBannerText(missingScopes), Modifier.padding(12.dp))
-                }
-            }
-            AnimatedVisibility(
-                missingScopes.isEmpty() && webExpired && session is SessionState.LoggedIn,
-                enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-                exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
-            ) {
-                Card(
-                    onClick = actions.openRelogin,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Text(stringResource(R.string.relogin_web_expired_banner), Modifier.padding(12.dp))
-                }
-            }
+            LoginBanner(missingScopes.isNotEmpty()) { app.ultraviolet.ui.login.reloginBannerText(missingScopes) }
+            LoginBanner(missingScopes.isEmpty() && webExpired && session is SessionState.LoggedIn) { stringResource(R.string.relogin_web_expired_banner) }
             // Sideways swipes: which pager moves depends on where the finger lands (SwipeZones). Both pagers have
             // their own swiping off; this drives them and settles them on a page when the finger lifts.
             var areaHeight by remember { mutableFloatStateOf(0f) }
@@ -414,7 +391,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize().nestedScroll(hideOnScroll),
                 ) { index ->
                     val page = pages.getOrNull(index) ?: return@HorizontalPager
-                    val sections = sectionsFor(page)
+                    val sections = sectionsOf(page, guest)
                     val inner = sectionPager(page)
                     // The lists start under the header row (and the tab bar, when that is on top) and scroll under them.
                     val topInset = headerSpace + if (barAtTop) topTabsSpace else 0.dp
@@ -422,37 +399,35 @@ fun HomeScreen(
                     // The last cards scroll clear of the "Watch together" button too.
                     val fabSpace = if (multi.size > 0) FAB_SPACE else 0.dp
                     val contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset + fabSpace)
-                    Column(Modifier.fillMaxSize()) {
-                        HorizontalPager(
-                            state = inner,
-                            key = { sections.getOrNull(it)?.name ?: it },
-                            userScrollEnabled = false,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                        ) { i ->
-                            val section = sections.getOrNull(i) ?: return@HorizontalPager
-                            when (section) {
-                                HomeSection.Live, HomeSection.Activity, HomeSection.Offline -> FollowingPage(
-                                    vm = following, follow = follow, guest = guest, section = section, contentPadding = contentPadding,
-                                    openChannel = openChannel, onTag = ::searchTag, onUnfollowRequest = { unfollow.channel = it },
-                                    onBrowse = { select(HomePage.Browse) },
+                    HorizontalPager(
+                        state = inner,
+                        key = { sections.getOrNull(it)?.name ?: it },
+                        userScrollEnabled = false,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { i ->
+                        val section = sections.getOrNull(i) ?: return@HorizontalPager
+                        when (section) {
+                            HomeSection.Live, HomeSection.Activity, HomeSection.Offline -> FollowingPage(
+                                vm = following, follow = follow, guest = guest, section = section, contentPadding = contentPadding,
+                                openChannel = openChannel, onTag = ::searchTag, onUnfollowRequest = { unfollow.channel = it },
+                                onBrowse = { select(HomePage.Browse) },
+                            )
+                            HomeSection.TopCategories, HomeSection.Recommendations, HomeSection.Networking -> BrowsePage(
+                                vm = browse, follow = follow, section = section,
+                                focusSearch = if (i == 0) focusSearch else 0, contentPadding = contentPadding,
+                                searchOpen = searchOpen, onCloseSearch = { searchOpen = false },
+                                openChannel = openChannel, openCategory = openCategory, onTag = ::searchTag,
+                                onUnfollowRequest = { unfollow.channel = it },
+                            )
+                            HomeSection.Mod -> if (modVm != null) Box(Modifier.padding(top = topInset)) {
+                                ModerationScreen(onBack = { select(HomePage.Following) }, openChannel = openModChannel, vm = modVm, embedded = true)
+                            }
+                            // Settings has its own title bar (with back inside its pages), so no header over it.
+                            HomeSection.Settings -> Box(Modifier.padding(top = if (barAtTop) topTabsSpace else 0.dp)) {
+                                app.ultraviolet.ui.settings.SettingsScreen(
+                                    onBack = { select(HomePage.Following) }, openWebLogin = openWebLogin,
+                                    embedded = true, bottomPadding = bottomInset,
                                 )
-                                HomeSection.TopCategories, HomeSection.Recommendations, HomeSection.Networking -> BrowsePage(
-                                    vm = browse, follow = follow, section = section,
-                                    focusSearch = if (i == 0) focusSearch else 0, contentPadding = contentPadding,
-                                    searchOpen = searchOpen, onCloseSearch = { searchOpen = false },
-                                    openChannel = openChannel, openCategory = openCategory, onTag = ::searchTag,
-                                    onUnfollowRequest = { unfollow.channel = it },
-                                )
-                                HomeSection.Mod -> if (modVm != null) Box(Modifier.padding(top = topInset)) {
-                                    ModerationScreen(onBack = { select(HomePage.Following) }, openChannel = openModChannel, vm = modVm, embedded = true)
-                                }
-                                // Settings has its own title bar (with back inside its pages), so no header over it.
-                                HomeSection.Settings -> Box(Modifier.padding(top = if (barAtTop) topTabsSpace else 0.dp)) {
-                                    app.ultraviolet.ui.settings.SettingsScreen(
-                                        onBack = { select(HomePage.Following) }, openWebLogin = openWebLogin,
-                                        embedded = true, bottomPadding = bottomInset,
-                                    )
-                                }
                             }
                         }
                     }
@@ -460,7 +435,7 @@ fun HomeScreen(
                 // One row at the very top instead of an app bar: the app's name, the page's categories and the app's
                 // actions. It slides away while scrolling down, like the tab bar; Settings has a title bar of its own.
                 // The page's colour behind it fades out by where the lists start, so the name reads over a list scrolled under it.
-                val sections = sectionsFor(current)
+                val sections = sectionsOf(current, guest)
                 val inner = sectionPager(current)
                 val page = MaterialTheme.colorScheme.background
                 val fade = remember(page) { Brush.verticalGradient(0f to page, 0.7f to page.copy(alpha = 0.92f), 1f to page.copy(alpha = 0f)) }
@@ -517,24 +492,12 @@ fun HomeScreen(
                                     AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                         // Everyday things first, a moderator's or streamer's tools after them, logging out last.
                                         if (guest) {
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.log_in)) },
-                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Login, null) },
-                                                onClick = { menu = false; actions.logIn() },
-                                            )
+                                            MenuEntry(R.string.log_in, Icons.AutoMirrored.Filled.Login) { menu = false; actions.logIn() }
                                             MenuDivider()
                                         }
                                         // Lists also refresh by pulling them down.
-                                        AppMenuItem(
-                                            text = { Text(stringResource(R.string.nav_refresh)) },
-                                            leadingIcon = { Icon(Icons.Default.Refresh, null) },
-                                            onClick = { menu = false; refreshCurrent() },
-                                        )
-                                        AppMenuItem(
-                                            text = { Text(stringResource(R.string.multi_title)) },
-                                            leadingIcon = { Icon(Icons.Default.GridView, null) },
-                                            onClick = { menu = false; openMultiView() },
-                                        )
+                                        MenuEntry(R.string.refresh, Icons.Default.Refresh) { menu = false; refreshCurrent() }
+                                        MenuEntry(R.string.multi_title, Icons.Default.GridView) { menu = false; openMultiView() }
                                         app.ultraviolet.ui.drops.DropsMenuItem { menu = false }
                                         // Background lurk without opening a channel (streak channels first).
                                         if (!guest) AutoLurkMenuItem(autoLurkMenu) { menu = false }
@@ -544,22 +507,10 @@ fun HomeScreen(
                                         // Moderating and running a channel need an account.
                                         if (!guest) {
                                             MenuDivider()
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.moderation_title)) },
-                                                leadingIcon = { Icon(Icons.Default.Shield, null) },
-                                                onClick = { menu = false; openModeration() },
-                                            )
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.stream_manager_title)) },
-                                                leadingIcon = { Icon(Icons.Default.Videocam, null) },
-                                                onClick = { menu = false; openStreamManager() },
-                                            )
+                                            MenuEntry(R.string.moderation_title, Icons.Default.Shield) { menu = false; openModeration() }
+                                            MenuEntry(R.string.stream_manager_title, Icons.Default.Videocam) { menu = false; openStreamManager() }
                                             MenuDivider()
-                                            AppMenuItem(
-                                                text = { Text(stringResource(R.string.log_out)) },
-                                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
-                                                onClick = { menu = false; loggingOut = true },
-                                            )
+                                            MenuEntry(R.string.log_out, Icons.AutoMirrored.Filled.Logout) { menu = false; loggingOut = true }
                                         }
                                     }
                                 }
@@ -614,16 +565,22 @@ private val FLING_VELOCITY = 400.dp
 private const val SCROLL_SLOP = 6f
 private const val LIST_MAX_AGE_MS = 120_000L
 
-/** Logging out takes records off the phone and needs a new login: asked first. */
+/** Over the pages while the login needs another go; a tap opens it. */
 @Composable
-private fun LogOutDialog(onLogOut: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.log_out_title)) },
-        text = { Text(stringResource(R.string.log_out_text)) },
-        confirmButton = { TextButton(onClick = onLogOut) { Text(stringResource(R.string.log_out)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+private fun LoginBanner(visible: Boolean, text: @Composable () -> String) {
+    AnimatedVisibility(
+        visible,
+        enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+        exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
+    ) {
+        Card(
+            onClick = LocalAppActions.current.openRelogin,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        ) {
+            Text(text(), Modifier.padding(12.dp))
+        }
+    }
 }
 
 /** Between the ⋮ menu's groups. */

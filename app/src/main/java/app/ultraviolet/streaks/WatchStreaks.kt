@@ -7,11 +7,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.channels.channelLogins
+import app.ultraviolet.channels.withChannel
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.helix.getChannelClips
+import app.ultraviolet.ui.common.epochMillis
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -123,14 +126,17 @@ class WatchStreaks @Inject constructor(
 
     val prefs: Flow<StreakPrefs> = context.watchStreaks.data.map { p ->
         StreakPrefs(
-            channels = p[channelsKey].orEmpty().map { StreakChannel(it.substringBefore(':'), it.substringAfter(':')) }.sortedBy { it.login },
+            channels = listed(p[channelsKey]),
             offerLurk = p[offerLurkKey] ?: false,
             notifyKept = p[notifyKeptKey] ?: false,
             showOnFeed = p[showOnFeedKey] ?: true,
             autoSave = p[autoSaveKey] ?: false,
-            lurkChannels = p[lurkChannelsKey].orEmpty().map { StreakChannel(it.substringBefore(':'), it.substringAfter(':')) }.sortedBy { it.login },
+            lurkChannels = listed(p[lurkChannelsKey]),
         )
     }.distinctUntilChanged()
+
+    private fun listed(stored: Set<String>?): List<StreakChannel> =
+        stored.channelLogins().map { (id, login) -> StreakChannel(id, login) }.sortedBy { it.login }
 
     fun isMarked(channelId: String): Flow<Boolean> = prefs.map { p -> p.channels.any { it.id == channelId } }.distinctUntilChanged()
 
@@ -147,41 +153,37 @@ class WatchStreaks @Inject constructor(
         KnownStreak.merge(told, p[keptKey(channelId)]?.toLongOrNull())
     }.distinctUntilChanged()
 
-
-
     suspend fun setMarked(channelId: String, login: String, on: Boolean) {
-        context.watchStreaks.edit { p ->
-            val others = p[channelsKey].orEmpty().filterNot { it.substringBefore(':') == channelId }.toSet()
-            p[channelsKey] = if (on) others + "$channelId:${login.lowercase()}" else others
-        }
+        context.watchStreaks.edit { it[channelsKey] = it[channelsKey].withChannel(channelId, login.lowercase(), on) }
         scheduleWorker()
     }
 
     /** The check runs while a list has channels, creator support is on or Drops › Farm drops is. */
-    private suspend fun scheduleWorker() =
+    suspend fun scheduleWorker() =
         StreakWorker.schedule(context, prefs.first().allChannels.isNotEmpty() || creatorSupport.current().enabled || dropsPrefs.current().farm)
 
     /** Puts [channelId] on the auto-lurk list or takes it off. */
     suspend fun setLurkListed(channelId: String, login: String, on: Boolean) {
         context.watchStreaks.edit { p ->
-            val others = p[lurkChannelsKey].orEmpty().filterNot { it.substringBefore(':') == channelId }.toSet()
-            p[lurkChannelsKey] = if (on) others + "$channelId:${login.lowercase()}" else others
+            p[lurkChannelsKey] = p[lurkChannelsKey].withChannel(channelId, login.lowercase(), on)
             if (!on) p.remove(lurkedKey(channelId))
         }
         scheduleWorker()
     }
 
+    /** What a record stored as "streamId:value" says about [streamId]; null when there's none or it is another stream's. */
+    private fun Preferences.valueFor(key: Preferences.Key<String>, streamId: String): String? =
+        this[key]?.takeIf { it.substringBefore(':') == streamId }?.substringAfter(':')
+
     /** How long the background lurk played [streamId] of each of [channelIds] (0: not lurked in that stream). */
     suspend fun lurked(streamIds: Map<String, String>): Map<String, Long> {
         val p = context.watchStreaks.data.first()
-        return streamIds.mapValues { (channelId, streamId) ->
-            p[lurkedKey(channelId)]?.takeIf { it.substringBefore(':') == streamId }?.substringAfter(':')?.toLongOrNull() ?: 0L
-        }
+        return streamIds.mapValues { (channelId, streamId) -> p.valueFor(lurkedKey(channelId), streamId)?.toLongOrNull() ?: 0L }
     }
 
     /** The background lurk played [streamId] of [channelId] for [millis] more. */
     suspend fun addLurked(channelId: String, streamId: String, millis: Long) = context.watchStreaks.edit { p ->
-        val before = p[lurkedKey(channelId)]?.takeIf { it.substringBefore(':') == streamId }?.substringAfter(':')?.toLongOrNull() ?: 0L
+        val before = p.valueFor(lurkedKey(channelId), streamId)?.toLongOrNull() ?: 0L
         p[lurkedKey(channelId)] = "$streamId:${before + millis.coerceAtLeast(0)}"
     }
 
@@ -192,7 +194,7 @@ class WatchStreaks @Inject constructor(
     suspend fun sawOffline(channelId: String, session: StreakSession, now: Long = System.currentTimeMillis()): Long {
         val last = session.streamIds.lastOrNull() ?: return now
         val key = offlineKey(channelId)
-        context.watchStreaks.data.first()[key]?.takeIf { it.substringBefore(':') == last }?.substringAfter(':')?.toLongOrNull()?.let { return it }
+        context.watchStreaks.data.first().valueFor(key, last)?.toLongOrNull()?.let { return it }
         context.watchStreaks.edit { it[key] = "$last:$now" }
         return now
     }
@@ -257,7 +259,7 @@ class WatchStreaks @Inject constructor(
             session = session,
             handled = handled,
             saveFailed = failed,
-            videoId = p[savingKey(channelId)]?.takeIf { it.substringBefore(':') == status.streamId }?.substringAfter(':'),
+            videoId = p.valueFor(savingKey(channelId), status.streamId),
         )
     }
 
@@ -301,19 +303,19 @@ class WatchStreaks @Inject constructor(
 
     /** When the save of [channelId]'s missed [streamId] last played through (null: not known). */
     suspend fun savedAt(channelId: String, streamId: String): Long? =
-        context.watchStreaks.data.first()[savedAtKey(channelId)]?.takeIf { it.substringBefore(':') == streamId }?.substringAfter(':')?.toLongOrNull()
+        context.watchStreaks.data.first().valueFor(savedAtKey(channelId), streamId)?.toLongOrNull()
 
     /** How often the save of [channelId]'s missed [streamId] played without Twitch confirming it. */
-    suspend fun saveTries(channelId: String, streamId: String): Int =
-        context.watchStreaks.data.first()[saveTriesKey(channelId)]?.takeIf { it.substringBefore(':') == streamId }?.substringAfter(':')?.toIntOrNull() ?: 0
+    suspend fun saveTries(channelId: String, streamId: String): Int = triesOf(context.watchStreaks.data.first(), channelId, streamId)
+
+    private fun triesOf(p: Preferences, channelId: String, streamId: String): Int = p.valueFor(saveTriesKey(channelId), streamId)?.toIntOrNull() ?: 0
 
     /**
      * Twitch still has [channelId]'s missed [streamId] suspended after its save played: it is missed again (a new
      * target is picked and played on the next check), and the try is counted.
      */
     suspend fun retrySave(channelId: String, streamId: String) = context.watchStreaks.edit { p ->
-        val tries = p[saveTriesKey(channelId)]?.takeIf { it.substringBefore(':') == streamId }?.substringAfter(':')?.toIntOrNull() ?: 0
-        p[saveTriesKey(channelId)] = "$streamId:${tries + 1}"
+        p[saveTriesKey(channelId)] = "$streamId:${triesOf(p, channelId, streamId) + 1}"
         p.remove(savedKey(channelId))
         p.remove(savedAtKey(channelId))
         p.remove(savingKey(channelId))
@@ -383,15 +385,9 @@ class WatchStreaks @Inject constructor(
      */
     suspend fun clearAccountData() {
         context.watchStreaks.edit { p ->
-            val offerLurk = p[offerLurkKey]
-            val notifyKept = p[notifyKeptKey]
-            val showOnFeed = p[showOnFeedKey]
-            val autoSave = p[autoSaveKey]
+            val settings = listOf(offerLurkKey, notifyKeptKey, showOnFeedKey, autoSaveKey).mapNotNull { key -> p[key]?.let { key to it } }
             p.clear()
-            if (offerLurk != null) p[offerLurkKey] = offerLurk
-            if (notifyKept != null) p[notifyKeptKey] = notifyKept
-            if (showOnFeed != null) p[showOnFeedKey] = showOnFeed
-            if (autoSave != null) p[autoSaveKey] = autoSave
+            p.putAll(*settings.toTypedArray())
         }
         scheduleWorker()
     }
@@ -485,14 +481,13 @@ class WatchStreaks @Inject constructor(
         }
     }
 
-
     private fun remember(channelId: String, n: ChatEvent.Notice) {
         if (n.info.category != NoticeCategory.WATCH_STREAK) return
         if (n.info.params["category"]?.let { it != "watch-streak" } == true) return
         val me = session.account ?: return
         if (n.info.userId != me.userId && !n.info.login.equals(me.login, ignoreCase = true)) return
         val count = n.info.params["milestone"]?.toIntOrNull() ?: return
-        val at = runCatching { java.time.Instant.parse(n.info.timestamp).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
+        val at = epochMillis(n.info.timestamp) ?: System.currentTimeMillis()
         scope.launch {
             context.watchStreaks.edit { p ->
                 val old = p[streakKey(channelId)]?.substringAfter(':')?.toLongOrNull() ?: 0L
@@ -524,7 +519,6 @@ class WatchStreaks @Inject constructor(
         /** Twitch starts a new streak count only for a stream at least this long after the previous one ended. */
         const val NEW_STREAK_GAP_MS = 30 * 60_000L
 
-        /** A watched stream is due for its re-check (the worker reads the count first, see [reminderFor]). */
         /**
          * Whether to ask Twitch about a stream watched here that is now [status]: only Unconfirmed, and only once
          * [StreakStatus.of] would use the answer (read at least [NEW_STREAK_GAP_MS] after its last sighting).
@@ -532,6 +526,7 @@ class WatchStreaks @Inject constructor(
         fun asksAfterStream(status: StreakStatus?, session: StreakSession, now: Long = System.currentTimeMillis()): Boolean =
             status is StreakStatus.Unconfirmed && now - session.lastSeenMillis >= NEW_STREAK_GAP_MS
 
+        /** A watched stream is due for its re-check (the worker reads the count first, see [reminderFor]). */
         fun recheckDue(session: StreakSession, watched: Watched?, rechecked: String?, now: Long = System.currentTimeMillis()): Boolean =
             // A watch kept by an older build has no time (0): its grace can't be told, so it isn't re-checked.
             watched != null && watched.atMillis > 0 && watched.streamId in session.streamIds && rechecked !in session.streamIds &&

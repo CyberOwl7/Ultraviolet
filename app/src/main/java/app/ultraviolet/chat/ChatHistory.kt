@@ -18,7 +18,7 @@ import javax.inject.Inject
 
 /** Chat from before the channel was opened: [messages] oldest first, each with whether it was deleted since. */
 data class PastChat(val messages: List<Pair<ChatMessage, Boolean>>, val sources: Set<Source>, val failed: Boolean) {
-    /** [Service]: recent-messages; [Archive]: a chat log service (logs.ivr.fi or another). */
+    /** [Phone]: the app's own log; [Service]: recent-messages. */
     enum class Source { Phone, Service }
 }
 
@@ -66,11 +66,7 @@ class ChatHistory @Inject constructor(
         val local = async { if (prefs.keepLocal) log.recent(channelId, limit) else emptyList() }
         val remote = async {
             if (!prefs.loadRecent) return@async null
-            catching {
-                withTimeoutOrNull(REMOTE_TIMEOUT_MS) { recent.fetch(login, limit.coerceAtMost(RECENT_MAX)) }
-            }.orElse { _ ->
-                null
-            }
+            catching { withTimeoutOrNull(REMOTE_TIMEOUT_MS) { recent.fetch(login, limit.coerceAtMost(RECENT_MAX)) } }.getOrNull()
         }
         val fromPhone = local.await()
         val fromService = remote.await()

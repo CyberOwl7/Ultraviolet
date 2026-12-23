@@ -31,9 +31,8 @@ import app.ultraviolet.ui.common.Browser
 object PresencePage {
     fun url(login: String, site: PresenceSite): String = twitchChannelUrl(login, mobile = site == PresenceSite.Mobile)
 
-    /** What the page reports to the app. Video and loading may be called from WebView's own threads. */
+    /** What the page reports to the app. Video may be called from WebView's own threads. */
     interface Events {
-        fun pageStarted()
         fun videoSeen()
         fun failed(what: String)
         fun crashed()
@@ -97,7 +96,6 @@ object PresencePage {
             }
 
             override fun onPageStarted(v: WebView, url: String?, favicon: Bitmap?) {
-                events.pageStarted()
                 if (!documentStart) v.evaluateJavascript(PAGE_SCRIPT, null)
             }
 

@@ -62,6 +62,12 @@ class ModHistory @Inject constructor(
         writes.trySend { dao.markUserDeleted(channelId, userId, since) }
     }
 
+    /** All of [channelId]'s chat was cleared, just now. */
+    fun markChatCleared(channelId: String) {
+        val now = System.currentTimeMillis()
+        writes.trySend { dao.markAllDeleted(channelId, now - CLEAR_WINDOW_MS, now) }
+    }
+
     fun recentMessages(channelId: String, userId: String, limit: Int = 100): Flow<List<StoredMessage>> =
         dao.recentMessages(channelId, userId, limit)
 

@@ -83,10 +83,6 @@ class SwappablePlayer(initial: ExoPlayer) : ForwardingSimpleBasePlayer(initial) 
         }
     }
 
-    /** Step 2: [next] is the player from now on (its events, its state); returns the old one, still to release. */
-    fun forwardTo(next: ExoPlayer): ExoPlayer {
-        val old = current
-        setPlayer(next)
-        return old
-    }
+    /** Step 2: [next] is the player from now on (its events, its state); the old one is still to be released. */
+    fun forwardTo(next: ExoPlayer) = setPlayer(next)
 }

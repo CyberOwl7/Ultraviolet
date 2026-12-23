@@ -1,13 +1,13 @@
 package app.ultraviolet.twitch.gql
 
-import app.ultraviolet.twitch.helix.Clip
-import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.gqlData
+import app.ultraviolet.twitch.gqlQuery
+import app.ultraviolet.twitch.helix.Clip
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
-import kotlinx.serialization.json.JsonObject
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
@@ -78,12 +78,7 @@ class ClipGql(
 ) {
     /** The clip [slug], or null when Twitch doesn't know it. Throws when Twitch can't be asked. */
     suspend fun clip(slug: String): ClipInfo? {
-        val body = buildJsonObject {
-            put("query", QUERY)
-            put("variables", buildJsonObject { put("slug", slug) })
-        }
-        val text = http.postGql(gqlUrl, clientId, body)
-        return parse(text)
+        return parse(http.postGql(gqlUrl, clientId, gqlQuery(QUERY) { put("slug", slug) }))
     }
 
     companion object {
@@ -100,21 +95,18 @@ class ClipGql(
 
         /** Reads the answer; null when there is no such clip. Throws on an answer without data. */
         fun parse(text: String): ClipInfo? {
-            val data = gqlData(text)
-            val clip = data["clip"] as? JsonObject ?: return null
+            val clip = gqlData(text).obj("clip") ?: return null
             val slug = clip.str("slug") ?: return null
             return ClipInfo(
                 slug = slug,
                 title = clip.str("title").orEmpty(),
                 durationSeconds = (clip["durationSeconds"] as? JsonPrimitive)?.doubleOrNull ?: 0.0,
                 thumbnailUrl = clip.str("thumbnailURL").orEmpty(),
-                creator = (clip["curator"] as? JsonObject)?.str("displayName").orEmpty(),
-                broadcaster = (clip["broadcaster"] as? JsonObject)?.str("displayName").orEmpty(),
+                creator = clip.obj("curator")?.str("displayName").orEmpty(),
+                broadcaster = clip.obj("broadcaster")?.str("displayName").orEmpty(),
                 views = (clip["viewCount"] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: 0,
                 url = clip.str("url")?.ifBlank { null } ?: ClipLinks.url(slug),
             )
         }
-
-        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
     }
 }

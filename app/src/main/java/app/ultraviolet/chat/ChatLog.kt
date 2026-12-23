@@ -17,9 +17,11 @@ import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -68,8 +70,8 @@ interface ChatLogDao {
     suspend fun deleteOlderThan(before: Long)
 
     @Query(
-        "DELETE FROM chat_log WHERE channelId = :channelId AND id NOT IN " +
-            "(SELECT id FROM chat_log WHERE channelId = :channelId ORDER BY sentAt DESC LIMIT :keep)",
+        "DELETE FROM chat_log WHERE id IN " +
+            "(SELECT id FROM chat_log WHERE channelId = :channelId ORDER BY sentAt DESC LIMIT -1 OFFSET :keep)",
     )
     suspend fun trimChannel(channelId: String, keep: Int)
 
@@ -91,8 +93,8 @@ abstract class ChatLogDatabase : RoomDatabase() {
 /**
  * The app's own record of the chat it showed, so a channel opens with its last messages instead of an empty chat
  * (Twitch keeps no chat history for apps). On the phone only; at most [PER_CHANNEL] messages per channel,
- * [MAX_TOTAL] in all, for as many days as Settings › Chat history says (30 by default). Separate from the moderation history (ModHistory), which keeps
- * text only for the user card, in channels the user moderates.
+ * [MAX_TOTAL] in all, for as many days as Settings › Chat history says (30 by default). Separate from the moderation
+ * history (ModHistory), which keeps text only for the user card, in channels the user moderates.
  */
 @Singleton
 class ChatLog @Inject constructor(
@@ -125,7 +127,7 @@ class ChatLog @Inject constructor(
                 LoggedMessage(it.id, it.channelId, sentAt(it), json = json.encodeToString(StoredChat.serializer(), StoredChat.of(it)), userId = it.userId)
             }
             runCatching { dao.insert(rows) }
-            prune(rows.map { it.channelId }.toSet())
+            prune(rows)
         }
     }
 
@@ -157,9 +159,11 @@ class ChatLog @Inject constructor(
     suspend fun byUser(channelId: String, userId: String, limit: Int): List<Pair<ChatMessage, Boolean>> =
         decode(runCatching { dao.byUser(channelId, userId, limit) }.getOrDefault(emptyList()))
 
-    /** Rows as messages with whether each was deleted; rows that no longer read are left out. */
-    private fun decode(rows: List<LoggedMessage>): List<Pair<ChatMessage, Boolean>> = rows.mapNotNull { row ->
-        runCatching { json.decodeFromString(StoredChat.serializer(), row.json).toMessage() to row.deleted }.getOrNull()
+    /** Rows as messages with whether each was deleted; rows that no longer read are left out. Off the caller's (main) thread. */
+    private suspend fun decode(rows: List<LoggedMessage>): List<Pair<ChatMessage, Boolean>> = withContext(Dispatchers.Default) {
+        rows.mapNotNull { row ->
+            runCatching { json.decodeFromString(StoredChat.serializer(), row.json).toMessage() to row.deleted }.getOrNull()
+        }
     }
 
     suspend fun countByUser(channelId: String, userId: String): Int = runCatching { dao.countByUser(channelId, userId) }.getOrDefault(0)
@@ -168,14 +172,15 @@ class ChatLog @Inject constructor(
 
     suspend fun clear() = runCatching { dao.clear() }
 
-    private suspend fun prune(channels: Set<String>) {
+    /** Every [PRUNE_EVERY_MS], with the batch just written ([rows]): drops what is over the limits. */
+    private suspend fun prune(rows: List<LoggedMessage>) {
         val now = System.currentTimeMillis()
         if (now - lastPrune < PRUNE_EVERY_MS) return
         lastPrune = now
         val days = runCatching { settings.prefs.first().keepDays }.getOrDefault(ChatHistoryPrefs.DEFAULT_KEEP_DAYS)
         runCatching {
             dao.deleteOlderThan(now - days * DAY_MS)
-            channels.forEach { dao.trimChannel(it, PER_CHANNEL) }
+            rows.map { it.channelId }.distinct().forEach { dao.trimChannel(it, PER_CHANNEL) }
             dao.trimTo(MAX_TOTAL)
         }
     }

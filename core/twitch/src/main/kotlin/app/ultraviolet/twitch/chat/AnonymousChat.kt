@@ -302,24 +302,22 @@ object IrcChatMapper {
         var text = m.params.getOrNull(1) ?: return null
         val login = m.tags["login"] ?: m.nick ?: return null
         var action = false
-        if (text.startsWith("\u0001ACTION ") && text.endsWith("\u0001")) {
-            text = text.removePrefix("\u0001ACTION ").removeSuffix("\u0001")
+        if (text.startsWith(ChatParser.ACTION_START) && text.endsWith("\u0001")) {
+            text = text.removePrefix(ChatParser.ACTION_START).removeSuffix("\u0001")
             action = true
         }
-        val roomId = m.tags["room-id"] ?: ""
+        val source = sourceRoom(m)
         val reply = m.tags["reply-parent-msg-id"]?.let {
             ChatMessage.Reply(it, m.tags["reply-parent-user-login"] ?: "", m.tags["reply-parent-msg-body"] ?: "")
         }
         return ChatMessage(
             id = m.tags["id"] ?: "",
-            channelId = roomId,
+            channelId = m.tags["room-id"] ?: "",
             userId = m.tags["user-id"] ?: "",
             login = login,
             displayName = m.tags["display-name"]?.takeIf { it.isNotBlank() } ?: login,
             color = m.tags["color"] ?: "",
-            badges = m.tags["badges"].orEmpty().split(',').filter { '/' in it }.map {
-                ChatMessage.Badge(it.substringBefore('/'), it.substringAfter('/'))
-            },
+            badges = badges(m.tags["badges"].orEmpty()),
             fragments = fragments(text, m.tags["emotes"].orEmpty()),
             text = text,
             messageType = when (m.tags["msg-id"]) {
@@ -332,10 +330,10 @@ object IrcChatMapper {
             },
             bits = m.tags["bits"]?.toIntOrNull() ?: 0,
             reply = reply,
-            sourceChannelId = sourceRoom(m),
+            sourceChannelId = source,
             timestamp = timestamp(m),
-            sourceMessageId = m.tags["source-id"]?.takeIf { it.isNotEmpty() && sourceRoom(m) != null },
-            sourceBadges = m.tags["source-badges"]?.takeIf { sourceRoom(m) != null }?.let(::badges),
+            sourceMessageId = m.tags["source-id"]?.takeIf { it.isNotEmpty() && source != null },
+            sourceBadges = m.tags["source-badges"]?.takeIf { source != null }?.let(::badges),
             sourceOnly = m.tags["source-only"] == "1",
             rewardId = m.tags["custom-reward-id"]?.takeIf { it.isNotEmpty() },
             firstMessage = m.tags["first-msg"] == "1",

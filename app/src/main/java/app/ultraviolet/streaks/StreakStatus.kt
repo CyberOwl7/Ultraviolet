@@ -1,6 +1,7 @@
 package app.ultraviolet.streaks
 
 import app.ultraviolet.twitch.helix.Video
+import app.ultraviolet.ui.common.epochMillis
 
 /**
  * What the app can tell about the user's watch streak in one channel, for the Following page and the missed-stream
@@ -113,7 +114,7 @@ sealed interface StreakStatus {
             if (startMillis <= 0) return null
             return archives.filter { v ->
                 if (v.streamId != null) return@filter false // another stream's
-                val created = runCatching { java.time.Instant.parse(v.createdAt).toEpochMilli() }.getOrNull() ?: return@filter false
+                val created = epochMillis(v.createdAt) ?: return@filter false
                 created >= startMillis - VOD_START_SLACK_MS
             }.maxByOrNull { it.createdAt }
         }
@@ -128,7 +129,7 @@ sealed interface StreakStatus {
         fun pickClips(clips: List<app.ultraviolet.twitch.helix.Clip>, window: LongRange, fallback: LongRange? = null): List<String> =
             clips.mapNotNull { c ->
                 if (c.id.isBlank() || c.videoId.isNotBlank()) return@mapNotNull null
-                val created = runCatching { java.time.Instant.parse(c.createdAt).toEpochMilli() }.getOrNull() ?: return@mapNotNull null
+                val created = epochMillis(c.createdAt) ?: return@mapNotNull null
                 when {
                     created in window -> Triple(0, created, c.id)
                     fallback != null && created in fallback -> Triple(1, created, c.id)

@@ -3,13 +3,11 @@ package app.ultraviolet.twitch.chat
 import app.ultraviolet.twitch.eventsub.SubscriptionSpec
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.HelixData
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.str
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 
 /**
  * A Shared Chat session: up to six channels whose chats are joined into one. Messages from the other channels arrive
@@ -39,14 +37,13 @@ object SharedChatEvents {
     fun specs(channelId: String): List<SubscriptionSpec> =
         types.map { SubscriptionSpec(it, "1", mapOf("broadcaster_user_id" to channelId)) }
 
-    /** The session after a begin/update, null after an end; throws on a payload without a session. */
+    /** The session after a begin/update, null after an end. */
     fun parse(type: String, event: JsonObject): SharedChatSession? {
         if (type == END) return null
         return SharedChatSession(
             sessionId = event.str("session_id") ?: "",
             hostId = event.str("host_broadcaster_user_id") ?: "",
-            participants = event["participants"]?.takeUnless { it is JsonNull }?.jsonArray.orEmpty().map {
-                val p = it.jsonObject
+            participants = event.objects("participants").map { p ->
                 SharedChatSession.Participant(
                     id = p.str("broadcaster_user_id") ?: "",
                     login = p.str("broadcaster_user_login") ?: "",

@@ -4,9 +4,10 @@ import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.auth.Scopes
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.IrcActionSender
+import app.ultraviolet.twitch.orElse
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import javax.inject.Singleton
 
 /**
@@ -29,13 +30,8 @@ class MeCommand @Inject constructor(
             webLogin.token?.takeIf { webLogin.login.value.equals(me.login, ignoreCase = true) }?.let { add(it) }
         }
         for (token in tokens) {
-            val result = try {
-                irc.send(token, me.login, channelLogin, text, replyParentId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                IrcActionSender.Result.Failed(e.message ?: e.javaClass.simpleName)
-            }
+            val result = catching { irc.send(token, me.login, channelLogin, text, replyParentId) }
+                .orElse { e -> IrcActionSender.Result.Failed(e.message ?: e.javaClass.simpleName) }
             // The outcome's kind only: its text is Twitch's notice or an error's message, and the channel is a name.
             // Spelled out: a class name reads as a letter in a release build (names are shortened there).
             val outcome = when (result) {

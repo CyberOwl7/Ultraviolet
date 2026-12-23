@@ -12,7 +12,6 @@
     <string name="video_subs_only">This video is for the channel\'s subscribers. If you are one, log in to twitch.tv in Settings.</string>
     <string name="video_integrity">Twitch wants a security check only its own apps pass to play this right now.</string>
     <string name="video_failed">Couldn\'t play this video.</string>
-    <string name="video_retry">Try again</string>
     <string name="video_on_twitch">Watch on Twitch</string>
     <string name="video_chat_replay">Chat replay</string>
     <string name="video_chat_replay_empty">No chat in this video.</string>

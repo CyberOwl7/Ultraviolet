@@ -25,8 +25,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.ByteString.Companion.encodeUtf8
 import java.io.File
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -228,6 +228,6 @@ class UserScripts @Inject constructor(
         fun originRules(domains: List<String>): Set<String> =
             if (domains.isEmpty()) setOf("*") else domains.flatMap { listOf("https://$it", "https://*.$it") }.toSet()
 
-        private fun sha(s: String): String = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+        private fun sha(s: String): String = s.encodeUtf8().sha256().hex().take(16)
     }
 }

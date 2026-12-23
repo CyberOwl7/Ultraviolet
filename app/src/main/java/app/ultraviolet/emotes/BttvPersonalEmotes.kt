@@ -3,6 +3,7 @@ package app.ultraviolet.emotes
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.emotes.BttvEmotes
 import app.ultraviolet.twitch.emotes.BttvPersonal
 import app.ultraviolet.twitch.emotes.BttvSocket
@@ -40,9 +41,7 @@ class BttvPersonalEmotes @Inject constructor(
     /** BTTV's socket, for [app.ultraviolet.chat.ChatNetworkWatcher]. */
     val connection: LiveConnection get() = socket
     private val lock = Any()
-    private val users = object : LinkedHashMap<String, EmoteIndex>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, EmoteIndex>?) = size > MAX_USERS
-    }
+    private val users = LruMap<String, EmoteIndex>(MAX_USERS)
     private var following = 0
 
     /** Keeps [roomId] joined on BTTV's socket while collected (emits nothing). */
@@ -56,8 +55,7 @@ class BttvPersonalEmotes @Inject constructor(
         try {
             socket.join(roomId).collect { take(it) }
         } finally {
-            val none = synchronized(lock) { --following == 0 }
-            if (none) synchronized(lock) { users.clear() }
+            synchronized(lock) { if (--following == 0) users.clear() }
         }
     }
 

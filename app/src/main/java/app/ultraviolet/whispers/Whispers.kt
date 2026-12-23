@@ -1,17 +1,14 @@
 package app.ultraviolet.whispers
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.background.appOnScreen
+import app.ultraviolet.chat.notifyMessages
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.NowPlaying
@@ -354,31 +351,13 @@ class Whispers @Inject constructor(
     private fun notify(userId: String) {
         if (!app.ultraviolet.notify.canPostNotifications(context)) return
         val c = _conversations.value.firstOrNull { it.userId == userId } ?: return
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.whispers_channel), NotificationManager.IMPORTANCE_HIGH),
-        )
-        val recent = c.lines.takeLast(c.unread.coerceIn(1, 5)).filterNot { it.fromMe }
-        val style = NotificationCompat.InboxStyle()
-        recent.forEach { style.addLine(it.text) }
-        val open = PendingIntent.getActivity(
-            context, userId.hashCode(),
-            Intent(context, MainActivity::class.java).setAction(ACTION_OPEN).putExtra(EXTRA_USER_ID, userId)
+        notifyMessages(
+            context, CHANNEL_ID, R.string.whispers_channel, NOTIFICATION_TAG, userId.hashCode(),
+            title = context.getString(R.string.whispers_from, c.displayName),
+            lines = c.lines.takeLast(c.unread.coerceIn(1, 5)).filterNot { it.fromMe }.map { it.text },
+            count = c.unread,
+            open = Intent(context, MainActivity::class.java).setAction(ACTION_OPEN).putExtra(EXTRA_USER_ID, userId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        @Suppress("MissingPermission")
-        NotificationManagerCompat.from(context).notify(
-            NOTIFICATION_TAG, userId.hashCode(),
-            NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.whispers_from, c.displayName))
-                .setContentText(recent.lastOrNull()?.text.orEmpty())
-                .setStyle(style)
-                .setNumber(c.unread)
-                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .build(),
         )
     }
 
@@ -396,14 +375,29 @@ class Whispers @Inject constructor(
         if (c != null) openWith(c.userId, c.login, c.displayName) else openList()
     }
 
+    /**
+     * Logging out: this account's conversations go from the phone, with their notifications (Twitch keeps its own
+     * history of them). Which ones were deleted here stays known, so a later login doesn't bring those back.
+     */
+    suspend fun clearAccountData() = withContext(Dispatchers.Main) {
+        val shade = NotificationManagerCompat.from(context)
+        _conversations.value.forEach { shade.cancel(NOTIFICATION_TAG, it.userId.hashCode()) }
+        _ui.value = null
+        _conversations.value = emptyList()
+        save()
+        ownerId = null
+    }
+
     private suspend fun load(account: String?) {
-        ownerId = account
+        // Nobody's until read: a save in between would write the last account's conversations as this one's.
+        ownerId = null
         val stored = withContext(Dispatchers.IO) {
             runCatching { json.decodeFromString(Stored.serializer(), file.readText()) }.getOrNull()
         }
         val mine = stored?.takeIf { account != null && it.ownerId == account }
         _conversations.value = mine?.conversations.orEmpty()
         deleted = mine?.deleted.orEmpty()
+        ownerId = account
         _older.value = emptyMap()
         conversationsRead.clear()
         historyAtMs = 0L

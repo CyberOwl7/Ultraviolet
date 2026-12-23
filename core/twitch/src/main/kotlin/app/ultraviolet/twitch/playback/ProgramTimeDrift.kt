@@ -72,7 +72,7 @@ class ProgramTimeDrift(private val keep: Int = 300) {
         for (s in segments) {
             val real = s.programMs ?: realMs ?: continue
             realMs = real + s.durationMs
-            s.uri?.let { ends[it] = real + s.durationMs }
+            ends[s.uri] = real + s.durationMs
             // A segment without its own time (a guessed low-latency one): counted when it comes with one.
             if (s.programMs == null) continue
             val prev = last
@@ -117,7 +117,7 @@ class ProgramTimeDrift(private val keep: Int = 300) {
         val relativeMs: Long,
         val durationMs: Long,
         val programMs: Long?,
-        val uri: String?,
+        val uri: String,
     )
 
     internal companion object {

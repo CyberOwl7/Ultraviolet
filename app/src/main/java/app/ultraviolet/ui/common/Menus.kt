@@ -91,8 +91,8 @@ fun AppMenuItem(
 
 /** [AppMenuItem] for a plain action: its name with an icon in front. */
 @Composable
-fun MenuEntry(@StringRes label: Int, icon: ImageVector, onClick: () -> Unit) =
-    AppMenuItem(text = { Text(stringResource(label)) }, onClick = onClick, leadingIcon = { Icon(icon, null) })
+fun MenuEntry(@StringRes label: Int, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
+    AppMenuItem(text = { Text(stringResource(label)) }, onClick = onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
 
 /**
  * An option of a choice menu: the chosen one ([selected]) tinted, in the accent colour and with a check mark. In a menu

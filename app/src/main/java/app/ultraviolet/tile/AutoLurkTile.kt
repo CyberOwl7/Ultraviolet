@@ -10,8 +10,6 @@ import android.widget.Toast
 import app.ultraviolet.R
 import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.BackgroundLurk
-import app.ultraviolet.streaks.StreakWorker
-import app.ultraviolet.streaks.WatchStreaks
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +17,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -32,7 +29,6 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class AutoLurkTile : TileService() {
     @Inject lateinit var autoLurk: AutoLurk
-    @Inject lateinit var streaks: WatchStreaks
     @Inject lateinit var lurk: BackgroundLurk
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -58,20 +54,14 @@ class AutoLurkTile : TileService() {
     override fun onClick() {
         scope.launch {
             if (autoLurk.current().enabled) {
-                autoLurk.setEnabled(false)
-                lurk.stopAll(remember = false)
+                lurk.turnOff()
                 toast(R.string.autolurk_menu_stopped)
-                return@launch
-            }
-            if (streaks.prefs.first().allChannels.isEmpty()) {
+            } else if (lurk.turnOn()) {
+                toast(R.string.autolurk_menu_started)
+                if (!autoLurk.exempt()) openExemptionRequest()
+            } else {
                 toast(R.string.autolurk_menu_no_channels)
-                return@launch
             }
-            autoLurk.setEnabled(true)
-            StreakWorker.schedule(applicationContext, true)
-            StreakWorker.runSoon(applicationContext)
-            toast(R.string.autolurk_menu_started)
-            if (!autoLurk.exempt()) openExemptionRequest()
         }
     }
 

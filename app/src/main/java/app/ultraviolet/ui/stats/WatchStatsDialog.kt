@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,11 +51,12 @@ import app.ultraviolet.R
 import app.ultraviolet.stats.WatchLog
 import app.ultraviolet.stats.WatchSummary
 import app.ultraviolet.stats.WatchTime
-import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.ChipChoices
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.FullScreenDialog
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.nav.LocalAppActions
-import app.ultraviolet.ui.settings.ChipChoices
 import app.ultraviolet.ui.settings.Heading
 import app.ultraviolet.ui.settings.SwitchRow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -98,11 +98,7 @@ internal fun hoursText(seconds: Long): String {
 /** Home menu entry. */
 @Composable
 fun WatchStatsMenuItem(close: () -> Unit, onOpen: () -> Unit) {
-    AppMenuItem(
-        text = { Text(stringResource(R.string.stats_title)) },
-        leadingIcon = { Icon(Icons.Default.BarChart, null) },
-        onClick = { close(); onOpen() },
-    )
+    MenuEntry(R.string.stats_title, Icons.Default.BarChart) { close(); onOpen() }
 }
 
 /** Watch time: totals, top channels and categories, days of the week, a recap to share; the switch and Clear. */
@@ -170,12 +166,12 @@ fun WatchStatsDialog(onDismiss: () -> Unit, vm: WatchStatsViewModel = hiltViewMo
         }
     }
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.stats_clear)) },
-            text = { Text(stringResource(R.string.stats_clear_text)) },
-            confirmButton = { TextButton(onClick = { confirmClear = false; vm.clear() }) { Text(stringResource(R.string.stats_clear_confirm)) } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(android.R.string.cancel)) } },
+        ConfirmDialog(
+            stringResource(R.string.stats_clear),
+            stringResource(R.string.stats_clear_text),
+            stringResource(R.string.stats_clear_confirm),
+            onConfirm = vm::clear,
+            onDismiss = { confirmClear = false },
         )
     }
 }

@@ -1,7 +1,8 @@
 package app.ultraviolet.ui.channelpage
 
-import androidx.compose.ui.text.style.TextOverflow
 import app.ultraviolet.channels.twitchChannelUrl
+import app.ultraviolet.ui.common.BackTopBar
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.fillParent
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
@@ -12,7 +13,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.MoreVert
@@ -36,7 +35,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -148,27 +146,19 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(route.login, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                actions = {
-                    IconButton(onClick = { webView?.reload() }) { Icon(Icons.Default.Refresh, stringResource(R.string.nav_refresh)) }
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.menu)) }
-                    AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        ChannelPageLinks.Section.entries.forEach { s ->
-                            AppMenuItem(text = { Text(stringResource(s.label())) }, onClick = { menu = false; section = s })
-                        }
-                        AppMenuItem(
-                            text = { Text(stringResource(R.string.nav_open_in_browser)) },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
-                            onClick = {
-                                menu = false
-                                if (!Browser.open(context, webView?.url ?: url)) Toast.makeText(context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
-                            },
-                        )
+            BackTopBar(route.login, onBack = onBack) {
+                IconButton(onClick = { webView?.reload() }) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.menu)) }
+                AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    ChannelPageLinks.Section.entries.forEach { s ->
+                        AppMenuItem(text = { Text(stringResource(s.label())) }, onClick = { menu = false; section = s })
                     }
-                },
-            )
+                    MenuEntry(R.string.nav_open_in_browser, Icons.AutoMirrored.Filled.OpenInNew) {
+                        menu = false
+                        Browser.openOrTell(context, webView?.url ?: url)
+                    }
+                }
+            }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -222,7 +212,7 @@ fun ChannelPageScreen(route: ChannelPageRoute, onBack: () -> Unit) {
                                         // Checkout: a payment provider's page (PayPal, a bank's card check) belongs to it.
                                         if (uri.scheme == "https" && signedIn?.purpose?.purchase == true) return false
                                         if (uri.scheme == "http" || uri.scheme == "https") {
-                                            if (!Browser.open(view.context, uri)) Toast.makeText(view.context, R.string.no_browser_for_page, Toast.LENGTH_LONG).show()
+                                            Browser.openOrTell(view.context, uri)
                                         }
                                         return true // intent://, twitch:// and the like: never
                                     }

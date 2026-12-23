@@ -23,7 +23,7 @@ import javax.inject.Singleton
 /**
  * Logging out, completely: the Twitch login (revoked at Twitch), the twitch.tv web login and every cookie or bit of
  * storage the login web view kept, a login still waiting for approval, go-live checks, the cached follows and
- * moderated channels, and the Moderation tab's cached answer. Kept: channels saved on the phone (they belong to the
+ * moderated channels, the whispers kept here, and the Moderation tab's cached answer. Kept: channels saved on the phone (they belong to the
  * phone, not the account, and work without one) and the moderation notes/history in the mod database.
  */
 @Singleton
@@ -42,6 +42,7 @@ class AccountCleanup @Inject constructor(
     private val presence: app.ultraviolet.presence.PresenceController,
     private val lurks: app.ultraviolet.streaks.BackgroundLurk,
     private val backgroundPlayer: app.ultraviolet.streaks.BackgroundPlayer,
+    private val whispers: app.ultraviolet.whispers.Whispers,
     @AppScope private val scope: CoroutineScope,
 ) {
     /** Runs in the app's scope: the start screen (and its view model) goes away halfway, when the session ends. */
@@ -84,6 +85,7 @@ class AccountCleanup @Inject constructor(
         }
         pending.clear()
         follows.clear()
+        whispers.clearAccountData()
         homePrefs.clearModTabCache()
         if (userId != null) runCatching { modDao.replaceModeratedChannels(userId, emptyList()) }
         // A lurk told to stop above notes what it lurked when its player ends, within a second, on the main thread:

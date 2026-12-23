@@ -10,6 +10,8 @@ import android.webkit.WebView
 import androidx.core.content.FileProvider
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.notify.NotificationPrefs
+import app.ultraviolet.notify.QuietHours
+import app.ultraviolet.notify.QuietMode
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
@@ -79,7 +81,7 @@ class DebugReport @Inject constructor(
             "Low latency ${p.lowLatency}, catch-up ${p.catchUpSpeed}x, stats ${p.showStats}, mini player ${p.miniPlayer}, lurk folds ${p.lurkCollapses}",
             "Emotes: ${settings.emoteProviders.first().joinToString { it.name }}",
             "Go-live notifications: ${settings.goLiveNotifications.first()}, every ${n.intervalMinutes} min, quiet hours ${n.quietMode}" +
-                (if (n.quietMode.name != "Off") " ${QuietHoursText.of(n.quietStart, n.quietEnd)}" else "") + ", muted channels ${n.muted.size}",
+                (if (n.quietMode != QuietMode.Off) " ${QuietHours.format(n.quietStart)}-${QuietHours.format(n.quietEnd)}" else "") + ", muted channels ${n.muted.size}",
             "Tab bar at the top: ${home.navBarAtTop.first()}",
         )
         sections["Playback"] = listOf(
@@ -129,8 +131,4 @@ class DebugReport @Inject constructor(
             }
         }.trimEnd() + "\n"
     }
-}
-
-private object QuietHoursText {
-    fun of(start: Int, end: Int) = "${app.ultraviolet.notify.QuietHours.format(start)}-${app.ultraviolet.notify.QuietHours.format(end)}"
 }

@@ -13,7 +13,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
+import app.ultraviolet.twitch.helix.BadgeSet
 import app.ultraviolet.ui.theme.LiveRed
+
+/** Chat badges as chat looks them up: "set/version" -> picture; a later set (the channel's own) replaces an earlier one. */
+fun List<BadgeSet>.pictures(): Map<String, String> =
+    flatMap { set -> set.versions.map { "${set.setId}/${it.id}" to it.imageUrl2x } }.toMap()
 
 /** Behind a badge that sits on a picture (viewers, uptime), so it reads on any of them. */
 val BadgeShade = Color.Black.copy(alpha = 0.7f)

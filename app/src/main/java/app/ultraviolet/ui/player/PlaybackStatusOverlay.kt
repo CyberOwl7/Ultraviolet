@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.player
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,22 +104,7 @@ fun PlaybackStatusOverlay(
     Box(modifier.fillMaxSize()) {
         when (val c = connection) {
             is ConnectionStatus.Failed -> if (!compact) {
-                Column(
-                    Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(12.dp)).padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(stringResource(R.string.playback_failed), color = Color.White, textAlign = TextAlign.Center)
-                    Text(
-                        c.message,
-                        color = Color.White.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                    )
-                    OutlinedButton(onClick = vm::retry, modifier = Modifier.padding(top = 8.dp)) {
-                        Text(stringResource(R.string.try_again), color = Color.White)
-                    }
-                }
+                StoppedCard(R.string.playback_failed, c.message, R.string.try_again, onClick = vm::retry, Modifier.align(Alignment.Center))
             }
             ConnectionStatus.DataSaver -> if (compact) {
                 StatusPill(
@@ -127,15 +113,7 @@ fun PlaybackStatusOverlay(
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
                 )
             } else {
-                Column(
-                    Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(12.dp)).padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(stringResource(R.string.data_saver_paused), color = Color.White, textAlign = TextAlign.Center)
-                    OutlinedButton(onClick = vm::playAnyway, modifier = Modifier.padding(top = 8.dp)) {
-                        Text(stringResource(R.string.data_saver_play_anyway), color = Color.White)
-                    }
-                }
+                StoppedCard(R.string.data_saver_paused, null, R.string.data_saver_play_anyway, onClick = vm::playAnyway, Modifier.align(Alignment.Center))
             }
             ConnectionStatus.Ok, ConnectionStatus.Offline, is ConnectionStatus.Reconnecting -> Unit // (the pill below)
         }
@@ -176,6 +154,27 @@ fun PlaybackStatusOverlay(
                 )
             }
         }
+    }
+}
+
+/** Why nothing plays ([text], and what went wrong: [detail]), with a [button] to go on. */
+@Composable
+private fun StoppedCard(@StringRes text: Int, detail: String?, @StringRes button: Int, onClick: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(12.dp)).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(text), color = Color.White, textAlign = TextAlign.Center)
+        if (detail != null) {
+            Text(
+                detail,
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+        }
+        OutlinedButton(onClick = onClick, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(button), color = Color.White) }
     }
 }
 

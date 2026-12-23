@@ -36,9 +36,18 @@ fun ProgressBar(progress: () -> Float, modifier: Modifier = Modifier, color: Col
         drawStopIndicator = {},
     )
 
-/** One choice of a poll or prediction: its name (ticked and bold if it [won]), its numbers, and its [share] as a bar. */
+/** One choice of a poll or prediction: its name (ticked and bold if it [won]), its [numbers], and its [part] of the [total] as a bar. */
 @Composable
-fun VoteRow(name: String, numbers: String, share: Float, won: Boolean, color: Color = MaterialTheme.colorScheme.primary, style: TextStyle = LocalTextStyle.current) {
+fun VoteRow(
+    name: String,
+    part: Long,
+    total: Long,
+    won: Boolean,
+    color: Color = MaterialTheme.colorScheme.primary,
+    style: TextStyle = LocalTextStyle.current,
+    numbers: @Composable (percent: Int) -> String,
+) {
+    val share = if (total <= 0) 0.0 else part.toDouble() / total
     Column(Modifier.padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -49,12 +58,9 @@ fun VoteRow(name: String, numbers: String, share: Float, won: Boolean, color: Co
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
-            Text(numbers, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(numbers(if (total <= 0) 0 else (part * 100.0 / total).roundToInt()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        val shown by animateFloatAsState(share.coerceIn(0f, 1f), Motion.move(), label = "share")
+        val shown by animateFloatAsState(share.toFloat().coerceIn(0f, 1f), Motion.move(), label = "share")
         ProgressBar({ shown }, Modifier.padding(top = 1.dp), color)
     }
 }
-
-/** [part] of [total] in whole percent, rounded; 0 of nothing. */
-fun percent(part: Long, total: Long): Int = if (total <= 0) 0 else (part * 100.0 / total).roundToInt()

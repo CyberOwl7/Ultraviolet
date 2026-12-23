@@ -11,6 +11,8 @@ class LurkPlanTest {
     private fun c(id: String, start: Long, need: Boolean, streak: Boolean = false, lurk: Boolean = false, lurked: Long = 0) =
         LurkCandidate(id, "s-$id", start, need, streak, lurk, lurked)
 
+    private fun LurkPlan.pick(candidates: List<LurkCandidate>, stopped: Set<String> = emptySet()) = order(candidates, stopped).firstOrNull()
+
     @Test fun `streaks first - the watch streak list first, then the longest running`() {
         val pick = LurkPlan.pick(listOf(c("new", 300, true, streak = true), c("old", 100, true, streak = true), c("lurkOnly", 50, true, lurk = true)))
         assertEquals("old", pick?.candidate?.channelId)

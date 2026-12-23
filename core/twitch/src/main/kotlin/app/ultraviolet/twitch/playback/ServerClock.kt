@@ -65,14 +65,6 @@ class ServerClock(
         ahead = if (abs(offset) < IGNORE_BELOW_MS) 0L else offset
     }
 
-    @Synchronized
-    fun reset() {
-        low = Long.MIN_VALUE
-        high = Long.MAX_VALUE
-        wallMinusMonotonic = null
-        ahead = null
-    }
-
     companion object {
         /** Corrections below this aren't applied (normal jitter of the estimate). */
         const val IGNORE_BELOW_MS = 200L

@@ -18,7 +18,6 @@
     <string name="rewards_need_more">%1$s more needed</string>
     <string name="rewards_redeem_for">Redeem for %1$s</string>
     <string name="rewards_text_hint">Your message</string>
-    <string name="rewards_cancel">Cancel</string>
     <string name="rewards_sending">Redeeming %1$s…</string>
     <string name="rewards_done">Redeemed %1$s</string>
     <string name="rewards_integrity">Twitch wants an integrity check for this one: redeem it on Twitch\'s page</string>
@@ -39,7 +38,6 @@
     <string name="rewards_quick_edit">Change the limit</string>
     <string name="rewards_quick_limit_title">Redeem without asking up to</string>
     <string name="rewards_quick_limit_hint">Points</string>
-    <string name="rewards_quick_limit_save">Save</string>
     <string name="rewards_offline_note">Offline: rewards with a cooldown or a limit per stream wait for the stream; the others work now.</string>
     <string name="rewards_live_only">Only while live</string>
     <string name="rewards_live_likely">Probably only while live (cooldown or limit)</string>

@@ -1,15 +1,13 @@
 package app.ultraviolet.widget
 
 import android.content.Context
-import android.content.Intent
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import androidx.core.net.toUri
-import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.notify.appLinkIntent
 import app.ultraviolet.playback.NowPlaying
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -39,12 +37,11 @@ class ChannelShortcuts @Inject constructor(
     }
 
     private fun push(login: String, name: String) {
-        val intent = Intent(Intent.ACTION_VIEW, twitchChannelUrl(login).toUri(), context, MainActivity::class.java)
         val shortcut = ShortcutInfoCompat.Builder(context, "channel:$login")
             .setShortLabel(name.take(SHORT_LABEL))
             .setLongLabel(context.getString(R.string.shortcut_watch, name))
             .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-            .setIntent(intent)
+            .setIntent(appLinkIntent(context, twitchChannelUrl(login)))
             .build()
         ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
     }

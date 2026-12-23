@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.channels.channelLogins
+import app.ultraviolet.channels.withChannel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -62,8 +64,7 @@ data class NotifyPrefs(
     /** Minutes after a channel's go-live notification in which it isn't announced again (stream restarts); 0 = off. */
     val cooldownMinutes: Int = 0,
 ) {
-    val skipCategoryList: List<String>
-        get() = skipCategories.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+    val skipCategoryList: List<String> get() = typedLines(skipCategories)
 
     companion object {
         val COOLDOWNS = listOf(0, 60, 180, 360)
@@ -72,6 +73,9 @@ data class NotifyPrefs(
         const val DEFAULT_INTERVAL = 30
     }
 }
+
+/** What a settings field with one entry per line holds: trimmed, without empty lines and repeats (any case). */
+internal fun typedLines(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
 
 /** Quiet-hours arithmetic, on minutes after midnight. */
 object QuietHours {
@@ -117,9 +121,9 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
             quietMode = p[quietModeKey]?.let { m -> QuietMode.entries.firstOrNull { it.name == m } } ?: d.quietMode,
             quietStart = (p[quietStartKey] ?: d.quietStart).coerceIn(0, 24 * 60 - 1),
             quietEnd = (p[quietEndKey] ?: d.quietEnd).coerceIn(0, 24 * 60 - 1),
-            muted = p[mutedKey].orEmpty().associate { it.substringBefore(':') to it.substringAfter(':') },
+            muted = p[mutedKey].channelLogins(),
             scope = p[scopeKey]?.let { m -> NotifyScope.entries.firstOrNull { it.name == m } } ?: d.scope,
-            favorites = p[favoritesKey].orEmpty().associate { it.substringBefore(':') to it.substringAfter(':') },
+            favorites = p[favoritesKey].channelLogins(),
             favoritesBreakQuiet = p[favoritesBreakQuietKey] ?: d.favoritesBreakQuiet,
             skipCategories = p[skipCategoriesKey] ?: d.skipCategories,
             cooldownMinutes = (p[cooldownKey] ?: d.cooldownMinutes).let { if (it in NotifyPrefs.COOLDOWNS) it else d.cooldownMinutes },
@@ -134,8 +138,7 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
     suspend fun setQuietEnd(minute: Int) = context.notificationPrefs.edit { it[quietEndKey] = minute }
 
     suspend fun setMuted(channelId: String, login: String, muted: Boolean) = context.notificationPrefs.edit { p ->
-        val others = p[mutedKey].orEmpty().filterNot { it.substringBefore(':') == channelId }.toSet()
-        p[mutedKey] = if (muted) others + "$channelId:$login" else others
+        p[mutedKey] = p[mutedKey].withChannel(channelId, login, muted)
     }
 
     suspend fun setScope(scope: NotifyScope) = context.notificationPrefs.edit { it[scopeKey] = scope.name }
@@ -144,8 +147,7 @@ class NotificationPrefs @Inject constructor(@ApplicationContext private val cont
     suspend fun setCooldown(minutes: Int) = context.notificationPrefs.edit { it[cooldownKey] = minutes }
 
     suspend fun setFavorite(channelId: String, login: String, favorite: Boolean) = context.notificationPrefs.edit { p ->
-        val others = p[favoritesKey].orEmpty().filterNot { it.substringBefore(':') == channelId }.toSet()
-        p[favoritesKey] = if (favorite) others + "$channelId:$login" else others
+        p[favoritesKey] = p[favoritesKey].withChannel(channelId, login, favorite)
     }
 
     /**

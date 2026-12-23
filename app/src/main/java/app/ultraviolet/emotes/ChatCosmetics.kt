@@ -12,6 +12,7 @@ import app.ultraviolet.chat.ChatDisplaySettings
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.emotes.EmoteProvider
 import app.ultraviolet.twitch.emotes.SevenTvCosmeticStore
 import app.ultraviolet.twitch.emotes.SevenTvEvent
@@ -51,8 +52,8 @@ class ChatCosmetics @Inject constructor(
 ) {
     private val store = SevenTvCosmeticStore()
     private val lock = Any()
-    private val states = lruMap<String, MutableState<UserCosmetics?>>(MAX_STATES)
-    private val images = lruMap<String, MutableState<Bitmap?>>(MAX_IMAGES)
+    private val states = LruMap<String, MutableState<UserCosmetics?>>(MAX_STATES)
+    private val images = LruMap<String, MutableState<Bitmap?>>(MAX_IMAGES)
 
     /** 7TV is on (Settings › Emotes): badges may be drawn. */
     var enabled by mutableStateOf(true)
@@ -101,13 +102,11 @@ class ChatCosmetics @Inject constructor(
      * animated paints stay still). Without hardware bitmaps, since it's drawn through a BitmapShader.
      */
     fun paintImage(url: String): State<Bitmap?> {
-        val (state, load) = synchronized(lock) {
+        val state = synchronized(lock) {
             images[url]?.let { return it }
-            val s = mutableStateOf<Bitmap?>(null)
-            images[url] = s
-            s to true
+            mutableStateOf<Bitmap?>(null).also { images[url] = it }
         }
-        if (load) scope.launch {
+        scope.launch {
             val request = ImageRequest.Builder(context).data(url).allowHardware(false).build()
             val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
             val bitmap = (result as? SuccessResult)?.image?.let { runCatching { it.toBitmap() }.getOrNull() }
@@ -140,9 +139,5 @@ class ChatCosmetics @Inject constructor(
         const val TAG = "7tv"
         const val MAX_STATES = 2_000
         const val MAX_IMAGES = 64
-
-        fun <K, V> lruMap(max: Int) = object : LinkedHashMap<K, V>(64, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?) = size > max
-        }
     }
 }

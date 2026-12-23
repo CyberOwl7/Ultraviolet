@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.notify.LiveCheckWorker
+import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.settings.PlaybackPrefs
 import app.ultraviolet.settings.PlaybackSettings
@@ -25,6 +26,7 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsStore,
     private val webLogin: WebLoginStore,
     private val playbackSettings: PlaybackSettings,
+    private val notificationPrefs: NotificationPrefs,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     val webLoginName: StateFlow<String?> = webLogin.login
@@ -87,6 +89,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setGoLiveNotifications(on: Boolean) = viewModelScope.launch {
         settings.setGoLiveNotifications(on)
-        LiveCheckWorker.schedule(context, on)
+        LiveCheckWorker.schedule(context, on, notificationPrefs.current().intervalMinutes)
     }
 }

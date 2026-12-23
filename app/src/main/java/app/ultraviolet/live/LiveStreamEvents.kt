@@ -17,7 +17,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.serialization.json.JsonObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,24 +36,22 @@ class LiveStreamEvents @Inject constructor(
     private val clock: ServerClock,
 ) {
     /** Raids out of [channelId], their start in the phone's time (Twitch's, where the phone's clock is off). */
-    fun raids(channelId: String): Flow<RaidEvent> = topic(LiveExtraTopics.raid(channelId)).mapNotNull { s ->
-        val m = s as? TopicSignal.Message ?: return@mapNotNull null
-        LiveExtrasParser.raid(m.type, m.payload).also { if (it == null) unhandled("raid", m.type) }?.onDeviceClock(clock.deviceAheadMs ?: 0L)
-    }
+    fun raids(channelId: String): Flow<RaidEvent> =
+        parsed(LiveExtraTopics.raid(channelId), "raid", LiveExtrasParser::raid).map { it.onDeviceClock(clock.deviceAheadMs ?: 0L) }
 
     /** Shoutouts given in [channelId], for chat (see LiveExtraTopics.shoutout). */
-    fun shoutouts(channelId: String): Flow<Shoutout> = topic(LiveExtraTopics.shoutout(channelId)).mapNotNull { s ->
-        val m = s as? TopicSignal.Message ?: return@mapNotNull null
-        LiveExtrasParser.shoutout(m.type, m.payload).also { if (it == null) unhandled("shoutout", m.type) }
-    }
+    fun shoutouts(channelId: String): Flow<Shoutout> = parsed(LiveExtraTopics.shoutout(channelId), "shoutout", LiveExtrasParser::shoutout)
 
-    fun playback(channelId: String): Flow<PlaybackEvent> = topic(LiveExtraTopics.playback(channelId)).mapNotNull { s ->
-        val m = s as? TopicSignal.Message ?: return@mapNotNull null
-        LiveExtrasParser.playback(m.type, m.payload).also { if (it == null && m.type !in IGNORED_PLAYBACK) unhandled("playback", m.type) }
-    }
+    fun playback(channelId: String): Flow<PlaybackEvent> = parsed(LiveExtraTopics.playback(channelId), "playback", LiveExtrasParser::playback)
 
     /** Pin changes of [channelId] with whether they arrive live; just `Live(false)` when live events are off. */
     fun pins(channelId: String): Flow<TopicSignal> = topic(LiveTopics.pins(channelId))
+
+    /** The messages of [topic] as [parse] reads them; ones it doesn't know are named in the debug log, as [kind]. */
+    private fun <T : Any> parsed(topic: String, kind: String, parse: (type: String, payload: JsonObject) -> T?): Flow<T> = topic(topic).mapNotNull { s ->
+        val m = s as? TopicSignal.Message ?: return@mapNotNull null
+        parse(m.type, m.payload).also { if (it == null && m.type !in IGNORED) DebugLog.log(TAG, "Unhandled $kind message: ${m.type.take(40)}") }
+    }
 
     private fun topic(topic: String): Flow<TopicSignal> = prefs.enabled.flatMapLatest { on ->
         when {
@@ -61,12 +61,10 @@ class LiveStreamEvents @Inject constructor(
         }
     }
 
-    private fun unhandled(kind: String, type: String) = DebugLog.log(TAG, "Unhandled $kind message: ${type.take(40)}")
-
     private companion object {
         const val TAG = "live"
 
         /** `video-playback-by-id` types seen or documented and not used. */
-        val IGNORED_PLAYBACK = setOf("tos-strike", "watchparty-vod", "stream-chat-room-update")
+        val IGNORED = setOf("tos-strike", "watchparty-vod", "stream-chat-room-update")
     }
 }

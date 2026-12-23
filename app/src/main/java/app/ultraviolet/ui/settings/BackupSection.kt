@@ -147,7 +147,7 @@ private fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
             title = { Text(stringResource(R.string.backup_restore_title)) },
             text = { Text(stringResource(R.string.backup_restore_text, s.count)) },
             confirmButton = { TextButton(onClick = { if (vm.confirmRestore()) restart(context) }) { Text(stringResource(R.string.backup_restart)) } },
-            dismissButton = { TextButton(onClick = { vm.cancelRestore() }) { Text(stringResource(android.R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { vm.cancelRestore() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

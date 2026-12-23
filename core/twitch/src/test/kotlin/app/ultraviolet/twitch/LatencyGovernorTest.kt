@@ -306,7 +306,7 @@ class LatencyGovernorTest {
         c.target = 2_000
         val d = c.update(liveOffsetMs = 1_000, bufferedMs = 900, nowMs = 0)
         assertEquals(CatchUpState.HoldingBack, d.state)
-        assertTrue("got ${d.speed}", d.speed < 1f && d.speed >= c.minEaseSpeed)
+        assertTrue("got ${d.speed}", d.speed < 1f && d.speed >= CatchUp.MIN_EASE_SPEED)
         // Within the stop distance: normal speed again.
         assertEquals(1f, c.update(1_960, 900, 1_000).desiredSpeed)
     }

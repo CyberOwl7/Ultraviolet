@@ -1,15 +1,16 @@
 package app.ultraviolet.twitch.live
 
+import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.Redemption
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.publicapi.ChannelPoints
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.longOrNull
 import java.time.Instant
 
 /** The Hermes (ex-PubSub) topics the app reads; see [HermesClient]. */
@@ -140,8 +141,7 @@ object LiveEventParser {
     /** `POLL_CREATE` / `POLL_UPDATE` / `POLL_COMPLETE` / `POLL_TERMINATE` / `POLL_ARCHIVE`: all carry the whole poll. */
     fun poll(p: JsonObject): Poll? {
         val id = p.str("poll_id") ?: return null
-        val choices = p.arr("choices").mapNotNull { c ->
-            val o = c as? JsonObject ?: return@mapNotNull null
+        val choices = p.objects("choices").mapNotNull { o ->
             Poll.Choice(
                 id = o.str("choice_id") ?: return@mapNotNull null,
                 title = o.str("title").orEmpty(),
@@ -168,8 +168,7 @@ object LiveEventParser {
      */
     fun prediction(e: JsonObject): Prediction? {
         val id = e.str("id") ?: return null
-        val outcomes = e.arr("outcomes").mapNotNull { o ->
-            val x = o as? JsonObject ?: return@mapNotNull null
+        val outcomes = e.objects("outcomes").mapNotNull { x ->
             Prediction.Outcome(
                 id = x.str("id") ?: return@mapNotNull null,
                 title = x.str("title").orEmpty(),
@@ -208,18 +207,7 @@ object LiveEventParser {
             )
         }
         // Documented (OldTwitch): the GraphQL-style execution object.
-        "hype-train-start" -> {
-            val progress = d.obj("progress")
-            HypeTrain(
-                id = d.str("id").orEmpty(),
-                channelId = channelId,
-                level = progress?.obj("level")?.long("value")?.toInt() ?: 1,
-                progress = progress?.long("progression") ?: 0,
-                goal = progress?.long("goal") ?: 0,
-                total = progress?.long("total") ?: 0,
-                expiresAtMillis = millis(d["expiresAt"]),
-            )
-        }
+        "hype-train-start" -> hypeTrainExecution(channelId, d)
         // Received: data.ending_reason, ended_at (ms).
         "hype-train-end" -> HypeTrain(
             id = d.str("id").orEmpty(),
@@ -232,6 +220,20 @@ object LiveEventParser {
             endReason = d.str("ending_reason") ?: "ENDED",
         )
         else -> null
+    }
+
+    /** A running hype train as Twitch's GraphQL API writes it ([LiveStateGql]). */
+    internal fun hypeTrainExecution(channelId: String, d: JsonObject): HypeTrain {
+        val progress = d.obj("progress")
+        return HypeTrain(
+            id = d.str("id").orEmpty(),
+            channelId = channelId,
+            level = progress?.obj("level")?.long("value")?.toInt() ?: 1,
+            progress = progress?.long("progression") ?: 0,
+            goal = progress?.long("goal") ?: 0,
+            total = progress?.long("total") ?: 0,
+            expiresAtMillis = millis(d["expiresAt"]),
+        )
     }
 
     // ---- Pins --------------------------------------------------------------------------------------------------
@@ -355,7 +357,3 @@ object LiveEventParser {
         return if (n > 100_000_000_000.0) n.toLong() else (n * 1000).toLong()
     }
 }
-
-internal fun JsonObject.arr(key: String): JsonArray = this[key] as? JsonArray ?: JsonArray(emptyList())
-internal fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.let { it.longOrNull ?: it.doubleOrNull?.toLong() }
-internal fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull

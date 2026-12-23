@@ -1,15 +1,14 @@
 package app.ultraviolet.twitch.gql
 
-import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.gqlData
+import app.ultraviolet.twitch.gqlQuery
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
-import kotlinx.serialization.json.JsonObject
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 
 /** What Twitch's emote card says about one Twitch emote. */
@@ -46,13 +45,7 @@ class EmoteCardGql(
 ) {
     /** The card of [emoteId], or null when Twitch doesn't know the emote. Throws when Twitch can't be asked. */
     suspend fun card(emoteId: String): EmoteCard? {
-        val body = buildJsonObject {
-            put("operationName", "EmoteCard")
-            put("query", QUERY)
-            putJsonObject("variables") { put("emoteID", emoteId) }
-        }
-        val text = http.postGql(gqlUrl, clientId, body)
-        return parse(text)
+        return parse(http.postGql(gqlUrl, clientId, gqlQuery(QUERY, operation = "EmoteCard") { put("emoteID", emoteId) }))
     }
 
     companion object {
@@ -68,10 +61,9 @@ class EmoteCardGql(
 
         /** Reads the answer; null when the emote doesn't exist. Throws on an answer without data. */
         fun parse(text: String): EmoteCard? {
-            val data = gqlData(text)
-            val emote = data["emote"] as? JsonObject ?: return null
+            val emote = gqlData(text).obj("emote") ?: return null
             val id = emote.str("id") ?: return null
-            val owner = (emote["owner"] as? JsonObject)?.let { o ->
+            val owner = emote.obj("owner")?.let { o ->
                 val ownerId = o.str("id")
                 val login = o.str("login")
                 if (ownerId.isNullOrBlank() || login.isNullOrBlank() || ownerId == "0") null
@@ -84,7 +76,7 @@ class EmoteCardGql(
                 tier = helixTier(emote.str("subscriptionTier")),
                 animated = emote.str("assetType")?.let { it.equals("ANIMATED", ignoreCase = true) },
                 owner = owner,
-                bitsThreshold = ((emote["bitsBadgeTierSummary"] as? JsonObject)?.get("threshold") as? JsonPrimitive)?.intOrNull,
+                bitsThreshold = (emote.obj("bitsBadgeTierSummary")?.get("threshold") as? JsonPrimitive)?.intOrNull,
             )
         }
 
@@ -100,7 +92,5 @@ class EmoteCardGql(
 
         /** `TIER_1` → "1000" (Helix's spelling); "" when not a subscriber emote. */
         fun helixTier(gql: String?): String = gql?.substringAfter("TIER_", "")?.toIntOrNull()?.let { "${it}000" }.orEmpty()
-
-        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
     }
 }

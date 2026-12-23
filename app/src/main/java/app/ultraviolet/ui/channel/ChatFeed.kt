@@ -59,6 +59,25 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
         return added
     }
 
+    /** [past] chat (message, deleted) as lines: filtered, highlighted and with its emotes ([resolve]), as live chat is. */
+    fun pastLines(past: List<Pair<ChatMessage, Boolean>>, resolve: (ChatMessage) -> ChatMessage): List<ChatLine.Message> {
+        val filters = reducer.filters
+        return past.filterNot { (message, _) -> filters.hides(message) }.map { (message, deleted) ->
+            val resolved = resolve(message)
+            ChatLine.Message(resolved, deleted, reducer.mentions(resolved), historical = true)
+        }
+    }
+
+    /** The lines of [past] that aren't shown yet, for the caller to put in; notes them as shown. */
+    fun fresh(past: List<ChatLine.Message>): List<ChatLine.Message> {
+        val shown = HashSet<String>()
+        for (line in lines) if (line is ChatLine.Message) {
+            shown += line.message.id
+            line.stacked.forEach { shown += it.id }
+        }
+        return past.filter { it.message.id !in shown }.also { new -> reducer.noteShown(new.map { it.message.id }) }
+    }
+
     /**
      * Runs every message line through [resolve] again (a room's 7TV/BTTV/FFZ emotes finished loading after its first
      * messages arrived); only lines that change are replaced.

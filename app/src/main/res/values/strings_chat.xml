@@ -62,7 +62,6 @@
     </plurals>
     <string name="streak_share_explain">Twitch posts a notice in this chat under your name for everyone to see, with your message if you add one.</string>
     <string name="streak_share_message">Message (optional)</string>
-    <string name="streak_share_confirm">Share</string>
     <string name="streak_share_done">Watch streak shared</string>
     <string name="streak_share_done_message_apart">Watch streak shared. Twitch didn\'t take the message with it, so it went as a normal chat message.</string>
     <string name="streak_share_done_message_failed">Watch streak shared, but your message couldn\'t be sent: Twitch didn\'t take it with the share, and chat refused it</string>
@@ -145,8 +144,6 @@
     <string name="card_block_failed">Couldn\'t change the block</string>
 
     <!-- Multi-view chat -->
-    <string name="multi_chat_show">Show chat</string>
-    <string name="multi_chat_hide">Hide chat</string>
     <string name="multi_chat_tabs">One channel at a time</string>
     <string name="multi_chat_together">All channels together</string>
     <string name="multi_chat_send_to">Message %1$s</string>

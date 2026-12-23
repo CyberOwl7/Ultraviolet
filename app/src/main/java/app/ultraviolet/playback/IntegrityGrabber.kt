@@ -55,7 +55,7 @@ class IntegrityGrabber @Inject constructor(
     private val prefs = settings.prefs.stateIn(scope, SharingStarted.Eagerly, PlaybackPrefs())
     override val enabled: Boolean get() = prefs.value.autoIntegrity
 
-    private class Grabbed(val token: IntegrityToken, val account: String?)
+    private class Grabbed(val token: IntegrityToken, val account: String?, val at: Long = System.currentTimeMillis())
 
     @Volatile private var anonymous: Grabbed? = null
     @Volatile private var signedIn: Grabbed? = null
@@ -69,14 +69,25 @@ class IntegrityGrabber @Inject constructor(
         return g.token
     }
 
-    override suspend fun grab(channel: String?, signedIn: Boolean): IntegrityToken? = mutex.withLock {
+    override suspend fun grab(channel: String?, signedIn: Boolean): IntegrityToken? {
+        val askedAt = System.currentTimeMillis()
+        return mutex.withLock {
+            // Someone refused at the same time was first and brought a token while this one waited: that one does.
+            val brought = if (signedIn) this.signedIn else anonymous
+            if (brought != null && brought.at >= askedAt) cached(signedIn)?.let { return it }
+            load(channel, signedIn)
+        }
+    }
+
+    /** Holding [mutex]. */
+    private suspend fun load(channel: String?, signedIn: Boolean): IntegrityToken? {
         val slot = if (signedIn) 1 else 0
         val now = System.currentTimeMillis()
         if (now - failedAt[slot] < RETRY_AFTER_MS) return null
         val authToken = if (signedIn) webLogin.token ?: return null else null
         val account = webLogin.login.value
         DebugLog.log("integrity", "Twitch wants an integrity check: grabbing a token from ${if (channel != null) "the channel's" else "its front"} page (${kind(signedIn)})")
-        val token = withContext(Dispatchers.Main) { withTimeoutOrNull(TIMEOUT_MS) { load(channel, authToken) } }
+        val token = withContext(Dispatchers.Main) { withTimeoutOrNull(TIMEOUT_MS) { loadPage(channel, authToken) } }
         val took = System.currentTimeMillis() - now
         if (token == null) {
             failedAt[slot] = System.currentTimeMillis()
@@ -90,12 +101,12 @@ class IntegrityGrabber @Inject constructor(
             "Grabbed an integrity token in $took ms (device ID ${if (token.deviceId != null) "yes" else "no"}, " +
                 "expires ${token.expiresAt?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it)) } ?: "unknown"})",
         )
-        token
+        return token
     }
 
     /** Main thread. Loads the channel's page (the front page without one) until one of its gql.twitch.tv requests carries a token. */
     @SuppressLint("RequiresFeature", "SetJavaScriptEnabled") // profilesSupported() is checked first; Twitch's page needs JS
-    private suspend fun load(channel: String?, authToken: String?): IntegrityToken? {
+    private suspend fun loadPage(channel: String?, authToken: String?): IntegrityToken? {
         if (!WebSessionCookies.profilesSupported()) {
             DebugLog.warn("integrity", "This device's WebView has no profiles: no automatic integrity grab")
             return null

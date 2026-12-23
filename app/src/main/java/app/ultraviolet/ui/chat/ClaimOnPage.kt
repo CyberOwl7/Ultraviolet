@@ -16,10 +16,8 @@ import app.ultraviolet.websession.WebSessionPurpose
  */
 @Composable
 fun rememberClaimOnPage(vm: ChannelViewModel): (() -> Unit)? {
-    val state by vm.state.collectAsStateWithLifecycle()
-    val user = state.user ?: return null
-    val actions = LocalAppActions.current
-    return remember(user.id, actions) { { actions.openSignedInPage(user.login, user.id, WebSessionPurpose.Points) } }
+    val open = rememberSignedInPageFor(vm) ?: return null
+    return remember(open) { { open(WebSessionPurpose.Points) } }
 }
 
 /** Opens one of Twitch's own pages for [purpose] (checkout, Get Bits), signed in for that page only. */

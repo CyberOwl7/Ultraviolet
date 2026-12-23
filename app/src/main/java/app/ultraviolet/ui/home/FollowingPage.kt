@@ -23,7 +23,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.filled.NotificationsActive
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -65,11 +63,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.relativeTime
+import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.common.StreamGrid
+import app.ultraviolet.ui.common.wideItem
+import app.ultraviolet.ui.common.wideItems
 
 /**
  * Followed (and saved) channels, one [section] at a time: [HomeSection.Live] as cards, [HomeSection.Offline] as rows
@@ -95,7 +97,7 @@ fun FollowingPage(
     var adding by rememberSaveable { mutableStateOf(false) }
     val feed = state.feed
     val pinch = rememberStreamGrid()
-    val categories = followedCategoryList()
+    val categories by vm.followedCategories.collectAsStateWithLifecycle()
     val continueWatchingVm: ContinueWatchingViewModel = hiltViewModel()
     val continueWatching by continueWatchingVm.entries.collectAsStateWithLifecycle()
     // Saving a missed streak: its past broadcast, once found.
@@ -106,7 +108,21 @@ fun FollowingPage(
             openVideo(route)
         }
     }
-    val onSaveStreak = { c: OfflineEntry -> vm.saveStreak(c.id, c.login, c.displayName, c.avatarUrl) }
+    // Rows of offline channels; [prefix] keeps the keys apart where a channel is in two lists.
+    val offlineRows: LazyGridScope.(List<OfflineEntry>, String) -> Unit = { channels, prefix ->
+        wideItems(channels, key = { prefix + it.id }) { c ->
+            OfflineRow(
+                channel = c,
+                followed = changes[c.id] ?: c.followed,
+                follow = follow,
+                onOpen = { openProfile(c.login) },
+                onUnfollowRequest = onUnfollowRequest,
+                streak = state.streaks[c.id],
+                onSaveStreak = { vm.saveStreak(c.id, c.login, c.displayName, c.avatarUrl) },
+                modifier = Modifier.animateItem(),
+            )
+        }
+    }
     PullToRefreshBox(
         isRefreshing = state.refreshing,
         onRefresh = { Thumbnails.refresh(); vm.refresh(force = true) },
@@ -114,24 +130,29 @@ fun FollowingPage(
     ) {
         StreamGrid(pinch, contentPadding) {
             state.error?.let { error ->
-                item(span = { GridItemSpan(maxLineSpan) }, key = "error") { ErrorNote(error, onRetry = { vm.refresh(force = true) }, Modifier.animateItem()) }
+                wideItem("error") { ErrorNote(error, onRetry = { vm.refresh(force = true) }, Modifier.animateItem()) }
             }
             when (section) {
-                HomeSection.Offline -> offlineItems(feed, state.streaks, changes, follow, openProfile, onUnfollowRequest, onSaveStreak)
+                HomeSection.Offline -> {
+                    if (feed?.offline?.isEmpty() == true) {
+                        wideItem("offlineEmpty") { EmptyState(Icons.Default.History, null, stringResource(R.string.offline_empty)) }
+                    }
+                    offlineRows(feed?.offline.orEmpty(), "offline:")
+                }
                 HomeSection.Activity -> activityItems(state, openProfile)
                 else -> {
                     if (feed != null && feed.live.isEmpty() && feed.offline.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "noChannels") { NoChannels(guest, onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
+                        wideItem("noChannels") { NoChannels(guest, onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
                     } else if (feed != null && feed.live.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "nobodyLive") { NobodyLive(onBrowse, Modifier.animateItem()) }
+                        wideItem("nobodyLive") { NobodyLive(onBrowse, Modifier.animateItem()) }
                     }
                     // Categories followed in the app (category screen's pin).
                     if (!guest && categories.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "followedCategories") { FollowedCategoriesRow(categories, Modifier.animateItem()) }
+                        wideItem("followedCategories") { FollowedCategoriesRow(categories, Modifier.animateItem()) }
                     }
                     // Past broadcasts started and not finished (ui/continuewatching); takes no room when there are none.
                     if (continueWatching.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "continueWatching") {
+                        wideItem("continueWatching") {
                             ContinueWatchingRow(continueWatchingVm, Modifier.animateItem())
                         }
                     }
@@ -141,7 +162,7 @@ fun FollowingPage(
                         st is StreakStatus.Missed || st is StreakStatus.Saving
                     }
                     if (missed.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "missedHeader") {
+                        wideItem("missedHeader") {
                             Text(
                                 stringResource(R.string.streak_missed_header),
                                 style = MaterialTheme.typography.titleMedium,
@@ -149,18 +170,7 @@ fun FollowingPage(
                                 modifier = Modifier.animateItem(),
                             )
                         }
-                        items(missed, key = { "missed:" + it.id }, span = { GridItemSpan(maxLineSpan) }) { c ->
-                            OfflineRow(
-                                modifier = Modifier.animateItem(),
-                                channel = c,
-                                followed = changes[c.id] ?: c.followed,
-                                follow = follow,
-                                onOpen = { openProfile(c.login) },
-                                onUnfollowRequest = onUnfollowRequest,
-                                streak = state.streaks[c.id],
-                                onSaveStreak = { onSaveStreak(c) },
-                            )
-                        }
+                        offlineRows(missed, "missed:")
                     }
                     items(feed?.live.orEmpty(), key = { it.stream.id }) { e ->
                         StreamCard(
@@ -179,12 +189,12 @@ fun FollowingPage(
                     if (feed != null) {
                         // (An empty page has the button with its others.)
                         if (feed.live.isNotEmpty() || feed.offline.isNotEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "add") {
+                            wideItem("add") {
                                 Box(Modifier.fillMaxWidth().animateItem(), contentAlignment = Alignment.Center) { AddChannelsButton(onAdd = { adding = true }) }
                             }
                         }
                         // A tip, last of all (ui/onboarding); nothing when tips are off.
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "tip") { TipCard(guest, Modifier.animateItem()) }
+                        wideItem("tip") { TipCard(guest, Modifier.animateItem()) }
                     }
                 }
             }
@@ -193,58 +203,26 @@ fun FollowingPage(
     if (adding) AddChannelsDialog(onAdd = { vm.addSaved(it); adding = false }, onDismiss = { adding = false })
 }
 
-private fun LazyGridScope.offlineItems(
-    feed: FollowingFeed?,
-    streaks: Map<String, StreakStatus>,
-    changes: Map<String, Boolean>,
-    follow: FollowActionsViewModel,
-    openProfile: (String) -> Unit,
-    onUnfollowRequest: (ChannelRef) -> Unit,
-    onSaveStreak: (OfflineEntry) -> Unit,
-) {
-    val offline = feed?.offline ?: return
-    if (offline.isEmpty()) {
-        item(span = { GridItemSpan(maxLineSpan) }, key = "offlineEmpty") { EmptyState(Icons.Default.History, null, stringResource(R.string.offline_empty)) }
-    }
-    items(offline, key = { "offline:" + it.id }, span = { GridItemSpan(maxLineSpan) }) { c ->
-        OfflineRow(
-            modifier = Modifier.animateItem(),
-            channel = c,
-            followed = changes[c.id] ?: c.followed,
-            follow = follow,
-            onOpen = { openProfile(c.login) },
-            onUnfollowRequest = onUnfollowRequest,
-            streak = streaks[c.id],
-            onSaveStreak = { onSaveStreak(c) },
-        )
-    }
-}
-
 private fun LazyGridScope.activityItems(state: FollowingPageState, openProfile: (String) -> Unit) {
-    item(span = { GridItemSpan(maxLineSpan) }, key = "activityHint") {
+    wideItem("activityHint") {
         Column {
-            HintText(stringResource(R.string.activity_hint))
+            Hint(stringResource(R.string.activity_hint))
             if (state.activityLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         }
     }
     val list = state.activity ?: return
     if (list.isEmpty()) {
-        item(span = { GridItemSpan(maxLineSpan) }, key = "activityEmpty") { EmptyState(Icons.Default.EventBusy, null, stringResource(R.string.home_activity_empty)) }
+        wideItem("activityEmpty") { EmptyState(Icons.Default.EventBusy, null, stringResource(R.string.home_activity_empty)) }
     }
-    items(list, key = { "act:" + it.channelId + ":" + it.at + ":" + (it as? ActivityItem.Scheduled)?.title }, span = { GridItemSpan(maxLineSpan) }) { a ->
+    wideItems(list, key = { "act:" + it.channelId + ":" + it.at + ":" + (it as? ActivityItem.Scheduled)?.title }) { a ->
         ActivityRow(a, onOpen = { openProfile(a.login) }, Modifier.animateItem())
     }
 }
 
 @Composable
-private fun HintText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
 private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val now = System.currentTimeMillis()
+    val now = rememberNow(periodMs = 30_000)
     // Settings › Appearance › Date and time (the phone's formats by default).
     fun date(ms: Long) = AppDateTime.dayAndDate(context, ms)
     fun time(ms: Long) = AppDateTime.time(context, ms)
@@ -353,14 +331,12 @@ private fun OfflineRow(
     follow: FollowActionsViewModel,
     onOpen: () -> Unit,
     onUnfollowRequest: (ChannelRef) -> Unit,
+    streak: StreakStatus?,
+    onSaveStreak: () -> Unit,
     modifier: Modifier = Modifier,
-    streak: StreakStatus? = null,
-    onSaveStreak: () -> Unit = {},
 ) {
     val menu = remember { mutableStateOf(false) }
-    val seen = channel.lastLive.takeIf { it > 0 }?.let {
-        stringResource(R.string.offline_seen, DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
-    }
+    val seen = channel.lastLive.takeIf { it > 0 }?.let { stringResource(R.string.offline_seen, relativeTime(it)) }
     ChannelRow(
         name = channel.displayName,
         line = listOfNotNull(

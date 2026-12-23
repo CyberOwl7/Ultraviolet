@@ -66,7 +66,7 @@ class NetworkMonitor @Inject constructor(
         trySend(current())
         runCatching { cm.registerDefaultNetworkCallback(callback) }
         awaitClose { runCatching { cm.unregisterNetworkCallback(callback) } }
-    }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(STOP_AFTER_MS), current())
+    }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_AFTER_MS), current())
 
     /**
      * The network while there is one: a moment without (a tunnel, switching from Wi-Fi to mobile) is skipped, so

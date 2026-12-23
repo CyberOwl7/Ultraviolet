@@ -6,27 +6,20 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -38,6 +31,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.getStreamsByGames
+import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.rememberStreamGrid
@@ -48,6 +42,7 @@ import app.ultraviolet.ui.follow.FollowDialogs
 import app.ultraviolet.ui.follow.rememberUnfollowConfirmation
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.common.StreamGrid
+import app.ultraviolet.ui.common.wideItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -55,6 +50,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import javax.inject.Inject
@@ -66,6 +63,8 @@ data class CategoryState(
     val streams: List<Stream>? = null,
     val cursor: String? = null,
     val loading: Boolean = false,
+    /** [loading] the first page (again), not a further one. */
+    val refreshing: Boolean = false,
     val error: String? = null,
 )
 
@@ -83,16 +82,19 @@ class CategoryViewModel @Inject constructor(
         s.copy(streams = s.streams?.let { app.ultraviolet.channels.MutedChannels.visible(it, muted) })
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, CategoryState())
 
+    private var job: Job? = null
+
     init {
         load(reset = true)
     }
 
     /** First page ([reset]) or the next one (a page of 30 per tap: no endless background loading). */
     fun load(reset: Boolean) {
-        if (_state.value.loading) return
+        if (_state.value.loading && !reset) return
         val after = if (reset) null else _state.value.cursor ?: return
-        _state.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
+        job?.cancel()
+        _state.update { it.copy(loading = true, refreshing = reset, error = null) }
+        job = viewModelScope.launch {
             try {
                 val page = helix.getStreamsByGames(listOf(route.id), first = 30, after = after)
                 _state.update {
@@ -104,7 +106,8 @@ class CategoryViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.update { it.copy(error = NetworkDiagnostics.explain(context, e)) }
             } finally {
-                _state.update { it.copy(loading = false) }
+                // Cancelled: the next load has started, and these are its to clear.
+                if (isActive) _state.update { it.copy(loading = false, refreshing = false) }
             }
         }
     }
@@ -125,24 +128,20 @@ fun CategoryScreen(
     val actions = LocalAppActions.current
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(vm.route.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                // Follow the category (a row on Following) and alerts when followed channels play it.
-                actions = { FollowCategoryActions(vm.route.id, vm.route.name) },
-            )
+            // Follow the category (a row on Following) and alerts when followed channels play it.
+            BackTopBar(vm.route.name, onBack = onBack) { FollowCategoryActions(vm.route.id, vm.route.name) }
         },
     ) { padding ->
         val pinch = rememberStreamGrid()
         PullToRefreshBox(
-            isRefreshing = state.loading && state.streams == null,
+            isRefreshing = state.refreshing,
             onRefresh = { Thumbnails.refresh(); vm.load(reset = true) },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             StreamGrid(pinch, PaddingValues(16.dp)) {
-                state.error?.let { item(span = { GridItemSpan(maxLineSpan) }) { ErrorNote(it, onRetry = { vm.load(reset = state.cursor == null) }) } }
+                state.error?.let { wideItem { ErrorNote(it, onRetry = { vm.load(reset = state.cursor == null) }) } }
                 if (state.streams?.isEmpty() == true && state.cursor == null && !state.loading) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.category_nobody_live)) }
+                    wideItem { EmptyState(Icons.Default.Bedtime, null, stringResource(R.string.category_nobody_live)) }
                 }
                 items(state.streams.orEmpty(), key = { it.id }) { s ->
                     StreamCard(
@@ -157,10 +156,10 @@ fun CategoryScreen(
                         onUnfollowRequest = { unfollow.channel = it },
                     )
                 }
-                if (state.cursor != null || (state.loading && state.streams != null)) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                if (!state.refreshing && (state.cursor != null || (state.loading && state.streams != null))) {
+                    wideItem {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            if (state.loading) CircularProgressIndicator() else OutlinedButton(onClick = { vm.load(reset = false) }) { Text(stringResource(R.string.nav_load_more)) }
+                            if (state.loading) CircularProgressIndicator() else OutlinedButton(onClick = { vm.load(reset = false) }) { Text(stringResource(R.string.load_more)) }
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package app.ultraviolet.presence
 
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.fillParent
 import android.view.View
 import android.webkit.WebView
@@ -354,14 +355,10 @@ fun PresenceMenuItem(login: String, onDone: () -> Unit, vm: PresenceViewModel = 
     val settings by vm.settings.collectAsStateWithLifecycle()
     val state by vm.controller.state.collectAsStateWithLifecycle()
     if (state.decision is PresenceDecision.Run && !state.crashed) {
-        AppMenuItem(
-            text = { Text(stringResource(R.string.presence_open_panel)) },
-            leadingIcon = { Icon(Icons.Default.Visibility, null) },
-            onClick = {
-                onDone()
-                vm.controller.setPanelOpen(true)
-            },
-        )
+        MenuEntry(R.string.presence_open_panel, Icons.Default.Visibility) {
+            onDone()
+            vm.controller.setPanelOpen(true)
+        }
     }
     if (!settings.enabled || settings.channels != PresenceChannels.Picked) return
     val picked = login.lowercase() in settings.picked

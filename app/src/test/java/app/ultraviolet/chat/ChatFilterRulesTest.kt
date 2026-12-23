@@ -51,6 +51,18 @@ class ChatFilterRulesTest {
         assertFalse(r.hides(msg("anything")))
     }
 
+    @Test fun `expressions that could take forever are ignored`() {
+        for (slow in listOf("(a+)+$", "(\\w+\\s?)*!", "([a-z]*)*", "((ab)+c?)+", "(a{2,}){2,}", "(?:x+)+y", ".*a.*b.*c.*d"))
+            assertTrue(slow, ChatFilterRules.slow(slow))
+        val r = ChatFilterSettings.Texts(hideWords = "/(a+)+$/").rules()
+        assertFalse(r.hides(msg("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!")))
+    }
+
+    @Test fun `ordinary expressions are fine`() {
+        for (fine in listOf("pb\\s+\\d+", "(foo|bar)+", "^!\\w+", "a+b+c+", "[+*(]+x", "\\(a+\\)+", "(ha){2,}", "(\\d{1,3})+", "free.*(nitro|skins)", "(a+)?b"))
+            assertFalse(fine, ChatFilterRules.slow(fine))
+    }
+
     @Test fun `a line of only wildcards hides nothing`() {
         val r = ChatFilterSettings.Texts(hideWords = "*\n**").rules()
         assertFalse(r.hides(msg("anything")))

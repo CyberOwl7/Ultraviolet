@@ -2,7 +2,7 @@ package app.ultraviolet.ui.common
 
 /** Sorts the twitch.tv links Android hands to the app into ones it shows and ones that belong in a browser. */
 object TwitchLinks {
-    private val HOSTS = setOf("www.twitch.tv", "twitch.tv", "m.twitch.tv")
+    val HOSTS = setOf("www.twitch.tv", "twitch.tv", "m.twitch.tv")
 
     /**
      * twitch.tv pages that aren't channels. The app can't show them, and its channel link (twitch.tv/<name>) would

@@ -1,6 +1,7 @@
 package app.ultraviolet.emotes
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import androidx.core.graphics.createBitmap
@@ -8,6 +9,7 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteProvider
+import app.ultraviolet.twitch.emotes.twitchEmoteUrl
 import coil3.SingletonImageLoader
 import coil3.asImage
 import coil3.decode.DecodeResult
@@ -153,6 +155,10 @@ class EmotePrefetcher @Inject constructor(
         return emoteScale(px)
     }
 
+    /** Whether the phone is in dark mode, which chat's Twitch emotes come in a version for. */
+    fun dark(): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
     private fun metered(): Boolean =
         context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
 
@@ -168,12 +174,12 @@ class EmotePrefetcher @Inject constructor(
          * i.e. the animated GIF, for animated ones, else "static").
          */
         fun chatUrl(emote: Emote, scale: Int, dark: Boolean): String =
-            if (emote.provider == EmoteProvider.Twitch) Fragment.Emote(emote.name, emote.id, emote.animated).url(dark, "$scale.0")
+            if (emote.provider == EmoteProvider.Twitch) twitchEmoteUrl(emote.id, emote.animated, scale, dark)
             else emote.url(scale, gif = !animatesWebp)
 
         /** The URL chat loads for an emote fragment of a message, as [chatUrl]. */
         fun chatUrl(fragment: Fragment, scale: Int, dark: Boolean): String? = when (fragment) {
-            is Fragment.Emote -> fragment.url(dark, "$scale.0")
+            is Fragment.Emote -> twitchEmoteUrl(fragment.id, fragment.animated, scale, dark)
             is Fragment.ThirdPartyEmote -> chatUrl(fragment.emote, scale, dark)
             else -> null
         }

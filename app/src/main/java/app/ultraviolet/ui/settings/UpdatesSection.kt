@@ -53,9 +53,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.BuildConfig
@@ -112,10 +110,8 @@ internal fun LazyListScope.updatesSettings() {
 private fun UpdatesSection(vm: UpdatesViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     var tokenDialog by remember { mutableStateOf(false) }
-    var canInstall by remember { mutableStateOf(vm.canInstall()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canInstall = vm.canInstall() }
+    val canInstall = rememberOnResume(vm::canInstall)
     Column {
         Text(
             stringResource(R.string.update_installed, BuildConfig.VERSION_NAME, BuildConfig.BUILD_ID),
@@ -126,7 +122,7 @@ private fun UpdatesSection(vm: UpdatesViewModel = hiltViewModel()) {
             Hint(stringResource(R.string.update_debug_build))
             return@Column
         }
-        UpdateStatus(state, canInstall, onCheck = vm::checkNow, onInstall = { vm.install(it) }, context = context)
+        UpdateStatus(state, canInstall, onCheck = vm::checkNow, onInstall = { vm.install(it) })
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SwitchRow(stringResource(R.string.update_auto_check), stringResource(R.string.update_auto_check_summary), prefs.autoCheck) {
             vm.setAutoCheck(it)
@@ -155,7 +151,6 @@ private fun UpdateStatus(
     canInstall: Boolean,
     onCheck: () -> Unit,
     onInstall: (AvailableUpdate) -> Unit,
-    context: Context,
 ) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (state) {
@@ -167,7 +162,7 @@ private fun UpdateStatus(
             UpdateState.UpToDate -> Text(stringResource(R.string.update_up_to_date), style = MaterialTheme.typography.bodyMedium)
             is UpdateState.Available -> {
                 Text(stringResource(R.string.update_available, state.update.version), style = MaterialTheme.typography.titleMedium)
-                if (!canInstall) UnknownSourcesNote(context)
+                if (!canInstall) UnknownSourcesNote()
                 Button(onClick = { onInstall(state.update) }, enabled = canInstall) { Text(stringResource(R.string.update_install)) }
             }
             is UpdateState.Downloading -> {
@@ -188,8 +183,8 @@ private fun UpdateStatus(
                     color = MaterialTheme.colorScheme.error,
                 )
                 state.update?.let { u ->
-                    if (!canInstall) UnknownSourcesNote(context)
-                    Button(onClick = { onInstall(u) }, enabled = canInstall) { Text(stringResource(R.string.update_retry)) }
+                    if (!canInstall) UnknownSourcesNote()
+                    Button(onClick = { onInstall(u) }, enabled = canInstall) { Text(stringResource(R.string.try_again)) }
                 }
             }
         }
@@ -200,7 +195,8 @@ private fun UpdateStatus(
 }
 
 @Composable
-private fun UnknownSourcesNote(context: Context) {
+private fun UnknownSourcesNote() {
+    val context = LocalContext.current
     Text(stringResource(R.string.update_allow_install), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     TextButton(onClick = { openUnknownSources(context) }) { Text(stringResource(R.string.update_allow_install_open)) }
 }
@@ -242,11 +238,11 @@ private fun TokenDialog(hasToken: Boolean, onSave: (String) -> Unit, onDismiss: 
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.update_token_save)) } },
+        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.save)) } },
         dismissButton = {
             Row {
                 if (hasToken) TextButton(onClick = { onSave("") }) { Text(stringResource(R.string.update_token_remove)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
@@ -264,12 +260,10 @@ fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) 
     LaunchedEffect(Unit) { vm.start() }
     val state by vm.state.collectAsStateWithLifecycle()
     val requested by vm.promptRequested.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     var shownFor by remember { mutableStateOf<String?>(null) }
     var dismissed by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
-    var canInstall by remember { mutableStateOf(vm.canInstall()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canInstall = vm.canInstall() }
+    val canInstall = rememberOnResume(vm::canInstall)
     val inPip = rememberIsInPip()
 
     val offered = (state as? UpdateState.Available)?.update
@@ -309,20 +303,20 @@ fun UpdatePrompt(hold: Boolean = false, vm: UpdatesViewModel = hiltViewModel()) 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (update.notes.isNotBlank()) {
                     Text(
-                        ReleaseNotes.plain(update.notes),
+                        remember(update.notes) { ReleaseNotes.plain(update.notes) },
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
                     )
                 }
-                if (state !is UpdateState.Available) UpdateStatus(state, canInstall, onCheck = vm::checkNow, onInstall = { vm.install(it) }, context = context)
-                else if (!canInstall) UnknownSourcesNote(context)
+                if (state !is UpdateState.Available) UpdateStatus(state, canInstall, onCheck = vm::checkNow, onInstall = { vm.install(it) })
+                else if (!canInstall) UnknownSourcesNote()
             }
         },
         confirmButton = {
             if (state is UpdateState.Available) {
                 TextButton(onClick = { vm.install(update) }, enabled = canInstall) { Text(stringResource(R.string.update_install)) }
             } else if (!busy) {
-                TextButton(onClick = close) { Text(stringResource(R.string.update_close)) }
+                TextButton(onClick = close) { Text(stringResource(R.string.close)) }
             }
         },
         dismissButton = {
@@ -392,8 +386,11 @@ private const val CHIP_SHRINK_MS = 6_000L
 
 /** Release notes are the changelog's Markdown: shown as plain text, headings and bold markers taken out. */
 internal object ReleaseNotes {
+    private val HEADING = Regex("^#{1,6}\\s*")
+    private val BULLET = Regex("^(\\s*)- ")
+
     fun plain(md: String, max: Int = 4000): String = md.lineSequence()
-        .map { line -> line.replace(Regex("^#{1,6}\\s*"), "").replace("**", "").replace(Regex("^(\\s*)- "), "$1• ") }
+        .map { line -> line.replace(HEADING, "").replace("**", "").replace(BULLET, "$1• ") }
         .joinToString("\n")
         .trim()
         .let { if (it.length > max) it.take(max).trimEnd() + "…" else it }

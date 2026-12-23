@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
@@ -58,13 +61,23 @@ class LiveChannelEvents @Inject constructor(
     val rewardLabels: StateFlow<Map<String, RewardLabel>> = _rewardLabels.asStateFlow()
 
     /** Poll, prediction, hype train and pin events of [channelId] while collected (nothing when switched off). */
-    fun banners(channelId: String): Flow<LiveEvent> = prefs.enabled.flatMapLatest { on ->
-        if (!on || channelId.isBlank()) {
-            emptyFlow()
-        } else {
-            val topics = listOf(LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.pins(channelId))
-            merge(*topics.map { hermes.topic(it).parsed() }.toTypedArray())
-        }
+    fun banners(channelId: String): Flow<LiveEvent> =
+        whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.pins(channelId))
+
+    /** Whether live events are switched on (Settings). */
+    val enabled: Flow<Boolean> = prefs.enabled
+
+    /** Each time [channelId]'s [banners] come again after a gap (socket down): one may have ended meanwhile. */
+    fun backAfterGap(channelId: String): Flow<Unit> = hermes.watch(LiveTopics.polls(channelId))
+        .mapNotNull { (it as? TopicSignal.Live)?.on }
+        .dropWhile { !it }
+        .distinctUntilChanged()
+        .drop(1)
+        .mapNotNull { on -> if (on) Unit else null }
+
+    /** The events of [topics], all of [channelId]; none while live events are switched off. */
+    private fun whileOn(channelId: String, vararg topics: String): Flow<LiveEvent> = prefs.enabled.flatMapLatest { on ->
+        if (on && channelId.isNotBlank()) topics.map { hermes.topic(it).parsed() }.merge() else emptyFlow()
     }
 
     /** What is running in [channelId] right now (website GraphQL), or null when Twitch didn't answer. */
@@ -83,15 +96,12 @@ class LiveChannelEvents @Inject constructor(
      */
     fun chatEvents(channelId: String): Flow<ChatEvent> = merge(redemptions(channelId), liveEmotes.follow(channelId))
 
-    private fun redemptions(channelId: String): Flow<ChatEvent> = prefs.enabled.flatMapLatest { on ->
-        if (!on || channelId.isBlank()) return@flatMapLatest emptyFlow()
-        hermes.topic(LiveTopics.redemptions(channelId)).parsed().mapNotNull { e ->
-            val r = e as? LiveEvent.Redeemed ?: return@mapNotNull null
-            if (r.powerUp) return@mapNotNull null // power-ups aren't points rewards; their chat messages show them
-            remember(r.redemption.reward.id, r.redemption.reward.title, r.redemption.reward.cost)
-            if (r.inputRequired || session.account?.userId == channelId) null
-            else ChatEvent.ChannelActivity(StreamEvent.RedemptionAdded(r.redemption, r.redemption.redeemedAt))
-        }
+    private fun redemptions(channelId: String): Flow<ChatEvent> = whileOn(channelId, LiveTopics.redemptions(channelId)).mapNotNull { e ->
+        val r = e as? LiveEvent.Redeemed ?: return@mapNotNull null
+        if (r.powerUp) return@mapNotNull null // power-ups aren't points rewards; their chat messages show them
+        remember(r.redemption.reward.id, r.redemption.reward.title, r.redemption.reward.cost)
+        if (r.inputRequired || session.account?.userId == channelId) null
+        else ChatEvent.ChannelActivity(StreamEvent.RedemptionAdded(r.redemption, r.redemption.redeemedAt))
     }
 
     /**
@@ -99,10 +109,8 @@ class LiveChannelEvents @Inject constructor(
      * or sells out) and [LiveEvent.RewardUpdated] (the streamer paused it, it rested, came back in stock). Shares the
      * Hermes topic with [chatEvents]; nothing when live events are off.
      */
-    fun rewardChanges(channelId: String): Flow<LiveEvent> = prefs.enabled.flatMapLatest { on ->
-        if (!on || channelId.isBlank()) return@flatMapLatest emptyFlow()
-        hermes.topic(LiveTopics.redemptions(channelId)).parsed().filter { it is LiveEvent.RewardUpdated || (it is LiveEvent.Redeemed && !it.powerUp) }
-    }
+    fun rewardChanges(channelId: String): Flow<LiveEvent> = whileOn(channelId, LiveTopics.redemptions(channelId))
+        .filter { it is LiveEvent.RewardUpdated || (it is LiveEvent.Redeemed && !it.powerUp) }
 
     /**
      * The viewer's own channel points events ([LiveEvent.PointsEarned], [LiveEvent.ClaimAvailable]) in every channel,
@@ -147,12 +155,7 @@ class LiveChannelEvents @Inject constructor(
             if (it == null && type !in IGNORED) DebugLog.log(TAG, "Unhandled ${HermesClient.topicKind(topic)} message: ${type.take(40)}")
         }
 
-    private fun Flow<HermesEvent>.parsed(): Flow<LiveEvent> = mapNotNull { e ->
-        if (e !is HermesEvent.Message) return@mapNotNull null
-        LiveEventParser.parse(e.topic, e.type, e.payload).also {
-            if (it == null && e.type !in IGNORED) DebugLog.log(TAG, "Unhandled ${HermesClient.topicKind(e.topic)} message: ${e.type.take(40)}")
-        }
-    }
+    private fun Flow<HermesEvent>.parsed(): Flow<LiveEvent> = mapNotNull { e -> if (e is HermesEvent.Message) parse(e.topic, e.type, e.payload) else null }
 
     private fun remember(rewardId: String, title: String, cost: Long) {
         if (rewardId.isEmpty() || title.isEmpty()) return

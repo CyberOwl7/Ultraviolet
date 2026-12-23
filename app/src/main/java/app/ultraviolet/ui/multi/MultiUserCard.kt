@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.multi
 
-import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +16,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -35,9 +30,10 @@ import app.ultraviolet.ui.chat.ViewerCardHeader
 import app.ultraviolet.ui.chat.ViewerCardHistoryRow
 import app.ultraviolet.ui.chat.ViewerCardHistoryTitle
 import app.ultraviolet.ui.chat.ViewerCardUi
+import app.ultraviolet.ui.chat.rememberCardHistory
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.ChipRow
-import kotlinx.coroutines.launch
+import app.ultraviolet.ui.common.rememberCopy
 
 /**
  * The multi-view chat's user card (tap a name): who they are, how long they have followed the channel the message
@@ -49,15 +45,10 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: ChatDecor, badges: Map<String, Map<String, String>>) {
     val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val copy = rememberCopy()
     val m = card.message
     val lines = vm.lines
-    val inChat = remember(lines.size, m.userId) {
-        lines.filterIsInstance<ChatLine.Message>().filter { it.message.userId == m.userId && it.message.channelId == m.channelId }
-            .map { it.message to it.deleted }.reversed()
-    }
-    val history = remember(inChat, card.history) { (inChat + card.history).distinctBy { it.first.id } }
+    val history = rememberCardHistory(card, lines)
     LaunchedEffect(vm) {
         vm.toasts.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
@@ -89,7 +80,7 @@ internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: Ch
                         app.ultraviolet.ui.whispers.WhisperChip(m.userId, login, done)
                     }
                     AssistChip(
-                        onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(login, login))) } },
+                        onClick = { copy(login, login) },
                         label = { Text(stringResource(R.string.chat_copy_name)) },
                     )
                     AssistChip(onClick = { openProfile(login); done() }, label = { Text(stringResource(R.string.card_open_channel)) })

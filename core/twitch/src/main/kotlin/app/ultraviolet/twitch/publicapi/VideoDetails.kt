@@ -1,6 +1,6 @@
 package app.ultraviolet.twitch.publicapi
 
-import app.ultraviolet.twitch.live.obj
+import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

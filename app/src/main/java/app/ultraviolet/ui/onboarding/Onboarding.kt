@@ -131,9 +131,10 @@ class OnboardingViewModel @Inject constructor(
     /** App start: show the intro on a fresh install; an app already in use counts as having seen it. */
     fun checkIntro() = viewModelScope.launch {
         val due = prefs.introDue()
-        _intro.value = due
+        // (Not due: one asked for with showAgain stays open when the activity is made anew.)
         // A new install starts simpler: named tabs, no stats boxes. Apps already in use keep what they show.
         if (due) {
+            _intro.value = true
             home.startWithNavBarLabels()
             playback.startWithoutStats()
         }

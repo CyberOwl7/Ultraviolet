@@ -136,8 +136,8 @@ fun placeNamePaints(layout: TextLayoutResult) {
  * [userId]'s 7TV badge and paint as Settings › Chat allows them ("7TV" badge group, "7TV name paints"), or null.
  * [density] turns 7TV's CSS pixels into screen pixels for the shadow.
  */
-fun stvLook(cosmetics: ChatCosmetics?, userId: String, nameColor: Color, density: Float, showBadge: (String) -> Boolean): StvLook? {
-    val c = cosmetics?.of(userId) ?: return null
+fun stvLook(cosmetics: ChatCosmetics, userId: String, nameColor: Color, density: Float, showBadge: (String) -> Boolean): StvLook? {
+    val c = cosmetics.of(userId) ?: return null
     val badge = c.badge?.takeIf { showBadge(BadgeKinds.SEVEN_TV_SET) }
     val paint = c.paint?.takeIf { cosmetics.paints }?.let { p ->
         val image = p.imageUrl?.takeIf { p.function == PaintFunction.Url }?.let(cosmetics::paintImage)

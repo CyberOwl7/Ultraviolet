@@ -94,10 +94,6 @@ class StreamInfoState internal constructor(
     var fraction by mutableFloatStateOf(if (shown) 1f else 0f)
         private set
 
-    /** Where it is or is going. */
-    var shown: Boolean = shown
-        private set
-
     /** Pixels of drag from hidden to fully shown (the layout sets it from the measured height). */
     var range: Float = 1f
         internal set(value) {
@@ -115,7 +111,6 @@ class StreamInfoState internal constructor(
         animateTo(InfoSwipe.settle(fraction, velocityY, flingThreshold), velocityY)
 
     fun animateTo(show: Boolean, velocityY: Float = 0f) {
-        shown = show
         onSettle(show)
         settling?.cancel()
         settling = scope.launch {
@@ -125,8 +120,6 @@ class StreamInfoState internal constructor(
             }
         }
     }
-
-    fun toggle() = animateTo(!shown)
 }
 
 @Composable

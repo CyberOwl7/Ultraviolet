@@ -34,7 +34,6 @@
     <string name="drops_link_off_title">Turn off link reminders?</string>
     <string name="drops_link_off_text">You won\'t be asked to link a game account again, for any campaign. Drops that need a linked account still can\'t be collected. You can turn reminders back on in the Drops window\'s settings.</string>
     <string name="drops_link_off_confirm">Turn off</string>
-    <string name="drops_link_off_cancel">Cancel</string>
     <string name="drops_link_reminders">Remind me to link accounts</string>
     <string name="drops_link_reminders_summary">Ask when a campaign\'s drops can\'t be collected until its game account is linked</string>
     <plurals name="drops_show_hidden">

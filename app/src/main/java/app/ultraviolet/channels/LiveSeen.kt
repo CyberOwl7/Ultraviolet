@@ -3,15 +3,12 @@ package app.ultraviolet.channels
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.emotes.EmoteCacheScheduler
-import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.helix.Stream
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,35 +30,27 @@ class LiveSeen @Inject constructor(
     @ApplicationContext private val context: Context,
     private val scheduler: EmoteCacheScheduler,
 ) {
-    private val key = stringPreferencesKey("channels")
+    private val stored = StoredList(context.liveSeenStore, "channels", SeenChannel.serializer())
     private val globalsKey = longPreferencesKey("globals_checked_at")
-    private val serializer = ListSerializer(SeenChannel.serializer())
 
     /** [streams] (of followed or saved channels) are live now. */
     suspend fun record(streams: List<Stream>, now: Long = System.currentTimeMillis()) {
         scheduler.ensureStarted() // the user has channels worth pre-loading: make sure the job is scheduled
         if (streams.isEmpty()) return
-        edit { list -> merge(list, streams.map { SeenChannel(it.userId, it.userLogin, lastLive = now) }, now) }
+        stored.edit { list -> merge(list, streams.map { SeenChannel(it.userId, it.userLogin, lastLive = now) }, now) }
     }
 
     /** The emotes of [id] were pre-loaded at [now]. */
     suspend fun markChecked(id: String, now: Long = System.currentTimeMillis()) =
-        edit { list -> list.map { if (it.id == id) it.copy(checkedAt = now) else it } }
+        stored.edit { list -> list.map { if (it.id == id) it.copy(checkedAt = now) else it } }
 
-    suspend fun all(): List<SeenChannel> = read(context.liveSeenStore.data.first()[key])
+    suspend fun all(): List<SeenChannel> = stored.items.first()
 
     /** When the global emote sets were last pre-loaded (0 = never). */
     suspend fun globalsCheckedAt(): Long = context.liveSeenStore.data.first()[globalsKey] ?: 0L
 
     suspend fun markGlobalsChecked(now: Long = System.currentTimeMillis()) {
         context.liveSeenStore.edit { it[globalsKey] = now }
-    }
-
-    private fun read(json: String?): List<SeenChannel> =
-        json?.let { runCatching { TwitchJson.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()
-
-    private suspend fun edit(change: (List<SeenChannel>) -> List<SeenChannel>) {
-        context.liveSeenStore.edit { prefs -> prefs[key] = TwitchJson.encodeToString(serializer, change(read(prefs[key]))) }
     }
 
     companion object {

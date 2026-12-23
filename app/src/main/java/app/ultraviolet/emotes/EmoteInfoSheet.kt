@@ -1,6 +1,5 @@
 package app.ultraviolet.emotes
 
-import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,12 +34,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,8 +45,8 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteProvider
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.rememberCopy
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.launch
 
 /**
  * Shows the info sheet for emotes tapped in chat ([EmoteTaps]). Put one on each screen that shows chat (the channel
@@ -73,8 +69,7 @@ fun EmoteInfoSheet(tap: EmoteTap, emotes: ChatEmotes, onDismiss: () -> Unit) {
     }
     val usage by emotes.usage.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val copy = rememberCopy()
     val emote = details?.emote ?: tap.emote
 
     // A short screen (a phone in landscape): the sheet opens all the way (half-open, only the image showed and the
@@ -141,7 +136,7 @@ fun EmoteInfoSheet(tap: EmoteTap, emotes: ChatEmotes, onDismiss: () -> Unit) {
                     leadingIcon = { Icon(if (favorite) Icons.Default.Star else Icons.Outlined.StarBorder, null) },
                 )
                 AssistChip(
-                    onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(emote.name, emote.name))) } },
+                    onClick = { copy(emote.name, emote.name) },
                     label = { Text(stringResource(R.string.emote_info_copy)) },
                     leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
                 )

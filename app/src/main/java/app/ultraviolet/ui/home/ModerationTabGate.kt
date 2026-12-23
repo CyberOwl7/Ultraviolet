@@ -7,8 +7,7 @@ import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.latestArchiveDate
 import app.ultraviolet.twitch.orElse
-import java.time.Instant
-import java.time.format.DateTimeParseException
+import app.ultraviolet.ui.common.epochMillis
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -64,12 +63,7 @@ class ModerationTabGate @Inject constructor(
 
         /** Whether an ISO-8601 time ([iso], e.g. a video's created_at) is within [days] days before [nowMs]. */
         fun isRecent(iso: String?, nowMs: Long, days: Long = ACTIVE_DAYS): Boolean {
-            if (iso.isNullOrBlank()) return false
-            val t = try {
-                Instant.parse(iso).toEpochMilli()
-            } catch (_: DateTimeParseException) {
-                return false
-            }
+            val t = epochMillis(iso) ?: return false
             return nowMs - t <= days * 24 * 3600 * 1000L
         }
     }

@@ -1,21 +1,15 @@
 package app.ultraviolet.twitch.gql
 
-import app.ultraviolet.twitch.TwitchJson
-import app.ultraviolet.twitch.await
-import app.ultraviolet.twitch.gqlRequest
+import app.ultraviolet.twitch.gqlQuery
+import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.playback.PlaybackResolver
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import app.ultraviolet.twitch.randomHexId
+import app.ultraviolet.twitch.str
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
-import java.io.IOException
-import java.util.UUID
 
 /** How a follow or unfollow through Twitch's website API went. */
 sealed interface FollowResult {
@@ -54,7 +48,7 @@ class GqlFollows(
     private val webToken: () -> String?,
     private val gqlUrl: String = "https://gql.twitch.tv/gql",
     private val clientId: String = PlaybackResolver.WEB_PLAYER_CLIENT_ID,
-    private val deviceId: String = UUID.randomUUID().toString().replace("-", ""),
+    private val deviceId: String = randomHexId(),
     /** Opt-in test: a `Client-Integrity` token copied from Twitch's page, sent along when there is one. */
     private val integrity: () -> IntegrityToken? = { null },
     /** Automatic integrity tokens from Twitch's page ([withIntegrity]); none when null. */
@@ -70,31 +64,22 @@ class GqlFollows(
         field: String,
         query: String,
         channelId: String,
-        extra: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
+        extra: JsonObjectBuilder.() -> Unit,
     ): FollowResult {
         val token = webToken()?.takeIf { it.isNotBlank() } ?: return FollowResult.NoWebLogin
-        val body = buildJsonObject {
-            put("query", query)
-            putJsonObject("variables") {
-                putJsonObject("input") {
-                    put("targetID", channelId)
-                    extra()
-                }
+        val body = gqlQuery(query) {
+            putJsonObject("input") {
+                put("targetID", channelId)
+                extra()
             }
         }
-        return withIntegrity<FollowResult>(integrity(), integrityGrab, refused = { it == FollowResult.NeedsIntegrity }) { integrityToken ->
-            val request = gqlRequest(
-                gqlUrl,
-                integrityToken?.clientId ?: clientId,
-                body,
-                auth = token,
-                headers = mapOf("X-Device-Id" to deviceId) + integrityToken?.headers().orEmpty(),
-            )
-            try {
-                val (code, text) = http.newCall(request).await().use { it.code to it.body.string() }
-                parse(field, code, text)
-            } catch (e: IOException) {
-                FollowResult.Failed(e.message ?: "Network error")
+        return when (val answer = http.signedGql(gqlUrl, clientId, body, token, deviceId, integrity(), integrityGrab)) {
+            SignedAnswer.LoginRejected -> FollowResult.WebLoginRejected
+            SignedAnswer.NeedsIntegrity -> FollowResult.NeedsIntegrity
+            is SignedAnswer.Failed -> FollowResult.Failed(answer.reason)
+            is SignedAnswer.Data -> {
+                val result = answer.data?.obj(field) ?: return FollowResult.Failed("Twitch refused it")
+                result.obj("error")?.str("code")?.let { FollowResult.Failed(it) } ?: FollowResult.Success
             }
         }
     }
@@ -111,28 +96,5 @@ class GqlFollows(
               unfollowUser(input: ${'$'}input) { follow { followedAt } }
             }
         """.trimIndent()
-
-        /** Reads Twitch's answer to a follow/unfollow mutation. */
-        fun parse(field: String, status: Int, text: String): FollowResult {
-            if (status == 401 || status == 403) return FollowResult.WebLoginRejected
-            val root = runCatching { TwitchJson.parseToJsonElement(text).jsonObject }.getOrNull()
-                ?: return FollowResult.Failed("Twitch answered $status")
-            val errors = (root["errors"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-            val codes = errors.map { e ->
-                ((e["extensions"] as? JsonObject)?.get("code")?.jsonPrimitive?.contentOrNull ?: "") + " " +
-                    (e["message"]?.jsonPrimitive?.contentOrNull ?: "")
-            }
-            if (codes.any { "integrity" in it.lowercase() }) return FollowResult.NeedsIntegrity
-            if (codes.any { c -> listOf("unauthorized", "unauthenticated", "forbidden").any { it in c.lowercase() } }) {
-                return FollowResult.WebLoginRejected
-            }
-            if (errors.isNotEmpty()) return FollowResult.Failed(codes.first().trim().ifEmpty { "Twitch refused it" })
-            if (status !in 200..299) return FollowResult.Failed("Twitch answered $status")
-            val result = (root["data"] as? JsonObject)?.get(field) as? JsonObject
-                ?: return FollowResult.Failed("Twitch refused it")
-            val errorCode = (result["error"] as? JsonObject)?.get("code")?.jsonPrimitive?.contentOrNull
-            if (errorCode != null) return FollowResult.Failed(errorCode)
-            return FollowResult.Success
-        }
     }
 }

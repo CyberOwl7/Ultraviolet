@@ -9,9 +9,6 @@
     <string name="stream_tab_raid">Raid</string>
     <string name="stream_tab_activity">Activity</string>
     <string name="stream_tab_obs">OBS</string>
-    <string name="stream_delete">Delete</string>
-    <string name="stream_refresh">Refresh</string>
-    <string name="stream_retry">Try again</string>
 
     <!-- Errors -->
     <string name="stream_error_unauthorized">Twitch refused this: the login lacks a permission. Log out and log in again.</string>
@@ -64,7 +61,6 @@
     <string name="info_presets_empty">Save the title, category and tags you use often, then fill them in with one tap.</string>
     <string name="info_preset_save">Save as preset</string>
     <string name="info_preset_name">Preset name</string>
-    <string name="info_preset_save_button">Save</string>
     <string name="info_preset_delete">Delete preset</string>
     <string name="info_preset_delete_text">Delete the preset “%1$s”?</string>
     <string name="stream_preset_applied">“%1$s” filled in. Tap Update stream to use it.</string>

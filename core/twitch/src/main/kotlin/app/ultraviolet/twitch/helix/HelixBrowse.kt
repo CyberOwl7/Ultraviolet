@@ -1,5 +1,6 @@
 package app.ultraviolet.twitch.helix
 
+import app.ultraviolet.twitch.TwitchApiException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -37,17 +38,13 @@ data class Video(
 
 /** The most watched categories right now. `GET /games/top`. */
 suspend fun HelixClient.getTopGames(first: Int = 30, after: String? = null): HelixPage<Category> =
-    get("games/top") {
-        addQueryParameter("first", first.coerceIn(1, 100).toString())
-        after?.let { addQueryParameter("after", it) }
-    }
+    get("games/top") { page(after, first) }
 
 /** Live streams in any of [gameIds] (up to 100), most viewers first. `GET /streams?game_id=`. */
 suspend fun HelixClient.getStreamsByGames(gameIds: List<String>, first: Int = 30, after: String? = null): HelixPage<Stream> =
     get("streams") {
         gameIds.take(100).forEach { addQueryParameter("game_id", it) }
-        addQueryParameter("first", first.coerceIn(1, 100).toString())
-        after?.let { addQueryParameter("after", it) }
+        page(after, first)
     }
 
 /**
@@ -62,8 +59,7 @@ suspend fun HelixClient.getFollowedChannels(
     get("channels/followed") {
         addQueryParameter("user_id", userId)
         broadcasterId?.let { addQueryParameter("broadcaster_id", it) }
-        addQueryParameter("first", "100")
-        after?.let { addQueryParameter("after", it) }
+        page(after)
     }
 
 /** Every channel [userId] follows (all pages, at most [max]). */
@@ -76,15 +72,10 @@ suspend fun HelixClient.isFollowing(userId: String, broadcasterId: String): Bool
 
 /**
  * When [userId] last streamed with past broadcasts (VODs) on: the newest archive video's creation time (ISO 8601),
- * or null when there is none (never streamed, VODs off, or all deleted). `GET /videos?type=archive&first=1`.
+ * or null when there is none (never streamed, VODs off, or all deleted).
  */
 suspend fun HelixClient.latestArchiveDate(userId: String): String? =
-    get<HelixPage<Video>>("videos") {
-        addQueryParameter("user_id", userId)
-        addQueryParameter("type", "archive")
-        addQueryParameter("sort", "time")
-        addQueryParameter("first", "1")
-    }.data.firstOrNull()?.createdAt?.ifBlank { null }
+    getVideos(userId, type = "archive", first = 1).data.firstOrNull()?.createdAt?.ifBlank { null }
 
 /** One planned stream from a channel's schedule. Times are ISO-8601 (UTC); [canceledUntil] is set when skipped. */
 @Serializable
@@ -123,7 +114,7 @@ suspend fun HelixClient.getSchedule(broadcasterId: String, first: Int = 5): Chan
         addQueryParameter("broadcaster_id", broadcasterId)
         addQueryParameter("first", first.coerceIn(1, 25).toString())
     }.data
-} catch (e: app.ultraviolet.twitch.TwitchApiException) {
+} catch (e: TwitchApiException) {
     if (e.status == 404) null else throw e
 }
 
@@ -136,8 +127,7 @@ suspend fun HelixClient.getVideos(userId: String, type: String = "all", first: I
         addQueryParameter("user_id", userId)
         addQueryParameter("type", type)
         addQueryParameter("sort", "time")
-        addQueryParameter("first", first.coerceIn(1, 100).toString())
-        after?.let { addQueryParameter("after", it) }
+        page(after, first)
     }
 
 /**
@@ -155,6 +145,5 @@ suspend fun HelixClient.getChannelClips(
         addQueryParameter("broadcaster_id", broadcasterId)
         startedAt?.let { addQueryParameter("started_at", it) }
         endedAt?.let { addQueryParameter("ended_at", it) }
-        addQueryParameter("first", first.coerceIn(1, 100).toString())
-        after?.let { addQueryParameter("after", it) }
+        page(after, first)
     }

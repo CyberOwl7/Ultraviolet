@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.net.toUri
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -22,6 +21,7 @@ import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.follows.Follows
+import app.ultraviolet.notify.openInApp
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.helix.Stream
@@ -136,12 +136,9 @@ object LiveWidget {
 
     /** Opens [login]'s channel, or the app (null). */
     private fun open(context: Context, login: String?): PendingIntent {
-        val intent = if (login != null) {
-            Intent(Intent.ACTION_VIEW, twitchChannelUrl(login).toUri(), context, MainActivity::class.java)
-        } else {
-            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-        return PendingIntent.getActivity(context, login?.hashCode() ?: 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (login != null) return openInApp(context, twitchChannelUrl(login), login.hashCode())
+        val app = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return PendingIntent.getActivity(context, 0, app, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 }
 

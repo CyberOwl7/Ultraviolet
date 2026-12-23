@@ -8,12 +8,10 @@
     <string name="update_up_to_date">You have the newest version.</string>
     <string name="update_available">Ultraviolet %1$s is available</string>
     <string name="update_install">Update</string>
-    <string name="update_retry">Try again</string>
     <string name="update_check_now">Check for updates</string>
     <string name="update_downloading">Downloading %1$s…</string>
     <string name="update_installing">Waiting for Android\'s installer. The app closes when it\'s done, and a notification opens it again.</string>
     <string name="update_install_again">Start the install again</string>
-    <string name="update_close">Close</string>
     <string name="update_chip">Update %1$s</string>
     <string name="update_later">Later</string>
     <string name="update_skip">Skip this version</string>
@@ -28,7 +26,6 @@
     <string name="update_token_set">Saved, encrypted on this phone. Never included in backups.</string>
     <string name="update_token_add">Add</string>
     <string name="update_token_change">Change</string>
-    <string name="update_token_save">Save</string>
     <string name="update_token_remove">Remove</string>
     <string name="update_token_help">Updates work without a token. A token raises GitHub\'s limit for checks from your network, and is needed only if the repository is private. To make one: github.com › Settings › Developer settings › Fine-grained tokens, repository CyberOwl7/Ultraviolet, permission "Contents: Read-only". It is only sent to api.github.com.</string>
     <string name="update_fail_needs_token">GitHub didn\'t find the releases. If the repository is private, add a GitHub token below.</string>

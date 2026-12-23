@@ -150,7 +150,9 @@ class SevenTvEventApi(
     private suspend fun connectionLoop() {
         while (currentCoroutineContext().isActive) {
             val s = TextSocket.open(http, url)
+            val own = currentCoroutineContext()
             synchronized(lock) {
+                if (!own.isActive) return@synchronized // stopped meanwhile: another loop's may be there already
                 socket = s
                 ready = false
             }
@@ -166,8 +168,10 @@ class SevenTvEventApi(
             }
             s.close()
             synchronized(lock) {
-                if (socket === s) socket = null
-                ready = false
+                if (socket === s) {
+                    socket = null
+                    ready = false
+                }
             }
             val wait = if (reason == RECONNECT) 0 else reconnect.nextWaitSeconds()
             log("7TV EventAPI disconnected ($reason); retrying in $wait s")
@@ -188,6 +192,7 @@ class SevenTvEventApi(
                     heartbeatMs = d?.long("heartbeat_interval")?.takeIf { it in 5_000..300_000 } ?: DEFAULT_HEARTBEAT_MS
                     onHello()
                     synchronized(lock) {
+                        if (socket !== s) return@synchronized
                         ready = true
                         refs.keys.forEach { s.send(op(SUBSCRIBE, it)) }
                     }

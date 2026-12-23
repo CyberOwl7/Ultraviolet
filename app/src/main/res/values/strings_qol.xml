@@ -82,7 +82,6 @@
     <string name="multi_remove">Remove</string>
     <string name="multi_reset">Reset multi-view</string>
     <string name="multi_reset_done">Multi-view reset</string>
-    <string name="multi_reset_undo">Undo</string>
     <string name="multi_cleared">Multi-view cleared</string>
     <string name="multi_add_to">Add to multi-view</string>
     <plurals name="multi_watch_together">

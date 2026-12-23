@@ -18,23 +18,19 @@ import kotlinx.serialization.Serializable
  * Extensions in this file (not in HelixClient.kt) so the emote work stays out of the shared client file.
  */
 suspend fun HelixClient.getUserEmotes(userId: String, broadcasterId: String? = null, maxPages: Int = 100): List<Emote> {
-    val own = ArrayList<Emote>()
-    val other = ArrayList<Emote>()
+    val emotes = ArrayList<Emote>()
     var cursor: String? = null
     var pages = 0
     do {
-        val page = get<UserEmotesPage>("chat/emotes/user") {
+        val page = get<EmotesPage>("chat/emotes/user") {
             addQueryParameter("user_id", userId)
             broadcasterId?.let { addQueryParameter("broadcaster_id", it) }
             cursor?.let { addQueryParameter("after", it) }
         }
-        val template = page.template.ifEmpty { TEMPLATE }
-        for (emote in page.data) {
-            val e = emote.toEmote(template)
-            if (broadcasterId != null && e.ownerId == broadcasterId) own += e else other += e
-        }
+        emotes += page.emotes { ownerOrNull(it.ownerId) }
         cursor = page.pagination?.cursor?.takeIf { it.isNotEmpty() && page.data.isNotEmpty() }
     } while (cursor != null && ++pages < maxPages)
+    val (own, other) = emotes.partition { broadcasterId != null && it.ownerId == broadcasterId }
     return (own + other).distinctBy { it.id }
 }
 
@@ -43,18 +39,12 @@ suspend fun HelixClient.getUserEmotes(userId: String, broadcasterId: String? = n
  * emotes and follower emotes, whether or not the user may use them. For the emote info sheet ("Tier 2 sub emote of
  * …") and to download the channel's emote images ahead of time.
  */
-suspend fun HelixClient.getChannelEmotes(broadcasterId: String): List<Emote> {
-    val page = get<ChannelEmotesPage>("chat/emotes") { addQueryParameter("broadcaster_id", broadcasterId) }
-    val template = page.template.ifEmpty { TEMPLATE }
-    return page.data.map { it.toEmote(template, broadcasterId) }
-}
+suspend fun HelixClient.getChannelEmotes(broadcasterId: String): List<Emote> =
+    get<EmotesPage>("chat/emotes") { addQueryParameter("broadcaster_id", broadcasterId) }.emotes { broadcasterId }
 
 /** Twitch's global emotes (`GET /chat/emotes/global`). */
-suspend fun HelixClient.getGlobalEmotes(): List<Emote> {
-    val page = get<ChannelEmotesPage>("chat/emotes/global")
-    val template = page.template.ifEmpty { TEMPLATE }
-    return page.data.map { it.toEmote(template, null).copy(type = it.emoteType.ifEmpty { "globals" }) }
-}
+suspend fun HelixClient.getGlobalEmotes(): List<Emote> =
+    get<EmotesPage>("chat/emotes/global").emotes { null }.map { if (it.type.isEmpty()) it.copy(type = "globals") else it }
 
 /** Twitch's own CDN URL for emote [id]; "default" is the animated version where there is one, as chat uses it. */
 fun twitchEmoteUrl(id: String, animated: Boolean, scale: Int = 2, dark: Boolean = true): String =
@@ -66,57 +56,37 @@ private fun ownerOrNull(ownerId: String): String? = ownerId.takeUnless { it.isEm
 private fun String.fill(id: String, format: String, theme: String, scale: String) =
     replace("{{id}}", id).replace("{{format}}", format).replace("{{theme_mode}}", theme).replace("{{scale}}", scale)
 
-private fun twitchEmote(
-    id: String,
-    name: String,
-    formats: List<String>,
-    template: String,
-    ownerId: String?,
-    type: String,
-    tier: String,
-): Emote {
-    // Same URLs as chat uses for Twitch emotes (Fragment.Emote.url), so the image cache is shared: "default" is
-    // the animated GIF where there is one. Twitch's GIFs animate on every Android version.
-    val animated = "animated" in formats
-    val urls = listOf("1.0", "2.0", "3.0").map { template.fill(id, if (animated) "default" else "static", "dark", it) }
-    return Emote(
-        name, id, EmoteProvider.Twitch, animated = animated, zeroWidth = false, width = 28, height = 28, urls = urls,
-        ownerId = ownerId, type = type, tier = tier,
-    )
+/** The page's emotes; [owner] says which channel each belongs to (null: none). */
+private inline fun EmotesPage.emotes(owner: (HelixEmote) -> String?): List<Emote> {
+    val template = template.ifEmpty { TEMPLATE }
+    return data.map { e ->
+        // Same URLs as chat uses for Twitch emotes (Fragment.Emote.url), so the image cache is shared: "default" is
+        // the animated GIF where there is one. Twitch's GIFs animate on every Android version.
+        val animated = "animated" in e.format
+        val urls = listOf("1.0", "2.0", "3.0").map { template.fill(e.id, if (animated) "default" else "static", "dark", it) }
+        Emote(
+            e.name, e.id, EmoteProvider.Twitch, animated = animated, zeroWidth = false, width = 28, height = 28, urls = urls,
+            ownerId = owner(e), type = e.emoteType, tier = e.tier,
+        )
+    }
 }
-
-private fun HelixUserEmote.toEmote(template: String): Emote =
-    twitchEmote(id, name, format, template, ownerOrNull(ownerId), emoteType, "")
-
-private fun HelixChannelEmote.toEmote(template: String, broadcasterId: String?): Emote =
-    twitchEmote(id, name, format, template, broadcasterId, emoteType, tier)
 
 private const val TEMPLATE = "https://static-cdn.jtvnw.net/emoticons/v2/{{id}}/{{format}}/{{theme_mode}}/{{scale}}"
 
 @Serializable
-internal data class UserEmotesPage(
-    val data: List<HelixUserEmote> = emptyList(),
+internal data class EmotesPage(
+    val data: List<HelixEmote> = emptyList(),
     val template: String = "",
     val pagination: HelixPage.Pagination? = null,
 )
 
+/** [ownerId] comes with a user's emotes, [tier] with a channel's. */
 @Serializable
-internal data class HelixUserEmote(
-    val id: String,
-    val name: String,
-    val format: List<String> = emptyList(),
-    @SerialName("owner_id") val ownerId: String = "",
-    @SerialName("emote_type") val emoteType: String = "",
-)
-
-@Serializable
-internal data class ChannelEmotesPage(val data: List<HelixChannelEmote> = emptyList(), val template: String = "")
-
-@Serializable
-internal data class HelixChannelEmote(
+internal data class HelixEmote(
     val id: String,
     val name: String,
     val format: List<String> = emptyList(),
     val tier: String = "",
+    @SerialName("owner_id") val ownerId: String = "",
     @SerialName("emote_type") val emoteType: String = "",
 )

@@ -100,7 +100,9 @@ class BttvSocket(
     private suspend fun connectionLoop() {
         while (currentCoroutineContext().isActive) {
             val s = TextSocket.open(http, url)
+            val own = currentCoroutineContext()
             synchronized(lock) {
+                if (!own.isActive) return@synchronized // stopped meanwhile: another loop's may be there already
                 socket = s
                 refs.keys.forEach { s.send(message("join_channel", it)) } // queued by OkHttp until open
             }

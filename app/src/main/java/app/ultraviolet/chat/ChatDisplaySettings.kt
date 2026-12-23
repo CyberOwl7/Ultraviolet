@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.settings.enumOr
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -144,9 +145,6 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
         val now = p[hiddenSetsKey].orEmpty()
         p[hiddenSetsKey] = if (hidden) now + setId else now - setId
     }
-
-    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
-        name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
 
     companion object {
         const val MIN_BADGE_SCALE = 0.7f

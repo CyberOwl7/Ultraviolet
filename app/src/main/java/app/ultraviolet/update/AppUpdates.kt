@@ -361,7 +361,7 @@ class AppUpdates @Inject constructor(
     }
 
     /** Whether Android lets the app install APKs (Settings › Apps › Special access › Install unknown apps). */
-    fun canInstall(): Boolean = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+    fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     companion object {
         const val TOKEN_STORE = "update_token"

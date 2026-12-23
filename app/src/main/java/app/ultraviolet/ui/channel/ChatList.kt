@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Block
@@ -62,7 +61,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
@@ -80,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.ui.common.MenuEntry
+import app.ultraviolet.ui.theme.isDark
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -118,7 +117,8 @@ class ChatModHooks(
 fun ChatList(
     lines: List<ChatLine>,
     badges: Map<String, String>,
-    onReply: (ChatMessage) -> Unit,
+    /** Null where one can't write: a guest, a past video's chat. */
+    onReply: ((ChatMessage) -> Unit)?,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 14.sp,
     mod: ChatModHooks? = null,
@@ -257,6 +257,7 @@ private fun EarlierRow(state: EarlierState, fontSize: TextUnit, onLoad: () -> Un
             EarlierState.Done -> Text(
                 stringResource(R.string.chat_earlier_none),
                 fontSize = fontSize,
+                lineHeight = fontSize * LINE_HEIGHT,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.outline,
             )
@@ -290,12 +291,12 @@ private fun MessageRow(
     line: ChatLine.Message,
     badges: Map<String, String>,
     fontSize: TextUnit,
-    onReply: (ChatMessage) -> Unit,
+    onReply: ((ChatMessage) -> Unit)?,
     mod: ChatModHooks?,
     decor: ChatDecor,
 ) {
     val m = line.message
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dark = MaterialTheme.colorScheme.isDark
     val nameColor = remember(m.color, m.userId, dark) { readableNameColor(m.color, m.userId, dark) }
     val muted = MaterialTheme.colorScheme.outline
 
@@ -339,7 +340,7 @@ private fun MessageRow(
             if (m.rewardId != null) RedemptionHeader(m, line.count, decor, fontSize)
             else powerUpOf(m.messageType)?.let { PowerUpHeader(it, m, decor, fontSize) }
             m.reply?.let { r ->
-                ChatLabel(AnnotatedString("↪ @${r.parentUserLogin}: ${r.parentText}"), fontSize, muted)
+                ChatLabel("↪ @${r.parentUserLogin}: ${r.parentText}", fontSize, muted)
             }
             ChatLineBody(text, inline, fontSize, onTextLayout = { layout = it }, modifier = Modifier.onPlaced { textTop = it.positionInParent().y })
             if (!line.deleted) decor.messageExtra?.invoke(m)
@@ -363,10 +364,10 @@ private fun MessageMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     m: ChatMessage,
-    onReply: (ChatMessage) -> Unit,
+    onReply: ((ChatMessage) -> Unit)?,
     mod: ChatModHooks?,
     canAct: Boolean,
-    decor: ChatDecor = ChatDecor(),
+    decor: ChatDecor,
 ) {
     AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         MessageMenuExtras(m, onDismiss, onReply, decor, showUserCard = mod == null)
@@ -376,7 +377,7 @@ private fun MessageMenu(
         MenuEntry(R.string.mod_pin_ellipsis, Icons.Default.PushPin) { onDismiss(); mod.onPin(m) }
         if (!canAct) return@AppDropdownMenu
         MenuEntry(R.string.mod_warn_ellipsis, Icons.Default.Warning) { onDismiss(); mod.onWarn(m) }
-        MenuEntry(R.string.mod_delete_message, Icons.Default.Delete) { onDismiss(); mod.onDelete(m) }
+        MenuEntry(R.string.delete, Icons.Default.Delete) { onDismiss(); mod.onDelete(m) }
         MenuEntry(R.string.mod_timeout_10m, Icons.Default.Timer) { onDismiss(); mod.onTimeout(m) }
         MenuEntry(R.string.mod_ban_ellipsis, Icons.Default.Block) { onDismiss(); mod.onBan(m) }
         MenuEntry(R.string.mod_wave_menu, Icons.Default.Groups) { onDismiss(); mod.onBotWave(m) }
@@ -435,7 +436,7 @@ private fun SwipeActions(enabled: Boolean, onSwipeRight: () -> Unit, onSwipeLeft
             ) {
                 if (right) {
                     Icon(Icons.Default.Delete, null)
-                    Text(stringResource(R.string.mod_delete_message), Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.delete), Modifier.padding(start = 6.dp))
                 } else {
                     Text(stringResource(R.string.mod_timeout_10m), Modifier.padding(end = 6.dp))
                     Icon(Icons.Default.Timer, null)
@@ -491,12 +492,13 @@ private fun SystemRow(line: ChatLine.System, fontSize: TextUnit) {
         Text(
             line.text,
             fontSize = fontSize,
+            lineHeight = fontSize * LINE_HEIGHT,
             fontStyle = FontStyle.Italic,
             color = if (line.important) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
         )
         when (line.action) {
             app.ultraviolet.playback.NoteAction.Relogin ->
-                androidx.compose.material3.TextButton(onClick = actions.openRelogin) {
+                TextButton(onClick = actions.openRelogin) {
                     Text(stringResource(R.string.relogin_note_action))
                 }
             null -> Unit

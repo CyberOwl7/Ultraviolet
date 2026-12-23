@@ -2,6 +2,7 @@ package app.ultraviolet.ui.multi
 
 import android.content.res.Configuration
 import androidx.annotation.OptIn
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -16,8 +17,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -54,7 +53,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Hearing
@@ -81,7 +79,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -113,15 +110,18 @@ import androidx.media3.ui.compose.ContentFrame
 import app.ultraviolet.R
 import app.ultraviolet.multi.MultiLayout
 import app.ultraviolet.multi.MultiStreams
+import app.ultraviolet.playback.ConnectionStatus
 import app.ultraviolet.playback.Ear
 import app.ultraviolet.ui.common.Avatar
+import app.ultraviolet.ui.common.ChoiceMenuItem
 import app.ultraviolet.ui.common.LabelBadge
 import app.ultraviolet.ui.common.LightStatusBarIcons
+import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.secondsLeft
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 
 /**
  * Several streams at once: Grid, Focus (one large) or Stack. Tap a stream to hear only it; its speaker icon adds it to
@@ -161,7 +161,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
         onDispose { view.keepScreenOn = false }
     }
 
-    LightStatusBarIcons(activity)
+    LightStatusBarIcons()
     Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().imePadding()
             // Landscape: the camera cutout sits at a side; keep the tiles' names and the chat box clear of it.
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
@@ -203,7 +203,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                 IconButton(onClick = { chat = !chat }, enabled = tiles.isNotEmpty()) {
                     Icon(
                         if (chat) Icons.AutoMirrored.Filled.Chat else Icons.AutoMirrored.Outlined.Chat,
-                        stringResource(if (chat) R.string.multi_chat_hide else R.string.multi_chat_show),
+                        stringResource(if (chat) R.string.hide_chat else R.string.show_chat),
                     )
                 }
                 IconButton(onClick = { adding = true }, enabled = tiles.size < MultiStreams.MAX) {
@@ -225,7 +225,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = vm::undoResetNow) { Text(stringResource(R.string.multi_reset_undo), color = MaterialTheme.colorScheme.inversePrimary) }
+                TextButton(onClick = vm::undoResetNow) { Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary) }
             }
         }
         MultiChatSplit(
@@ -304,35 +304,26 @@ private fun MultiLayoutBox(
                 Row(fitted(ratio), horizontalArrangement = gap) {
                     tile(main, Modifier.weight(FOCUS_SLOTS.toFloat()).fillMaxHeight())
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap) {
-                        StripSlots(rest.size) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
+                        StripSlots(rest.size, { Modifier.weight(it) }) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
                     }
                 }
             } else {
                 Column(fitted(ratio), verticalArrangement = gap) {
                     tile(main, Modifier.weight(FOCUS_SLOTS.toFloat()).fillMaxWidth())
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = gap) {
-                        StripSlots(rest.size) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
+                        StripSlots(rest.size, { Modifier.weight(it) }) { rest.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
                     }
                 }
             }
         }
-        layout == MultiLayout.Stack -> {
-            if (landscape) {
-                Row(fitted(ratio), horizontalArrangement = gap) {
-                    tiles.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
-                }
-            } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = gap) {
-                    tiles.forEach { tile(it, Modifier.fillMaxWidth().aspectRatio(TILE)) }
-                }
+        layout == MultiLayout.Stack && !landscape ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                tiles.forEach { tile(it, Modifier.fillMaxWidth().aspectRatio(TILE)) }
             }
-        }
-        // Grid: two in a line (side by side in landscape, stacked in portrait), then 2×2.
-        n == 2 -> if (landscape) {
+        // The Grid has two in a line (side by side in landscape, as the Stack; one over the other in portrait), then 2×2.
+        layout == MultiLayout.Stack || (n == 2 && landscape) ->
             Row(fitted(ratio), horizontalArrangement = gap) { tiles.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) } }
-        } else {
-            Column(fitted(ratio), verticalArrangement = gap) { tiles.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
-        }
+        n == 2 -> Column(fitted(ratio), verticalArrangement = gap) { tiles.forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) } }
         else -> Column(fitted(ratio), verticalArrangement = gap) {
             tiles.chunked(2).forEach { pair ->
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = gap) {
@@ -349,22 +340,31 @@ private fun fitted(ratio: Float) = Modifier.fillMaxSize().wrapContentSize(Alignm
 
 /**
  * The Focus strip's [FOCUS_SLOTS] equal slots, [used] of them filled by [content] (weight 1 each) and the rest split as
- * empty space on both sides, so the small tiles stay centred and the same size; Fit letterboxes the 2dp gaps.
+ * empty space on both sides ([weight] is the row's or column's), so the small tiles stay centred and the same size; Fit
+ * letterboxes the 2dp gaps.
  */
 @Composable
-private fun RowScope.StripSlots(used: Int, content: @Composable RowScope.() -> Unit) {
+private fun StripSlots(used: Int, weight: (Float) -> Modifier, content: @Composable () -> Unit) {
     val spare = (FOCUS_SLOTS - used) / 2f
-    if (spare > 0f) Box(Modifier.weight(spare))
+    if (spare > 0f) Box(weight(spare))
     content()
-    if (spare > 0f) Box(Modifier.weight(spare))
+    if (spare > 0f) Box(weight(spare))
 }
 
+/** Why a tile doesn't play ([text]), with a [button] to go on. */
 @Composable
-private fun ColumnScope.StripSlots(used: Int, content: @Composable ColumnScope.() -> Unit) {
-    val spare = (FOCUS_SLOTS - used) / 2f
-    if (spare > 0f) Box(Modifier.weight(spare))
-    content()
-    if (spare > 0f) Box(Modifier.weight(spare))
+private fun TileStopped(text: String, @StringRes button: Int, onClick: () -> Unit, modifier: Modifier) {
+    Column(modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        TextButton(onClick = onClick) { Text(stringResource(button), color = Color.White, maxLines = 1) }
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -404,21 +404,15 @@ private fun StreamTile(
             } else {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center).size(32.dp))
             }
-            TileStatus.Offline, TileStatus.Failed -> Column(
-                Modifier.align(Alignment.Center).padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    stringResource(if (tile.status == TileStatus.Offline) R.string.multi_offline else R.string.multi_failed, tile.displayName),
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                TextButton(onClick = { vm.retry(tile.login) }) { Text(stringResource(R.string.try_again), color = Color.White, maxLines = 1) }
+            TileStatus.Offline, TileStatus.Failed -> TileStopped(
+                stringResource(if (tile.status == TileStatus.Offline) R.string.multi_offline else R.string.multi_failed, tile.displayName),
+                R.string.try_again, onClick = { vm.retry(tile.login) }, Modifier.align(Alignment.Center),
+            )
+            TileStatus.Playing -> if (tile.connection == ConnectionStatus.DataSaver) {
+                TileStopped(stringResource(R.string.data_saver_paused), R.string.data_saver_play_anyway, onClick = vm::playAnyway, Modifier.align(Alignment.Center))
+            } else if (tile.adBreak) {
+                AdBreakNotice(tile.adEndsAtMillis, Modifier.align(Alignment.Center))
             }
-            TileStatus.Playing -> if (tile.adBreak) AdBreakNotice(tile.adEndsAtMillis, Modifier.align(Alignment.Center))
         }
         // Along the bottom, side by side so they never overlap on a narrow tile: the backup copy filling an ad break
         // (as the single stream shows) on the left, connection trouble (the tile's PlaybackResilience) or the
@@ -511,18 +505,10 @@ private fun TileMenu(
 ) {
     AppDropdownMenu(expanded, onDismissRequest = onDismiss, fromEdge = 8.dp) {
         if (!heard || heardCount > 1) {
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_listen)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, null) },
-                onClick = { onDismiss(); vm.listenTo(tile.login) },
-            )
+            MenuEntry(R.string.multi_listen, Icons.AutoMirrored.Filled.VolumeUp) { onDismiss(); vm.listenTo(tile.login) }
         }
         if (count > 1) {
-            AppMenuItem(
-                text = { Text(stringResource(if (heard) R.string.multi_mute_this else R.string.multi_also_hear)) },
-                leadingIcon = { Icon(if (heard) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, null) },
-                onClick = { onDismiss(); vm.setHeard(tile.login, !heard) },
-            )
+            MenuEntry(if (heard) R.string.multi_mute_this else R.string.multi_also_hear, if (heard) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp) { onDismiss(); vm.setHeard(tile.login, !heard) }
         }
         // Where its sound goes; picking an ear also makes it heard.
         listOf(
@@ -530,51 +516,22 @@ private fun TileMenu(
             Ear.Left to R.string.multi_ear_left,
             Ear.Right to R.string.multi_ear_right,
         ).forEach { (option, label) ->
-            AppMenuItem(
-                text = { Text(stringResource(label)) },
-                leadingIcon = { Icon(Icons.Default.Headphones, null) },
-                trailingIcon = if (ear == option) ({ Icon(Icons.Default.Check, null) }) else null,
-                onClick = { onDismiss(); vm.setEar(tile.login, option) },
-            )
+            ChoiceMenuItem(stringResource(label), ear == option, onClick = { onDismiss(); vm.setEar(tile.login, option) }, icon = Icons.Default.Headphones)
         }
         if (heard && heardCount > 1) {
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_split_ears)) },
-                leadingIcon = { Icon(Icons.Default.Hearing, null) },
-                onClick = { onDismiss(); vm.splitEars() },
-            )
+            MenuEntry(R.string.multi_split_ears, Icons.Default.Hearing) { onDismiss(); vm.splitEars() }
         }
         if (index > 0) {
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_make_main)) },
-                leadingIcon = { Icon(Icons.Default.Star, null) },
-                onClick = { onDismiss(); vm.move(tile.login, 0) },
-            )
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_move_earlier)) },
-                leadingIcon = { Icon(Icons.Default.ArrowUpward, null) },
-                onClick = { onDismiss(); vm.move(tile.login, index - 1) },
-            )
+            MenuEntry(R.string.multi_make_main, Icons.Default.Star) { onDismiss(); vm.move(tile.login, 0) }
+            MenuEntry(R.string.multi_move_earlier, Icons.Default.ArrowUpward) { onDismiss(); vm.move(tile.login, index - 1) }
         }
         if (index < count - 1) {
-            AppMenuItem(
-                text = { Text(stringResource(R.string.multi_move_later)) },
-                leadingIcon = { Icon(Icons.Default.ArrowDownward, null) },
-                onClick = { onDismiss(); vm.move(tile.login, index + 1) },
-            )
+            MenuEntry(R.string.multi_move_later, Icons.Default.ArrowDownward) { onDismiss(); vm.move(tile.login, index + 1) }
         }
-        AppMenuItem(
-            text = { Text(stringResource(R.string.multi_open_channel)) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
-            onClick = { onDismiss(); openChannel(tile.login) },
-        )
+        MenuEntry(R.string.multi_open_channel, Icons.AutoMirrored.Filled.OpenInNew) { onDismiss(); openChannel(tile.login) }
         app.ultraviolet.ui.player.NightModeMenuItem(onPicked = onDismiss)
         app.ultraviolet.ui.player.SleepTimerMenuItem(onPicked = onDismiss)
-        AppMenuItem(
-            text = { Text(stringResource(R.string.multi_remove)) },
-            leadingIcon = { Icon(Icons.Default.Close, null) },
-            onClick = { onDismiss(); vm.remove(tile.login) },
-        )
+        MenuEntry(R.string.multi_remove, Icons.Default.Close) { onDismiss(); vm.remove(tile.login) }
     }
 }
 
@@ -659,14 +616,7 @@ private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismis
  */
 @Composable
 private fun AdBreakNotice(endsAtMillis: Long?, modifier: Modifier = Modifier) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(endsAtMillis) {
-        while (endsAtMillis != null) {
-            now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1_000)
-        }
-    }
-    val left = endsAtMillis?.let { ((it - now) / 1000).toInt() }?.takeIf { it > 0 }
+    val left = secondsLeft(endsAtMillis)
     Column(
         modifier.padding(12.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

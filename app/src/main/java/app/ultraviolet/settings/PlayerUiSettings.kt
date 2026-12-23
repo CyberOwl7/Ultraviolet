@@ -230,9 +230,6 @@ class PlayerUiSettings @Inject constructor(@ApplicationContext private val conte
         }
         context.playerUiSettings.edit { it[key] = action.name }
     }
-
-    private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
-        enumValues<E>().firstOrNull { it.name == name } ?: fallback
 }
 
 enum class Gesture { SingleTap, DoubleTap, TripleTap, LongPress }
