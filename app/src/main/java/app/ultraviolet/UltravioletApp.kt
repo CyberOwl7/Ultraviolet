@@ -37,6 +37,8 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     @Inject lateinit var channelShortcuts: app.ultraviolet.widget.ChannelShortcuts
     /** Started here: listens for whispers while the app is open or plays (whispers/Whispers). */
     @Inject lateinit var whispers: app.ultraviolet.whispers.Whispers
+    /** Started here: asks Twitch whether this account has Shouts, and listens for them (shouts/Shouts). */
+    @Inject lateinit var shouts: app.ultraviolet.shouts.Shouts
     /** Started here: notifies of @mentions in chats playing while the app is out of sight (chat/MentionAlerts). */
     @Inject lateinit var mentionAlerts: app.ultraviolet.chat.MentionAlerts
 
@@ -76,6 +78,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         // A signed-in Twitch page open when the process ended may have left the twitch.tv session cookie behind.
         app.ultraviolet.websession.WebSessionCookies.sweepAfterCrash(this)
         whispers.start()
+        shouts.start()
         mentionAlerts.start()
         watchTime.start()
         watchedStreams.start()
