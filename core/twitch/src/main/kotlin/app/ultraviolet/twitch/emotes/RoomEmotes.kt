@@ -4,7 +4,6 @@ import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
-import app.ultraviolet.twitch.orElse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -177,11 +176,8 @@ class RoomEmotes(
         }
     }
 
-    private suspend fun loadOrNull(block: suspend () -> EmoteIndex): EmoteIndex? = catching {
-        block()
-    }.orElse { _ ->
-        null // the repository already swallows provider errors; anything else just means "try on the next message"
-    }
+    /** Null means "try again on the next message" (the repository already swallows provider errors). */
+    private suspend fun loadOrNull(block: suspend () -> EmoteIndex): EmoteIndex? = catching { block() }.getOrNull()
 
     companion object {
         /**
