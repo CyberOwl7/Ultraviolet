@@ -13,6 +13,7 @@ import app.ultraviolet.twitch.emotes.EmoteSection
 import app.ultraviolet.twitch.emotes.EmoteSet
 import app.ultraviolet.twitch.emotes.EmoteSetStore
 import app.ultraviolet.twitch.emotes.EmoteSource
+import app.ultraviolet.twitch.emotes.EmoteHabits
 import app.ultraviolet.twitch.emotes.EmoteUsage
 import app.ultraviolet.twitch.emotes.FfzEmotes
 import app.ultraviolet.twitch.emotes.GifLinks
@@ -336,7 +337,7 @@ class EmoteOverhaulTest {
         val c = EmoteCatalog("1", listOf(emote("kekHeim", EmoteProvider.Twitch, owner = "1"), emote("xKEKx", EmoteProvider.Twitch, owner = "1")), index)
         assertEquals(listOf("KEKW", "kekHeim", "xKEKx"), c.search("KEK").map { it.name })
         val used = EmoteUsage(counts = mapOf("Twitch:Twitch-kekHeim" to 3))
-        assertEquals(listOf("kekHeim", "KEKW", "xKEKx"), c.search("kek", used).map { it.name })
+        assertEquals(listOf("kekHeim", "KEKW", "xKEKx"), c.search("kek", EmoteHabits(used)).map { it.name })
         assertTrue(c.search("  ").isEmpty())
     }
 

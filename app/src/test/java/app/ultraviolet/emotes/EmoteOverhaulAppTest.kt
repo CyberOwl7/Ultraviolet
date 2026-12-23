@@ -4,7 +4,9 @@ import app.ultraviolet.channels.LiveSeen
 import app.ultraviolet.channels.SeenChannel
 import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.emotes.Emote
+import app.ultraviolet.twitch.emotes.EmoteHabits
 import app.ultraviolet.twitch.emotes.EmoteProvider
+import app.ultraviolet.twitch.emotes.EmoteUsage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -42,7 +44,7 @@ class EmoteOverhaulAppTest {
     @Test
     fun `autocomplete prefers what the user sends most`() {
         val pool = listOf(emote("KEKW"), emote("KEKWait"), emote("kekHeim"))
-        assertEquals(listOf("KEKWait", "KEKW", "kekHeim"), suggestEmotes("KEK", pool, counts = mapOf("SevenTv:id-KEKWait" to 4)).map { it.name })
+        assertEquals(listOf("KEKWait", "KEKW", "kekHeim"), suggestEmotes("KEK", pool, habits = EmoteHabits(EmoteUsage(counts = mapOf("SevenTv:id-KEKWait" to 4)))).map { it.name })
     }
 
     @Test

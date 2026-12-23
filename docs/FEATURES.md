@@ -121,7 +121,11 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   Favorites, Recently used, Most used, this channel, other channels and global, with search, and emote name
   suggestions while typing (or after `:`), best matches first: the whole name, names starting with the word, a
   word inside a name ("wait" for KEKWait), then anywhere in the name; after `:` and in the picker's search also
-  word starts ("fgm" for FeelsGoodMan) and letters in order (`twitch/emotes/EmoteMatch.kt`). Tap an emote in chat
+  word starts ("fgm" for FeelsGoodMan), meanings ("laugh" for KEKW), typos and letters in order
+  (`twitch/emotes/EmoteMatch.kt`). What you favorite, send and picked before for the same letters, and what the chat
+  is using right now, come sooner (`EmoteHabits.kt`). Names split by the keyboard are found too ("feels good"), a
+  lone `:` lists your usual ones, `:kekw:` turns into the emote, and after an emote the row offers it again, what you
+  usually send after it, and overlay emotes (`emotes/EmoteAutocomplete.kt`). Tap an emote in chat
   for its details. Only emotes you can use in the
   channel are offered; see "Emotes" below. Each service can be turned off in Settings.
 - **Ad blocking (optional) with Support mode:** Settings › Block ads takes Twitch's stitched-in ads out of the

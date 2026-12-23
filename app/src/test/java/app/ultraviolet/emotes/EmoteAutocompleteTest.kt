@@ -16,7 +16,7 @@ class EmoteAutocompleteTest {
         assertEquals(EmoteQuery(3, 5, "KE"), emoteQueryAt("hi KE", 5))
         assertNull(emoteQueryAt("hi K", 4))
         assertEquals(EmoteQuery(3, 5, "K", colon = true), emoteQueryAt("hi :K", 5))
-        assertNull(emoteQueryAt("hi :", 4))
+        assertEquals(EmoteQuery(3, 4, "", colon = true), emoteQueryAt("hi :", 4)) // the usual ones
         assertNull(emoteQueryAt("hi ", 3))
         assertNull(emoteQueryAt("@someone", 8))
         // Cursor inside a word: the typed part is the query, the whole word gets replaced.
