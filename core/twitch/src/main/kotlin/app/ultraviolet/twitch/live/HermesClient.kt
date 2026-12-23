@@ -1,6 +1,8 @@
 package app.ultraviolet.twitch.live
 
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.int
+import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -21,10 +23,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -363,7 +365,7 @@ class HermesClient(
         }
     }
 
-    private fun frame(type: String, id: String = newId(), body: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): String =
+    private fun frame(type: String, id: String = newId(), body: JsonObjectBuilder.() -> Unit): String =
         buildJsonObject {
             put("type", type)
             put("id", id)
@@ -380,6 +382,5 @@ class HermesClient(
     }
 }
 
-internal fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
+/** The text at [key]; unlike the reader of the same name in Json.kt, a number or boolean isn't one. */
 internal fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-internal fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull

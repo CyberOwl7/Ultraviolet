@@ -1,14 +1,16 @@
 package app.ultraviolet.twitch.live
 
+import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.publicapi.ViewerGql
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 
 /** What is going on in a channel right now, for a viewer who joins mid-way. */
@@ -33,11 +35,7 @@ class LiveStateGql(
     private val clientId: String = PlaybackResolver.WEB_PLAYER_CLIENT_ID,
 ) {
     suspend fun snapshot(channelId: String): LiveSnapshot {
-        val body = buildJsonObject {
-            put("query", QUERY)
-            putJsonObject("variables") { put("id", channelId) }
-        }
-        val text = http.postGql(gqlUrl, clientId, body) { _, t -> t.take(200) }
+        val text = http.postGql(gqlUrl, clientId, gqlQuery(QUERY) { put("id", channelId) }) { _, t -> t.take(200) }
         return parse(channelId, ViewerGql.parseResponse(text))
     }
 
@@ -67,15 +65,13 @@ class LiveStateGql(
         fun parse(channelId: String, data: JsonObject): LiveSnapshot {
             val channel = data.obj("channel")
             return LiveSnapshot(
-                poll = data.obj("user")?.obj("viewablePoll")?.let { poll(it) },
-                prediction = (channel?.arr("activePredictionEvents").orEmpty() + channel?.arr("lockedPredictionEvents").orEmpty())
-                    .firstNotNullOfOrNull { (it as? JsonObject)?.let(::prediction) },
+                poll = data.obj("user")?.obj("viewablePoll")?.let(::poll),
+                prediction = (channel?.objects("activePredictionEvents").orEmpty() + channel?.objects("lockedPredictionEvents").orEmpty())
+                    .firstNotNullOfOrNull(::prediction),
                 // One that is over already is nothing to show to someone joining now.
                 hypeTrain = channel?.obj("hypeTrain")?.obj("execution")?.takeIf { it.str("id") != null && it.str("endedAt") == null }
                     ?.let { LiveEventParser.hypeTrainExecution(channelId, it) },
-                pin = channel?.obj("pinnedChatMessages")?.arr("edges")?.firstNotNullOfOrNull { e ->
-                    (e as? JsonObject)?.obj("node")?.let { pin(channelId, it) }
-                },
+                pin = channel?.obj("pinnedChatMessages")?.objects("edges")?.firstNotNullOfOrNull { e -> e.obj("node")?.let { pin(channelId, it) } },
             )
         }
 
@@ -84,8 +80,7 @@ class LiveStateGql(
             return Poll(
                 id = id,
                 title = p.str("title").orEmpty(),
-                choices = p.arr("choices").mapNotNull { c ->
-                    val o = c as? JsonObject ?: return@mapNotNull null
+                choices = p.objects("choices").mapNotNull { o ->
                     Poll.Choice(o.str("id") ?: return@mapNotNull null, o.str("title").orEmpty(), o.obj("votes")?.long("total")?.toInt() ?: 0)
                 },
                 status = p.str("status").orEmpty().uppercase(),
@@ -101,8 +96,7 @@ class LiveStateGql(
                 id = id,
                 title = e.str("title").orEmpty(),
                 winningOutcomeId = e.obj("winningOutcome")?.str("id"),
-                outcomes = e.arr("outcomes").mapNotNull { o ->
-                    val x = o as? JsonObject ?: return@mapNotNull null
+                outcomes = e.objects("outcomes").mapNotNull { x ->
                     Prediction.Outcome(
                         id = x.str("id") ?: return@mapNotNull null,
                         title = x.str("title").orEmpty(),

@@ -1,11 +1,11 @@
 package app.ultraviolet.twitch.eventsub
 
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -33,7 +33,7 @@ sealed interface EventSubMessage {
             return when (val type = metadata.str("message_type").orEmpty()) {
                 "session_welcome" -> {
                     val session = payload.obj("session")!!
-                    Welcome(session.str("id")!!, session["keepalive_timeout_seconds"]?.jsonPrimitive?.intOrNull ?: 10)
+                    Welcome(session.str("id")!!, session.int("keepalive_timeout_seconds") ?: 10)
                 }
                 "session_reconnect" -> Reconnect(payload.obj("session")!!.str("reconnect_url")!!)
                 "session_keepalive" -> Keepalive

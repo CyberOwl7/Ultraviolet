@@ -1,5 +1,8 @@
 package app.ultraviolet.twitch.live
 
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.obj
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
@@ -97,12 +100,13 @@ sealed interface PlaybackEvent {
 object LiveExtrasParser {
     fun raid(type: String, payload: JsonObject): RaidEvent? = runCatching {
         val r = payload.obj("raid") ?: return null
+        val login = r.str("target_login")?.takeIf { it.isNotBlank() } ?: return null
         val raid = Raid(
             id = r.str("id") ?: return null,
             sourceId = r.str("source_id").orEmpty(),
             targetId = r.str("target_id") ?: return null,
-            targetLogin = r.str("target_login")?.takeIf { it.isNotBlank() } ?: return null,
-            targetName = r.str("target_display_name")?.ifBlank { null } ?: r.str("target_login").orEmpty(),
+            targetLogin = login,
+            targetName = r.str("target_display_name")?.ifBlank { null } ?: login,
             targetAvatar = r.str("target_profile_image").orEmpty(),
             viewers = r.long("viewer_count")?.toInt() ?: 0,
             createdAtMillis = LiveEventParser.millis(r["raid_created_at"]),

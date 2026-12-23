@@ -2,8 +2,8 @@ package app.ultraviolet.twitch.gql
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.gqlPersisted
-import app.ultraviolet.twitch.live.bool
-import app.ultraviolet.twitch.live.long
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.playback.IntegrityGrab

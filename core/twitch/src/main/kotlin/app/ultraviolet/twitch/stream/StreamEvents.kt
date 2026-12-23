@@ -5,14 +5,13 @@ import app.ultraviolet.twitch.eventsub.SubscriptionSpec
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.Redemption
-import app.ultraviolet.twitch.live.arr
-import app.ultraviolet.twitch.live.bool
-import app.ultraviolet.twitch.live.int
-import app.ultraviolet.twitch.live.long
+import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.int
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.objects
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import java.time.Duration
 import java.time.Instant
 
@@ -183,8 +182,7 @@ object StreamEvents {
         return Poll(
             id = str("id"),
             title = str("title"),
-            choices = arr("choices").map {
-                val c = it.jsonObject
+            choices = objects("choices").map { c ->
                 Poll.Choice(c.str("id"), c.str("title"), c.int("votes") ?: 0, c.int("channel_points_votes") ?: 0)
             },
             channelPointsVotingEnabled = obj("channel_points_voting").bool("is_enabled") ?: false,
@@ -202,8 +200,7 @@ object StreamEvents {
             id = str("id"),
             title = str("title"),
             winningOutcomeId = str("winning_outcome_id").ifEmpty { null },
-            outcomes = arr("outcomes").map {
-                val o = it.jsonObject
+            outcomes = objects("outcomes").map { o ->
                 Prediction.Outcome(
                     id = o.str("id"),
                     title = o.str("title"),
@@ -228,6 +225,7 @@ object StreamEvents {
         return StreamEvent.User(id, str("${prefix}_login"), str("${prefix}_name").ifEmpty { str("${prefix}_login") })
     }
 
+    // Empty where the shared readers of the same name give null: most fields here are plain text.
     private fun JsonObject.str(key: String): String = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
     private fun JsonObject.obj(key: String): JsonObject = (this[key] as? JsonObject) ?: JsonObject(emptyMap())
 }

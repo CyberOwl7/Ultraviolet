@@ -1,7 +1,7 @@
 package app.ultraviolet.twitch.moderation
 
-import app.ultraviolet.twitch.live.arr
-import app.ultraviolet.twitch.live.int
+import app.ultraviolet.twitch.arr
+import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.str
 import app.ultraviolet.twitch.obj
 import kotlinx.serialization.json.JsonObject

@@ -2,7 +2,7 @@ package app.ultraviolet.twitch.chat
 
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.getText
-import app.ultraviolet.twitch.live.bool
+import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
