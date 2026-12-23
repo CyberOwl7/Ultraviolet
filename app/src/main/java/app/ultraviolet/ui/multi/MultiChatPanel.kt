@@ -65,16 +65,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.emotes.EmotePickerSheet
-import app.ultraviolet.emotes.EmoteSuggestions
-import app.ultraviolet.emotes.emoteQueryAt
-import app.ultraviolet.emotes.insertEmote
-import app.ultraviolet.emotes.suggestEmotes
-import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatList
 import app.ultraviolet.ui.channel.ChatStatus
+import app.ultraviolet.ui.channel.EmoteSuggestionRow
 import app.ultraviolet.ui.channel.insertText
 import app.ultraviolet.ui.channel.roomId
+import app.ultraviolet.ui.channel.withWord
 import app.ultraviolet.ui.chat.ChatInsertsEffect
 import kotlinx.coroutines.launch
 import app.ultraviolet.ui.common.AppDropdownMenu
@@ -227,23 +224,12 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
     val inputEmotes by vm.inputEmotes.collectAsStateWithLifecycle()
     val emotes = target?.let { inputEmotes[it] }
     var picker by rememberSaveable { mutableStateOf(false) }
-    val catalog = emotes?.catalog?.collectAsStateWithLifecycle()?.value
-    val usage = emotes?.usage?.collectAsStateWithLifecycle()?.value
-    val plainWords = vm.emotes.prefs.suggestPlainWords.collectAsStateWithLifecycle(true).value
-    val pool = catalog?.usable.orEmpty()
-    val query = if (value.selection.collapsed) emoteQueryAt(value.text, value.selection.start, plainWords) else null
-    val suggestions = remember(query, pool, usage) {
-        query?.let { suggestEmotes(it.prefix, pool, counts = usage?.counts.orEmpty(), loose = it.colon) }.orEmpty()
-    }
-    fun insert(emote: Emote, start: Int, end: Int) {
-        val (text, cursor) = insertEmote(value.text, start, end, emote.name, MAX_LENGTH)
-        value = TextFieldValue(text, TextRange(cursor))
-    }
+    val plainWords by vm.emotes.prefs.suggestPlainWords.collectAsStateWithLifecycle(true)
     if (picker && emotes != null) {
         EmotePickerSheet(
             emotes = emotes,
             onPick = { emote ->
-                insert(emote, value.selection.min, value.selection.max)
+                value = value.withWord(emote.name, value.selection.min, value.selection.max, MAX_LENGTH)
                 picker = false
             },
             onDismiss = { picker = false },
@@ -278,8 +264,8 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
             IconButton(onClick = { vm.replyTo(null) }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
         }
     }
-    if (query != null && suggestions.isNotEmpty()) {
-        EmoteSuggestions(suggestions, onPick = { insert(it, query.start, query.end) }, Modifier.fillMaxWidth().padding(horizontal = 6.dp))
+    if (emotes != null) {
+        EmoteSuggestionRow(value, emotes, plainWords, MAX_LENGTH, onChange = { value = it }, Modifier.fillMaxWidth().padding(horizontal = 6.dp))
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     // The picker gets at most a share of the row, so a long channel name can't leave the text field a sliver (its
