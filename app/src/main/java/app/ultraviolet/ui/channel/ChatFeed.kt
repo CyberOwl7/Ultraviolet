@@ -70,7 +70,11 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
 
     /** The lines of [past] that aren't shown yet, for the caller to put in; notes them as shown. */
     fun fresh(past: List<ChatLine.Message>): List<ChatLine.Message> {
-        val shown = lines.mapNotNullTo(HashSet()) { (it as? ChatLine.Message)?.message?.id }
+        val shown = HashSet<String>()
+        for (line in lines) if (line is ChatLine.Message) {
+            shown += line.message.id
+            line.stacked.forEach { shown += it.id }
+        }
         return past.filter { it.message.id !in shown }.also { new -> reducer.noteShown(new.map { it.message.id }) }
     }
 

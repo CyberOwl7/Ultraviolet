@@ -149,11 +149,11 @@ object ChatCommands {
      */
     fun parseDuration(text: String, defaultUnitSeconds: Int): Int? {
         val t = text.lowercase()
-        t.toLongOrNull()?.let { n -> return (n * defaultUnitSeconds).takeIf { it in 0..Int.MAX_VALUE }?.toInt() }
+        t.toLongOrNull()?.let { n -> return if (n in 0..Int.MAX_VALUE) (n * defaultUnitSeconds).takeIf { it <= Int.MAX_VALUE }?.toInt() else null }
         if (!DURATION.matches(t)) return null
         var total = 0L
         for (m in PART.findAll(t)) {
-            val n = m.groupValues[1].toLong()
+            val n = m.groupValues[1].toLongOrNull()?.takeIf { it <= Int.MAX_VALUE } ?: return null
             total += n * when (m.groupValues[2]) {
                 "s", "sec", "secs", "second", "seconds" -> 1
                 "m", "min", "mins", "minute", "minutes" -> 60

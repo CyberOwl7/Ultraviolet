@@ -3,6 +3,7 @@ package app.ultraviolet.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
@@ -38,6 +39,12 @@ private fun StreamAlertsSection(vm: StreamAlertsViewModel = hiltViewModel()) {
     val stored by vm.rules.collectAsStateWithLifecycle()
     val start = stored ?: return
     var rules by rememberSaveable(stateSaver = RulesSaver) { mutableStateOf(start) }
+    // Changed elsewhere (a category's bell) while this page was away: the boxes follow, unless they were edited.
+    var shown by rememberSaveable(stateSaver = RulesSaver) { mutableStateOf(start) }
+    LaunchedEffect(start) {
+        if (rules == shown) rules = start
+        shown = start
+    }
     SaveTyped(rules, start, vm::save)
     Column {
         Label(stringResource(R.string.alerts_settings), stringResource(R.string.alerts_settings_summary))

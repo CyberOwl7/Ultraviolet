@@ -74,7 +74,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -227,11 +230,21 @@ class MultiViewModel @Inject constructor(
         }
         viewModelScope.launch {
             playbackSettings.prefs.collect { p ->
+                val volumeChanged = p.volume != prefs.volume
                 prefs = p
                 players.values.forEach { it.speed.configure(p.latencyMode, p.catchUpSpeed) }
+                // The tiles may have been set up before the stored volume was read.
+                if (volumeChanged) applyAudioAndQuality(setup.value)
             }
         }
         viewModelScope.launch { setup.collect(::sync) }
+        // A tile whose stream couldn't be found for lack of a network has nothing its resilience could restart:
+        // looked for again once the network is back.
+        viewModelScope.launch {
+            network.state.map { it.online }.distinctUntilChanged().drop(1).collect { online ->
+                if (online) players.values.filter { it.player.mediaItemCount == 0 && tileUi(it.login)?.status == TileStatus.Failed }.forEach { retry(it.login) }
+            }
+        }
         // Each tile's latency (as the single stream's info boxes): only while the multi-view is on screen.
         viewModelScope.launch {
             while (true) {
@@ -272,6 +285,7 @@ class MultiViewModel @Inject constructor(
                     if (d.stopStreams) t.player.stop()
                     else if (started && t.player.playbackState == Player.STATE_IDLE && t.player.mediaItemCount > 0) { t.player.prepare(); t.player.play() }
                 }
+                publishPlaying()
             }
         }
     }
@@ -315,6 +329,9 @@ class MultiViewModel @Inject constructor(
         _undoReset.value = null
         viewModelScope.launch { store.restore(before) }
     }
+
+    /** The data saver stopped the tiles: they play on this metered network after all. */
+    fun playAnyway() = dataSaver.allowForNow()
 
     fun retry(login: String) {
         val tile = players[login] ?: return
@@ -437,10 +454,11 @@ class MultiViewModel @Inject constructor(
         halt(stop = true)
     }
 
-    /** Tells which tiles play ([MultiStreams.playingLogins]); an offline one has nothing to play. */
+    /** Tells which tiles play ([MultiStreams.playingLogins]): not one that is offline or couldn't be loaded, and none the data saver stopped. */
     private fun publishPlaying() {
-        val offline = _tiles.value.filter { it.status == TileStatus.Offline }.map { it.login }.toSet()
-        store.playingLogins.value = if (started) players.values.filter { !it.ended && it.login !in offline }.map { it.login }.toSet() else emptySet()
+        val idle = _tiles.value.filter { it.status == TileStatus.Offline || it.status == TileStatus.Failed }.map { it.login }.toSet()
+        store.playingLogins.value =
+            if (started && !stoppedForData) players.values.filter { !it.ended && it.login !in idle }.map { it.login }.toSet() else emptySet()
     }
 
     private fun halt(stop: Boolean) {
@@ -589,6 +607,7 @@ class MultiViewModel @Inject constructor(
             return
         } catch (_: Exception) {
             setTile(tile.login) { it.copy(status = TileStatus.Failed) }
+            publishPlaying()
             return
         }
         tile.player.setMediaItem(mediaItem(tile, url))
@@ -598,7 +617,7 @@ class MultiViewModel @Inject constructor(
             tile.player.prepare()
             tile.player.play()
         }
-        setTile(tile.login) { it.copy(status = TileStatus.Playing) }
+        setTile(tile.login) { it.copy(status = TileStatus.Playing, connection = if (stoppedForData) ConnectionStatus.DataSaver else it.connection) }
     }
 
     private fun tileUi(login: String): TileUi? = _tiles.value.firstOrNull { it.login == login }
@@ -631,8 +650,9 @@ class MultiViewModel @Inject constructor(
         val tileScope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
         val sink = object : ConnectionSink {
             override val current: ConnectionStatus get() = tileUi(login)?.connection ?: ConnectionStatus.Ok
-            override fun publish(status: ConnectionStatus) = setTile(login) {
-                if (status is ConnectionStatus.Failed) it.copy(connection = status, status = TileStatus.Failed) else it.copy(connection = status)
+            override fun publish(status: ConnectionStatus) {
+                setTile(login) { if (status is ConnectionStatus.Failed) it.copy(connection = status, status = TileStatus.Failed) else it.copy(connection = status) }
+                if (status is ConnectionStatus.Failed) publishPlaying()
             }
         }
         lateinit var resilience: PlaybackResilience
@@ -674,6 +694,11 @@ class MultiViewModel @Inject constructor(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (players[login]?.ended == true) return
                 resilience.onPlaybackStateChanged(playbackState)
+                // Given up, and playing again without Try again (the network or the data saver brought it back).
+                if (playbackState == Player.STATE_READY && tileUi(login)?.status == TileStatus.Failed) {
+                    setTile(login) { it.copy(status = TileStatus.Playing) }
+                    publishPlaying()
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {

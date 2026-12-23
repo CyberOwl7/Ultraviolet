@@ -164,7 +164,7 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
             ) {
                 lines.removeAt(i)
                 // The newest copy goes to the bottom, so the stack is seen growing.
-                lines += line.copy(count = line.count + 1)
+                lines += line.copy(count = line.count + 1, stacked = line.stacked + m)
                 return true
             }
         }
@@ -238,10 +238,16 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
     private inline fun markDeleted(roomId: String? = null, match: (ChatMessage) -> Boolean) {
         for (i in lines.indices) {
             when (val line = lines[i]) {
-                is ChatLine.Message ->
-                    if (!line.deleted && (roomId == null || line.message.channelId == roomId) && match(line.message)) {
-                        lines[i] = line.copy(deleted = true)
+                is ChatLine.Message -> if (!line.deleted && (roomId == null || line.message.channelId == roomId)) {
+                    if (line.stacked.isEmpty()) {
+                        if (match(line.message)) lines[i] = line.copy(deleted = true)
+                    } else {
+                        // One of a stack goes: the others stay up. The last one stays, struck through.
+                        val left = (listOf(line.message) + line.stacked).filterNot(match)
+                        lines[i] = if (left.isEmpty()) line.copy(deleted = true)
+                        else line.copy(message = left.first(), stacked = left.drop(1), count = left.size)
                     }
+                }
                 is ChatEventLine -> {
                     val m = line.userMessage ?: continue
                     if (!line.deleted && (roomId == null || line.channelId == roomId) && match(m)) lines[i] = line.copy(deleted = true)

@@ -128,7 +128,8 @@ private fun CreatorSupportSection(vm: CreatorSupportViewModel = hiltViewModel())
     val login by vm.login.collectAsStateWithLifecycle()
     val following by vm.following.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val followVm: FollowActionsViewModel = hiltViewModel()
+    // Its own, not the start screen's (which this page may be on): that one's dialogs would show a second time.
+    val followVm: FollowActionsViewModel = hiltViewModel(key = "creator-support")
     LaunchedEffect(Unit) { vm.checkFollowing() }
     val exempt = rememberOnResume(vm::exempt)
     Column {

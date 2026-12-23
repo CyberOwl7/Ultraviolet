@@ -616,7 +616,8 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
                     val segments = backups.segments(current)
                     // Its live segments are still good even when it starts getting ads itself.
                     keepSegments(segments.live)
-                    backupSegments.headMap(System.currentTimeMillis() - KEEP_MS).clear()
+                    // By Twitch's time, as they are kept: the phone's clock may be minutes off.
+                    backupSegments.lastEntry()?.let { backupSegments.headMap(it.key - KEEP_MS).clear() }
                     if (segments.hasAds) {
                         // Look for another player's copy; keep this one if there is none.
                         backups.find(channel, currentVariant, exclude = current.player)?.let {

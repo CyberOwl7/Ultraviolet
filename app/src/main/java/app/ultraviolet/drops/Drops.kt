@@ -568,14 +568,16 @@ class Drops @Inject constructor(
     }
 
     private fun save() {
-        val o = owner ?: return
-        val snapshot = Stored(o, _notes.value)
-        scope.launch(writes) {
-            runCatching {
-                val tmp = File(context.filesDir, "$FILE.tmp")
-                tmp.writeText(json.encodeToString(Stored.serializer(), snapshot))
-                if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
-            }.onFailure { DebugLog.warn(TAG, "Drop notes not saved (${it.javaClass.simpleName})") }
+        // Notes come from several threads: the list is taken and queued in one go, so an older one isn't written last.
+        synchronized(file) {
+            val snapshot = Stored(owner ?: return, _notes.value)
+            scope.launch(writes) {
+                runCatching {
+                    val tmp = File(context.filesDir, "$FILE.tmp")
+                    tmp.writeText(json.encodeToString(Stored.serializer(), snapshot))
+                    if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+                }.onFailure { DebugLog.warn(TAG, "Drop notes not saved (${it.javaClass.simpleName})") }
+            }
         }
     }
 

@@ -135,8 +135,8 @@ fun DropPopupBar(vm: DropPopupViewModel = hiltViewModel()) {
     val drop by vm.drop.collectAsStateWithLifecycle()
     val claiming by vm.drops.claiming.collectAsStateWithLifecycle()
     var popup by remember { mutableStateOf<DropPopup?>(null) }
-    /** The drop whose bar was swiped away, for the bar that stays. */
-    var swiped by remember { mutableStateOf<String?>(null) }
+    /** The drops whose bar was swiped away, for the bar that stays. */
+    var swiped by remember { mutableStateOf(emptySet<String>()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -151,7 +151,7 @@ fun DropPopupBar(vm: DropPopupViewModel = hiltViewModel()) {
             }
         }
     }
-    val kept = drop?.takeIf { settings.keepBar && it.dropId != swiped }?.let { DropPopup(it) }
+    val kept = drop?.takeIf { settings.keepBar && it.dropId !in swiped }?.let { DropPopup(it) }
     val shown = popup ?: kept
     // While it goes, it keeps showing what it was about.
     val last = remember { arrayOfNulls<DropPopup>(1) }
@@ -163,7 +163,7 @@ fun DropPopupBar(vm: DropPopupViewModel = hiltViewModel()) {
     ) {
         val p = shown ?: last[0] ?: return@AnimatedVisibility
         key(p.drop.dropId) {
-            SwipeAway(onAway = { popup = null; swiped = p.drop.dropId }) {
+            SwipeAway(onAway = { popup = null; swiped = swiped + p.drop.dropId }) {
                 DropBar(p, claiming = p.drop.dropId in claiming, onOpen = vm.drops::openWindow, onClaim = vm.drops::claimNow)
             }
         }

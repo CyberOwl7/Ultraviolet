@@ -136,6 +136,8 @@ class StreakWorker @AssistedInject constructor(
         val lurking = lurks.map { it.channelId }.toSet()
         // Background players busy with auto-lurk on: the streams still to keep are lurked in turn, not reminded.
         val queued = lurkOn && (lurking.isNotEmpty() || player.busy)
+        // Except those the lurk couldn't play (sub-only, an error): nothing keeps their streak but the user.
+        val unplayable = lurk.failedStreams()
         if (quiet) DebugLog.log("streaks", "Reminders skipped: quiet hours")
         var reminded = 0
         var rechecked = 0
@@ -146,7 +148,7 @@ class StreakWorker @AssistedInject constructor(
                 val stream = plan.stream
                 if (stream.userId !in streakIds || plan.action == StreakReminder.None) continue
                 // Being watched in the app right now: nothing to remind of (looked at again on the next check).
-                if (stream.userId in lurking || queued || player.userHas(stream.userLogin)) continue
+                if (stream.userId in lurking || (queued && stream.id !in unplayable) || player.userHas(stream.userLogin)) continue
                 // Its lurk was stopped from the notification: the user knows of the stream.
                 if (stream.id in stopped) continue
                 val recheck = plan.action == StreakReminder.Recheck

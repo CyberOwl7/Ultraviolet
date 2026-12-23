@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -189,7 +190,7 @@ fun PlayerBox(
     val playerUi = rememberPlayerUiViewModel()
     val uiPrefs by playerUi.prefs.collectAsStateWithLifecycle()
     val clips: ClipViewModel = hiltViewModel()
-    var volumeBeforeMute by remember { mutableFloatStateOf(1f) }
+    val volumeBeforeMute = rememberSaveable { mutableFloatStateOf(1f) }
     val haptics = LocalHapticFeedback.current
     val onGesture: (GestureAction) -> Unit = { action ->
         if (uiPrefs.gestureHaptics && action != GestureAction.None) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -201,9 +202,7 @@ fun PlayerBox(
             // Where the app can't turn the screen, hiding the chat is what makes the video larger.
             GestureAction.ToggleFullscreen -> if (onToggleFullscreen != null) onToggleFullscreen() else if (landscape) onToggleChat()
             GestureAction.PlayPause -> player?.pauseOrPlayLive()
-            GestureAction.Mute -> player?.let {
-                if (it.volume > 0f) { volumeBeforeMute = it.volume; it.volume = 0f } else it.volume = volumeBeforeMute
-            }
+            GestureAction.Mute -> player?.toggleMute(volumeBeforeMute)
             GestureAction.ToggleZoom -> { playerUi.toggleZoom() }
             GestureAction.JumpToLive -> playerUi.jumpToLive()
             GestureAction.PictureInPicture -> onPip?.invoke()
@@ -399,7 +398,7 @@ fun PlayerBox(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f)) {
-                        if (player != null) VolumeControl(player = player, ui = ps, onUse = { poke() }, onVolumeChosen = onVolumeChosen)
+                        if (player != null) VolumeControl(player = player, ui = ps, onUse = { poke() }, onVolumeChosen = onVolumeChosen, beforeMute = volumeBeforeMute)
                     }
                     // Lurk at hand (the same incognito icon as the media notification's, struck through when off).
                     if (video is VideoState.Ready) {
@@ -456,6 +455,16 @@ private fun LivePill(viewers: String?, modifier: Modifier = Modifier) {
     }
 }
 
+/** Mutes, noting the level in [before], or goes back to that level. */
+private fun Player.toggleMute(before: MutableFloatState) {
+    if (volume > 0f) {
+        before.floatValue = volume
+        volume = 0f
+    } else {
+        volume = before.floatValue.coerceAtLeast(MIN_UNMUTED)
+    }
+}
+
 /**
  * Mute button plus a volume slider. Tapping the speaker mutes and unmutes (back to the level before); the slider
  * sets the stream's own volume (on top of the phone's media volume), saved for next time when let go. The video
@@ -469,19 +478,15 @@ internal fun VolumeControl(
     onUse: () -> Unit,
     onVolumeChosen: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
+    /** The level unmuting goes back to; shared with whatever else mutes the player (the mute gesture). */
+    beforeMute: MutableFloatState = rememberSaveable { mutableFloatStateOf(1f) },
 ) {
-    var beforeMute by rememberSaveable { mutableFloatStateOf(1f) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: ui.volume
     val volumeLabel = stringResource(R.string.volume)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = {
-            if (ui.muted) {
-                player.volume = beforeMute.coerceAtLeast(MIN_UNMUTED)
-            } else {
-                beforeMute = player.volume
-                player.volume = 0f
-            }
+            player.toggleMute(beforeMute)
             onUse()
         }) {
             Icon(

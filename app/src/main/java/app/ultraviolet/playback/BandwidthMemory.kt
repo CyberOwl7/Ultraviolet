@@ -19,7 +19,8 @@ object BandwidthMemory {
 
     data class Known(val estimate: Long, val ceiling: Long)
 
-    private class Entry(val known: Known, val atMs: Long)
+    /** [olderMs]: how old it was already when it was taken back at a launch ([restore]). */
+    private class Entry(val known: Known, val atMs: Long, val olderMs: Long = 0)
 
     private val byNetwork = HashMap<Boolean, Entry>()
 
@@ -36,7 +37,7 @@ object BandwidthMemory {
     @Synchronized
     fun snapshot(nowMs: Long, wallNowMs: Long): String = byNetwork.entries
         .filter { nowMs - it.value.atMs <= MAX_AGE_MS }
-        .joinToString("\n") { (metered, e) -> "$metered,${e.known.estimate},${e.known.ceiling},${wallNowMs - (nowMs - e.atMs)}" }
+        .joinToString("\n") { (metered, e) -> "$metered,${e.known.estimate},${e.known.ceiling},${wallNowMs - (nowMs - e.atMs) - e.olderMs}" }
 
     /** Takes back what [snapshot] wrote, up to [RESTORE_MAX_AGE_MS] old, as measured at [nowMs]; bad lines are skipped. */
     @Synchronized
@@ -49,7 +50,7 @@ object BandwidthMemory {
             val ceiling = f[2].toLongOrNull() ?: continue
             val age = wallNowMs - (f[3].toLongOrNull() ?: continue)
             if (age !in 0..RESTORE_MAX_AGE_MS || metered in byNetwork) continue
-            byNetwork[metered] = Entry(Known(estimate, maxOf(ceiling, estimate)), nowMs)
+            byNetwork[metered] = Entry(Known(estimate, maxOf(ceiling, estimate)), nowMs, olderMs = age)
         }
     }
 

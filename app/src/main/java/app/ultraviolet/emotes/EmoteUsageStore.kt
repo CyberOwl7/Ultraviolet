@@ -8,6 +8,7 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteUsage
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -61,6 +62,8 @@ class EmoteUsageStore @Inject constructor(
         scope.launch {
             for (signal in usageDirty) {
                 delay(WRITE_DELAY_MS)
+                load()
+                if (!loaded) continue
                 val snapshot = _usage.value
                 // A write that fails (disk full) is tried again with the next change, instead of ending this loop.
                 catching { context.emoteUsageStore.edit { it[usageKey] = TwitchJson.encodeToString(EmoteUsage.serializer(), snapshot) } }
@@ -69,6 +72,8 @@ class EmoteUsageStore @Inject constructor(
         scope.launch {
             for (signal in roomsDirty) {
                 delay(ROOMS_WRITE_DELAY_MS)
+                load()
+                if (!loaded) continue
                 val snapshot = synchronized(rooms) { trimmedRooms() }
                 catching { context.emoteUsageStore.edit { it[roomsKey] = TwitchJson.encodeToString(StoredRooms.serializer(), snapshot) } }
             }
@@ -80,9 +85,10 @@ class EmoteUsageStore @Inject constructor(
         if (loaded) return
         loadLock.withLock {
             if (loaded) return
-            val prefs = runCatching { context.emoteUsageStore.data.first() }.getOrNull()
-            val usage = prefs?.get(usageKey)?.let { runCatching { TwitchJson.decodeFromString(EmoteUsage.serializer(), it) }.getOrNull() }
-            val stored = prefs?.get(roomsKey)?.let { runCatching { TwitchJson.decodeFromString(StoredRooms.serializer(), it) }.getOrNull() }
+            // Not read: still not loaded, so nothing is written over what is stored (see the loops above).
+            val prefs = catching { context.emoteUsageStore.data.first() }.orElse { return }
+            val usage = prefs[usageKey]?.let { runCatching { TwitchJson.decodeFromString(EmoteUsage.serializer(), it) }.getOrNull() }
+            val stored = prefs[roomsKey]?.let { runCatching { TwitchJson.decodeFromString(StoredRooms.serializer(), it) }.getOrNull() }
             // Anything recorded before loading finished is merged on top.
             if (usage != null) _usage.update { now -> usage.merge(now) }
             if (stored != null) synchronized(rooms) {

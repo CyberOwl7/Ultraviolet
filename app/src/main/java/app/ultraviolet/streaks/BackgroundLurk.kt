@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.text.format.DateFormat
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
@@ -26,6 +27,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.drops.DropsPrefs
 import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.playback.NetworkMonitor
 import app.ultraviolet.playback.ResilientLoadErrorPolicy
@@ -86,6 +88,7 @@ class BackgroundLurk @Inject constructor(
     private val http: OkHttpClient,
     private val reporter: WatchReporter,
     private val network: NetworkMonitor,
+    private val dropsPrefs: DropsPrefs,
     @AppScope private val scope: CoroutineScope,
 ) {
     data class Session(
@@ -263,10 +266,10 @@ class BackgroundLurk @Inject constructor(
 
     /**
      * The home menu's Start and the Quick Settings tile's: turns auto-lurk on and checks for a stream now. False (and
-     * nothing changed) when no channel is picked for it.
+     * nothing changed) when no channel is picked for it and Drops › Farm drops is off too.
      */
     suspend fun turnOn(): Boolean {
-        if (streaks.prefs.first().allChannels.isEmpty()) return false
+        if (streaks.prefs.first().allChannels.isEmpty() && !dropsPrefs.current().farm) return false
         autoLurk.setEnabled(true)
         StreakWorker.schedule(context, true)
         StreakWorker.runSoon(context)
@@ -305,6 +308,10 @@ class BackgroundLurk @Inject constructor(
         var played = 0L
         var counted = false
         val retry = LurkRetry()
+        // In an error the player lets the phone sleep, and the pauses before the next try would stand still with it.
+        val awake = context.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ultraviolet:lurk-retry").apply { setReferenceCounted(false) }
+        var failing = false
         // Its minutes are reported (and credited after what the user watches) by WatchReporter.
         val watch = reporter.track(s.login, { WatchReporter.RANK_LURK }, lane.stream) { lane.exo.isPlaying }
         try {
@@ -315,6 +322,10 @@ class BackgroundLurk @Inject constructor(
                 if (player.userHas(s.login)) { end = End.TakenOver; break }
                 val exo = lane.exo
                 if (exo.playerError != null) {
+                    if (!failing) {
+                        failing = true
+                        awake.acquire(RETRY_AWAKE_MS)
+                    }
                     val step = retry.onError(network.current().online, TICK_MS)
                     if (step == LurkRetry.Step.GiveUp) { end = End.Failed; break }
                     if (step == LurkRetry.Step.Wait) continue
@@ -332,6 +343,10 @@ class BackgroundLurk @Inject constructor(
                 // the notification aren't held until the lurk's time is up.
                 if (exo.playbackState == Player.STATE_ENDED) { end = End.StreamOver; break }
                 if (!exo.isPlaying) { retry.onStalled(network.current().online); continue }
+                if (failing) {
+                    failing = false
+                    awake.release()
+                }
                 played += TICK_MS
                 retry.onPlayed(TICK_MS)
                 if (!counted && played >= WatchStreaks.WATCHED_AFTER_MS) {
@@ -355,6 +370,7 @@ class BackgroundLurk @Inject constructor(
         } finally {
             withContext(NonCancellable) {
                 watch.close()
+                awake.release()
                 lane.exo.release()
                 lanes.remove(s.channelId)
                 // The lane is free before the lurk reads as ended: whoever waits for that can start at once.
@@ -437,6 +453,8 @@ class BackgroundLurk @Inject constructor(
         const val FRESH_STREAM_WAIT_MS = 20_000L
         /** A stream that couldn't be played (or never counted) isn't tried again for this long. */
         const val FAILED_PAUSE_MS = 30 * 60_000L
+        /** The longest the phone is kept awake for the tries after an error (they take about two minutes while online). */
+        const val RETRY_AWAKE_MS = 5 * 60_000L
         /** A drops lurk plays this long before the check looks again (and usually goes on with it). */
         const val FARM_LURK_MS = 60 * 60_000L
     }

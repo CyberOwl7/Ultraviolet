@@ -50,7 +50,7 @@ class Follows @Inject constructor(
         val me = session.account ?: return emptyList()
         mutex.withLock { ownedBy(me.userId); live?.takeIf { !force && now() - it.first < LIVE_MAX_AGE_MS }?.let { return it.second } }
         val streams = helix.getAllFollowedStreams(me.userId).sortedByDescending { it.viewerCount }
-        mutex.withLock { live = now() to streams }
+        mutex.withLock { if (cacheOwner == me.userId) live = now() to streams } // not another account's, logged in meanwhile
         return streams
     }
 
@@ -66,7 +66,7 @@ class Follows @Inject constructor(
         }.getOrDefault(emptyMap())
         val list = followed.map { FollowedEntry(it.broadcasterId, it.broadcasterLogin, it.broadcasterName, avatars[it.broadcasterId].orEmpty()) }
             .sortedBy { it.displayName.lowercase() }
-        mutex.withLock { channels = now() to list }
+        mutex.withLock { if (cacheOwner == me.userId) channels = now() to list }
         return list
     }
 

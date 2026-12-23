@@ -375,14 +375,29 @@ class Whispers @Inject constructor(
         if (c != null) openWith(c.userId, c.login, c.displayName) else openList()
     }
 
+    /**
+     * Logging out: this account's conversations go from the phone, with their notifications (Twitch keeps its own
+     * history of them). Which ones were deleted here stays known, so a later login doesn't bring those back.
+     */
+    suspend fun clearAccountData() = withContext(Dispatchers.Main) {
+        val shade = NotificationManagerCompat.from(context)
+        _conversations.value.forEach { shade.cancel(NOTIFICATION_TAG, it.userId.hashCode()) }
+        _ui.value = null
+        _conversations.value = emptyList()
+        save()
+        ownerId = null
+    }
+
     private suspend fun load(account: String?) {
-        ownerId = account
+        // Nobody's until read: a save in between would write the last account's conversations as this one's.
+        ownerId = null
         val stored = withContext(Dispatchers.IO) {
             runCatching { json.decodeFromString(Stored.serializer(), file.readText()) }.getOrNull()
         }
         val mine = stored?.takeIf { account != null && it.ownerId == account }
         _conversations.value = mine?.conversations.orEmpty()
         deleted = mine?.deleted.orEmpty()
+        ownerId = account
         _older.value = emptyMap()
         conversationsRead.clear()
         historyAtMs = 0L

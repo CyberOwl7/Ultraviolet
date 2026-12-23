@@ -38,10 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.mod.db.StoredMessage
+import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.twitch.helix.BannedUser
 import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.common.relativeTime
 
 /**
@@ -81,7 +83,7 @@ fun UserCardSheet(
             }
             item {
                 val created = card.user?.createdAt?.let { ageOf(context, it) }
-                Text(
+                if (created != null || !card.userRead) Text(
                     if (created != null) stringResource(R.string.mod_card_account_age, created) else stringResource(R.string.mod_card_loading),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -283,8 +285,9 @@ internal fun banText(b: BannedUser): String {
     return if (b.reason.isBlank()) what else "$what · ${b.reason}"
 }
 
-/** The local time of [rfc3339] (a timeout's end), or the text itself when it can't be read. */
-internal fun untilText(rfc3339: String): String = runCatching {
-    java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.SHORT)
-        .format(java.time.Instant.parse(rfc3339).atZone(java.time.ZoneId.systemDefault()))
-}.getOrDefault(rfc3339)
+/** The local day and time of [rfc3339] (a timeout's end), or the text itself when it can't be read. */
+@Composable
+internal fun untilText(rfc3339: String): String {
+    val context = LocalContext.current
+    return epochMillis(rfc3339)?.let { AppDateTime.dayAndDate(context, it) + " " + AppDateTime.time(context, it) } ?: rfc3339
+}

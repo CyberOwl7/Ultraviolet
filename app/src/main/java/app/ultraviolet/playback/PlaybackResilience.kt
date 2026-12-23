@@ -193,34 +193,35 @@ class PlaybackResilience(
     fun retryNow() {
         attempts = 0
         status.publish(ConnectionStatus.Reconnecting(1))
-        scope.launch { restart(fresh = true) }
+        scope.launch { restart(fresh = true, play = true) }
     }
 
     /**
      * Loads the stream again from its master playlist, at the latency target. With [fresh] (or when the URL's token
      * has run out) the URL is fetched anew first; if that fails, the old one is tried anyway. [seamless]: while it
      * plays, a second player takes over in step (see [seamlessReload]); otherwise, or when that can't be done, the
-     * player loads it again itself (a short rebuffer).
+     * player loads it again itself (a short rebuffer). A paused stream stays paused, unless the user asked for it to
+     * [play].
      */
-    suspend fun reload(fresh: Boolean, seamless: Boolean = true) {
+    suspend fun reload(fresh: Boolean, seamless: Boolean = true, play: Boolean = false) {
         val item = player.currentMediaItem ?: return
         val updated = if (fresh || tokenExpired(item)) withFreshUrl(item) else item
         // The fetch took a moment: the stream may have been closed or another channel opened meanwhile.
         if (player.currentMediaItem?.mediaId != item.mediaId) return
         beforeReload()
         val swap = seamlessReload
-        if (seamless && swap != null) swap(updated) { loadAgain(updated) } else loadAgain(updated)
+        if (seamless && swap != null) swap(updated) { loadAgain(updated, play) } else loadAgain(updated, play)
     }
 
     /** The item is set anew, also when it is the same: it starts at the current latency target, not the one it had. */
-    private fun loadAgain(item: MediaItem) {
+    private fun loadAgain(item: MediaItem, play: Boolean) {
         player.setMediaItem(withLiveConfiguration(item))
         player.prepare()
-        player.play()
+        if (play) player.play()
     }
 
     /** After an error: [reload] without the seamless path (the player is stuck). */
-    suspend fun restart(fresh: Boolean) = reload(fresh, seamless = false)
+    suspend fun restart(fresh: Boolean, play: Boolean = false) = reload(fresh, seamless = false, play)
 
     /**
      * [recoverLatency] once the stream plays again (a switch or reload may still be loading), and the speed control

@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
@@ -60,6 +63,17 @@ class LiveChannelEvents @Inject constructor(
     /** Poll, prediction, hype train and pin events of [channelId] while collected (nothing when switched off). */
     fun banners(channelId: String): Flow<LiveEvent> =
         whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.pins(channelId))
+
+    /** Whether live events are switched on (Settings). */
+    val enabled: Flow<Boolean> = prefs.enabled
+
+    /** Each time [channelId]'s [banners] come again after a gap (socket down): one may have ended meanwhile. */
+    fun backAfterGap(channelId: String): Flow<Unit> = hermes.watch(LiveTopics.polls(channelId))
+        .mapNotNull { (it as? TopicSignal.Live)?.on }
+        .dropWhile { !it }
+        .distinctUntilChanged()
+        .drop(1)
+        .mapNotNull { on -> if (on) Unit else null }
 
     /** The events of [topics], all of [channelId]; none while live events are switched off. */
     private fun whileOn(channelId: String, vararg topics: String): Flow<LiveEvent> = prefs.enabled.flatMapLatest { on ->

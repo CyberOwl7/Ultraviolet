@@ -135,7 +135,7 @@ class ChannelProfileViewModel @Inject constructor(
                     it.copy(
                         user = helixUser ?: gqlProfile?.toUser() ?: it.user,
                         profile = gqlProfile ?: it.profile,
-                        stream = s.getOrNull(),
+                        stream = s.getOrElse { _ -> it.stream },
                         loading = false,
                         notFound = bothRead && helixUser == null && gqlProfile == null,
                         failed = helixUser == null && gqlProfile == null && !bothRead,

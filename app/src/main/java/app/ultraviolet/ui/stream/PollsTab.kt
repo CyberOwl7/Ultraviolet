@@ -33,6 +33,7 @@ import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.ui.common.CheckLine
 import app.ultraviolet.ui.common.ChipChoices
 import app.ultraviolet.ui.common.ConfirmDialog
+import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.twitch.helix.Prediction
@@ -52,6 +53,7 @@ internal fun PollsTab(vm: StreamManagerViewModel) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        state.problem?.let { problem -> item { ErrorNote(problem.resolve(), onRetry = { vm.loadPolls() }) } }
         item {
             SectionCard(stringResource(R.string.poll_section)) {
                 val poll = state.poll

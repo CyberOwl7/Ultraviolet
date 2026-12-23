@@ -84,6 +84,8 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import app.ultraviolet.ui.common.AppDropdownMenu
@@ -110,6 +112,7 @@ class ChannelExtrasViewModel @Inject constructor(
     /** Null until known (or without an account). */
     val following: StateFlow<Boolean?> = _following.asStateFlow()
     private var boundId: String? = null
+    private var lookup: Job? = null
 
     /** This channel was followed (true) or unfollowed (false) in the app, from this screen or a menu. */
     val followChanged: Flow<Boolean> = follows.changes.map { c -> boundId?.let { c[it] } }.distinctUntilChanged().drop(1).filterNotNull()
@@ -122,7 +125,18 @@ class ChannelExtrasViewModel @Inject constructor(
     fun bind(channelId: String) {
         if (boundId == channelId || !loggedIn) return
         boundId = channelId
-        viewModelScope.launch { _following.value = follows.isFollowing(channelId) }
+        lookup?.cancel()
+        lookup = viewModelScope.launch {
+            var wait = 5_000L
+            while (true) {
+                follows.isFollowing(channelId)?.let {
+                    _following.value = it
+                    return@launch
+                }
+                delay(wait) // Twitch didn't answer: the button stays away until it does
+                wait = (wait * 2).coerceAtMost(5 * 60_000L)
+            }
+        }
     }
 
     fun setMuted(user: User, muted: Boolean) {

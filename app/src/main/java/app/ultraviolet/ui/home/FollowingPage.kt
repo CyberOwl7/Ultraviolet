@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.relativeTime
+import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.follow.ChannelRef
@@ -221,7 +222,7 @@ private fun LazyGridScope.activityItems(state: FollowingPageState, openProfile: 
 @Composable
 private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val now = System.currentTimeMillis()
+    val now = rememberNow(periodMs = 30_000)
     // Settings › Appearance › Date and time (the phone's formats by default).
     fun date(ms: Long) = AppDateTime.dayAndDate(context, ms)
     fun time(ms: Long) = AppDateTime.time(context, ms)

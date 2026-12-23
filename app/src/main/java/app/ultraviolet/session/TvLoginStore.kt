@@ -11,6 +11,8 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.twitch.auth.DeviceCode
 import app.ultraviolet.twitch.auth.DeviceCodeAuth
 import app.ultraviolet.twitch.auth.DeviceCodeResult
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.gql.TvGqlRouting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -123,7 +125,8 @@ class TvLoginStore @Inject constructor(
     /** Refreshes the token a while before it expires, for as long as the app runs. */
     private suspend fun keepFresh() {
         while (true) {
-            refreshIfDue()
+            // A write that failed (storage full, keystore) is tried again the next time round.
+            catching { refreshIfDue() }.orElse { e -> DebugLog.warn(TAG, "TV login not checked (${e.javaClass.simpleName})") }
             delay(CHECK_EVERY_MS)
         }
     }

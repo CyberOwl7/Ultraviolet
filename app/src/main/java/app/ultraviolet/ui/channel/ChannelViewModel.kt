@@ -45,6 +45,7 @@ import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.twitch.moderation.ChatCommands
+import app.ultraviolet.twitch.playback.AdFreeReason
 import app.ultraviolet.twitch.playback.LivePlayback
 import app.ultraviolet.twitch.playback.PlaybackException
 import app.ultraviolet.ui.ChannelRoute
@@ -88,6 +89,8 @@ sealed interface ChatLine {
         val historical: Boolean = false,
         /** The same channel point redemption repeated by the same viewer, shown once with ×[count] (see ChatReducer). */
         val count: Int = 1,
+        /** The messages of the [count] stacked ones after [message], newest last. */
+        val stacked: List<ChatMessage> = emptyList(),
     ) : ChatLine {
         override val key get() = "m:" + message.id
     }
@@ -286,7 +289,8 @@ class ChannelViewModel @Inject constructor(
             system("Couldn't load $login: ${e.message}", important = true)
             // The stream may well play (it was looked for separately): then only chat is missing.
             _state.update { if (it.video is VideoState.Ready) it else it.copy(video = VideoState.Failed(e.message ?: "Error")) }
-            return
+            // The stream may play all along, without a Try again anywhere: chat comes once Twitch can be asked.
+            directory.userOnceReachable(login).also { if (it != null && _state.value.video is VideoState.Failed) resolveVideo() }
         }
         if (user == null) {
             _state.update { it.copy(notFound = true, video = VideoState.Failed("No channel called $login")) }
@@ -334,11 +338,17 @@ class ChannelViewModel @Inject constructor(
         }
     }
 
+    /** Whether the stream found last plays without ads (null: it doesn't), once one was found ([adFreeKnown]). */
+    private var adFree: AdFreeReason? = null
+    private var adFreeKnown = false
+
     /** Ad-free with the twitch.tv login if Twitch says so, else through the user's proxy, else from Twitch (StreamSource). */
     private suspend fun resolveStream(): LivePlayback {
         webLogin.awaitLoaded()
         val resolved = streamPrefetch.resolve(login)
         resolved.notes.forEach { system(it.text, it.important, it.action) }
+        adFree = resolved.adFree
+        adFreeKnown = true
         adBlocker.setAdFree(login, resolved.adFree)
         return resolved.playback
     }
@@ -529,8 +539,11 @@ class ChannelViewModel @Inject constructor(
     fun onShown() {
         shown.value = true
         // Coming back from the mini player to the same stream: it's still the same stream, keep its ad state.
-        if (nowPlaying.channel.value?.login != login) adBlocker.reset()
+        val sameStream = nowPlaying.channel.value?.login == login
+        if (!sameStream) adBlocker.reset()
         adBlocker.setPolicy(login, wantBlock, wantBackup)
+        // Back from another channel: the stream isn't looked for again, which would have told whether it is ad-free.
+        if (!sameStream && adFreeKnown) adBlocker.setAdFree(login, adFree)
     }
 
     fun onHidden() {

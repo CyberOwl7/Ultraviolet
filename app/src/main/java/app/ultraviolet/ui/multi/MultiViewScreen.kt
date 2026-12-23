@@ -2,6 +2,7 @@ package app.ultraviolet.ui.multi
 
 import android.content.res.Configuration
 import androidx.annotation.OptIn
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -109,6 +110,7 @@ import androidx.media3.ui.compose.ContentFrame
 import app.ultraviolet.R
 import app.ultraviolet.multi.MultiLayout
 import app.ultraviolet.multi.MultiStreams
+import app.ultraviolet.playback.ConnectionStatus
 import app.ultraviolet.playback.Ear
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChoiceMenuItem
@@ -349,6 +351,22 @@ private fun StripSlots(used: Int, weight: (Float) -> Modifier, content: @Composa
     if (spare > 0f) Box(weight(spare))
 }
 
+/** Why a tile doesn't play ([text]), with a [button] to go on. */
+@Composable
+private fun TileStopped(text: String, @StringRes button: Int, onClick: () -> Unit, modifier: Modifier) {
+    Column(modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        TextButton(onClick = onClick) { Text(stringResource(button), color = Color.White, maxLines = 1) }
+    }
+}
+
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -386,21 +404,15 @@ private fun StreamTile(
             } else {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center).size(32.dp))
             }
-            TileStatus.Offline, TileStatus.Failed -> Column(
-                Modifier.align(Alignment.Center).padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    stringResource(if (tile.status == TileStatus.Offline) R.string.multi_offline else R.string.multi_failed, tile.displayName),
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                TextButton(onClick = { vm.retry(tile.login) }) { Text(stringResource(R.string.try_again), color = Color.White, maxLines = 1) }
+            TileStatus.Offline, TileStatus.Failed -> TileStopped(
+                stringResource(if (tile.status == TileStatus.Offline) R.string.multi_offline else R.string.multi_failed, tile.displayName),
+                R.string.try_again, onClick = { vm.retry(tile.login) }, Modifier.align(Alignment.Center),
+            )
+            TileStatus.Playing -> if (tile.connection == ConnectionStatus.DataSaver) {
+                TileStopped(stringResource(R.string.data_saver_paused), R.string.data_saver_play_anyway, onClick = vm::playAnyway, Modifier.align(Alignment.Center))
+            } else if (tile.adBreak) {
+                AdBreakNotice(tile.adEndsAtMillis, Modifier.align(Alignment.Center))
             }
-            TileStatus.Playing -> if (tile.adBreak) AdBreakNotice(tile.adEndsAtMillis, Modifier.align(Alignment.Center))
         }
         // Along the bottom, side by side so they never overlap on a narrow tile: the backup copy filling an ad break
         // (as the single stream shows) on the left, connection trouble (the tile's PlaybackResilience) or the

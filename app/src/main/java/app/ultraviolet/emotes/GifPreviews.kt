@@ -76,9 +76,11 @@ private fun GifPreview(link: GifLink) {
         if (value != null || !link.needsLookup || GifPreviews.tenor.containsKey(link.link)) return@produceState
         val http = EntryPointAccessors.fromApplication(context.applicationContext, GifPreviewEntryPoint::class.java).http()
         // The animated GIF from the page's metadata; Tenor's oEmbed still picture if the page has none.
-        val found = catching { GifLinks.tenorGif(http, link.link) }.getOrNull()
-            ?: catching { GifLinks.tenorImage(http, link.link) }.getOrNull()
-        GifPreviews.tenor[link.link] = found.orEmpty()
+        val gif = catching { GifLinks.tenorGif(http, link.link) }
+        val still = if (gif.getOrNull() == null) catching { GifLinks.tenorImage(http, link.link) } else null
+        val found = gif.getOrNull() ?: still?.getOrNull()
+        // "None" is kept only when Tenor said so: without a network it is asked again the next time.
+        if (found != null || (gif.isSuccess && still?.isSuccess == true)) GifPreviews.tenor[link.link] = found.orEmpty()
         value = found
     }
     Box(

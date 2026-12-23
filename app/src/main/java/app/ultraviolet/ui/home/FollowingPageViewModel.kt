@@ -144,11 +144,15 @@ class FollowingPageViewModel @Inject constructor(
         _state.update { it.copy(activityLoading = true) }
         activityJob = viewModelScope.launch {
             try {
-                val schedules = ids.chunked(PARALLEL).flatMap { chunk ->
-                    coroutineScope { chunk.map { id -> async { runCatching { helix.getSchedule(id) }.getOrNull() } }.awaitAll() }
-                }.filterNotNull()
-                activityAtMs = System.currentTimeMillis()
-                _state.update { it.copy(activity = Activity.upcoming(schedules, activityAtMs)) }
+                val read = ids.chunked(PARALLEL).flatMap { chunk ->
+                    coroutineScope { chunk.map { id -> async { catching { helix.getSchedule(id) } } }.awaitAll() }
+                }
+                val now = System.currentTimeMillis()
+                // Not all of them answered: that is no "nothing scheduled", so they are read again soon.
+                activityAtMs = if (read.any { it.isFailure }) now - ACTIVITY_MAX_AGE_MS + ACTIVITY_RETRY_MS else now
+                if (read.isEmpty() || read.any { it.isSuccess }) {
+                    _state.update { it.copy(activity = Activity.upcoming(read.mapNotNull { r -> r.getOrNull() }, now)) }
+                }
             } finally {
                 // Cancelled: the next load has started, and "activityLoading" is its to clear.
                 if (isActive) _state.update { it.copy(activityLoading = false) }
@@ -293,6 +297,8 @@ class FollowingPageViewModel @Inject constructor(
         const val MAX_SCHEDULES = 40
         const val PARALLEL = 6
         const val ACTIVITY_MAX_AGE_MS = 30 * 60_000L
+        /** After some schedules couldn't be read. */
+        const val ACTIVITY_RETRY_MS = 2 * 60_000L
         const val MAX_STREAK_READS = 24
         const val STREAK_READ_EVERY_MS = 10 * 60_000L
     }

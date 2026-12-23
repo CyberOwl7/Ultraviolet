@@ -190,7 +190,7 @@ class MultiChatViewModel @Inject constructor(
     private fun MultiChatRoom.recolor(index: Int) = copy(tag = tag?.copy(color = multiColor(index)))
 
     private suspend fun open(room: Room) {
-        val user = catching { directory.user(room.login) }.getOrNull() ?: return
+        val user = directory.userOnceReachable(room.login) ?: return
         room.user = user
         val index = setup.value.logins.indexOf(room.login)
         val tag = ChatChannelTag(user.id, user.login, user.displayName, user.profileImageUrl.ifBlank { null }, multiColor(index))
@@ -230,9 +230,7 @@ class MultiChatViewModel @Inject constructor(
         try {
             kotlinx.coroutines.coroutineScope {
                 launch { state.current.collect { list -> roomBanners.update { it + (user.id to list) } } }
-                // Events first, so nothing that happens while the snapshot loads is missed.
-                launch { liveEvents.banners(user.id).collect(state::apply) }
-                liveEvents.snapshot(user.id)?.let(state::fill)
+                state.follow(liveEvents, user.id)
             }
         } finally {
             roomBanners.update { it - user.id }
@@ -256,10 +254,16 @@ class MultiChatViewModel @Inject constructor(
 
     /**
      * All rooms' earlier messages together at the top, in time order, under one note: each room's arrive on their
-     * own, so the block is put together again, from the lines as they are now (deletions since kept).
+     * own, so the block is put together again, from the lines as they are now (deletions since kept). Messages from a
+     * gap (the chat was hidden for a while) go among the live ones, by time.
      */
     private fun insertHistory(history: History) {
-        val fresh = feed.fresh(history.lines)
+        val liveFrom = lines.firstNotNullOfOrNull { l -> (l as? ChatLine.Message)?.takeIf { !it.historical }?.message?.timestampMillis } ?: Long.MAX_VALUE
+        val (gap, fresh) = feed.fresh(history.lines).partition { (it.message.timestampMillis ?: 0L) > liveFrom }
+        for (line in gap) {
+            val at = line.message.timestampMillis ?: continue
+            lines.add(lines.indexOfLast { l -> l is ChatLine.Message && (l.message.timestampMillis ?: 0L) <= at } + 1, line.copy(historical = false))
+        }
         if (fresh.isEmpty()) return
         val earlier = lines.filterIsInstance<ChatLine.Message>().filter { it.historical }
         lines.removeAll { (it is ChatLine.Message && it.historical) || it.key == HISTORY_NOTE }

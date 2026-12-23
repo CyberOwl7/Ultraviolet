@@ -502,7 +502,7 @@ class ChannelChatViewModel @Inject constructor(
                 is RedeemResult.Refused -> {
                     DebugLog.warn("points", "Redeem refused: ${result.code}")
                     if (result.code.equals("STREAM_NOT_LIVE", ignoreCase = true)) {
-                        channelLive.value = false
+                        _channel.value?.let { readLive(it) } // Twitch may be a step behind a stream that just started
                         refusedOffline.update { it + reward.id }
                     }
                     // Kept, so the list shows it as such from now on (own limit, rest, sold out, paused).
@@ -874,6 +874,16 @@ class ChannelChatViewModel @Inject constructor(
         _shareableStreak.value = s.takeIf { it.shareable }
     }
 
+    /** A rest known from a redemption stays until it ends when Twitch's list doesn't say (RewardAvailability). */
+    private fun showPoints(p: ChannelPoints) {
+        _points.value = keepKnownRests(_points.value, p, System.currentTimeMillis())
+    }
+
+    /** The points as they are after a claim; what was known stays when Twitch doesn't answer. */
+    private suspend fun rereadPoints() {
+        catching { gql.channelPoints(login) }.getOrNull()?.let(::showPoints)
+    }
+
     /** Reads the points and rewards again; true when Twitch answered. */
     private suspend fun refreshPoints(): Boolean {
         if (!gql.hasLogin) return false
@@ -886,8 +896,7 @@ class ChannelChatViewModel @Inject constructor(
         } ?: return false
         // Read again: the note about a failed read has had its day (it stayed until the screen was opened anew).
         if (pointsProblem.value == R.string.points_unavailable) pointsProblem.value = null
-        // A rest known from a redemption stays until it ends when Twitch's list doesn't say (RewardAvailability).
-        _points.value = keepKnownRests(_points.value, p, System.currentTimeMillis())
+        showPoints(p)
         p.claimId?.let { claimIfAllowed(p.channelId.ifEmpty { _channel.value?.id.orEmpty() }, it) }
         return true
     }
@@ -915,7 +924,7 @@ class ChannelChatViewModel @Inject constructor(
                     // The balance a moment later includes the bonus (with live points events it comes by itself).
                     if (pointsLive.value) return
                     delay(2_000)
-                    runCatching { gql.channelPoints(login) }.getOrNull()?.let { _points.value = it }
+                    rereadPoints()
                 }
                 ClaimResult.IntegrityRequired -> {
                     DebugLog.warn("points", "Claim refused: Twitch asks for an integrity check; auto-claim paused")
@@ -966,8 +975,10 @@ class ChannelChatViewModel @Inject constructor(
                 return@launch
             }
             delay(4_000)
-            if (_points.value?.claimId == claim) runCatching { gql.channelPoints(login) }.getOrNull()?.let { _points.value = it }
-            if (_points.value?.claimId != claim) DebugLog.log("points", "Bonus claimed on Twitch's page")
+            if (_points.value?.claimId == claim) rereadPoints()
+            // Tapped since the press, which did nothing after all.
+            if (_points.value?.claimId != claim) DebugLog.log("points", "Bonus claimed on Twitch's page") else askedFallback?.invoke()
+            askedFallback = null
         }
     }
 

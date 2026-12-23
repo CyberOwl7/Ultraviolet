@@ -12,16 +12,20 @@ import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.live.HypeTrain
 import app.ultraviolet.twitch.live.LiveEvent
+import app.ultraviolet.twitch.live.LiveSnapshot
 import app.ultraviolet.twitch.live.PinnedChat
 import app.ultraviolet.ui.ChannelRoute
 import app.ultraviolet.ui.chat.DismissedBanners
+import app.ultraviolet.ui.common.epochMillis
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -83,9 +87,7 @@ class LiveBannersViewModel @Inject constructor(
         val own = session.account?.userId == user.id
         state.skipPollsAndPredictions = own
         state.skipPins = own || (session.account != null && runCatching { modRoles.canModerate(user.id) }.getOrDefault(false))
-        // Events first, so nothing that happens while the snapshot loads is missed; the snapshot only fills gaps.
-        viewModelScope.launch { live.banners(user.id).collect(state::apply) }
-        live.snapshot(user.id)?.let(state::fill)
+        state.follow(live, user.id)
     }
 
     fun dismiss(key: String) = dismissed.add(key)
@@ -104,18 +106,46 @@ class LiveBannerState(private val scope: CoroutineScope) {
     private var train: HypeTrain? = null
     private var pin: PinnedChat? = null
     private val timers = HashMap<String, Job>()
+    /** When an event last said something about the poll, the prediction and the pin (see [fill]). */
+    private val toldAt = HashMap<String, Long>()
 
     val current = MutableStateFlow<List<LiveBanner>>(emptyList())
 
+    /**
+     * Keeps this up to date with [channelId]'s live events and with what is running there already: read when the
+     * channel opens and again after a gap. Nothing while live events are switched off.
+     */
+    suspend fun follow(live: LiveChannelEvents, channelId: String): Unit = coroutineScope {
+        // Events first, so nothing that happens while the snapshot loads is missed.
+        launch { live.banners(channelId).collect(::apply) }
+        live.enabled.collectLatest { on ->
+            if (!on) return@collectLatest fill(LiveSnapshot())
+            suspend fun read() {
+                val asked = System.currentTimeMillis()
+                live.snapshot(channelId)?.let { fill(it, asked) }
+            }
+            read()
+            live.backAfterGap(channelId).collect { read() }
+        }
+    }
+
     @Synchronized
     fun apply(event: LiveEvent) {
+        val now = System.currentTimeMillis()
         when (event) {
             is LiveEvent.PollChanged -> if (!skipPollsAndPredictions) {
                 poll = event.poll
-                expireWhen("poll", !event.poll.isActive, RESULT_MS) { if (poll?.id == event.poll.id) poll = null }
+                toldAt["poll"] = now
+                // No end message (missed): gone a little after its time ran out.
+                val left = epochMillis(event.poll.startedAt)?.takeIf { event.poll.duration > 0 }?.let { it + event.poll.duration * 1000L - now }
+                val active = event.poll.isActive
+                expireWhen("poll", !active || left != null, if (active) (left ?: 0).coerceAtLeast(0) + POLL_GRACE_MS else RESULT_MS) {
+                    if (poll?.id == event.poll.id) poll = null
+                }
             }
             is LiveEvent.PredictionChanged -> if (!skipPollsAndPredictions) {
                 prediction = event.prediction
+                toldAt["prediction"] = now
                 expireWhen("prediction", event.prediction.status in FINAL, RESULT_MS) { if (prediction?.id == event.prediction.id) prediction = null }
             }
             is LiveEvent.HypeTrainChanged -> {
@@ -131,7 +161,10 @@ class LiveBannerState(private val scope: CoroutineScope) {
                     expireWhen("hype", true, left.coerceIn(0, HYPE_FALLBACK_MS) + HYPE_GRACE_MS) { if (train?.id == t.id) train = null }
                 }
             }
-            is LiveEvent.Pinned -> if (!skipPins) setPin(event.pin)
+            is LiveEvent.Pinned -> if (!skipPins) {
+                toldAt["pin"] = now
+                setPin(event.pin)
+            }
             is LiveEvent.PinTimingChanged -> pin?.takeIf { it.id == event.pinId }?.let { setPin(it.copy(endsAtMillis = event.endsAtMillis)) }
             is LiveEvent.Unpinned -> if (pin?.id == event.pinId) {
                 pin = null
@@ -142,9 +175,23 @@ class LiveBannerState(private val scope: CoroutineScope) {
         publish()
     }
 
-    /** What was already running when the channel opened; only where no event said otherwise yet. */
+    /**
+     * What is running according to Twitch, [asked] at that time: put up where nothing is yet, and what isn't running
+     * any more goes (its end was missed), unless an event told of it since.
+     */
     @Synchronized
-    fun fill(snapshot: app.ultraviolet.twitch.live.LiveSnapshot) {
+    fun fill(snapshot: LiveSnapshot, asked: Long = System.currentTimeMillis()) {
+        fun missed(name: String) = (toldAt[name] ?: 0L) <= asked
+        if (poll?.isActive == true && snapshot.poll?.takeIf { it.isActive }?.id != poll?.id && missed("poll")) {
+            poll = null
+            timers.remove("poll")?.cancel()
+        }
+        if (prediction?.let { it.status !in FINAL } == true && snapshot.prediction?.id != prediction?.id && missed("prediction")) prediction = null
+        if (pin != null && snapshot.pin?.id != pin?.id && missed("pin")) {
+            pin = null
+            timers.remove("pin")?.cancel()
+        }
+        publish()
         if (poll == null) snapshot.poll?.takeIf { it.isActive }?.let { apply(LiveEvent.PollChanged("", it)) }
         if (prediction == null) snapshot.prediction?.takeIf { it.status !in FINAL }?.let { apply(LiveEvent.PredictionChanged("", it)) }
         if (train == null) snapshot.hypeTrain?.let { apply(LiveEvent.HypeTrainChanged(it)) }
@@ -183,6 +230,7 @@ class LiveBannerState(private val scope: CoroutineScope) {
         /** How long a result stays up. */
         const val RESULT_MS = 90_000L
         const val HYPE_END_MS = 30_000L
+        const val POLL_GRACE_MS = 30_000L
         private const val HYPE_FALLBACK_MS = 5 * 60_000L
         private const val HYPE_GRACE_MS = 15_000L
 

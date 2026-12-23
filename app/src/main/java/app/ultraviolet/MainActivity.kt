@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
             // restarted): Android starts it with the intent it was first started with. That link or notification was
             // dealt with then, so the app just opens.
             if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
-                intent = Intent(intent).setData(null).replaceExtras(Bundle())
+                intent = Intent(intent).setAction(Intent.ACTION_MAIN).setData(null).replaceExtras(Bundle())
             }
             intent = sendWebPagesToBrowser(takeVideoLinks(intent))
             whispers.handle(intent) // a whisper notification tapped

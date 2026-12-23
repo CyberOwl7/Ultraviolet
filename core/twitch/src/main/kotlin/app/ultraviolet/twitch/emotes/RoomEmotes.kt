@@ -95,6 +95,7 @@ class RoomEmotes(
      * room isn't loaded or the provider is switched off (the next load fetches the set as it is then).
      */
     fun applyLive(roomId: String, provider: EmoteProvider, added: List<Emote>, removedIds: Collection<String>, renamed: List<Emote> = emptyList()): Boolean {
+        repository.changed(roomId, provider) { it.changed(added, removedIds, renamed) }
         synchronized(lock) {
             if (provider !in enabled) return false
             val index = rooms[roomId] ?: return false

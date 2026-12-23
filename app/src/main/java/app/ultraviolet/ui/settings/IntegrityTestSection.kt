@@ -9,6 +9,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -17,10 +18,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.session.IntegrityTokenStore
+import app.ultraviolet.settings.AppDateTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 import javax.inject.Inject
 
 @HiltViewModel
@@ -46,12 +46,13 @@ internal fun IntegrityTestSection(vm: IntegrityTestViewModel = hiltViewModel()) 
 private fun IntegrityStatus(copied: IntegrityTokenStore.Copied?, onForget: () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp)) {
         val c = copied
-        val time = DateFormat.getTimeInstance(DateFormat.SHORT)
+        val context = LocalContext.current
+        fun time(ms: Long) = AppDateTime.time(context, ms)
         val status = when {
             c == null -> stringResource(R.string.integrity_test_none)
-            c.token.expiresAt == null -> stringResource(R.string.integrity_test_copied, time.format(Date(c.copiedAt)))
-            !c.token.usable() -> stringResource(R.string.integrity_test_expired, time.format(Date(c.token.expiresAt!!)))
-            else -> stringResource(R.string.integrity_test_valid, time.format(Date(c.copiedAt)), time.format(Date(c.token.expiresAt!!)))
+            c.token.expiresAt == null -> stringResource(R.string.integrity_test_copied, time(c.copiedAt))
+            !c.token.usable() -> stringResource(R.string.integrity_test_expired, time(c.token.expiresAt!!))
+            else -> stringResource(R.string.integrity_test_valid, time(c.copiedAt), time(c.token.expiresAt!!))
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (c != null) {

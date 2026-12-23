@@ -116,14 +116,21 @@ class ModFeeds @Inject constructor(
 
     private suspend fun run(channelId: String, feed: Feed) {
         val me = session.account ?: return
+        val refused = HashMap<String, String>() // since the last Connected, which follows them
         events.events(channelId, me.userId).collect { e ->
             when (e) {
                 ModFeedEvent.Connected -> {
-                    feed.state.update { it.copy(connected = true) }
+                    // What was refused before a reconnect may be allowed now.
+                    val problems = refused.toMap()
+                    refused.clear()
+                    feed.state.update { it.copy(connected = true, problems = it.problems.filterKeys { key -> key == UNBAN_REQUESTS } + problems) }
                     // Requests made while nobody listened don't arrive as events.
                     scope.launch { loadUnbanRequests(channelId, feed) }
                 }
-                is ModFeedEvent.Failed -> feed.state.update { it.copy(problems = it.problems + (e.type to e.reason)) }
+                is ModFeedEvent.Failed -> {
+                    refused[e.type] = e.reason
+                    feed.state.update { it.copy(problems = it.problems + (e.type to e.reason)) }
+                }
                 is ModFeedEvent.Event -> {
                     feed.state.update { apply(it, e.event) }
                     feed.events.tryEmit(e.event)
@@ -134,9 +141,9 @@ class ModFeeds @Inject constructor(
 
     private suspend fun loadUnbanRequests(channelId: String, feed: Feed) {
         when (val r = actions.pendingUnbanRequests(channelId)) {
-            is ModResult.Ok -> feed.state.update { it.copy(unbanRequests = r.value, unbanRequestsLoaded = true) }
+            is ModResult.Ok -> feed.state.update { it.copy(unbanRequests = r.value, unbanRequestsLoaded = true, problems = it.problems - UNBAN_REQUESTS) }
             is ModResult.Failed -> feed.state.update {
-                it.copy(unbanRequestsLoaded = true, problems = it.problems + ("unban_requests" to r.error.detail))
+                it.copy(unbanRequestsLoaded = true, problems = it.problems + (UNBAN_REQUESTS to r.error.detail))
             }
         }
     }
@@ -166,6 +173,8 @@ class ModFeeds @Inject constructor(
 
     private companion object {
         const val MAX_LOG = 300
+        /** The key in [ChannelModFeed.problems] for the list of unban requests. */
+        const val UNBAN_REQUESTS = "unban_requests"
         const val MAX_QUEUE = 200
     }
 }

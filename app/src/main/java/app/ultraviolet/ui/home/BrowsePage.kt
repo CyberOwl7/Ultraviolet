@@ -207,6 +207,7 @@ fun BrowsePage(
                 }
             }
             if (state.query.isNotBlank()) {
+                state.searchError?.let { wideItem("searchError") { ErrorNote(it, onRetry = vm::searchAgain, Modifier.animateItem()) } }
                 if (!vm.loggedIn) {
                     wideItem("guestSearch") { GuestLoginRow(stringResource(R.string.nav_search_guest)) }
                 }

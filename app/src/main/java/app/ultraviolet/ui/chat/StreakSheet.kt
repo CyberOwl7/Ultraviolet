@@ -144,13 +144,13 @@ internal fun LiveStreakChip(
         else ((now - playingSinceMillis).toFloat() / WatchStreaks.WATCHED_AFTER_MS).coerceIn(0f, 1f)
     } else null
     // Kept while this chip is on screen (not when it opens already kept): celebrate for a few seconds.
-    var previous by remember { mutableStateOf(status) }
+    val kept = status is StreakStatus.Kept
+    var wasKept by remember { mutableStateOf(kept) }
     var celebrate by remember { mutableStateOf(false) }
-    LaunchedEffect(status) {
-        val was = previous
-        previous = status
-        if (status is StreakStatus.Kept && was !is StreakStatus.Kept) {
-            celebrate = true
+    LaunchedEffect(kept) {
+        celebrate = kept && !wasKept
+        wasKept = kept
+        if (celebrate) {
             delay(CELEBRATE_MS)
             celebrate = false
         }

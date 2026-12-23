@@ -88,7 +88,7 @@ class ViewerCards @Inject constructor(
     }
 
     private fun update(m: ChatMessage, change: (ViewerCardUi) -> ViewerCardUi) =
-        _card.update { if (it?.message?.userId == m.userId) change(it) else it }
+        _card.update { if (it?.message == m) change(it) else it } // not another message's, or another channel's, card
 
     fun close() {
         _card.value = null

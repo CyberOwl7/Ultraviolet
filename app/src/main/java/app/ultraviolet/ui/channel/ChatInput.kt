@@ -122,7 +122,7 @@ internal fun ChatInput(
     // is left or another channel plays: NowPlaying.chatDraft).
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(vm.chatDraft) }
     SideEffect { vm.chatDraft = value }
-    var sending by rememberSaveable { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) } // not saved: a send ends with the screen
     var picker by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Back while typing closes the keyboard and leaves the box as before it was tapped, instead of leaving the stream
@@ -138,14 +138,17 @@ internal fun ChatInput(
             sending = true
             scope.launch {
                 val text = value.text
-                if (vm.send(text)) {
-                    value = TextFieldValue()
-                    vm.emotes.recordSent(text) // for the picker's Recently / Most used
-                    // Settings › Chat › Keep keyboard open off: sent, so the keyboard closes (kept on a failed send,
-                    // with the text still there to try again).
-                    if (!keepKeyboard) focusManager.clearFocus()
+                try {
+                    if (vm.send(text)) {
+                        value = value.withoutSent(text)
+                        vm.emotes.recordSent(text) // for the picker's Recently / Most used
+                        // Settings › Chat › Keep keyboard open off: sent, so the keyboard closes (kept on a failed send,
+                        // with the text still there to try again, and when the next message is being typed already).
+                        if (value.text.isEmpty() && !keepKeyboard) focusManager.clearFocus()
+                    }
+                } finally {
+                    sending = false
                 }
-                sending = false
             }
         }
     }
@@ -275,6 +278,13 @@ internal fun ChatInput(
             onDismiss = { identityOpen = false },
         )
     }
+}
+
+/** [this] without [sent], which went out: what was typed on meanwhile stays. */
+internal fun TextFieldValue.withoutSent(sent: String): TextFieldValue {
+    if (!text.startsWith(sent)) return if (text.isBlank()) TextFieldValue() else this // changed altogether: a new message
+    val rest = text.drop(sent.length).trimStart()
+    return TextFieldValue(rest, TextRange((selection.end - (text.length - rest.length)).coerceIn(0, rest.length)))
 }
 
 /** [this] with [word] in place of [start] until [end] and the cursor after it, at most [max] characters long. */

@@ -50,6 +50,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import javax.inject.Inject
@@ -61,6 +63,8 @@ data class CategoryState(
     val streams: List<Stream>? = null,
     val cursor: String? = null,
     val loading: Boolean = false,
+    /** [loading] the first page (again), not a further one. */
+    val refreshing: Boolean = false,
     val error: String? = null,
 )
 
@@ -78,16 +82,19 @@ class CategoryViewModel @Inject constructor(
         s.copy(streams = s.streams?.let { app.ultraviolet.channels.MutedChannels.visible(it, muted) })
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, CategoryState())
 
+    private var job: Job? = null
+
     init {
         load(reset = true)
     }
 
     /** First page ([reset]) or the next one (a page of 30 per tap: no endless background loading). */
     fun load(reset: Boolean) {
-        if (_state.value.loading) return
+        if (_state.value.loading && !reset) return
         val after = if (reset) null else _state.value.cursor ?: return
-        _state.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
+        job?.cancel()
+        _state.update { it.copy(loading = true, refreshing = reset, error = null) }
+        job = viewModelScope.launch {
             try {
                 val page = helix.getStreamsByGames(listOf(route.id), first = 30, after = after)
                 _state.update {
@@ -99,7 +106,8 @@ class CategoryViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.update { it.copy(error = NetworkDiagnostics.explain(context, e)) }
             } finally {
-                _state.update { it.copy(loading = false) }
+                // Cancelled: the next load has started, and these are its to clear.
+                if (isActive) _state.update { it.copy(loading = false, refreshing = false) }
             }
         }
     }
@@ -126,7 +134,7 @@ fun CategoryScreen(
     ) { padding ->
         val pinch = rememberStreamGrid()
         PullToRefreshBox(
-            isRefreshing = state.loading && state.streams == null,
+            isRefreshing = state.refreshing,
             onRefresh = { Thumbnails.refresh(); vm.load(reset = true) },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
@@ -148,7 +156,7 @@ fun CategoryScreen(
                         onUnfollowRequest = { unfollow.channel = it },
                     )
                 }
-                if (state.cursor != null || (state.loading && state.streams != null)) {
+                if (!state.refreshing && (state.cursor != null || (state.loading && state.streams != null))) {
                     wideItem {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             if (state.loading) CircularProgressIndicator() else OutlinedButton(onClick = { vm.load(reset = false) }) { Text(stringResource(R.string.load_more)) }

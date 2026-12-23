@@ -191,7 +191,8 @@ class HermesClient(
         while (currentCoroutineContext().isActive) {
             val socket = TextSocket.open(http, nextUrl, mapOf("Origin" to "https://www.twitch.tv"))
             val s = Session(socket)
-            synchronized(lock) { session = s }
+            val own = currentCoroutineContext()
+            synchronized(lock) { if (own.isActive) session = s } // stopped meanwhile: another loop's may be there already
             val outcome = try {
                 readSession(s, onWelcome = reconnect::connected)
             } catch (e: TimeoutCancellationException) {
@@ -204,11 +205,13 @@ class HermesClient(
             }
             socket.close()
             synchronized(lock) {
-                if (session === s) session = null
-                entries.values.forEach {
-                    it.subId = null
-                    it.state = State.Pending
-                    it.revoked = false
+                if (session === s) {
+                    session = null
+                    entries.values.forEach {
+                        it.subId = null
+                        it.state = State.Pending
+                        it.revoked = false
+                    }
                 }
             }
             when (outcome) {

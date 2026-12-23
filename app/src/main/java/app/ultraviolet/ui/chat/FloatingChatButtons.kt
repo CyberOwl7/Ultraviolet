@@ -68,10 +68,10 @@ fun BoxScope.FloatingChatButtons(chatVm: ChannelChatViewModel, roomBelow: () -> 
 
     val onRewards = chatVm::openRewards.takeIf { points.canRedeem }
     val onBits = chatVm::openBits.takeIf { points.balance != null }
+    // Their names at first, so they're found; then icons only, to cover less of the chat (also after they were away).
+    var named by rememberSaveable { mutableStateOf(true) }
     if (!prefs.floatingChatButtons || hidden || (onRewards == null && onBits == null)) return
 
-    // Their names at first, so they're found; then icons only, to cover less of the chat.
-    var named by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         delay(NAMES_SHOWN_MS)
         named = false

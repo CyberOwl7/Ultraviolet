@@ -220,7 +220,7 @@ class PlaybackService : MediaSessionService() {
                     PlayerCommand.Restart -> {
                         // A refresh also fetches a fresh URL (a new token, the ad-free check again). While the stream
                         // plays, a second player loads it and takes over in step (no rebuffer); else a reload.
-                        if (nowPlaying.connection.value is ConnectionStatus.Failed) resilience.retryNow() else resilience.reload(fresh = true)
+                        if (nowPlaying.connection.value is ConnectionStatus.Failed) resilience.retryNow() else resilience.reload(fresh = true, play = true)
                     }
                     PlayerCommand.JumpToLive -> {
                         seekToTarget()
@@ -256,7 +256,7 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             adBlocker.restarts.collect { immediate ->
                 if (immediate) {
-                    resilience.restart(fresh = false)
+                    if (!player.stoppedOnPurpose) resilience.restart(fresh = false)
                 } else {
                     // A blocked break ended; normally playback just continues. Restart only if it got stuck.
                     delay(4_000)
@@ -410,6 +410,7 @@ class PlaybackService : MediaSessionService() {
         // goes back to live rather than playing on from where it stopped, which may have left the window.
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (!current) return
+            callPause?.onPlayPause()
             if (!playWhenReady) {
                 pausedAt = android.os.SystemClock.elapsedRealtime()
                 return
@@ -450,6 +451,7 @@ class PlaybackService : MediaSessionService() {
         engine = next
         skipping = false
         skipOnReady = false
+        speedControl.forgetOffset() // the new player's timeline: measured afresh, as after a switch in place
         resilience.onPlaybackStateChanged(next.player.playbackState)
         if (!inStep) {
             if (next.player.playbackState == Player.STATE_READY) skipToTarget() else skipOnReady = true
@@ -627,7 +629,8 @@ class PlaybackService : MediaSessionService() {
             val old = prefs
             prefs = new
             // The slider's level from last time; later changes come from the slider itself (already applied).
-            if (first && volumeBeforeLurk == null) player.volume = new.volume
+            // Muted for lurk already (a "lurk" link at a cold start): it is the level to come back to.
+            if (first) { if (volumeBeforeLurk == null) player.volume = new.volume else volumeBeforeLurk = new.volume }
             first = false
             speedControl.configure(new.latencyMode, new.catchUpSpeed)
             // Audio focus off: other apps' sound no longer pauses the stream (and the stream no longer pauses them).
@@ -635,7 +638,8 @@ class PlaybackService : MediaSessionService() {
             prefetch = new.lowLatency
             // Prefetch segments and the start position only change with a reload: do it now, not on the next stream.
             // (A plain reload: the prefetch setting applies to both players' playlists at once.)
-            if (old.lowLatency != new.lowLatency && player.mediaItemCount > 0) resilience.reload(fresh = false, seamless = false)
+            // A stream stopped on purpose loads its playlists anew when it is started again.
+            if (old.lowLatency != new.lowLatency && player.mediaItemCount > 0 && !player.stoppedOnPurpose) resilience.reload(fresh = false, seamless = false)
         }
     }
 
@@ -696,7 +700,7 @@ class PlaybackService : MediaSessionService() {
             }
             showMediaButtons()
             // The master playlist has to be loaded again for the player to see the other qualities.
-            if (changed && player.mediaItemCount > 0) resilience.reload(fresh = false)
+            if (changed && player.mediaItemCount > 0 && !player.stoppedOnPurpose) resilience.reload(fresh = false)
         }
     }
 
@@ -731,7 +735,7 @@ class PlaybackService : MediaSessionService() {
             } else if (stillMetered || dataSaver.prefs.value.resumeUnmetered) {
                 DebugLog.log("playback", "Data saver: stream starts again")
                 nowPlaying.publishConnection(ConnectionStatus.Reconnecting(1))
-                scope.launch { resilience.reload(fresh = true, seamless = false) }
+                scope.launch { resilience.reload(fresh = true, seamless = false, play = stillMetered) }
             } else {
                 nowPlaying.publishConnection(ConnectionStatus.Failed(getString(R.string.data_saver_stopped)))
             }

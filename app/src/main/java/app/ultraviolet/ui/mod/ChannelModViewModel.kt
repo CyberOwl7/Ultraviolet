@@ -87,6 +87,8 @@ data class UserCardState(
     /** The target is the broadcaster or a moderator: Twitch would refuse actions against them. */
     val protected: Boolean,
     val user: User? = null,
+    /** Twitch was asked for [user] (null then: it didn't answer). */
+    val userRead: Boolean = false,
     val follow: FollowInfo = FollowInfo.Loading,
     /** Live now, or when they last went live (null: loading or unknown). */
     val lastLive: app.ultraviolet.twitch.publicapi.ViewerGql.LastLive? = null,
@@ -269,6 +271,7 @@ class ChannelModViewModel @Inject constructor(
             is ChatEvent.UserCleared -> _channelId.value?.let { ch ->
                 synchronized(lock) { pendingRemovals.add { history.markUserCleared(ch, event.userId) } }
             }
+            ChatEvent.ChatCleared -> _channelId.value?.let { ch -> synchronized(lock) { pendingRemovals.add { history.markChatCleared(ch) } } }
             else -> Unit
         }
     }
@@ -322,8 +325,10 @@ class ChannelModViewModel @Inject constructor(
     /** Times [userId] out at once; Undo lifts the timeout (an unban ends timeouts too). */
     fun timeout(userId: String, name: String, seconds: Int, reason: String? = null) {
         act { ch ->
+            val result = actions.timeout(ch, userId, seconds, reason)
+            readBan(ch, userId)
             snacks.report(
-                actions.timeout(ch, userId, seconds, reason),
+                result,
                 ModText.Res(R.string.mod_timed_out, listOf(name, ModText.Duration(seconds))),
                 R.string.mod_timeout_failed,
                 undo = { unban(userId, name, R.string.mod_timeout_lifted) },
@@ -333,8 +338,10 @@ class ChannelModViewModel @Inject constructor(
 
     fun ban(userId: String, name: String, reason: String?) {
         act { ch ->
+            val result = actions.ban(ch, userId, reason)
+            readBan(ch, userId)
             snacks.report(
-                actions.ban(ch, userId, reason),
+                result,
                 ModText.Res(R.string.mod_banned, listOf(name)),
                 R.string.mod_ban_failed,
                 undo = { unban(userId, name) },
@@ -343,7 +350,11 @@ class ChannelModViewModel @Inject constructor(
     }
 
     fun unban(userId: String, name: String, done: Int = R.string.mod_unbanned) {
-        act { ch -> snacks.report(actions.unban(ch, userId), ModText.Res(done, listOf(name)), R.string.mod_unban_failed) }
+        act { ch ->
+            val result = actions.unban(ch, userId)
+            readBan(ch, userId)
+            snacks.report(result, ModText.Res(done, listOf(name)), R.string.mod_unban_failed)
+        }
     }
 
     fun warn(userId: String, name: String, reason: String) {
@@ -437,21 +448,24 @@ class ChannelModViewModel @Inject constructor(
         _card.value = UserCardState(userId, login, displayName, message, protected)
         viewModelScope.launch {
             val user = runCatching { helix.getUsers(ids = listOf(userId)).firstOrNull() }.getOrNull()
-            updateCard(userId) { it.copy(user = user) }
+            updateCard(userId) { it.copy(user = user, userRead = true) }
         }
         viewModelScope.launch {
             val follow = runCatching { helix.getFollow(ch, userId) }
                 .fold({ f -> f?.let { FollowInfo.Since(it.followedAt) } ?: FollowInfo.NotFollowing }, { FollowInfo.Unknown })
             updateCard(userId) { it.copy(follow = follow) }
         }
-        if (session.account?.userId == ch) viewModelScope.launch {
-            val ban = (actions.banOf(ch, userId) as? ModResult.Ok)?.value
-            updateCard(userId) { it.copy(ban = ban) }
-        }
+        readBan(ch, userId)
         viewModelScope.launch {
             val lastLive = runCatching { gql.lastLive(userId) }.getOrNull()
             updateCard(userId) { it.copy(lastLive = lastLive) }
         }
+    }
+
+    /** Puts [userId]'s ban or timeout as it is now on their card (Twitch tells only the broadcaster). */
+    private fun readBan(ch: String, userId: String) {
+        if (session.account?.userId != ch || _card.value?.userId != userId) return
+        viewModelScope.launch { (actions.banOf(ch, userId) as? ModResult.Ok)?.let { r -> updateCard(userId) { it.copy(ban = r.value) } } }
     }
 
     /** Changes the open card, unless it is another user's by now. */
@@ -510,7 +524,7 @@ class ChannelModViewModel @Inject constructor(
             val result = bulkBan.run(ch, me.userId, ids, reason?.takeIf { it.isNotBlank() }) { p ->
                 _botWave.update { it?.copy(progress = p) }
             }
-            ids.forEach { history.markUserCleared(ch, it) }
+            result.banned.forEach { history.markUserCleared(ch, it) }
             _botWave.update { it?.copy(result = result) }
         }
     }

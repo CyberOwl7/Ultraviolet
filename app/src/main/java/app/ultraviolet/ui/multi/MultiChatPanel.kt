@@ -72,6 +72,7 @@ import app.ultraviolet.ui.channel.EmoteSuggestionRow
 import app.ultraviolet.ui.channel.insertText
 import app.ultraviolet.ui.channel.roomId
 import app.ultraviolet.ui.channel.withWord
+import app.ultraviolet.ui.channel.withoutSent
 import app.ultraviolet.ui.chat.ChatInsertsEffect
 import kotlinx.coroutines.launch
 import app.ultraviolet.ui.common.AppDropdownMenu
@@ -241,12 +242,15 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
             sending = true
             scope.launch {
                 val text = value.text
-                if (vm.send(to, text)) {
-                    value = TextFieldValue()
-                    vm.inputEmotes.value[to]?.recordSent(text) // for the picker's Recently / Most used
-                    if (!vm.prefs.value.keepKeyboardAfterSend) focusManager.clearFocus() // Settings › Chat › Keep keyboard open
+                try {
+                    if (vm.send(to, text)) {
+                        value = value.withoutSent(text)
+                        vm.inputEmotes.value[to]?.recordSent(text) // for the picker's Recently / Most used
+                        if (value.text.isEmpty() && !vm.prefs.value.keepKeyboardAfterSend) focusManager.clearFocus() // Settings › Chat › Keep keyboard open
+                    }
+                } finally {
+                    sending = false
                 }
-                sending = false
             }
         }
     }

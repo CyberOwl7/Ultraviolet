@@ -10,6 +10,8 @@ import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.settings.PlaybackSettings
 import app.ultraviolet.twitch.auth.DeviceCodeAuth
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.spade.MinuteWatched
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -70,8 +72,8 @@ class WatchReporter @Inject constructor(
         internal val stream: Stream?,
         internal val playing: () -> Boolean,
     ) : AutoCloseable {
-        /** Seconds played towards the next report (the counting loop's only). */
-        internal var seconds = 0
+        /** Seconds played towards the next report. */
+        @Volatile internal var seconds = 0
 
         override fun close() {
             watches.update { it - this }
@@ -140,18 +142,23 @@ class WatchReporter @Inject constructor(
             for (w in credited) {
                 if (++w.seconds < perMinute) continue
                 w.seconds = 0
-                launch { report(account, w) }
+                // A minute that couldn't be reported (a dropout) isn't lost: it is due again soon.
+                launch { if (!report(account, w)) w.seconds = maxOf(w.seconds, perMinute - RETRY_AFTER_S) }
             }
             streams.keys.retainAll(watches.value.mapTo(HashSet()) { it.login })
         }
     }
 
-    private suspend fun report(account: String, w: Watch) {
-        val userId = userId(account) ?: return
-        val s = w.stream ?: stream(w.login)
+    /** False when the report couldn't be made or sent now (no answer from Twitch); it is worth another try. */
+    private suspend fun report(account: String, w: Watch): Boolean {
+        val userId = userId(account) ?: return false
+        val s = w.stream ?: catching { stream(w.login) }.orElse { e ->
+            DebugLog.log("streaks", "Minute watched not reported: the channel couldn't be read (${e.javaClass.simpleName})")
+            return false
+        }
         if (s == null) {
-            DebugLog.log("streaks", "Minute watched not reported: the channel isn't live (or couldn't be read)")
-            return
+            DebugLog.log("streaks", "Minute watched not reported: the channel isn't live")
+            return true
         }
         when (val result = spade.send(MinuteWatched.Watch(userId, s.userId, s.userLogin.ifEmpty { w.login }, s.id, s.gameId, s.gameName))) {
             is MinuteWatched.Result.Sent -> {
@@ -167,14 +174,17 @@ class WatchReporter @Inject constructor(
                     DebugLog.warn("streaks", "Minute-watched report failed ($n so far): ${result.reason}")
                     result.host?.let { host -> dnsBlocked(host)?.let { DebugLog.warn("streaks", it) } }
                 }
+                return false
             }
         }
+        return true
     }
 
+    /** [login]'s stream, null when it isn't live; throws when Twitch can't be asked (not kept: asked again next time). */
     private suspend fun stream(login: String): Stream? {
         val now = System.currentTimeMillis()
         streams[login]?.takeIf { now - it.first < STREAM_REREAD_MS }?.let { return it.second }
-        val stream = runCatching { directory.user(login)?.let { directory.stream(it) } }.getOrNull()
+        val stream = directory.user(login)?.let { directory.stream(it) }
         streams[login] = now to stream
         return stream
     }
@@ -219,6 +229,9 @@ class WatchReporter @Inject constructor(
         const val RANK_TILE = 20
         /** Background lurks, after what the user watches. */
         const val RANK_LURK = 1_000
+
+        /** A minute whose report couldn't be sent is reported again after this many more seconds played. */
+        private const val RETRY_AFTER_S = 30
 
         /** The stream's ID and category are read again this often (a restart gets a new ID). */
         private const val STREAM_REREAD_MS = 5 * 60_000L

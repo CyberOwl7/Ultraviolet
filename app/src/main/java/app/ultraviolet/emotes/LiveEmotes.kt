@@ -10,14 +10,16 @@ import app.ultraviolet.twitch.emotes.EmoteProvider
 import app.ultraviolet.twitch.emotes.EmoteRepository
 import app.ultraviolet.twitch.emotes.EmoteSet
 import app.ultraviolet.twitch.emotes.RoomEmotes
-import app.ultraviolet.twitch.emotes.SevenTvChannelRef
 import app.ultraviolet.twitch.emotes.SevenTvEmotes
 import app.ultraviolet.twitch.emotes.SevenTvEvent
 import app.ultraviolet.twitch.emotes.SevenTvEventApi
 import app.ultraviolet.twitch.emotes.StvSubscription
 import app.ultraviolet.twitch.emotes.changed
-import app.ultraviolet.twitch.orElse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -73,23 +75,38 @@ class LiveEmotes @Inject constructor(
     )
 
     private fun followOn(roomId: String): Flow<Nothing> = flow {
-        val ref = catching {
-            // The chat being opened loads these emotes as well: through the repository both share one download, which
-            // also tells sevenTv the channel's set.
+        // The chat being opened loads these emotes as well: through the repository both share one download, which
+        // also tells sevenTv the channel's set.
+        val first = catching {
             repository.index(roomId, setOf(EmoteProvider.SevenTv))
             sevenTv.channelRef(roomId)
-        }.orElse { _ ->
-            null // no 7TV account (or 7TV unreachable): personal emotes still come with the channel's context
         }
-        val set = MutableStateFlow(ref?.emoteSetId)
+        // Null without a 7TV account (or 7TV unreachable): personal emotes still come with the channel's context.
+        val ref = MutableStateFlow(first.getOrNull())
         synchronized(lock) { following++ }
         try {
-            set.flatMapLatest { setId ->
-                api.subscribe(
-                    listOfNotNull(setId?.let(StvSubscription::emoteSet), ref?.userId?.let(StvSubscription::user)) +
-                        StvSubscription.channel(roomId),
-                )
-            }.collect { handle(roomId, ref, set, it) }
+            coroutineScope {
+                if (first.isFailure) launch { untilAnswered { sevenTv.channelRef(roomId) }?.let { ref.value = it } }
+                var switch: Job? = null
+                ref.flatMapLatest { r ->
+                    api.subscribe(
+                        listOfNotNull(r?.emoteSetId?.let(StvSubscription::emoteSet), r?.userId?.let(StvSubscription::user)) +
+                            StvSubscription.channel(roomId),
+                    )
+                }.collect { event ->
+                    val known = ref.value
+                    if (event !is SevenTvEvent.ActiveSetSwitched) {
+                        handle(roomId, known?.emoteSetId, event)
+                    } else if (known?.userId != null && event.stvUserId == known.userId && event.newSetId != known.emoteSetId) {
+                        DebugLog.log(TAG, "A channel switched its active 7TV set")
+                        sevenTv.switched(roomId, event.newSetId)
+                        ref.value = known.copy(emoteSetId = event.newSetId) // re-subscribes to the new set
+                        switch?.cancel()
+                        // The old set's emotes stay until the new one's are here.
+                        switch = launch { untilAnswered { sevenTv.emoteSet(event.newSetId) }?.let { showSet(roomId, it) } }
+                    }
+                }
+            }
         } finally {
             val none = synchronized(lock) { --following == 0 }
             if (none) {
@@ -101,10 +118,27 @@ class LiveEmotes @Inject constructor(
         }
     }
 
-    private suspend fun handle(roomId: String, ref: SevenTvChannelRef?, set: MutableStateFlow<String?>, event: SevenTvEvent) {
+    /** What [ask] answers, asked again a few times while 7TV can't be reached; null when it never could. */
+    private suspend fun <T : Any> untilAnswered(ask: suspend () -> T?): T? {
+        for (wait in RETRIES_MS) {
+            val answer = catching { ask() }
+            if (answer.isSuccess) return answer.getOrNull()
+            delay(wait)
+        }
+        return catching { ask() }.getOrNull()
+    }
+
+    /** [emotes] in place of all of [roomId]'s own 7TV emotes. */
+    private fun showSet(roomId: String, emotes: List<Emote>) {
+        val old = rooms.loadedIndex(roomId)?.sets?.firstOrNull { it.channel && it.provider == EmoteProvider.SevenTv }?.emotes.orEmpty()
+        rooms.applyLive(roomId, EmoteProvider.SevenTv, emotes, old.map { it.id })
+    }
+
+    /** Any event but a switch of the channel's active set ([setId]). */
+    private fun handle(roomId: String, setId: String?, event: SevenTvEvent) {
         when (event) {
             is SevenTvEvent.EmoteSetChanged ->
-                if (event.setId == set.value) {
+                if (event.setId == setId) {
                     if (rooms.applyLive(roomId, EmoteProvider.SevenTv, event.added, event.removed, event.renamed)) {
                         DebugLog.log(TAG, "Channel set changed live: +${event.added.size} −${event.removed.size} renamed ${event.renamed.size}")
                     }
@@ -115,18 +149,13 @@ class LiveEmotes @Inject constructor(
             is SevenTvEvent.Entitlement ->
                 if (event.kind == "EMOTE_SET") personal.entitle(event.twitchUserId, event.refId, event.granted) else cosmetics.handle(event)
             is SevenTvEvent.CosmeticCreated -> cosmetics.handle(event)
-            is SevenTvEvent.ActiveSetSwitched -> if (ref?.userId != null && event.stvUserId == ref.userId && event.newSetId != set.value) {
-                DebugLog.log(TAG, "A channel switched its active 7TV set")
-                val emotes = runCatching { sevenTv.emoteSet(event.newSetId) }.getOrDefault(emptyList())
-                val old = rooms.loadedIndex(roomId)?.sets?.firstOrNull { it.channel && it.provider == EmoteProvider.SevenTv }?.emotes.orEmpty()
-                rooms.applyLive(roomId, EmoteProvider.SevenTv, emotes, old.map { it.id })
-                set.value = event.newSetId // re-subscribes to the new set
-            }
+            is SevenTvEvent.ActiveSetSwitched -> Unit
         }
     }
 
     private companion object {
         const val TAG = "7tv"
+        val RETRIES_MS = longArrayOf(5_000, 30_000, 120_000)
     }
 }
 

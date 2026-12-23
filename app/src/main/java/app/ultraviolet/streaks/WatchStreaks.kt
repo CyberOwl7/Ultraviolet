@@ -159,7 +159,7 @@ class WatchStreaks @Inject constructor(
     }
 
     /** The check runs while a list has channels, creator support is on or Drops › Farm drops is. */
-    private suspend fun scheduleWorker() =
+    suspend fun scheduleWorker() =
         StreakWorker.schedule(context, prefs.first().allChannels.isNotEmpty() || creatorSupport.current().enabled || dropsPrefs.current().farm)
 
     /** Puts [channelId] on the auto-lurk list or takes it off. */
@@ -387,7 +387,7 @@ class WatchStreaks @Inject constructor(
         context.watchStreaks.edit { p ->
             val settings = listOf(offerLurkKey, notifyKeptKey, showOnFeedKey, autoSaveKey).mapNotNull { key -> p[key]?.let { key to it } }
             p.clear()
-            settings.forEach { (key, on) -> p[key] = on }
+            p.putAll(*settings.toTypedArray())
         }
         scheduleWorker()
     }

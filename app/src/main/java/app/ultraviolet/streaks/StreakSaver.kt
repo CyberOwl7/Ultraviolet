@@ -22,6 +22,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.notify.ensureNotificationChannel
+import app.ultraviolet.playback.ResilientLoadErrorPolicy
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -112,6 +113,9 @@ class StreakSaveService : Service() {
     private var player: ExoPlayer? = null
     private var job: Job? = null
 
+    /** Stop was tapped on the notification: that stream isn't saved again. */
+    private var stoppedByUser = false
+
     /** The running save's channel and kind, for its notification: a start ignored while it runs doesn't change them. */
     private var shownName = ""
     private var shownClip = false
@@ -125,7 +129,9 @@ class StreakSaveService : Service() {
         val streamId = intent?.getStringExtra(StreakSaver.EXTRA_STREAM)
         if (intent?.action == StreakSaver.ACTION_STOP) {
             DebugLog.log(StreakSaver.TAG, "Streak save stopped from its notification")
-            stopSelf()
+            stoppedByUser = true
+            // The save's end notes it and stops the service.
+            job?.cancel() ?: stopSelf()
             return START_NOT_STICKY
         }
         // Foreground first: Android wants it within seconds of the start, also when the service ends right away.
@@ -151,7 +157,7 @@ class StreakSaveService : Service() {
                 // crash), the next check still finds it and tries again or tells the user, instead of taking the
                 // save as under way for good. The mark goes once it played through (WatchStreaks.vodWatched).
                 markFailed(channelId, streamId)
-                val p = mutedPlayer(this@StreakSaveService, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+                val p = mutedPlayer(this@StreakSaveService, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)).setLoadErrorHandlingPolicy(ResilientLoadErrorPolicy()))
                 player = p
                 val watched = when (target) {
                     is SaveTarget.Vod -> playVod(p, target.videoId)
@@ -163,9 +169,13 @@ class StreakSaveService : Service() {
             } catch (e: Exception) {
                 DebugLog.warn(StreakSaver.TAG, "Streak save: no video (${e.javaClass.simpleName})")
             } finally {
-                // Not saved (failed, timed out or stopped): the next check notifies the user instead.
-                // Written before the service stops: Android may end the process right after.
-                if (!saved) withContext(NonCancellable) { markFailed(channelId, streamId) }
+                // Not saved (failed or timed out): the next check tries again or notifies the user. Stopped by the
+                // user, who knows of it: done with. Written before the service stops: Android may end the process
+                // right after.
+                if (!saved) withContext(NonCancellable) {
+                    if (stoppedByUser && channelId != null && streamId != null) runCatching { streaks.setMissedTold(channelId, streamId) }
+                    else markFailed(channelId, streamId)
+                }
                 stopSelf()
             }
         }
@@ -174,18 +184,27 @@ class StreakSaveService : Service() {
 
     /**
      * Plays past broadcast [videoId] for [StreakStatus.SAVE_WATCH_MS]: only time it actually played counts (buffering
-     * and errors don't); given up after a while. True when it played that long.
+     * and errors don't); an error (a lost connection) is tried again after a pause, a few times in a row. Given up after a while. True when
+     * it played that long.
      */
     private suspend fun playVod(p: ExoPlayer, videoId: String): Boolean {
         p.setMediaItem(MediaItem.Builder().setUri(resolver.video(videoId).url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
         p.prepare()
         p.playWhenReady = true
         var played = 0L
+        var errors = 0
         withTimeoutOrNull(StreakStatus.SAVE_WATCH_MS * 3) {
             while (played < StreakStatus.SAVE_WATCH_MS) {
                 delay(TICK_MS)
-                if (p.isPlaying) played += TICK_MS
-                if (p.playerError != null) break
+                if (p.isPlaying) {
+                    played += TICK_MS
+                    errors = 0
+                }
+                if (p.playerError != null) {
+                    if (++errors > MAX_ERRORS) break
+                    delay(RETRY_PAUSE_MS)
+                    p.prepare() // goes on where it stopped
+                }
             }
         }
         val done = played >= StreakStatus.SAVE_WATCH_MS
@@ -205,10 +224,16 @@ class StreakSaveService : Service() {
             p.prepare()
             p.playWhenReady = true
             var played = 0L
+            var errors = 0
             withTimeoutOrNull(CLIP_TIMEOUT_MS) {
-                while (p.playbackState != Player.STATE_ENDED && p.playerError == null) {
+                while (p.playbackState != Player.STATE_ENDED) {
                     delay(TICK_MS)
                     if (p.isPlaying) played += TICK_MS
+                    if (p.playerError != null) {
+                        if (++errors > MAX_ERRORS) break
+                        delay(RETRY_PAUSE_MS)
+                        p.prepare()
+                    }
                 }
             }
             val ended = p.playbackState == Player.STATE_ENDED
@@ -258,6 +283,10 @@ class StreakSaveService : Service() {
         const val TICK_MS = 1_000L
         /** A clip lasts a minute at most: given up after three (buffering included). */
         const val CLIP_TIMEOUT_MS = 3 * 60_000L
+        /** The pause after a playback error (a lost connection, mostly) before the video goes on. */
+        const val RETRY_PAUSE_MS = 10_000L
+        /** Errors in a row before a past broadcast is given up (or the next clip is played). */
+        const val MAX_ERRORS = 5
     }
 }
 
