@@ -98,8 +98,11 @@ class EmoteCatalog(val channelId: String, twitch: List<Emote>, val index: EmoteI
         }
 
         val others = twitch.filter { it.ownerId != null && it.ownerId != channelId }.groupBy { it.ownerId!! }
-        val score = { emotes: List<Emote> -> emotes.sumOf { usage.counts[it.key] ?: 0 } + if (emotes.any { it.key in usage.favorites }) 1_000_000 else 0 }
-        others.entries.sortedByDescending { score(it.value) }.forEach { (owner, emotes) ->
+        val favorites = usage.favorites.toHashSet()
+        val scores = others.mapValues { (_, emotes) ->
+            emotes.sumOf { usage.counts[it.key] ?: 0 } + if (emotes.any { it.key in favorites }) 1_000_000 else 0
+        }
+        others.entries.sortedByDescending { scores.getValue(it.key) }.forEach { (owner, emotes) ->
             add(EmoteSection(EmoteSection.Kind.OtherChannel, emotes.sortedWith(channelOrder), ownerId = owner))
         }
 
