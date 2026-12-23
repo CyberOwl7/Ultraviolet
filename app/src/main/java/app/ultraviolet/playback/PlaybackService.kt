@@ -528,7 +528,10 @@ class PlaybackService : MediaSessionService() {
             val position = player.currentPosition
             val buffered = player.bufferedPosition
             val action = watchdog.check(shouldPlay, player.isPlaying, position, buffered, android.os.SystemClock.elapsedRealtime())
-            if (action == StallAction.None) continue
+            if (action == StallAction.None) {
+                awaitStream()
+                continue
+            }
             DebugLog.warn("playback", "Playback stuck (${(buffered - position).coerceAtLeast(0)} ms buffered): $action")
             when (action) {
                 StallAction.Nudge -> player.seekTo(position)
@@ -742,12 +745,18 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /** With nothing to play, the loops that look at the player every second rest until there is a stream. */
+    private suspend fun awaitStream() {
+        if (player.mediaItemCount == 0) nowPlaying.channel.first { it != null }
+    }
+
     private suspend fun publishStats() {
         while (scope.isActive) {
             delay(STATS_MS)
             val player = player
             if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) {
                 nowPlaying.publish(null)
+                awaitStream()
                 continue
             }
             val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET }

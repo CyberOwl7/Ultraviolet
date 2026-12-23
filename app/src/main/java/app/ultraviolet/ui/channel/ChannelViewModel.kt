@@ -92,7 +92,8 @@ sealed interface ChatLine {
         /** The messages of the [count] stacked ones after [message], newest last. */
         val stacked: List<ChatMessage> = emptyList(),
     ) : ChatLine {
-        override val key get() = "m:" + message.id
+        // Kept: the list asks every line for its key with each batch of new ones.
+        override val key = "m:" + message.id
     }
 
     data class System(

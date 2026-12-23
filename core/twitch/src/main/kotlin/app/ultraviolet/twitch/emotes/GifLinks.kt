@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.emotes
 
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.await
+import app.ultraviolet.twitch.parsing
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -57,8 +58,7 @@ object GifLinks {
      */
     suspend fun tenorImage(http: OkHttpClient, pageLink: String, oembed: HttpUrl = "https://tenor.com/oembed".toHttpUrl()): String? {
         val url = oembed.newBuilder().addQueryParameter("url", pageLink).build()
-        val response = http.newCall(Request.Builder().url(url).build()).await()
-        val body = response.use { if (it.isSuccessful) it.body.string() else return null }
+        val body = http.newCall(Request.Builder().url(url).build()).await { if (it.isSuccessful) it.body.string() else null } ?: return null
         val thumb = runCatching { TwitchJson.decodeFromString<OEmbed>(body).thumbnailUrl }.getOrNull()
         return thumb?.takeIf { it.startsWith("https://") }
     }
@@ -76,13 +76,13 @@ object GifLinks {
             ?.takeIf { it.scheme == "https" && it.host.lowercase().let { h -> h == "tenor.com" || h == "www.tenor.com" } }
             ?: return null
         val request = Request.Builder().url(fetchUrl ?: page).header("Accept", "text/html").build()
-        val head = http.newCall(request).await().use { response ->
-            if (!response.isSuccessful) return null
+        val head = http.newCall(request).await { response ->
+            if (!response.isSuccessful) return@await null
             val source = response.body.source()
             source.request(MAX_HEAD_BYTES)
             source.buffer.readUtf8(minOf(source.buffer.size, MAX_HEAD_BYTES))
-        }
-        return tenorGifFromHtml(head)
+        } ?: return null
+        return parsing { tenorGifFromHtml(head) }
     }
 
     /** The GIF URL in a Tenor page's HTML (see [tenorGif]), or null. Pure, for tests. */
