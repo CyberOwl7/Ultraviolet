@@ -2,19 +2,21 @@ package app.ultraviolet.twitch.gql
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.gqlQuery
+import app.ultraviolet.twitch.live.bool
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.playback.AccessTokenInfo
 import app.ultraviolet.twitch.playback.AdFreeReason
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
+import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 
 /**
@@ -62,13 +64,8 @@ class ViewerBenefitsGql(
      */
     suspend fun benefits(channelLogin: String): ViewerBenefits? {
         val token = webToken()?.takeIf { it.isNotBlank() } ?: return null
-        val body = buildJsonObject {
-            put("operationName", "ViewerBenefits")
-            put("query", QUERY)
-            putJsonObject("variables") { put("login", channelLogin.lowercase()) }
-        }
-        val text = http.postGql(gqlUrl, clientId, body, auth = token)
-        return parse(text)
+        val body = gqlQuery(QUERY, operation = "ViewerBenefits") { put("login", channelLogin.lowercase()) }
+        return parse(http.postGql(gqlUrl, clientId, body, auth = token))
     }
 
     companion object {
@@ -85,34 +82,23 @@ class ViewerBenefitsGql(
          */
         fun parse(text: String): ViewerBenefits {
             val root = runCatching { TwitchJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
-                ?: return ViewerBenefits(subscribed = null, turbo = null)
-            val data = root["data"] as? JsonObject ?: return ViewerBenefits(subscribed = null, turbo = null)
-            val me = data["currentUser"] as? JsonObject
-            val turbo = (me?.get("hasTurbo") as? JsonPrimitive)?.booleanOrNull
-            val self = (data["user"] as? JsonObject)?.get("self")
-            val errorsOnSelf = (root["errors"] as? JsonArray).orEmpty().any { e ->
-                val path = ((e as? JsonObject)?.get("path") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
-                "user" in path
+            val data = root?.obj("data") ?: return ViewerBenefits(subscribed = null, turbo = null)
+            val me = data.obj("currentUser")
+            val turbo = me?.bool("hasTurbo")
+            val self = data.obj("user")?.obj("self")
+            val errorOnSelf = root.objects("errors").any { e ->
+                (e["path"] as? JsonArray).orEmpty().any { (it as? JsonPrimitive)?.contentOrNull == "user" }
             }
-            val subscribed: Boolean?
-            var tier: String? = null
-            var prime: Boolean? = null
-            var gift: Boolean? = null
-            when {
-                me == null || errorsOnSelf || self !is JsonObject -> subscribed = null
-                else -> {
-                    val benefit = self["subscriptionBenefit"]
-                    if (benefit is JsonObject) {
-                        subscribed = true
-                        tier = (benefit["tier"] as? JsonPrimitive)?.contentOrNull
-                        prime = (benefit["purchasedWithPrime"] as? JsonPrimitive)?.booleanOrNull
-                        gift = ((benefit["gift"] as? JsonObject)?.get("isGift") as? JsonPrimitive)?.booleanOrNull
-                    } else {
-                        subscribed = if (benefit == null || benefit is JsonNull) false else null
-                    }
-                }
-            }
-            return ViewerBenefits(subscribed, tier, prime, gift, turbo)
+            if (me == null || errorOnSelf || self == null) return ViewerBenefits(subscribed = null, turbo = turbo)
+            val benefit = self["subscriptionBenefit"]
+            if (benefit !is JsonObject) return ViewerBenefits(subscribed = if (benefit == null || benefit is JsonNull) false else null, turbo = turbo)
+            return ViewerBenefits(
+                subscribed = true,
+                tier = benefit.str("tier"),
+                prime = benefit.bool("purchasedWithPrime"),
+                gift = benefit.obj("gift")?.bool("isGift"),
+                turbo = turbo,
+            )
         }
     }
 }
