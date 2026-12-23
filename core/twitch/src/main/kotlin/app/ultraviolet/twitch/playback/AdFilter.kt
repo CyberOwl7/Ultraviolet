@@ -54,9 +54,9 @@ data class LiveSegment(
 
 /**
  * The live segments of a copy of the stream ([source]: which one), and at its end the ones still being made
- * ([prefetch], Twitch's low-latency lines).
+ * ([prefetch], Twitch's low-latency lines). [ads]: it ends in ads itself, so nothing more comes for now.
  */
-data class CopyWindow(val source: String, val segments: List<LiveSegment>, val prefetch: List<String> = emptyList())
+data class CopyWindow(val source: String, val segments: List<LiveSegment>, val prefetch: List<String> = emptyList(), val ads: Boolean = false)
 
 /**
  * Finds the ads Twitch stitches into a live stream's HLS media playlist. (AdSplicer takes them out.)
@@ -93,7 +93,7 @@ object AdFilter {
     /** The live segments of a media playlist and the ones being made after them (relative URIs resolved against [baseUrl]). */
     fun liveWindow(playlist: String, baseUrl: String): CopyWindow {
         val parsed = parse(playlist, baseUrl)
-        return CopyWindow(baseUrl, parsed.live.filterNotNull(), parsed.livePrefetch)
+        return CopyWindow(baseUrl, parsed.live.filterNotNull(), parsed.livePrefetch, ads = parsed.ads.lastOrNull() != false)
     }
 
     /**
@@ -110,6 +110,7 @@ object AdFilter {
     internal const val DISC_SEQUENCE = "#EXT-X-DISCONTINUITY-SEQUENCE:"
     internal const val DISCONTINUITY = "#EXT-X-DISCONTINUITY"
     internal const val PROGRAM_DATE_TIME = "#EXT-X-PROGRAM-DATE-TIME:"
+    internal const val GAP = "#EXT-X-GAP"
     private const val LIVE_SEQUENCE = "#EXT-X-TWITCH-LIVE-SEQUENCE:"
     private const val PREFETCH = "#EXT-X-TWITCH-PREFETCH:"
     private const val DATERANGE = "#EXT-X-DATERANGE:"
@@ -118,7 +119,7 @@ object AdFilter {
 
     /** Tags that belong to the segment after them; everything before the first of these is the header. */
     private val SEGMENT_TAGS = listOf(
-        EXTINF, PROGRAM_DATE_TIME, "#EXT-X-BYTERANGE", "#EXT-X-KEY", MAP, "#EXT-X-GAP", "#EXT-X-BITRATE", "#EXT-X-PART:",
+        EXTINF, PROGRAM_DATE_TIME, "#EXT-X-BYTERANGE", "#EXT-X-KEY", MAP, GAP, "#EXT-X-BITRATE", "#EXT-X-PART:",
     )
 
     /**

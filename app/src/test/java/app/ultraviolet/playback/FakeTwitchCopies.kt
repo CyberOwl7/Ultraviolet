@@ -62,11 +62,24 @@ class SegmentLog {
 
     fun read(playlist: String) {
         var number = Regex("#EXT-X-MEDIA-SEQUENCE:(\\d+)").find(playlist)!!.groupValues[1].toLong()
-        playlist.lines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { byNumber.putIfAbsent(number++, it) }
+        var empty = false
+        for (line in playlist.lines()) when {
+            line == "#EXT-X-GAP" -> empty = true
+            line.isBlank() || line.startsWith("#") -> Unit
+            else -> {
+                byNumber.putIfAbsent(number++, if (empty) EMPTY else line)
+                empty = false
+            }
+        }
     }
 
-    val uris: List<String> get() = byNumber.values.toList()
+    val uris: List<String> get() = byNumber.values.filter { it != EMPTY }
     val numbers: List<Long> get() = byNumber.keys.toList()
     /** Which moments of the broadcast; null for an ad. */
     val moments: List<Long?> get() = uris.map(FakeBroadcast::liveNumber)
+
+    private companion object {
+        /** A segment that says itself that nothing is in it (AdSplicer.PULSE_MS). */
+        const val EMPTY = ""
+    }
 }

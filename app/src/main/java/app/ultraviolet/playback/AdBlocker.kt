@@ -121,6 +121,8 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
     @Volatile private var copyWindow: CopyWindow? = null
     /** The last search found no ad-free copy (until the next one does). */
     @Volatile private var noCopyFound = false
+    /** The next segments have to come from the copy: its playlist is read more often. */
+    @Volatile private var adsNear = false
     @Volatile private var pausedThisBreak = false
     /** This break's first playlist already waited for the backup search ([awaitCopy]): don't hold up the rest. */
     @Volatile private var awaitedThisBreak = false
@@ -439,7 +441,8 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
      */
     private fun spliceWithCopy(url: String, playlist: String, lowLatency: Boolean): Splice {
         val splice = splicer.splice(url, playlist, windowFor(backup), lowLatency)
-        if (!useBackup || !(splice.starved || (splice.onCopy && !splice.lowLatency))) return splice
+        adsNear = splice.needsCopy
+        if (!useBackup || !splice.needsCopy || (splice.onCopy && splice.lowLatency)) return splice
         if (copyWindow == null && !awaitedThisBreak) {
             awaitedThisBreak = true
             startBackup()
@@ -694,7 +697,7 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
                     }
                 }
                 // Every half second during a break (the next segments wait for it), less often while waiting for one.
-                delay(if (_adBreak.value != null) BREAK_REFRESH_MS else REFRESH_MS)
+                delay(if (_adBreak.value != null || adsNear) BREAK_REFRESH_MS else REFRESH_MS)
             }
         }
     }

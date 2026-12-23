@@ -36,6 +36,10 @@ class AdSplicerTest {
         /** Live segment → when (ms) the player first knew of it. */
         val heardOf = HashMap<Long, Long>()
         var startedOver = 0
+        /** The longest it was given nothing new (Media3 stops with an error after 7 s), and since when it is now. */
+        var longestUnchanged = 0L
+        private var changedAt = 0L
+        private var end = 0L
         val live: List<Long?> get() = played.map(::liveNumber)
 
         fun load(playlist: String, now: Long) {
@@ -44,21 +48,29 @@ class AdSplicerTest {
             val first = number
             var time: Long? = null
             var length = 0L
+            var empty = false
             // Media3 reads the first time and adds up lengths from there.
             for (line in text.lines()) when {
                 line.startsWith("#EXT-X-PROGRAM-DATE-TIME:") -> if (time == null) time = Instant.parse(line.substringAfter(':')).toEpochMilli()
                 line.startsWith("#EXTINF:") -> length = (line.substringAfter(':').substringBefore(',').toDouble() * 1000).toLong()
+                line == "#EXT-X-GAP" -> empty = true
                 line.isNotEmpty() && !line.startsWith("#") -> {
-                    val listed = Listed(line, time)
+                    val listed = Listed(if (empty) EMPTY else line, time)
+                    empty = false
                     val before = known.put(number, listed)
                     if (strict && before != null && next.let { it != null && number < it }) {
-                        assertEquals("segment $number changed at $now", liveNumber(before.uri), liveNumber(line))
+                        assertEquals("segment $number changed at $now", liveNumber(before.uri), liveNumber(listed.uri))
                         if (before.timeMs != null && time != null) assertEquals("time of segment $number changed at $now", before.timeMs.toDouble(), time.toDouble(), 2.0)
                     }
                     number++
                     time = time?.plus(length)
                 }
             }
+            if (number + first > end) {
+                end = number + first
+                changedAt = now
+            }
+            if (changedAt > 0) longestUnchanged = maxOf(longestUnchanged, now - changedAt)
             if (number == first) return
             if (next == null) next = maxOf(first, number - 3)
             if (next!! < first) {
@@ -68,7 +80,7 @@ class AdSplicerTest {
             }
             while (next!! < number) {
                 val s = known.getValue(next!!)
-                played += s.uri
+                if (s.uri != EMPTY) played += s.uri
                 liveNumber(s.uri)?.let { heardOf.putIfAbsent(it, now) }
                 next = next!! + 1
             }
@@ -94,7 +106,7 @@ class AdSplicerTest {
         var before = ""
         while (now < until) {
             val text = main.playlist(now)
-            val splice = splicer.splice(URL, text, copy(now), lowLatency)
+            val splice = splicer.splice(URL, text, copy(now), lowLatency, now)
             splices += now to splice
             player.load(splice.playlist, now)
             // Media3's reload times: the target duration, half of it when nothing was new.
@@ -163,6 +175,7 @@ class AdSplicerTest {
         assertTrue(splices.first { it.first > 90_000 }.second.starved)
         // On air again within a few seconds of the ads' end, not once the ad block has left the playlist.
         assertTrue(player.heardOf.getValue(brk.resumesAt) - brk.resumesAt * SEGMENT_MS < 5_000)
+        assertTrue("nothing new for ${player.longestUnchanged} ms", player.longestUnchanged < STUCK_MS)
         val after = player.live.drop(player.live.indexOf(39L) + 1)
         assertInOrder(after)
     }
@@ -209,6 +222,7 @@ class AdSplicerTest {
         assertTrue(splices.first().second.starved)
         assertFalse(splices.first().second.playlist.contains("#EXTINF"))
         assertInOrder(player.live)
+        assertTrue("nothing new for ${player.longestUnchanged} ms", player.longestUnchanged < STUCK_MS)
     }
 
     @Test fun `a player that loads the stream again after a break gets the same times`() {
@@ -253,5 +267,9 @@ class AdSplicerTest {
 
     private companion object {
         const val URL = "https://cdn.example/main.m3u8"
+        /** A segment that says itself that nothing is in it. */
+        const val EMPTY = ""
+        /** Media3 gives up on a playlist that hasn't changed for longer: 3.5 times the longest segment. */
+        const val STUCK_MS = 7_000L
     }
 }
