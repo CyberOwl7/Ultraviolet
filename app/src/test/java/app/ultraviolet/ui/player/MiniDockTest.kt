@@ -39,4 +39,44 @@ class MiniDockTest {
         val dock = MiniDock(fx = 0f)
         assertTrue(dock.bounds(2000f, 1000f, density, 48f, 0f, 0f).right + dock.wayOut(2000, density) <= 0f)
     }
+
+    @Test
+    fun draggedPastAnEdgeItGoesOutOverIt() {
+        val dock = MiniDock(fx = 0.9f)
+        dock.dragX(50f, 1000f)
+        assertEquals(0.95f, dock.fx, 0.001f)
+        assertEquals(0f, dock.over, 0f)
+        dock.dragX(80f, 1000f)
+        assertEquals(1f, dock.fx, 0f)
+        assertEquals(30f, dock.over, 0.1f)
+        // Back the same way: in from the edge, then along with the finger again.
+        dock.dragX(-80f, 1000f)
+        assertEquals(0f, dock.over, 0.1f)
+        assertEquals(0.95f, dock.fx, 0.001f)
+        dock.dragX(-1000f, 1000f)
+        assertEquals(0f, dock.fx, 0f)
+        assertEquals(-50f, dock.over, 0.1f)
+    }
+
+    @Test
+    fun withoutRoomItStillLeavesOverTheSideItIsPushedTo() {
+        val dock = MiniDock(fx = 1f)
+        dock.dragX(-90f, 0f)
+        assertEquals(-90f, dock.over, 0f)
+        assertTrue(dock.wayOut(232, density) < 0)
+    }
+
+    @Test
+    fun closesPushedOrFlungOutOverTheEdgeItWasAt() {
+        fun closes(over: Float, velocity: Float = 0f, fromEdge: Boolean = true) = MiniDock.closes(over, velocity, width = 200f, fling = 400f, fromEdge = fromEdge)
+        assertTrue(closes(70f))
+        assertTrue(closes(-70f, fromEdge = false))
+        assertTrue(closes(10f, velocity = 500f))
+        assertTrue(!closes(69f))
+        assertTrue(!closes(0f, velocity = 5000f))
+        // Thrown across the screen to the other side: moved, not closed.
+        assertTrue(!closes(20f, velocity = 3000f, fromEdge = false))
+        // Pulled back in.
+        assertTrue(!closes(150f, velocity = -500f))
+    }
 }

@@ -43,6 +43,7 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   - Hold a stream card (or its ⋮) for *Add to multi-view*; with streams picked, a "Watch N together" button opens
     the multi-view (also in the menu).
   - Pinch the lists (and the emote picker) to show more or fewer columns; the size is remembered.
+  - Tap the tab you are on (page or category) to go back to the top of its list.
   - Pull to refresh or the refresh button; lists reload every 2 minutes while shown. Stream previews are cached per
     refresh (Twitch's preview URL never changes, and the image cache would otherwise keep showing an old one), so a
     refresh, or coming back after 5 minutes, loads fresh previews without reloading the lists.
@@ -85,14 +86,14 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
 - **Watching:** native video player (Media3 ExoPlayer) with quality choice, audio-only, picture-in-picture (in the
   video's own aspect ratio), background audio with lock-screen controls, a volume slider, and a landscape layout
   with chat beside the video. A **mini player** keeps the stream going over the rest of the app after leaving its
-  channel; pull the video down to send it there. **Stream info** (title, category, tags, follow, stats) folds away
+  channel; pull the video down to send it there, push it off the left or right edge to close it. **Stream info** (title, category, tags, follow, stats) folds away
   with a swipe up, between player and chat or on the video, leaving a one-line strip (portrait) to pull or tap back
   down; in landscape it lies over the top of the video and a swipe down / up on the video shows / hides it. Swiping
   down on the video while the info is shown still goes to the mini player. Remembered per orientation while the
   app runs (`ui/channel/StreamInfoSwipes.kt`, `StreamInfoPanel.kt`). A paused stream resumes at live. The video keeps its own aspect
   ratio everywhere (or fills / stretches, Settings › Player), with pinch-to-zoom in fullscreen; in landscape it
   stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
-  triple tap = clip by default), and **clips** can be made, copied and shared from the player. A **default
+  triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied and shared from the player. A **default
   quality for Wi-Fi and for mobile data** applies when a stream starts and when the network changes.
 - **Bad connections:** losing the network doesn't stop the stream: it plays on from its buffer, says "No
   connection" / "Reconnecting…", and continues when the network is back; an expired stream link is renewed by
@@ -112,7 +113,7 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
 - **Lurk mode:** muted, lowest quality, video folded away so chat gets the room; in the mini player a small pill.
 - **Chat:** live chat over Twitch EventSub with badges, Twitch emotes (animated too), mentions highlighted, replies,
   and subs, gifts, raids, announcements and watch streaks as dismissible cards. Send messages and replies
-  (long-press a message). Tap a name for the user card, a badge for what it is. Shared Chat, channel points,
+  (swipe a message right, or long-press it). Pinch the chat to change its text size. Tap a name for the user card, a badge for what it is. Shared Chat, channel points,
   reconnecting and the look of chat: see "Chat" below.
 - **Chat history:** a channel opens with its recent chat, from the app's own log on the phone and from
   recent-messages.robotty.de (see "Chat history" below).
@@ -219,8 +220,8 @@ of its usual 2,000 lines (up to 8,000 more).
   Follows and timeouts in a row share one row (`NoticeStacks`). A sub known from EventSub gives way to chat's own notice
   when the viewer shares it. Shared Chat says who joins and leaves. Whispers stay in their own inbox.
 - **Live events for every viewer** (Settings › Live events, on; `live/`, `twitch/live/`): polls, predictions, hype
-  trains and the pinned message show as dismissible banners over the chat of any channel, with the result for a
-  while after a poll or prediction ends; redemptions without text join the chat as rows that stack (×N), also in
+  trains and the pinned message show as banners over the chat of any channel (× or a swipe to the side dismisses
+  them), with the result for a while after a poll or prediction ends; redemptions without text join the chat as rows that stack (×N), also in
   the multi-view chat, and reward names seen there label messages sent with a reward. Twitch's API offers none of
   this to viewers, so it comes the way twitch.tv gets it: its **Hermes** socket (`wss://hermes.twitch.tv/v1`, the
   old PubSub topics `polls`, `predictions-channel-v1`, `hype-train-events-v1`, `pinned-chat-updates-v1`,

@@ -78,7 +78,7 @@ class MultiChatViewModel @Inject constructor(
     val emotes: ChatEmotes,
     /** A started ChatEmotes per room for the chat box (picker and suggestions), as a single stream's chat has. */
     private val roomInputEmotes: javax.inject.Provider<ChatEmotes>,
-    display: ChatDisplaySettings,
+    private val display: ChatDisplaySettings,
     chatFilters: app.ultraviolet.chat.ChatFilterSettings,
     private val backgroundChat: app.ultraviolet.chat.BackgroundChat,
     private val meCommand: app.ultraviolet.chat.MeCommand,
@@ -100,6 +100,11 @@ class MultiChatViewModel @Inject constructor(
     val inserts = ChatInserts()
 
     val prefs: StateFlow<ChatDisplayPrefs> = display.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, ChatDisplayPrefs())
+
+    /** The chat's text pinched to another size (Settings › Chat has it too). */
+    fun setTextScale(scale: Float) {
+        viewModelScope.launch { display.setTextScale(scale) }
+    }
     val setup: StateFlow<MultiViewSetup> = store.setup.stateIn(viewModelScope, SharingStarted.Eagerly, MultiViewSetup())
 
     private val _rooms = MutableStateFlow<List<MultiChatRoom>>(emptyList())

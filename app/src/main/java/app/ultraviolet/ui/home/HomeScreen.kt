@@ -66,6 +66,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,6 +77,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.layout
+import app.ultraviolet.ui.common.LocalToTop
+import app.ultraviolet.ui.common.ToTop
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material3.SnackbarResult
@@ -225,6 +228,12 @@ fun HomeScreen(
     fun select(page: HomePage) {
         barVisible = true
         scope.launch { pager.animateScrollToPage(pages.indexOf(page).coerceAtLeast(0)) }
+    }
+    val toTop = remember { ToTop() }
+    /** The tab of what is open already, tapped: its list goes to the top, with the bars back. */
+    fun listToTop() {
+        barVisible = true
+        sectionsOf(current, guest).getOrNull(sectionPager(current).currentPage)?.let(toTop::go)
     }
     fun selectSection(page: HomePage, index: Int) {
         scope.launch { sectionPager(page).animateScrollToPage(index) }
@@ -407,7 +416,7 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                     ) { i ->
                         val section = sections.getOrNull(i) ?: return@HorizontalPager
-                        when (section) {
+                        CompositionLocalProvider(LocalToTop provides toTop) { when (section) {
                             HomeSection.Live, HomeSection.Activity, HomeSection.Offline -> FollowingPage(
                                 vm = following, follow = follow, guest = guest, section = section, contentPadding = contentPadding,
                                 openChannel = openChannel, onTag = ::searchTag, onUnfollowRequest = { unfollow.channel = it },
@@ -430,7 +439,7 @@ fun HomeScreen(
                                     embedded = true, bottomPadding = bottomInset,
                                 )
                             }
-                        }
+                        } }
                     }
                 }
                 // One row at the very top instead of an app bar: the app's name, the page's categories and the app's
@@ -463,7 +472,7 @@ fun HomeScreen(
                                 PillTabBar(
                                     items = sections.map { it.look() },
                                     selected = inner.currentPage,
-                                    onSelect = { selectSection(current, it) },
+                                    onSelect = { if (it == inner.currentPage && !inner.isScrollInProgress) listToTop() else selectSection(current, it) },
                                     position = { inner.currentPage + inner.currentPageOffsetFraction },
                                     compact = true,
                                 )
@@ -527,7 +536,7 @@ fun HomeScreen(
                     PillTabBar(
                         items = pages.map { it.look() },
                         selected = pages.indexOf(current),
-                        onSelect = { select(pages[it]) },
+                        onSelect = { if (pages[it] == current && !pager.isScrollInProgress) listToTop() else select(pages[it]) },
                         position = { pager.currentPage + pager.currentPageOffsetFraction },
                         showLabels = barLabels,
                     )

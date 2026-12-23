@@ -28,14 +28,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,12 +67,15 @@ import app.ultraviolet.settings.PlaybackSettings
 import app.ultraviolet.ui.channel.pauseOrPlayLive
 import app.ultraviolet.ui.channel.rememberPlayerUiState
 import app.ultraviolet.ui.common.LocalPip
+import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.secondsLeft
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The app's one player (a MediaController for PlaybackService), for every screen. Null until connected. */
@@ -112,7 +124,7 @@ class PlayerHostViewModel @Inject constructor(
 
 /**
  * The stream in a small window over the rest of the app after leaving its channel screen: drag it anywhere, tap
- * to go back to the channel, or close it. While lurking it's just a small pill (the video is folded away).
+ * to go back to the channel, or close it (its ×, or pushed off the left or right edge). While lurking it's just a small pill (the video is folded away).
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -151,6 +163,14 @@ fun MiniPlayer(
         val height = if (compact) MiniDock.COMPACT_HEIGHT else width * 9f / 16f + MiniDock.BAR
         val freeX = with(density) { (maxWidth - width).toPx() }.coerceAtLeast(0f)
         val freeY = with(density) { (maxHeight - height).toPx() }.coerceAtLeast(0f)
+        val windowWidth = with(density) { width.toPx() }
+        // Pushed or flung out over the left or right edge, it closes; let go before that, it comes back in.
+        val scope = rememberCoroutineScope()
+        val back = remember { arrayOfNulls<Job>(1) }
+        val latestClose by rememberUpdatedState(onClose)
+        val haptics = LocalHapticFeedback.current
+        // (A new window starts where the last one was, not out over the edge it was closed by.)
+        DisposableEffect(dock) { onDispose { dock.over = 0f } }
         Surface(
             shape = RoundedCornerShape(MiniDock.CORNER),
             tonalElevation = 6.dp,
@@ -158,13 +178,39 @@ fun MiniPlayer(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
-                .offset { IntOffset((dock.fx * freeX).roundToInt(), (dock.fy * freeY).roundToInt()) }
+                .offset { IntOffset((dock.fx * freeX + dock.over).roundToInt(), (dock.fy * freeY).roundToInt()) }
                 .width(width)
                 .shadow(14.dp, RoundedCornerShape(MiniDock.CORNER))
-                .pointerInput(freeX, freeY) {
-                    detectDragGestures { change, drag ->
+                .pointerInput(freeX, freeY, windowWidth) {
+                    val fling = MINI_FLING.toPx()
+                    val velocity = VelocityTracker()
+                    var path = Offset.Zero // the window moves along, so the finger hardly moves on it
+                    var startX = 0f
+                    val letGo = { speed: Float, mayClose: Boolean ->
+                        val out = dock.over
+                        val fromEdge = if (out > 0f) startX >= EDGE_FX else startX <= 1f - EDGE_FX
+                        if (mayClose && MiniDock.closes(out, speed, windowWidth, fling, fromEdge || freeX == 0f)) {
+                            latestClose() // it slides on out from here (AppNav)
+                        } else if (out != 0f) {
+                            back[0] = scope.launch { animate(out, 0f, animationSpec = Motion.move()) { v, _ -> dock.over = v } }
+                        }
+                    }
+                    detectDragGestures(
+                        onDragStart = {
+                            back[0]?.cancel()
+                            velocity.resetTracking()
+                            path = Offset.Zero
+                            startX = dock.fx
+                        },
+                        onDragEnd = { letGo(velocity.calculateVelocity().x, true) },
+                        onDragCancel = { letGo(0f, false) },
+                    ) { change, drag ->
                         change.consume()
-                        if (freeX > 0) dock.fx = (dock.fx + drag.x / freeX).coerceIn(0f, 1f)
+                        path += drag
+                        velocity.addPosition(change.uptimeMillis, path)
+                        val before = abs(dock.over) >= windowWidth * MiniDock.OUT_FRACTION
+                        dock.dragX(drag.x, freeX)
+                        if (before != abs(dock.over) >= windowWidth * MiniDock.OUT_FRACTION) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (freeY > 0) dock.fy = (dock.fy + drag.y / freeY).coerceIn(0f, 1f)
                     }
                 }
@@ -224,6 +270,11 @@ fun MiniPlayer(
         }
     }
 }
+
+/** At an edge, as far as a finger can tell ([MiniDock.fx], of the free room). */
+private const val EDGE_FX = 0.98f
+/** A flick at least this fast (per second) out over the edge closes it. */
+private val MINI_FLING = 400.dp
 
 /** "Ad break blocked" with the seconds left when Twitch said how long it is, ticking once a second. */
 @Composable

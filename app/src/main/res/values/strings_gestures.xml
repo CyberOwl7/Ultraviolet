@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- While two fingers on a chat change its text size -->
+    <string name="chat_text_size_now">Text size %1$d%%</string>
+    <!-- While a past video is held down; %1$s is a speed, such as 2× -->
+    <string name="video_hold_speed">Playing at %1$s</string>
+
+    <string name="tip_chat_text_size">Pinch the chat with two fingers to make its text bigger or smaller.</string>
+    <string name="tip_mini_player_away">Push the mini player off the left or right edge to close it.</string>
+    <string name="tip_swipe_banners">Polls, pins and other banners over the chat go away with a swipe to the side.</string>
+    <string name="tip_chat_swipe">In landscape, swipe left on the video to show chat and right to hide it.</string>
+    <string name="tip_to_top">Tap the tab you are on to go back to the top of its list.</string>
+    <string name="tip_hold_speed">Hold a past video to play it at double speed until you let go.</string>
+</resources>

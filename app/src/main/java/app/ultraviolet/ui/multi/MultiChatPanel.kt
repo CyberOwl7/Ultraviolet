@@ -122,6 +122,7 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
             onDismiss = vm::dismiss,
             onMention = if (vm.canSend) ({ m -> vm.inserts.insert("@${m.login} ") }) else null, // guests can't write
             messageExtra = clipCards,
+            onTextScale = vm::setTextScale,
             // Tap a name: the viewer card, for the channel the message was written in.
             onUser = vm::openCard,
         )

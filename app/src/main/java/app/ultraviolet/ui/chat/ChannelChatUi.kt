@@ -84,6 +84,7 @@ import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.Leaving
+import app.ultraviolet.ui.common.SwipeAway
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberCopy
 import app.ultraviolet.ui.settings.LurkSetup
@@ -123,6 +124,7 @@ fun rememberChatDecor(chatVm: ChannelChatViewModel, vm: ChannelViewModel): ChatD
             // Guests can't write: no Mention or Reply in a message's menu.
             onMention = if (chatVm.loggedIn) ({ m -> vm.inserts.insert("@${m.login} ") }) else null,
             messageExtra = clipCards,
+            onTextScale = chatVm::setTextScale,
         )
     }
 }
@@ -256,13 +258,16 @@ private fun ConnectionPill(status: ChatStatus) {
     }
 }
 
+/** A banner over the chat: gone with its × or a swipe to either side. */
 @Composable
 internal fun BannerFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { content() }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(18.dp))
+    SwipeAway(onDismiss) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { content() }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(18.dp))
+                }
             }
         }
     }
