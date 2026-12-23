@@ -133,6 +133,7 @@ class ModFeeds @Inject constructor(
                 }
                 is ModFeedEvent.Event -> {
                     feed.state.update { apply(it, e.event) }
+                    (e.event as? ModEvent.Action)?.takeIf { it.action in LIFTS && it.moderator.id != me.userId }?.target?.let { actions.lifted(channelId, it.id) }
                     feed.events.tryEmit(e.event)
                 }
             }
@@ -175,6 +176,8 @@ class ModFeeds @Inject constructor(
 
     private companion object {
         const val MAX_LOG = 300
+        /** Mod log actions after which someone may chat again. (The user's own: ModActions notes them, and this could come after a new timeout.) */
+        val LIFTS = setOf("unban", "untimeout")
         /** The key in [ChannelModFeed.problems] for the list of unban requests. */
         const val UNBAN_REQUESTS = "unban_requests"
         const val MAX_QUEUE = 200

@@ -121,7 +121,7 @@ class ModQueueViewModel @Inject constructor(
     fun ban(userId: String, name: String, reason: String) {
         viewModelScope.launch {
             snacks.report(
-                actions.ban(route.channelId, userId, reason),
+                actions.ban(route.channelId, userId, name, reason),
                 ModText.Res(R.string.mod_banned, listOf(name)),
                 R.string.mod_ban_failed,
                 undo = { unban(userId, name) },

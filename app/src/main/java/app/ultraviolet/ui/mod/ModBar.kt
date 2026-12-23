@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -50,7 +51,16 @@ import app.ultraviolet.ui.common.AppMenuItem
  * (kept current by channel.moderate events, so changes by other mods show up too).
  */
 @Composable
-fun ModBar(state: ModBarState, vm: ChannelModViewModel, onOpenQueue: () -> Unit, onOpenLists: () -> Unit, modifier: Modifier = Modifier) {
+fun ModBar(
+    state: ModBarState,
+    vm: ChannelModViewModel,
+    /** How many of the user's own timeouts and bans can be undone; none: no chip for them. */
+    undoable: Int,
+    onOpenUndo: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onOpenLists: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier.fillMaxWidth()) {
         SpikeBanner(state, onLockdown = vm::lockdown, onLift = vm::liftLockdown)
         Row(
@@ -72,6 +82,13 @@ fun ModBar(state: ModBarState, vm: ChannelModViewModel, onOpenQueue: () -> Unit,
                 label = { Text(stringResource(R.string.mod_queue_chip, state.autoModCount)) },
                 leadingIcon = { Icon(Icons.Default.Inbox, null, Modifier.size(18.dp)) },
             )
+            if (undoable > 0) {
+                AssistChip(
+                    onClick = onOpenUndo,
+                    label = { Text(stringResource(R.string.mod_undo_chip, undoable)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, null, Modifier.size(18.dp)) },
+                )
+            }
             DurationChip(
                 on = s?.slowMode == true,
                 enabled = s != null && !state.busy,

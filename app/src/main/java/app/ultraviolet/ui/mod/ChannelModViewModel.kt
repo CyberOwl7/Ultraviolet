@@ -29,6 +29,7 @@ import app.ultraviolet.twitch.moderation.BulkBan
 import app.ultraviolet.twitch.moderation.Lockdown
 import app.ultraviolet.twitch.moderation.ModError
 import app.ultraviolet.twitch.moderation.ModEvent
+import app.ultraviolet.twitch.moderation.Punishment
 import app.ultraviolet.twitch.moderation.SpikeDetector
 import app.ultraviolet.twitch.moderation.SpikeLevel
 import app.ultraviolet.twitch.moderation.SpikeStats
@@ -48,6 +49,7 @@ import app.ultraviolet.twitch.helix.PinnedChatMessage
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -125,7 +127,7 @@ data class ModBarState(
 
 /**
  * The channel screen's moderation side, kept apart from ChannelViewModel: whether the user moderates this
- * channel, the user card, swipe/menu actions with undo, the bot-wave ban, the mod bar (chat modes, shield mode,
+ * channel, the user card, message actions with undo, the bot-wave ban, the mod bar (chat modes, shield mode,
  * raid detector, lockdown) and the local history of chat. Reads the same [ChannelRoute] and listens to the same
  * chat; EventSubClient ref-counts the subscriptions, so Twitch sees them once.
  */
@@ -171,7 +173,7 @@ class ChannelModViewModel @Inject constructor(
      * Whether the moderator hid the current pin from their own view (Twitch still shows it to everyone). Kept per
      * message with the other dismissed banners, so a new pin shows again and the same one stays hidden on reopening.
      */
-    val pinHidden: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(_pinned, dismissed.version) { pin, _ ->
+    val pinHidden: StateFlow<Boolean> = combine(_pinned, dismissed.version) { pin, _ ->
         pin != null && pinKey(pin) in dismissed
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -186,6 +188,17 @@ class ChannelModViewModel @Inject constructor(
     val feed: StateFlow<ChannelModFeed> = _channelId
         .flatMapLatest { id -> if (id == null) flowOf(ChannelModFeed()) else feeds.state(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChannelModFeed())
+
+    /** The messages AutoMod holds here right now, by ID: their rows in chat have buttons. */
+    val held: StateFlow<Set<String>> = feed
+        .map { f -> f.autoMod.mapTo(HashSet()) { it.messageId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** The user's own timeouts and bans here that can still be undone, newest first. */
+    val punished: StateFlow<List<Punishment>> = combine(_channelId, actions.punished) { ch, all ->
+        val me = session.account?.userId
+        all.filter { it.channelId == ch && it.moderatorId == me }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // ---- Chat traffic (bot wave, spike detector, history) --------------------------------------------------------
     private val lock = Any()
@@ -325,7 +338,7 @@ class ChannelModViewModel @Inject constructor(
     /** Times [userId] out at once; Undo lifts the timeout (an unban ends timeouts too). */
     fun timeout(userId: String, name: String, seconds: Int, reason: String? = null) {
         act { ch ->
-            val result = actions.timeout(ch, userId, seconds, reason)
+            val result = actions.timeout(ch, userId, name, seconds, reason)
             readBan(ch, userId)
             snacks.report(
                 result,
@@ -338,7 +351,7 @@ class ChannelModViewModel @Inject constructor(
 
     fun ban(userId: String, name: String, reason: String?) {
         act { ch ->
-            val result = actions.ban(ch, userId, reason)
+            val result = actions.ban(ch, userId, name, reason)
             readBan(ch, userId)
             snacks.report(
                 result,
@@ -354,6 +367,16 @@ class ChannelModViewModel @Inject constructor(
             val result = actions.unban(ch, userId)
             readBan(ch, userId)
             snacks.report(result, ModText.Res(done, listOf(name)), R.string.mod_unban_failed)
+        }
+    }
+
+    /** Takes [p] back; [onFailed] when Twitch refused (the snackbar says why). */
+    fun undo(p: Punishment, onFailed: () -> Unit) {
+        act { ch ->
+            val result = actions.unban(ch, p.userId)
+            readBan(ch, p.userId)
+            if (result is ModResult.Failed) onFailed()
+            snacks.report(result, ModText.Res(if (p.seconds != null) R.string.mod_timeout_lifted else R.string.mod_unbanned, listOf(p.name)), R.string.mod_unban_failed)
         }
     }
 
@@ -521,10 +544,14 @@ class ChannelModViewModel @Inject constructor(
         val ids = s.matches.map { it.userId }.filter { it in s.selected }
         _botWave.value = s.copy(progress = BulkBan.Progress(0, ids.size, 0, false))
         botWaveJob = viewModelScope.launch {
+            val names = s.matches.associate { it.userId to it.displayName }
             val result = bulkBan.run(ch, me.userId, ids, reason?.takeIf { it.isNotBlank() }) { p ->
                 _botWave.update { it?.copy(progress = p) }
             }
-            result.banned.forEach { history.markUserCleared(ch, it) }
+            result.banned.forEach {
+                actions.punished(ch, me.userId, it, names[it].orEmpty(), null)
+                history.markUserCleared(ch, it)
+            }
             _botWave.update { it?.copy(result = result) }
         }
     }
@@ -598,11 +625,22 @@ class ChannelModViewModel @Inject constructor(
 
     // ---- AutoMod (in-chat queue sheet) -----------------------------------------------------------------------------
 
+    /** Those being answered: a second tap before Twitch's answer would only bring an error. */
+    private val resolving = HashSet<String>()
+
     fun resolveAutoMod(item: ModEvent.AutoModHeld, allow: Boolean) {
+        if (!resolving.add(item.messageId)) return
         viewModelScope.launch {
             val r = feeds.resolveAutoMod(item, allow)
+            resolving -= item.messageId
             if (r is ModResult.Failed) snacks.failed(r.error, R.string.mod_automod_failed)
         }
+    }
+
+    /** [resolveAutoMod] from the held message's row in chat; nothing when it left the queue meanwhile. */
+    fun resolveAutoMod(messageId: String, allow: Boolean) {
+        val ch = channel() ?: return
+        feeds.state(ch).value.autoMod.firstOrNull { it.messageId == messageId }?.let { resolveAutoMod(it, allow) }
     }
 
     /** Broadcaster and mods can't be acted on (Twitch refuses); swipes and menu entries are hidden for them. */
@@ -618,7 +656,6 @@ class ChannelModViewModel @Inject constructor(
         /** Never suggested for a bot-wave ban: those who can't be banned, and VIPs (trusted by the channel). */
         private fun exemptFromWave(m: ChatMessage): Boolean = isProtected(m) || m.badges.any { it.setId == "vip" }
 
-        const val SWIPE_TIMEOUT_SECONDS = 600
         private const val CARD_MESSAGES = 50
         private const val RECENT_MS = 3 * 60_000L
         private const val BOT_WAVE_WINDOW_MS = 60_000L

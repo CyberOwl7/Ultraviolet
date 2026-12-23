@@ -1,7 +1,6 @@
 ### Added
 
-- **Swipe a chat message to the right to reply to it**, in a stream's chat and in the multi-view's. Where you moderate, swipes
-  still delete and time out.
+- **Swipe a chat message to the right to reply to it**, in a stream's chat and in the multi-view's.
 - **Pinch the chat** with two fingers to make its text bigger or smaller, also in a past video's chat replay. It is the same size
   as Settings › Chat › Chat text size.
 - **Push or flick the mini player off the left or right edge** to close it.
