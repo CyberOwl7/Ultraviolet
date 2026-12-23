@@ -1,11 +1,9 @@
 package app.ultraviolet.ui.weblogin
 
 import app.ultraviolet.ui.common.BackTopBar
-import app.ultraviolet.ui.common.fillParent
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import app.ultraviolet.R
@@ -92,11 +89,7 @@ fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewMo
     // No looking for the cookie until the old ones are wiped and the login page is loading.
     var started by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var canGoBack by remember { mutableStateOf(false) }
-    var stuck by remember { mutableStateOf(false) }
-    var blankWatch by remember { mutableStateOf<BlankPageWatch?>(null) }
-    BackHandler(enabled = canGoBack) { webView?.goBack() }
+    val noGoogle = stringResource(R.string.nav_login_no_google)
 
     fun checkCookie() {
         if (saving || !started) return
@@ -136,45 +129,30 @@ fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewMo
                 LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
             Box(Modifier.fillMaxSize()) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { context ->
-                        WebView(context).fillParent().apply {
-                            val identity = LoginWebIdentity.setUp(this)
-                            val watch = BlankPageWatch(this, identity) { stuck = true }
-                            blankWatch = watch
-                            webView = this
-                            webChromeClient = LoginChromeClient { progress = it }
-                            webViewClient = LoginWebViewClient(
-                                watch,
-                                onBlockedSignIn = { error = it.context.getString(R.string.nav_login_no_google) },
-                                onHistory = { canGoBack = it.canGoBack() },
-                                onPageDone = ::checkCookie,
-                            )
-                            // Start from a clean slate (so the cookie found is from this login), but only once the
-                            // old cookies are really gone: wiping them while the page loads also wiped the session
-                            // and anti-bot cookies Twitch sets on the way, and the login then failed. Should the
-                            // wipe never report back, the page loads anyway after a moment (it stayed blank before).
-                            var loading = false
-                            val load = Runnable {
-                                if (!loading) {
-                                    loading = true
-                                    started = true
-                                    loadUrl("https://www.twitch.tv/login")
-                                }
+                LoginWebView(
+                    blankHint = stringResource(R.string.web_login_blank_hint),
+                    load = {
+                        // Start from a clean slate (so the cookie found is from this login), but only once the
+                        // old cookies are really gone: wiping them while the page loads also wiped the session
+                        // and anti-bot cookies Twitch sets on the way, and the login then failed. Should the
+                        // wipe never report back, the page loads anyway after a moment (it stayed blank before).
+                        val open = Runnable {
+                            if (!started) {
+                                started = true
+                                loadUrl("https://www.twitch.tv/login")
                             }
-                            WebLoginCleanup.clearWebView { post(load) }
-                            postDelayed({
-                                if (!loading) DebugLog.warn("auth", "Cookie wipe didn't finish; loading the login page anyway")
-                                load.run()
-                            }, WIPE_WAIT_MS)
                         }
+                        WebLoginCleanup.clearWebView { post(open) }
+                        postDelayed({
+                            if (!started) DebugLog.warn("auth", "Cookie wipe didn't finish; loading the login page anyway")
+                            open.run()
+                        }, WIPE_WAIT_MS)
                     },
+                    onBlockedSignIn = { error = noGoogle },
+                    onProgress = { progress = it },
+                    modifier = Modifier.fillMaxSize(),
+                    onPageDone = ::checkCookie,
                     onRelease = {
-                        blankWatch?.stop()
-                        blankWatch = null
-                        webView = null
-                        it.destroy()
                         // Left before the login was kept (or while Twitch was still checking it): what the page
                         // stored, a twitch.tv session cookie included, doesn't stay behind in the web view's store.
                         // Not after a kept login: that wipe is done, and one more now could take the cookie another
@@ -183,12 +161,6 @@ fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewMo
                     },
                 )
                 if (saving) CircularProgressIndicator(Modifier.align(Alignment.Center))
-                if (stuck) {
-                    BlankPageNotice(stringResource(R.string.web_login_blank_hint), onReload = {
-                        stuck = false
-                        webView?.reload()
-                    }, modifier = Modifier.align(Alignment.BottomCenter))
-                }
             }
         }
     }

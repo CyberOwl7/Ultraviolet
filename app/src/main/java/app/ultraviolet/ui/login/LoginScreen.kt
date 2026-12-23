@@ -1,9 +1,11 @@
 package app.ultraviolet.ui.login
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -141,13 +143,13 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
 /** "Log in with Twitch" (in the app), and the browser way as a fallback. */
 @Composable
 private fun StartButtons(vm: LoginViewModel, retry: Boolean = false) {
-    Button(onClick = { vm.expiredNoticeShown(); vm.start(inApp = true) }) {
+    Button(onClick = { vm.start(inApp = true) }) {
         Text(stringResource(if (retry) R.string.try_again else R.string.login_button))
     }
     Spacer(Modifier.height(4.dp))
     Hint(stringResource(R.string.nav_login_in_app_explained))
     Spacer(Modifier.height(24.dp))
-    OutlinedButton(onClick = { vm.expiredNoticeShown(); vm.start(inApp = false) }) { Text(stringResource(R.string.nav_login_use_browser)) }
+    OutlinedButton(onClick = { vm.start(inApp = false) }) { Text(stringResource(R.string.nav_login_use_browser)) }
     Spacer(Modifier.height(4.dp))
     Hint(stringResource(R.string.nav_login_browser_note))
 }
@@ -157,72 +159,74 @@ private fun StartButtons(vm: LoginViewModel, retry: Boolean = false) {
  * Bits, Turbo; see LoginViewModel), which the line above the page says.
  */
 @Composable
-private fun InAppApproval(s: LoginUiState.WaitingForApproval, vm: LoginViewModel, modifier: Modifier) {
-    var blockedSignIn by remember { mutableStateOf(false) }
-    Surface(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.nav_login_in_app_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(if (blockedSignIn) R.string.nav_login_no_google else R.string.nav_login_in_app_steps),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (blockedSignIn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    stringResource(R.string.nav_login_one_login),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            TwitchLoginWebView(
-                url = s.code.verificationUri,
-                onBlockedSignIn = { blockedSignIn = true },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.padding(8.dp).size(20.dp), strokeWidth = 2.dp)
-                Text(stringResource(R.string.login_waiting), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { vm.useBrowser(true) }) { Text(stringResource(R.string.nav_login_use_browser)) }
-                TextButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) }
-            }
-        }
+private fun InAppApproval(s: LoginUiState.WaitingForApproval, vm: LoginViewModel, modifier: Modifier) =
+    TwitchPage(
+        url = s.code.verificationUri,
+        title = R.string.nav_login_in_app_title,
+        steps = R.string.nav_login_in_app_steps,
+        noGoogle = R.string.nav_login_no_google,
+        modifier = modifier,
+        note = R.string.nav_login_one_login,
+    ) {
+        CircularProgressIndicator(Modifier.padding(8.dp).size(20.dp), strokeWidth = 2.dp)
+        Text(stringResource(R.string.login_waiting), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        TextButton(onClick = { vm.useBrowser(true) }) { Text(stringResource(R.string.nav_login_use_browser)) }
+        TextButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) }
     }
-}
 
 /** The login's last step on twitch.tv: one more Authorize, after a browser login with a sign-in before it. */
 @Composable
-private fun LastStep(s: LoginUiState.LastStep, vm: LoginViewModel, modifier: Modifier) {
+private fun LastStep(s: LoginUiState.LastStep, vm: LoginViewModel, modifier: Modifier) =
+    TwitchPage(
+        url = s.url,
+        title = R.string.login_last_step_title,
+        steps = if (s.signIn) R.string.login_last_step_sign_in else R.string.login_last_step_authorize,
+        noGoogle = R.string.login_last_step_no_google,
+        modifier = modifier,
+    ) {
+        Text(
+            stringResource(R.string.login_last_step_skip_note),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f).padding(8.dp),
+        )
+        TextButton(onClick = vm::skipLastStep) { Text(stringResource(R.string.login_last_step_skip)) }
+    }
+
+/**
+ * twitch.tv at [url] under a [title] and what to do there: [steps], or [noGoogle] once a sign-in was tapped that refuses
+ * web views; [note] below that, [buttons] below the page.
+ */
+@Composable
+private fun TwitchPage(
+    url: String,
+    @StringRes title: Int,
+    @StringRes steps: Int,
+    @StringRes noGoogle: Int,
+    modifier: Modifier,
+    @StringRes note: Int? = null,
+    buttons: @Composable RowScope.() -> Unit,
+) {
     var blockedSignIn by remember { mutableStateOf(false) }
     Surface(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.login_last_step_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(
-                        when {
-                            blockedSignIn -> R.string.login_last_step_no_google
-                            s.signIn -> R.string.login_last_step_sign_in
-                            else -> R.string.login_last_step_authorize
-                        },
-                    ),
+                    stringResource(if (blockedSignIn) noGoogle else steps),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (blockedSignIn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (note != null) {
+                    Text(
+                        stringResource(note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
-            TwitchLoginWebView(
-                url = s.url,
-                onBlockedSignIn = { blockedSignIn = true },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.login_last_step_skip_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f).padding(8.dp),
-                )
-                TextButton(onClick = vm::skipLastStep) { Text(stringResource(R.string.login_last_step_skip)) }
-            }
+            TwitchLoginWebView(url, onBlockedSignIn = { blockedSignIn = true }, modifier = Modifier.weight(1f).fillMaxWidth())
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
         }
     }
 }

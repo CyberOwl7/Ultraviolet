@@ -4,9 +4,12 @@ import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
@@ -14,9 +17,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
@@ -24,6 +34,7 @@ import androidx.webkit.WebViewFeature
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.ui.common.fillParent
 
 /**
  * What the twitch.tv login web views look like to Twitch: Chrome (user agent and client hints without the WebView
@@ -154,9 +165,59 @@ class BlankPageWatch(private val view: WebView, private val identity: LoginWebId
     }
 }
 
+/**
+ * The web view both logins show twitch.tv in: its identity ([LoginWebIdentity]), back within the page, and a notice with
+ * [blankHint] while the page stays blank. [load] opens the first page; [onRelease] runs once the web view is gone.
+ */
+@Composable
+fun LoginWebView(
+    blankHint: String,
+    load: WebView.() -> Unit,
+    onBlockedSignIn: () -> Unit,
+    onProgress: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onPageDone: () -> Unit = {},
+    onRelease: () -> Unit = {},
+) {
+    var canGoBack by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var stuck by remember { mutableStateOf(false) }
+    var blankWatch by remember { mutableStateOf<BlankPageWatch?>(null) }
+    val blocked by rememberUpdatedState(onBlockedSignIn)
+    BackHandler(enabled = canGoBack) { webView?.goBack() }
+    Box(modifier) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                WebView(context).fillParent().apply {
+                    val identity = LoginWebIdentity.setUp(this)
+                    val watch = BlankPageWatch(this, identity) { stuck = true }
+                    blankWatch = watch
+                    webView = this
+                    webChromeClient = LoginChromeClient(onProgress)
+                    webViewClient = LoginWebViewClient(watch, { blocked() }, onHistory = { canGoBack = it.canGoBack() }, onPageDone = onPageDone)
+                    load()
+                }
+            },
+            onRelease = {
+                blankWatch?.stop()
+                webView = null
+                it.destroy()
+                onRelease()
+            },
+        )
+        if (stuck) {
+            BlankPageNotice(blankHint, onReload = {
+                stuck = false
+                webView?.reload()
+            }, modifier = Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
 /** Shown over a login page that stayed blank: reload, with [hint] on what else to try. */
 @Composable
-fun BlankPageNotice(hint: String, onReload: () -> Unit, modifier: Modifier = Modifier) {
+private fun BlankPageNotice(hint: String, onReload: () -> Unit, modifier: Modifier) {
     Card(modifier.fillMaxWidth().padding(12.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.login_page_blank), style = MaterialTheme.typography.titleSmall)
