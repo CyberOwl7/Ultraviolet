@@ -141,17 +141,10 @@ private fun LastChange(ui: IdentityUi, onPage: (() -> Unit)?) {
         IdentityChange.IntegrityRequired -> stringResource(R.string.identity_integrity) to true
         is IdentityChange.Failed -> stringResource(R.string.identity_failed, last.reason.take(120)) to true
     }
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        if (ui.last == IdentityChange.IntegrityRequired && onPage != null) {
-            TextButton(onClick = onPage) { Text(stringResource(R.string.identity_on_page)) }
-        }
-    }
+    OutcomeLine(
+        text, error, R.string.identity_on_page, onPage.takeIf { ui.last == IdentityChange.IntegrityRequired },
+        Modifier.padding(bottom = 8.dp),
+    )
 }
 
 /** The name as it shows in this channel: the subscriber badge, the picked badge, the name in its colour. */

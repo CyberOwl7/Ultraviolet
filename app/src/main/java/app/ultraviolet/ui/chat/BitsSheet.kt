@@ -26,7 +26,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -169,16 +168,8 @@ private fun CheerStatus(state: CheerState, onInChat: (() -> Unit)?) {
             is BitsResult.Failed -> stringResource(R.string.bits_cheer_failed) to true
         }
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        val integrity = (state as? CheerState.Done)?.result == BitsResult.IntegrityRequired
-        if (integrity && onInChat != null) TextButton(onClick = onInChat) { Text(stringResource(R.string.bits_cheer_in_chat)) }
-    }
+    val integrity = (state as? CheerState.Done)?.result == BitsResult.IntegrityRequired
+    OutcomeLine(text, isError, R.string.bits_cheer_in_chat, onInChat.takeIf { integrity })
 }
 
 /** Twitch's reason for refusing Bits, in words where it is a known one. */
