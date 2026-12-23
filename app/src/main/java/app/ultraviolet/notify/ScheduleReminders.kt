@@ -1,13 +1,8 @@
 package app.ultraviolet.notify
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.net.toUri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -17,7 +12,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
@@ -100,21 +94,12 @@ class ScheduleReminderWorker(context: Context, params: WorkerParameters) : Corou
             }
         }
         if (!canPostNotifications(applicationContext)) return Result.success()
-        val nm = applicationContext.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, applicationContext.getString(R.string.schedule_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT),
-        )
-        val open = PendingIntent.getActivity(
-            applicationContext,
-            key.hashCode(),
-            Intent(Intent.ACTION_VIEW, twitchChannelUrl(login).toUri(), applicationContext, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        ensureNotificationChannel(applicationContext, CHANNEL_ID, R.string.schedule_reminder_channel)
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(applicationContext.getString(R.string.schedule_reminder_title, name))
             .setContentText(title.ifBlank { applicationContext.getString(R.string.schedule_reminder_text) })
-            .setContentIntent(open)
+            .setContentIntent(openInApp(applicationContext, twitchChannelUrl(login), key.hashCode()))
             .setAutoCancel(true)
             .build()
         try {
