@@ -31,14 +31,52 @@ enum class NoticeCategory {
     HYPE_TRAIN,
     /** A raid out of this channel ([RAID] is one that came in). */
     RAID_OUT,
+    /** A message was pinned or unpinned. */
+    PIN,
+    /** A creator goal (followers, subs, ...) was set, reached or ended. */
+    GOAL,
+
+    // One plain row each, not a card (see [isQuiet]); from Hermes and EventSub (live.ChannelEventCards).
+    /** A viewer followed, or their sub ended. */
+    FOLLOW,
+    AD_BREAK,
+    /** The stream started or ended, or its title or category changed. */
+    STREAM,
+    /** The streamer changed a channel point reward or community goal, or dealt with a redemption. */
+    REWARD,
+    /** The channel's 7TV emotes changed. */
+    EMOTES,
+    /** What moderators and AutoMod do (moderation.ModEventCards), and who was timed out or banned. */
+    MODERATION,
+    /** Channel points the user earned. */
+    POINTS,
     OTHER,
     ;
 
     /** Gifts come in bursts (a community gift, then one notice per recipient); the app groups them. */
     val isGift: Boolean get() = this == GIFT || this == COMMUNITY_GIFT
 
-    /** Shown as a banner too: Settings › Chat can leave these out of the chat itself. */
-    val isLiveEvent: Boolean get() = this == POLL || this == PREDICTION || this == HYPE_TRAIN || this == RAID_OUT
+    /** A row in small print rather than a card: these come often. */
+    val isQuiet: Boolean get() = group != Group.CHAT && group != Group.LIVE && this != GOAL
+
+    val group: Group
+        get() = when (this) {
+            POLL, PREDICTION, HYPE_TRAIN, RAID_OUT, PIN -> Group.LIVE
+            FOLLOW, AD_BREAK, STREAM, REWARD, GOAL, EMOTES -> Group.CHANNEL
+            MODERATION -> Group.MODERATION
+            POINTS -> Group.POINTS
+            else -> Group.CHAT
+        }
+
+    /** What Settings › Chat can leave out of the chat, a switch each ([CHAT]: always there, as on Twitch). */
+    enum class Group {
+        CHAT,
+        /** Shown as a banner too. */
+        LIVE,
+        CHANNEL,
+        MODERATION,
+        POINTS,
+    }
 }
 
 /**

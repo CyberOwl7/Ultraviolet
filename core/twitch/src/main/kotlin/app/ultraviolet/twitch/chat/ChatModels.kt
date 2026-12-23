@@ -89,7 +89,11 @@ sealed interface ChatEvent {
      * the message itself (logged in, chat comes from EventSub, which lacks them; they are read from IRC beside it).
      */
     data class MessageFlags(val messageId: String, val firstMessage: Boolean, val returningChatter: Boolean) : ChatEvent
-    data class UserCleared(val userId: String) : ChatEvent
+    /**
+     * A user's messages were removed. IRC also says why: [name] was [banned], or timed out for [seconds]; EventSub
+     * doesn't (then all three are empty).
+     */
+    data class UserCleared(val userId: String, val name: String = "", val seconds: Int? = null, val banned: Boolean = false) : ChatEvent
     data object ChatCleared : ChatEvent
     /** Subs, raids, announcements and other system lines; [info] has what the app needs to show them (see [NoticeInfo]). */
     data class Notice(
@@ -142,4 +146,11 @@ data class NoticeInfo(
     val params: Map<String, String> = emptyMap(),
 ) {
     val originChannelId: String get() = sourceChannelId ?: channelId
+
+    companion object {
+        /** In [params]: rows with the same value here join into one while they come in a row (see [NoticeStacks]). */
+        const val STACK = "stack"
+        /** In [params]: a sub known from EventSub only, dropped for chat's own notice of it (which has the message). */
+        const val UNSHARED = "unshared"
+    }
 }

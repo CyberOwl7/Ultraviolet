@@ -203,7 +203,7 @@ class LiveEventsTest {
         // As received: no cooldown, no limits, in stock.
         val r = notification("hermes-reward-redeemed.json", "community-points-channel-v1", "38244180") as LiveEvent.Redeemed
         assertEquals(
-            RewardState("5f64e6a0-352f-4aec-a98b-c092e42b5624", cooldownKnown = true, inStock = true, paused = false, enabled = true),
+            RewardState("5f64e6a0-352f-4aec-a98b-c092e42b5624", cooldownKnown = true, inStock = true, paused = false, enabled = true, title = "Imposto.", cost = 50_000),
             r.rewardState,
         )
         // Documented shape (twitch4j's ChannelPointsReward): resting, and its limit per stream used up.
@@ -226,7 +226,53 @@ class LiveEventsTest {
         ) as LiveEvent.Redeemed
         assertEquals("42", mine.channelId)
         assertEquals("red-1", mine.redemption.id)
-        assertEquals(RewardState("r2", paused = true), mine.rewardState)
+        assertEquals(RewardState("r2", paused = true, title = "Hydrate", cost = 100), mine.rewardState)
+    }
+
+    @Test fun `rewards and community goals that come and go`() {
+        fun on(type: String, data: String) = parse("community-points-channel-v1.7", """{"type":"$type","data":$data}""")
+        assertEquals(
+            LiveEvent.RewardListed("7", true, "r1", "Hydrate", 300),
+            on("custom-reward-created", """{"new_reward":{"id":"r1","channel_id":"7","title":"Hydrate","cost":300}}"""),
+        )
+        assertEquals(
+            LiveEvent.RewardListed("7", false, "r1", "Hydrate", 300),
+            on("custom-reward-deleted", """{"deleted_reward":{"id":"r1","channel_id":"7","title":"Hydrate","cost":300}}"""),
+        )
+        assertEquals(
+            LiveEvent.CommunityGoalChanged("7", "g1", "updated", "New game", "ENDED", 1000, 1200),
+            on("community-goal-updated", """{"community_goal":{"id":"g1","title":"New game","status":"ENDED","goal_amount":1000,"points_contributed":1200}}"""),
+        )
+        assertNull(on("custom-reward-created", "{}"))
+    }
+
+    @Test fun `title and category, creator goals and hype train news`() {
+        // No `data` around this one.
+        assertEquals(
+            LiveEvent.StreamInfoChanged("7", "New title", "Chess", "Old title", "Go"),
+            parse(
+                "broadcast-settings-update.7",
+                """{"channel_id":"7","type":"broadcast_settings_update","channel":"alice","old_status":"Old title","status":"New title",
+                   "old_game":"Go","game":"Chess","old_game_id":1,"game_id":2}""",
+            ),
+        )
+        assertEquals(
+            LiveEvent.GoalChanged("7", "g", "achieved", "FOLLOWERS", "Almost there", 500, 500),
+            parse(
+                "creator-goals-events-v1.7",
+                """{"type":"goal_achieved","data":{"goal":{"id":"g","contributionType":"FOLLOWERS","state":"ACTIVE","description":"Almost there",
+                   "currentContributions":500,"targetContributions":500}}}""",
+            ),
+        )
+        assertEquals(
+            LiveEvent.HypeTrainNews("7", LiveEvent.HypeTrainNews.Kind.CONDUCTOR, userName = "Bob", source = "BITS"),
+            parse("hype-train-events-v1.7", """{"type":"hype-train-conductor-update","data":{"source":"BITS","user":{"id":"9","login":"bob","display_name":"Bob"}}}"""),
+        )
+        assertEquals(
+            LiveEvent.HypeTrainNews("7", LiveEvent.HypeTrainNews.Kind.READY_AGAIN),
+            parse("hype-train-events-v1.7", """{"type":"hype-train-cooldown-expiration"}"""),
+        )
+        assertNull(parse("broadcast-settings-update.7", """{"type":"broadcast_settings_update"}"""))
     }
 
     @Test fun `unknown and broken payloads give nothing`() {

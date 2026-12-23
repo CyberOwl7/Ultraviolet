@@ -4,6 +4,9 @@ import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.chat.NoticeCategory
+import app.ultraviolet.twitch.chat.NoticeInfo
 import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteIndex
 import app.ultraviolet.twitch.emotes.EmoteProvider
@@ -22,12 +25,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -65,8 +69,8 @@ class LiveEmotes @Inject constructor(
         rooms.personal = { userId -> mergePersonal(personal.index(userId), bttv.index(userId)) }
     }
 
-    /** Keeps [roomId]'s 7TV emotes live (and BTTV's personal emotes coming) while collected (emits nothing). */
-    fun follow(roomId: String): Flow<Nothing> = merge(
+    /** Keeps [roomId]'s 7TV emotes live (and BTTV's personal emotes coming) while collected; emits what changed, for chat. */
+    fun follow(roomId: String): Flow<ChatEvent> = merge(
         settings.emoteProviders
             .map { EmoteProvider.SevenTv in it }
             .distinctUntilChanged()
@@ -74,7 +78,7 @@ class LiveEmotes @Inject constructor(
         bttv.follow(roomId),
     )
 
-    private fun followOn(roomId: String): Flow<Nothing> = flow {
+    private fun followOn(roomId: String): Flow<ChatEvent> = channelFlow {
         // The chat being opened loads these emotes as well: through the repository both share one download, which
         // also tells sevenTv the channel's set.
         val first = catching {
@@ -96,11 +100,12 @@ class LiveEmotes @Inject constructor(
                 }.collect { event ->
                     val known = ref.value
                     if (event !is SevenTvEvent.ActiveSetSwitched) {
-                        handle(roomId, known?.emoteSetId, event)
+                        handle(roomId, known?.emoteSetId, event)?.let { send(it) }
                     } else if (known?.userId != null && event.stvUserId == known.userId && event.newSetId != known.emoteSetId) {
                         DebugLog.log(TAG, "A channel switched its active 7TV set")
                         sevenTv.switched(roomId, event.newSetId)
                         ref.value = known.copy(emoteSetId = event.newSetId) // re-subscribes to the new set
+                        send(notice(roomId, "The channel switched to another 7TV emote set"))
                         switch?.cancel()
                         // The old set's emotes stay until the new one's are here.
                         switch = launch { untilAnswered { sevenTv.emoteSet(event.newSetId) }?.let { showSet(roomId, it) } }
@@ -134,13 +139,15 @@ class LiveEmotes @Inject constructor(
         rooms.applyLive(roomId, EmoteProvider.SevenTv, emotes, old.map { it.id })
     }
 
-    /** Any event but a switch of the channel's active set ([setId]). */
-    private fun handle(roomId: String, setId: String?, event: SevenTvEvent) {
+    /** Any event but a switch of the channel's active set ([setId]); a change of that set as a line for chat. */
+    private fun handle(roomId: String, setId: String?, event: SevenTvEvent): ChatEvent? {
         when (event) {
             is SevenTvEvent.EmoteSetChanged ->
                 if (event.setId == setId) {
+                    val before = rooms.loadedIndex(roomId)?.sets?.firstOrNull { it.channel && it.provider == EmoteProvider.SevenTv }?.emotes.orEmpty()
                     if (rooms.applyLive(roomId, EmoteProvider.SevenTv, event.added, event.removed, event.renamed)) {
                         DebugLog.log(TAG, "Channel set changed live: +${event.added.size} −${event.removed.size} renamed ${event.renamed.size}")
+                        return changeText(event, before)?.let { notice(roomId, it) }
                     }
                 } else {
                     personal.setChanged(event)
@@ -151,11 +158,32 @@ class LiveEmotes @Inject constructor(
             is SevenTvEvent.CosmeticCreated -> cosmetics.handle(event)
             is SevenTvEvent.ActiveSetSwitched -> Unit
         }
+        return null
+    }
+
+    private fun notice(roomId: String, text: String): ChatEvent.Notice {
+        val at = Instant.now().toString()
+        return ChatEvent.Notice("7tv-$roomId-$at", "emotes", text, null, NoticeInfo(NoticeCategory.EMOTES, channelId = roomId, timestamp = at))
     }
 
     private companion object {
         const val TAG = "7tv"
         val RETRIES_MS = longArrayOf(5_000, 30_000, 120_000)
+
+        /** "Someone added the 7TV emote X"; [before]: the set's emotes until now, for the names of removed ones. */
+        fun changeText(e: SevenTvEvent.EmoteSetChanged, before: List<Emote>): String? {
+            fun names(list: List<String>) = (if (list.size == 1) "the 7TV emote " else "the 7TV emotes ") +
+                list.take(NAMED).joinToString(", ") + if (list.size > NAMED) " and ${list.size - NAMED} more" else ""
+            val removed = e.removed.mapNotNull { id -> before.firstOrNull { it.id == id }?.name }
+            val what = listOfNotNull(
+                e.added.map { it.name }.takeIf { it.isNotEmpty() }?.let { "added " + names(it) },
+                removed.takeIf { it.isNotEmpty() }?.let { "removed " + names(it) },
+                e.renamed.map { it.name }.takeIf { it.isNotEmpty() }?.let { "renamed " + names(it) },
+            )
+            return if (what.isEmpty()) null else (e.actor?.ifBlank { null } ?: "The channel") + " " + what.joinToString("; ")
+        }
+
+        private const val NAMED = 5
     }
 }
 

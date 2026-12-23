@@ -6,6 +6,7 @@ import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.live.HypeTrain
 import app.ultraviolet.twitch.live.LiveEvent
 import app.ultraviolet.twitch.live.LiveEventCards
+import app.ultraviolet.twitch.live.PinnedChat
 import app.ultraviolet.twitch.live.Raid
 import app.ultraviolet.twitch.live.RaidEvent
 import org.junit.Assert.assertEquals
@@ -56,23 +57,48 @@ class LiveEventCardsTest {
         assertNull(at("LOCKED"))
     }
 
-    @Test fun `a hype train ends at the last level heard of`() {
+    @Test fun `a hype train's levels, and its end at the last one heard of`() {
         fun train(id: String, level: Int, end: String? = null) =
             cards.of(LiveEvent.HypeTrainChanged(HypeTrain(id, "7", level, 0, 0, 0, null, end)))
         assertEquals("Hype Train started", train("t", 1)!!.text)
+        assertNull(train("t", 1))
+        assertEquals("Hype Train reached level 3", train("t", 3)!!.text)
         assertNull(train("t", 3))
         assertEquals("Hype Train ended at level 3", train("t", 0, "COMPLETED")!!.text)
         assertNull(train("t", 3))
         assertEquals("Hype Train ended", train("u", 0, "EXPIRED")!!.text)
     }
 
-    @Test fun `a raid out shows once, when it goes`() {
+    @Test fun `around a hype train`() {
+        fun news(kind: LiveEvent.HypeTrainNews.Kind, name: String = "", source: String = "") = cards.of(LiveEvent.HypeTrainNews("7", kind, "", name, source))?.text
+        assertEquals("A Hype Train is about to start", news(LiveEvent.HypeTrainNews.Kind.APPROACHING))
+        assertNull(news(LiveEvent.HypeTrainNews.Kind.APPROACHING))
+        assertEquals("Bob leads the Hype Train with Bits", news(LiveEvent.HypeTrainNews.Kind.CONDUCTOR, "Bob", "BITS"))
+        assertEquals("Ann leads the Hype Train with subs", news(LiveEvent.HypeTrainNews.Kind.CONDUCTOR, "Ann", "SUBS"))
+        assertEquals("The next Hype Train can start", news(LiveEvent.HypeTrainNews.Kind.READY_AGAIN))
+    }
+
+    @Test fun `pinned and unpinned messages`() {
+        val pin = PinnedChat("p1", "7", "m1", "9", "bob", "Bob", "", "Be nice", pinnedBy = "Mia", endsAtMillis = null)
+        val card = cards.of(LiveEvent.Pinned(pin))!!
+        assertEquals("Message pinned by Mia", card.text)
+        assertEquals("Bob: Be nice", card.info.params["detail"])
+        assertNull(cards.of(LiveEvent.Pinned(pin)))
+        assertEquals("Message unpinned", cards.of(LiveEvent.Unpinned("7", "p1"))!!.text)
+    }
+
+    @Test fun `a raid out is announced and goes, once each`() {
         val raid = Raid("r", "7", "8", "target", "Target", "", 1, null, null)
-        assertNull(cards.of(RaidEvent.Update(raid)))
+        assertEquals("A raid to Target is about to start", cards.of(RaidEvent.Update(raid))!!.text)
+        assertNull(cards.of(RaidEvent.Update(raid))) // counting down
         val card = cards.of(RaidEvent.Go(raid))!!
         assertEquals(NoticeCategory.RAID_OUT, card.info.category)
         assertEquals("Raiding Target with 1 viewer", card.text)
         assertEquals("target", card.info.login)
         assertNull(cards.of(RaidEvent.Go(raid)))
+        assertNull(cards.of(RaidEvent.Update(raid))) // late
+        val off = raid.copy(id = "s")
+        assertEquals("The raid to Target was called off", cards.of(RaidEvent.Cancelled(off))!!.text)
+        assertNull(cards.of(RaidEvent.Update(off)))
     }
 }

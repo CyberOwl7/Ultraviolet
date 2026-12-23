@@ -106,6 +106,16 @@ sealed interface ModEvent {
         val timestamp: String,
     ) : ModEvent
 
+    /** A moderator changed how a suspicious user is treated (`channel.suspicious_user.update`). */
+    data class SuspicionChanged(override val channelId: String, val user: UserRef, val moderator: UserRef?, val lowTrustStatus: String, val timestamp: String) :
+        ModEvent
+
+    /** A warned user has read the warning and may chat again (`channel.warning.acknowledge`). */
+    data class WarningAcknowledged(override val channelId: String, val user: UserRef, val timestamp: String) : ModEvent
+
+    /** `automod.settings.update`; [level] is null when the categories are set one by one. */
+    data class AutoModSettingsChanged(override val channelId: String, val moderator: UserRef?, val level: Int?, val timestamp: String) : ModEvent
+
     /** `channel.shield_mode.begin` / `.end`. */
     data class ShieldMode(override val channelId: String, val active: Boolean, val moderator: UserRef?) : ModEvent
 }
@@ -132,6 +142,13 @@ object ModTypes {
         SHIELD_BEGIN to "1",
         SHIELD_END to "1",
     )
+
+    const val SUSPICIOUS_UPDATE = "channel.suspicious_user.update"
+    const val WARNING_ACKNOWLEDGE = "channel.warning.acknowledge"
+    const val AUTOMOD_SETTINGS = "automod.settings.update"
+
+    /** More of them, only for the lines in chat (stream.ChannelChanges asks for these); the toolkit has no use for them. */
+    val chatOnly: Map<String, String> = linkedMapOf(SUSPICIOUS_UPDATE to "1", WARNING_ACKNOWLEDGE to "1", AUTOMOD_SETTINGS to "1")
 }
 
 /** Turns the `event` object of a mod-related EventSub notification into a [ModEvent]; null for other types. */
@@ -186,6 +203,10 @@ object ModEventParser {
                     timestamp = timestamp,
                 )
             }
+            ModTypes.SUSPICIOUS_UPDATE ->
+                ModEvent.SuspicionChanged(channel, e.user("user"), e.userOrNull("moderator_user"), e.str("low_trust_status") ?: "none", timestamp)
+            ModTypes.WARNING_ACKNOWLEDGE -> ModEvent.WarningAcknowledged(channel, e.user("user"), timestamp)
+            ModTypes.AUTOMOD_SETTINGS -> ModEvent.AutoModSettingsChanged(channel, e.userOrNull("moderator_user"), e.int("overall_level"), timestamp)
             ModTypes.SHIELD_BEGIN -> ModEvent.ShieldMode(channel, true, e.userOrNull("moderator_user"))
             ModTypes.SHIELD_END -> ModEvent.ShieldMode(channel, false, e.userOrNull("moderator_user"))
             else -> null

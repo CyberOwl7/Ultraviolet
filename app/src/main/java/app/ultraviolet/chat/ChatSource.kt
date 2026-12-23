@@ -11,13 +11,19 @@ import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.chat.RecentMessages
 import app.ultraviolet.twitch.chat.fillGaps
 import app.ultraviolet.twitch.eventsub.EventSubClient
+import app.ultraviolet.twitch.live.ChannelEventCards
 import app.ultraviolet.twitch.live.LiveConnection
 import app.ultraviolet.ui.common.epochMillis
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
@@ -50,18 +56,24 @@ class ChatSource @Inject constructor(
     /** "Drop claimed / ready" cards (Twitch drops earned while this stream played). */
     private val drops: app.ultraviolet.drops.Drops,
     private val helix: app.ultraviolet.twitch.helix.HelixClient,
+    /** Follows, moderation and the like, on channels the user owns or moderates. */
+    private val activity: app.ultraviolet.live.ChannelActivity,
 ) {
     /**
      * Live chat of [channelId] / [login]. Collect to stay connected; cancel to leave. [resumed]: it was left for a while
      * and is read again, so what was missed is filled in as after a drop.
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun events(channelId: String, login: String, resumed: Boolean = false): Flow<ChatEvent> {
         val me = session.account
+        val cards = ChannelEventCards(channelId)
+        val eventSubWorks = MutableStateFlow(me != null)
         var via = if (me != null) "EventSub" else "anonymous IRC"
         val live = if (me != null) {
             signedIn(channelId, login, me.userId) { reason ->
                 DebugLog.warn(TAG, "Twitch refused EventSub chat (${reason.removePrefix(ChatRepository.CANT_READ)}): reading this chat over IRC instead")
                 via = "IRC, EventSub refused"
+                eventSubWorks.value = false // the socket may close: nothing else holds on to it
             }
         } else {
             anonymous.events(login)
@@ -89,16 +101,21 @@ class ChatSource @Inject constructor(
                 }
             }
             .let { chat ->
-                // EventSub lacks Twitch's first-time / returning chatter flags: read them from IRC alongside (one
-                // anonymous connection for all channels).
+                // EventSub lacks Twitch's first-time / returning chatter flags and the length of timeouts: read them from
+                // IRC alongside (one anonymous connection for all channels).
                 // The app's own cards (live events, streaks, drops) join the chat; new sources go in this one list.
                 listOfNotNull(
                     chat,
-                    liveExtras.chatEvents(channelId),
+                    liveExtras.chatEvents(channelId, cards),
+                    if (me != null) eventSubWorks.flatMapLatest { if (it) activity.chatEvents(channelId, me.userId, cards) else emptyFlow() } else null,
                     streakEarned.chatEvents(channelId),
                     drops.chatEvents(channelId),
-                    if (me != null) anonymous.messageFlags(login) else null,
+                    if (me != null) anonymous.extras(login) else null,
                 ).merge()
+            }
+            .map { e ->
+                // Moderators read it in the mod log's words, with who did it.
+                if (e is ChatEvent.UserCleared && e.name.isNotEmpty() && eventSubWorks.value && activity.tellsModLog(channelId)) ChatEvent.UserCleared(e.userId) else e
             }
             .onStart { network.acquire() }
             .onCompletion { network.release() }
