@@ -1,6 +1,7 @@
 package app.ultraviolet.emotes
 
 import app.ultraviolet.twitch.emotes.Emote
+import app.ultraviolet.twitch.emotes.EmoteMatch
 import app.ultraviolet.twitch.emotes.rankEmotes
 
 /** The word at a cursor: [start] until [end] (whitespace on either side), [typed] the part before the cursor. */
@@ -53,7 +54,7 @@ fun suggestEmotes(
     counts: Map<String, Int> = emptyMap(),
     loose: Boolean = false,
 ): List<Emote> {
-    val matches = rankEmotes(prefix, pool.asSequence().distinctBy { it.name }, loose = loose, counts = counts).take(limit)
+    val matches = rankEmotes(prefix, pool.asSequence().filter { EmoteMatch.mayMatch(it.name, prefix) }.distinctBy { it.name }, loose = loose, counts = counts).take(limit)
     return if (matches.size == 1 && matches[0].name == prefix) emptyList() else matches
 }
 

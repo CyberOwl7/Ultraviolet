@@ -1,6 +1,7 @@
 package app.ultraviolet.twitch.emotes
 
 import app.ultraviolet.twitch.await
+import app.ultraviolet.twitch.parsing
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -20,8 +21,7 @@ internal suspend fun OkHttpClient.getIfChanged(url: String, provider: EmoteProvi
         validators?.etag?.let { header("If-None-Match", it) }
         validators?.lastModified?.let { header("If-Modified-Since", it) }
     }.build()
-    val response = newCall(request).await()
-    return response.use {
+    return newCall(request).await {
         when {
             it.code == 304 -> Conditional.NotModified
             it.code == 404 -> Conditional.Body(null, Validators.None)
@@ -53,11 +53,11 @@ abstract class ConditionalEmoteSource(private val http: OkHttpClient) : EmoteSou
     override suspend fun channel(twitchUserId: String): List<Emote> = load(twitchUserId)
 
     private suspend fun load(twitchUserId: String?): List<Emote> =
-        http.getOrNull(url(twitchUserId), provider)?.let { parse(twitchUserId, it) }.orEmpty()
+        http.getOrNull(url(twitchUserId), provider)?.let { parsing { parse(twitchUserId, it) } }.orEmpty()
 
     override suspend fun fetchIfChanged(twitchUserId: String?, validators: Validators?): Fetched =
         when (val r = http.getIfChanged(url(twitchUserId), provider, validators)) {
             Conditional.NotModified -> Fetched.NotModified
-            is Conditional.Body -> Fetched.Fresh(r.text?.let { parse(twitchUserId, it) }.orEmpty(), r.validators)
+            is Conditional.Body -> Fetched.Fresh(r.text?.let { parsing { parse(twitchUserId, it) } }.orEmpty(), r.validators)
         }
 }

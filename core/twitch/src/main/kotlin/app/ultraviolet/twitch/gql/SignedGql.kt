@@ -5,6 +5,7 @@ import app.ultraviolet.twitch.answer
 import app.ultraviolet.twitch.gqlRequest
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.parsing
 import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
@@ -54,7 +55,7 @@ internal suspend fun OkHttpClient.signedGql(
     val headers = mapOf("X-Device-Id" to deviceId) + integrityToken?.headers().orEmpty()
     try {
         val (code, text) = answer(gqlRequest(url, integrityToken?.clientId ?: clientId, body, auth = token, headers = headers))
-        SignedAnswer.of(code, text)
+        parsing { SignedAnswer.of(code, text) }
     } catch (e: IOException) {
         SignedAnswer.Failed(e.message ?: "Network error")
     }

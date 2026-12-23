@@ -45,6 +45,21 @@ class EmoteMatchTest {
         assertEquals(EmoteMatch(2, false, 6), EmoteMatch.of("xdanceDance", "dance"))
     }
 
+    @Test
+    fun `the quick check only turns away names that match nothing`() {
+        // Against the tiers that don't use it, for every short query over a small alphabet.
+        val names = listOf("KEKWait", "catJAM", "a_b_c", "PogChamp", "aAbB", "Kappa123")
+        val letters = "aAbBcKkp_1"
+        val queries = letters.map { "$it" } + letters.flatMap { x -> letters.map { "$x$it" } } + letters.flatMap { x -> letters.flatMap { y -> letters.map { "$x$y$it" } } }
+        for (name in names) for (q in queries) {
+            val inOrder = Regex(q.map { Regex.escape("$it") }.joinToString(".*"), RegexOption.IGNORE_CASE).containsMatchIn(name)
+            assertEquals("$q in $name", inOrder, EmoteMatch.mayMatch(name, q))
+            if (name.contains(q, ignoreCase = true)) assertTrue(EmoteMatch.mayMatch(name, q))
+        }
+        assertFalse(EmoteMatch.mayMatch("LUL", "LULW"))
+        assertTrue(EmoteMatch.mayMatch("LUL", "lul"))
+    }
+
     @Test(timeout = 2_000)
     fun `names with many one-letter words don't take exponential time`() {
         val name = (0 until 40).joinToString("_") { "a" } // 40 one-letter words

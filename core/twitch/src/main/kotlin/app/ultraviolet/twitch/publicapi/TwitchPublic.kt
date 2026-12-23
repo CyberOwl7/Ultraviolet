@@ -10,6 +10,7 @@ import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.parsing
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.str
@@ -120,7 +121,7 @@ class TwitchPublic(
 
     private suspend fun query(query: String, variables: JsonObjectBuilder.() -> Unit): JsonObject {
         val text = http.postGql(gqlUrl, clientId, gqlQuery(query, variables = variables)) { _, _ -> "Twitch didn't answer the channel request" }
-        return TwitchJson.parseToJsonElement(text).jsonObject.obj("data") ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
+        return parsing { TwitchJson.parseToJsonElement(text) }.jsonObject.obj("data") ?: throw TwitchApiException(200, "Unexpected answer from Twitch")
     }
 
     companion object {

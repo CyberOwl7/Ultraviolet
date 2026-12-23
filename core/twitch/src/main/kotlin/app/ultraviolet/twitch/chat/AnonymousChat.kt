@@ -413,6 +413,8 @@ object IrcChatMapper {
      * Unicode code points (not UTF-16 chars), e.g. `25:0-4,12-16/1902:6-10`.
      */
     fun fragments(text: String, emotesTag: String): List<Fragment> {
+        // Most messages: no Twitch emotes to cut out.
+        if (emotesTag.isEmpty()) return mentions(text).ifEmpty { listOf(Fragment.Text(text)) }
         val ranges = emotesTag.split('/').filter { ':' in it }.flatMap { entry ->
             val id = entry.substringBefore(':')
             entry.substringAfter(':').split(',').mapNotNull { r ->
@@ -440,6 +442,7 @@ object IrcChatMapper {
     private val MENTION = Regex("""@([A-Za-z0-9_]{1,25})""")
 
     private fun mentions(text: String): List<Fragment> {
+        if (text.isNotEmpty() && '@' !in text) return listOf(Fragment.Text(text))
         val out = mutableListOf<Fragment>()
         var pos = 0
         for (match in MENTION.findAll(text)) {

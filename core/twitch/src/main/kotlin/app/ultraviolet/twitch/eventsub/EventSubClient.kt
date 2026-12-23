@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -132,8 +133,16 @@ class EventSubClient(
         }
         // Refused for someone else before: not asked for again on this session, so said here.
         mutex.withLock { specs.mapNotNull { s -> failed[s]?.let { EventSubEvent.Failed(s, it) } } }.forEach { send(it) }
-        if (register(specs)) signals.emit(Signal.Answered(own))
+        // Not cancellable, and with the clean-up below in place right after it: a collector that leaves while its
+        // subscriptions are being created must not keep them, and the connection, open for good.
+        val (session, toCreate) = withContext(NonCancellable) { register(specs) }
         try {
+            if (session != null) {
+                // In the client's scope: one under way when this collector leaves is finished, for whoever shares it by then,
+                // or deleted again.
+                scope.launch { createAll(session, toCreate) }.join()
+                if (mutex.withLock { answered(specs) }) signals.emit(Signal.Answered(own))
+            }
             awaitCancellation()
         } finally {
             withContext(NonCancellable) { unregister(specs) }
@@ -143,23 +152,19 @@ class EventSubClient(
     /** Twitch said yes or no to every one of [specs] on this session. Call with [mutex] held. */
     private fun answered(specs: List<SubscriptionSpec>): Boolean = specs.all { entries[it]?.active == true || it in failed }
 
-    /** Adds references; creates new subscriptions on the live session. True if Twitch answered for all of them. */
-    private suspend fun register(specs: List<SubscriptionSpec>): Boolean {
+    /** Adds references. The live session (null: none yet, the next one creates everything) and what is new on it. */
+    private suspend fun register(specs: List<SubscriptionSpec>): Pair<String?, List<Entry>> = mutex.withLock {
         val toCreate = mutableListOf<Entry>()
-        val session = mutex.withLock {
-            for (spec in specs) {
-                val entry = entries.getOrPut(spec) { Entry(spec) }
-                entry.refs++
-                if (entry.refs == 1) toCreate += entry
-            }
-            if (connection?.isActive != true) {
-                _status.value = ConnectionStatus.Connecting
-                connection = scope.launch { connectionLoop() }
-            }
-            sessionId
-        } ?: return false
-        createAll(session, toCreate)
-        return mutex.withLock { answered(specs) }
+        for (spec in specs) {
+            val entry = entries.getOrPut(spec) { Entry(spec) }
+            entry.refs++
+            if (entry.refs == 1) toCreate += entry
+        }
+        if (connection?.isActive != true) {
+            _status.value = ConnectionStatus.Connecting
+            connection = scope.launch { connectionLoop() }
+        }
+        sessionId to toCreate
     }
 
     private suspend fun unregister(specs: List<SubscriptionSpec>) {
@@ -186,42 +191,49 @@ class EventSubClient(
         toDelete.forEach { runCatching { helix.deleteSubscription(it) } }
     }
 
-    private suspend fun createAll(session: String, list: List<Entry>) {
+    /** Creates [list], started in its order, [CREATE_AT_ONCE] at a time: a chat is several, a moderator's or streamer's 20. */
+    private suspend fun createAll(session: String, list: List<Entry>) = coroutineScope {
+        val permits = Semaphore(CREATE_AT_ONCE)
         for (entry in list) {
-            // The session was left meanwhile (the socket dropped), or the entry isn't wanted any more: nothing to
-            // create. The next session creates what is still wanted.
-            if (!mutex.withLock { isCurrent(session, entry) }) continue
-            catching {
-                val created = helix.createWebSocketSubscription(
-                    entry.spec.type, entry.spec.version, entry.spec.condition, session,
-                )
-                val kept = mutex.withLock {
-                    isCurrent(session, entry).also {
-                        if (it) {
-                            entry.id = created.id
-                            entry.active = true
-                            failed.remove(entry.spec)
-                        }
+            permits.acquire()
+            launch { try { create(session, entry) } finally { permits.release() } }
+        }
+    }
+
+    private suspend fun create(session: String, entry: Entry) {
+        // The session was left meanwhile (the socket dropped), or the entry isn't wanted any more: nothing to
+        // create. The next session creates what is still wanted.
+        if (!mutex.withLock { isCurrent(session, entry) }) return
+        catching {
+            val created = helix.createWebSocketSubscription(
+                entry.spec.type, entry.spec.version, entry.spec.condition, session,
+            )
+            val kept = mutex.withLock {
+                isCurrent(session, entry).also {
+                    if (it) {
+                        entry.id = created.id
+                        entry.active = true
+                        failed.remove(entry.spec)
                     }
                 }
-                // Created for a session already left (the socket dropped while this request was out), or for an
-                // entry no longer wanted: delete it. Dropped silently, it stayed "enabled" on the dead session for
-                // days and held one of the user's 3 WebSocket connection slots (debug log: three such leftovers,
-                // one subscription each, opened 15 h to 5 days earlier: every new session got 429).
-                if (!kept) runCatching { helix.deleteSubscription(created.id) }
-            }.orElse { e ->
-                val reason = (e as? TwitchApiException)?.message ?: e.toString()
-                if ((e as? TwitchApiException)?.status == 409) {
-                    // Already subscribed on this session.
-                    mutex.withLock { if (isCurrent(session, entry)) entry.active = true }
-                    continue
-                }
-                // A request that failed because its session went away while it was out (the network dropped, so the
-                // socket and this request went together) is no refusal: the next session subscribes again. Reported
-                // as one, chat fell back to anonymous IRC for the rest of its time on screen.
-                val refused = mutex.withLock { isCurrent(session, entry).also { if (it) failed[entry.spec] = reason } }
-                if (refused) signals.emit(Signal.Refused(EventSubEvent.Failed(entry.spec, reason)))
             }
+            // Created for a session already left (the socket dropped while this request was out), or for an
+            // entry no longer wanted: delete it. Dropped silently, it stayed "enabled" on the dead session for
+            // days and held one of the user's 3 WebSocket connection slots (debug log: three such leftovers,
+            // one subscription each, opened 15 h to 5 days earlier: every new session got 429).
+            if (!kept) runCatching { helix.deleteSubscription(created.id) }
+        }.orElse { e ->
+            val reason = (e as? TwitchApiException)?.message ?: e.toString()
+            if ((e as? TwitchApiException)?.status == 409) {
+                // Already subscribed on this session.
+                mutex.withLock { if (isCurrent(session, entry)) entry.active = true }
+                return
+            }
+            // A request that failed because its session went away while it was out (the network dropped, so the
+            // socket and this request went together) is no refusal: the next session subscribes again. Reported
+            // as one, chat fell back to anonymous IRC for the rest of its time on screen.
+            val refused = mutex.withLock { isCurrent(session, entry).also { if (it) failed[entry.spec] = reason } }
+            if (refused) signals.emit(Signal.Refused(EventSubEvent.Failed(entry.spec, reason)))
         }
     }
 
@@ -390,6 +402,8 @@ class EventSubClient(
         /** At most this many [stale] ids kept (Twitch allows 300 subscriptions per connection). */
         const val MAX_STALE = 300
         const val STALE_WAIT_MS = 3_000L
+        /** Subscriptions asked for side by side (OkHttp sends at most five requests to one host at once: room for others). */
+        const val CREATE_AT_ONCE = 3
         /** How long the leftover clean-up may hold up a new session's subscriptions. */
         const val CLEANUP_WAIT_MS = 4_000L
         const val ORPHAN_AGE_MS = 12 * 3_600_000L

@@ -14,6 +14,7 @@ import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import dagger.hilt.android.HiltAndroidApp
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -83,11 +84,25 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
-    /** Images (thumbnails, avatars, badges, emotes) share the app's HTTP client; animated emotes play. */
+    /**
+     * Images (thumbnails, avatars, badges, emotes) share the app's connections, but not its queue: OkHttp sends five
+     * requests to a host at once, four of which a channel's emote pre-loading holds, so the emotes on screen came
+     * through one at a time while a big set downloaded.
+     */
+    private val imageHttp by lazy {
+        http.newBuilder().dispatcher(Dispatcher().apply { maxRequests = IMAGE_REQUESTS; maxRequestsPerHost = IMAGE_REQUESTS_PER_HOST }).build()
+    }
+
+    /** Animated emotes play. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components {
-            add(OkHttpNetworkFetcherFactory(callFactory = { http }))
+            add(OkHttpNetworkFetcherFactory(callFactory = { imageHttp }))
             if (Build.VERSION.SDK_INT >= 28) add(AnimatedImageDecoder.Factory()) else add(GifDecoder.Factory())
         }
         .build()
+
+    private companion object {
+        const val IMAGE_REQUESTS = 32
+        const val IMAGE_REQUESTS_PER_HOST = 12
+    }
 }

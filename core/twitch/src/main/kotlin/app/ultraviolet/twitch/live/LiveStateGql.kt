@@ -6,6 +6,7 @@ import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.parsing
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.publicapi.ViewerGql
@@ -36,7 +37,7 @@ class LiveStateGql(
 ) {
     suspend fun snapshot(channelId: String): LiveSnapshot {
         val text = http.postGql(gqlUrl, clientId, gqlQuery(QUERY) { put("id", channelId) }) { _, t -> t.take(200) }
-        return parse(channelId, ViewerGql.parseResponse(text))
+        return parsing { parse(channelId, ViewerGql.parseResponse(text)) }
     }
 
     companion object {

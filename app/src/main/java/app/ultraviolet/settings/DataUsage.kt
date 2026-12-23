@@ -95,12 +95,16 @@ class DataUsage @Inject constructor(
         var sinceSave = 0L
         // Something was counted since the file was last written: an idle app doesn't write it again every minute.
         var unsaved = false
+        var tick = TICK_MS
         while (true) {
-            delay(TICK_MS)
+            delay(tick)
+            sinceSave += tick
             val now = counted() ?: continue
             // A counter that went back (reset) counts from there.
             val delta = if (now >= last) now - last else now
             last = now
+            // Nothing moved (nothing playing, no chat open): looked at less often until something does.
+            tick = if (delta > 0) TICK_MS else IDLE_TICK_MS
             val day = LocalDate.now()
             if (delta > 0) {
                 // Asked only when there is something to count (a call into Android's connectivity service).
@@ -110,7 +114,6 @@ class DataUsage @Inject constructor(
                 unsaved = true
             }
             _today.value = _log.value.on(day)
-            sinceSave += TICK_MS
             if (sinceSave >= SAVE_EVERY_MS && unsaved) {
                 sinceSave = 0
                 unsaved = false
@@ -131,6 +134,7 @@ class DataUsage @Inject constructor(
     private companion object {
         const val TAG = "playback"
         const val TICK_MS = 5_000L
+        const val IDLE_TICK_MS = 15_000L
         const val SAVE_EVERY_MS = 60_000L
     }
 }

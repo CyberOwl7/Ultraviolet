@@ -7,6 +7,7 @@ import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.parsing
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.publicapi.TwitchPublic
@@ -47,7 +48,8 @@ class GqlTagStreams(
             putJsonArray("tags") { add(JsonPrimitive(tag.trim())) }
             put("first", first.coerceIn(1, PAGE))
         }
-        return parse(http.postGql(gqlUrl, clientId, body) { _, _ -> "Twitch didn't answer the tag request" })
+        val text = http.postGql(gqlUrl, clientId, body) { _, _ -> "Twitch didn't answer the tag request" }
+        return parsing { parse(text) }
     }
 
     companion object {

@@ -10,6 +10,7 @@ import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.parsing
 import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
@@ -564,7 +565,7 @@ class ViewerGql(
         headers: Map<String, String> = emptyMap(),
     ): JsonObject {
         val text = http.postGql(gqlUrl, integrityToken?.clientId ?: clientId, body, auth = token, headers = headers + integrityToken?.headers().orEmpty()) { _, t -> t.take(200) }
-        return parseResponse(text)
+        return parsing { parseResponse(text) }
     }
 
     companion object {

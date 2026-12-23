@@ -1,6 +1,7 @@
 package app.ultraviolet.twitch.emotes
 
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.parsing
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -39,15 +40,15 @@ class SevenTvEmotes(
     /** One emote set by its 7TV ID (e.g. a channel's new active set after a switch). */
     suspend fun emoteSet(setId: String): List<Emote> {
         val body = http.getOrNull("$baseUrl/emote-sets/$setId", provider) ?: return emptyList()
-        return TwitchJson.decodeFromString<StvEmoteSet>(body).toEmotes()
+        return parsing { TwitchJson.decodeFromString<StvEmoteSet>(body).toEmotes() }
     }
 
     override suspend fun channel(twitchUserId: String): List<Emote> {
         val body = http.getOrNull("$baseUrl/users/twitch/$twitchUserId", provider) ?: return emptyList()
-        val user = TwitchJson.decodeFromString<StvUser>(body)
+        val (user, emotes) = parsing { TwitchJson.decodeFromString<StvUser>(body).let { it to it.emoteSet?.toEmotes().orEmpty() } }
         val setId = user.emoteSet?.id ?: user.emoteSetId
         if (setId != null) refs[twitchUserId] = SevenTvChannelRef(setId, user.user?.id)
-        return user.emoteSet?.toEmotes().orEmpty()
+        return emotes
     }
 
     @Serializable

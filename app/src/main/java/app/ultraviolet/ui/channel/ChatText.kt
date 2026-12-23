@@ -1,6 +1,6 @@
 package app.ultraviolet.ui.channel
 
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -132,7 +132,7 @@ private fun AnnotatedString.Builder.appendFragments(
             inline.getOrPut(key) {
                 val aspect = layers.maxOf { it.aspectRatio }
                 InlineTextContent(Placeholder(emoteSize * aspect, emoteSize, PlaceholderVerticalAlign.Center)) {
-                    EmoteStack(layers, roomId)
+                    EmoteStack(layers, emoteSize, roomId)
                 }
             }
             i = next
@@ -208,10 +208,8 @@ private fun AnnotatedString.Builder.appendCheer(
     appendInlineContent(key, prefix)
     inline.getOrPut(key) {
         InlineTextContent(Placeholder(emoteSize, emoteSize, PlaceholderVerticalAlign.Center)) {
-            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                val scale = emoteScale(with(LocalDensity.current) { maxHeight.toPx() })
-                AsyncImage(tier.url(dark, animated = true, scale = scale), cheer.prefix, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            }
+            val scale = emoteScale(with(LocalDensity.current) { emoteSize.toPx() })
+            AsyncImage(tier.url(dark, animated = true, scale = scale), cheer.prefix, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
     }
     val color = runCatching { Color(tier.color.toColorInt()) }.getOrDefault(CHEER_TEXT)
@@ -277,11 +275,13 @@ private fun Fragment.isZeroWidth() = this is Fragment.ThirdPartyEmote && emote.z
  * A tap shows the (bottom) emote's info sheet; a long-press still opens the message menu.
  */
 @Composable
-private fun EmoteStack(layers: List<EmoteImage>, roomId: String) {
+private fun EmoteStack(layers: List<EmoteImage>, size: TextUnit, roomId: String) {
     val tapKey = layers.joinToString("+") { it.key } + "@" + roomId
     val tap = Modifier.onQuickTap(tapKey) { EmoteTaps.emoteOf(layers.first().fragment)?.let { EmoteTaps.tap(EmoteTap(it, roomId)) } }
-    BoxWithConstraints(Modifier.fillMaxSize().then(tap), contentAlignment = Alignment.Center) {
-        val scale = emoteScale(with(LocalDensity.current) { maxHeight.toPx() })
+    // From the text size, which is the placeholder's height: measuring it (BoxWithConstraints) cost a second
+    // composition for every emote of every line that scrolls in.
+    val scale = emoteScale(with(LocalDensity.current) { size.toPx() })
+    Box(Modifier.fillMaxSize().then(tap), contentAlignment = Alignment.Center) {
         layers.forEach { layer ->
             AsyncImage(layer.url(scale), layer.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }

@@ -5,6 +5,7 @@ import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.getText
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.objects
+import app.ultraviolet.twitch.parsing
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -28,7 +29,8 @@ class ChatLogArchive(private val http: OkHttpClient) {
      */
     suspend fun days(baseUrl: String, login: String): List<LocalDate> {
         val url = base(baseUrl).newBuilder().addPathSegment("list").addQueryParameter("channel", login.lowercase()).build()
-        return http.getText(url, "Chat logs")?.let(::parseDays).orEmpty()
+        val text = http.getText(url, "Chat logs") ?: return emptyList()
+        return parsing { parseDays(text) }
     }
 
     /**
@@ -38,7 +40,7 @@ class ChatLogArchive(private val http: OkHttpClient) {
      */
     suspend fun page(baseUrl: String, login: String, day: LocalDate, limit: Int, offset: Int): Page {
         val lines = rawLines(baseUrl, login, day, limit, offset)
-        return Page(RecentMessages.parse(lines), lines.size)
+        return Page(parsing { RecentMessages.parse(lines) }, lines.size)
     }
 
     /**
@@ -109,17 +111,17 @@ class ChatLogArchive(private val http: OkHttpClient) {
             .addQueryParameter("limit", limit.toString())
             .apply { if (offset > 0) addQueryParameter("offset", offset.toString()) }
             .build()
-        val lines = ArrayList<String>()
-        http.newCall(Request.Builder().url(url).build()).await().use {
-            if (it.code == 404) return emptyList()
+        return http.newCall(Request.Builder().url(url).build()).await {
+            if (it.code == 404) return@await emptyList()
             if (!it.isSuccessful) throw IOException("Chat logs: HTTP ${it.code}")
+            val lines = ArrayList<String>()
             val reader = it.body.charStream().buffered()
             while (lines.size < READ_CAP) {
                 val line = reader.readLine() ?: break
                 if (line.isNotBlank()) lines += line
             }
+            lines
         }
-        return lines
     }
 
     /** [events] as parsed from [lineCount] lines the service sent (so the caller can tell a full page). */

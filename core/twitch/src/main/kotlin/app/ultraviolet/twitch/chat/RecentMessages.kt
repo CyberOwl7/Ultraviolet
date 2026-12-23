@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.chat
 
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.getText
+import app.ultraviolet.twitch.parsing
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -31,8 +32,7 @@ class RecentMessages(
             .addQueryParameter("hide_moderation_messages", "false")
             .build()
         val body = http.getText(url, "Recent messages") ?: throw IOException("Recent messages: HTTP 404")
-        val response = TwitchJson.decodeFromString(Response.serializer(), body)
-        return parse(response.messages)
+        return parsing { parse(TwitchJson.decodeFromString(Response.serializer(), body).messages) }
     }
 
     companion object {

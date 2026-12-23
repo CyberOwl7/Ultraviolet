@@ -1,6 +1,8 @@
 package app.ultraviolet.twitch
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -41,9 +43,27 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
     })
 }
 
+/**
+ * As [await], with [read] run on OkHttp's own thread before the caller goes on. For answers with a body: read after
+ * [await], it would arrive on the caller's thread, which for most of the app's requests is the main one.
+ */
+suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellableCoroutine { cont ->
+    cont.invokeOnCancellation { runCatching { cancel() } }
+    enqueue(object : Callback {
+        // (Resuming does nothing once the coroutine was cancelled.)
+        override fun onResponse(call: Call, response: Response) = cont.resumeWith(runCatching { response.use(read) })
+
+        override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(e)
+    })
+}
+
+/** Runs [read] (parsing a server's answer: up to megabytes of JSON) away from the caller's thread, mostly the main one. */
+@PublishedApi
+internal suspend fun <T> parsing(read: () -> T): T = withContext(Dispatchers.Default) { read() }
+
 /** Sends [request] and returns the answer's status code and text. */
 internal suspend fun OkHttpClient.answer(request: Request): Pair<Int, String> =
-    newCall(request).await().use { it.code to it.body.string() }
+    newCall(request).await { it.code to it.body.string() }
 
 /** The text at [url], or null when there is none (404); another error status throws, naming the [service]. */
 internal suspend fun OkHttpClient.getText(url: HttpUrl, service: String): String? {
