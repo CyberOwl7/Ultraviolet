@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -172,10 +173,11 @@ private fun Header(ui: ProfileUi) {
     val context = LocalContext.current
     val actions = LocalAppActions.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Box(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             AsyncImage(
                 rememberCrossfadeImage(p?.bannerUrl), null,
-                Modifier.padding(bottom = AVATAR / 2).fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(20.dp))
+                // Three times as wide as high; on a wide screen a band, so what's below it still shows.
+                Modifier.padding(bottom = AVATAR / 2).fillMaxWidth().height(minOf(maxWidth / 3, BANNER_MAX_HEIGHT)).clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentScale = ContentScale.Crop,
             )
@@ -204,7 +206,7 @@ private fun Header(ui: ProfileUi) {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Button(onClick = { actions.watchChannel(ui.login) }, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Button(onClick = { actions.watchChannel(ui.login) }, modifier = Modifier.padding(vertical = 12.dp).widthIn(max = 480.dp).fillMaxWidth()) {
             Icon(if (ui.live) Icons.Default.PlayArrow else Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (ui.live) R.string.profile_watch_live else R.string.profile_open_chat))
@@ -352,6 +354,7 @@ private fun LazyListScope.suggestions(vm: ChannelProfileViewModel) {
     }
 }
 
+private val BANNER_MAX_HEIGHT = 200.dp
 private val CHIPS_MARGIN = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
 
 private fun LazyListScope.videos(vm: ChannelProfileViewModel) {
