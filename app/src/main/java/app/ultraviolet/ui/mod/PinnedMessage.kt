@@ -44,6 +44,7 @@ import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.SwipeAway
 import app.ultraviolet.ui.common.rememberNow
 
 /** How long a message can be pinned for: Twitch allows 30 s to 30 min, or until the stream ends (null). */
@@ -97,7 +98,7 @@ fun PinnedMessageBanner(vm: ChannelModViewModel, modifier: Modifier = Modifier) 
         enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
         exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
     ) { pin ->
-        PinnedCard(pin, onUnpin = vm::unpin, onExtend = { extend = true }, onHide = vm::hidePin)
+        SwipeAway(vm::hidePin) { PinnedCard(pin, onUnpin = vm::unpin, onExtend = { extend = true }, onHide = vm::hidePin) }
     }
     if (extend) {
         PinDurationDialog(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
@@ -41,7 +42,9 @@ import app.ultraviolet.ui.common.ChannelRow
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.LiveBadge
+import app.ultraviolet.ui.common.ToTopEffect
 import app.ultraviolet.ui.follow.FollowActionsViewModel
+import app.ultraviolet.ui.home.HomeSection
 import app.ultraviolet.ui.nav.cardScreen
 import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.UnbanRequest
@@ -94,7 +97,9 @@ fun ModerationScreen(
             state.error?.let {
                 ErrorNote(stringResource(R.string.mod_list_failed, it), onRetry = vm::refresh, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
+            val list = rememberLazyListState()
+            if (embedded) ToTopEffect(HomeSection.Mod, list)
+            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(8.dp)) {
                 items(state.channels, key = { it.id }) { c ->
                     LaunchedEffect(c.id) { follow.wantAvatar(c.id, c.login) }
                     ChannelRow(

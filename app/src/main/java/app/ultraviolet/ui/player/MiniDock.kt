@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -75,6 +76,18 @@ class MiniDock(fx: Float = 1f, fy: Float = 1f) {
         (if (fx >= 0.5f) width - left + clear else -(left + w + clear)).roundToInt()
     }
 
+    /** How far (px) the window is dragged out over the left (negative) or right edge; it closes when let go far enough out. */
+    var over by mutableFloatStateOf(0f)
+
+    /** Moves the window sideways by [dx] px in [free] px of room; what goes past an edge pushes it out over that edge. */
+    fun dragX(dx: Float, free: Float) {
+        val at = fx * free + over + dx
+        val inside = at.coerceIn(0f, free)
+        over = at - inside
+        // Without room (a narrow window) its side still says which way it leaves.
+        if (free > 0f) fx = inside / free else if (over != 0f) fx = if (over > 0f) 1f else 0f
+    }
+
     private class Room(val left: Float, val top: Float, val w: Float, val h: Float, val freeX: Float, val freeY: Float)
 
     private fun room(width: Float, height: Float, density: Density, navLeft: Float, navRight: Float, navBottom: Float): Room =
@@ -90,6 +103,20 @@ class MiniDock(fx: Float = 1f, fy: Float = 1f) {
         }
 
     companion object {
+        /**
+         * Whether the window, [width] px wide and let go [over] px past an edge, closes: pushed far enough out, or flung
+         * out ([velocity], at least [fling]) from the edge it was already at ([fromEdge]). Not flung across the screen:
+         * that is moving it to the other side. A fling back in keeps it.
+         */
+        fun closes(over: Float, velocity: Float, width: Float, fling: Float, fromEdge: Boolean): Boolean = when {
+            over == 0f -> false
+            abs(velocity) >= fling && velocity * over < 0f -> false
+            fromEdge && abs(velocity) >= fling -> true
+            else -> abs(over) >= width * OUT_FRACTION
+        }
+
+        /** This much of the window past the edge: it closes when let go. */
+        const val OUT_FRACTION = 0.35f
         val PAD = 12.dp
         val WIDTH = 208.dp
         val COMPACT_WIDTH = 240.dp

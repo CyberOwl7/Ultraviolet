@@ -124,6 +124,7 @@ fun VideoPlayerScreen(onBack: () -> Unit, vm: VideoPlayerViewModel = hiltViewMod
                         onPip = pip?.takeIf { it.supported }?.let { p -> { p.enter() } },
                         onProfile = openProfile,
                         onToggleChat = if (replay != null) ({ chatShown = !chatShown }) else null,
+                        chatShown = chatShown,
                     )
                 }
             }
@@ -161,9 +162,9 @@ private fun ReplayPanel(replay: ChatReplayController, vm: VideoPlayerViewModel, 
             ReplayStatus.Loading -> if (ui.lines.isEmpty()) {
                 Loading()
             } else {
-                Lines(ui, prefs)
+                Lines(ui, prefs, vm::setTextScale)
             }
-            ReplayStatus.Ready -> Lines(ui, prefs)
+            ReplayStatus.Ready -> Lines(ui, prefs, vm::setTextScale)
             ReplayStatus.Empty -> QuietNote(stringResource(R.string.video_chat_replay_empty))
             ReplayStatus.Unavailable -> QuietNote(stringResource(R.string.video_chat_replay_unavailable), onRetry = replay::retry)
         }
@@ -171,8 +172,8 @@ private fun ReplayPanel(replay: ChatReplayController, vm: VideoPlayerViewModel, 
 }
 
 @Composable
-private fun ColumnScope.Lines(ui: ReplayUi, prefs: app.ultraviolet.chat.ChatDisplayPrefs) {
-    val decor = remember(prefs) { ChatDecor(prefs = prefs) }
+private fun ColumnScope.Lines(ui: ReplayUi, prefs: app.ultraviolet.chat.ChatDisplayPrefs, onTextScale: (Float) -> Unit) {
+    val decor = remember(prefs) { ChatDecor(prefs = prefs, onTextScale = onTextScale) }
     ChatList(ui.lines, ui.badges, onReply = null, modifier = Modifier.weight(1f).fillMaxWidth(), fontSize = 13.sp, decor = decor)
 }
 

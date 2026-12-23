@@ -42,6 +42,8 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,8 +77,11 @@ import app.ultraviolet.ui.channel.VolumeControl
 import app.ultraviolet.ui.channel.rememberPlayerUiState
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.FullscreenButton
+import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.WhileOpen
 import app.ultraviolet.ui.common.clock
+import app.ultraviolet.ui.player.chatSwipe
+import app.ultraviolet.ui.player.rememberPlayerUiViewModel
 import kotlinx.coroutines.delay
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.ChoiceMenuItem
@@ -85,7 +90,7 @@ import app.ultraviolet.ui.common.ChoiceMenuItem
  * The video player's controls over the picture, shown by a tap and hidden after a few seconds while it plays: back,
  * the title and channel, the gear (quality, speed) and PiP at the top; skip back 10 s, play/pause, skip forward
  * 10 s in the middle; the time, a seek bar to scrub, volume and full screen at the bottom. A double tap on the left
- * or right half skips 10 s. Problems (sub-only, gone, refused) show in place of the controls.
+ * or right half skips 10 s, holding plays at 2×, and in landscape a swipe sideways shows or hides the chat. Problems (sub-only, gone, refused) show in place of the controls.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -98,6 +103,7 @@ fun BoxScope.VideoHud(
     onProfile: (() -> Unit)?,
     /** Shows or hides the chat replay beside the picture (landscape). */
     onToggleChat: (() -> Unit)? = null,
+    chatShown: Boolean = false,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val ui = rememberPlayerUiState(player)
@@ -127,9 +133,34 @@ fun BoxScope.VideoHud(
     var skipped by remember { mutableIntStateOf(0) } // −1 / +1: the "10 s" hint on that side, briefly
     LaunchedEffect(skipped) { if (skipped != 0) { delay(600); skipped = 0 } }
 
+    // Held down while it plays: faster until let go (the speed picked in the gear comes back).
+    var fast by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val videoSwipes = rememberPlayerUiViewModel().prefs.collectAsStateWithLifecycle().value.videoSwipes
     Box(
-        Modifier.fillMaxSize().pointerInput(player) {
+        Modifier.fillMaxSize()
+            // Landscape, as on a live stream: the chat replay comes and goes with a swipe sideways.
+            .chatSwipe(enabled = landscape && onToggleChat != null && videoSwipes, chatShown = chatShown, onChat = { onToggleChat?.invoke() })
+            .pointerInput(player) {
             detectTapGestures(
+                onPress = {
+                    try {
+                        tryAwaitRelease()
+                    } finally {
+                        // (Also when the screen turns or the video goes into picture-in-picture under the finger.)
+                        if (fast) {
+                            fast = false
+                            player.setPlaybackSpeed(vm.state.value.speed)
+                        }
+                    }
+                },
+                onLongPress = {
+                    if (player.isPlaying && vm.state.value.speed < HOLD_SPEED) {
+                        fast = true
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        player.setPlaybackSpeed(HOLD_SPEED)
+                    }
+                },
                 onTap = { shown = !shown },
                 onDoubleTap = { at ->
                     if (at.x < size.width / 2f) {
@@ -150,6 +181,17 @@ fun BoxScope.VideoHud(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.align(if (skipped < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 48.dp)
                 .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+    }
+    AnimatedVisibility(
+        fast, Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+        enter = fadeIn(Motion.enter(Motion.SHORT)), exit = fadeOut(Motion.exit(Motion.SHORT)),
+    ) {
+        Text(
+            stringResource(R.string.video_hold_speed, speedLabel(HOLD_SPEED)),
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
         )
     }
     if ((state.loading || ui.buffering) && state.problem == null) {
@@ -399,6 +441,8 @@ private fun speedLabel(s: Float): String = if (s == 1f) "1×" else "${s.toString
 private fun clockMs(ms: Long): String = clock(ms / 1000)
 
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+/** The speed while the picture is held down. */
+private const val HOLD_SPEED = 2f
 private const val HIDE_AFTER_MS = 3500L
 private const val POSITION_EVERY_MS = 250L
 

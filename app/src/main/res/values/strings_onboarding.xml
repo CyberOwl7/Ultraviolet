@@ -29,7 +29,7 @@
     <string name="tip_pinch">Pinch any list to show bigger or smaller cards. The size is remembered.</string>
     <string name="tip_tags">Tap a tag on a stream card to find more live streams with that tag.</string>
     <string name="tip_gestures">Double-tap the video to show or hide chat, and triple-tap it to make a clip. Settings › Player changes these gestures.</string>
-    <string name="tip_reply">Long-press a chat message to reply to it.</string>
+    <string name="tip_reply">Swipe a chat message to the right to reply to it. Hold it for more, like copying it or mentioning its sender.</string>
     <string name="tip_emote_suggestions">Type : and part of an emote name in chat for suggestions, 7TV, BTTV and FFZ emotes included.</string>
     <string name="tip_fold_info">Swipe up on the stream info to fold it away and give chat more room.</string>
     <string name="tip_support_mode">With ad blocking on, the heart on a channel\'s player puts it in Support mode: its ads play as usual.</string>
