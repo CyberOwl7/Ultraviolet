@@ -94,7 +94,7 @@ import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberCrossfadeImage
 import app.ultraviolet.ui.home.ScheduleReminderBell
-import app.ultraviolet.ui.login.GuestLoginRow
+import app.ultraviolet.ui.login.GuestLoginCard
 import app.ultraviolet.ui.mod.lastLiveText
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.theme.LiveRed
@@ -145,7 +145,7 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
                 tab == ProfileTab.About -> about(ui)
                 tab == ProfileTab.Suggestions -> suggestions(vm)
                 // Twitch lists these to accounts only.
-                !vm.loggedIn -> item(key = "logIn") { GuestLoginRow(stringResource(R.string.profile_media_guest), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
+                !vm.loggedIn -> item(key = "logIn") { GuestLoginCard(stringResource(R.string.profile_media_guest), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
                 tab == ProfileTab.Videos -> videos(vm)
                 else -> clips(vm)
             }

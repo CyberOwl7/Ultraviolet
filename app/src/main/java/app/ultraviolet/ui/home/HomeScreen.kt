@@ -441,7 +441,8 @@ fun HomeScreen(
                 val fade = remember(page) { Brush.verticalGradient(0f to page, 0.7f to page.copy(alpha = 0.92f), 1f to page.copy(alpha = 0f)) }
                 HidingBar(barVisible && current != HomePage.Settings, top = true, gap = 0.dp, Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
                   BoxWithConstraints(Modifier.fillMaxWidth().background(fade).padding(horizontal = 16.dp, vertical = HEADER_PAD)) {
-                    // Narrow screens (or big text) with categories: the categories keep the room, the name goes.
+                    // With categories a phone's row has no room for the app's name too: the room goes to the picked
+                    // category's name, which says where you are.
                     val showName = sections.size <= 1 || maxWidth >= NAME_MIN_WIDTH
                     val nameMax = maxWidth * NAME_MAX_FRACTION
                     Row(
@@ -557,7 +558,7 @@ private val HEADER_SPACE = 60.dp
 /** The page tabs when they sit under the header (tab bar on top). */
 private val TOP_TABS_SPACE = 60.dp
 /** Narrower than this, the header row leaves out the app's name when it shows categories. */
-private val NAME_MIN_WIDTH = 370.dp
+private val NAME_MIN_WIDTH = 560.dp
 /** The most of the header row the app's name takes (big text). */
 private const val NAME_MAX_FRACTION = 0.4f
 /** A swipe this fast (per second) moves on a page however far it got. */
