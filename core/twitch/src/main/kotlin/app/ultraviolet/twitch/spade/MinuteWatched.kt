@@ -50,16 +50,23 @@ class MinuteWatched(
 
     @Volatile private var spadeUrl: String? = null
 
-    suspend fun send(watch: Watch): Result {
+    suspend fun send(watch: Watch): Result = toSpade(watch.channelLogin) { url ->
+        url.post(FormBody.Builder().add("data", payload(watch)).build())
+    }
+
+    /**
+     * Whether reports would get through (for the Twitch check): finds the address and opens it without a report, so no
+     * minute is counted. [Result.Failed] when they can't; any answer at all means they can.
+     */
+    suspend fun reachable(channelLogin: String): Result = toSpade(channelLogin) { it.get() }
+
+    private suspend fun toSpade(channelLogin: String, ask: (Request.Builder) -> Request.Builder): Result {
         val url = spadeUrl ?: try {
-            findSpadeUrl(watch.channelLogin)?.also { spadeUrl = it } ?: return Result.Failed("no spade address on Twitch's page")
+            findSpadeUrl(channelLogin)?.also { spadeUrl = it } ?: return Result.Failed("no spade address on Twitch's page")
         } catch (e: IOException) {
             return Result.Failed("Twitch's page: ${e.message ?: "not reachable"}")
         }
-        val request = Request.Builder().url(url)
-            .header("User-Agent", userAgent)
-            .post(FormBody.Builder().add("data", payload(watch)).build())
-            .build()
+        val request = ask(Request.Builder().url(url).header("User-Agent", userAgent)).build()
         // The phone's DNS first; when that can't connect (ad-blocking DNS answers spade with a blocked address), the
         // same report once more with spade looked up over HTTPS, and from then on that way for this run.
         if (!viaHttpsDns) {
