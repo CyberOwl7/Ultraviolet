@@ -70,6 +70,8 @@ private fun PlayerSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel())
         ChoiceRow(R.string.quality_wifi, prefs.wifiQuality, QualityPreference.entries, ::qualityLabel, vm::setWifiQuality)
         ChoiceRow(R.string.quality_mobile, prefs.mobileQuality, QualityPreference.entries, ::qualityLabel, vm::setMobileQuality)
 
+        ChannelMemorySettings() // ChannelMemorySection.kt
+
         Heading(stringResource(R.string.settings_heading_picture))
         ChoiceRow(R.string.resize_mode, prefs.resizeMode, ResizeMode.entries, ::resizeLabel, vm::setResizeMode, R.string.resize_summary)
         ChoiceRow(R.string.cutout_mode, prefs.cutout, CutoutMode.entries, ::cutoutLabel, vm::setCutout, R.string.cutout_summary)
@@ -168,4 +170,5 @@ private fun actionLabel(action: GestureAction): Int = when (action) {
     GestureAction.JumpToLive -> R.string.action_live
     GestureAction.PictureInPicture -> R.string.action_pip
     GestureAction.Clip -> R.string.action_clip
+    GestureAction.SwitchStream -> R.string.switch_stream
 }

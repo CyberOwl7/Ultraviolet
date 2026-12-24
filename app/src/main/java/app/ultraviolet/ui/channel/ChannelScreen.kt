@@ -133,9 +133,12 @@ fun ChannelScreen(
     val choices by vm.choices.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
+    val savedQuality by vm.savedQuality.collectAsStateWithLifecycle()
     // The player menu's Rewind… (Rewind.kt).
     var rewind by remember { mutableStateOf(false) }
     if (rewind) state.user?.let { u -> RewindDialog(u, state.stream, onDismiss = { rewind = false }) }
+    // Who else is live (StreamSwitcher.kt): a panel over the video in landscape, else a sheet over the chat.
+    var switching by remember { mutableStateOf(false) }
     val player = LocalPlayer.current
     val pip = LocalPip.current
     val activity = LocalActivity.current
@@ -163,6 +166,12 @@ fun ChannelScreen(
             player.play()
             vm.playbackStarted()
         }
+    }
+    // The stream ended in full screen, with nothing beside the black picture: who else is live comes up by itself.
+    var played by remember { mutableStateOf(false) }
+    LaunchedEffect(state.video) {
+        if (state.video is VideoState.Offline && played && landscape && !inPip && !prefs.chatInLandscape) switching = true
+        played = state.video is VideoState.Ready
     }
     // Leaving the channel: the stream goes on in the mini player (if that's on and it plays), else it stops.
     // PiP and keeping the screen on are handled app-wide (AppNav), as the mini player needs them too.
@@ -252,6 +261,8 @@ fun ChannelScreen(
                 onLowLatency = { vm.setLowLatency(it) },
                 onShowStats = { vm.setShowStats(it) },
                 onLurk = vm::setLurking,
+                savedQuality = savedQuality,
+                onQuality = { vm.saveQuality(it) },
                 onMultiView = { vm.addToMultiView(openMultiView) },
                 onRewind = state.user?.let { { rewind = true } },
             ),
@@ -259,8 +270,8 @@ fun ChannelScreen(
             onVolumeChosen = { vm.saveVolume(it) },
             onMinimize = if (canMinimize) ({ minimize.collapse(onMinimize) }) else null,
             viewers = state.stream?.let { compactCount(it.viewerCount) },
-            modifier = modifier.playerSwipes(swipes, enabled = !inPip && videoSwipes, systemEdge = if (landscape) SYSTEM_EDGE else 0.dp)
-                .chatSwipe(enabled = landscape && !inPip && videoSwipes, chatShown = prefs.chatInLandscape, onChat = { vm.setChatInLandscape(it) }),
+            modifier = modifier.playerSwipes(swipes, enabled = !inPip && videoSwipes && !switching, systemEdge = if (landscape) SYSTEM_EDGE else 0.dp)
+                .chatSwipe(enabled = landscape && !inPip && videoSwipes && !switching, chatShown = prefs.chatInLandscape, onChat = { vm.setChatInLandscape(it) }),
             infoOverlay = if (landscape) {
                 { controlsVisible ->
                     StreamInfoOverlay(
@@ -283,6 +294,9 @@ fun ChannelScreen(
                 null
             },
             bottomOverlay = { DropPopupBar() }, // the drop this stream earns (twitch.tv login)
+            onSwitch = { switching = true },
+            panel = { StreamSwitcherPanel(switching && landscape && !inPip, state.login, state.stream, onDismiss = { switching = false }) },
+            panelOpen = switching && landscape,
         )
     }
     // The player moves between the layouts below (portrait, landscape, PiP) instead of being created anew in
@@ -429,6 +443,7 @@ fun ChannelScreen(
     // Sheets and dialogs are windows of their own, drawn over the picture-in-picture window too: none in PiP. What
     // was open (kept by the view models) comes back when the screen does.
     if (!inPip) {
+        if (switching && !landscape) StreamSwitcherSheet(state.login, state.stream, onDismiss = { switching = false })
         // Moderators: user card and bot-wave dialog (see ui/mod), with the actions everyone has on the card.
         ChannelModDialogs(
             modVm,

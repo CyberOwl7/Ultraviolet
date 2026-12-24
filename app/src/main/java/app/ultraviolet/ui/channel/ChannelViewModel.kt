@@ -146,6 +146,8 @@ class ChannelViewModel @Inject constructor(
     /** 7TV/BTTV/FFZ emotes for chat, the picker and autocomplete. */
     val emotes: ChatEmotes,
     private val avatars: app.ultraviolet.channels.ChannelAvatars,
+    private val channelPlayback: app.ultraviolet.channels.ChannelPlayback,
+    private val connection: app.ultraviolet.playback.NetworkMonitor,
 ) : ViewModel() {
     /** Settings › Chat: the keyboard stays open after sending (off: the chat box lets go of it). */
     val keepKeyboardAfterSend: StateFlow<Boolean> =
@@ -197,6 +199,9 @@ class ChannelViewModel @Inject constructor(
     val supportMode: StateFlow<Boolean> = _supportMode.asStateFlow()
     /** Latency, catch-up, stats boxes, mini player and lurk settings. */
     val playbackPrefs: StateFlow<PlaybackPrefs> = playbackSettings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackPrefs())
+    /** The quality picked on this channel before, on the kind of network in use (ChannelChoices.quality); null: none. */
+    val savedQuality: StateFlow<Int?> = combine(channelPlayback.saved, connection.onlineStates()) { memory, net -> memory.quality(login, net.metered) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     /** Lurk mode / audio only for this stream. */
     val choices: StateFlow<StreamChoices> = nowPlaying.choices
     /** How the stream is doing (latency, buffer, speed, quality), once a second. */
@@ -589,7 +594,12 @@ class ChannelViewModel @Inject constructor(
     fun setLowLatency(on: Boolean) = viewModelScope.launch { playbackSettings.setLowLatency(on) }
     fun setShowStats(on: Boolean) = viewModelScope.launch { playbackSettings.setShowStats(on) }
     fun setChatInLandscape(on: Boolean) = viewModelScope.launch { playbackSettings.setChatInLandscape(on) }
-    fun saveVolume(volume: Float) = viewModelScope.launch { playbackSettings.setVolume(volume) }
+    fun saveVolume(volume: Float) = viewModelScope.launch { channelPlayback.chooseVolume(login, volume, playbackSettings) }
+
+    /** A quality picked in the player's menu (null: Auto), kept for this channel on this kind of network. */
+    fun saveQuality(quality: Int?) = viewModelScope.launch {
+        if (channelPlayback.memory.value.on) channelPlayback.setQuality(login, connection.current().metered, quality)
+    }
     fun refreshPlayback() = nowPlaying.send(PlayerCommand.Restart)
 
     /** Puts this channel into the multi-view, then [open]s it (or says it's full). */

@@ -280,7 +280,7 @@ fun BoxScope.VideoHud(
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(start = 8.dp).weight(1f),
                     )
-                    VolumeControl(player, ui, onUse = ::poke, onVolumeChosen = vm::saveVolume)
+                    VolumeControl(player, ui, vm.level, onUse = ::poke, onVolumeChosen = vm::saveVolume)
                     if (onFullscreen != null) FullscreenButton(landscape) { onFullscreen(); poke() }
                 }
             }

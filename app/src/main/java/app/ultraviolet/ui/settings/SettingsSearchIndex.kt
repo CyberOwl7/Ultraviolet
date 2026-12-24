@@ -54,6 +54,10 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.quality_wifi),
             SearchEntry(R.string.quality_mobile),
             SearchEntry(R.string.quality_network_summary),
+            SearchEntry(R.string.settings_heading_volume),
+            SearchEntry(R.string.channel_memory, R.string.channel_memory_summary),
+            SearchEntry(R.string.channel_memory_others, R.string.channel_memory_others_summary),
+            SearchEntry(R.string.channel_memory_forget),
             SearchEntry(R.string.resize_mode, R.string.resize_summary),
             SearchEntry(R.string.cutout_mode, R.string.cutout_summary),
             SearchEntry(R.string.gestures_title, R.string.gestures_summary),
@@ -93,6 +97,7 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.action_live, of = R.string.gestures_title),
             SearchEntry(R.string.action_pip, of = R.string.gestures_title),
             SearchEntry(R.string.action_clip, of = R.string.gestures_title),
+            SearchEntry(R.string.switch_stream, of = R.string.gestures_title),
         ),
         SettingsPage.Chat to listOf(
             SearchEntry(R.string.mention_alerts_setting, R.string.mention_alerts_setting_summary),
