@@ -282,6 +282,8 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 - Entry points: `scripts/run.ps1` (the runner) via the `.cmd` (Windows) / `.sh` (Linux/macOS) files in `scripts/`
   (docs/DEVELOPMENT.md "Scripts"); the `.cmd` files were never run here (no PowerShell in the container); on
   Windows, `sdkmanager.bat` splits `platforms;android-37.1` at ";" (worked around via `android.exe` and a temp .cmd).
+- Publishing runs the tests on Windows: a unit test that writes a DataStore more than once uses `testDataStore`, since the
+  normal one can't replace its file there (Android version 0 in unit tests). `EXIT /B` after `pause` needs the code spelled out.
 - Lint traps: an indexed assignment with a trailing comma inside the brackets made `lintAnalyzeDebug` hang 30+ min;
   if lint hangs, look for unusual syntax. `WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST` is restricted in webkit
   1.18 (removed). androidx.webkit requires `onRenderProcessGone` on every WebView (`WebViewCrash.handle`).

@@ -1,8 +1,8 @@
 package app.ultraviolet.channels
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.ultraviolet.storage.testDataStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -19,7 +19,7 @@ class StoredListTest {
     @Serializable
     private data class Item(val id: Int, val name: String)
 
-    private val store by lazy { PreferenceDataStoreFactory.create { File(tmp.root, "list.preferences_pb") } }
+    private val store by lazy { testDataStore(File(tmp.root, "list.preferences_pb")) }
     private val list by lazy { StoredList(store, "items", Item.serializer()) }
     private val key = stringPreferencesKey("items")
     private val aside = stringPreferencesKey("items_unreadable")
