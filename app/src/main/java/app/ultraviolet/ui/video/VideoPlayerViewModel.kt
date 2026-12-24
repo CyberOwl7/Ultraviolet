@@ -21,6 +21,7 @@ import app.ultraviolet.playback.VideoPositions
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.playback.ClipPlayback
+import app.ultraviolet.twitch.playback.MutedPart
 import app.ultraviolet.twitch.playback.VideoPlayback
 import app.ultraviolet.twitch.playback.VideoPlaybackException
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
@@ -105,6 +106,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val streaks: app.ultraviolet.streaks.WatchStreaks,
     private val continueWatching: app.ultraviolet.playback.ContinueWatching,
     private val downloads: app.ultraviolet.downloads.VideoDownloads,
+    private val restoredSound: app.ultraviolet.playback.RestoredSound,
     private val settings: app.ultraviolet.settings.SettingsStore,
 ) : ViewModel() {
     val route = savedState.toRoute<VideoRoute>()
@@ -112,9 +114,12 @@ class VideoPlayerViewModel @Inject constructor(
     /** The video as its own files, while it plays from those instead of playlists with ads in them ([findVideo]). */
     @Volatile private var ownFiles: VideoPlayback? = null
 
+    /** The parts Twitch muted, by when they are on, as the playlist that was read last has them. */
+    @Volatile private var mutedParts: List<Pair<LongRange, MutedPart>> = emptyList()
+
     val player: ExoPlayer = ExoPlayer.Builder(context)
         // Downloaded segments come from the phone (downloads/VideoDownloads), the rest from the network.
-        .setMediaSourceFactory(DefaultMediaSourceFactory(PlaylistFilteringDataSource.Factory(downloads.playbackDataSource(), ::fromOwnFiles)))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(PlaylistFilteringDataSource.Factory(downloads.playbackDataSource(), ::onPlaylist)))
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
         .setSeekBackIncrementMs(SKIP_MS)
@@ -237,10 +242,15 @@ class VideoPlayerViewModel @Inject constructor(
     }
 
     /** What the player reads for the playlist at [url] (its loading threads). */
-    private fun fromOwnFiles(url: String, playlist: String): String {
-        val own = ownFiles ?: return playlist
-        return if (url == own.url) own.masterPlaylist else VideoPlaybackResolver.mutedParts(playlist)
+    private fun onPlaylist(url: String, playlist: String): String {
+        ownFiles?.let { if (url == it.url) return it.masterPlaylist }
+        if ("#EXTINF" in playlist) mutedParts = MutedPart.listed(playlist, url)
+        return playlist
     }
+
+    /** Whether what plays at [position] is a part Twitch muted, and its sound couldn't be had. */
+    fun isMutedAt(position: Long): Boolean =
+        mutedParts.any { (time, part) -> position in time && restoredSound.isSilent(part) }
 
     /** The title, channel and counts of a video or clip opened from a link; the route as it is when they can't be had. */
     private suspend fun lookUp(): VideoRoute {

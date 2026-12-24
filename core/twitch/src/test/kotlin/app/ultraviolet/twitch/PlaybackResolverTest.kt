@@ -139,8 +139,13 @@ class PlaybackResolverTest {
         assertTrue(signedIn.take(BackupStreams.KEPT_READY).any { !it.signedIn })
         val visitor = PlaybackResolver.backupPlayers(signedIn = false)
         assertTrue(visitor.none { it.signedIn })
-        assertEquals(visitor, visitor.distinct())
-        assertEquals("ps4", PlaybackResolver.backupPlayers(signedIn = true, streamStart = true).first().platform)
+        assertTrue("phones get every break's ads without a login", visitor.take(BackupStreams.AT_ONCE).none { it.platform == "android" || it.platform == "ios" })
+        for (login in listOf(true, false)) {
+            val start = PlaybackResolver.backupPlayers(login, streamStart = true)
+            assertEquals("ps4", start.first().platform)
+            assertEquals(start, start.distinct())
+            assertEquals(PlaybackResolver.backupPlayers(login).toSet(), start.toSet())
+        }
     }
 
     @Test

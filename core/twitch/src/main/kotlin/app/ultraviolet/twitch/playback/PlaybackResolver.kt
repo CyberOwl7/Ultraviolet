@@ -456,16 +456,16 @@ class PlaybackResolver(
          * BackupStreams). Which of them Twitch serves without ads changes over time and with the account; the app
          * remembers the last one that worked.
          *
-         * [signedIn] (there is a login): as Twitch's phone apps. Those were clean at 26 of 27 mid-rolls in Purple
-         * AdBlock's measurements of December 2026, where every web player got the ads; "site" on Android has the
-         * stream's own qualities, picture-by-picture 360p at most. On other accounts all signed-in copies had them and
-         * the Android app's preview player as a visitor hadn't, so both kinds are among the first. Without a login there
-         * is no such sure one.
-         * [streamStart]: the ads are those a stream starts with; a PlayStation's copy often has none of these (it does
-         * get the later ones).
+         * As a visitor: the popout player and the one of a PlayStation. On Twitch on December 24 2026 these hardly ever
+         * had ads, while every kind of phone player got those of every break (docs/ad-blocking.md, "Measured"). The
+         * embedded player is as good, but most likely what the main stream is ([DEFAULT_PLAYER]), so it comes after them.
+         * [signedIn] (there is a login): Twitch's Android app first. With an account the phone apps were clean at 26 of 27
+         * mid-rolls in Purple AdBlock's measurements of the same month, where every web player got the ads; on other
+         * accounts all signed-in copies had them. So one signed-in and two visitors are asked first. "site" on Android has
+         * the stream's own qualities, the preview player and picture-by-picture 360p at most.
+         * [streamStart]: the ads are those a stream starts with; a PlayStation's copy has the fewest of these.
          */
         fun backupPlayers(signedIn: Boolean, streamStart: Boolean = false): List<PlayerIdentity> {
-            val visitor = !signedIn
             val androidPreview = PlayerIdentity("autoplay", "android", signedIn = false)
             val embed = PlayerIdentity("embed", "web", signedIn = false, deviceId = false)
             val popout = PlayerIdentity("popout", "web", signedIn = false)
@@ -473,9 +473,10 @@ class PlaybackResolver(
             val ios = PlayerIdentity("site", "ios", signedIn = signedIn)
             val small = PlayerIdentity("picture-by-picture", "web", signedIn = signedIn)
             val playStation = PlayerIdentity("site", "ps4", signedIn = false)
-            return listOfNotNull(playStation.takeIf { streamStart }) +
-                if (visitor) listOf(android, androidPreview, embed, ios, small, popout)
-                else listOf(android, androidPreview, small, ios, PlayerIdentity("autoplay", "android"), embed, popout)
+            val players =
+                if (signedIn) listOf(android, popout, playStation, embed, androidPreview, ios, small, PlayerIdentity("autoplay", "android"))
+                else listOf(popout, playStation, embed, android, ios, androidPreview, small)
+            return if (streamStart) (listOf(playStation) + players).distinct() else players
         }
 
         /** Twitch web player's persisted PlaybackAccessToken query (as used by TwitchAdSolutions, 2026-03). */

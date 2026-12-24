@@ -21,6 +21,8 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.settings_heading_latency),
             SearchEntry(R.string.settings_heading_watching),
             SearchEntry(R.string.settings_heading_ads),
+            SearchEntry(R.string.settings_heading_past_videos),
+            SearchEntry(R.string.restore_sound, R.string.restore_sound_summary),
             SearchEntry(R.string.settings_heading_token),
             SearchEntry(R.string.low_latency, R.string.low_latency_summary),
             SearchEntry(R.string.catch_up_speed, R.string.catch_up_speed_summary),

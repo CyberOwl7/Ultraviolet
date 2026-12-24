@@ -39,6 +39,15 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
         context.settings.edit { it[backupKey] = on }
     }
 
+    private val restoreSoundKey = booleanPreferencesKey("restore_muted_sound")
+
+    /** Parts of past videos that Twitch muted play with their sound where Twitch still has it (playback/RestoredSound). */
+    val restoreMutedSound: Flow<Boolean> = context.settings.data.map { it[restoreSoundKey] ?: true }.distinctUntilChanged()
+
+    suspend fun setRestoreMutedSound(on: Boolean) {
+        context.settings.edit { it[restoreSoundKey] = on }
+    }
+
     private val proxyOnKey = booleanPreferencesKey("proxy_enabled")
     private val proxyUrlKey = androidx.datastore.preferences.core.stringPreferencesKey("proxy_template")
     private val proxyRiskKey = booleanPreferencesKey("proxy_risk_accepted")
