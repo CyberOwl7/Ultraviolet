@@ -1,10 +1,10 @@
 package app.ultraviolet.streaks
 
 /**
- * Why the background lurk plays a stream: to keep its watch streak (until watched), for watch time by turns, or to
- * earn a drops campaign's drops (DropFarm).
+ * Why the background lurk plays a stream: to keep its watch streak (until watched), for watch time by turns, to
+ * earn a drops campaign's drops (DropFarm), or because the user asked for this stream (a go-live notification's Lurk).
  */
-enum class LurkPurpose { Streak, Balance, Drops }
+enum class LurkPurpose { Streak, Balance, Drops, User }
 
 /**
  * A live stream the background lurk could play: [channelId]'s [streamId], started at [startedAtMillis] (0: not
@@ -63,7 +63,8 @@ object LurkPlan {
      */
     fun replaces(pick: LurkPick, activeChannelId: String, activePurpose: LurkPurpose, activePriority: Boolean = false): Boolean =
         pick.candidate.channelId != activeChannelId && when (activePurpose) {
-            LurkPurpose.Streak -> false
+            // The user's own choice plays until they stop it.
+            LurkPurpose.Streak, LurkPurpose.User -> false
             // A drops lurk gives way to a streak only.
             LurkPurpose.Drops -> pick.purpose == LurkPurpose.Streak
             LurkPurpose.Balance -> pick.purpose == LurkPurpose.Streak || pick.purpose == LurkPurpose.Drops ||
@@ -83,6 +84,22 @@ object LurkPlan {
         val give = running.filter { replaces(pick, it.channelId, it.purpose, it.channelId in priorityIds) }
         return if (give.size < needed) null else LurkSlot.Replace(give.take(needed).map { it.channelId })
     }
+
+    /**
+     * [slotFor] a stream the user asked for: it may end any lurk the app started by itself, by turns first, one for a
+     * streak last. One of the same channel always goes: this one takes its place.
+     */
+    fun slotForUser(channelId: String, running: List<RunningLurk>, free: Int): LurkSlot? {
+        val same = running.filter { it.channelId == channelId }
+        val needed = 1 - free - same.size
+        val give = running.filter { it.channelId != channelId && it.purpose != LurkPurpose.User }
+            .sortedBy { GIVES_WAY.indexOf(it.purpose) }
+        if (give.size < needed) return null
+        val replace = same + give.take(needed.coerceAtLeast(0))
+        return if (replace.isEmpty()) LurkSlot.Free else LurkSlot.Replace(replace.map { it.channelId })
+    }
+
+    private val GIVES_WAY = listOf(LurkPurpose.Balance, LurkPurpose.Drops, LurkPurpose.Streak)
 
     /**
      * How many channels Twitch credits watch time to at once for one account: two (the limit that drop and channel

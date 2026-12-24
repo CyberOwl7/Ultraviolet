@@ -308,6 +308,22 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             }
         }
     }
+    // From the notification of a channel put in the multi-view there (notify/LiveActions).
+    LaunchedEffect(nav) {
+        app.ultraviolet.notify.OpenMultiView.pending.collect { open ->
+            if (open) {
+                app.ultraviolet.notify.OpenMultiView.pending.value = false
+                nav.navigate(MultiViewRoute) { launchSingleTop = true }
+            }
+        }
+    }
+    // A notification's Listen started another channel than the one whose screen is open: its screen goes there too.
+    LaunchedEffect(actions) {
+        app.ultraviolet.playback.BackgroundListen.started.collect { login ->
+            val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+            if (top != null) actions.followRaid(login, top)
+        }
+    }
     val channelLinks: app.ultraviolet.ui.common.ChannelLinkViewModel = hiltViewModel()
     val linkContext = LocalContext.current
     val links = remember(actions, linkContext) {
