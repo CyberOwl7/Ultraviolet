@@ -20,7 +20,7 @@ class GuardedDataStoreTest {
     private val file by lazy { File(tmp.root, "datastore/appearance.preferences_pb").apply { parentFile!!.mkdirs() } }
     private val broken = ByteArray(40) { 0xFF.toByte() }
 
-    private fun store() = guardedDataStore(tmp.root, "appearance") { file }
+    private fun store() = testDataStore(file, repairing(tmp.root, "appearance") { file })
 
     @Test fun `a damaged file doesn't stop the app, and is kept aside`() = runBlocking<Unit> {
         file.writeBytes(broken)

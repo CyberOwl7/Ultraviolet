@@ -30,9 +30,11 @@ fun guardedDataStore(name: String): ReadOnlyProperty<Context, DataStore<Preferen
 fun guardedDataStore(context: Context, name: String): DataStore<Preferences> = guardedDataStore(context.filesDir, name) { context.preferencesDataStoreFile(name) }
 
 internal fun guardedDataStore(filesDir: File, name: String, file: () -> File): DataStore<Preferences> = PreferenceDataStoreFactory.create(
-    corruptionHandler = ReplaceFileCorruptionHandler { repairedStore(filesDir, name, file()) },
+    corruptionHandler = repairing(filesDir, name, file),
     produceFile = file,
 )
+
+internal fun repairing(filesDir: File, name: String, file: () -> File) = ReplaceFileCorruptionHandler { repairedStore(filesDir, name, file()) }
 
 /**
  * What takes the place of settings file [name], which can't be read any more: the newest of the phone's copies of it
