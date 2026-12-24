@@ -131,8 +131,10 @@ class LiveActions @Inject constructor(
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setOnlyAlertOnce(true)
         if (tap != null) builder.setContentIntent(tap)
-        if (!buttons) builder.setActions()
-        runCatching { manager?.notify(id, builder.build()) }
+        val said = builder.build()
+        // (Taken off the finished one: the builder puts the old buttons back when it is given none.)
+        if (!buttons) said.actions = null
+        runCatching { manager?.notify(id, said) }
     }
 
     private companion object {

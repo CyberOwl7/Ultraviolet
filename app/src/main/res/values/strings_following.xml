@@ -67,4 +67,28 @@
 
     <!-- Catching up -->
     <string name="catch_up">Catch up</string>
+    <string name="catch_up_play">Play all</string>
+    <!-- %1$d clips, %2$d minutes in all -->
+    <plurals name="catch_up_summary">
+        <item quantity="one">%1$d clip, about %2$d min</item>
+        <item quantity="other">%1$d clips, about %2$d min</item>
+    </plurals>
+    <!-- %1$s: "2 days ago", "yesterday", "Dec 3" -->
+    <string name="catch_up_since_watched">Best clips since you last watched, %1$s</string>
+    <string name="catch_up_since">Best clips since %1$s</string>
+    <string name="catch_up_seen">Seen</string>
+    <string name="catch_up_done">I\'m caught up</string>
+    <string name="catch_up_undo">Undo</string>
+    <string name="catch_up_done_text">The clips up to now are put away. New ones show up here as they are made.</string>
+    <string name="catch_up_empty_title">You\'re caught up</string>
+    <string name="catch_up_empty_text">There are no new clips of your channels since you last watched them.</string>
+    <string name="catch_up_incomplete">Some channels couldn\'t be read. Pull down to try again.</string>
+    <plurals name="catch_up_more">
+        <item quantity="one">Look in %1$d more channel</item>
+        <item quantity="other">Look in %1$d more channels</item>
+    </plurals>
+    <!-- In the player: which of the clips plays -->
+    <string name="catch_up_position">Clip %1$d of %2$d</string>
+    <string name="catch_up_previous">Previous clip</string>
+    <string name="catch_up_next">Next clip</string>
 </resources>

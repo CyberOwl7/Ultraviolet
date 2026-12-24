@@ -102,7 +102,8 @@ fun FollowingPage(
     val state by vm.state.collectAsStateWithLifecycle()
     val changes by follow.changes.collectAsStateWithLifecycle()
     // Offline channels and the activity list open the channel's page; live streams open the stream.
-    val openProfile = LocalAppActions.current.openProfile
+    val actions = LocalAppActions.current
+    val openProfile = actions.openProfile
     var adding by rememberSaveable { mutableStateOf(false) }
     val feed = state.feed
     val pinch = rememberStreamGrid()
@@ -131,7 +132,7 @@ fun FollowingPage(
         orderShown = order
     }
     // Saving a missed streak: its past broadcast, once found.
-    val openVideo = LocalAppActions.current.openVideo
+    val openVideo = actions.openVideo
     LaunchedEffect(state.openVideo) {
         state.openVideo?.let { route ->
             vm.videoOpened()
@@ -168,7 +169,7 @@ fun FollowingPage(
                 wideItem("bar") {
                     FollowingBar(
                         section, order, filter, groups, findOpen,
-                        onCatchUp = null,
+                        onCatchUp = actions.openCatchUp.takeIf { !guest && section == HomeSection.Live },
                         onSheet = { sheet = true },
                         onFind = { finding = !findOpen; if (!finding) vm.setFilter { it.copy(text = "") } },
                         onGroup = { id -> vm.setFilter { it.copy(group = id) } },
