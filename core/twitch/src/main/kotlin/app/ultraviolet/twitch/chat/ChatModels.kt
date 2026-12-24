@@ -107,7 +107,11 @@ sealed interface ChatEvent {
     data class Problem(val text: String) : ChatEvent
 
     /** Something about the chat itself, to show as a plain line (its modes changed, a held message was approved). */
-    data class Info(val text: String) : ChatEvent
+    data class Info(
+        val text: String,
+        /** With the chat's modes: how long to wait between messages in slow mode (0: it is off); null otherwise. */
+        val slowSeconds: Int? = null,
+    ) : ChatEvent
 
     /** The connection dropped; it is being re-established (with backoff). Followed by [Connected] once it's back. */
     data class Reconnecting(val reason: String) : ChatEvent

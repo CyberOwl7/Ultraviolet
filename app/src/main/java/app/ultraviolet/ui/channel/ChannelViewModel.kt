@@ -65,6 +65,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -151,6 +153,8 @@ class ChannelViewModel @Inject constructor(
     private val avatars: app.ultraviolet.channels.ChannelAvatars,
     private val chatDelays: ChatDelays,
     private val modRoles: app.ultraviolet.mod.ModRoles,
+    private val slowModes: app.ultraviolet.chat.SlowModes,
+    private val sentMessages: app.ultraviolet.chat.SentMessages,
 ) : ViewModel() {
     /** Settings › Chat: the keyboard stays open after sending (off: the chat box lets go of it). */
     val keepKeyboardAfterSend: StateFlow<Boolean> =
@@ -189,6 +193,14 @@ class ChannelViewModel @Inject constructor(
     private val _badges = MutableStateFlow<Map<String, String>>(emptyMap())
     /** "setId/versionId" -> image URL. */
     val badges: StateFlow<Map<String, String>> = _badges.asStateFlow()
+
+    /** The channel's slow mode, for the countdown on the send button. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val slowMode: StateFlow<app.ultraviolet.chat.SlowMode> = _state.map { it.user?.id }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(app.ultraviolet.chat.SlowMode()) else slowModes.room(id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, app.ultraviolet.chat.SlowMode())
+    /** What the user sent lately, newest first. */
+    val sent: StateFlow<List<String>> = sentMessages.texts
 
     private var chatJob: Job? = null
     /** The channel whose chat is joined, for reconnecting after the app was in the background too long. */
@@ -494,7 +506,10 @@ class ChannelViewModel @Inject constructor(
         // Logged in: EventSub as the user. Guest: Twitch's chat server as an anonymous reader. See ChatSource.
         val events = chatSource.events(channelId, login, resumed)
         chatJob = viewModelScope.launch(Dispatchers.Default) {
-            events.collect { incoming.add(it.resolveEach(emotes::resolve)) }
+            events.collect {
+                incoming.add(it.resolveEach(emotes::resolve))
+                if (it == ChatEvent.Connected) launch { slowModes.observe(channelId, it) } else slowModes.observe(channelId, it)
+            }
         }
     }
 
@@ -666,12 +681,20 @@ class ChannelViewModel @Inject constructor(
             // Moderator commands (/ban, /timeout, /slow, ...) are API calls, not chat messages: see mod/ChatCommandRouter.
             val reply = commands.run(channel.id, trimmed)
             system(reply.text, important = !reply.ok)
+            if (reply.ok) sentMessages.add(trimmed)
             return reply.ok
         }
         val parent = _state.value.replyTo
         return catching {
             val result = withContext(Dispatchers.IO) { chat.send(channel.id, me.userId, trimmed, parent?.id) }
-            if (result.isSent) sentReply(parent, me.userId) else system("Not sent: ${result.dropText}", important = true)
+            if (result.isSent) {
+                slowModes.sent(channel.id)
+                sentMessages.add(trimmed)
+                sentReply(parent, me.userId)
+            } else {
+                slowModes.refused(channel.id, "${result.dropReason?.code} ${result.dropText}")
+                system("Not sent: ${result.dropText}", important = true)
+            }
             result.isSent
         }.orElse { e ->
             system("Not sent: ${e.message}", important = true)
@@ -687,10 +710,14 @@ class ChannelViewModel @Inject constructor(
         }
         val parent = _state.value.replyTo
         val problem = meCommand.send(channelLogin, body, parent?.id)
+        val channelId = _state.value.user?.id
         if (problem != null) {
+            if (channelId != null) slowModes.refused(channelId, problem)
             system("Not sent: $problem", important = true)
             return false
         }
+        if (channelId != null) slowModes.sent(channelId)
+        sentMessages.add("/me $body")
         sentReply(parent, myId)
         return true
     }

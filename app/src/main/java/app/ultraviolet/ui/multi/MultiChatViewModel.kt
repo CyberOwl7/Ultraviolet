@@ -94,6 +94,8 @@ class MultiChatViewModel @Inject constructor(
     private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
     private val chatDelays: app.ultraviolet.chat.ChatDelays,
     private val modRoles: app.ultraviolet.mod.ModRoles,
+    private val slowModes: app.ultraviolet.chat.SlowModes,
+    private val sentMessages: app.ultraviolet.chat.SentMessages,
 ) : ViewModel() {
     /** All channels' lines, oldest first; changed on the main thread only. */
     val lines = mutableStateListOf<ChatLine>()
@@ -244,6 +246,7 @@ class MultiChatViewModel @Inject constructor(
         room.scope.launch(Dispatchers.Default) {
             source.events(user.id, user.login).collect { e ->
                 incoming.add(user.id to e.resolveEach { one -> roomEmotes.resolve(one, user.id).also { _inputEmotes.value[room.login]?.seen(it) } })
+                if (e == ChatEvent.Connected) launch { slowModes.observe(user.id, e) } else slowModes.observe(user.id, e)
             }
         }
         // Live banners (polls, predictions, hype trains, pins), as LiveBannersViewModel reads them.
@@ -345,26 +348,45 @@ class MultiChatViewModel @Inject constructor(
         val parent = _replyTo.value?.takeIf { it.channelId == user.id }?.id
         app.ultraviolet.chat.MeCommand.body(trimmed)?.let { body ->
             val problem = if (body.isEmpty()) "Usage: /me <message>" else meCommand.send(user.login, body, parent)
-            if (problem != null) note("Not sent to ${user.displayName}: $problem", important = true)
-            else if (parent != null) _replyTo.value = null
+            if (problem != null) {
+                slowModes.refused(user.id, problem)
+                note("Not sent to ${user.displayName}: $problem", important = true)
+            } else {
+                slowModes.sent(user.id)
+                sentMessages.add(trimmed)
+                if (parent != null) _replyTo.value = null
+            }
             return problem == null
         }
         if (app.ultraviolet.twitch.moderation.ChatCommands.isCommand(trimmed)) {
             // Moderator commands are API calls, not chat messages, as in a single stream's chat (ChannelViewModel.send).
             val reply = commands.run(user.id, trimmed)
             note("${user.displayName}: ${reply.text}", important = !reply.ok)
+            if (reply.ok) sentMessages.add(trimmed)
             return reply.ok
         }
         return catching {
             val result = withContext(Dispatchers.IO) { repository.send(user.id, me.userId, trimmed, parent) }
-            if (!result.isSent) note("Not sent to ${user.displayName}: ${result.dropText}", important = true)
-            if (result.isSent && parent != null) _replyTo.value = null
+            if (result.isSent) {
+                slowModes.sent(user.id)
+                sentMessages.add(trimmed)
+                if (parent != null) _replyTo.value = null
+            } else {
+                slowModes.refused(user.id, "${result.dropReason?.code} ${result.dropText}")
+                note("Not sent to ${user.displayName}: ${result.dropText}", important = true)
+            }
             result.isSent
         }.orElse { e ->
             note("Not sent to ${user.displayName}: ${e.message}", important = true)
             false
         }
     }
+
+    /** The slow mode of [channelId]'s chat, for the countdown on the send button. */
+    fun slowMode(channelId: String) = slowModes.room(channelId)
+
+    /** What the user sent lately, newest first. */
+    val sent: StateFlow<List<String>> = sentMessages.texts
 
     val canSend: Boolean get() = session.account != null
 
