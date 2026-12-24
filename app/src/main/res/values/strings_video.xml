@@ -16,4 +16,7 @@
     <string name="video_chat_replay">Chat replay</string>
     <string name="video_chat_replay_empty">No chat in this video.</string>
     <string name="video_chat_replay_unavailable">Chat replay isn\'t available for this video right now (Twitch may want a security check only its own apps pass).</string>
+    <string name="restore_sound">Restore muted sound</string>
+    <string name="restore_sound_summary">Twitch mutes parts of past videos for the music in them. While it still has the original, usually for about a day after the stream, those parts play and download with their sound.</string>
+    <string name="video_part_muted">Twitch muted this part</string>
 </resources>

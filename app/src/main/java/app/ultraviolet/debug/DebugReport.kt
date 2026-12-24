@@ -76,6 +76,7 @@ class DebugReport @Inject constructor(
         val n = notifications.current()
         sections["Settings"] = listOf(
             "Block ads: ${settings.blockAds.first()}, keep playing during ads: ${settings.keepPlayingDuringAds.first()}, " +
+                "restore muted sound: ${settings.restoreMutedSound.first()}, " +
                 "support mode channels: ${settings.supportedChannels.first().size}",
             "Proxy: enabled ${proxy.enabled}, risk accepted ${proxy.riskAccepted}, address set ${proxy.template.isNotBlank()}",
             "Low latency ${p.lowLatency}, catch-up ${p.catchUpSpeed}x, stats ${p.showStats}, mini player ${p.miniPlayer}, lurk folds ${p.lurkCollapses}",

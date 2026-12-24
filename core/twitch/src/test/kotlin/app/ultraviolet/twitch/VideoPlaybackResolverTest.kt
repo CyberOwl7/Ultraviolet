@@ -125,10 +125,6 @@ class VideoPlaybackResolverTest {
         assertNull(resolver.withoutAds("77", VideoPlayback("https://x", "#EXTM3U\n" + quality("720p60", "https://a.example/v1/vod/x.m3u8"))))
     }
 
-    @Test fun `muted parts are asked for as Twitch has them`() {
-        assertEquals("#EXTINF:10,\n4.ts\n#EXTINF:10,\n5-muted.ts", VideoPlaybackResolver.mutedParts("#EXTINF:10,\n4.ts\n#EXTINF:10,\n5-unmuted.ts"))
-    }
-
     @Test fun `a clip's files come signed, best first`() = runTest {
         server.enqueue(
             MockResponse.Builder().body(

@@ -71,6 +71,7 @@ class SettingsViewModel @Inject constructor(
 
     val blockAds = settings.blockAds.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val keepPlaying = settings.keepPlayingDuringAds.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val restoreMutedSound = settings.restoreMutedSound.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val supported = settings.supportedChannels.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val goLiveNotifications = settings.goLiveNotifications.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -83,6 +84,8 @@ class SettingsViewModel @Inject constructor(
     fun setBlockAds(on: Boolean) = viewModelScope.launch { settings.setBlockAds(on) }
 
     fun setKeepPlaying(on: Boolean) = viewModelScope.launch { settings.setKeepPlayingDuringAds(on) }
+
+    fun setRestoreMutedSound(on: Boolean) = viewModelScope.launch { settings.setRestoreMutedSound(on) }
 
     fun removeSupported(channelId: String, login: String) =
         viewModelScope.launch { settings.setSupported(channelId, login, false) }

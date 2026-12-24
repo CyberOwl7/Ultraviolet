@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.playback.RestoredSound
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import app.ultraviolet.twitch.text
 import app.ultraviolet.ui.video.VideoRoute
@@ -54,6 +55,7 @@ class VideoDownloads @Inject constructor(
     @ApplicationContext private val context: Context,
     private val http: OkHttpClient,
     private val resolver: VideoPlaybackResolver,
+    private val restoredSound: RestoredSound,
     @AppScope private val scope: CoroutineScope,
 ) {
     /** A download and what the list shows about it. */
@@ -78,8 +80,13 @@ class VideoDownloads @Inject constructor(
      * a download resumed later (after a restart, a lost network, or started again after it failed) would be refused.
      * So usher's address is asked for afresh each time the downloader reads it; the segments' addresses (absolute,
      * on Twitch's CDN, unsigned) don't run out. The cache keeps the original address as its key, so playback finds it.
+     *
+     * Parts Twitch muted are saved with their sound where it still has it ([RestoredSound]), under the muted file's address:
+     * saved soon after the stream, a video keeps its sound for good.
      */
-    private val downloadUpstream by lazy { ResolvingDataSource.Factory(upstream) { spec -> freshUsher(spec) } }
+    private val downloadUpstream by lazy {
+        ResolvingDataSource.Factory(restoredSound.factory(upstream, RestoredSound.SAVING_MS)) { spec -> freshUsher(spec) }
+    }
 
     /** On the downloader's loading thread (blocking is fine there). */
     private fun freshUsher(spec: DataSpec): DataSpec {
@@ -167,7 +174,7 @@ class VideoDownloads @Inject constructor(
     /** For the video player: reads downloaded segments from the cache, the rest from the network (nothing written). */
     fun playbackDataSource(): DataSource.Factory = CacheDataSource.Factory()
         .setCache(cache)
-        .setUpstreamDataSourceFactory(upstream)
+        .setUpstreamDataSourceFactory(restoredSound.factory(upstream, RestoredSound.PLAYING_MS))
         .setCacheWriteDataSinkFactory(null)
 
     /**

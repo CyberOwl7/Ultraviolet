@@ -100,9 +100,10 @@ class VideoPlaybackResolver(
      * [playback] of video [id] listing the video's own files in place of the playlists Twitch builds ads into for some
      * viewers (since December 2026); others are given these files to begin with. Null when it has no such playlists,
      * or the files can't be found: then it plays as Twitch sent it. Only for a video Twitch lets this viewer watch,
-     * which [playback] says. What the player loads from it goes through [mutedParts].
+     * which [playback] says.
      *
-     * The files are in the folder that the video's preview pictures are in too, a playlist for each quality.
+     * The files are in the folder that the video's preview pictures are in too, a playlist for each quality. Muted parts have
+     * another name in those, "-unmuted", whether or not there is such a file: see [MutedPart].
      */
     suspend fun withoutAds(id: String, playback: VideoPlayback): VideoPlayback? {
         if (!playback.hasAds) return null
@@ -222,12 +223,6 @@ class VideoPlaybackResolver(
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
     companion object {
-        /**
-         * A video's own media [playlist] names parts Twitch muted (for their music) by the files with the sound, which
-         * it gives nobody: here with the muted ones.
-         */
-        fun mutedParts(playlist: String): String = playlist.replace("-unmuted.", "-muted.")
-
         private const val PICTURES_QUERY = "query(\$id: ID!) { video(id: \$id) { seekPreviewsURL } }"
         private const val PLAYLIST_START_BYTES = 4_096L
 

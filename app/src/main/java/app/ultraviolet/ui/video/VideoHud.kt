@@ -80,6 +80,7 @@ import app.ultraviolet.ui.common.FullscreenButton
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.WhileOpen
 import app.ultraviolet.ui.common.clock
+import app.ultraviolet.ui.player.VideoNote
 import app.ultraviolet.ui.player.chatSwipe
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
 import kotlinx.coroutines.delay
@@ -192,6 +193,20 @@ fun BoxScope.VideoHud(
             color = Color.White,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+    }
+    // A part Twitch muted, with nothing left of its sound: said as it starts, and along with the controls.
+    val muted = state.problem == null && vm.isMutedAt(position)
+    var justMuted by remember { mutableStateOf(false) }
+    LaunchedEffect(muted) {
+        justMuted = muted
+        delay(MUTED_NOTE_MS)
+        justMuted = false
+    }
+    if (muted && (justMuted || shown)) {
+        VideoNote(
+            stringResource(R.string.video_part_muted),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = if (shown) MUTED_NOTE_ABOVE_CONTROLS else 8.dp),
         )
     }
     if ((state.loading || ui.buffering) && state.problem == null) {
@@ -445,6 +460,10 @@ private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private const val HOLD_SPEED = 2f
 private const val HIDE_AFTER_MS = 3500L
 private const val POSITION_EVERY_MS = 250L
+/** How long the note about a muted part stays by itself. */
+private const val MUTED_NOTE_MS = 4_000L
+/** Clear of the seek bar and the row under it. */
+private val MUTED_NOTE_ABOVE_CONTROLS = 84.dp
 
 
 private val SEEK_BAR_DROP = 20.dp
