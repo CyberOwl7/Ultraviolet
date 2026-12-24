@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The lines core/twitch writes for the user, mostly in chat: the English here is that of its CoreText and CoreCount. -->
+    <string name="core_hours">%1$s h</string>
+    <string name="core_minutes">%1$s min</string>
+    <string name="core_seconds">%1$s s</string>
+    <string name="core_someone">Someone</string>
+    <string name="core_two_names">%1$s and %2$s</string>
+    <string name="core_three_names">%1$s, %2$s and %3$s</string>
+    <string name="core_shared_chat_ended">Shared Chat ended</string>
+    <string name="core_shared_chat_with">Shared Chat: %1$s</string>
+    <string name="core_shared_chat_started">Shared Chat: several channels</string>
+    <plurals name="core_days">
+        <item quantity="one">%1$s day</item>
+        <item quantity="other">%1$s days</item>
+    </plurals>
+    <plurals name="core_more_names">
+        <item quantity="one">%2$s, %3$s and %1$s more</item>
+        <item quantity="other">%2$s, %3$s and %1$s more</item>
+    </plurals>
+    <plurals name="core_followed" tools:ignore="ImpliedQuantity">
+        <item quantity="one">%2$s followed</item>
+        <item quantity="other">%2$s followed</item>
+    </plurals>
+    <plurals name="core_were_banned" tools:ignore="ImpliedQuantity">
+        <item quantity="one">%2$s was banned</item>
+        <item quantity="other">%2$s were banned</item>
+    </plurals>
+    <plurals name="core_were_timed_out" tools:ignore="ImpliedQuantity">
+        <item quantity="one">%2$s was timed out for %3$s</item>
+        <item quantity="other">%2$s were timed out for %3$s</item>
+    </plurals>
+    <plurals name="core_shared_chat_joined" tools:ignore="ImpliedQuantity">
+        <item quantity="one">%2$s joined the Shared Chat</item>
+        <item quantity="other">%2$s joined the Shared Chat</item>
+    </plurals>
+    <plurals name="core_shared_chat_left" tools:ignore="ImpliedQuantity">
+        <item quantity="one">%2$s left the Shared Chat</item>
+        <item quantity="other">%2$s left the Shared Chat</item>
+    </plurals>
+</resources>

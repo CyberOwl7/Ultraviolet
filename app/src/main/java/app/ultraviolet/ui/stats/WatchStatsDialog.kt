@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -51,6 +52,7 @@ import app.ultraviolet.R
 import app.ultraviolet.stats.WatchLog
 import app.ultraviolet.stats.WatchSummary
 import app.ultraviolet.stats.WatchTime
+import app.ultraviolet.twitch.text.CoreText
 import app.ultraviolet.ui.common.ChipChoices
 import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.EmptyState
@@ -64,7 +66,6 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -89,9 +90,9 @@ internal fun hoursText(seconds: Long): String {
     val h = minutes / 60
     val m = minutes % 60
     return when {
-        h == 0L -> "$m min"
-        m == 0L -> "$h h"
-        else -> "$h h $m min"
+        h == 0L -> CoreText.MINUTES(m)
+        m == 0L -> CoreText.HOURS(h)
+        else -> CoreText.HOURS(h) + " " + CoreText.MINUTES(m)
     }
 }
 
@@ -228,7 +229,7 @@ private fun Weekdays(seconds: List<Long>) {
                             .background(MaterialTheme.colorScheme.primary),
                     )
                 }
-                Text(DayOfWeek.of(i + 1).getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = MaterialTheme.typography.labelSmall)
+                Text(DayOfWeek.of(i + 1).getDisplayName(TextStyle.NARROW, LocalLocale.current.platformLocale), style = MaterialTheme.typography.labelSmall)
             }
         }
     }

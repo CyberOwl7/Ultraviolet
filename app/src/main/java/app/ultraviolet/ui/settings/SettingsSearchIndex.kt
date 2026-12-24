@@ -378,6 +378,7 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.nav_hidden_channels, R.string.nav_hidden_summary),
             SearchEntry(R.string.nav_hidden_none),
             SearchEntry(R.string.nav_unhide),
+            SearchEntry(R.string.language_title, R.string.language_summary),
             SearchEntry(R.string.datetime_time, R.string.datetime_time_summary),
             SearchEntry(R.string.datetime_date),
             SearchEntry(R.string.datetime_24h, of = R.string.datetime_time),

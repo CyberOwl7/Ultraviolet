@@ -325,6 +325,7 @@ fun SettingsScreen(
                 SettingsPage.Updates -> updatesSettings() // UpdatesSection.kt
                 SettingsPage.Appearance -> {
                     appearanceSettings() // colour themes (AppearanceSection.kt)
+                    languageSettings() // the app's language (LanguageSection.kt)
                     dateTimeSettings() // date and time formats (DateTimeSection.kt)
                     startScreenSettings()
                     onboardingSettings() // tips, intro again (ui/onboarding)

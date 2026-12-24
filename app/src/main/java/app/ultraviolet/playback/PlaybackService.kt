@@ -1,5 +1,6 @@
 package app.ultraviolet.playback
 
+import android.content.Context
 import app.ultraviolet.debug.DebugLog
 import android.app.ActivityManager
 import android.os.Bundle
@@ -31,6 +32,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import app.ultraviolet.R
+import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.settings.NotificationArtwork
 import androidx.media3.session.MediaSessionService
 import app.ultraviolet.MainActivity
@@ -146,6 +148,8 @@ class PlaybackService : MediaSessionService() {
     private var lastMediaId: String? = null
     /** What the switch under way is for, for the debug log ("Ad copy switch", "Reload"). */
     private var switchPurpose = PURPOSE_COPY
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
     override fun onCreate() {
         super.onCreate()

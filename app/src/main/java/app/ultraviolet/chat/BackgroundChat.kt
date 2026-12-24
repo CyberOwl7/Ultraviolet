@@ -17,6 +17,7 @@ import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.language.AppLanguage
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -215,6 +216,8 @@ class ChatKeepAliveService : Service() {
     private var until: Long? = null
     private var pip = false
     private var foreground = false
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action

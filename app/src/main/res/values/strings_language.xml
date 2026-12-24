@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Appearance › Language -->
+    <string name="language_title">Language</string>
+    <string name="language_summary">For Ultraviolet only. Chat, stream titles and other texts from Twitch stay as they are.</string>
+    <string name="language_phone">Device\'s</string>
+</resources>

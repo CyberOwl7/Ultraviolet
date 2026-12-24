@@ -137,9 +137,9 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 // no notification, the update left waiting).
                 val activity = if (appOnScreen()) ForegroundActivity.get() else null
                 if (activity != null) {
-                    runCatching { activity.startActivity(confirm) }.onFailure { UpdateWorker.notifyConfirm(context, confirm) }
+                    runCatching { activity.startActivity(confirm) }.onFailure { UpdateWorker.notifyConfirm(context.applicationContext, confirm) }
                 } else {
-                    UpdateWorker.notifyConfirm(context, confirm)
+                    UpdateWorker.notifyConfirm(context.applicationContext, confirm)
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // the app is replaced (and closed) by then: see UpdatedReceiver

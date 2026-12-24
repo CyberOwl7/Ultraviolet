@@ -104,6 +104,9 @@ object LiveWidget {
     fun show(context: Context, streams: List<Stream>?) {
         val manager = AppWidgetManager.getInstance(context)
         val views = RemoteViews(context.packageName, R.layout.widget_live)
+        // The home screen would fill in the layout's texts in the phone's language, whatever the app's is.
+        views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_title))
+        views.setContentDescription(R.id.widget_refresh, context.getString(R.string.widget_refresh))
         views.setOnClickPendingIntent(R.id.widget_title, open(context, null))
         views.setOnClickPendingIntent(
             R.id.widget_refresh,
