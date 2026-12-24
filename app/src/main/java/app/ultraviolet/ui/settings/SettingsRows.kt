@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -112,19 +113,24 @@ internal fun SwitchRow(title: String, summary: String?, checked: Boolean, onChan
 @Composable
 internal fun <T> PickRow(title: String, summary: String?, current: T, options: List<Pair<T, String>>, onChoose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SettingText(title, summary, Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
+    Row(
+        Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingText(title, summary, Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        Box {
             // A long choice wraps rather than squeezing the setting's name.
             MenuValue(options.firstOrNull { it.first == current }?.second.orEmpty(), open, Modifier.widthIn(max = 180.dp))
-        }
-        AppDropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
-            options.forEach { (value, label) ->
-                ChoiceMenuItem(label, value == current, onClick = { open = false; onChoose(value) })
+            // The menu opens at what it's placed in: a strip without width at the pill's end keeps it under the arrow.
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
+                Box(Modifier.fillMaxHeight()) {
+                    AppDropdownMenu(open, onDismissRequest = { open = false }) {
+                        options.forEach { (value, label) ->
+                            ChoiceMenuItem(label, value == current, onClick = { open = false; onChoose(value) })
+                        }
+                    }
+                }
             }
         }
     }
