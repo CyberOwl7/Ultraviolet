@@ -1,7 +1,9 @@
 package app.ultraviolet.ui.channel
 
 import android.os.SystemClock
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -112,8 +114,13 @@ fun SendButton(
                 else -> Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send))
             }
         }
-        AppDropdownMenu(menu, onDismissRequest = { menu = false }, modifier = Modifier.widthIn(max = 320.dp)) {
-            // The newest is nearest to the finger: at the bottom, as in chat.
+        // The newest is nearest to the finger: at the bottom, as in chat, where a long list starts.
+        AppDropdownMenu(
+            menu,
+            onDismissRequest = { menu = false },
+            modifier = Modifier.widthIn(max = 320.dp).heightIn(max = 360.dp),
+            scrollState = remember(menu) { ScrollState(Int.MAX_VALUE) },
+        ) {
             sent.asReversed().forEach { message ->
                 AppMenuItem(
                     text = { Text(message, maxLines = 2, overflow = TextOverflow.Ellipsis) },

@@ -6,7 +6,7 @@
     <string name="mod_all_queues_everything">All (%1$d)</string>
     <string name="mod_all_queues_automod">AutoMod (%1$d)</string>
     <string name="mod_all_queues_unban">Unban requests (%1$d)</string>
-    <string name="mod_all_queues_suspicious">Suspicious users (%1$d)</string>
+    <string name="mod_all_queues_suspicious">Suspicious (%1$d)</string>
     <string name="mod_all_queues_kind_automod">Held message</string>
     <string name="mod_all_queues_kind_unban">Unban request</string>
     <string name="mod_all_queues_kind_suspicious">Suspicious user</string>

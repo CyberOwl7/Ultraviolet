@@ -1,8 +1,10 @@
 package app.ultraviolet.playback
 
 import android.os.SystemClock
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import app.ultraviolet.chat.ChatDelays
 import app.ultraviolet.twitch.playback.ChatDelay
 import kotlin.math.abs
@@ -11,6 +13,7 @@ import kotlin.math.abs
  * Tells the chat how late the stream in a player is ([ChatDelay]), so it can wait for the video ([ChatDelays]).
  * One per player; main thread only.
  */
+@OptIn(UnstableApi::class)
 class VideoLateness(private val delays: ChatDelays, private val ads: AdBlocker, private val speed: LiveSpeedControl) {
     private val delay = ChatDelay()
     private var login: String? = null
