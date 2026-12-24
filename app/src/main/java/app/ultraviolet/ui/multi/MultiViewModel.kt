@@ -53,6 +53,7 @@ import app.ultraviolet.playback.arrivalLagMs
 import app.ultraviolet.twitch.playback.PlaybackException as TwitchPlaybackException
 import app.ultraviolet.twitch.playback.ProgramTimeDrift
 import app.ultraviolet.playback.AdBreakMode
+import app.ultraviolet.playback.VideoLateness
 import app.ultraviolet.twitch.playback.BackupStreams
 import app.ultraviolet.twitch.playback.RecordingStreams
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
@@ -147,6 +148,8 @@ class MultiViewModel @Inject constructor(
     private val liveExtras: app.ultraviolet.live.LiveExtrasPrefs,
     /** Minute-watched reports (Settings › Experimental), so drops, watch streaks and points count for tiles too. */
     private val watchReporter: app.ultraviolet.streaks.WatchReporter,
+    /** So each channel's chat can wait while its tile is further behind than usual. */
+    private val chatDelays: app.ultraviolet.chat.ChatDelays,
 ) : ViewModel() {
     private val _suggestions = MutableStateFlow<List<app.ultraviolet.twitch.helix.Stream>?>(null)
     /** Live channels to add: followed ones when logged in, saved ones as a guest (null while loading). */
@@ -179,11 +182,13 @@ class MultiViewModel @Inject constructor(
         /** Its own scope for [resilience] (network, ad break ends), cancelled with the tile. */
         val scope: CoroutineScope,
         val resilience: PlaybackResilience,
+        val lateness: VideoLateness,
         var job: Job? = null,
         /** Its minutes, as WatchReporter counts them. */
         var watch: AutoCloseable? = null,
     ) {
         fun release() {
+            lateness.look(null, null)
             watch?.close()
             job?.cancel()
             scope.cancel()
@@ -257,6 +262,7 @@ class MultiViewModel @Inject constructor(
                 inSight.first { it }
                 players.values.forEach { t ->
                     val d = t.speed.last
+                    t.lateness.look(t.login, t.player.takeIf { !t.ended })
                     val latency = d?.behindTargetMs?.let { d.targetMs + it }?.takeIf { t.player.isPlaying }
                     setTile(t.login) { if (it.latencyMs == latency) it else it.copy(latencyMs = latency) }
                 }
@@ -722,7 +728,15 @@ class MultiViewModel @Inject constructor(
                 resilience.onPlayerError(error)
             }
         })
-        return Tile(login, player, speed, ads, routing, tileScope, resilience)
+        val lateness = VideoLateness(chatDelays, ads, speed)
+        player.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) lateness.onSeek(oldPosition, newPosition)
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = lateness.onJump()
+        })
+        return Tile(login, player, speed, ads, routing, tileScope, resilience, lateness)
     }
 
     /**

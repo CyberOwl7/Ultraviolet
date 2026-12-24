@@ -166,6 +166,8 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
                 modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
+        val waits by vm.chatWaits.collectAsStateWithLifecycle()
+        app.ultraviolet.ui.chat.ChatWaitPill(waits.filterKeys { it in visibleIds }.values.maxOrNull() ?: 0L, onShowNow = vm::showChatNow)
         // Live banners of the channels shown (polls, predictions, hype trains, pins), each under its channel's name
         // when several are shown; scrolled when they get tall, so the chat keeps most of the room (landscape is short).
         val banners by vm.banners.collectAsStateWithLifecycle()
