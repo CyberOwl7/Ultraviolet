@@ -42,26 +42,38 @@ import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberNow
+import app.ultraviolet.ui.part.PartChannel
+import app.ultraviolet.ui.part.PollPart
+import app.ultraviolet.ui.part.PredictionPart
+import app.ultraviolet.ui.part.TakePartViewModel
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.isDark
 
 /** The viewer's live banners over the chat (inside ChatBanners): pinned message, hype train, prediction, poll. */
 @Composable
-fun LiveEventBanners(vm: LiveBannersViewModel = hiltViewModel()) {
+fun LiveEventBanners(vm: LiveBannersViewModel = hiltViewModel(), channel: PartChannel? = null, onSpent: () -> Unit = {}) {
     val banners by vm.banners.collectAsStateWithLifecycle()
-    LiveBannerList(banners, vm::dismiss)
+    LiveBannerList(banners, vm::dismiss, channel, onSpent)
 }
 
-/** [banners] drawn one under the other (also the multi-view chat's, per channel). */
+/**
+ * [banners] drawn one under the other (also the multi-view chat's, per channel). With the [channel] they belong to, the
+ * viewer can predict and vote in them (ui/part); [onSpent] after points went.
+ */
 @Composable
-fun LiveBannerList(banners: List<LiveBanner>, onDismiss: (String) -> Unit) {
+fun LiveBannerList(banners: List<LiveBanner>, onDismiss: (String) -> Unit, channel: PartChannel? = null, onSpent: () -> Unit = {}) {
+    val part = if (channel != null) hiltViewModel<TakePartViewModel>() else null
     // At most one of each, always in this order (LiveBannerState); one that goes fades out where it was.
     Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.PinBanner }) { b -> PinBanner(b.pin, onDismiss = { onDismiss(b.key) }) }
     Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.HypeTrainBanner }) { b -> HypeTrainBanner(b.train, onDismiss = { onDismiss(b.key) }) }
     Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.PredictionBanner }) { b ->
-        PredictionBanner(b.prediction, onDismiss = { onDismiss(b.key) })
+        if (channel != null && part != null) PredictionPart(b.prediction, channel, part, onSpent) { onDismiss(b.key) }
+        else PredictionBanner(b.prediction, onDismiss = { onDismiss(b.key) })
     }
-    Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.PollBanner }) { b -> PollBanner(b.poll, onDismiss = { onDismiss(b.key) }) }
+    Leaving(banners.firstNotNullOfOrNull { it as? LiveBanner.PollBanner }) { b ->
+        if (channel != null && part != null) PollPart(b.poll, channel, part, onSpent) { onDismiss(b.key) }
+        else PollBanner(b.poll, onDismiss = { onDismiss(b.key) })
+    }
 }
 
 @Composable

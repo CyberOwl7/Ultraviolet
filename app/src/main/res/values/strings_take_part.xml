@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Taking part: predictions, poll votes, community goals, sharing a resub (ui/part) -->
+    <string name="part_predict_hint">Tap an outcome to put channel points on it.</string>
+    <string name="part_predict_more">Tap your outcome to add more.</string>
+    <string name="part_closes_in">Closes in %1$s.</string>
+    <string name="part_my_bet">Your points: %1$s</string>
+    <string name="part_bet_won">You won %1$s points</string>
+    <string name="part_bet_lost">You lost %1$s points</string>
+    <string name="part_bet_refunded">You got your %1$s points back</string>
+    <string name="part_blocked_manage">You help run this channel\'s predictions, so you can\'t take part in them.</string>
+    <string name="part_blocked_region">Twitch doesn\'t offer predictions where you are.</string>
+    <string name="part_blocked_category">Twitch doesn\'t offer predictions for this category where you are.</string>
+    <string name="part_blocked">Twitch doesn\'t let you take part in this one.</string>
+    <string name="part_pick_outcome">Put points on %1$s</string>
+    <string name="part_bet_amount">Points</string>
+    <string name="part_balance">You have %1$s points.</string>
+    <string name="part_bet_in">Already on it: %1$s points.</string>
+    <string name="part_bet_payout">If it wins, you get about %1$s points back.</string>
+    <string name="part_bet_final">Points you put in can\'t be taken out again.</string>
+    <string name="part_bet_much">That is %1$d%% of your points.</string>
+    <string name="part_bet_min">At least %1$s points</string>
+    <string name="part_bet_most">At most %1$s points</string>
+    <string name="part_bet_button">Put in %1$s</string>
+    <string name="part_bet_button_empty">Put in</string>
+    <string name="part_bet_done">%1$s points are on %2$s</string>
+    <string name="part_closed">It just closed.</string>
+    <string name="part_vote_hint">Tap a choice to vote.</string>
+    <string name="part_vote_more">Tap a choice to vote again for %1$s points.</string>
+    <string name="part_my_vote">Your vote</string>
+    <string name="part_my_votes">Your votes: %1$d</string>
+    <string name="part_pick_choice">Vote for %1$s</string>
+    <string name="part_vote_title">Vote for %1$s?</string>
+    <string name="part_vote_free">Your first vote is free and can\'t be changed.</string>
+    <string name="part_vote_extra">Another vote costs %1$s points.</string>
+    <string name="part_vote_button">Vote</string>
+    <string name="part_vote_button_points">Vote for %1$s points</string>
+    <string name="part_vote_done">You voted for %1$s</string>
+    <string name="part_on_page">Open Twitch\'s page</string>
+    <string name="part_integrity">Twitch wants an integrity check for this one. You can still do it on Twitch\'s page.</string>
+    <string name="part_terms">Twitch asks you to accept its terms for predictions first. You can do that on Twitch\'s page.</string>
+    <string name="part_failed">No answer from Twitch, so it may have gone through. Trying the same amount again here won\'t charge you twice.</string>
+    <string name="part_refused">Twitch said no: %1$s</string>
+    <string name="part_err_closed">it has already closed</string>
+    <string name="part_err_points">you don\'t have enough points</string>
+    <string name="part_err_max">%1$s points is the most one viewer can put in</string>
+    <string name="part_err_other_outcome">your points are already on another outcome</string>
+    <string name="part_err_region">it isn\'t offered where you are</string>
+    <string name="part_err_forbidden">you can\'t take part in this channel</string>
+    <string name="part_err_slow">too many tries at once, wait a moment</string>
+    <string name="part_err_voted">you already voted</string>
+    <string name="part_err_goal_max">you gave the most you can during this stream</string>
+    <string name="part_resub_title">Share your resub?</string>
+    <plurals name="part_resub_banner">
+        <item quantity="one">Your first month as a subscriber is ready to share</item>
+        <item quantity="other">Your %1$d months as a subscriber are ready to share</item>
+    </plurals>
+    <string name="part_resub_explain">Everyone in chat sees it, with your message if you write one.</string>
+    <string name="part_resub_message">Message (optional)</string>
+    <plurals name="part_resub_streak">
+        <item quantity="one">Also show your streak of %1$d month</item>
+        <item quantity="other">Also show your streak of %1$d months</item>
+    </plurals>
+    <string name="part_resub_done">Resub shared in chat</string>
+    <string name="part_resub_failed">Twitch didn\'t confirm it. Look in chat before you try again.</string>
+    <string name="part_goals_tab">Goals</string>
+    <string name="part_goals_note">The whole channel gives points to these together. What you give can\'t be taken back.</string>
+    <string name="part_goal_progress">%1$s of %2$s points</string>
+    <string name="part_goal_mine">You gave %1$s this stream</string>
+    <string name="part_goal_full">You gave the most you can during this stream</string>
+    <string name="part_goal_give">Give points to %1$s</string>
+    <string name="part_goal_button">Give %1$s</string>
+    <string name="part_goal_button_empty">Give</string>
+    <string name="part_goal_done">You gave %1$s points to %2$s</string>
+</resources>

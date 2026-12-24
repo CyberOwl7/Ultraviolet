@@ -184,7 +184,7 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
                                     modifier = Modifier.padding(start = 12.dp, top = 4.dp),
                                 )
                             }
-                            app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner)
+                            app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner, app.ultraviolet.ui.part.PartChannel(tag.id, tag.login))
                         }
                     }
                 }

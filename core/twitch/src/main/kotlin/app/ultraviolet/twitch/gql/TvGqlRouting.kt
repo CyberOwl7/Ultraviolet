@@ -15,6 +15,7 @@ object TvGqlRouting {
     private val MUTATIONS = listOf(
         "followUser(", "unfollowUser(", "ClaimCommunityPoints", "RedeemCustomReward", "sendCheer(",
         "ClaimDropRewards", "SendGigantifiedChatEmote", "ShareViewerMilestone",
+        "makePrediction(", "voteInPoll(", "contributeCommunityPointsCommunityGoal(", "useChatNotificationToken(", "joinRaid(", "leaveRaid(",
     )
 
     /** Whether a GQL request body (JSON text) is one of those mutations. */
