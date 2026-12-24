@@ -1,6 +1,7 @@
 package app.ultraviolet.session
 
 import android.content.Context
+import app.ultraviolet.backup.CopyKeeper
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import kotlinx.coroutines.CoroutineScope
@@ -10,6 +11,7 @@ import app.ultraviolet.follows.Follows
 import app.ultraviolet.mod.db.ModDao
 import app.ultraviolet.notify.LiveCheckWorker
 import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.storage.SafetyCopies
 import app.ultraviolet.ui.home.HomePrefs
 import app.ultraviolet.ui.weblogin.WebLoginCleanup
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,7 +26,9 @@ import javax.inject.Singleton
  * Logging out, completely: the Twitch login (revoked at Twitch), the twitch.tv web login and every cookie or bit of
  * storage the login web view kept, a login still waiting for approval, go-live checks, the cached follows and
  * moderated channels, the whispers kept here, and the Moderation tab's cached answer. Kept: channels saved on the phone (they belong to the
- * phone, not the account, and work without one) and the moderation notes/history in the mod database.
+ * phone, not the account, and work without one), the moderation notes/history in the mod database, and a copy of what
+ * the phone alone has (streak records, auto-lurk's lists; no logins or whispers), which Settings › Backup & restore can
+ * put back or delete.
  */
 @Singleton
 class AccountCleanup @Inject constructor(
@@ -43,6 +47,7 @@ class AccountCleanup @Inject constructor(
     private val lurks: app.ultraviolet.streaks.BackgroundLurk,
     private val backgroundPlayer: app.ultraviolet.streaks.BackgroundPlayer,
     private val whispers: app.ultraviolet.whispers.Whispers,
+    private val copies: CopyKeeper,
     @AppScope private val scope: CoroutineScope,
 ) {
     /** Runs in the app's scope: the start screen (and its view model) goes away halfway, when the session ends. */
@@ -72,6 +77,8 @@ class AccountCleanup @Inject constructor(
     }
 
     private suspend fun clearAccountData(userId: String?) {
+        // The streak records and auto-lurk's lists below exist nowhere else: a logout by mistake can be undone.
+        copies.keep(SafetyCopies.Reason.Logout)
         // Background lurks and a streak save play as this account: they end with it (auto-lurk's lists go below).
         lurks.stopAll(remember = false)
         if (backgroundPlayer.saving) {

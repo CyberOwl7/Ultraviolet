@@ -5,7 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.chat.ChatLogArchive
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.chatHistorySettings by preferencesDataStore("chat_history")
+private val Context.chatHistorySettings by guardedDataStore("chat_history")
 
 data class ChatHistoryPrefs(
     /** Keep the chat the app shows on the phone ([ChatLog]) and show it again when the channel opens. */

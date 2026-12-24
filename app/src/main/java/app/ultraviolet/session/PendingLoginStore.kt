@@ -1,10 +1,9 @@
 package app.ultraviolet.session
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.auth.DeviceCode
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,7 +22,7 @@ class PendingLoginStore @Inject constructor(
     @ApplicationContext context: Context,
     private val cipher: TokenCipher,
 ) {
-    private val store = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("pending_login") }
+    private val store = guardedDataStore(context, "pending_login")
     private val key = stringPreferencesKey("code")
 
     @Serializable

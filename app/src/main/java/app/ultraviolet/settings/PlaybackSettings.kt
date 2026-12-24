@@ -6,8 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.session.TokenCipher
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.playback.CatchUp
 import app.ultraviolet.twitch.playback.HttpProxy
 import app.ultraviolet.twitch.playback.LatencyMode
@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.playbackSettings by preferencesDataStore("playback")
+private val Context.playbackSettings by guardedDataStore("playback")
 
 /** How the player behaves: latency, catching up, the stats boxes, the mini player and lurk mode. */
 data class PlaybackPrefs(

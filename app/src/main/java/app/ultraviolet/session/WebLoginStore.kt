@@ -1,14 +1,13 @@
 package app.ultraviolet.session
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.AdFreeBenefits
 import app.ultraviolet.playback.HelixViewer
 import app.ultraviolet.playback.SubscriptionLookups
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.auth.DeviceCodeAuth
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.gql.ViewerBenefitsGql
@@ -60,7 +59,7 @@ class WebLoginStore @Inject constructor(
         ),
     )
 
-    private val store = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("web_session") }
+    private val store = guardedDataStore(context, "web_session")
     private val tokenKey = stringPreferencesKey("token")
     private val loginKey = stringPreferencesKey("login")
     private val loaded = CompletableDeferred<Unit>()

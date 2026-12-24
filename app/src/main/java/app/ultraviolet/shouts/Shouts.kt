@@ -6,7 +6,6 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.ultraviolet.MainActivity
@@ -20,6 +19,7 @@ import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.gql.GqlShouts
 import app.ultraviolet.twitch.gql.ReceivedShout
@@ -55,7 +55,7 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.shoutsStore by preferencesDataStore("shouts")
+private val Context.shoutsStore by guardedDataStore("shouts")
 
 /**
  * Twitch's Streamer Shouts ([GqlShouts]): the inbox of the ones received, and for streamers who have the feature

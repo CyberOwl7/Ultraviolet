@@ -3,7 +3,7 @@ package app.ultraviolet.chat
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.chat.ChatMessage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -19,7 +19,7 @@ import javax.inject.Singleton
  * - [hideWords]: messages with any of these are left out of chat;
  * - [hideUsers]: messages from these chatters are left out (bots, say), without blocking them on Twitch.
  * Words match whole words, ignoring case; `*` stands for any letters (`gg*` matches "ggs" and "ggwp"). An entry
- * written `/like this/` is a regular expression (not one that could take forever on a message, see [slow]). Pure apart from [ChatFilterSettings]; unit-tested.
+ * written `/like this/` is a regular expression (not one that could take forever on a message, see [SlowPatterns]). Pure apart from [ChatFilterSettings]; unit-tested.
  */
 data class ChatFilterRules(
     val highlightWords: List<String> = emptyList(),
@@ -40,90 +40,35 @@ data class ChatFilterRules(
 
     companion object {
         val NONE = ChatFilterRules()
+        private val STARS = Regex("\\*+")
 
         /** The lines of a settings text box: trimmed, no blanks, no duplicates. */
         fun lines(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
+        /** The entries of the words box [text] that do nothing (see [pattern]). */
+        fun ignored(text: String): List<String> = lines(text).filter { pattern(it) == null }
+
         /** Chatter names: lower case, without "@". */
         fun users(text: String): Set<String> = lines(text).map { it.removePrefix("@").lowercase() }.toSet()
 
-        /** The regular expression for one entry; null when a `/.../` entry doesn't compile or is too [slow]. */
+        /** The regular expression for one entry; null when a `/.../` entry doesn't compile, or the entry is too slow ([SlowPatterns]). */
         fun pattern(entry: String): Regex? {
             if (entry.length > 2 && entry.startsWith("/") && entry.endsWith("/")) {
                 val body = entry.substring(1, entry.length - 1)
-                return if (slow(body)) null else runCatching { Regex(body, RegexOption.IGNORE_CASE) }.getOrNull()
+                return if (SlowPatterns.slow(body)) null else runCatching { Regex(body, RegexOption.IGNORE_CASE) }.getOrNull()
             }
             // Only wildcards ("*"): it would match every message, hiding all of chat. Left out.
             if (entry.all { it == '*' }) return null
-            val body = entry.split('*').joinToString("\\w*") { Regex.escape(it) }
+            val body = entry.split(STARS).joinToString("\\w*") { Regex.escape(it) }
+            // One more than an expression may have: it starts at the start of a word only.
+            if (SlowPatterns.slow(body, loose = 3)) return null
             // Whole words: not inside a longer word (lookarounds, as an entry may start or end with a symbol).
             return Regex("(?<![\\w])$body(?![\\w])", RegexOption.IGNORE_CASE)
         }
-
-        /**
-         * Whether [regex] repeats a group that repeats something itself, such as `(a+)+` or `(\w+\s?)*`: on a message
-         * that nearly matches it tries every way to split it up, which takes longer than the app may stand still
-         * (and a match can't be stopped once it runs). Also more than three open-ended repeats of "anything".
-         */
-        fun slow(regex: String): Boolean {
-            val open = ArrayDeque<Boolean>() // for each group still open: whether it repeats something inside
-            var i = 0
-            var inside = false // the group being read repeats something
-            var anything = 0
-            while (i < regex.length) {
-                var closed = false // a group ended here that repeats something inside
-                when (regex[i]) {
-                    '\\' -> i += if (i + 1 < regex.length) 2 else 1
-                    '[' -> {
-                        i++
-                        if (i < regex.length && regex[i] == '^') i++
-                        if (i < regex.length && regex[i] == ']') i++
-                        while (i < regex.length && regex[i] != ']') i += if (regex[i] == '\\') 2 else 1
-                        i++
-                    }
-                    '(' -> {
-                        open.addLast(inside)
-                        inside = false
-                        i++
-                        if (i < regex.length && regex[i] == '?') i++ // (?: and the like: no repeat
-                        continue
-                    }
-                    ')' -> {
-                        closed = inside
-                        inside = (open.removeLastOrNull() ?: false) || inside
-                        i++
-                    }
-                    '.' -> {
-                        i++
-                        if (repeats(regex, i) && ++anything > 3) return true
-                    }
-                    else -> i++
-                }
-                if (repeats(regex, i)) {
-                    if (closed) return true
-                    inside = true
-                    i = if (regex[i] == '{') regex.indexOf('}', i) + 1 else i + 1
-                    if (i < regex.length && (regex[i] == '?' || regex[i] == '+')) i++ // lazy or possessive
-                }
-            }
-            return false
-        }
-
-        /** An open-ended repeat stands at [at]: `*`, `+` or `{2,}`; or one of ten times or more. */
-        private fun repeats(regex: String, at: Int): Boolean = when (regex.getOrNull(at)) {
-            '*', '+' -> true
-            '{' -> COUNTED.matchAt(regex, at)?.let { m ->
-                val most = m.groupValues[2].ifEmpty { if (m.value.contains(',')) null else m.groupValues[1] }
-                (most?.toIntOrNull() ?: Int.MAX_VALUE) >= 10
-            } ?: false
-            else -> false
-        }
-
-        private val COUNTED = Regex("\\{(\\d+)(?:,(\\d*))?\\}")
     }
 }
 
-private val Context.chatFilters by preferencesDataStore("chat_filters")
+private val Context.chatFilters by guardedDataStore("chat_filters")
 
 /** Where [ChatFilterRules] are kept: their own DataStore, the text boxes as typed. */
 @Singleton

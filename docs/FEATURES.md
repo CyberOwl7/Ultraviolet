@@ -613,6 +613,21 @@ Twitch's GraphQL endpoint with the web site's public client ID (`core/twitch/...
 same unofficial route as playback; chat is read over Twitch's IRC WebSocket as an anonymous `justinfan` user
 (`chat/AnonymousChat.kt`). Both can break when Twitch changes them. Saved channels are stored on the phone only.
 
+### Backup, restore and damaged files
+
+Settings › Backup & restore saves the settings, lists, moderation notes, watch stats and places in videos to one file and
+puts them back from it. Logins, user scripts and downloaded videos aren't in it. A saved file is read back at once to see that it is whole.
+Restoring checks every part first, leaves damaged ones out, and keeps a copy of what it replaces. If the app
+crashes twice before it has been on screen for a few seconds, the restore is undone by itself. Settings that send
+streams through someone else's server have to be agreed to again.
+
+The app also keeps **copies on the phone** (`files/copies`): one a day while it is used (the last three, and one for each
+of four weeks), and one before a logout or a restore (the last three). Tap one in the same place to go back to it. They hold no
+logins, and go when the app is uninstalled: the file is for that.
+
+A settings file, watch log, moderation database or download list that got damaged is put back from its last copy
+at the next start, and the damaged one is kept in a `damaged` folder next to it.
+
 ### Stream manager and OBS remote
 
 For running your own channel from the phone while you stream from a PC (streaming *from* the phone isn't

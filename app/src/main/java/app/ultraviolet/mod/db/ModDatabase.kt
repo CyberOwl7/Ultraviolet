@@ -92,8 +92,14 @@ interface ModDao {
     @Query("SELECT * FROM mod_notes WHERE channelId = :channelId AND userId = :userId ORDER BY createdAt DESC")
     fun notes(channelId: String, userId: String): Flow<List<ModNote>>
 
+    @Query("SELECT * FROM mod_notes ORDER BY id")
+    suspend fun allNotes(): List<ModNote>
+
     @Insert
     suspend fun addNote(note: ModNote)
+
+    @Insert
+    suspend fun addNotes(notes: List<ModNote>)
 
     @Query("DELETE FROM mod_notes WHERE id = :id")
     suspend fun deleteNote(id: Long)

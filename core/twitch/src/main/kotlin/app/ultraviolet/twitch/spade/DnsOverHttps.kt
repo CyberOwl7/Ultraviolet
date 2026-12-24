@@ -3,6 +3,7 @@ package app.ultraviolet.twitch.spade
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import okhttp3.Dns
@@ -30,7 +31,7 @@ class DnsOverHttps(private val http: OkHttpClient, private val resolvers: List<S
     private fun ask(resolver: String, hostname: String): List<InetAddress> {
         val url = resolver.toHttpUrl().newBuilder().addQueryParameter("name", hostname).addQueryParameter("type", "A").build()
         val request = Request.Builder().url(url).header("Accept", "application/dns-json").build()
-        val body = http.newCall(request).execute().use { if (it.isSuccessful) it.body.string() else return emptyList() }
+        val body = http.newCall(request).execute().use { if (it.isSuccessful) it.body.text() else return emptyList() }
         return addressesIn(body).map { InetAddress.getByName(it) } // numeric: no lookup
     }
 

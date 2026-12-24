@@ -14,6 +14,7 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.storage.SafeFile
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.eventsub.EventSubClient
 import app.ultraviolet.twitch.eventsub.EventSubEvent
@@ -112,7 +113,7 @@ class Whispers @Inject constructor(
     )
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val file = File(context.filesDir, FILE)
+    private val file = SafeFile(File(context.filesDir, FILE))
     private var ownerId: String? = null
     /** See [Stored.deleted]. Changed on the main thread only. */
     @Volatile private var deleted: Map<String, Long> = emptyMap()
@@ -384,16 +385,25 @@ class Whispers @Inject constructor(
         _conversations.value.forEach { shade.cancel(NOTIFICATION_TAG, it.userId.hashCode()) }
         _ui.value = null
         _conversations.value = emptyList()
-        save()
+        val owner = ownerId
+        val gone = deleted
         ownerId = null
+        withContext(writes) { // after the saves still waiting
+            runCatching {
+                // Nobody's while its login had ended by itself: the file still has that account's conversations then.
+                val left = if (owner != null) Stored(owner, emptyList(), gone) else stored()?.copy(conversations = emptyList())
+                if (left == null) file.delete() else file.write(json.encodeToString(Stored.serializer(), left), keepPrevious = false)
+            }.onFailure { file.delete() }
+        }
+        Unit
     }
+
+    private fun stored(): Stored? = file.readOrSetAside { json.decodeFromString(Stored.serializer(), it) }
 
     private suspend fun load(account: String?) {
         // Nobody's until read: a save in between would write the last account's conversations as this one's.
         ownerId = null
-        val stored = withContext(Dispatchers.IO) {
-            runCatching { json.decodeFromString(Stored.serializer(), file.readText()) }.getOrNull()
-        }
+        val stored = withContext(writes) { stored() }
         val mine = stored?.takeIf { account != null && it.ownerId == account }
         _conversations.value = mine?.conversations.orEmpty()
         deleted = mine?.deleted.orEmpty()
@@ -414,14 +424,10 @@ class Whispers @Inject constructor(
     private fun save() {
         val owner = ownerId ?: return
         val snapshot = Stored(owner, _conversations.value.map { it.copy(lines = it.lines.takeLast(MAX_MESSAGES)) }, deleted)
-        // One write at a time, in order (two at once could interleave in the file and lose every conversation),
-        // through a temporary file, so a kill halfway leaves the last whole save.
+        // One write at a time, in order.
         scope.launch(writes) {
-            runCatching {
-                val tmp = File(file.parentFile, "$FILE.tmp")
-                tmp.writeText(json.encodeToString(Stored.serializer(), snapshot))
-                if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
-            }.onFailure { DebugLog.warn("whispers", "Whispers not saved (${it.javaClass.simpleName})") }
+            runCatching { file.write(json.encodeToString(Stored.serializer(), snapshot)) }
+                .onFailure { DebugLog.warn("whispers", "Whispers not saved (${it.javaClass.simpleName})") }
         }
     }
 

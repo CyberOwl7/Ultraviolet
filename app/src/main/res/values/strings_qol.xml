@@ -18,6 +18,7 @@
         <item quantity="one">Delete %1$d kept message</item>
         <item quantity="other">Delete %1$d kept messages</item>
     </plurals>
+    <string name="chat_history_clear_text">They are only kept on this phone: they can\'t be brought back.</string>
 
     <!-- Moderation: pins and warnings -->
     <string name="mod_pin_ellipsis">Pin to chat…</string>

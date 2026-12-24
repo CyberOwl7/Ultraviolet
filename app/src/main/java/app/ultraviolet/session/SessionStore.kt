@@ -1,13 +1,12 @@
 package app.ultraviolet.session
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.auth.DeviceCodeAuth
@@ -54,7 +53,7 @@ class SessionStore @Inject constructor(
     private val cipher: TokenCipher,
     @AppScope private val scope: CoroutineScope,
 ) : TokenProvider {
-    private val store = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("session") }
+    private val store = guardedDataStore(context, "session")
     private val key = stringPreferencesKey("session")
     private val guestKey = booleanPreferencesKey("guest")
     /**

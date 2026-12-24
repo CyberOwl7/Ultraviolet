@@ -3,8 +3,8 @@ package app.ultraviolet.channels
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.emotes.EmoteCacheScheduler
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.helix.Stream
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
@@ -16,7 +16,7 @@ import javax.inject.Singleton
 @Serializable
 data class SeenChannel(val id: String, val login: String = "", val lastLive: Long = 0, val checkedAt: Long = 0)
 
-private val Context.liveSeenStore by preferencesDataStore("live_seen")
+private val Context.liveSeenStore by guardedDataStore("live_seen")
 
 /**
  * When followed and saved channels were last seen live, from what the app learns anyway (the Following and Saved

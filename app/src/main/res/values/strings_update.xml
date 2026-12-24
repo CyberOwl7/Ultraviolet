@@ -32,7 +32,7 @@
     <string name="update_fail_bad_token">GitHub refused the token. It may have expired: add a new one below.</string>
     <string name="update_fail_rate_limited">GitHub is limiting requests from your network right now. Try again in an hour, or add a token below.</string>
     <string name="update_fail_network">Couldn\'t reach GitHub. Check the connection and try again.</string>
-    <string name="update_fail_corrupt">The download was damaged (its checksum didn\'t match). Try again.</string>
+    <string name="update_fail_corrupt">The download couldn\'t be verified (its checksum is missing or didn\'t match), so it wasn\'t installed. Try again later.</string>
     <string name="update_fail_install">Android didn\'t install the update. If you built this copy yourself, it is signed with another key: install the release from GitHub once by hand.</string>
     <string name="update_fail_cancelled">The update was canceled.</string>
     <string name="update_channel_name">App updates</string>

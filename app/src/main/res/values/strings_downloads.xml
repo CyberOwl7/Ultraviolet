@@ -6,6 +6,7 @@
     <string name="downloads_started">Downloading: see the notification, or Downloads in the home menu</string>
     <string name="downloads_failed">Download failed</string>
     <string name="downloads_delete">Delete download</string>
+    <string name="downloads_delete_text">“%1$s” goes from the phone. Twitch deletes past broadcasts after a while, so it may not be possible to download it again.</string>
     <string name="downloads_done">Downloaded</string>
     <string name="downloads_queued">Waiting</string>
     <string name="downloads_progress">%1$d%%</string>

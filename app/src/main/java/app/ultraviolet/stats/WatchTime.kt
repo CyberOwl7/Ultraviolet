@@ -3,10 +3,13 @@ package app.ultraviolet.stats
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.backup.SettingsBackup
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.SafeFile
+import app.ultraviolet.storage.SafetyCopies
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.streaks.WatchReporter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -30,12 +33,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.watchTimeStore by preferencesDataStore("watch_time")
+private val Context.watchTimeStore by guardedDataStore("watch_time")
 
 /**
  * Keeps [WatchLog]: every [TICK_MS] it looks at what plays (main or mini player, multi-view tiles, background lurks,
@@ -49,7 +53,7 @@ class WatchTime @Inject constructor(
     private val directory: ChannelDirectory,
     @AppScope private val scope: CoroutineScope,
 ) {
-    private val file = File(context.filesDir, "watch_time.json")
+    private val file = SafeFile(File(context.filesDir, "watch_time.json"))
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
     private val _log = MutableStateFlow<WatchLog?>(null)
@@ -89,13 +93,24 @@ class WatchTime @Inject constructor(
         withContext(Dispatchers.IO) { file.delete() }
     }
 
-    private suspend fun load() = lock.withLock {
-        val read = withContext(Dispatchers.IO) {
-            runCatching { if (file.exists()) json.decodeFromString<WatchLog>(file.readText()) else WatchLog() }
-                .onFailure { DebugLog.warn(TAG, "Watch time log unreadable (${it.javaClass.simpleName}); starting a new one") }
-                .getOrDefault(WatchLog())
+    /** Until it has been read: nothing is counted before, as a save would replace what couldn't be read. */
+    private suspend fun load() {
+        while (true) {
+            try {
+                return lock.withLock { _log.value = withContext(Dispatchers.IO) { read() }.trimmed(KEEP_DAYS) }
+            } catch (e: IOException) {
+                DebugLog.warn(TAG, "Watch time log not read (${e.javaClass.simpleName})")
+                delay(SAVE_EVERY_MS)
+            }
         }
-        _log.value = read.trimmed(LocalDate.now().minusDays(KEEP_DAYS))
+    }
+
+    private fun read(): WatchLog = file.read(lost = ::lastCopy) { json.decodeFromString<WatchLog>(it) } ?: WatchLog()
+
+    /** The log was damaged: that of the phone's last copy. */
+    private fun lastCopy(): WatchLog? {
+        DebugLog.warn(TAG, "Watch time log damaged")
+        return SafetyCopies(File(context.filesDir, "copies")).newest(SettingsBackup.WATCH_TIME) { json.decodeFromString<WatchLog>(it.decodeToString()) }
     }
 
     private suspend fun count() {
@@ -148,16 +163,10 @@ class WatchTime @Inject constructor(
     private suspend fun save() = lock.withLock {
         if (!dirty) return@withLock
         val log = _log.value ?: return@withLock
-        dirty = false
         withContext(Dispatchers.IO) {
-            runCatching {
-                val tmp = File(file.parentFile, file.name + ".tmp")
-                tmp.writeText(json.encodeToString(WatchLog.serializer(), log))
-                if (!tmp.renameTo(file)) {
-                    file.delete()
-                    tmp.renameTo(file)
-                }
-            }.onFailure { DebugLog.warn(TAG, "Watch time not saved (${it.javaClass.simpleName})") }
+            runCatching { file.write(json.encodeToString(WatchLog.serializer(), log)) }
+                .onSuccess { dirty = false }
+                .onFailure { DebugLog.warn(TAG, "Watch time not saved (${it.javaClass.simpleName})") }
         }
     }
 
@@ -173,6 +182,6 @@ class WatchTime @Inject constructor(
         const val TICK_MS = 15_000L
         const val SAVE_EVERY_MS = 60_000L
         const val SEEN_REREAD_MS = 10 * 60_000L
-        const val KEEP_DAYS = 800L
+        const val KEEP_DAYS = 800
     }
 }

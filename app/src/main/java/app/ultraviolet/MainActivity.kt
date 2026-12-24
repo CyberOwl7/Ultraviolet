@@ -5,8 +5,14 @@ import android.os.Build
 import android.os.Bundle
 import app.ultraviolet.ui.common.screensOverBlack
 import app.ultraviolet.ui.theme.isDark
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -36,6 +42,9 @@ import android.graphics.Color as AndroidColor
 private val LIGHT_SCRIM = AndroidColor.argb(0xE6, 0xFF, 0xFF, 0xFF)
 private val DARK_SCRIM = AndroidColor.argb(0x80, 0x1B, 0x1B, 0x1B)
 
+/** On screen for that long without a crash: a restored backup is fine. */
+private const val RESTORE_WORKS_MS = 8_000L
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var session: SessionStore
@@ -46,6 +55,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var drops: app.ultraviolet.drops.Drops
     @Inject lateinit var shouts: app.ultraviolet.shouts.Shouts
     @Inject lateinit var updates: app.ultraviolet.update.AppUpdates
+    @Inject lateinit var copies: app.ultraviolet.backup.CopyKeeper
     @Volatile private var backToPip = true
     private val pip by lazy { PipController(this) }
 
@@ -83,6 +93,14 @@ class MainActivity : ComponentActivity() {
         pip.onEnabledChanged = { follow() }
         lifecycleScope.launch {
             playerUi.prefs.collect { p -> backToPip = p.backToPip; follow() }
+        }
+        // Up and running for a moment: a backup just restored is one the app works with (backup/PhoneBackup.atStart).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                delay(RESTORE_WORKS_MS)
+                withContext(Dispatchers.IO) { copies.backup.worked() }
+                awaitCancellation()
+            }
         }
         setContent {
             val appearance by appearanceSettings.prefs.collectAsStateWithLifecycle(initial)

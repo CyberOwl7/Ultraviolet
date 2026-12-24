@@ -5,8 +5,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.session.TokenCipher
+import app.ultraviolet.storage.guardedDataStore
+import app.ultraviolet.storage.setAside
 import app.ultraviolet.twitch.obs.ObsConfig
 import app.ultraviolet.twitch.stream.StreamPreset
 import app.ultraviolet.twitch.stream.StreamPresets
@@ -20,8 +21,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 // Own DataStore files for the stream manager, so this area never edits the shared settings store.
-private val Context.obsStore by preferencesDataStore("obs")
-private val Context.presetStore by preferencesDataStore("stream_presets")
+private val Context.obsStore by guardedDataStore("obs")
+private val Context.presetStore by guardedDataStore("stream_presets")
 
 /**
  * Where the user's OBS is and its obs-websocket password. The password is encrypted with [TokenCipher] (Android
@@ -80,6 +81,10 @@ class StreamPresetStore @Inject constructor(@ApplicationContext private val cont
     suspend fun delete(name: String) = update { list -> list.filterNot { it.name == name } }
 
     private suspend fun update(change: (List<StreamPreset>) -> List<StreamPreset>) {
-        context.presetStore.edit { prefs -> prefs[key] = StreamPresets.encode(change(StreamPresets.decode(prefs[key]))) }
+        context.presetStore.edit { prefs ->
+            val stored = StreamPresets.decodeOrNull(prefs[key])
+            if (stored == null) prefs.setAside(key)
+            prefs[key] = StreamPresets.encode(change(stored.orEmpty()))
+        }
     }
 }

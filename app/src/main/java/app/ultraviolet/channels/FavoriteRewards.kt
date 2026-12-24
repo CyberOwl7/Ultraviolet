@@ -3,7 +3,7 @@ package app.ultraviolet.channels
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.favoriteRewards by preferencesDataStore("favorite_rewards")
+private val Context.favoriteRewards by guardedDataStore("favorite_rewards")
 
 /** One channel's favorite rewards (IDs), and whether its rewards list shows only those. */
 data class ChannelFavoriteRewards(val ids: Set<String> = emptySet(), val only: Boolean = false) {

@@ -402,6 +402,7 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.backup_title, R.string.backup_summary),
             SearchEntry(R.string.backup_save),
             SearchEntry(R.string.backup_restore),
+            SearchEntry(R.string.backup_copies, R.string.backup_copies_summary),
         ),
     )
 }
