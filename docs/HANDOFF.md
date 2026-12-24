@@ -74,6 +74,8 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   every start); a JSON file of its own is a `SafeFile`; a list in a DataStore is a `StoredList`, or uses `setAside` before
   it writes over text it couldn't read. A new store is in backups by itself: logins and secrets go in
   `SettingsBackup.LOGINS`, caches in `NEVER`. Data outside DataStores needs an entry in `SettingsBackup.EXTRAS`.
+  Backups to the user's folder: `backup/FolderCopies` only ever deletes files with this install's tag, and only after a newer
+  one was read back; its state is in no backup, as the folder's access isn't either.
   Text a server sends is read with `ResponseBody.text()`, which has a limit, not `string()`.
 - Logout (`AccountCleanup`): a copy for Backup & restore first (`backup/CopyKeeper`), then notifications off, web login + WebView cookies/storage, pending login, follows and mod
   caches, watch-streak data, dismissed banners, presence; keeps saved channels, mod history/notes and Settings.

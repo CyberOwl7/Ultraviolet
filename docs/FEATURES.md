@@ -625,6 +625,13 @@ The app also keeps **copies on the phone** (`files/copies`): one a day while it 
 of four weeks), and one before a logout or a restore (the last three). Tap one in the same place to go back to it. They hold no
 logins, and go when the app is uninstalled: the file is for that.
 
+**Automatic backups** (off until you choose a folder in the same place) save such a file to that folder once a day when
+something changed, also with the app closed (`backup/FolderBackups.kt`). Each is read back before older ones go: the last three
+stay, and one for each of four weeks. Files of another phone or an earlier install are never deleted. After a
+reinstall, choose the folder again and tap a backup in the list. A folder on the phone survives an uninstall but not
+a lost phone; a synced folder, or one of a cloud app that Android's folder picker offers, covers both. When backups fail for three
+days, a notification says so.
+
 A settings file, watch log, moderation database or download list that got damaged is put back from its last copy
 at the next start, and the damaged one is kept in a `damaged` folder next to it.
 

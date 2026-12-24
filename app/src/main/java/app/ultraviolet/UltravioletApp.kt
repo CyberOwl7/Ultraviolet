@@ -50,6 +50,8 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
 
     /** Started here: keeps copies of the app's data on the phone (backup/CopyKeeper). */
     @Inject lateinit var copies: app.ultraviolet.backup.CopyKeeper
+    /** Started here: daily backups to the folder the user picked, if any (backup/FolderBackups). */
+    @Inject lateinit var folderBackups: app.ultraviolet.backup.FolderBackups
 
     @Inject lateinit var settings: app.ultraviolet.settings.SettingsStore
     @Inject lateinit var notificationPrefs: app.ultraviolet.notify.NotificationPrefs
@@ -88,6 +90,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         // A signed-in Twitch page open when the process ended may have left the twitch.tv session cookie behind.
         app.ultraviolet.websession.WebSessionCookies.sweepAfterCrash(this)
         copies.start()
+        folderBackups.start()
         whispers.start()
         shouts.start()
         mentionAlerts.start()
