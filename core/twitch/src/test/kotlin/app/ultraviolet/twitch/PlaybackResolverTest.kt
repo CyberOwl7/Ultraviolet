@@ -1,10 +1,12 @@
 package app.ultraviolet.twitch
 
+import app.ultraviolet.twitch.playback.BackupStreams
 import app.ultraviolet.twitch.playback.HttpProxy
 import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.playback.LoginRefusal
 import app.ultraviolet.twitch.playback.PlaybackException
 import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.twitch.playback.PlayerIdentity
 import app.ultraviolet.twitch.playback.TokenStyle
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
@@ -61,7 +63,7 @@ class PlaybackResolverTest {
 
     @Test
     fun `reports a channel that does not exist`() = runTest {
-        server.enqueue(MockResponse.Builder().body("""{"data":{"streamPlaybackAccessToken":null}}""").build())
+        repeat(2) { server.enqueue(MockResponse.Builder().body("""{"data":{"streamPlaybackAccessToken":null}}""").build()) }
         try {
             resolver.live("nobody")
             fail("expected NotFound")
@@ -70,7 +72,7 @@ class PlaybackResolverTest {
     }
 
     @Test
-    fun `asks with the persisted query and a device id, falling back to the full query`() = runTest {
+    fun `asks with the persisted query, falling back to the full query`() = runTest {
         server.enqueue(MockResponse.Builder().body("""{"errors":[{"message":"PersistedQueryNotFound"}]}""").build())
         server.enqueue(MockResponse.Builder().body(token).build())
         server.enqueue(MockResponse.Builder().body("#EXTM3U").build())
@@ -79,23 +81,79 @@ class PlaybackResolverTest {
         val first = server.takeRequest()
         val firstBody = first.body!!.utf8()
         assertTrue(firstBody.contains("persistedQuery") && !firstBody.contains("\"query\""))
-        assertTrue(firstBody.contains("\"playerType\":\"popout\""))
-        assertEquals(32, first.headers["X-Device-Id"]!!.length)
+        assertTrue(firstBody.contains("\"playerType\":\"embed\""))
+        assertNull(first.headers["X-Device-Id"])
         val second = server.takeRequest().body!!.utf8()
         assertTrue(second.contains("\"query\":\"query PlaybackAccessToken"))
         assertEquals("#EXTM3U", playback.masterPlaylist)
     }
 
     @Test
+    fun `the embedded player's answer without the data wrapper is taken`() = runTest {
+        server.enqueue(MockResponse.Builder().body(token.removePrefix("""{"data":""").removeSuffix("}")).build())
+        server.enqueue(MockResponse.Builder().body("#EXTM3U").build())
+        assertTrue(resolver.live("someone").masterPlaylistUrl.contains("sig=sig123"))
+    }
+
+    @Test
+    fun `when Twitch won't answer the embedded player, the popout one is asked, from then on at once`() = runTest {
+        server.enqueue(MockResponse.Builder().body("""{"errors":[{"message":"server error"}],"data":{"streamPlaybackAccessToken":null}}""").build())
+        server.enqueue(MockResponse.Builder().body(token).build())
+        server.enqueue(MockResponse.Builder().body("#EXTM3U").build())
+        resolver.live("someone")
+        server.takeRequest()
+        val second = server.takeRequest()
+        assertTrue(second.body!!.utf8().contains("\"playerType\":\"popout\""))
+        assertEquals(32, second.headers["X-Device-Id"]!!.length)
+        server.takeRequest()
+
+        server.enqueue(MockResponse.Builder().body(token).build())
+        server.enqueue(MockResponse.Builder().body("#EXTM3U").build())
+        resolver.live("other")
+        assertTrue(server.takeRequest().body!!.utf8().contains("\"playerType\":\"popout\""))
+    }
+
+    @Test
+    fun `a copy asked for as a visitor carries neither the login nor its device id`() = runTest {
+        val base = server.url("/").toString().trimEnd('/')
+        val withLogin = PlaybackResolver(OkHttpClient(), gqlUrl = "$base/gql", usherUrl = base, webAuthToken = { "webtoken" })
+        fun answer() = repeat(2) { server.enqueue(MockResponse.Builder().body(if (it == 0) token else "#EXTM3U").build()) }
+        answer()
+        withLogin.live("someone", player = PlayerIdentity("site", "android"))
+        val asUser = server.takeRequest()
+        assertEquals("OAuth webtoken", asUser.headers["Authorization"])
+        assertEquals("site", server.takeRequest().url.queryParameter("player_type"))
+        answer()
+        val copy = withLogin.live("someone", player = PlayerIdentity("autoplay", "android", signedIn = false))
+        val asVisitor = server.takeRequest()
+        assertNull(asVisitor.headers["Authorization"])
+        assertTrue(asVisitor.headers["X-Device-Id"].let { it != null && it != asUser.headers["X-Device-Id"] })
+        assertFalse(copy.authenticated)
+        assertNull(copy.loginRefusal)
+    }
+
+    @Test
+    fun `backup players differ with a login and for the ads a stream starts with`() {
+        val signedIn = PlaybackResolver.backupPlayers(signedIn = true)
+        assertEquals(PlayerIdentity("site", "android"), signedIn.first())
+        assertTrue(signedIn.take(BackupStreams.KEPT_READY).any { !it.signedIn })
+        val visitor = PlaybackResolver.backupPlayers(signedIn = false)
+        assertTrue(visitor.none { it.signedIn })
+        assertEquals(visitor, visitor.distinct())
+        assertEquals("ps4", PlaybackResolver.backupPlayers(signedIn = true, streamStart = true).first().platform)
+    }
+
+    @Test
     fun `sends the twitch_tv login and falls back to anonymous when Twitch rejects it`() = runTest {
         val base = server.url("/").toString().trimEnd('/')
         val withLogin = PlaybackResolver(OkHttpClient(), gqlUrl = "$base/gql", usherUrl = base, webAuthToken = { "webtoken" })
-        server.enqueue(MockResponse.Builder().body("""{"errors":[{"message":"failed integrity check"}],"data":{"streamPlaybackAccessToken":null}}""").build())
+        // As the embedded player, then as the popout one, then without the login.
+        repeat(2) { server.enqueue(MockResponse.Builder().body("""{"errors":[{"message":"failed integrity check"}],"data":{"streamPlaybackAccessToken":null}}""").build()) }
         server.enqueue(MockResponse.Builder().body(token).build())
         server.enqueue(MockResponse.Builder().body("#EXTM3U").build())
 
         val playback = withLogin.live("someone")
-        assertEquals("OAuth webtoken", server.takeRequest().headers["Authorization"])
+        repeat(2) { assertEquals("OAuth webtoken", server.takeRequest().headers["Authorization"]) }
         assertEquals(null, server.takeRequest().headers["Authorization"])
         assertEquals(null, server.takeRequest().headers["Authorization"]) // never to usher
         assertTrue(!playback.authenticated)
@@ -116,27 +174,27 @@ class PlaybackResolverTest {
 
     @Test
     fun `an integrity refusal without the login is reported as such, not as a missing channel`() = runTest {
-        server.enqueue(MockResponse.Builder().body(integrityRefusal).build())
+        repeat(2) { server.enqueue(MockResponse.Builder().body(integrityRefusal).build()) }
         try {
             resolver.live("someone")
             fail("expected IntegrityRequired")
         } catch (_: PlaybackException.IntegrityRequired) {
         }
-        assertEquals(1, server.requestCount) // not asked again with the full query
+        assertEquals(2, server.requestCount) // as either player, not again with the full query
     }
 
     @Test
     fun `integrity refused for the login and then anonymously`() = runTest {
         val base = server.url("/").toString().trimEnd('/')
         val withLogin = PlaybackResolver(OkHttpClient(), gqlUrl = "$base/gql", usherUrl = base, webAuthToken = { "webtoken" })
-        server.enqueue(MockResponse.Builder().body(integrityRefusal).build())
+        repeat(2) { server.enqueue(MockResponse.Builder().body(integrityRefusal).build()) }
         server.enqueue(MockResponse.Builder().body("""{"errors":[{"message":"failed integrity check"}],"data":null}""").build())
         try {
             withLogin.live("someone")
             fail("expected IntegrityRequired")
         } catch (_: PlaybackException.IntegrityRequired) {
         }
-        assertEquals(2, server.requestCount)
+        assertEquals(3, server.requestCount)
     }
 
     private val integrityRefusal =
@@ -177,8 +235,8 @@ class PlaybackResolverTest {
         server.enqueue(MockResponse.Builder().body(token).build())
         server.enqueue(MockResponse.Builder().body("#EXTM3U").build())
 
-        experimentalResolver().live("someone", player = PlaybackResolver.BACKUP_PLAYERS.first())
-        assertTrue(server.takeRequest().body!!.utf8().contains("\"playerType\":\"embed\""))
+        experimentalResolver().live("someone", player = PlayerIdentity("autoplay", "android"))
+        assertTrue(server.takeRequest().body!!.utf8().contains("\"playerType\":\"autoplay\""))
     }
 
     @Test
@@ -205,14 +263,15 @@ class PlaybackResolverTest {
 
     @Test
     fun `Ultraviolet's own token style grabs an integrity token too`() = runTest {
-        server.enqueue(MockResponse.Builder().body(integrityRefusal).build())
+        repeat(2) { server.enqueue(MockResponse.Builder().body(integrityRefusal).build()) }
         server.enqueue(MockResponse.Builder().body(token).build())
         server.enqueue(MockResponse.Builder().body("#EXTM3U").build())
         val grab = FakeIntegrityGrab(null, integrityToken("grabbed"))
 
         grabbingResolver(grab, style = TokenStyle.Ultraviolet).live("someone")
+        // Once, after the other player was refused as well: that takes seconds.
         assertEquals(listOf<Pair<String?, Boolean>>("someone" to false), grab.grabs)
-        assertNull(server.takeRequest().headers["Client-Integrity"])
+        repeat(2) { assertNull(server.takeRequest().headers["Client-Integrity"]) }
         assertEquals("grabbed", server.takeRequest().headers["Client-Integrity"])
     }
 

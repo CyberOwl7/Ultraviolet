@@ -189,7 +189,7 @@ class PlaybackResilienceTest {
             val base = server.url("/").toString().trimEnd('/')
             var now = 0L
             val resolver = PlaybackResolver(OkHttpClient(), gqlUrl = "$base/gql", usherUrl = base)
-            val backups = BackupStreams(resolver, OkHttpClient(), listOf(PlayerIdentity("embed", "web")), clock = { now })
+            val backups = BackupStreams(resolver, OkHttpClient(), { listOf(PlayerIdentity("embed", "web")) }, clock = { now })
             backups.prepare("one")
             backups.prepare("two")
             assertEquals(2, backups.cachedCount)

@@ -147,7 +147,11 @@ class PlaybackResilience(
             DebugLog.error(TAG, "Cause: ${c.javaClass.name} at ${c.stackTrace.take(6).joinToString(" < ")}")
         }
         when {
-            error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> scope.launch { restart(fresh = false) }
+            error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> scope.launch {
+                // Fell out of the playlist (a long pause, ads waited out): the stream itself is fine. Once more
+                // with a new session if that didn't hold.
+                restart(fresh = false, sameSession = attempts == 1)
+            }
             !network.current().online -> {
                 DebugLog.log(TAG, "Offline: waiting for the network before restarting")
                 // Nothing to do until the network is back (followNetwork restarts it then).
@@ -202,15 +206,27 @@ class PlaybackResilience(
      * plays, a second player takes over in step (see [seamlessReload]); otherwise, or when that can't be done, the
      * player loads it again itself (a short rebuffer). A paused stream stays paused, unless the user asked for it to
      * [play].
+     *
+     * [sameSession]: nothing is wrong with the stream itself, so it goes on in the session it has at Twitch
+     * (AdBlocker.keepSession): a new one starts with ads of its own, and an expired token doesn't matter to it.
      */
-    suspend fun reload(fresh: Boolean, seamless: Boolean = true, play: Boolean = false) {
+    suspend fun reload(fresh: Boolean, seamless: Boolean = true, play: Boolean = false, sameSession: Boolean = !fresh) {
         val item = player.currentMediaItem ?: return
-        val updated = if (fresh || tokenExpired(item)) withFreshUrl(item) else item
+        val kept = sameSession && item.streamUrl?.let(adBlocker::keepSession) == true
+        val updated = if (!kept && (fresh || tokenExpired(item))) withFreshUrl(item) else item
         // The fetch took a moment: the stream may have been closed or another channel opened meanwhile.
         if (player.currentMediaItem?.mediaId != item.mediaId) return
         beforeReload()
         val swap = seamlessReload
-        if (seamless && swap != null) swap(updated) { loadAgain(updated, play) } else loadAgain(updated, play)
+        if (seamless && swap != null) {
+            swap(updated) {
+                // The second player may have taken the playlist already.
+                if (kept) updated.streamUrl?.let(adBlocker::keepSession)
+                loadAgain(updated, play)
+            }
+        } else {
+            loadAgain(updated, play)
+        }
     }
 
     /** The item is set anew, also when it is the same: it starts at the current latency target, not the one it had. */
@@ -221,7 +237,7 @@ class PlaybackResilience(
     }
 
     /** After an error: [reload] without the seamless path (the player is stuck). */
-    suspend fun restart(fresh: Boolean, play: Boolean = false) = reload(fresh, seamless = false, play)
+    suspend fun restart(fresh: Boolean, play: Boolean = false, sameSession: Boolean = false) = reload(fresh, seamless = false, play, sameSession)
 
     /**
      * [recoverLatency] once the stream plays again (a switch or reload may still be loading), and the speed control
@@ -242,7 +258,8 @@ class PlaybackResilience(
     fun recoverLatency() {
         if (player.mediaItemCount == 0 || !player.playWhenReady || !player.isCurrentMediaItemLive) return
         if (player.playbackState != Player.STATE_READY) return
-        if (adBlocker.adBreak.value?.mode == AdBreakMode.Paused) return // waiting on purpose
+        // Waiting on purpose, or behind live on purpose.
+        if (adBlocker.adBreak.value?.let { it.mode == AdBreakMode.Paused || it.recording } == true) return
         val (latencyMode, maxSpeed) = mode()
         val behind = speedControl.last?.behindTargetMs ?: return
         val plan = LiveRecovery.plan(latencyMode, behind, player.totalBufferedDuration, maxSpeed, speedControl.keepBufferedMs())

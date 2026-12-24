@@ -205,11 +205,12 @@ class PlaybackService : MediaSessionService() {
             }
         }
         scope.launch {
-            // An ad break: its segments come without prefetch (a higher floor while it lasts); one waited out on
+            // An ad break without the segments still being made (a higher floor while it lasts); one waited out on
             // purpose (Paused) stalls by design, which says nothing about the connection.
             adBlocker.adBreak.collect { brk ->
-                speedControl.ignoreStalls = brk?.mode == AdBreakMode.Paused
-                speedControl.onAdBreak(brk != null)
+                speedControl.ignoreStalls = brk?.mode == AdBreakMode.Paused || brk?.recording == true
+                speedControl.hold = brk?.recording == true
+                speedControl.onAdBreak(brk != null && !brk.atLiveEdge && !brk.recording)
             }
         }
         scope.launch { followChoices() }
@@ -257,7 +258,7 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             adBlocker.restarts.collect { immediate ->
                 if (immediate) {
-                    if (!player.stoppedOnPurpose) resilience.restart(fresh = false)
+                    if (!player.stoppedOnPurpose) resilience.reload(fresh = false, seamless = false)
                 } else {
                     // A blocked break ended; normally playback just continues. Restart only if it got stuck.
                     delay(4_000)
@@ -517,6 +518,7 @@ class PlaybackService : MediaSessionService() {
         val item = player.currentMediaItem ?: return
         // The playlists of both copies have been polled through the same HTTP client, so the connections are warm.
         adSwitch = true
+        adBlocker.keepSession(url)
         player.setMediaItem(withLiveConfiguration(item.withUrl(url)))
         player.prepare()
         player.play()
@@ -535,7 +537,7 @@ class PlaybackService : MediaSessionService() {
             val player = player
             val shouldPlay = player.playWhenReady && player.mediaItemCount > 0 &&
                 player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED &&
-                adBlocker.adBreak.value?.mode != AdBreakMode.Paused
+                adBlocker.adBreak.value.let { it == null || (it.mode != AdBreakMode.Paused && !it.recording) }
             val position = player.currentPosition
             val buffered = player.bufferedPosition
             val action = watchdog.check(shouldPlay, player.isPlaying, position, buffered, android.os.SystemClock.elapsedRealtime())
@@ -569,7 +571,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun rewritePlaylist(url: String, text: String): String {
-        val filtered = adBlocker.process(url, text)
+        val filtered = adBlocker.process(url, text, lowLatency = prefetch)
         val main = !adBlocker.isBackupCopy(url)
         return if ("#EXT-X-STREAM-INF" in filtered) {
             // A new timeline for Media3 (start, reload, switch): its program times start over.
@@ -584,7 +586,7 @@ class PlaybackService : MediaSessionService() {
             // Twitch's declared target duration (6 s) would make the player reload every 6 s: see the function.
             // Segments put back first, so the target duration covers them.
             val out = LowLatencyPlaylist.tightenTargetDuration(
-                playlistTail.hold(url, if (prefetch) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
+                playlistTail.hold("${adBlocker.numbering} $url", if (prefetch) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
             )
             if (main) {
                 val before = programTimes.latestMs
@@ -770,7 +772,9 @@ class PlaybackService : MediaSessionService() {
                 awaitStream()
                 continue
             }
-            val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET }
+            // Not while the stream's recording fills an ad break: its segments sit at the times of the live ones.
+            val timed = adBlocker.adBreak.value?.recording != true
+            val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET && timed }
             val decision = speedControl.last
             val format = player.videoFormat
             val latency = offset?.let(speedControl::latencyMs)
@@ -791,7 +795,7 @@ class PlaybackService : MediaSessionService() {
                 LiveStats(
                     latencyMs = latency,
                     targetMs = decision?.targetMs ?: speedControl.targetMs(),
-                    behindTargetMs = decision?.behindTargetMs ?: latency?.let { it - speedControl.targetMs() },
+                    behindTargetMs = decision?.behindTargetMs?.takeIf { timed } ?: latency?.let { it - speedControl.targetMs() },
                     bufferMs = player.totalBufferedDuration,
                     // Media3 applies the live speed internally: playbackParameters keeps saying 1.0 meanwhile.
                     speed = decision?.speed ?: player.playbackParameters.speed,

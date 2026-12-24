@@ -64,6 +64,8 @@ class LiveSpeedControl(
         private set
     /** Stalls that don't say anything about the connection (an ad break waited out on purpose): not counted. */
     @Volatile var ignoreStalls = false
+    /** What plays is behind live on purpose (an ad break filled from the stream's recording): no catching up, no jumps. */
+    @Volatile var hold = false
     private var lastJumpAt = 0L
 
     /**
@@ -322,6 +324,7 @@ class LiveSpeedControl(
 
     @Synchronized
     override fun getAdjustedPlaybackSpeed(liveOffsetUs: Long, bufferedDurationUs: Long): Float {
+        if (hold) return 1f
         val now = now()
         val bufferedMs = bufferedDurationUs / 1_000
         governor.onBuffer(bufferedMs, now)

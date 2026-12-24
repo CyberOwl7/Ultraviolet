@@ -1,13 +1,17 @@
 package app.ultraviolet.twitch
 
+import app.ultraviolet.twitch.playback.VideoPlayback
 import app.ultraviolet.twitch.playback.VideoPlaybackException
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import kotlinx.coroutines.test.runTest
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -65,6 +69,64 @@ class VideoPlaybackResolverTest {
             fail()
         } catch (e: VideoPlaybackException.NotFound) {
         }
+    }
+
+    /** Answers by address: the video's folder has [files] ("720p60" → its playlist). */
+    private fun folderOf(files: Map<String, String>): MutableList<String> {
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.url.encodedPath
+                asked += path
+                if (path == "/gql") return MockResponse.Builder().body("""{"data":{"video":{"seekPreviewsURL":"${server.url("/abc_folder/storyboards/77-info.json")}"}}}""").build()
+                val file = files[path.removePrefix("/abc_folder/").removeSuffix("/index-dvr.m3u8")] ?: return MockResponse.Builder().code(403).build()
+                return MockResponse.Builder().body(file).build()
+            }
+        }
+        return asked
+    }
+
+    private fun quality(id: String, url: String, more: String = "") =
+        "#EXT-X-STREAM-INF:BANDWIDTH=1,STABLE-VARIANT-ID=\"$id\",VIDEO=\"$id\"$more\n$url"
+
+    @Test fun `a video with ads built in plays from its own files`() = runTest {
+        folderOf(mapOf("chunked" to "#EXTM3U\n#EXTINF:10,\n0.ts\n", "720p60" to "#EXTM3U\n#EXTINF:10,\n0.ts\n", "480p30" to "#EXTM3U\n"))
+        val sent = VideoPlayback(
+            "https://usher.example/vod/v2/77.m3u8",
+            listOf(
+                "#EXTM3U",
+                quality("1080p60", "https://a.playlist.example/v1/vod/x1.m3u8", ",IVS-VARIANT-SOURCE=\"source\""),
+                quality("720p60", "https://a.playlist.example/v1/vod/x2.m3u8"),
+                // Its file has nothing in it, and there is none for the last.
+                quality("480p30", "https://a.playlist.example/v1/vod/x3.m3u8"),
+                quality("360p30", "https://a.playlist.example/v1/vod/x4.m3u8"),
+                quality("audio_only", "https://cdn.example/abc/audio_only/index-dvr.m3u8"),
+            ).joinToString("\n"),
+        )
+        assertTrue(sent.hasAds)
+        val plain = resolver.withoutAds("77", sent)!!
+        val base = server.url("/abc_folder").toString()
+        assertEquals(sent.url, plain.url)
+        assertEquals(
+            listOf(
+                "#EXTM3U",
+                quality("1080p60", "$base/chunked/index-dvr.m3u8", ",IVS-VARIANT-SOURCE=\"source\""),
+                quality("720p60", "$base/720p60/index-dvr.m3u8"),
+                quality("audio_only", "https://cdn.example/abc/audio_only/index-dvr.m3u8"),
+            ).joinToString("\n"),
+            plain.masterPlaylist,
+        )
+    }
+
+    @Test fun `a video without ads, or without files of its own, plays as Twitch sent it`() = runTest {
+        val asked = folderOf(emptyMap())
+        assertNull(resolver.withoutAds("77", VideoPlayback("https://x", "#EXTM3U\n" + quality("720p60", "https://cdn.example/abc/720p60/index-dvr.m3u8"))))
+        assertEquals(emptyList<String>(), asked)
+        assertNull(resolver.withoutAds("77", VideoPlayback("https://x", "#EXTM3U\n" + quality("720p60", "https://a.example/v1/vod/x.m3u8"))))
+    }
+
+    @Test fun `muted parts are asked for as Twitch has them`() {
+        assertEquals("#EXTINF:10,\n4.ts\n#EXTINF:10,\n5-muted.ts", VideoPlaybackResolver.mutedParts("#EXTINF:10,\n4.ts\n#EXTINF:10,\n5-unmuted.ts"))
     }
 
     @Test fun `a clip's files come signed, best first`() = runTest {
