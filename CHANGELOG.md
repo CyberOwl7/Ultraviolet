@@ -8,6 +8,61 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.8.45] – 2026-12-24
+
+### Added
+- **Delete your own chat messages** in your channel and where you moderate: swipe one to the left or hold it, then tap Delete.
+  Twitch doesn't offer this to viewers.
+- **Automatic backups** (Settings › Backup & restore): choose a folder and a backup is saved there once a day when something
+  changed. The files stay when the app is uninstalled; after a reinstall, choose the folder again and tap one to restore it.
+  A notification tells you when backups have been failing for days.
+- **Sound for muted parts of past videos** (Settings › Playback › Past videos): where Twitch muted a video for its music, the
+  app plays the original sound as long as Twitch's servers still have it, usually for half a day to a day after the
+  stream, on some channels for weeks. A video you save in that time keeps its sound for good.
+- "Twitch muted this part" shows when there is no sound left to play.
+- **Copies on this phone** (Settings › Backup & restore): the app keeps a copy of your settings, lists, moderation notes and
+  watch stats once a day, and before a logout or a restore. Tap one to go back to it.
+- Backups now have your moderation notes, watch stats, night mode and where you left off in videos.
+- **Ad breaks go on from the stream's recording** when Twitch has no ad-free copy of it: about 20 seconds behind live, then
+  back to live after the ads. Until now the picture stood still for the whole break.
+- **Past broadcasts without built-in ads:** Twitch has started to put ads into some replays. With Block ads on, they play
+  without them.
+
+### Changed
+- **Ad-free copies** are asked for in the order that has the fewest ads on Twitch now, so a break is skipped sooner when you
+  aren't logged in to twitch.tv.
+- A restore checks the file first, leaves out damaged parts, and undoes itself if the app keeps closing with it.
+- A saved backup is read back to make sure it is whole.
+- Deleting a download, a moderation note or the kept chat messages, and resetting the data use counts, asks first.
+- Highlights and filters: regular expressions and words with many `*` that could make chat stand still aren't used. Settings lists them.
+- **Smoother ad breaks:** the ad-free copy takes over and hands back at the exact moment, so nothing repeats or is missing and
+  you stay as close to live as before. More copies are tried, and the likeliest are ready before a break starts.
+- **Fewer ads to begin with:** streams are asked for in a way Twitch starts with ads less often, and reloading one no longer
+  brings new ads.
+- **Ad notes stay out of the way:** one small line at the bottom of the picture, and only when it really stands still. This goes
+  for the mini player and multi-view, too.
+- Blocked ads are no longer downloaded in the background. Your watch time is reported as before, through ad breaks too.
+
+### Fixed
+- A damaged settings file no longer keeps the app from starting. It comes back from the last copy.
+- Offline videos are no longer deleted when their list gets damaged or lost.
+- A short fault of Android's key storage no longer logs you out of everything for good.
+- Watch stats and chat history survive a phone clock that is wrong for a while.
+- Lists the app can't read in full keep what can be read, and the rest is kept aside.
+- Whispers of the last account are deleted at a login with another one also when its login had expired.
+
+### Security
+- Updates without a checksum from GitHub aren't installed.
+- A restored file can't turn on sending streams through someone else's server.
+- Answers without an end from emote, chat log and other services can no longer use up the phone's memory.
+
+### Developer
+- The tests for damaged settings files and stored lists pass on Windows too, so publishing from a PC works again. The app
+  itself wasn't affected.
+- The `.cmd` files in `scripts/` report a failure to the program that started them; they said 0 after waiting for a key.
+- `make-key` makes the key's password with the system's cryptographic random numbers, and keeps an old password file whose
+  key is missing.
+
 ## [1.8.44] – 2026-12-23
 
 ### Added
