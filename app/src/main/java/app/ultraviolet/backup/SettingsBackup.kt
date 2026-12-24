@@ -19,7 +19,8 @@ import java.util.zip.ZipOutputStream
  * Settings › Backup & restore. Android backups are off for this app (the login is encrypted with a Keystore key a
  * restore can't bring back), so a reinstall or a new phone started from nothing. This saves the app's settings and
  * lists to one file (a zip of its DataStore files and the [EXTRAS]) and puts them back from it. The user keeps such a file
- * wherever they like; the app also keeps some itself, on the phone (storage/SafetyCopies).
+ * wherever they like; the app also keeps some itself, on the phone (storage/SafetyCopies),
+ * and saves one a day to a folder the user picked ([FolderBackups]).
  *
  * - In it: every DataStore in `files/datastore` except [NEVER] (logins and tokens, caches), the moderation notes, the
  *   watch time and where videos were left. Values encrypted with the Keystore key (the token proxy and OBS passwords)

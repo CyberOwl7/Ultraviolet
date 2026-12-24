@@ -91,7 +91,11 @@ class SafetyCopies(private val dir: File) {
          */
         fun keep(copies: List<Copy>): List<Copy> {
             val (daily, others) = copies.partition { it.reason == Reason.Daily }
-            return (daily.take(3) + daily.distinctBy { it.atMs / WEEK_MS }.take(4) + others.take(3)).distinct()
+            return (daily(daily) { it.atMs } + others.take(3)).distinct()
         }
+
+        /** The daily ones of [keep], also for the backups in a folder (backup/FolderCopies). */
+        fun <T> daily(copies: List<T>, atMs: (T) -> Long): List<T> =
+            (copies.take(3) + copies.distinctBy { atMs(it) / WEEK_MS }.take(4)).distinct()
     }
 }

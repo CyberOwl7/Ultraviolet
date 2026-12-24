@@ -112,7 +112,7 @@
         <item quantity="other">%1$d channels went live</item>
     </plurals>
     <string name="settings_page_backup">Backup &amp; restore</string>
-    <string name="settings_page_backup_summary">Save your settings and lists to a file, or put them back from one</string>
+    <string name="settings_page_backup_summary">Save your settings and lists to a file, by itself every day if you like, or put them back from one</string>
     <string name="backup_title">Settings backup</string>
     <string name="backup_summary">One file with your settings, saved channels, multi-view, watch streak and auto-lurk lists, muted channels, chat filters, emote favorites, moderation notes, watch stats and the like. Keep it somewhere other than this phone: it is what is left if the phone gets lost or the app is uninstalled. Not in it: your Twitch and twitch.tv logins (log in again after a restore), passwords, which only this install can read, user scripts and downloaded videos. Restoring replaces those settings and restarts the app; moderation notes are added to the ones here.</string>
     <string name="backup_save">Save a backup</string>
@@ -135,8 +135,26 @@
     </plurals>
     <string name="backup_undone">The app kept closing with the restored backup, so everything is back as it was before.</string>
     <string name="backup_not_restored">Not restored: there is no room for a copy of what is on the phone now. Nothing was changed.</string>
+    <string name="folder_backup">Automatic backups</string>
+    <string name="folder_backup_summary">Once a day, when something changed, a backup is saved to a folder you choose. Uninstalling the app leaves the files there. The last three are kept, and one for each of four weeks; those of another phone or an earlier install are never deleted. After a reinstall, choose the folder again and tap a backup to restore it.</string>
+    <string name="folder_backup_choose">Choose a folder</string>
+    <string name="folder_backup_change">Change folder</string>
+    <string name="folder_backup_now">Back up now</string>
+    <string name="folder_backup_off">Turn off</string>
+    <string name="folder_backup_folder">Folder: %1$s</string>
+    <string name="folder_backup_last">Up to date as of %1$s</string>
+    <string name="folder_backup_busy">Saving…</string>
+    <string name="folder_backup_on_phone">This folder is on the phone, so it gets lost with the phone. To be safe from that too, let a sync app copy it elsewhere, or choose a folder of a cloud app that offers one here (Nextcloud does; many others don\'t).</string>
+    <string name="folder_backup_no_folder">The folder can\'t be reached. It may have been moved or deleted, or its app isn\'t there. Choose it again.</string>
+    <string name="folder_backup_not_saved">The last backup couldn\'t be saved. Is there room left in the folder? It is tried again in a few hours.</string>
+    <string name="folder_backup_not_chosen">That folder can\'t be used (%1$s). Choose another one.</string>
+    <string name="folder_backup_mine">From this phone</string>
+    <string name="folder_backup_other">From another phone or an earlier install</string>
+    <string name="folder_backup_channel">Backups</string>
+    <string name="folder_backup_failing">Automatic backups don\'t work</string>
+    <string name="folder_backup_failing_text">None could be saved for days. See Settings › Backup &amp; restore.</string>
     <string name="backup_copies">Copies on this phone</string>
-    <string name="backup_copies_summary">Made by itself once a day while you use the app, and before a logout or a restore. Tap one to go back to it. They go when the app is uninstalled, so save a backup file too.</string>
+    <string name="backup_copies_summary">Made by itself once a day while you use the app, and before a logout or a restore. Tap one to go back to it. They go when the app is uninstalled, so have backups saved to a folder too.</string>
     <string name="backup_copies_none">None yet: the first one is made soon after the app starts.</string>
     <string name="backup_copy_daily">Daily copy</string>
     <string name="backup_copy_restore">Before a restore</string>

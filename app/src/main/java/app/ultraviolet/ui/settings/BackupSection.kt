@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,12 +29,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.backup.CopyKeeper
+import app.ultraviolet.backup.FolderBackups
+import app.ultraviolet.backup.FolderCopies
+import app.ultraviolet.backup.FolderState
 import app.ultraviolet.backup.SettingsBackup
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.settings.AppDateTime
@@ -56,6 +61,7 @@ import javax.inject.Inject
 class BackupViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val keeper: CopyKeeper,
+    private val folderBackups: FolderBackups,
 ) : ViewModel() {
     sealed interface Status {
         data class Saved(val count: Int) : Status
@@ -75,8 +81,45 @@ class BackupViewModel @Inject constructor(
 
     private val backup get() = keeper.backup
 
+    /** The automatic backups' folder as it is now. */
+    data class Folder(val name: String? = null, val files: List<FolderCopies.Entry> = emptyList())
+
+    val folderState: StateFlow<FolderState?> = folderBackups.state
+    private val _folder = MutableStateFlow(Folder())
+    val folder: StateFlow<Folder> = _folder.asStateFlow()
+    private val _saving = MutableStateFlow(false)
+    val saving: StateFlow<Boolean> = _saving.asStateFlow()
+    /** Why the folder just picked can't be used. */
+    private val _refused = MutableStateFlow<String?>(null)
+    val refused: StateFlow<String?> = _refused.asStateFlow()
+
     init {
         viewModelScope.launch { readCopies() }
+        viewModelScope.launch { folderBackups.load() }
+    }
+
+    /** What is in the folder may change elsewhere: read when the section shows and after every backup. */
+    suspend fun readFolder() {
+        _folder.value = Folder(folderBackups.folderName(), folderBackups.files())
+    }
+
+    fun chooseFolder(uri: Uri) = withFolder { folderBackups.choose(uri) }
+
+    fun backUpNow() = withFolder { folderBackups.save(force = true) }
+
+    fun turnFolderOff() = withFolder { folderBackups.turnOff() }
+
+    private fun withFolder(work: suspend () -> Unit) {
+        if (_saving.value) return
+        _saving.value = true
+        viewModelScope.launch {
+            _refused.value = null
+            try {
+                catching { work() }.orElse { _refused.value = it.javaClass.simpleName }
+            } finally {
+                _saving.value = false
+            }
+        }
     }
 
     private suspend fun readCopies() {
@@ -145,6 +188,7 @@ class BackupViewModel @Inject constructor(
 /** Settings › Backup & restore (backup/SettingsBackup.kt). */
 internal fun LazyListScope.backupSettings() {
     item { BackupSection() }
+    item { FolderSection() }
     item { CopiesSection() }
 }
 
@@ -186,6 +230,54 @@ private fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
         )
     }
 }
+
+/** Automatic backups to a folder (backup/FolderBackups). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FolderSection(vm: BackupViewModel = hiltViewModel()) {
+    val state by vm.folderState.collectAsStateWithLifecycle()
+    val folder by vm.folder.collectAsStateWithLifecycle()
+    val saving by vm.saving.collectAsStateWithLifecycle()
+    val refused by vm.refused.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(vm::chooseFolder) }
+    LaunchedEffect(state?.folder, state?.last, state?.savedAt, state?.problem) { vm.readFolder() }
+    Column {
+        Label(stringResource(R.string.folder_backup), stringResource(R.string.folder_backup_summary))
+        val s = state ?: return@Column
+        val uri = s.folder
+        if (uri != null) {
+            folder.name?.let { Hint(stringResource(R.string.folder_backup_folder, it)) }
+            val saved = s.savedAt
+            when {
+                saving -> Hint(stringResource(R.string.folder_backup_busy))
+                s.problem == FolderState.Problem.NoFolder -> Hint(stringResource(R.string.folder_backup_no_folder), error = true)
+                s.problem == FolderState.Problem.NotSaved -> Hint(stringResource(R.string.folder_backup_not_saved), error = true)
+            }
+            if (saved != null) Hint(stringResource(R.string.folder_backup_last, AppDateTime.full(context, saved)))
+            if (FolderBackups.onPhone(uri)) Hint(stringResource(R.string.folder_backup_on_phone))
+        }
+        refused?.let { Hint(stringResource(R.string.folder_backup_not_chosen, it), error = true) }
+        FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (uri == null) {
+                Button(onClick = { pick.launch(null) }, enabled = !saving) { Text(stringResource(R.string.folder_backup_choose)) }
+            } else {
+                Button(onClick = { vm.backUpNow() }, enabled = !saving) { Text(stringResource(R.string.folder_backup_now)) }
+                OutlinedButton(onClick = { pick.launch(null) }, enabled = !saving) { Text(stringResource(R.string.folder_backup_change)) }
+                TextButton(onClick = { vm.turnFolderOff() }, enabled = !saving) { Text(stringResource(R.string.folder_backup_off)) }
+            }
+        }
+        if (uri != null) {
+            folder.files.take(FILES_SHOWN).forEach { f ->
+                val from = if (f.tag == s.tag) R.string.folder_backup_mine else R.string.folder_backup_other
+                LinkRow(AppDateTime.full(context, f.atMs), stringResource(from)) { vm.stage(f.id.toUri()) }
+            }
+        }
+    }
+}
+
+/** Older ones, of phones and installs gone by, are still in the folder for "Restore…". */
+private const val FILES_SHOWN = 12
 
 /** What the app keeps by itself (backup/CopyKeeper). */
 @Composable

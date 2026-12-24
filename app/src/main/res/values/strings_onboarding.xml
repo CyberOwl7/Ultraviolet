@@ -39,7 +39,7 @@
     <string name="tip_auto_lurk">Hold a channel on the Following page and add it to the auto-lurk list: the app then keeps your watch streak there going in the background.</string>
     <string name="tip_quick_tile">Add the Auto-lurk tile to Quick Settings to start and stop it without opening the app.</string>
     <string name="tip_own_channel">Tap your account picture at the top to open your own channel. Hold it for the menu.</string>
-    <string name="tip_backup">Settings › Backup &amp; restore saves your settings and lists to a file, for a new phone or a fresh install.</string>
+    <string name="tip_backup">Settings › Backup &amp; restore saves your settings and lists to a file, every day by itself if you choose a folder, for a new phone or a fresh install.</string>
     <string name="tip_refresh">Pull a list down to refresh it.</string>
     <string name="tip_earlier_chat">Load earlier messages, at the top of a channel\'s chat, reaches back further than what you saw yourself.</string>
 </resources>
