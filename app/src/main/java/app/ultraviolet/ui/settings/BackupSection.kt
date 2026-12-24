@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,18 +20,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
+import app.ultraviolet.backup.CopyKeeper
 import app.ultraviolet.backup.SettingsBackup
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.settings.AppDateTime
+import app.ultraviolet.storage.SafetyCopies
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
+import app.ultraviolet.ui.common.ConfirmDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -39,45 +49,66 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
-class BackupViewModel @Inject constructor(@ApplicationContext private val context: Context) : ViewModel() {
+class BackupViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val keeper: CopyKeeper,
+) : ViewModel() {
     sealed interface Status {
         data class Saved(val count: Int) : Status
-        data class Staged(val count: Int) : Status
+        /** The file doesn't hold what was written to it. */
+        data object NotWhole : Status
+        /** [damaged] more parts of it can't be used. */
+        data class Staged(val count: Int, val damaged: Int) : Status
         data object NotABackup : Status
         data class Failed(val message: String) : Status
     }
 
     private val _status = MutableStateFlow<Status?>(null)
     val status: StateFlow<Status?> = _status.asStateFlow()
+    private val _copies = MutableStateFlow<List<SafetyCopies.Copy>>(emptyList())
+    /** The copies kept on the phone, newest first. */
+    val copies: StateFlow<List<SafetyCopies.Copy>> = _copies.asStateFlow()
 
-    private val dataStores get() = File(context.filesDir, "datastore")
-    /** Unpacked from the picked file, waiting for the user's yes. Nothing reads it at start. */
-    private val staging get() = File(context.filesDir, "restore_pending")
-    /** What the next start puts in place (UltravioletApp.onCreate): only a restore the user confirmed. */
-    private val confirmed get() = File(context.filesDir, "restore")
+    private val backup get() = keeper.backup
+
+    init {
+        viewModelScope.launch { readCopies() }
+    }
+
+    private suspend fun readCopies() {
+        _copies.value = withContext(Dispatchers.IO) { backup.copies.list() }
+    }
 
     fun fileName(): String = "ultraviolet-backup-${LocalDate.now()}.zip"
 
     fun export(uri: Uri) = viewModelScope.launch {
-        _status.value = runCatching {
+        _status.value = catching {
+            val (bytes, count) = keeper.forFile()
             withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri, "wt")!!.use { SettingsBackup.export(dataStores, it, BuildConfig.VERSION_NAME) }
+                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+                // A full disk or a cloud folder's app can lose the end of it without a word: noticed now, not when it
+                // is needed. (One that can't be read back at once isn't known to be wrong.)
+                val written = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                if (written != null && !written.contentEquals(bytes)) Status.NotWhole else Status.Saved(count)
             }
-        }.fold({ DebugLog.log("backup", "Backup saved (${it.size} stores)"); Status.Saved(it.size) }, { Status.Failed(it.javaClass.simpleName) })
+        }.orElse { Status.Failed(it.javaClass.simpleName) }
+        DebugLog.log("backup", "Backup: ${_status.value}")
     }
 
-    fun stage(uri: Uri) = viewModelScope.launch {
-        _status.value = runCatching {
-            withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)!!.use { SettingsBackup.stage(it, staging) } }
-        }.fold(
+    fun stage(uri: Uri) = stage { SettingsBackup.stage(context.contentResolver.openInputStream(uri)!!, backup.staging, current = backup.stores) }
+
+    /** One of the phone's own copies. */
+    fun stage(copy: SafetyCopies.Copy) = stage { SettingsBackup.stage(copy.file.inputStream(), backup.staging, onPhone = true) }
+
+    private fun stage(read: () -> SettingsBackup.StageResult) = viewModelScope.launch {
+        _status.value = catching { withContext(Dispatchers.IO) { read() } }.fold(
             { r ->
                 when (r) {
-                    is SettingsBackup.StageResult.Ok -> Status.Staged(r.stores.size)
+                    is SettingsBackup.StageResult.Ok -> Status.Staged(r.parts.size, r.damaged)
                     SettingsBackup.StageResult.NotABackup, SettingsBackup.StageResult.Empty -> Status.NotABackup
                 }
             },
@@ -91,34 +122,30 @@ class BackupViewModel @Inject constructor(@ApplicationContext private val contex
      * False, with a note, when they couldn't be handed over.
      */
     fun confirmRestore(): Boolean {
-        val ok = runCatching {
-            confirmed.deleteRecursively()
-            staging.renameTo(confirmed)
-        }.getOrDefault(false)
+        val ok = runCatching { backup.confirm() }.isSuccess
         if (!ok) {
-            runCatching { staging.deleteRecursively() }
+            runCatching { backup.cancel() }
             _status.value = Status.Failed("restore")
         }
         return ok
     }
 
-    /** The staged restore isn't wanted after all. */
+    /** The staged restore isn't wanted after all (or it is confirmed, but the restart didn't happen). */
     fun cancelRestore() = viewModelScope.launch {
-        withContext(Dispatchers.IO) {
-            staging.deleteRecursively()
-            confirmed.deleteRecursively() // confirmed, but the restart didn't happen
-        }
+        withContext(Dispatchers.IO) { backup.cancel() }
         _status.value = null
     }
 
-    fun shown() {
-        if (_status.value !is Status.Staged) _status.value = null
+    fun deleteCopies() = viewModelScope.launch {
+        withContext(Dispatchers.IO) { backup.deleteCopies() }
+        readCopies()
     }
 }
 
 /** Settings › Backup & restore (backup/SettingsBackup.kt). */
 internal fun LazyListScope.backupSettings() {
     item { BackupSection() }
+    item { CopiesSection() }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -135,7 +162,8 @@ private fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
             OutlinedButton(onClick = { open.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) { Text(stringResource(R.string.backup_restore)) }
         }
         when (val s = status) {
-            is BackupViewModel.Status.Saved -> Hint(stringResource(R.string.backup_saved, s.count))
+            is BackupViewModel.Status.Saved -> Hint(pluralStringResource(R.plurals.backup_saved, s.count, s.count))
+            BackupViewModel.Status.NotWhole -> Hint(stringResource(R.string.backup_not_whole), error = true)
             BackupViewModel.Status.NotABackup -> Hint(stringResource(R.string.backup_not_a_backup), error = true)
             is BackupViewModel.Status.Failed -> Hint(stringResource(R.string.backup_failed, s.message), error = true)
             else -> Unit
@@ -145,11 +173,52 @@ private fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
         AlertDialog(
             onDismissRequest = { vm.cancelRestore() },
             title = { Text(stringResource(R.string.backup_restore_title)) },
-            text = { Text(stringResource(R.string.backup_restore_text, s.count)) },
+            text = {
+                Text(
+                    listOfNotNull(
+                        pluralStringResource(R.plurals.backup_restore_text, s.count, s.count),
+                        if (s.damaged > 0) pluralStringResource(R.plurals.backup_restore_damaged, s.damaged, s.damaged) else null,
+                    ).joinToString("\n\n"),
+                )
+            },
             confirmButton = { TextButton(onClick = { if (vm.confirmRestore()) restart(context) }) { Text(stringResource(R.string.backup_restart)) } },
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** What the app keeps by itself (backup/CopyKeeper). */
+@Composable
+private fun CopiesSection(vm: BackupViewModel = hiltViewModel()) {
+    val copies by vm.copies.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var deleting by remember { mutableStateOf(false) }
+    Column {
+        Label(stringResource(R.string.backup_copies), stringResource(R.string.backup_copies_summary))
+        if (copies.isEmpty()) Hint(stringResource(R.string.backup_copies_none))
+        copies.forEach { c -> LinkRow(AppDateTime.full(context, c.atMs), stringResource(reasonLabel(c.reason))) { vm.stage(c) } }
+        if (copies.isNotEmpty()) {
+            OutlinedButton(onClick = { deleting = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(stringResource(R.string.backup_copies_delete))
+            }
+        }
+    }
+    if (deleting) {
+        ConfirmDialog(
+            stringResource(R.string.backup_copies_delete),
+            stringResource(R.string.backup_copies_delete_text),
+            stringResource(R.string.delete),
+            onConfirm = { vm.deleteCopies() },
+            onDismiss = { deleting = false },
+        )
+    }
+}
+
+@StringRes
+private fun reasonLabel(reason: SafetyCopies.Reason): Int = when (reason) {
+    SafetyCopies.Reason.Daily -> R.string.backup_copy_daily
+    SafetyCopies.Reason.Restore -> R.string.backup_copy_restore
+    SafetyCopies.Reason.Logout -> R.string.backup_copy_logout
 }
 
 /** Starts the app anew, so the staged restore goes in before any setting is read (UltravioletApp.onCreate). */

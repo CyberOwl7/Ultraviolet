@@ -6,8 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dateTimeSettings by preferencesDataStore("date_time")
+private val Context.dateTimeSettings by guardedDataStore("date_time")
 
 /** 12 or 24 hours: the phone's (Android's setting), or always one of them. */
 enum class TimeFormat { System, H24, H12 }

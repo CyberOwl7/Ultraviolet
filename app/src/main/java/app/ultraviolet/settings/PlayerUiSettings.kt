@@ -5,7 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.playback.QualityPreference
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.playerUiSettings by preferencesDataStore("player_ui")
+private val Context.playerUiSettings by guardedDataStore("player_ui")
 
 /** How the video fills the player. */
 enum class ResizeMode {

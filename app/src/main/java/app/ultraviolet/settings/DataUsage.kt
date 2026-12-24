@@ -6,6 +6,7 @@ import android.os.Process
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.NetworkMonitor
+import app.ultraviolet.storage.SafeFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +65,7 @@ class DataUsage @Inject constructor(
     private val network: NetworkMonitor,
     @AppScope private val scope: CoroutineScope,
 ) {
-    private val file = File(context.filesDir, "data_usage.json")
+    private val file = SafeFile(File(context.filesDir, "data_usage.json"))
     private val json = Json { ignoreUnknownKeys = true }
     private val uid = Process.myUid()
     private val _log = MutableStateFlow(UsageLog())
@@ -85,7 +86,7 @@ class DataUsage @Inject constructor(
 
     private suspend fun run() {
         _log.value = withContext(Dispatchers.IO) {
-            runCatching { if (file.exists()) json.decodeFromString<UsageLog>(file.readText()) else UsageLog() }.getOrDefault(UsageLog())
+            file.readOrSetAside { json.decodeFromString<UsageLog>(it) } ?: UsageLog()
         }
         _today.value = _log.value.on(LocalDate.now())
         var last = counted() ?: run {
@@ -118,7 +119,7 @@ class DataUsage @Inject constructor(
                 sinceSave = 0
                 unsaved = false
                 val snapshot = _log.value
-                withContext(Dispatchers.IO) { runCatching { file.writeText(json.encodeToString(UsageLog.serializer(), snapshot)) } }
+                withContext(Dispatchers.IO) { runCatching { file.write(json.encodeToString(UsageLog.serializer(), snapshot)) } }
             }
         }
     }

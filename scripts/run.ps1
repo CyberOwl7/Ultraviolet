@@ -281,6 +281,20 @@ function Initialize-Sdk {
 }
 function Initialize-Toolchain { Initialize-Jdk; Initialize-Sdk }
 
+# 32 letters and digits (safe in every shell) from the system's random numbers for secrets; Get-Random isn't meant for those.
+function New-Password {
+  $chars = [char[]]((48..57) + (65..90) + (97..122))
+  $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $byte = New-Object byte[] 1
+  $password = ""
+  while ($password.Length -lt 32) {
+    $random.GetBytes($byte)
+    if ($byte[0] -lt 248) { $password += $chars[$byte[0] % 62] }   # 248 = 4 x 62: each as likely as the others
+  }
+  $random.Dispose()
+  return $password
+}
+
 # --- Release key ------------------------------------------------------------------------------------------------
 # Creates the release signing key at ~/.android/ultraviolet-release.jks with a random password saved next to it.
 # A phone only accepts updates signed with the key of the version it has, so an existing key is never replaced
@@ -303,12 +317,13 @@ function New-ReleaseKey([bool]$onlyIfMissing) {
     Write-Host "key of the version they have. If you have the key somewhere (a backup, another PC), answer N and copy"
     Write-Host "ultraviolet-release.jks and ultraviolet-release.password.txt into $KeyDir instead."
     if ((Ask "Create a NEW release key now? (y/N)") -notmatch "^[yY]") { Write-Host "No key created."; return $false }
+    # A password without its key: the key may still turn up in a backup, and is lost for good without it.
+    if (Test-Path $PwFile) { Move-Item $PwFile (Join-Path $KeyDir "ultraviolet-release-OLD-$(Get-Date -Format "yyyy-MM-dd-HHmmss").password.txt") }
   }
   if (-not (Has keytool)) { Initialize-Jdk | Out-Host }   # keytool comes with the JDK
   if (-not (Has keytool)) { throw "keytool (part of a JDK) not found. Install a JDK 17+ (run.ps1 setup does on Windows), then run this again." }
   New-Item -ItemType Directory -Force $KeyDir | Out-Null
-  $chars = (48..57) + (65..90) + (97..122)   # letters and digits only, so it is safe in every shell
-  $password = -join ($chars | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+  $password = New-Password
   $ErrorActionPreference = "Continue"   # keytool writes progress/warnings to stderr; that is not an error
   $out = & keytool -genkeypair -v -keystore $Jks -alias $KeyAlias -keyalg RSA -keysize 4096 -validity 10000 `
     -storetype PKCS12 -storepass $password -keypass $password -dname "CN=Ultraviolet, O=Ultraviolet" 2>&1 | Out-String

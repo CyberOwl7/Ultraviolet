@@ -11,9 +11,9 @@ import androidx.core.net.toUri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.R
 import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.autoLurkStore by preferencesDataStore("auto_lurk")
+private val Context.autoLurkStore by guardedDataStore("auto_lurk")
 
 /**
  * The background lurk for watch streaks: on/off and how long one lurk lasts. On until the user turns it off; it only

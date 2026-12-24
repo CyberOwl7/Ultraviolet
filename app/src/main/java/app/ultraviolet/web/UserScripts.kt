@@ -4,11 +4,13 @@ import android.content.Context
 import android.webkit.WebView
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.SafeFile
+import app.ultraviolet.storage.guardedDataStore
+import app.ultraviolet.twitch.text
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +32,7 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.userScripts by preferencesDataStore("user_scripts")
+private val Context.userScripts by guardedDataStore("user_scripts")
 
 /** One `domains##+js(name, args…)` line. Empty [domains]: every page. */
 data class ScriptRule(val domains: List<String>, val name: String, val args: List<String>)
@@ -121,6 +123,13 @@ class UserScripts @Inject constructor(
 
     private suspend fun rebuild(download: Boolean) = rebuilding.withLock { rebuildNow(download) }
 
+    /** Whole or not at all: half a script list would run as one. */
+    private fun keep(text: String, file: File) {
+        val fresh = File(file.path + ".tmp")
+        SafeFile.writeWhole(fresh, text.toByteArray())
+        SafeFile.replace(fresh, file)
+    }
+
     private suspend fun rebuildNow(download: Boolean) = withContext(Dispatchers.IO) {
         val p = context.userScripts.data.first()
         val rules = parse(p[rulesKey].orEmpty())
@@ -134,7 +143,7 @@ class UserScripts @Inject constructor(
             if (download || !file.exists()) {
                 val problem = runCatching {
                     http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                        if (r.isSuccessful) { file.writeText(r.body.string()); null } else "HTTP ${r.code}"
+                        if (r.isSuccessful) { keep(r.body.text(), file); null } else "HTTP ${r.code}"
                     }
                 }.getOrElse { it.javaClass.simpleName } // the kind only: the exception's text names the list's address
                 if (problem != null) {

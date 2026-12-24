@@ -3,8 +3,8 @@ package app.ultraviolet.ui.chat
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dismissedStore by preferencesDataStore("dismissed_banners")
+private val Context.dismissedStore by guardedDataStore("dismissed_banners")
 
 /**
  * Banners dismissed over the chat (Shared Chat, polls, predictions, hype trains, pins), by event ID, so the same

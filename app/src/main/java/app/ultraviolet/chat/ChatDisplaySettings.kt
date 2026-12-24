@@ -7,8 +7,8 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.settings.enumOr
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.chat.NoticeCategory
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.chatDisplay by preferencesDataStore("chat_display")
+private val Context.chatDisplay by guardedDataStore("chat_display")
 
 /** When each chat line shows the time it was sent. */
 enum class TimestampStyle { None, Minutes, Seconds, WithDate }

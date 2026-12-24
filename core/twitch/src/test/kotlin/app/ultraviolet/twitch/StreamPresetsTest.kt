@@ -3,6 +3,7 @@ package app.ultraviolet.twitch
 import app.ultraviolet.twitch.stream.StreamPreset
 import app.ultraviolet.twitch.stream.StreamPresets
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +24,9 @@ class StreamPresetsTest {
     fun `reads older or newer data without crashing`() {
         assertEquals(emptyList<StreamPreset>(), StreamPresets.decode(null))
         assertEquals(emptyList<StreamPreset>(), StreamPresets.decode("not json"))
+        // Told apart, so that what can't be read isn't written over.
+        assertEquals(emptyList<StreamPreset>(), StreamPresets.decodeOrNull(null))
+        assertNull(StreamPresets.decodeOrNull("not json"))
         // Fields added by a later version are ignored, missing optional ones get defaults.
         val decoded = StreamPresets.decode("""{"version":2,"presets":[{"name":"A","title":"T","color":"#fff"}],"extra":true}""")
         assertEquals(listOf(StreamPreset("A", "T")), decoded)

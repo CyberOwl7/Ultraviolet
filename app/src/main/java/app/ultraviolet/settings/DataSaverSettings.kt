@@ -5,9 +5,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.NetworkMonitor
+import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +22,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dataSaverSettings by preferencesDataStore("data_saver")
+private val Context.dataSaverSettings by guardedDataStore("data_saver")
 
 /** What the app does on mobile data or another metered connection (a hotspot, Wi-Fi marked as metered). */
 enum class MeteredAction {

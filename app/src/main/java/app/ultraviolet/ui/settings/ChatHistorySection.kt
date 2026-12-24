@@ -32,6 +32,7 @@ import app.ultraviolet.chat.ChatHistoryPrefs
 import app.ultraviolet.chat.ChatHistorySettings
 import app.ultraviolet.chat.ChatLog
 import app.ultraviolet.twitch.chat.ChatLogArchive
+import app.ultraviolet.ui.common.ConfirmDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -140,8 +141,13 @@ private fun ChatHistorySection(vm: ChatHistorySettingsViewModel = hiltViewModel(
         }
         val count = stored
         if (count != null && count > 0) {
-            OutlinedButton(onClick = vm::clear, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Text(pluralStringResource(R.plurals.chat_history_clear, count, count))
+            var clearing by remember { mutableStateOf(false) }
+            val label = pluralStringResource(R.plurals.chat_history_clear, count, count)
+            if (clearing) {
+                ConfirmDialog(label, stringResource(R.string.chat_history_clear_text), stringResource(R.string.delete), onConfirm = { vm.clear() }, onDismiss = { clearing = false })
+            }
+            OutlinedButton(onClick = { clearing = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Text(label)
             }
         }
     }

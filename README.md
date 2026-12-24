@@ -181,8 +181,8 @@ In channels you moderate (or your own):
 ### Make it yours
 
 - Light, dark or system theme, wallpaper colours, **pure black** for OLED screens, fonts, text and screen size.
-- A Settings search, **backup and restore** of settings and lists, and a debug report you can share (secrets
-  removed).
+- A Settings search, **backup and restore** of settings, lists, moderation notes and watch stats (with daily copies
+  on the phone to go back to), and a debug report you can share (secrets removed).
 - A short **intro** on first start and **tips** at the end of the Following and Browse lists (both can be turned
   off or shown again in Settings › Appearance).
 - **Continue without login:** watch, read chat and browse without a Twitch account.

@@ -1,13 +1,12 @@
 package app.ultraviolet.session
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.gql.IntegrityToken
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,7 +43,7 @@ class IntegrityTokenStore @Inject constructor(
     /** A copied token, the twitch.tv account it belongs to and when it was copied (epoch millis). */
     data class Copied(val token: IntegrityToken, val login: String?, val copiedAt: Long)
 
-    private val store = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("integrity_test") }
+    private val store = guardedDataStore(context, "integrity_test")
     private val enabledKey = booleanPreferencesKey("enabled")
     private val copiedKey = stringPreferencesKey("copied")
 

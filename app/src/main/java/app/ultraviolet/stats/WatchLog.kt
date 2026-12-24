@@ -44,8 +44,9 @@ data class WatchLog(val days: Map<String, Day> = emptyMap()) {
         return copy(days = days + (key to Day(old.total + seconds, merged)))
     }
 
-    /** Without days before [oldest]. */
-    fun trimmed(oldest: LocalDate): WatchLog = copy(days = days.filterKeys { k -> parse(k)?.let { !it.isBefore(oldest) } == true })
+    /** The newest [keep] days there are. Not those since a date: a phone with a wrong clock would drop everything. */
+    fun trimmed(keep: Int): WatchLog =
+        if (days.size <= keep) this else copy(days = days.entries.sortedByDescending { it.key }.take(keep).associate { it.toPair() })
 
     /** What a channel was when counted. */
     data class Seen(val name: String = "", val game: String = "", val gameId: String = "")

@@ -27,6 +27,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /** One chat message as kept on the phone: the message itself as compact JSON (see [StoredChat]). */
 @Entity(tableName = "chat_log", indices = [Index("channelId", "sentAt"), Index("sentAt"), Index("channelId", "userId", "sentAt")])
@@ -172,14 +173,17 @@ class ChatLog @Inject constructor(
 
     suspend fun clear() = runCatching { dao.clear() }
 
-    /** Every [PRUNE_EVERY_MS], with the batch just written ([rows]): drops what is over the limits. */
+    /**
+     * Every [PRUNE_EVERY_MS], with the batch just written ([rows]): drops what is over the limits. Days count from when
+     * the newest of them was sent if that is earlier than now: a phone whose date jumps ahead keeps its history.
+     */
     private suspend fun prune(rows: List<LoggedMessage>) {
         val now = System.currentTimeMillis()
-        if (now - lastPrune < PRUNE_EVERY_MS) return
+        if (abs(now - lastPrune) < PRUNE_EVERY_MS) return
         lastPrune = now
         val days = runCatching { settings.prefs.first().keepDays }.getOrDefault(ChatHistoryPrefs.DEFAULT_KEEP_DAYS)
         runCatching {
-            dao.deleteOlderThan(now - days * DAY_MS)
+            dao.deleteOlderThan(minOf(now, rows.maxOf { it.sentAt }) - days * DAY_MS)
             rows.map { it.channelId }.distinct().forEach { dao.trimChannel(it, PER_CHANNEL) }
             dao.trimTo(MAX_TOTAL)
         }

@@ -6,7 +6,6 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.StreamKey
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
@@ -23,6 +22,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
+import app.ultraviolet.twitch.text
 import app.ultraviolet.ui.video.VideoRoute
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -69,7 +69,7 @@ class VideoDownloads @Inject constructor(
     }
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val database by lazy { StandaloneDatabaseProvider(context) }
+    private val database by lazy { DownloadDatabase(context) }
     val cache: SimpleCache by lazy { SimpleCache(File(context.filesDir, "downloads"), NoOpCacheEvictor(), database) }
     private val upstream by lazy { OkHttpDataSource.Factory(http) }
 
@@ -98,9 +98,16 @@ class VideoDownloads @Inject constructor(
                 override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
                     if (finalException != null) DebugLog.warn("downloads", "Download stopped (${finalException.javaClass.simpleName})")
                     refresh()
+                    if (download.state == Download.STATE_COMPLETED) keepIndex()
                 }
-                override fun onDownloadRemoved(manager: DownloadManager, download: Download) = refresh()
-                override fun onInitialized(manager: DownloadManager) = refresh()
+                override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
+                    refresh()
+                    keepIndex()
+                }
+                override fun onInitialized(manager: DownloadManager) {
+                    refresh()
+                    keepIndex()
+                }
             })
         }
     }
@@ -110,6 +117,10 @@ class VideoDownloads @Inject constructor(
     val items: StateFlow<List<Item>> get() {
         manager // created on first use: its listener fills the list once it has read its index
         return _items.asStateFlow()
+    }
+
+    private fun keepIndex() {
+        scope.launch(indexReads) { database.keepCopy() }
     }
 
     /** One index read at a time, in order, off the main thread (the list polls every second while shown). */
@@ -168,7 +179,7 @@ class VideoDownloads @Inject constructor(
             val url = resolver.video(route.id).url
             val text = http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                 check(r.isSuccessful) { "Playlist ${r.code}" }
-                r.body.byteStream().readBytes()
+                r.body.text().toByteArray()
             }
             val playlist = HlsPlaylistParser().parse(Uri.parse(url), text.inputStream()) as HlsMultivariantPlaylist
             val (index, variant) = pickVariant(playlist.variants.map { it.format.height }, maxHeight)

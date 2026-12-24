@@ -5,15 +5,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.session.TokenCipher
+import app.ultraviolet.storage.guardedDataStore
+import app.ultraviolet.twitch.text
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -94,9 +94,9 @@ class AppUpdates @Inject constructor(
     private val http: OkHttpClient,
     private val cipher: TokenCipher,
 ) {
-    private val store = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("app_updates") }
+    private val store = guardedDataStore(context, "app_updates")
     /** Its own store, listed in SettingsBackup.NEVER. */
-    private val tokenStore = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile(TOKEN_STORE) }
+    private val tokenStore = guardedDataStore(context, TOKEN_STORE)
 
     private val autoCheckKey = booleanPreferencesKey("auto_check")
     private val betasKey = booleanPreferencesKey("include_betas")
@@ -217,7 +217,7 @@ class AppUpdates @Inject constructor(
         val request = github("$API/releases?per_page=30").header("Accept", "application/vnd.github+json").build()
         http.newCall(request).execute().use { r ->
             if (!r.isSuccessful) throw Refused(refusal(r.code))
-            UpdateCheck.parse(r.body.string())
+            UpdateCheck.parse(r.body.text())
         }
     }
 
@@ -278,7 +278,9 @@ class AppUpdates @Inject constructor(
 
     private val apkFile get() = File(context.cacheDir, "updates/update.apk")
 
+    /** Without a checksum from GitHub there is no telling whether what arrives is the release: not installed then. */
     private suspend fun download(update: AvailableUpdate): File {
+        val expected = update.sha256 ?: throw Refused(UpdateFailure.Corrupt)
         val file = apkFile
         file.parentFile?.run {
             mkdirs()
@@ -301,6 +303,7 @@ class AppUpdates @Inject constructor(
                         out.write(buf, 0, n)
                         digest.update(buf, 0, n)
                         done += n
+                        if (update.assetSize > 0 && done > update.assetSize) throw Refused(UpdateFailure.Corrupt)
                         val pct = total?.let { (done * 100 / it).toInt() } ?: -1
                         if (pct != shown) {
                             shown = pct
@@ -311,7 +314,7 @@ class AppUpdates @Inject constructor(
             }
         }
         val got = digest.digest().joinToString("") { "%02x".format(it) }
-        if (update.sha256 != null && got != update.sha256) throw Refused(UpdateFailure.Corrupt)
+        if (got != expected) throw Refused(UpdateFailure.Corrupt)
         return file
     }
 

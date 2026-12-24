@@ -6,11 +6,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.channels.channelLogins
 import app.ultraviolet.channels.withChannel
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.helix.getChannelClips
@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.watchStreaks by preferencesDataStore("watch_streaks")
+private val Context.watchStreaks by guardedDataStore("watch_streaks")
 
 /** A channel the user wants to keep their watch streak in. */
 data class StreakChannel(val id: String, val login: String)

@@ -43,6 +43,7 @@ import app.ultraviolet.twitch.helix.BannedUser
 import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.common.relativeTime
 
@@ -66,8 +67,19 @@ fun UserCardSheet(
     val notes by vm.cardNotes.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     var note by rememberSaveable(card.userId) { mutableStateOf("") }
+    /** The note to delete, once that is confirmed. */
+    var deleting by rememberSaveable(card.userId) { mutableStateOf<Long?>(null) }
     val name = card.displayName
 
+    notes.firstOrNull { it.id == deleting }?.let { n ->
+        ConfirmDialog(
+            stringResource(R.string.mod_card_delete_note),
+            n.text,
+            stringResource(R.string.delete),
+            onConfirm = { vm.deleteNote(n.id) },
+            onDismiss = { deleting = null },
+        )
+    }
     ModalBottomSheet(onDismissRequest = vm::closeUserCard) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
@@ -133,7 +145,7 @@ fun UserCardSheet(
                         Text(n.text, style = MaterialTheme.typography.bodyMedium)
                         Text(relativeTime(n.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                     }
-                    IconButton(onClick = { vm.deleteNote(n.id) }) { Icon(Icons.Default.Delete, stringResource(R.string.mod_card_delete_note)) }
+                    IconButton(onClick = { deleting = n.id }) { Icon(Icons.Default.Delete, stringResource(R.string.mod_card_delete_note)) }
                 }
             }
             item {

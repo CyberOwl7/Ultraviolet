@@ -1,13 +1,12 @@
 package app.ultraviolet.session
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.auth.DeviceCode
 import app.ultraviolet.twitch.auth.DeviceCodeAuth
 import app.ultraviolet.twitch.auth.DeviceCodeResult
@@ -43,7 +42,7 @@ class TvLoginStore @Inject constructor(
     @AppScope private val scope: CoroutineScope,
 ) {
     private val auth = DeviceCodeAuth(http, TvGqlRouting.ANDROID_TV_CLIENT_ID)
-    private val store = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("tv_session") }
+    private val store = guardedDataStore(context, "tv_session")
     private val tokenKey = stringPreferencesKey("token")
     private val refreshKey = stringPreferencesKey("refresh")
     private val expiresKey = longPreferencesKey("expires")
