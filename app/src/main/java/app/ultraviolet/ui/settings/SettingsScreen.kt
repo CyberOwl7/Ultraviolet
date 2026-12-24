@@ -120,6 +120,7 @@ fun SettingsScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val blockAds by vm.blockAds.collectAsStateWithLifecycle()
+    val restoreMutedSound by vm.restoreMutedSound.collectAsStateWithLifecycle()
     val supported by vm.supported.collectAsStateWithLifecycle()
     val keepPlaying by vm.keepPlaying.collectAsStateWithLifecycle()
     val webLogin by vm.webLoginName.collectAsStateWithLifecycle()
@@ -275,6 +276,12 @@ fun SettingsScreen(
                             },
                             onSave = vm::setProxyTemplate,
                         )
+                    }
+                    item {
+                        Heading(stringResource(R.string.settings_heading_past_videos))
+                        SwitchRow(stringResource(R.string.restore_sound), stringResource(R.string.restore_sound_summary), restoreMutedSound) {
+                            vm.setRestoreMutedSound(it)
+                        }
                     }
                     streamTokenSettings(playback, vm) // ExperimentalSection.kt
                 }

@@ -75,7 +75,8 @@ much more.
 - **Rewind** a live stream (1, 5, 15 or 30 minutes back, or from the start), and **Night mode** sound that tames loud
   moments and lifts quiet speech.
 - **Videos and clips:** past broadcasts, highlights, uploads and clips play in the app, with **chat replay** beside
-  them and a **Continue watching** row for videos you didn't finish.
+  them and a **Continue watching** row for videos you didn't finish. Parts that Twitch muted play **with their sound** while
+  Twitch still has it, usually for about a day.
 - **Offline downloads:** save a past broadcast or video (360p to 1080p) and watch it without a connection.
 
 ### Multi-view

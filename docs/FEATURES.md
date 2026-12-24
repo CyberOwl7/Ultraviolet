@@ -432,7 +432,7 @@ Twitch marks as ads (an `#EXTINF` title other than `live`, or a `twitch-stitched
 Streamlink's `--twitch-disable-ads` does. Blocking ads is against Twitch's terms of service.
 
 With **Keep playing during ads** (on by default), the app then asks Twitch for the same stream as other players
-(its Android and iPhone apps, the embedded player and others; see `PlaybackResolver.backupPlayers`) until one comes
+(the popout player, a PlayStation's, its Android and iPhone apps and others; see `PlaybackResolver.backupPlayers`) until one comes
 without the ad break. From where the ads would start the playlist goes on with that copy's segments, and with the
 stream's own again once it has the next moment (`AdSplicer`): nothing repeats or is missing, and the distance to live
 stays. The player shows "Ad break skipped" with its controls. A copy in another quality plays outright until the
@@ -451,6 +451,13 @@ servers are used. The techniques come from TwitchAdSolutions' `vaft` script; see
 **Past broadcasts** (with Block ads on, except for channels in Support mode): Twitch builds ads into the playlists some
 viewers get for a replay (since December 2026). The app then plays the video's own files, which other viewers get to
 begin with (`VideoPlaybackResolver.withoutAds`). Videos saved for offline are saved as Twitch sends them.
+
+**Muted parts of past videos** (Settings › Playback › Past videos › Restore muted sound, on): Twitch mutes parts of a
+video for the music in them. While its servers still have the original (usually for half a day to a day after the
+stream, on some channels for weeks) the part plays with its sound: its own original, or the sound of another quality put
+under the picture (`RestoredSound`, `MutedSoundDataSource`; `MutedPart`, `PartSound` in core). A video saved on the phone in
+that time keeps the sound. Where nothing is left, "Twitch muted this part" says why it is silent. How it works and what was
+measured: [docs/muted-videos.md](muted-videos.md).
 
 **Ad-free with your Twitch account** (comes with logging in inside the app; otherwise Settings › twitch.tv login):
 log in to twitch.tv inside the app (or, under *Advanced*, paste the `auth-token` cookie from a computer). Streams are then requested as you, the way Twitch's own player does, so Turbo and
