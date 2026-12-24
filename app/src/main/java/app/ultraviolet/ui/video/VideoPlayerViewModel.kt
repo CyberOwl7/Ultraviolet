@@ -16,9 +16,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.navigation.toRoute
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.playback.PlaylistFilteringDataSource
 import app.ultraviolet.playback.VideoPositions
 import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.playback.ClipPlayback
+import app.ultraviolet.twitch.playback.VideoPlayback
 import app.ultraviolet.twitch.playback.VideoPlaybackException
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,6 +41,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 
@@ -101,12 +105,16 @@ class VideoPlayerViewModel @Inject constructor(
     private val streaks: app.ultraviolet.streaks.WatchStreaks,
     private val continueWatching: app.ultraviolet.playback.ContinueWatching,
     private val downloads: app.ultraviolet.downloads.VideoDownloads,
+    private val settings: app.ultraviolet.settings.SettingsStore,
 ) : ViewModel() {
     val route = savedState.toRoute<VideoRoute>()
 
+    /** The video as its own files, while it plays from those instead of playlists with ads in them ([findVideo]). */
+    @Volatile private var ownFiles: VideoPlayback? = null
+
     val player: ExoPlayer = ExoPlayer.Builder(context)
         // Downloaded segments come from the phone (downloads/VideoDownloads), the rest from the network.
-        .setMediaSourceFactory(DefaultMediaSourceFactory(downloads.playbackDataSource()))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(PlaylistFilteringDataSource.Factory(downloads.playbackDataSource(), ::fromOwnFiles)))
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
         .setSeekBackIncrementMs(SKIP_MS)
@@ -181,7 +189,7 @@ class VideoPlayerViewModel @Inject constructor(
                 } else {
                     // Saved on the phone: its own playlist and quality, playable without a network.
                     downloads.request(route.id)?.toMediaItem()
-                        ?: MediaItem.Builder().setUri(resolver.video(route.id).url).setMimeType(MimeTypes.APPLICATION_M3U8).build()
+                        ?: MediaItem.Builder().setUri(findVideo().url).setMimeType(MimeTypes.APPLICATION_M3U8).build()
                 }
             }.getOrElse { e ->
                 // The class only: the message can carry a URL or the server's own text.
@@ -209,6 +217,29 @@ class VideoPlayerViewModel @Inject constructor(
             watchClipForSave()
             replay?.start()
         }
+    }
+
+    /** The video's playlist. With ads blocked, and Twitch having built ads into it, those are left out of it ([ownFiles]). */
+    private suspend fun findVideo(): VideoPlayback {
+        val found = resolver.video(route.id)
+        ownFiles = if (!found.hasAds || !blocksAds()) null else catching {
+            withTimeoutOrNull(OWN_FILES_WAIT_MS) { resolver.withoutAds(route.id, found) }
+        }.orElse { null }
+        if (found.hasAds) DebugLog.log("video", "Video ${route.id} has ads built in; ${if (ownFiles != null) "playing its own files instead" else "played as it is"}")
+        return found
+    }
+
+    /** Settings › Block ads, and the channel isn't in Support mode. */
+    private suspend fun blocksAds(): Boolean {
+        if (!settings.blockAds.first()) return false
+        val login = details.await().login
+        return settings.supportedChannels.first().values.none { it.equals(login, ignoreCase = true) }
+    }
+
+    /** What the player reads for the playlist at [url] (its loading threads). */
+    private fun fromOwnFiles(url: String, playlist: String): String {
+        val own = ownFiles ?: return playlist
+        return if (url == own.url) own.masterPlaylist else VideoPlaybackResolver.mutedParts(playlist)
     }
 
     /** The title, channel and counts of a video or clip opened from a link; the route as it is when they can't be had. */
@@ -313,5 +344,7 @@ class VideoPlayerViewModel @Inject constructor(
         const val SKIP_MS = 10_000L
         const val SAVE_EVERY_MS = 10_000L
         private const val CLIP_TICK_MS = 500L
+        /** How long a video with ads built in may take to find its own files before it plays as Twitch sent it. */
+        const val OWN_FILES_WAIT_MS = 5_000L
     }
 }

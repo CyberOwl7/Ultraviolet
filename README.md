@@ -90,8 +90,8 @@ much more.
 
 ### Ad blocking (optional)
 
-- **Settings › Block ads** takes Twitch's stitched-in ads out of the stream. During an ad break the app switches to
-  an ad-free backup copy of the stream when Twitch offers one, or pauses behind a countdown.
+- **Settings › Block ads** takes Twitch's stitched-in ads out of the stream. An ad break plays on from an ad-free copy of
+  the stream, or from its recording about 20 seconds behind live. Only with neither does the player wait.
 - **Support mode:** tap the heart on a channel's player to let its ads play as usual.
 - **Ad-free with your account:** logging in is enough: channels you're subscribed to (or all, with Turbo) play
   without ads, also in multi-view, with no ad blocker needed.

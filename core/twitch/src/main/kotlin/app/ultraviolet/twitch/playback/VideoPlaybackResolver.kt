@@ -4,8 +4,16 @@ import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.answer
 import app.ultraviolet.twitch.await
+import app.ultraviolet.twitch.gqlData
+import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.gqlRequest
+import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.playback.PlaybackResolver.Companion.putPersistedQuery
+import app.ultraviolet.twitch.postGql
+import app.ultraviolet.twitch.str
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,12 +24,22 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 import kotlin.random.Random
 
 /** A past broadcast, highlight or upload, ready to play: its HLS master playlist. */
-data class VideoPlayback(val url: String)
+data class VideoPlayback(val url: String, /** What [url] answered. */ val masterPlaylist: String = "") {
+    /** Twitch builds ads into (some of) its playlists: see [VideoPlaybackResolver.withoutAds]. */
+    val hasAds: Boolean get() = STITCHED in masterPlaylist
+
+    internal companion object {
+        /** In the address of a playlist made for one viewer, with ads; a video's own files are listed plainly. */
+        const val STITCHED = "/v1/vod/"
+    }
+}
 
 /** A clip's MP4 files, best first ([Quality.label] e.g. "1080p60"). */
 data class ClipPlayback(val qualities: List<Quality>) {
@@ -52,13 +70,13 @@ class VideoPlaybackResolver(
 ) {
     private val deviceId: String = PlaybackResolver.newDeviceId(random)
 
-    /** Video [id]'s master playlist URL (checked: usher answers it). */
-    suspend fun video(id: String): VideoPlayback {
+    /** Video [id]'s master playlist URL (checked: usher answers it). [path]: usher's, "vod" for a stream still being recorded. */
+    suspend fun video(id: String, path: String = "vod/v2"): VideoPlayback {
         val data = askWithLoginThenWithout(id) { auth, persisted -> videoTokenRequest(id, auth, persisted) }
         val token = data["videoPlaybackAccessToken"] as? JsonObject ?: throw VideoPlaybackException.NotFound(id)
         val value = token.string("value") ?: throw VideoPlaybackException.NotFound(id)
         val signature = token.string("signature") ?: throw VideoPlaybackException.NotFound(id)
-        val url = "$usherUrl/vod/v2/$id.m3u8".toHttpUrl().newBuilder()
+        val url = "$usherUrl/$path/$id.m3u8".toHttpUrl().newBuilder()
             .addQueryParameter("allow_source", "true")
             .addQueryParameter("allow_audio_only", "true")
             .addQueryParameter("p", random.nextInt(1_000_000, 9_999_999).toString())
@@ -69,14 +87,56 @@ class VideoPlaybackResolver(
             .addQueryParameter("sig", signature)
             .addQueryParameter("token", value)
             .build()
-        http.newCall(Request.Builder().url(url).build()).await().use {
+        val (code, text) = http.answer(Request.Builder().url(url).build())
+        when (code) {
+            in 200..299 -> return VideoPlayback(url.toString(), text)
+            403 -> throw VideoPlaybackException.SubscribersOnly(id)
+            404 -> throw VideoPlaybackException.NotFound(id)
+            else -> throw TwitchApiException(code, "Video playlist request failed")
+        }
+    }
+
+    /**
+     * [playback] of video [id] listing the video's own files in place of the playlists Twitch builds ads into for some
+     * viewers (since December 2026); others are given these files to begin with. Null when it has no such playlists,
+     * or the files can't be found: then it plays as Twitch sent it. Only for a video Twitch lets this viewer watch,
+     * which [playback] says. What the player loads from it goes through [mutedParts].
+     *
+     * The files are in the folder that the video's preview pictures are in too, a playlist for each quality.
+     */
+    suspend fun withoutAds(id: String, playback: VideoPlayback): VideoPlayback? {
+        if (!playback.hasAds) return null
+        val lines = playback.masterPlaylist.lines()
+        val answer = gqlData(http.postGql(gqlUrl, PlaybackResolver.WEB_PLAYER_CLIENT_ID, gqlQuery(PICTURES_QUERY) { put("id", id) }))
+        val video = answer.obj("video")?.str("seekPreviewsURL")?.substringBefore("/storyboards/", "")?.toHttpUrlOrNull() ?: return null
+        val withAds = lines.indices.filter { i -> VideoPlayback.STITCHED in lines[i] && lines.getOrElse(i - 1) { "" }.startsWith("#EXT-X-STREAM-INF") }
+        val files = coroutineScope {
+            withAds.map { i -> async { i to foldersOf(lines[i - 1]).map { "$video/$it/index-dvr.m3u8" }.firstOrNull { isPlaylist(it) } } }.awaitAll().toMap()
+        }
+        if (files.values.all { it == null }) return null
+        // A quality without a file of its own is left out, or the player could go over to its ads.
+        val out = lines.mapIndexedNotNull { i, line ->
             when {
-                it.isSuccessful -> return VideoPlayback(url.toString())
-                it.code == 403 -> throw VideoPlaybackException.SubscribersOnly(id)
-                it.code == 404 -> throw VideoPlaybackException.NotFound(id)
-                else -> throw TwitchApiException(it.code, "Video playlist request failed")
+                i in files -> files[i]
+                i + 1 in files -> line.takeIf { files[i + 1] != null }
+                else -> line
             }
         }
+        return playback.copy(masterPlaylist = out.joinToString("\n"))
+    }
+
+    /** Where the quality of a master playlist's [line] may be kept: under its name, the source quality as "chunked". */
+    private fun foldersOf(line: String): List<String> = listOfNotNull(
+        Regex("STABLE-VARIANT-ID=\"([\\w-]+)\"").find(line)?.groupValues?.get(1),
+        Regex("VIDEO=\"([\\w-]+)\"").find(line)?.groupValues?.get(1),
+        "chunked".takeIf { "IVS-VARIANT-SOURCE=\"source\"" in line },
+    ).distinct()
+
+    /** Whether [url] is a playlist with something in it; reads only its beginning (a long video's is large). */
+    private suspend fun isPlaylist(url: String): Boolean = try {
+        http.newCall(Request.Builder().url(url).build()).await { it.isSuccessful && "#EXTINF" in it.peekBody(PLAYLIST_START_BYTES).string() }
+    } catch (_: IOException) {
+        false
     }
 
     /** Clip [slug]'s files, best quality first. */
@@ -161,8 +221,17 @@ class VideoPlaybackResolver(
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
-    private companion object {
+    companion object {
+        /**
+         * A video's own media [playlist] names parts Twitch muted (for their music) by the files with the sound, which
+         * it gives nobody: here with the muted ones.
+         */
+        fun mutedParts(playlist: String): String = playlist.replace("-unmuted.", "-muted.")
+
+        private const val PICTURES_QUERY = "query(\$id: ID!) { video(id: \$id) { seekPreviewsURL } }"
+        private const val PLAYLIST_START_BYTES = 4_096L
+
         /** The website's clip token query (as Xtra sends it, 2026). */
-        const val CLIP_TOKEN_HASH = "c5ca7c4143e42f257b91b97b37fbb19206460f42f564a02095bb504fd0a31af8"
+        private const val CLIP_TOKEN_HASH = "c5ca7c4143e42f257b91b97b37fbb19206460f42f564a02095bb504fd0a31af8"
     }
 }

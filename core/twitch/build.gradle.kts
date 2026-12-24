@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    // A pretend Twitch broadcast with ad breaks (FakeBroadcast), for the app's tests too.
+    `java-test-fixtures`
 }
 
 java {

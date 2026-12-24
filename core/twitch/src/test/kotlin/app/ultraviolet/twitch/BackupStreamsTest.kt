@@ -29,6 +29,8 @@ class BackupStreamsTest {
     /** Player types whose copy of the stream has ads. */
     private val withAds = mutableSetOf("embed")
     private val refused = mutableSetOf<String>()
+    /** Player types whose copy comes in 480p only. */
+    private val small = mutableSetOf<String>()
     private var clockMs = 0L
 
     private fun media(ads: Boolean) = buildString {
@@ -56,8 +58,8 @@ class BackupStreamsTest {
                         val type = request.url.queryParameter("sig")!!
                         MockResponse.Builder().body(
                             "#EXTM3U\n" +
-                                "#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"720p30\",NAME=\"720p\"\n" +
-                                "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,VIDEO=\"720p30\"\n/v/$type/720p.m3u8\n" +
+                                (if (type in small) "" else "#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"720p30\",NAME=\"720p\"\n" +
+                                    "#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,VIDEO=\"720p30\"\n/v/$type/720p.m3u8\n") +
                                 "#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=852x480,VIDEO=\"480p30\"\n/v/$type/480p.m3u8\n",
                         ).build()
                     }
@@ -78,7 +80,7 @@ class BackupStreamsTest {
         val resolver = PlaybackResolver(http, gqlUrl = "$base/gql", usherUrl = base)
         backups = BackupStreams(
             resolver, http,
-            listOf(PlayerIdentity("embed", "web"), PlayerIdentity("popout", "web"), PlayerIdentity("autoplay", "android")),
+            { listOf(PlayerIdentity("embed", "web"), PlayerIdentity("popout", "web"), PlayerIdentity("autoplay", "android")) },
             clock = { clockMs },
         )
     }
@@ -92,7 +94,8 @@ class BackupStreamsTest {
         assertEquals("popout", backup.player.playerType)
         assertEquals("720p", backup.variant.name)
         assertEquals(PlayerIdentity("popout", "web"), backups.preferred)
-        val segs = backups.segments(backup).live
+        assertTrue("#EXT-X-STREAM-INF" in backup.masterPlaylist) // what the player is given for it
+        val segs = backups.segments(backup).window.segments
         assertEquals(2, segs.size)
         assertEquals(server.url("/v/popout/seg2.ts").toString(), segs[1].uri) // relative URIs resolved
     }
@@ -169,24 +172,55 @@ class BackupStreamsTest {
     }
 
     @Test
-    fun `a player's copy is reused across breaks, and fetched again when it gets ads`() = runTest {
-        backups.find("someone", null)!!
+    fun `a player's copy is reused across breaks, also when it had ads`() = runTest {
+        backups.find("someone", Variant("x", "720p", 720, 0))!!
         val after = gqlRequests.get()
-        assertEquals(3, after) // embed (ads, then again with a fresh token: still ads), popout (clean)
+        assertTrue("$after tokens", after in 2..3) // embed (ads), popout (clean), autoplay if it was asked meanwhile
         backups.find("someone", null)!!
-        assertEquals(after, gqlRequests.get()) // popout's token was kept
-        withAds += "popout"
-        assertEquals("autoplay", backups.find("someone", null)!!.player.playerType)
-        assertEquals(after + 3, gqlRequests.get()) // popout and embed once more with a fresh token, then autoplay
+        assertEquals(after, gqlRequests.get()) // popout's session was kept
+        // It gets ads, and so did the others: nobody is asked for a new session, which would start with ads as well.
+        withAds += listOf("popout", "autoplay")
+        assertNull(backups.find("someone", null))
+        assertEquals(3, gqlRequests.get())
+        // The ads of a session end; found by reading it again.
+        withAds -= "embed"
+        assertEquals("embed", backups.find("someone", null)!!.player.playerType)
+        assertEquals(3, gqlRequests.get())
+    }
+
+    @Test
+    fun `a session that keeps having ads is replaced`() = runTest {
+        withAds += listOf("popout", "autoplay")
+        assertNull(backups.find("someone", null))
+        clockMs += BackupStreams.RENEW_AFTER_ADS_MS - 1
+        assertNull(backups.find("someone", null))
+        assertEquals(3, gqlRequests.get())
+        clockMs += 1
+        assertNull(backups.find("someone", null))
+        assertEquals(6, gqlRequests.get())
+        assertNull(backups.find("someone", null))
+        assertEquals(6, gqlRequests.get()) // the new ones get their time too
+    }
+
+    @Test
+    fun `the stream's own quality is preferred to a smaller copy, which is still better than none`() = runTest {
+        withAds.clear()
+        small += "embed"
+        val target = Variant("x", "720p", 720, 0)
+        val full = backups.find("someone", target)!!
+        assertEquals("720p", full.variant.name)
+        withAds += listOf("popout", "autoplay")
+        val lower = backups.find("someone", target)!!
+        assertEquals("embed" to "480p30", lower.player.playerType to lower.variant.name)
     }
 
     @Test
     fun `a copy that already announces ads is only the fallback`() = runTest {
         withAds.clear()
         announcing += "embed"
-        assertEquals("popout", backups.find("someone", null)!!.player.playerType)
+        assertTrue(backups.find("someone", null)!!.player.playerType != "embed")
         announcing += listOf("popout", "autoplay")
-        assertEquals("popout", backups.find("someone", null)!!.player.playerType) // preferred, and none is clean
+        assertTrue(backups.segments(backups.find("someone", null)!!).adsSoon) // none is clean
     }
 
     @Test
@@ -194,8 +228,8 @@ class BackupStreamsTest {
         val backup = backups.find("someone", null)!!
         withAds += "popout"
         val segs = backups.segments(backup)
-        assertTrue(segs.hasAds)
-        assertEquals(1, segs.live.size)
+        assertTrue(segs.ads)
+        assertEquals(1, segs.window.segments.size)
     }
 
     @Test
@@ -211,28 +245,20 @@ class BackupStreamsTest {
     }
 
     @Test
-    fun `prepare resolves the likeliest player ahead of a break`() = runTest {
+    fun `the likeliest copies are ready ahead of a break and kept without new tokens`() = runTest {
         backups.prepare("someone")
-        assertEquals(1, gqlRequests.get())
+        assertEquals(BackupStreams.KEPT_READY, gqlRequests.get())
         withAds.clear()
+        repeat(20) {
+            clockMs += BackupStreams.KEEP_WARM_MS
+            backups.prepare("someone")
+        }
         backups.find("someone", null)!!
-        assertEquals(1, gqlRequests.get())
-    }
-
-    @Test
-    fun `prepare keeps the likeliest copy's token fresh before it expires`() = runTest {
+        assertEquals(BackupStreams.KEPT_READY, gqlRequests.get())
+        // Before the playlists of a session stop answering, a new one is asked for.
+        clockMs = BackupStreams.SESSION_MAX_MS
         backups.prepare("someone")
-        assertEquals(1, gqlRequests.get())
-        clockMs = BackupStreams.TOKEN_TTL_MS - BackupStreams.REFRESH_AHEAD_MS - 1
-        backups.prepare("someone")
-        assertEquals(1, gqlRequests.get()) // still well within its life
-        clockMs = BackupStreams.KEEP_WARM_MS * 3 // the third keep-warm call, before the token would expire
-        backups.prepare("someone")
-        assertEquals(2, gqlRequests.get()) // renewed ahead of expiry
-        withAds.clear()
-        clockMs += BackupStreams.KEEP_WARM_MS
-        backups.find("someone", null)!!
-        assertEquals(2, gqlRequests.get()) // a break finds it ready, no token request
+        assertEquals(2 * BackupStreams.KEPT_READY, gqlRequests.get())
     }
 
     private companion object {

@@ -124,7 +124,11 @@ import app.ultraviolet.ui.common.LightStatusBarIcons
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
-import app.ultraviolet.ui.common.secondsLeft
+import app.ultraviolet.ui.channel.rememberPlayerUiState
+import app.ultraviolet.ui.player.VideoNote
+import app.ultraviolet.ui.player.adBlockedLine
+import app.ultraviolet.ui.player.adReplacedLine
+import app.ultraviolet.ui.player.adStall
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
 import kotlin.math.roundToInt
@@ -257,6 +261,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                         ear = setup.ear(t.login),
                         index = setup.logins.indexOf(t.login),
                         count = tiles.size,
+                        chrome = chrome,
                         onToggleChrome = { chrome = !chrome },
                         openChannel = openChannel,
                     )
@@ -356,6 +361,7 @@ private fun StreamTile(
     ear: Ear,
     index: Int,
     count: Int,
+    chrome: Boolean,
     onToggleChrome: () -> Unit,
     openChannel: (String) -> Unit,
 ) {
@@ -377,7 +383,7 @@ private fun StreamTile(
         when (tile.status) {
             // A pre-roll being cut out keeps a new tile loading: say so rather than spin.
             TileStatus.Loading -> if (tile.adBreak) {
-                AdBreakNotice(tile.adEndsAtMillis, Modifier.align(Alignment.Center))
+                VideoNote(adBlockedLine(tile.adEndsAtMillis), Modifier.align(Alignment.Center).padding(horizontal = 6.dp))
             } else {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center).size(32.dp))
             }
@@ -387,17 +393,17 @@ private fun StreamTile(
             )
             TileStatus.Playing -> if (tile.connection == ConnectionStatus.DataSaver) {
                 TileStopped(stringResource(R.string.data_saver_paused), R.string.data_saver_play_anyway, onClick = vm::playAnyway, Modifier.align(Alignment.Center))
-            } else if (tile.adBreak) {
-                AdBreakNotice(tile.adEndsAtMillis, Modifier.align(Alignment.Center))
             }
         }
-        // Along the bottom, side by side so they never overlap on a narrow tile: the backup copy filling an ad break
-        // (as the single stream shows) on the left, connection trouble (the tile's PlaybackResilience) or the
-        // latency on the right.
-        val backupNote = if (tile.status == TileStatus.Playing && tile.onBackup) {
-            stringResource(R.string.ad_replaced, tile.backupQuality.orEmpty()).trimEnd()
-        } else {
-            null
+        // Along the bottom, side by side so they never overlap on a narrow tile: the ad break on the left (as the
+        // single stream shows: what fills it with the controls, or why the picture stands still), connection trouble
+        // (the tile's PlaybackResilience) or the latency on the right.
+        val adStall = adStall(waiting = tile.adBreak, buffering = rememberPlayerUiState(player).buffering)
+        val adNote = when {
+            tile.status != TileStatus.Playing -> null
+            adStall -> adBlockedLine(tile.adEndsAtMillis)
+            tile.onBackup && chrome -> adReplacedLine(tile.backupQuality, tile.onRecording)
+            else -> null
         }
         val connection = tile.connection
         val note = when {
@@ -408,13 +414,14 @@ private fun StreamTile(
         }
         val latency = tile.latencyMs?.takeIf { tile.status == TileStatus.Playing && !tile.onBackup }
         val statusNote = note ?: latency?.let { stringResource(R.string.multi_latency, it / 1000.0) }
-        if (backupNote != null || statusNote != null) {
+        if (adNote != null || statusNote != null) {
             Row(
                 Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (backupNote != null) TileNote(backupNote, Modifier.weight(1f, fill = false))
-                if (statusNote != null) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { TileNote(statusNote) }
+                val small = MaterialTheme.typography.labelSmall
+                if (adNote != null) VideoNote(adNote, Modifier.weight(1f, fill = false), small)
+                if (statusNote != null) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { VideoNote(statusNote, style = small) }
             }
         }
         // Name, live viewers and whether it's the one heard, over a soft gradient.
@@ -584,42 +591,5 @@ private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismis
         },
         confirmButton = { TextButton(onClick = { add(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.add)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-/**
- * What a tile shows while an ad break is cut out of it and no backup copy could fill it: why the picture stopped
- * and, when Twitch said, roughly when it comes back.
- */
-@Composable
-private fun AdBreakNotice(endsAtMillis: Long?, modifier: Modifier = Modifier) {
-    val left = secondsLeft(endsAtMillis)
-    Column(
-        modifier.padding(12.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.ad_blocked), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        Text(
-            if (left != null) stringResource(R.string.ad_back_in, left) else stringResource(R.string.ad_back_soon),
-            color = Color.White.copy(alpha = 0.85f),
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-        )
-    }
-}
-
-/** A small note along the bottom of a multi-view tile. */
-@Composable
-private fun TileNote(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        color = Color.White,
-        style = MaterialTheme.typography.labelSmall,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }

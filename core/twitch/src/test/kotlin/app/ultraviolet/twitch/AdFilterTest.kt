@@ -1,6 +1,7 @@
 package app.ultraviolet.twitch
 
 import app.ultraviolet.twitch.playback.AdFilter
+import app.ultraviolet.twitch.playback.LowLatencyPlaylist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -32,186 +33,89 @@ class AdFilterTest {
         append("#EXT-X-TWITCH-PREFETCH:https://cdn.example/next.ts\n")
     }
 
-    private fun uris(text: String) = text.lines().filter { it.startsWith("https://cdn.example/") }.map { it.substringAfterLast('/').removeSuffix(".ts") }
-    private fun mediaSeq(text: String) = text.lines().first { it.startsWith("#EXT-X-MEDIA-SEQUENCE:") }.substringAfter(':').toInt()
-
     @Test
-    fun `leaves a playlist without ads untouched`() {
-        val p = playlist(0, "L1", "L2", "L3", adRange = false)
-        val scan = AdFilter.filter(p, remove = true, now = now)
-        assertSame(p, scan.playlist)
-        assertFalse(scan.isAdBreak)
-        assertEquals(3, scan.liveSegments)
-    }
-
-    @Test
-    fun `master playlists pass through`() {
-        val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://x/720p.m3u8\n"
-        assertSame(master, AdFilter.filter(master, remove = true).playlist)
-    }
-
-    @Test
-    fun `an ad break starting at the tail is left out without renumbering`() {
-        val scan = AdFilter.filter(playlist(10, "L1", "L2", "L3", "|A1", "A2"), remove = true, now = now)
-        assertTrue(scan.isAdBreak)
-        assertTrue(scan.removed)
-        assertEquals(listOf("L1", "L2", "L3"), uris(scan.playlist))
-        assertEquals(10, mediaSeq(scan.playlist))
+    fun `finds the ads by title and by date range`() {
+        val none = AdFilter.scan(playlist(0, "L1", "L2", "L3", adRange = false), now)
+        assertFalse(none.isAdBreak || none.adSignalled || none.adAhead)
+        assertEquals(3, none.liveSegments)
+        val scan = AdFilter.scan(playlist(10, "L1", "L2", "L3", "|A1", "A2"), now)
+        assertEquals(2, scan.adSegments)
         assertEquals("MIDROLL", scan.rollType)
         assertEquals(Instant.parse("2026-11-23T10:00:10Z"), scan.adBreakEndsAt)
-        assertFalse(scan.playlist.contains("PREFETCH"))
+        assertEquals(2, AdFilter.scan(playlist(5, "L1", "L2", "|a1", "a2"), now).adSegments)
+        assertFalse(AdFilter.scan("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://x/720p.m3u8\n").isAdBreak)
     }
 
     @Test
-    fun `an ad break ending at the head is dropped and the sequence moves on`() {
-        val scan = AdFilter.filter(playlist(20, "A3", "A4", "|L5", "L6"), remove = true, now = now)
-        assertEquals(listOf("L5", "L6"), uris(scan.playlist))
-        assertEquals(22, mediaSeq(scan.playlist)) // L5 keeps its number 22
-        assertTrue(scan.playlist.contains("#EXT-X-DISCONTINUITY\n"))
+    fun `the stream is back once live segments follow the ads that are still listed`() {
+        assertFalse(AdFilter.scan(playlist(0, "L1", "|A1", "A2"), now).backToLive)
+        assertFalse(AdFilter.scan(playlist(0, "A1", "A2", "|L2"), now).backToLive)
+        assertTrue(AdFilter.scan(playlist(0, "A1", "A2", "|L2", "L3"), now).backToLive)
+        assertFalse(AdFilter.scan(playlist(0, "A1", "A2", "|L2", "L3", "|A3"), now).backToLive)
+        assertTrue(AdFilter.scan(playlist(0, "L1", "L2", adRange = false), now).backToLive)
     }
 
     @Test
-    fun `dropped discontinuities move the discontinuity sequence on`() {
-        val scan = AdFilter.filter(playlist(30, "L1", "|A1", "A2", "|L2"), remove = true, now = now)
-        assertEquals(listOf("L2"), uris(scan.playlist))
-        assertEquals(33, mediaSeq(scan.playlist))
-        assertTrue(scan.playlist.contains("#EXT-X-DISCONTINUITY-SEQUENCE:1\n"))
+    fun `the first live segment after an ad isn't the ad, though the ad's range runs into it`() {
+        val p = playlist(0, "A1", "A2", "|L2", "L3").replace("DURATION=4.000", "DURATION=4.900")
+        assertEquals(2, AdFilter.scan(p, now).adSegments)
+        // Covered for more than half: it is one.
+        assertEquals(3, AdFilter.scan(p.replace("DURATION=4.900", "DURATION=5.100"), now).adSegments)
     }
 
     @Test
-    fun `a playlist of only ads becomes empty but keeps counting`() {
-        val scan = AdFilter.filter(playlist(40, "A1", "A2", "A3"), remove = true, now = now)
-        assertEquals(emptyList<String>(), uris(scan.playlist))
-        assertEquals(40, mediaSeq(scan.playlist))
-        assertEquals(0, scan.liveSegments)
+    fun `live segments carry their number in the broadcast, whether the ads come before or after`() {
+        fun numbers(text: String) = AdFilter.liveWindow(text, "https://cdn.example/m.m3u8").segments.map { it.liveNumber }
+        val tag = "#EXT-X-TWITCH-LIVE-SEQUENCE:500\n"
+        val live = playlist(0, "L1", "L2", "|A1", "|L3", "L4").replaceFirst("#EXT-X-TWITCH-ELAPSED", tag + "#EXT-X-TWITCH-ELAPSED")
+        // How much of the stream the ads cover isn't known without a new number.
+        assertEquals(listOf(500L, 501L, null, null), numbers(live))
+        val again = live.replace("#EXT-X-PROGRAM-DATE-TIME:2026-11-23T10:00:06Z", "#EXT-X-TWITCH-LIVE-SEQUENCE:510\n#EXT-X-PROGRAM-DATE-TIME:2026-11-23T10:00:06Z")
+        assertEquals(listOf(500L, 501L, 510L, 511L), numbers(again))
+        // In the header with the ads first, it is the number of the first live segment.
+        assertEquals(listOf(500L, 501L), numbers(playlist(0, "A1", "A2", "|L3", "L4").replaceFirst("#EXT-X-TWITCH-ELAPSED", tag + "#EXT-X-TWITCH-ELAPSED")))
     }
 
     @Test
-    fun `ads are only detected, not removed, in support mode`() {
-        val p = playlist(10, "L1", "|A1", "A2")
-        val scan = AdFilter.filter(p, remove = false, now = now)
-        assertSame(p, scan.playlist)
-        assertEquals(2, scan.adSegments)
-        assertFalse(scan.removed)
+    fun `the live window of a copy has absolute addresses, times and its init segment`() {
+        val p = playlist(0, "L1", "|A1", "|L2").replace("https://cdn.example/", "")
+            .replaceFirst("#EXT-X-PROGRAM-DATE-TIME", "#EXT-X-MAP:URI=\"init.mp4\"\n#EXT-X-PROGRAM-DATE-TIME")
+        val window = AdFilter.liveWindow(p, "https://cdn.example/v/m.m3u8")
+        assertEquals(listOf("https://cdn.example/v/L1.ts", "https://cdn.example/v/L2.ts"), window.segments.map { it.uri })
+        assertEquals(Instant.parse("2026-11-23T10:00:04Z").toEpochMilli(), window.segments[1].startMs)
+        assertEquals("#EXT-X-MAP:URI=\"https://cdn.example/v/init.mp4\"", window.segments[0].map)
+        assertEquals(listOf("https://cdn.example/v/next.ts"), window.prefetch)
     }
 
     @Test
-    fun `ads found only through the date range are caught`() {
-        val scan = AdFilter.filter(playlist(5, "L1", "L2", "|a1", "a2"), remove = true, now = now)
-        assertEquals(2, scan.adSegments)
-        assertEquals(listOf("L1", "L2"), uris(scan.playlist))
+    fun `an announced ad's own low-latency line isn't the stream's`() {
+        val stream = "#EXT-X-TWITCH-PREFETCH:https://cdn.example/next.ts\n"
+        val announced = playlist(0, "L1", "L2", adRange = false) +
+            "#EXT-X-DATERANGE:ID=\"stitched-ad-9\",CLASS=\"twitch-stitched-ad\",START-DATE=\"2026-11-23T10:00:06Z\",DURATION=30\n" +
+            "#EXT-X-DISCONTINUITY\n#EXT-X-TWITCH-PREFETCH:https://cdn.example/ad.ts\n"
+        assertTrue(stream in announced)
+        assertEquals(listOf("https://cdn.example/next.ts"), AdFilter.livePrefetch(announced))
+        val out = LowLatencyPlaylist.addPrefetchSegments(announced)
+        assertTrue(out.contains("#EXTINF:2.000,live\nhttps://cdn.example/next.ts"))
+        assertFalse(out.contains("ad.ts"))
+        // Announced in the header, for the moment the line holds.
+        assertEquals(emptyList<String>(), AdFilter.livePrefetch(playlist(0, "L1", "L2", adRange = false).replace(
+            "#EXT-X-TWITCH-ELAPSED-SECS:100.0\n",
+            "#EXT-X-DATERANGE:ID=\"stitched-ad-9\",CLASS=\"twitch-stitched-ad\",START-DATE=\"2026-11-23T10:00:04Z\",DURATION=30\n",
+        )))
     }
 
     @Test
-    fun `an ad break in the middle drops everything up to its end`() {
-        val scan = AdFilter.filter(playlist(50, "L1", "|A1", "|L2", "L3"), remove = true, now = now)
-        assertEquals(listOf("L2", "L3"), uris(scan.playlist))
-        assertEquals(52, mediaSeq(scan.playlist))
-    }
-
-    @Test
-    fun `ad slots are filled from the backup stream in place`() {
-        val p = playlist(60, "L1", "L2", "|A1", "A2", "|L3")
-        val backup = mapOf(
-            Instant.parse("2026-11-23T10:00:04Z") to app.ultraviolet.twitch.playback.Replacement("https://backup/B1.ts", 2.0),
-            Instant.parse("2026-11-23T10:00:06Z") to app.ultraviolet.twitch.playback.Replacement("https://backup/B2.ts", 2.0),
-        )
-        val scan = AdFilter.filter(p, remove = true, now = now, replace = { t -> backup[t] })
-        assertEquals(2, scan.replaced)
-        assertTrue(scan.fullyReplaced)
-        assertEquals(60, mediaSeq(scan.playlist)) // nothing cut: every segment keeps its number
-        val lines = scan.playlist.lines()
-        assertTrue(lines.contains("https://backup/B1.ts") && lines.contains("https://backup/B2.ts"))
-        assertFalse(scan.playlist.contains("Amazon"))
-        assertEquals(listOf("L1", "L2", "L3"), uris(scan.playlist))
-        // Twitch's discontinuity markers around the break stay where they were.
-        assertEquals(2, lines.count { it == "#EXT-X-DISCONTINUITY" })
-    }
-
-    @Test
-    fun `ad slots without a backup segment yet are cut as before`() {
-        val p = playlist(70, "L1", "|A1", "A2", "A3")
-        val backup = mapOf(Instant.parse("2026-11-23T10:00:02Z") to app.ultraviolet.twitch.playback.Replacement("https://backup/B1.ts", 2.0))
-        val scan = AdFilter.filter(p, remove = true, now = now, replace = { t -> backup[t] })
-        assertEquals(1, scan.replaced)
-        assertFalse(scan.fullyReplaced)
-        assertEquals(70, mediaSeq(scan.playlist))
-        assertTrue(scan.playlist.contains("https://backup/B1.ts"))
-        assertFalse(scan.playlist.contains("A2.ts") || scan.playlist.contains("A3.ts"))
-    }
-
-    @Test
-    fun `live segments of a playlist`() {
-        val segs = AdFilter.liveSegments(playlist(0, "L1", "|A1", "|L2"))
-        assertEquals(listOf("https://cdn.example/L1.ts", "https://cdn.example/L2.ts"), segs.map { it.uri })
-        assertEquals(Instant.parse("2026-11-23T10:00:04Z"), segs[1].programDateTime)
-        assertEquals(2.0, segs[0].durationSeconds, 0.001)
-    }
-
-    @Test
-    fun `slots already cut from the head are not handed out again`() {
-        val p = playlist(80, "|A1", "A2", "|L1")
-        val first = AdFilter.filter(p, remove = true, now = now)
-        assertEquals(82L, first.mediaSequence)
-        // A backup for A1/A2 shows up afterwards: the player was told 80-81 are gone, so they stay gone.
-        val later = AdFilter.filter(p, remove = true, now = now, replace = { app.ultraviolet.twitch.playback.Replacement("https://backup/B.ts", 2.0) }, minMediaSequence = first.mediaSequence)
-        assertEquals(82, mediaSeq(later.playlist))
-        assertEquals(listOf("L1"), uris(later.playlist))
-        assertFalse(later.playlist.contains("backup"))
-    }
-
-    @Test
-    fun `reports ad segment urls, the roll type and an early stitched signal`() {
-        val scan = AdFilter.filter(playlist(10, "L1", "|A1", "A2"), remove = true, now = now)
-        assertEquals(listOf("https://cdn.example/A1.ts", "https://cdn.example/A2.ts"), scan.adSegmentUris)
-        assertTrue(scan.adSignalled && scan.adsHaveTimes)
+    fun `reports an early stitched signal and its roll type`() {
         // A DATERANGE announcing stitched ads before any ad segment is in the playlist:
         val early = playlist(10, "L1", "L2", adRange = false).replace(
             "#EXT-X-TWITCH-ELAPSED-SECS:100.0\n",
             "#EXT-X-TWITCH-ELAPSED-SECS:100.0\n#EXT-X-DATERANGE:ID=\"stitched-ad-9\",CLASS=\"twitch-stitched-ad\",START-DATE=\"2026-11-23T10:01:00Z\",X-TV-TWITCH-AD-ROLL-TYPE=\"PREROLL\"\n",
         )
-        val e = AdFilter.filter(early, remove = true, now = now)
-        assertFalse(e.isAdBreak)
-        assertTrue(e.adSignalled)
+        val e = AdFilter.scan(early, now)
+        assertFalse(e.isAdBreak || e.backToLive)
+        assertTrue(e.adSignalled && e.adAhead)
         assertEquals("PREROLL", e.rollType)
-    }
-
-    @Test
-    fun `unfilled slots only at the tail mean the backup is just behind, not misaligned`() {
-        val p = playlist(90, "L1", "|A1", "A2", "A3")
-        val backup = mapOf(
-            Instant.parse("2026-11-23T10:00:02Z") to app.ultraviolet.twitch.playback.Replacement("https://backup/B1.ts", 2.0),
-            Instant.parse("2026-11-23T10:00:04Z") to app.ultraviolet.twitch.playback.Replacement("https://backup/B2.ts", 2.0),
-        )
-        val scan = AdFilter.filter(p, remove = true, now = now, replace = { t -> backup[t] })
-        assertEquals(2, scan.replaced)
-        assertTrue(scan.unfilledOnlyAtTail)
-        assertEquals(listOf(Instant.parse("2026-11-23T10:00:06Z")), scan.unfilledAdTimes)
-        // A hole before a filled slot is a real gap.
-        val holes = AdFilter.filter(p, remove = true, now = now, replace = { t -> backup[t]?.takeIf { t.epochSecond % 4 == 0L } })
-        assertFalse(holes.unfilledOnlyAtTail)
-    }
-
-    @Test
-    fun `prefetch lines come back once the playlist ends in live segments again`() {
-        val scan = AdFilter.filter(playlist(20, "A3", "A4", "|L5", "L6"), remove = true, now = now)
-        assertTrue(scan.playlist.contains("#EXT-X-TWITCH-PREFETCH:https://cdn.example/next.ts"))
-    }
-
-    @Test
-    fun `ad segments without their own time get one counted on from the last`() {
-        val lines = playlist(0, "L1", "|A1", "A2", adRange = false).lines()
-        // Take the times off the ad segments (the PROGRAM-DATE-TIME line right before an ad's EXTINF).
-        val p = lines.filterIndexed { i, line ->
-            !(line.startsWith("#EXT-X-PROGRAM-DATE-TIME") && lines.getOrNull(i + 1)?.contains("Amazon") == true)
-        }.joinToString("\n")
-        assertEquals(1, p.lines().count { it.startsWith("#EXT-X-PROGRAM-DATE-TIME") })
-        val backup = app.ultraviolet.twitch.playback.Replacement("https://backup/B.ts", 2.0)
-        val times = mutableListOf<Instant>()
-        val scan = AdFilter.filter(p, remove = true, now = now, replace = { t -> times += t; backup })
-        assertTrue(scan.adsHaveTimes)
-        assertEquals(listOf(Instant.parse("2026-11-23T10:00:02Z"), Instant.parse("2026-11-23T10:00:04Z")), times)
-        assertEquals(2, scan.replaced)
     }
 
     @Test
@@ -230,10 +134,10 @@ class AdFilterTest {
     @Test
     fun `low latency keeps working after a break whose marker is still in the playlist`() {
         val after = playlist(0, "|A1", "|L2", "L3")
-        val out = app.ultraviolet.twitch.playback.LowLatencyPlaylist.addPrefetchSegments(after)
+        val out = LowLatencyPlaylist.addPrefetchSegments(after)
         assertTrue(out.contains("#EXTINF:2.000,live\nhttps://cdn.example/next.ts"))
         val during = playlist(0, "L1", "L2", "|A1")
-        assertSame(during, app.ultraviolet.twitch.playback.LowLatencyPlaylist.addPrefetchSegments(during))
+        assertSame(during, LowLatencyPlaylist.addPrefetchSegments(during))
     }
 }
 
@@ -248,37 +152,33 @@ class AdFilterEdgeCasesTest {
         }
     }
 
-    private fun uris(text: String) = text.lines().filter { it.startsWith("https://cdn.example/") }.map { it.substringAfterLast('/').removeSuffix(".ts") }
+    private fun uris(text: String) = AdFilter.liveWindow(text, "https://cdn.example/m.m3u8").segments.map { it.uri.substringAfterLast('/').removeSuffix(".ts") }
 
     @Test
     fun `an empty title among live ones is an ad, as in vaft`() {
-        val scan = AdFilter.filter(playlist(listOf("live", "live", "", "")), remove = true, now = base)
-        assertEquals(2, scan.adSegments)
-        assertEquals(listOf("s0", "s1"), uris(scan.playlist))
-        assertEquals(listOf("s0", "s1"), AdFilter.liveSegments(playlist(listOf("live", "live", ""))).map { it.uri.substringAfterLast('/').removeSuffix(".ts") })
+        val p = playlist(listOf("live", "live", "", ""))
+        assertEquals(2, AdFilter.scan(p, base).adSegments)
+        assertEquals(listOf("s0", "s1"), uris(p))
     }
 
     @Test
     fun `a playlist without any titles is not cut`() {
         val p = playlist(listOf("", "", ""))
-        val scan = AdFilter.filter(p, remove = true, now = base)
-        assertEquals(0, scan.adSegments)
-        assertSame(p, scan.playlist)
-        assertEquals(3, AdFilter.liveSegments(p).size)
+        assertEquals(0, AdFilter.scan(p, base).adSegments)
+        assertEquals(3, uris(p).size)
     }
 
     @Test
     fun `an ad date range without an end announces the break but marks no live segment`() {
         val open = "#EXT-X-DATERANGE:ID=\"stitched-ad-7\",CLASS=\"twitch-stitched-ad\",START-DATE=\"${base.plusSeconds(2)}\"," +
             "X-TV-TWITCH-AD-ROLL-TYPE=\"MIDROLL\""
-        val scan = AdFilter.filter(playlist(listOf("live", "live", "live", "live"), open), remove = true, now = base)
+        val scan = AdFilter.scan(playlist(listOf("live", "live", "live", "live"), open), base)
         assertEquals(0, scan.adSegments)
         assertEquals(4, scan.liveSegments)
         assertTrue(scan.adSignalled)
         assertEquals("MIDROLL", scan.rollType)
-        // The titles still decide: ads in it are cut.
-        val withAds = AdFilter.filter(playlist(listOf("live", "Amazon|1", "Amazon|2"), open), remove = true, now = base)
-        assertEquals(listOf("s0"), uris(withAds.playlist))
+        // The titles still decide.
+        assertEquals(listOf("s0"), uris(playlist(listOf("live", "Amazon|1", "Amazon|2"), open)))
         // And low latency stays careful while it's there.
         assertTrue(AdFilter.adUpcomingOrOngoing(playlist(listOf("live", "live"), open)))
     }
@@ -287,7 +187,7 @@ class AdFilterEdgeCasesTest {
     fun `an ad date range with an END-DATE covers up to it`() {
         val range = "#EXT-X-DATERANGE:ID=\"stitched-ad-8\",CLASS=\"twitch-stitched-ad\",START-DATE=\"${base.plusSeconds(2)}\"," +
             "END-DATE=\"${base.plusSeconds(6)}\""
-        val scan = AdFilter.filter(playlist(listOf("live", "live", "live", "live"), range), remove = true, now = base)
+        val scan = AdFilter.scan(playlist(listOf("live", "live", "live", "live"), range), base)
         assertEquals(2, scan.adSegments)
         assertEquals(base.plusSeconds(6), scan.adBreakEndsAt)
     }

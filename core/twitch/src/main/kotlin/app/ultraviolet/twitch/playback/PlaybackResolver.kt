@@ -58,12 +58,21 @@ enum class LoginRefusal {
     TokenProxy,
 }
 
-/** Which Twitch player asks for the stream. Twitch decides about ads partly by this. */
-data class PlayerIdentity(val playerType: String, val platform: String)
+/**
+ * Which Twitch player asks for the stream, and as whom. Twitch decides about ads by this. [signedIn]: with the user's
+ * twitch.tv login if there is one (false: always as a visitor, on another device ID than the login's). [deviceId]:
+ * a device ID is sent along.
+ */
+data class PlayerIdentity(
+    val playerType: String,
+    val platform: String,
+    val signedIn: Boolean = true,
+    val deviceId: Boolean = true,
+)
 
 /** How the stream's access token and playlist are asked for. */
 sealed interface TokenStyle {
-    /** Ultraviolet's own: the popout player and usher's playlist with the web player's parameters. */
+    /** Ultraviolet's own: the embedded player and usher's playlist with the web player's parameters. */
     data object Ultraviolet : TokenStyle
 
     /**
@@ -148,6 +157,19 @@ class PlaybackResolver(
     /** A device ID like the web player's (32 lowercase letters/digits), the same for every request of this run. */
     private val deviceId: String = newDeviceId(random)
 
+    /** The one of requests made as a visitor although there is a login ([PlayerIdentity.signedIn] false). */
+    private val visitorDeviceId: String = newDeviceId(random)
+
+    /** There is a twitch.tv login to ask with. */
+    val hasLogin: Boolean get() = !webAuthToken().isNullOrBlank()
+
+    /** When Twitch last wouldn't answer [DEFAULT_PLAYER] (System.nanoTime), if it did: see [live]. */
+    @Volatile private var defaultRefusedAt: Long? = null
+
+    /**
+     * [login]'s live stream. Asked as [player], or by default as [DEFAULT_PLAYER]; when Twitch won't answer that one
+     * as the user, as [FALLBACK_PLAYER] (and for [DEFAULT_REFUSED_MS] only as that).
+     */
     suspend fun live(
         login: String,
         /** Null: the [TokenStyle]'s codecs. */
@@ -157,9 +179,30 @@ class PlaybackResolver(
     ): LivePlayback {
         val name = login.lowercase()
         val style = tokenStyle()
+        if (player != null) return live(name, codecs, player, style)
+        if (style is TokenStyle.Experimental) return live(name, codecs, EXPERIMENTAL_PLAYER, style)
+        val refusedAt = defaultRefusedAt
+        if (refusedAt != null && System.nanoTime() - refusedAt < DEFAULT_REFUSED_MS * 1_000_000) return live(name, codecs, FALLBACK_PLAYER, style)
+        try {
+            return live(name, codecs, DEFAULT_PLAYER, style, firstTry = true)
+        } catch (e: PlaybackException.Offline) {
+            throw e
+        } catch (_: AuthRejected) {
+            defaultRefusedAt = System.nanoTime()
+        } catch (_: PlaybackException.IntegrityRequired) {
+            defaultRefusedAt = System.nanoTime()
+        } catch (_: PlaybackException) {
+        } catch (_: TwitchApiException) {
+        }
+        // Whatever else went wrong was about that player if this one works.
+        return live(name, codecs, FALLBACK_PLAYER, style).also { defaultRefusedAt = System.nanoTime() }
+    }
+
+    /** [firstTry]: another player is asked next, so a refusal is just thrown (AuthRejected: of the login). */
+    private suspend fun live(name: String, codecs: List<String>?, player: PlayerIdentity, style: TokenStyle, firstTry: Boolean = false): LivePlayback {
         val experimental = style as? TokenStyle.Experimental
         val asked = codecs ?: experimental?.codecs ?: DEFAULT_CODECS
-        val token = accessToken(name, player ?: if (experimental != null) EXPERIMENTAL_PLAYER else DEFAULT_PLAYER, style)
+        val token = accessToken(name, player, style, firstTry = firstTry)
         val url = if (experimental != null) {
             "$usherUrl/api/v2/channel/hls/$name.m3u8".toHttpUrl().newBuilder()
                 .addQueryParameter("allow_source", "true")
@@ -182,6 +225,8 @@ class PlaybackResolver(
                 .addQueryParameter("player_backend", "mediaplayer")
                 .addQueryParameter("supported_codecs", asked.joinToString(","))
                 .addQueryParameter("p", random.nextInt(1_000_000, 9_999_999).toString())
+                // Another device's player: usher hears which one, too.
+                .apply { if (player.platform != "web") addQueryParameter("player_type", player.playerType) }
                 .build()
         }
         // Usher answers 404 while the channel is offline; check before handing the URL to the player.
@@ -257,22 +302,30 @@ class PlaybackResolver(
         .callTimeout(java.time.Duration.ofSeconds(10))
         .build()
 
-    private suspend fun accessToken(login: String, player: PlayerIdentity, style: TokenStyle, useLogin: Boolean = true): AccessToken {
+    private suspend fun accessToken(
+        login: String,
+        player: PlayerIdentity,
+        style: TokenStyle,
+        useLogin: Boolean = true,
+        firstTry: Boolean = false,
+    ): AccessToken {
         // Like Twitch's own player: the persisted (hashed) query first, the full query text if Twitch no longer
         // knows that hash. With the user's twitch.tv login if there is one; anonymously if Twitch won't take it
         // (expired, or it asks for an integrity check only its website can pass).
         val proxy = (style as? TokenStyle.Experimental)?.tokenProxy
-        val webLogin = webAuthToken()?.takeIf { it.isNotBlank() }
+        val webLogin = webAuthToken()?.takeIf { it.isNotBlank() && player.signedIn }
         val auth = if (useLogin && proxy == null) webLogin else null
         var authenticated = auth != null
         var refusal: LoginRefusal? = if (proxy != null && webLogin != null) LoginRefusal.TokenProxy else null
         val grab = integrityGrab?.takeIf { it.enabled }
         val data = try {
-            ask(login, player, auth, proxy, grab)
+            ask(login, player, auth, proxy, grab, mayGrab = !firstTry)
         } catch (e: AuthRejected) {
+            // An expired login is expired for every player.
+            if (firstTry && e.reason != LoginRefusal.Expired) throw e
             authenticated = false
             refusal = e.reason
-            ask(login, player, null, proxy, grab)
+            ask(login, player, null, proxy, grab, mayGrab = !firstTry)
         } ?: throw TwitchApiException(200, "Unexpected playback token response")
         val token = data["streamPlaybackAccessToken"] as? JsonObject ?: throw PlaybackException.NotFound(login)
         val verdict = token["authorization"] as? JsonObject
@@ -293,9 +346,16 @@ class PlaybackResolver(
 
     /**
      * The token request (persisted query, then the full one). With [grab]: a still-usable grabbed integrity token
-     * goes along from the start, and an integrity refusal is asked once more with a freshly grabbed one.
+     * goes along from the start, and ([mayGrab]) an integrity refusal is asked once more with a freshly grabbed one.
      */
-    private suspend fun ask(login: String, player: PlayerIdentity, auth: String?, proxy: HttpProxy?, grab: IntegrityGrab?): JsonObject? {
+    private suspend fun ask(
+        login: String,
+        player: PlayerIdentity,
+        auth: String?,
+        proxy: HttpProxy?,
+        grab: IntegrityGrab?,
+        mayGrab: Boolean,
+    ): JsonObject? {
         suspend fun tokenWith(integrity: IntegrityToken?) = gql(login, player, persisted = true, auth, proxy, integrity)
             ?: gql(login, player, persisted = false, auth, proxy, integrity)
         val signedIn = auth != null
@@ -303,7 +363,7 @@ class PlaybackResolver(
             tokenWith(grab?.cached(signedIn))
         } catch (e: Exception) {
             val integrityRefusal = (e is AuthRejected && e.reason == LoginRefusal.Integrity) || e is PlaybackException.IntegrityRequired
-            if (grab == null || !integrityRefusal) throw e
+            if (grab == null || !mayGrab || !integrityRefusal) throw e
             tokenWith(grab.grab(login, signedIn) ?: throw e)
         }
     }
@@ -323,7 +383,7 @@ class PlaybackResolver(
         // An integrity token is bound to the page's client, device ID and user agent: those go with it.
         val request = gqlRequest(
             gqlUrl, integrity?.clientId ?: webClientId, tokenRequestBody(login, vodId = null, player, persisted), auth = auth,
-            headers = mapOf("X-Device-Id" to deviceId) + integrity?.headers().orEmpty(),
+            headers = deviceHeaders(player) + integrity?.headers().orEmpty(),
         )
         val response = if (proxy == null) {
             http.newCall(request).await()
@@ -349,7 +409,8 @@ class PlaybackResolver(
         if (auth == null && integrity && response.code in 400..499) throw PlaybackException.IntegrityRequired(login)
         if (!response.isSuccessful) throw TwitchApiException(response.code, "Playback token request failed")
         val root = TwitchJson.parseToJsonElement(text).jsonObject
-        val data = root["data"] as? JsonObject
+        // The embedded player's answer sometimes comes without the wrapping "data".
+        val data = root["data"] as? JsonObject ?: root.takeIf { it["streamPlaybackAccessToken"] is JsonObject }
         val refused = root["errors"] != null && (data == null || data["streamPlaybackAccessToken"] !is JsonObject) &&
             "PersistedQueryNotFound" !in text
         if (refused && auth != null) throw AuthRejected(if (integrity) LoginRefusal.Integrity else LoginRefusal.Other)
@@ -359,12 +420,29 @@ class PlaybackResolver(
         return data ?: throw TwitchApiException(response.code, "Unexpected playback token response")
     }
 
+    private fun deviceHeaders(player: PlayerIdentity): Map<String, String> = when {
+        !player.deviceId -> emptyMap()
+        !player.signedIn && hasLogin -> mapOf("X-Device-Id" to visitorDeviceId)
+        else -> mapOf("X-Device-Id" to deviceId)
+    }
+
     companion object {
         /**
-         * The player the main stream is requested as. "popout" rather than the website's "site", as the
+         * The player the main stream is requested as: the one embedded in other websites, without a device ID. Twitch
+         * starts a stream asked for like this with ads far less often than one asked for as its own website or
+         * popout player (Purple AdBlock's measurements of December 2026, B-076: 0 of 221 loads one afternoon and 5 of 32
+         * that evening; signed out, up to half of the others), except while a channel gives everyone ads at the start.
+         */
+        val DEFAULT_PLAYER = PlayerIdentity("embed", "web", deviceId = false)
+
+        /**
+         * Asked when Twitch won't answer [DEFAULT_PLAYER]. "popout" rather than the website's "site", as the
          * TwitchAdSolutions `vaft` script does (its ForceAccessTokenPlayerType): it is served fewer ads.
          */
-        val DEFAULT_PLAYER = PlayerIdentity("popout", "web")
+        val FALLBACK_PLAYER = PlayerIdentity("popout", "web")
+
+        /** How long [DEFAULT_PLAYER] isn't asked again after it was refused. */
+        const val DEFAULT_REFUSED_MS = 30 * 60_000L
 
         /** Codecs every stream is asked for: H.265 (Twitch's Enhanced Broadcasting) where the channel has it, H.264 always. */
         val DEFAULT_CODECS = listOf("h265", "h264")
@@ -373,16 +451,31 @@ class PlaybackResolver(
         val EXPERIMENTAL_PLAYER = PlayerIdentity("site", "web")
 
         /**
-         * Players tried, in order, for an ad-free backup copy of a stream during an ad break (see BackupStreams),
-         * as in TwitchAdSolutions `vaft` (BackupPlayerTypes): embed and popout come in source quality, autoplay
-         * (as the Android app) in 360p. Which of these Twitch serves without ads changes over time; the app
+         * Players tried, likeliest first, for an ad-free backup copy of a stream during an ad break (see
+         * BackupStreams). Which of them Twitch serves without ads changes over time and with the account; the app
          * remembers the last one that worked.
+         *
+         * [signedIn] (there is a login): as Twitch's phone apps. Those were clean at 26 of 27 mid-rolls in Purple
+         * AdBlock's measurements of December 2026, where every web player got the ads; "site" on Android has the
+         * stream's own qualities, picture-by-picture 360p at most. On other accounts all signed-in copies had them and
+         * the Android app's preview player as a visitor hadn't, so both kinds are among the first. Without a login there
+         * is no such sure one.
+         * [streamStart]: the ads are those a stream starts with; a PlayStation's copy often has none of these (it does
+         * get the later ones).
          */
-        val BACKUP_PLAYERS = listOf(
-            PlayerIdentity("embed", "web"),
-            PlayerIdentity("popout", "web"),
-            PlayerIdentity("autoplay", "android"),
-        )
+        fun backupPlayers(signedIn: Boolean, streamStart: Boolean = false): List<PlayerIdentity> {
+            val visitor = !signedIn
+            val androidPreview = PlayerIdentity("autoplay", "android", signedIn = false)
+            val embed = PlayerIdentity("embed", "web", signedIn = false, deviceId = false)
+            val popout = PlayerIdentity("popout", "web", signedIn = false)
+            val android = PlayerIdentity("site", "android", signedIn = signedIn)
+            val ios = PlayerIdentity("site", "ios", signedIn = signedIn)
+            val small = PlayerIdentity("picture-by-picture", "web", signedIn = signedIn)
+            val playStation = PlayerIdentity("site", "ps4", signedIn = false)
+            return listOfNotNull(playStation.takeIf { streamStart }) +
+                if (visitor) listOf(android, androidPreview, embed, ios, small, popout)
+                else listOf(android, androidPreview, small, ios, PlayerIdentity("autoplay", "android"), embed, popout)
+        }
 
         /** Twitch web player's persisted PlaybackAccessToken query (as used by TwitchAdSolutions, 2026-03). */
         private const val PERSISTED_QUERY_HASH = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9"

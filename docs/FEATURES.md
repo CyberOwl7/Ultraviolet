@@ -129,8 +129,9 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   for its details. Only emotes you can use in the
   channel are offered; see "Emotes" below. Each service can be turned off in Settings.
 - **Ad blocking (optional) with Support mode:** Settings › Block ads takes Twitch's stitched-in ads out of the
-  stream. During an ad break the app switches to an ad-free backup copy of the stream when Twitch offers one
-  (often lower quality); otherwise the player pauses behind a countdown. Tap the heart on a channel's player to put it in
+  stream. An ad break plays on from an ad-free copy of the stream, or from the stream's own recording (about 20 s
+  behind live), whichever Twitch has; only with neither does the player wait, with a countdown. Past broadcasts with ads
+  built in play without them. Tap the heart on a channel's player to put it in
   Support mode: its ads play as usual.
 - **Go-live notifications:** optional. The app checks every 15, 30 (default), 60 or 120 minutes with WorkManager:
   one Twitch request per 100 channels, only with a network and not on low battery, no alarms, wake locks, foreground
@@ -431,16 +432,25 @@ Twitch marks as ads (an `#EXTINF` title other than `live`, or a `twitch-stitched
 Streamlink's `--twitch-disable-ads` does. Blocking ads is against Twitch's terms of service.
 
 With **Keep playing during ads** (on by default), the app then asks Twitch for the same stream as other players
-(embed, popout, the Android app; see `PlaybackResolver.BACKUP_PLAYERS`) until one comes without the ad break, and
-fills each ad slot with that copy's segment of the same moment, or plays that copy outright until the break is
-over. The player shows "Ad break skipped". Switching the whole stream to that copy and back is seamless: a second
+(its Android and iPhone apps, the embedded player and others; see `PlaybackResolver.backupPlayers`) until one comes
+without the ad break. From where the ads would start the playlist goes on with that copy's segments, and with the
+stream's own again once it has the next moment (`AdSplicer`): nothing repeats or is missing, and the distance to live
+stays. The player shows "Ad break skipped" with its controls. A copy in another quality plays outright until the
+break is over. Switching the whole stream to it and back is seamless: a second
 player loads the other copy in the background and takes over the picture, sound and media session once it has
 reached the same moment of the stream (`StreamSwitcher` / `GaplessSwitch` in core, `SwappablePlayer` and
 `SeamlessSwitchOps` in the app); if it can't (an error, 12 s without getting ready, a low-RAM phone) the player
 reloads in place as before, holding its last frame. Should the backup copy get ads too, another player's copy is
-taken. When no copy is ad-free, the stream pauses with a countdown until the ads end. When the broadcaster starts a break while the channel screen is open, Hermes says so (`commercial`, with its length) before the ads reach the playlist: the backup copy is fetched right then (`AdBlocker.breakAnnounced`), and the countdown uses that length when the playlist gives no end. Pre-roll ad segments are fetched (not shown) so Twitch moves on to the stream. No third-party proxy
+taken. When no copy is ad-free, the stream goes on from its own recording, the one that is on the channel's page
+afterwards, which has no ads and ends some seconds behind live (`RecordingStreams`), and is back at live after the
+break. Without one (or only for subscribers) the stream waits, and once the picture stands still a line at its bottom
+edge counts down. When the broadcaster starts a break while the channel screen is open, Hermes says so (`commercial`, with its length) before the ads reach the playlist: the backup copy is fetched right then (`AdBlocker.breakAnnounced`), and the countdown uses that length when the playlist gives no end. The stream is asked for as the embedded player, which Twitch starts with ads less often, and loaded again in the session it has, which has no new ads. Blocked ads aren't downloaded, and nothing reports them as watched; watched minutes are reported as ever, through ad breaks too. No third-party proxy
 servers are used. The techniques come from TwitchAdSolutions' `vaft` script; see
 [docs/ad-blocking.md](docs/ad-blocking.md) for details, what was adopted and what wasn't.
+
+**Past broadcasts** (with Block ads on, except for channels in Support mode): Twitch builds ads into the playlists some
+viewers get for a replay (since December 2026). The app then plays the video's own files, which other viewers get to
+begin with (`VideoPlaybackResolver.withoutAds`). Videos saved for offline are saved as Twitch sends them.
 
 **Ad-free with your Twitch account** (comes with logging in inside the app; otherwise Settings › twitch.tv login):
 log in to twitch.tv inside the app (or, under *Advanced*, paste the `auth-token` cookie from a computer). Streams are then requested as you, the way Twitch's own player does, so Turbo and
@@ -495,8 +505,8 @@ quality, a prefetch segment's video arrives about 0.3-0.5 s after it happens. Wi
 about a second the buffer is too thin for a phone's connection, so:
 - **Floor** (never below): what the stream allows, from its timing rather than a fixed number: half a segment with
   Twitch's prefetch (1 s for its 2 s segments), 1.75 segments without (3.5 s: a channel with low latency off; the
-  info boxes say why), three parts or the server's hold-back for standard low-latency HLS. During an ad break the
-  floor is that of complete segments (prefetch is off around ads); a stream through a proxy and a multi-view tile
+  info boxes say why), three parts or the server's hold-back for standard low-latency HLS. During an ad break whose
+  copy lacks the segments still being made, the floor is that of complete segments; a stream through a proxy and a multi-view tile
   get 0.5 s more. Settings › Playback › Lowest latency (Auto / 1 / 2 / 3 s) can raise it.
 - **Start** half a second above the floor (1.5 s), and come down 0.25 s at a time after 2 minutes without trouble.
 - **Raise** after a stall (+0.5 s; +1 s for a second stall within a minute), when a segment loaded at the live edge

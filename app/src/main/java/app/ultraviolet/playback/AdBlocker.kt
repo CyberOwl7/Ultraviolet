@@ -5,15 +5,16 @@ import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.playback.AdFilter
 import app.ultraviolet.twitch.playback.AdFreeReason
-import app.ultraviolet.twitch.playback.AdScan
+import app.ultraviolet.twitch.playback.AdSplicer
 import app.ultraviolet.twitch.playback.Backup
 import app.ultraviolet.twitch.playback.BackupStreams
-import app.ultraviolet.twitch.playback.LiveSegment
+import app.ultraviolet.twitch.playback.CopyWindow
+import app.ultraviolet.twitch.playback.LowLatencyPlaylist
 import app.ultraviolet.twitch.playback.MasterPlaylist
 import app.ultraviolet.twitch.playback.PlayerIdentity
-import app.ultraviolet.twitch.playback.Replacement
+import app.ultraviolet.twitch.playback.RecordingStreams
+import app.ultraviolet.twitch.playback.Splice
 import app.ultraviolet.twitch.playback.Variant
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,12 +30,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentSkipListMap
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.abs
 
 enum class AdBreakMode {
     /** Ads are blocked and nothing replaces them yet: the stream waits. */
@@ -45,8 +43,19 @@ enum class AdBreakMode {
     Playing,
 }
 
-/** An ad break in the stream that is playing. */
-data class AdBreak(val endsAtMillis: Long?, val rollType: String?, val mode: AdBreakMode, val backupQuality: String?) {
+/**
+ * An ad break in the stream that is playing. [atLiveEdge]: what plays in it is as close to live as the stream itself
+ * (the ad-free copy has the segments still being made too), so the distance to live needn't grow for it.
+ * [recording]: the break is filled from the stream's recording, which is around 20 s behind live.
+ */
+data class AdBreak(
+    val endsAtMillis: Long?,
+    val rollType: String?,
+    val mode: AdBreakMode,
+    val backupQuality: String?,
+    val atLiveEdge: Boolean = false,
+    val recording: Boolean = false,
+) {
     val blocked: Boolean get() = mode != AdBreakMode.Playing
 }
 
@@ -55,25 +64,34 @@ data class AdBreak(val endsAtMillis: Long?, val rollType: String?, val mode: AdB
  * service runs every playlist through [process] (see PlaylistFilteringDataSource), restarts playback when asked on
  * [restarts] and switches streams when asked on [switches].
  *
- * During a blocked ad break, in this order (learned from TwitchAdSolutions' `vaft`):
- * 1. As soon as Twitch signals stitched ads, look for an ad-free backup copy of the stream (BackupStreams).
- * 2. Fill the ad slots in place with the backup's segments of the same moment: seamless, same segment numbers.
- *    When the newest slot has nothing yet (the backup copy runs a moment behind), its playlist is fetched again
- *    right then, so low-latency playback doesn't run dry; slots still empty at the tail don't count as a pause.
- * 3. If that doesn't line up (ad segments without times, or backup segments that are there but don't match twice
- *    in a row), switch the player to the backup copy outright and watch the main stream in the background; switch
- *    back when its ads end. The service does that seamlessly where it can (a second player, see StreamSwitcher),
- *    so for a few seconds both copies' playlists come through here: which copy a playlist belongs to goes by its
- *    URL ([copies]), not by which copy is "on". Should the backup copy get ads itself, another player's copy is
- *    looked for and switched to the same way.
- * 4. Ad slots nothing could fill are cut: the stream waits.
- * The backup is kept for a while after a break, in case another follows; the likeliest one is resolved as soon
- * as a stream starts (BackupStreams.prepare), so pre-rolls find it ready.
- * Pre-rolls: one ad segment per playlist refresh is downloaded (and thrown away), as `vaft` does, so Twitch
- * counts the pre-roll as delivered and moves on to the live stream.
+ * During a blocked ad break, in this order:
+ * 1. As soon as Twitch announces stitched ads (a few seconds before the first), look for an ad-free copy of the
+ *    stream (BackupStreams).
+ * 2. Play on from the copy's segments, spliced into the stream's own playlist where the ads would start and back
+ *    where the stream has the next moment itself (AdSplicer): the player sees one stream without a break in it.
+ *    When the copy's playlist we have is older than the stream's, it is fetched again right then.
+ * 3. If the copy can't be spliced in (nothing tells which moment its segments hold, or it is another rendition),
+ *    switch the player to the copy outright and watch the main stream in the background; switch back when its ads
+ *    are over. The service does that seamlessly where it can (a second player, see StreamSwitcher), so for a few
+ *    seconds both copies' playlists come through here: which copy a playlist belongs to goes by its URL
+ *    ([copies]), not by which copy is "on". Should the copy get ads itself, another player's copy is looked for and
+ *    switched to the same way.
+ * 4. No live copy without ads: go on from the stream's own recording (RecordingStreams), some 20 s behind, and back
+ *    to live once the ads are over.
+ * 5. None of these: the ads are cut and the stream waits.
+ * The copy is kept for a while after a break, in case another follows; the likeliest ones are fetched as soon as a
+ * stream starts (BackupStreams.prepare), so pre-rolls find them ready.
+ *
+ * Every load of a master playlist's URL is a new visitor to Twitch, who gets ads of their own. So where the player
+ * loads a stream again that is already open here (switching to a copy and back, audio only), it is handed the master
+ * playlist it was opened with ([keepSession]).
  */
 @Singleton
-class AdBlocker @Inject constructor(private val backups: BackupStreams, private val http: OkHttpClient) {
+class AdBlocker @Inject constructor(
+    private val backups: BackupStreams,
+    private val recordings: RecordingStreams,
+    private val http: OkHttpClient,
+) {
     @Volatile var blocking: Boolean = false
         private set
     @Volatile private var useBackup: Boolean = true
@@ -110,15 +128,29 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
     @Volatile private var preparedFor: String? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val splicer = AdSplicer()
     private val variants = ConcurrentHashMap<String, Variant>()          // media playlist URL -> its quality
-    private val lastSequence = ConcurrentHashMap<String, Long>()         // media playlist URL -> sequence handed out
-    private val backupSegments = ConcurrentSkipListMap<Long, Replacement>() // program date-time (ms) -> segment
     @Volatile private var currentVariant: Variant? = null
     @Volatile private var backup: Backup? = null
+    /** [backup]'s live end, as last read; without a [backup], the newest part of the stream's recording. */
+    @Volatile private var copyWindow: CopyWindow? = null
+    /** The recording's quality, when it is the one in [copyWindow]. */
+    @Volatile private var recordingQuality: String? = null
+    /** This break is being filled from the recording: it stays that way until the break is over. */
+    @Volatile private var onRecording = false
+    /** The last search found no ad-free copy (until the next one does). */
+    @Volatile private var noCopyFound = false
+    /** The next segments have to come from the copy: its playlist is read more often. */
+    @Volatile private var adsNear = false
     @Volatile private var pausedThisBreak = false
-    /** This break's first playlist already waited for the backup search ([awaitBackup]): don't hold up the rest. */
+    /** This break's first playlist already waited for the backup search ([awaitCopy]): don't hold up the rest. */
     @Volatile private var awaitedThisBreak = false
     private var backupJob: Job? = null
+    /** When the first playlist of this stream came in (0: none yet): ads soon after are the ones it starts with. */
+    @Volatile private var startedAt = 0L
+    /** Master playlists the player was given, by URL: see [keepSession]. */
+    private val masters = ConcurrentHashMap<String, Master>()
+    private class Master(val text: String, val at: Long)
     @Volatile private var primaryMasterUrl: String? = null
     @Volatile private var primaryMediaUrl: String? = null
     /** The backup copy the player was switched to, while it plays it. */
@@ -131,8 +163,8 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
     @Volatile private var lastOtherCopySearch = 0L
     @Volatile private var watchJob: Job? = null
     @Volatile private var misses = 0
-    @Volatile private var lastBreakEnd = 0L
-    private val requestedAds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Playlists in a row of this break that lacked the segments still being made. */
+    @Volatile private var behindEdge = 0
 
     fun setPolicy(login: String, block: Boolean, useBackup: Boolean) {
         val changed = block != blocking || (block && useBackup != this.useBackup)
@@ -151,11 +183,18 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
             switchBack()
         }
         // Switching mid-break changes which segments the player sees: start over from the live edge.
-        if (changed && _adBreak.value != null) {
-            lastSequence.clear()
-            _restarts.tryEmit(true)
-        }
+        if (changed && _adBreak.value != null) startOver()
     }
+
+    private fun startOver() {
+        splicer.clear()
+        numbering++
+        _restarts.tryEmit(true)
+    }
+
+    /** Changes when the numbers of the segments given to the player start over, at the same playlist URLs. */
+    @Volatile var numbering = 0
+        private set
 
     /**
      * The stream of [login] is ad-free for the user's account ([reason]), or not (null): decided from its access
@@ -172,10 +211,10 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
     private var prepareJob: Job? = null
 
     /**
-     * Resolves the likeliest backup ahead of time when blocking needs it and ads are possible, and keeps its token
-     * fresh while the stream plays (BackupStreams.KEEP_WARM_MS): a break, whenever it comes, then costs one
-     * playlist request before the backup fills it, not a token and a master playlist first (the pause at a
-     * break's start was mostly that wait).
+     * Gets the likeliest copies ahead of time when blocking needs them and ads are possible, and keeps them going
+     * while the stream plays (BackupStreams.KEEP_WARM_MS): a break, whenever it comes, then costs one playlist
+     * request before the copy fills it, not a token and a master playlist first, and a copy that has been open
+     * since before a break mostly has no ads in it.
      */
     @Synchronized
     private fun maybePrepareBackup() {
@@ -188,8 +227,8 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
             while (isActive) {
                 delay(BackupStreams.KEEP_WARM_MS)
                 // Only while the stream plays (its playlists keep coming): paused, stopped, gone offline or held
-                // by the data saver, a token every few minutes is wasted. The first playlist after a pause renews
-                // it at once instead ([process]).
+                // by the data saver, reading them is wasted. The first playlist after a pause does it at once
+                // instead ([notePlaylist]).
                 if (System.currentTimeMillis() - lastPlaylistAt < BackupStreams.KEEP_WARM_MS) backups.prepare(name)
             }
         }
@@ -198,9 +237,10 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
     /** When the player last loaded a playlist (0: not since this stream started). */
     @Volatile private var lastPlaylistAt = 0L
 
-    /** A playlist came in: after a while without any (paused, stopped), the kept-warm backup token is renewed now. */
+    /** A playlist came in: after a while without any (paused, stopped), the kept-warm copies are read again now. */
     private fun notePlaylist() {
         val now = System.currentTimeMillis()
+        if (startedAt == 0L) startedAt = now
         val idle = lastPlaylistAt != 0L && now - lastPlaylistAt >= BackupStreams.KEEP_WARM_MS
         lastPlaylistAt = now
         if (!idle) return
@@ -257,16 +297,18 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         switchedTo = null
         copies.clear()
         lastOtherCopySearch = 0L
+        startedAt = 0L
+        masters.clear()
         primaryMasterUrl = null
         primaryMediaUrl = null
         misses = 0
-        requestedAds.clear()
+        behindEdge = 0
+        onRecording = false
         variants.clear()
-        lastSequence.clear()
+        splicer.clear()
         currentVariant = null
         pausedThisBreak = false
         awaitedThisBreak = false
-        lastBreakEnd = 0L
         lastInlineRefresh = 0L
         adFreeDecidedFor = null
         _adFree.value = null
@@ -290,17 +332,33 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
             _adBreak.value = null
             stopBackupLater()
         }
-        lastSequence.clear()
+        startedAt = 0L
     }
 
     /** A playlist of a backup copy (not the main stream's). */
     fun isBackupCopy(url: String): Boolean = copies.containsKey(url)
 
-    /** Called by the player's data source for every playlist it loads (any thread). */
-    fun process(url: String, playlist: String): String {
+    /**
+     * The player is about to load the master playlist at [url] again, not because anything is wrong with it: it is
+     * handed the one it had, so it goes on in the same session at Twitch rather than start a new one, with new
+     * ads. False when there is none (or an old one, whose playlists may no longer answer).
+     */
+    fun keepSession(url: String): Boolean {
+        val master = masters[url]?.takeIf { System.currentTimeMillis() - it.at < BackupStreams.SESSION_MAX_MS } ?: return false
+        PrimedPlaylists.put(url, master.text)
+        return true
+    }
+
+    /**
+     * Called by the player's data source for every playlist it loads (any thread). [lowLatency]: the player is given
+     * Twitch's low-latency segments (LowLatencyPlaylist), so the ones of a break have to have them too.
+     */
+    fun process(url: String, playlist: String, lowLatency: Boolean = false): String {
         notePlaylist()
         val copy = copies[url]
         if ("#EXT-X-STREAM-INF" in playlist) {
+            // The time of a session is when it was opened, not when its playlist was handed out again.
+            masters.compute(url) { _, old -> if (old?.text == playlist) old else Master(playlist, System.currentTimeMillis()) }
             if (copy != null) {
                 // A backup copy's master: the player picks among its qualities, and those playlists are that copy too.
                 MasterPlaylist.parse(playlist, url).forEach { copies[it.uri] = CopyOf(copy.player, it.name) }
@@ -309,122 +367,149 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
                 // each reload or switch brings new URLs, so the old ones would just pile up.
                 variants.clear()
                 MasterPlaylist.parse(playlist, url).forEach { variants[it.uri] = it }
+                primaryMasterUrl?.takeIf { it != url }?.let(masters::remove)
                 primaryMasterUrl = url
             }
-            // A fresh start of this copy (new stream, restart or switch); the other one may still be playing.
-            lastSequence.keys.removeIf { copies.containsKey(it) == (copy != null) }
             return playlist
         }
         val block = blocking
         val onBackup = switchedTo
-        if (copy != null) return processBackupCopy(url, playlist, copy, onBackup, block)
+        if (copy != null) return processBackupCopy(url, playlist, copy, onBackup, block, lowLatency)
         if (onBackup != null) {
             // The main stream while a backup copy takes over (the outgoing player of a seamless switch): just
             // keep its ads out until the other player has the screen.
-            val scan = filter(url, playlist, block, splice = block && useBackup && !otherRendition(onBackup))
-            lastSequence.merge(url, scan.mediaSequence, ::maxOf)
-            return scan.playlist
+            return if (block) splicer.splice(url, playlist, windowFor(onBackup), lowLatency).playlist else playlist
         }
 
         variants[url]?.let { currentVariant = it }
         primaryMediaUrl = url
-        val withBackup = block && useBackup
-        // Only the same rendition fills ad slots in place: another one's segments (a 1080p backup in a 1440p
-        // stream, say) are another encoder's, and the splice is heard (pops, sound off the picture, a format change
-        // mid-stream). Such a backup plays outright instead, in its own player (see below).
-        val splice = withBackup && !otherRendition(backup)
-        var scan = filter(url, playlist, block, splice)
-        // The newest ad slots have nothing yet: the backup's playlist we have is older than this one. Get it now
-        // (briefly; this runs on the player's loading thread) rather than at the next poll. At a break's very start
-        // the backup may still be being looked up (its token is kept warm, so that's one playlist request): wait
-        // for it a moment too, rather than hand the player a playlist that ends early and makes it stall.
-        if (splice && scan.isAdBreak && scan.unfilledAdTimes.isNotEmpty()) {
-            val ready = backup ?: if (awaitedThisBreak) null else run {
-                awaitedThisBreak = true
-                startBackup()
-                awaitBackup(AWAIT_BACKUP_MS)
+        val scan = AdFilter.scan(playlist)
+        // Ads at the playlist's front that are over don't count: the stream itself has long gone on behind them.
+        val adsInTheWay = scan.isAdBreak && !scan.backToLive
+        if (!block) {
+            if (!adsInTheWay && splicer.altered) {
+                // Blocking was on in an earlier break: the player goes on with the numbers it was given since. Not
+                // possible with ads among them: it starts over when they come.
+                if (scan.liveSegments > 0 && _adBreak.value != null) endBreak()
+                return splicer.splice(url, playlist, null, lowLatency).playlist
             }
-            if (ready != null && !otherRendition(ready) && refreshBackupNow(ready)) scan = filter(url, playlist, block, splice)
+            if (adsInTheWay) {
+                if (splicer.altered) startOver()
+                _adBreak.value = AdBreak(endOf(scan.adBreakEndsAt?.toEpochMilli()), scan.rollType, AdBreakMode.Playing, null)
+            } else if (scan.liveSegments > 0 && _adBreak.value != null) {
+                endBreak()
+            }
+            return playlist
         }
-        lastSequence.merge(url, scan.mediaSequence, ::maxOf)
-        // Look for a backup as soon as Twitch announces stitched ads, before the first ad segment even shows (but
-        // not because of a marker left over from the break that just ended).
-        if (withBackup && (scan.isAdBreak || (scan.adSignalled && System.currentTimeMillis() - lastBreakEnd > QUIET_AFTER_BREAK_MS))) {
-            startBackup()
-        }
+        // Look for a copy as soon as Twitch announces ads, before the first one even shows.
+        if (useBackup && (adsInTheWay || scan.adAhead)) startBackup()
+        val splice = spliceWithCopy(url, playlist, lowLatency)
+        if (splice.onRecording && !onRecording) DebugLog.log("adblock", "No live copy without ads: going on from the stream's recording")
+        onRecording = splice.onRecording
 
-        if (scan.isAdBreak) {
-            if (block && scan.rollType != "MIDROLL") requestOnePrerollSegment(scan.adSegmentUris)
+        if (adsInTheWay || splice.onCopy) {
             val mode = when {
-                !block -> AdBreakMode.Playing
-                // Slots still empty only at the newest end: the stream plays on, the backup catches up.
-                scan.fullyReplaced || (scan.replaced > 0 && scan.unfilledOnlyAtTail) -> AdBreakMode.Replaced
-                else -> AdBreakMode.Paused
+                splice.starved -> AdBreakMode.Paused
+                splice.onCopy -> AdBreakMode.Replaced
+                // The copy's next segment is about to come, or the stream's first one after the ads just did.
+                else -> _adBreak.value?.mode ?: AdBreakMode.Replaced
             }
-            if (mode == AdBreakMode.Paused && scan.replaced == 0) pausedThisBreak = true
-            _adBreak.value = AdBreak(scan.adBreakEndsAt?.toEpochMilli() ?: announcedEnd(System.currentTimeMillis()), scan.rollType, mode, backup?.variant?.name)
-            // Backup ready but its segments don't slot in: play the backup copy itself until the break is over.
-            // Only a real mismatch counts: slots newer than anything the backup has yet are just waiting for it.
-            val current = backup
-            if (withBackup && current != null && otherRendition(current)) {
+            if (mode == AdBreakMode.Paused) pausedThisBreak = true
+            behindEdge = if (lowLatency && !splice.lowLatency) behindEdge + 1 else 0
+            _adBreak.value = AdBreak(
+                endOf(scan.adBreakEndsAt?.toEpochMilli()), scan.rollType, mode, backup?.variant?.name ?: recordingQuality,
+                atLiveEdge = mode == AdBreakMode.Replaced && !splice.onRecording && behindEdge < BEHIND_EDGE_PLAYLISTS,
+                recording = splice.onRecording,
+            )
+        } else if (scan.liveSegments > 0 && _adBreak.value != null) {
+            endBreak()
+        }
+        val current = backup
+        if (useBackup && current != null && (adsInTheWay || scan.adAhead)) {
+            // The copy is there but can't be spliced in: play the copy itself until the break is over.
+            misses = if (splice.misaligned) misses + 1 else 0
+            if (otherRendition(current)) {
                 DebugLog.log("adblock", "Backup copy is ${current.variant.name}, the stream ${currentVariant?.name}: playing it outright, not spliced")
                 switchToBackup(current)
-            } else if (withBackup && current != null && scan.replaced == 0) {
-                if (!scan.adsHaveTimes) {
-                    switchToBackup(current)
-                } else if (isMisaligned(scan.unfilledAdTimes.map { it.toEpochMilli() }, backupSegments.lastEntry()?.key)) {
-                    misses++
-                    if (misses >= MISSES_BEFORE_SWITCH) switchToBackup(current)
-                }
-            } else if (scan.replaced > 0) {
-                misses = 0
+            } else if (misses >= MISSES_BEFORE_SWITCH) {
+                switchToBackup(current)
             }
-        } else if (scan.liveSegments > 0 && _adBreak.value != null) {
-            val ended = _adBreak.value
-            _adBreak.value = null
-            announced = null
-            stopBackupLater()
-            if (ended?.blocked == true && pausedThisBreak) _restarts.tryEmit(false)
-            pausedThisBreak = false
-            awaitedThisBreak = false
-            misses = 0
-            lastBreakEnd = System.currentTimeMillis()
-            // This break's ad segments are history; the set would otherwise grow with every break of a long stream.
-            requestedAds.clear()
-            _breakEnded.tryEmit(Unit)
         }
-        return scan.playlist
+        return splice.playlist
     }
 
+    /** The break on screen is over: the stream itself goes on. */
+    private fun endBreak() {
+        val ended = _adBreak.value
+        _adBreak.value = null
+        announced = null
+        stopBackupLater()
+        if (ended?.blocked == true && pausedThisBreak) _restarts.tryEmit(false)
+        pausedThisBreak = false
+        awaitedThisBreak = false
+        misses = 0
+        behindEdge = 0
+        _breakEnded.tryEmit(Unit)
+    }
+
+    private fun endOf(inPlaylist: Long?): Long? = inPlaylist ?: announcedEnd(System.currentTimeMillis())
+
     /**
-     * What is in [playlist], with its ads taken out while blocking ([block]) and filled from the backup copy with
-     * [splice]; no segment number comes back that the player was told is gone.
+     * The main stream's [playlist] with the copy in place of its ads. Where that leaves the player without the next
+     * segments, the copy's playlist we have may just be older than this one: it is fetched now (briefly; this runs
+     * on the player's loading thread) rather than at the next poll. At a break's very start the copy may still be
+     * being looked up: that is waited for a moment too, rather than hand the player a playlist that ends early and
+     * makes it stall. A stream that starts with ads is waited for longer: the player has nothing to show yet, and
+     * would look at an empty playlist again only seconds later.
      */
-    private fun filter(url: String, playlist: String, block: Boolean, splice: Boolean): AdScan = AdFilter.filter(
-        playlist,
-        remove = block,
-        replace = if (splice) ::backupSegmentAt else null,
-        minMediaSequence = lastSequence[url] ?: Long.MIN_VALUE,
-    )
+    private fun spliceWithCopy(url: String, playlist: String, lowLatency: Boolean): Splice {
+        val splice = splicer.splice(url, playlist, windowFor(backup), lowLatency)
+        adsNear = splice.needsCopy
+        if (!useBackup || !splice.needsCopy || (splice.onCopy && splice.lowLatency)) return splice
+        if (copyWindow == null && !awaitedThisBreak) {
+            awaitedThisBreak = true
+            startBackup()
+            awaitCopy(if ("#EXTINF" in splice.playlist) AWAIT_BACKUP_MS else AWAIT_START_MS)
+        } else {
+            val ready = backup ?: return splice
+            if (otherRendition(ready) || !refreshCopyNow(ready)) return splice
+        }
+        val window = windowFor(backup) ?: return splice
+        return splicer.splice(url, playlist, window, lowLatency)
+    }
+
+    /** What [copy] has to splice in, if it is the kind that can be: not another rendition. */
+    private fun windowFor(copy: Backup?): CopyWindow? {
+        if (!useBackup) return null
+        if (copy == null) return copyWindow?.takeIf { it.recording }
+        // Only the same rendition goes on in place: another one's segments (a 1080p copy in a 1440p stream, say) are
+        // another encoder's, and the splice is heard (pops, sound off the picture, a format change mid-stream). Such
+        // a copy plays outright instead, in its own player.
+        return if (otherRendition(copy)) null else copyWindow
+    }
 
     /**
      * A playlist of a backup copy the player was switched to: ads it gets itself are kept out. Only the copy that
      * is "on" ([onBackup]) speaks for the break; one being switched away from (the outgoing player of a seamless
      * switch, either way) is just filtered. Ads in the copy that's on: another player's copy is looked for.
      */
-    private fun processBackupCopy(url: String, playlist: String, copy: CopyOf, onBackup: Backup?, block: Boolean): String {
-        val scan = filter(url, playlist, block, splice = false)
-        lastSequence.merge(url, scan.mediaSequence, ::maxOf)
-        if (onBackup == null || onBackup.player != copy.player) return scan.playlist
-        val mode = if (scan.isAdBreak) AdBreakMode.Paused else AdBreakMode.Replaced
-        _adBreak.value = (_adBreak.value ?: AdBreak(null, null, mode, null))
-            .copy(mode = mode, backupQuality = copy.quality ?: onBackup.variant.name)
-        if (scan.isAdBreak && block && useBackup) lookForAnotherCopy(onBackup)
-        return scan.playlist
+    private fun processBackupCopy(url: String, playlist: String, copy: CopyOf, onBackup: Backup?, block: Boolean, lowLatency: Boolean): String {
+        if (!block) return playlist
+        val splice = splicer.splice(url, playlist, null, lowLatency)
+        if (onBackup == null || onBackup.player != copy.player) return splice.playlist
+        val scan = AdFilter.scan(playlist)
+        val mode = if (splice.starved) AdBreakMode.Paused else AdBreakMode.Replaced
+        _adBreak.value = (_adBreak.value ?: AdBreak(null, null, mode, null)).copy(
+            mode = mode,
+            backupQuality = copy.quality ?: onBackup.variant.name,
+            atLiveEdge = mode == AdBreakMode.Replaced && (!lowLatency || splice.lowLatency || LowLatencyPlaylist.hasPrefetch(playlist)),
+        )
+        if (useBackup && (splice.starved || scan.adAhead)) lookForAnotherCopy(onBackup)
+        return splice.playlist
     }
 
     /**
-     * The backup copy that plays outright got ads too: switch to another player's copy if one is clean (at most
+     * The backup copy that plays outright gets ads too: switch to another player's copy if one is clean (at most
      * every [RETRY_FIND_MS]); meanwhile its ads are cut, as before.
      */
     private fun lookForAnotherCopy(current: Backup) {
@@ -434,11 +519,7 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
             if (otherCopyJob?.isActive == true || now - lastOtherCopySearch < RETRY_FIND_MS) return
             lastOtherCopySearch = now
             otherCopyJob = scope.launch {
-                val other = catching {
-                    backups.find(channel, currentVariant, exclude = current.player)
-                }.orElse { _ ->
-                    null
-                } ?: return@launch
+                val other = findBetter(channel, current) ?: return@launch
                 // Switched back to the main stream (or elsewhere) meanwhile: nothing to do.
                 if (switchedTo !== current) return@launch
                 switchedTo = other
@@ -448,17 +529,22 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         }
     }
 
+    /** Another player's copy that has no ads and none announced, now that [current] does; null if there is none. */
+    private suspend fun findBetter(channel: String, current: Backup): Backup? = catching {
+        backups.find(channel, currentVariant, exclude = current.player)?.takeIf { other ->
+            backups.segments(other).let { !it.ads && !it.adsSoon }
+        }
+    }.orElse { _ ->
+        null
+    }
+
     private fun register(copy: Backup) {
         copies[copy.masterPlaylistUrl] = CopyOf(copy.player, null)
         copies[copy.variant.uri] = CopyOf(copy.player, copy.variant.name)
-    }
-
-    /** Downloads (and discards) one not-yet-fetched ad segment, so Twitch registers the pre-roll as delivered. */
-    private fun requestOnePrerollSegment(uris: List<String>) {
-        val next = uris.firstOrNull { it !in requestedAds } ?: return
-        requestedAds += next
-        scope.launch {
-            runCatching { http.newCall(Request.Builder().url(next).build()).execute().use { it.body.bytes() } }
+        // The player is given the playlist the copy was found with: see [keepSession].
+        if (copy.masterPlaylist.isNotEmpty()) {
+            masters[copy.masterPlaylistUrl] = Master(copy.masterPlaylist, System.currentTimeMillis())
+            keepSession(copy.masterPlaylistUrl)
         }
     }
 
@@ -466,6 +552,7 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         if (switchedTo != null) return
         switchedTo = target
         misses = 0
+        masters.keys.removeIf { it != primaryMasterUrl }
         copies.clear()
         register(target)
         synchronized(this) { backupJob?.cancel() } // the player now loads the backup itself
@@ -481,9 +568,8 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
 
     /**
      * While the backup plays (in full quality), the main stream's session goes on out of sight in its lowest
-     * quality: its playlist is checked every few seconds, and the ads of a pre-roll are fetched there (one segment
-     * per check, as on the main path) so Twitch counts them delivered and moves that session on. Switch back once
-     * its ads are gone.
+     * quality: its playlist is read every few seconds, and playback goes back there once it has enough of the stream
+     * itself again after its ads to start from.
      */
     private fun watchMainStream() {
         val mainMedia = variants.values.filterNot { it.audioOnly }.minByOrNull { it.bandwidth }?.uri ?: primaryMediaUrl ?: return
@@ -506,10 +592,9 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
                 // back now would land in the middle of them. Only a main stream that stays out of reach is left.
                 if (unreachable && ++failures < WATCH_FAILURES) continue
                 failures = 0
-                val scan = text?.let { AdFilter.filter(it, remove = false) }
-                if (scan != null && scan.isAdBreak && scan.rollType != "MIDROLL") requestOnePrerollSegment(scan.adSegmentUris)
-                // Gone (expired or stream restarted) or ad-free again: back to the main stream.
-                if (scan == null || (!scan.adSignalled && scan.liveSegments > 0)) {
+                val scan = text?.let { AdFilter.scan(it) }
+                // Gone (expired or stream restarted) or back to the stream itself.
+                if (scan == null || (scan.backToLive && (!scan.isAdBreak || scan.liveTail >= SWITCH_BACK_SEGMENTS))) {
                     switchBack()
                     break
                 }
@@ -525,116 +610,151 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         _adBreak.value = null
         stopBackup()
         awaitedThisBreak = false
-        lastBreakEnd = System.currentTimeMillis()
-        requestedAds.clear()
-        primaryMasterUrl?.let { _switches.tryEmit(it) }
+        pausedThisBreak = false
+        primaryMasterUrl?.let {
+            keepSession(it)
+            _switches.tryEmit(it)
+        }
         _breakEnded.tryEmit(Unit)
     }
 
     @Volatile private var lastInlineRefresh = 0L
     private val quickHttp by lazy { http.newBuilder().callTimeout(INLINE_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS).build() }
 
-    /** Fetches [target]'s playlist now (at most every [INLINE_MIN_GAP_MS]); true if it brought new segments. */
-    private fun refreshBackupNow(target: Backup): Boolean {
+    /** Reads [target]'s playlist now (at most every [INLINE_MIN_GAP_MS]); true if that gave its live end. */
+    private fun refreshCopyNow(target: Backup): Boolean {
         val now = System.currentTimeMillis()
         if (now - lastInlineRefresh < INLINE_MIN_GAP_MS) return false
         lastInlineRefresh = now
-        val newestBefore = backupSegments.lastEntry()?.key
         val text = try {
             quickHttp.textAt(target.variant.uri)
         } catch (_: Exception) {
             null
         } ?: return false
-        keepSegments(AdFilter.liveSegments(text, target.variant.uri))
-        val newestAfter = backupSegments.lastEntry()?.key
-        return newestAfter != null && newestAfter != newestBefore
+        if (backup !== target) return false
+        copyWindow = backups.read(target, text).window
+        return true
     }
 
     /** What [url] answers, or null for an HTTP error; blocks. */
     private fun OkHttpClient.textAt(url: String): String? =
         newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body.string() else null }
 
-    private fun keepSegments(live: List<LiveSegment>) =
-        live.forEach { backupSegments[it.programDateTime.toEpochMilli()] = Replacement(it.uri, it.durationSeconds) }
-
-    /** Waits up to [timeoutMs] for the backup search under way to find one (on the player's loading thread). */
-    private fun awaitBackup(timeoutMs: Long): Backup? {
+    /** Waits up to [timeoutMs] for the search under way to find a copy (on the player's loading thread). */
+    private fun awaitCopy(timeoutMs: Long) {
         val until = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < until) {
-            backup?.let { return it }
-            if (synchronized(this) { backupJob?.isActive != true }) return null
+        while (copyWindow == null && !noCopyFound && System.currentTimeMillis() < until) {
+            if (synchronized(this) { backupJob?.isActive != true }) return
             try {
                 Thread.sleep(AWAIT_STEP_MS)
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
-                return backup
+                return
             }
         }
-        return backup
-    }
-
-    /** The backup segment that covers [time] (start within a second of it), if there is one yet. */
-    private fun backupSegmentAt(time: Instant): Replacement? {
-        val t = time.toEpochMilli()
-        val candidates = listOfNotNull(backupSegments.floorEntry(t), backupSegments.ceilingEntry(t))
-        return candidates.filter { abs(it.key - t) <= MATCH_TOLERANCE_MS }.minByOrNull { abs(it.key - t) }?.value
     }
 
     @Synchronized
     private fun startBackup() {
         if (backupJob?.isActive == true) return
         val channel = login ?: return
+        noCopyFound = false
         backupJob = scope.launch {
-            var current: Backup? = null
-            // The main stream's quality the backup was picked for.
+            // The main stream's quality the copy was picked for.
             var pickedFor: String? = null
+            var failures = 0
+            var betterSearch: Job? = null
+            var lastBetterSearch = 0L
             while (isActive) {
-                // The player loads no playlists (paused, stopped, the stream over): the slots this would fill
-                // aren't asked for, so nothing is fetched until they are (the first playlist then gets the
-                // backup's at once, see [process]).
+                // The player loads no playlists (paused, stopped, the stream over): what this would fill isn't
+                // asked for, so nothing is fetched until it is (the first playlist then gets the copy's at once,
+                // see [spliceWithCopy]).
                 if (playerIdle()) {
                     delay(REFRESH_MS)
                     continue
                 }
-                // A plain try: [current] is a var changed here, which a lambda would keep from smart-casting.
-                try {
-                    val wanted = currentVariant
-                    if (current == null) {
-                        current = backups.find(channel, wanted)
-                        pickedFor = wanted?.name
-                        backup = current
-                        if (current == null) {
-                            delay(RETRY_FIND_MS) // every player got ads; try again a bit later
-                            continue
-                        }
-                    } else if (wanted != null && wanted.name != pickedFor) {
-                        // The main stream changed quality mid-break: the slots from now on in the new one.
-                        current = backups.inQuality(current, wanted)
-                        pickedFor = wanted.name
-                        backup = current
-                    }
-                    val segments = backups.segments(current)
-                    // Its live segments are still good even when it starts getting ads itself.
-                    keepSegments(segments.live)
-                    // By Twitch's time, as they are kept: the phone's clock may be minutes off.
-                    backupSegments.lastEntry()?.let { backupSegments.headMap(it.key - KEEP_MS).clear() }
-                    if (segments.hasAds) {
-                        // Look for another player's copy; keep this one if there is none.
-                        backups.find(channel, currentVariant, exclude = current.player)?.let {
-                            current = it
-                            pickedFor = currentVariant?.name
-                            backup = it
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    current = null
+                val wanted = currentVariant
+                val current = backup
+                if (current == null && onRecording) {
+                    // The player has jumped back once to go on with it. It stays there until the break is over
+                    // rather than jump to a live copy now and maybe back again.
+                    readRecording(channel, wanted)
+                    delay(RECORDING_REFRESH_MS)
+                    continue
                 }
-                // Every half second during a break (the newest slots wait for it), less often while waiting for one.
-                delay(if (_adBreak.value != null) BREAK_REFRESH_MS else REFRESH_MS)
+                if (current == null) {
+                    val found = catching {
+                        val atStart = _adBreak.value?.rollType == "PREROLL" || System.currentTimeMillis() - startedAt < STREAM_START_MS
+                        backups.find(channel, wanted, streamStart = atStart)
+                    }.orElse { _ ->
+                        null
+                    }
+                    if (!isActive) break
+                    pickedFor = wanted?.name
+                    failures = 0
+                    backup = found
+                    if (found != null) {
+                        copyWindow = null
+                        noCopyFound = false
+                    } else {
+                        // Every player got ads: the recording then. Until it is needed, a live copy is still looked for.
+                        noCopyFound = !readRecording(channel, wanted)
+                        delay(RETRY_FIND_MS)
+                    }
+                    continue
+                }
+                if (wanted != null && wanted.name != pickedFor) {
+                    // The main stream changed quality mid-break: from now on in the new one.
+                    pickedFor = wanted.name
+                    backup = backups.inQuality(current, wanted)
+                    continue
+                }
+                val read = catching {
+                    backups.segments(current)
+                }.orElse { _ ->
+                    null
+                }
+                if (!isActive) break
+                if (read == null) {
+                    // Once is a network blip; then another one.
+                    if (++failures >= COPY_FAILURES) {
+                        backup = null
+                        copyWindow = null
+                    }
+                } else if (backup === current) {
+                    failures = 0
+                    // Its live segments are still good even when it starts getting ads itself.
+                    copyWindow = read.window
+                    val now = System.currentTimeMillis()
+                    if ((read.ads || read.adsSoon) && betterSearch?.isActive != true && now - lastBetterSearch >= RETRY_FIND_MS) {
+                        // Look for another player's copy meanwhile; keep this one if there is none.
+                        lastBetterSearch = now
+                        betterSearch = launch {
+                            val other = findBetter(channel, current)
+                            if (other != null && backup === current) backup = other
+                        }
+                    }
+                }
+                // Every half second during a break (the next segments wait for it), less often while waiting for one.
+                delay(if (_adBreak.value != null || adsNear) BREAK_REFRESH_MS else REFRESH_MS)
             }
         }
+    }
+
+    /** Reads the newest part of [channel]'s recording into [copyWindow]; false if there is none (any more). */
+    private suspend fun readRecording(channel: String, wanted: Variant?): Boolean {
+        val newest = catching {
+            recordings.newest(channel, wanted)
+        }.orElse { e ->
+            DebugLog.warn("adblock", "Couldn't read the stream's recording (${e.javaClass.simpleName})")
+            // One failed request: what is known of it still stands.
+            return copyWindow?.recording == true
+        }
+        // A copy was found, or the break ended, while it was read.
+        if (backup != null || backupJob?.isActive != true) return newest != null
+        recordingQuality = newest?.quality
+        copyWindow = newest?.window
+        return newest != null
     }
 
     @Volatile private var lingerJob: Job? = null
@@ -654,36 +774,40 @@ class AdBlocker @Inject constructor(private val backups: BackupStreams, private 
         backupJob?.cancel()
         backupJob = null
         backup = null
-        backupSegments.clear()
+        copyWindow = null
+        recordingQuality = null
+        noCopyFound = false
     }
 
     companion object {
-        const val MATCH_TOLERANCE_MS = 1_000L
         const val REFRESH_MS = 1_500L
         const val BREAK_REFRESH_MS = 500L
         const val INLINE_TIMEOUT_MS = 800L
         const val INLINE_MIN_GAP_MS = 300L
         /** How long a playlist with unfilled ad slots waits for a backup still being looked up (once per break). */
         const val AWAIT_BACKUP_MS = 700L
+        /** The same for a stream that starts with ads, while the player has nothing at all to play. */
+        const val AWAIT_START_MS = 3_000L
         const val AWAIT_STEP_MS = 25L
         const val LINGER_MS = 30_000L
-        const val RETRY_FIND_MS = 5_000L
-        const val KEEP_MS = 3 * 60_000L
+        const val RETRY_FIND_MS = 3_000L
+        /** How often the stream's recording is looked at while it plays: something new is in it every 10 s. */
+        const val RECORDING_REFRESH_MS = 2_000L
+        /** This many failed requests in a row for the copy's playlist: another copy. */
+        const val COPY_FAILURES = 2
+        /** Ads within this time of a stream's first playlist are the ones it starts with. */
+        const val STREAM_START_MS = 90_000L
         const val WATCH_MS = 2_000L
         /** This many checks of the main stream in a row that got no answer at all: back to it (it may be gone). */
         const val WATCH_FAILURES = 3
         /** Without a playlist from the player for this long, the backup's playlist isn't polled. */
         const val PLAYLIST_IDLE_MS = 10_000L
         const val MISSES_BEFORE_SWITCH = 2
-        const val QUIET_AFTER_BREAK_MS = 60_000L
+        /** This many of the stream's own segments after its ads are enough to start playing there again. */
+        const val SWITCH_BACK_SEGMENTS = 5
+        /** This many playlists in a row without the segments still being made: the copy isn't as close to live. */
+        const val BEHIND_EDGE_PLAYLISTS = 3
         /** An announced break must reach the playlist within its length plus this to count as that break. */
         const val ANNOUNCED_WINDOW_MS = 30_000L
-
-        /**
-         * Whether ad slots at [unfilledAdTimes] (ms) failed to match although the backup has segments that new
-         * ([newestBackupMs]): the copies don't line up. Slots newer than that are just waiting for the backup.
-         */
-        fun isMisaligned(unfilledAdTimes: List<Long>, newestBackupMs: Long?): Boolean =
-            newestBackupMs != null && unfilledAdTimes.any { it <= newestBackupMs - MATCH_TOLERANCE_MS }
     }
 }

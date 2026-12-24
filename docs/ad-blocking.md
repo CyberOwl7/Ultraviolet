@@ -1,43 +1,83 @@
 # Ad blocking: how it works and where the ideas come from
 
-Ultraviolet's ad blocking follows the approach of [TwitchAdSolutions](https://github.com/pixeltris/TwitchAdSolutions)
-(`vaft` script, v37, MIT licence), adapted from a browser userscript to a native ExoPlayer app. No code was copied;
-the techniques and the values Twitch uses (player types, query hash) were. **That project was archived on
-2026-03-05**, so its values were last checked then: Twitch changes these regularly.
+Ultraviolet's ad blocking started from the approach of [TwitchAdSolutions](https://github.com/pixeltris/TwitchAdSolutions)
+(`vaft` script, v37, MIT licence, archived on 2026-03-05), adapted from a browser userscript to a native ExoPlayer
+app. What Twitch does today comes from projects that go on measuring it: [Purple AdBlock](https://github.com/arthurbolsoni/Purple-adblock)
+(`docs/server/behaviors.md` and `docs/findings`, December 2026; its entries are named B-… below) and the forks
+[Helli24/TwitchAdSolutions](https://github.com/Helli24/TwitchAdSolutions) and
+[ryanbr/TwitchAdSolutions](https://github.com/ryanbr/TwitchAdSolutions). No code was copied; the techniques and the
+values Twitch uses (player types, query hash) were. **Twitch changes these regularly.**
 
 ## How Twitch serves ads
 - Ads are *stitched* into the live HLS media playlist (server-side ad insertion). Ad segments have an `#EXTINF`
   title other than `live` (e.g. `Amazon|…`), and the break is described by `#EXT-X-DATERANGE` entries of class
-  `twitch-stitched-ad` (ID `stitched-ad-…`, `X-TV-TWITCH-AD-ROLL-TYPE` PREROLL/MIDROLL). `vaft` simply looks for
-  the substring `stitched`.
+  `twitch-stitched-ad` (ID `stitched-ad-…`, `X-TV-TWITCH-AD-ROLL-TYPE` PREROLL/MIDROLL).
 - Whether a viewer gets ads depends partly on which player asks for the stream (`playerType` and `platform` in
-  the `PlaybackAccessToken` GraphQL request).
+  the `PlaybackAccessToken` GraphQL request), whether it is signed in, and the account.
+- Every token and every load of a master playlist is a session with ads of its own. A new one starts with ads; one
+  that has been open since before a break often has none, and goes on answering for about 95 minutes.
+- Mid-rolls are announced one to three playlists ahead, behind the prefetch lines. The ads then push the stream's own
+  segments out; after the break they stay at the front of the playlist for another 14 to 38 s, with the stream
+  going on behind them. Twitch sometimes stops adding anything during a break.
+- `#EXT-X-TWITCH-LIVE-SEQUENCE` numbers the segments of the broadcast, the same in every session. Times
+  (`PROGRAM-DATE-TIME`) and media sequence numbers are each session's own and shift with its ads.
+- The recording Twitch makes of a stream while it is live (`/vod/<id>.m3u8`, 10 s segments, 4 to 14 s behind) has no ads
+  in it. In Purple AdBlock's count (B-072) 155 of 217 channels had one, and it was clean in all 43 breaks looked at. Signed out, 35 of
+  44 breaks had no clean live copy.
+- Since December 2026 some viewers get past broadcasts from `/v1/vod/` playlists with ads stitched in, others the
+  plain files (Helli24, 68.23.0).
 
 ## What Ultraviolet does (`core/twitch/.../playback/`, `app/.../playback/AdBlocker.kt`)
-| Step | Ultraviolet | From `vaft` |
-|---|---|---|
-| Main stream | requested as `popout` (web) | `ForceAccessTokenPlayerType = 'popout'` |
-| Token request | persisted query hash `ed230aa1…`, random 32-char `X-Device-Id`; full query text if Twitch no longer knows the hash | same hash and device-ID format |
-| Detecting a break | ad segments (title ≠ `live`, an empty title among `live` ones, or inside a stitched-ad DATERANGE with an end); "stitched" anywhere starts the backup search early | `AdSignifier = 'stitched'`; every segment without `,live` is an ad |
-| Announced breaks | Hermes `video-playback-by-id` `commercial` (`length`, `scheduled`; seen live 2026-11-26; how soon the ads follow it in a viewer's playlist is unverified: this project's test machine gets no ads) while the channel screen is open: `AdBlocker.breakAnnounced` starts the backup search before the ads reach the playlist (let go again after 30 s if no break shows), and the countdown uses that length when the playlist gives no end | – (the web player has the same socket) |
-| Backup copy | `embed` (web, source), `popout` (web, source), `autoplay` (android, 360p), first one without ads; remembered for next time | `BackupPlayerTypes`, `platform: android` for autoplay |
-| Quality of the backup | the first candidate with the main stream's own quality (same name and height: the same rendition); else the clean one closest to it (highest first, never above); follows the main stream's quality when that changes mid-break (same player's copy, no new token) | `getStreamUrlForResolution` (closest), per request |
-| Using the backup | **0.** a backup in another rendition than the main stream's (e.g. 1080p for a 1440p stream) is never spliced in: another encoder's segments have other timestamps and sound, and the splice is heard (pops, sound off the picture, a format change mid-stream); it plays outright (2.), unless the phone can't run a second player (low RAM), where splicing beats a reload. **1.** fill ad slots in place with the backup segment of the same moment (by `PROGRAM-DATE-TIME`), keeping segment numbers and discontinuity markers; **2.** if that doesn't line up, switch the player to the backup stream and watch the main stream in the background, switching back once it no longer says "stitched" | `vaft` swaps the whole media playlist for the backup's; ExoPlayer needs consistent segment numbers, hence 1 first and 2 as a whole-stream switch |
-| The main session meanwhile | while a backup plays outright, the main stream's lowest quality playlist is checked every 2 s (out of sight); a pre-roll's ad segments are fetched there, one per check, so Twitch moves that session on | – |
-| Sound across splices | `SyncedAudioSink` (in front of Media3's DefaultAudioSink, which only re-aligns jumps over 200 ms): overlaps dropped, gaps filled with silence, a 6 ms fade-in at the splice, so sound and picture stay in step through ad pods and filled slots | – |
-| No ad-free copy | ad segments cut from the playlist (only at its ends, renumbering the head); the stream waits, and once the picture has stood still 1.5 s a small note at the top gives a countdown (never an overlay over the video) | `stripAdSegments` (`IsAdStrippingEnabled`) |
-| Pre-rolls | one ad segment per playlist refresh downloaded and discarded, so Twitch moves on to the live stream | `if (!IsMidroll) fetch(adSegment)` |
-| Low latency | `#EXT-X-TWITCH-PREFETCH` dropped while the playlist ends in ad slots (they can point at ads), put back once it ends in live segments; a DATERANGE of a break that is over no longer turns prefetch off (`AdFilter.adUpcomingOrOngoing`) | stripped only from playlists with ads |
-| Backup lag | the newest ad slot often has no backup segment yet (the backup runs a moment behind): its playlist is fetched right then (800 ms max) and polled every 0.5 s during a break; the first playlist of a break waits up to 0.7 s for a backup still being looked up rather than end early; empty slots only at the tail count as replaced, not paused, and don't count towards a whole-stream switch | backup playlist fetched with every main playlist request |
-| Backup tokens | each player's master playlist kept 8 min and reused across breaks, fetched again on errors or ads; the likeliest one resolved when a stream starts (ready for pre-rolls) and renewed in the background before it expires (checked every 2 min), so any break finds it ready; 4 s per candidate; a copy that already announces ads only as the fallback; a backup that gets ads keeps its live segments while another is looked for; kept 30 s after a break in case a second pod follows | `BackupEncodingsM3U8Cache`, refetch when the cached copy has ads |
-| Missing times | ad segments without `PROGRAM-DATE-TIME` get one counted on from the last (as Streamlink does), so they can still be filled | – |
-| Frozen playback | watchdog: position stuck 5 s while it should play → jump to live edge; again within 30 s → reload | `PlayerBufferingFix` (pause/play, or reload) |
-| After a paused break | reload only if playback got stuck | `ReloadPlayerAfterAd` (always) |
-| Switching copies | seamless: a second player loads the other copy paused and silent, is moved just ahead of what's on screen by `PROGRAM-DATE-TIME`, and takes over the surface, sound, catch-up state and media session when the first player gets there (see "Seamless switch" below). Fallback (error, 12 s, low-RAM phone): the old reload in place, last frame held, at the latency target | `vaft` swaps the playlist under the web player |
-| Ads in the backup copy that plays outright | cut, and another player's copy looked for (every 5 s at most) and switched to the same way | `vaft` looks for another backup on each request |
-| Latency during a break | while a break lasts, the latency target's floor is that of a stream without prefetch (3.5 s for 2 s segments: prefetch is off around ads, and an ad-free copy's newest segment is often missing); the player eases out towards it (≤ 0.05× slower) instead of stalling at the tail. Stalls of a break waited out on purpose (Paused) don't count against the connection, and segment arrival times aren't measured during a break (`LatencyGovernor`) | – |
-| Latency after a break | when a break ends (or playback switches back), `LiveRecovery` checks how far behind the target it is: a skip inside the buffer or a jump to the target instead of minutes of catching up | – |
-| Expired tokens | a refresh, a 403 / 410 or a link past the token's `expires` gets a fresh usher URL (same login / proxy rules), and the ad blocker forgets a backup it had switched to | refreshes the token on reload |
+| Step | How |
+|---|---|
+| Main stream | Asked for as the player embedded in websites (`embed`, web, no device ID), which Twitch starts with ads less often (B-076: 0 of 221 loads in the afternoon and 5 of 32 in the evening, where signed-out loads asked as the website had one at up to half). It doesn't help while a channel is in a run of pre-rolls, which every viewer then gets (B-075); the copies are for that. If Twitch refuses that, as `popout` as before, and for the next 30 minutes straight away. |
+| Token request | Persisted query hash `ed230aa1…`, random 32-char `X-Device-Id` (not for `embed`); the full query text if Twitch no longer knows the hash. |
+| One session | Loading a stream again that is already open (after a switch, audio only, falling out of the playlist) hands the player the master playlist it had (`AdBlocker.keepSession`), so Twitch doesn't start a new session with new ads. A refresh or an error still gets a new one. |
+| Detecting a break | Ad segments (title ≠ `live`, an empty title among `live` ones, or inside a stitched-ad DATERANGE with an end). Announced ads start the search for a copy before the first one is there. |
+| Announced breaks | Hermes `video-playback-by-id` `commercial` (`length`, `scheduled`) while the channel screen is open: `AdBlocker.breakAnnounced` starts the search even earlier (let go again after 30 s if no break shows), and the countdown uses that length when the playlist gives no end. |
+| Ad-free copy (`BackupStreams`) | The same stream as other players: signed in, Twitch's Android app first, then its preview player as a visitor, picture-by-picture, the iPhone app, embed, popout; a PlayStation first when the stream starts with ads. Up to three are asked at once, 200 ms apart; the first clean one in the stream's own quality wins, another quality waits 0.7 s for a better one. The one that worked is tried first next time. |
+| Kept ready | The two likeliest copies are opened when a stream starts and read every 2 minutes while it plays, so a break costs one playlist request, and they are sessions from before the break. A copy with ads is read again later; only one that keeps having them for a minute is replaced. |
+| Playing through a break (`AdSplicer`) | See below: the playlist goes on with the copy's segments where the ads would start and returns to the stream's own where it has them again. Low-latency segments go on too, so the distance to live stays. |
+| Copy a moment behind | Its playlist is read every 0.5 s during a break, and right then when the player's playlist lacks the next segment (800 ms at most). A break's first playlist waits up to 0.7 s for a copy still being looked up, 3 s when the stream starts with ads (nothing plays yet). |
+| Another rendition | A copy in another quality than the stream's (e.g. 1080p for a 1440p stream) is never spliced in: another encoder's segments pop and drift. It plays outright in a second player (see "Seamless switch"), unless the phone can't run one. The stream's own session is read every 2 s meanwhile, in its lowest quality, and playback returns once five of its own segments follow its ads, not only when they have left the playlist. |
+| No live copy without ads (`RecordingStreams`) | On to the stream's own recording: the last 10 to 20 s of it are listed next, then what is added to it, until the break is over. The picture jumps back about 20 s once and to live again afterwards, instead of standing still. Playback speed stays at 1x meanwhile. A recording only subscribers may watch isn't used for others. |
+| Nothing at all | The playlist ends before the ads and the stream waits. Every 3 s an empty segment (`#EXT-X-GAP`, 20 ms) is added, because Media3 gives up on a playlist that doesn't grow (`PlaylistStuckException` after 7 s). After the break it starts again at live, in the same session. |
+| Ads aren't downloaded | Nothing of a blocked ad is requested, and nothing tells Twitch or an advertiser that one was shown. (Until December 2026 pre-roll segments were fetched and thrown away to move the session on; the copy makes that unnecessary.) |
+| Notes | A break that plays through shows nothing; "Ad break skipped" is there with the controls. Only once the picture has stood still for 1.5 s does one line at its bottom edge say why, with the seconds left (`ui/player/AdNotes.kt`; also in the mini player, PiP and the multi-view tiles). |
+| Sound across splices | `SyncedAudioSink` (in front of Media3's DefaultAudioSink, which only re-aligns jumps over 200 ms): overlaps dropped, gaps filled with silence, a 6 ms fade-in at the splice. |
+| Frozen playback | Watchdog: position stuck 5 s while it should play → jump to live edge; again within 30 s → reload. |
+| Latency during a break | Unchanged while the copy has the segments still being made. When it lacks them three playlists in a row, the latency target's floor is that of a stream without prefetch (3.5 s for 2 s segments) and the player eases out towards it. Stalls of a break waited out on purpose don't count against the connection, and arrival times aren't measured during a break (`LatencyGovernor`). |
+| Latency after a break | `LiveRecovery` checks how far behind the target it is: a skip inside the buffer or a jump to the target instead of minutes of catching up. |
+| Watch time | Not touched by any of this: `WatchReporter` counts the seconds in which the picture moves, whatever fills a break, and the stream's own playlist is read all through it. Breaks that used to stand still now count, too. |
+| Expired tokens | A refresh, a 403 / 410 or a link past the token's `expires` gets a fresh usher URL (same login / proxy rules), and the ad blocker forgets a copy it had switched to. |
+| Past broadcasts | With ads blocked and `/v1/vod/` playlists in the master, `VideoPlaybackResolver.withoutAds` lists the video's own files instead: they are in the folder of its preview pictures (`seekPreviewsURL`). Only after usher has let this viewer watch the video. Parts Twitch muted are named `-unmuted` there, which answers 403, so they are asked for as `-muted`. A video saved for offline still gets the playlists Twitch sent. |
+
+### Splicing (`AdSplicer`)
+Until December 2026 each ad *slot* was filled with the copy's segment of the same time. Ads don't have the stream's
+segment lengths (each ends with a short one), so moments were repeated or lost, and the times no longer matched after
+the break. Now it goes by content:
+1. Every segment has a moment: its live number, or its time where Twitch gives no numbers (then only for as long as the
+   times agree).
+2. After the last segment given comes the one with the next moment, from the stream itself or the copy.
+3. A segment once given keeps its number and time for good, as HLS players need. After the break Twitch's own numbers are
+   off by what the break changed, and its playlists are handed on with that difference.
+4. A hole up to 4.5 s is played over. A larger one starts new numbers: Media3 then sees that it fell behind and starts
+   again at live.
+5. A second player reading the same playlist is given the same (the state is kept by URL), and a copy's times are
+   brought onto the first copy's clock.
+
+`FakeBroadcast` (core's test fixtures) is a pretend broadcast with ad breaks in the shape recorded from Twitch; `AdSplicerTest`
+plays 100 random ones through and checks that no moment repeats, is missing or comes late.
+
+### Checked with the real player (December 2026)
+Media3's ExoPlayer on Robolectric, in real time, against that pretend broadcast with real MPEG-TS segments:
+
+| Case | Result |
+|---|---|
+| Low latency, 28 s mid-roll, copy available | No buffering, no jump, still about 1.6 s behind live; one frame (33 ms) skipped at each splice. All 64 of 64 s count as watched. |
+| Stream that starts with ads | Plays 0.7 s after the start, on the copy, and returns to the stream without buffering. |
+| No copy, but a recording, 23 s break | No buffering; about 8 s after the break back at live with a 0.15 s stop. All 54 of 54 s count. |
+| Neither | Stands still for the break (18 s), then back at live within 0.2 s. |
 
 ## Opt-in extras (Settings)
 - **twitch.tv web login** (`vaft` forwards the page's `Authorization` header): the `auth-token` cookie, captured
@@ -60,13 +100,14 @@ the techniques and the values Twitch uses (player types, query hash) were. **Tha
 
 ## Deliberately not adopted
 - **`Client-Integrity` header**: `vaft` forwards the one Twitch's website computes; a native app has none.
-- **HEVC master-playlist rewrite**: Ultraviolet only asks for H.264 (`supported_codecs=h264`).
+- **HEVC master-playlist rewrite**: a browser matter; ExoPlayer takes H.265 where the phone can play it.
+- **Telling Twitch or advertisers that a blocked ad was watched** (impression, quartile or completion events): that would
+  be a false report. A channel's ads count when they are shown: Support mode is there for that.
 - **Blank MP4 for ad segment requests**, **`parent_domains` removal**, **ad click-tracking URL removal**: browser
   player details that don't apply here.
 
 ## Seamless switch (`StreamSwitcher`, `GaplessSwitch`, `SwappablePlayer`, `SeamlessSwitchOps`)
-In-place slot filling stays the first choice (it was always seamless); the whole-stream switch is the fallback for
-breaks it can't fill, and the way back after them.
+Splicing stays the first choice; the whole-stream switch is for copies that can't be spliced in, and the way back.
 1. `AdBlocker` asks for a switch (`switches`). The service's `StreamSwitcher` builds a second ExoPlayer (same data
    sources and ad filter, `BufferPolicy.MAIN`, its own load control) without audio focus, muted, paused, without a
    surface and with its speed gate off (`PlayerSpeedGate`: 1x, no stall counting), and prepares the other copy.
@@ -96,18 +137,15 @@ Low latency on or off still reloads plainly: the prefetch rewrite applies to bot
 Not verified on a device (no emulator here): whether the SurfaceView keeps the last frame between the old
 player letting go and the new one's first frame on every device (no black flash expected, as nothing recreates the
 surface), the audio gap at the swap (expected: an AudioTrack start, tens of ms), and how precisely Twitch's copies'
-PDTs line up (the in-place filling relies on the same, within 1 s).
+PDTs line up.
 
-## Not done yet (from the 2026-11-25 comparison with vaft v37)
-- Done since: the backup's quality per request, empty titles, DATERANGEs without an end (they announce a break
-  but mark no segments: "everything after the start" would cut the stream itself; titles decide there, as in
-  vaft), another copy when the backup that plays outright gets ads.
-- The switch back to the main stream waits until its playlist no longer says "stitched" (as vaft); starting the
-  switch back near the break's announced end would need the main path to ignore ad segments left at the head of
-  the playlist, or it switches straight back to the backup.
-
-## Known limits (from `vaft`'s issues.md, likely to apply here too)
-- Which player types Twitch leaves ad-free changes; when all get ads, the stream waits out the break.
+## Known limits
+- Nothing here has met Twitch itself: this project's test machine can't reach it. The numbers above are other
+  projects' measurements or come from the pretend broadcast.
+- Which player types Twitch leaves ad-free changes. When every copy has the ads and the channel has no recording (or only
+  for subscribers), the stream waits out the break.
+- The recording can't go on in an H.265 stream sent as fMP4 (it is MPEG-TS), and what was said in the last 20 s before live is
+  skipped when playback returns to live.
 - Switching streams outright is seamless when the second player gets ready in time; otherwise it costs a short
-  rebuffer (the picture holds its last frame meanwhile). Multi-view tiles still don't use backup copies at all.
-- Streams can briefly look offline around ads (cause unknown upstream).
+  rebuffer (the picture holds its last frame meanwhile). Multi-view tiles have no second player: they splice another
+  quality too.

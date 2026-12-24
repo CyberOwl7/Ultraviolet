@@ -26,6 +26,7 @@ import app.ultraviolet.multi.MultiViewSetup
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.playback.mediaMs
 import app.ultraviolet.playback.stoppedOnPurpose
+import app.ultraviolet.playback.streamUrl
 import app.ultraviolet.settings.AwayAction
 import app.ultraviolet.settings.PlayerUiPrefs
 import app.ultraviolet.settings.awayAction
@@ -53,6 +54,8 @@ import app.ultraviolet.twitch.playback.PlaybackException as TwitchPlaybackExcept
 import app.ultraviolet.twitch.playback.ProgramTimeDrift
 import app.ultraviolet.playback.AdBreakMode
 import app.ultraviolet.twitch.playback.BackupStreams
+import app.ultraviolet.twitch.playback.RecordingStreams
+import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import app.ultraviolet.twitch.playback.BufferPolicy
 import app.ultraviolet.twitch.playback.QualityLimits
 import app.ultraviolet.twitch.playback.QualityPreference
@@ -100,6 +103,8 @@ data class TileUi(
     val adEndsAtMillis: Long? = null,
     /** An ad break is filled by a backup copy of the stream (its quality, when known): the tile plays on. */
     val onBackup: Boolean = false,
+    /** What fills it is the stream's recording, some 20 s behind live. */
+    val onRecording: Boolean = false,
     val backupQuality: String? = null,
     /** "No connection" / "Reconnecting…" while the tile's PlaybackResilience works on it. */
     val connection: ConnectionStatus = ConnectionStatus.Ok,
@@ -122,6 +127,7 @@ class MultiViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: MultiStreams,
     private val resolver: PlaybackResolver,
+    private val videos: VideoPlaybackResolver,
     private val directory: ChannelDirectory,
     private val http: OkHttpClient,
     private val clock: ServerClock,
@@ -351,8 +357,11 @@ class MultiViewModel @Inject constructor(
             tile.ads.adBreak.collect { b ->
                 val cut = b != null && b.blocked && b.mode == AdBreakMode.Paused
                 val filled = b != null && b.mode == AdBreakMode.Replaced
+                // Waiting, or behind live, on purpose: says nothing about the connection, and nothing to catch up on.
+                tile.speed.ignoreStalls = cut || b?.recording == true
+                tile.speed.hold = b?.recording == true
                 setTile(tile.login) {
-                    it.copy(adBreak = cut, adEndsAtMillis = b?.endsAtMillis?.takeIf { cut }, onBackup = filled, backupQuality = b?.backupQuality?.takeIf { filled })
+                    it.copy(adBreak = cut, adEndsAtMillis = b?.endsAtMillis?.takeIf { cut }, onBackup = filled, onRecording = b?.recording == true, backupQuality = b?.backupQuality?.takeIf { filled })
                 }
             }
         }
@@ -367,6 +376,12 @@ class MultiViewModel @Inject constructor(
                 }
                 // Stopped meanwhile, or over: it starts from live anyway once it is started again.
                 if (tile.ended || tile.player.stoppedOnPurpose) return@collect
+                val url = tile.player.currentMediaItem?.streamUrl
+                if (immediate && url != null) {
+                    tile.ads.keepSession(url)
+                    switchTo(tile, url)
+                    return@collect
+                }
                 tile.player.seekToDefaultPosition()
                 tile.player.prepare()
                 if (started) tile.player.play()
@@ -578,7 +593,7 @@ class MultiViewModel @Inject constructor(
         // Nothing left to restart: the tile's resilience (network back) and the data saver restart only a player
         // that still has its stream. It comes back through load() (stream up again, Try again).
         tile.player.clearMediaItems()
-        setTile(login) { it.copy(status = TileStatus.Offline, adBreak = false, onBackup = false) }
+        setTile(login) { it.copy(status = TileStatus.Offline, adBreak = false, onBackup = false, onRecording = false) }
         publishPlaying()
         DebugLog.log("multi", "Tile's stream ended: stopped")
     }
@@ -589,7 +604,7 @@ class MultiViewModel @Inject constructor(
         tile.resilience.forgetFailures()
         setTile(tile.login) {
             it.copy(
-                status = TileStatus.Loading, adBreak = false, adEndsAtMillis = null, onBackup = false, backupQuality = null,
+                status = TileStatus.Loading, adBreak = false, adEndsAtMillis = null, onBackup = false, onRecording = false, backupQuality = null,
                 connection = if (it.connection is ConnectionStatus.Failed) ConnectionStatus.Ok else it.connection,
             )
         }
@@ -629,7 +644,7 @@ class MultiViewModel @Inject constructor(
         val tail = PlaylistTail()
         // Its own backup search too: BackupStreams keeps one channel's copies at a time (forgetOthers).
         // Tiles can't swap players seamlessly, so a backup in another quality is spliced in rather than switched to.
-        val ads = AdBlocker(BackupStreams(resolver, http), http).apply {
+        val ads = AdBlocker(BackupStreams(resolver, http), RecordingStreams(http, videos), http).apply {
             seamlessSwitching = false
             setPolicy(login, blockAds, keepPlaying)
         }
@@ -715,14 +730,14 @@ class MultiViewModel @Inject constructor(
      * low-latency segments and a realistic reload interval. Runs on the player's loader threads.
      */
     private fun rewrite(ads: AdBlocker, url: String, text: String, tail: PlaylistTail, programTimes: ProgramTimeDrift): String {
-        val filtered = ads.process(url, text)
+        val filtered = ads.process(url, text, lowLatency = prefs.lowLatency)
         val main = !ads.isBackupCopy(url)
         if ("#EXT-X-STREAM-INF" in text) {
             if (main) programTimes.reset() // a new timeline for Media3: its program times start over
             return filtered
         }
         val out = LowLatencyPlaylist.tightenTargetDuration(
-            tail.hold(url, if (prefs.lowLatency) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
+            tail.hold("${ads.numbering} $url", if (prefs.lowLatency) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),
         )
         // Not during a break: its playlists are timed by the ad server.
         if (main) programTimes.onPlaylist(out, if (ads.adBreak.value != null) null else System.currentTimeMillis() - (clock.deviceAheadMs ?: 0L))

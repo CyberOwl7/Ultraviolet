@@ -29,8 +29,8 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 - **Moderation gaps:** shield mode settings, blocked terms, banned list, VIP/mod management, a `/pin`
   command; user card doesn't show current ban/timeout (`GET /moderation/banned`, scope already granted);
   unknown commands like `/me` get the command list (Helix send-chat runs no commands); no "clear chat history" setting.
-- **Ad blocking:** switch back waits for the main playlist to drop "stitched"; whether ads reach a viewer's playlist
-  soon after Hermes `commercial` is unknown (the container gets no ads). See `docs/ad-blocking.md`.
+- **Ad blocking:** whether ads reach a viewer's playlist soon after Hermes `commercial` is unknown (the container gets no
+  ads). See `docs/ad-blocking.md`.
 - **Small:** Settings could show "login expired" from `LoginRefusal.Expired`; `WebSessionPages.closed` is unused (could refresh points);
   `FollowingPage`'s `tag` parameter (always null) and `swipeDownToMinimize` are dead code.
 
@@ -122,8 +122,8 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 
 ## Ad blocking (details in `docs/ad-blocking.md`)
 - Toggle (off by default) + per-channel Support mode (plays ads, sends no ad beacons — unknown whether that credits
-  the streamer). During a break: fill ad slots in place from an ad-free backup copy (other player type, PDT within
-  1 s); else switch the whole stream to a backup copy; else pause. Learned from TwitchAdSolutions `vaft` (archived).
+  the streamer). During a break: go on with the segments of an ad-free copy (another player type; `AdSplicer`, by
+  what is in them); else switch the whole stream to a copy; else go on from the stream's recording; else wait.
 - Opt-ins: twitch.tv web login for playback (Authorization only to gql.twitch.tv) and a third-party proxy URL
   behind a risk dialog (proxy first if both set). Ad filter keeps running on ad-free streams (catches a wrong guess).
 - Empty `#EXTINF` titles count as ads only in playlists that use `live` titles (a proxy's rewritten playlist must not
@@ -131,9 +131,9 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 - Whole-stream switch is gapless: `SwappablePlayer` (`ForwardingSimpleBasePlayer.setPlayer`, `@UnstableApi` — a Media3
   update could change its diffing; `MediaSession.setPlayer` wouldn't move the surface) keeps one Player for session/notification/PiP/UI; the new player is aligned by
   program date-time 0.5 s ahead, the surface handed over; 12 s timeout → old switch. Low-RAM devices keep the old
-  switch. Another rendition's backup is switched to outright, never spliced (pops); `watchMainStream` fetches pre-roll
-  ads on the main's lowest variant. Hermes `commercial` starts the backup search early (let go after 30 s).
-- Untested on a device: everything — whether ExoPlayer copes with an empty playlist during a blocked pre-roll, PDT
+  switch. Another rendition's backup is switched to outright, never spliced (pops). Blocked ads are never downloaded
+  or reported as watched. Hermes `commercial` starts the backup search early (let go after 30 s).
+- Untested on a device: everything — PDT
   alignment between copies (logged jump sizes), which backup players are ad-free today, the persisted query hash,
   stall watchdog thresholds, the hand-over (black frame? next step: two stacked SurfaceViews), notification during a
   switch, the proxy path with a real proxy.

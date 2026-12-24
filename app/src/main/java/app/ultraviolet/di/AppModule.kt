@@ -15,6 +15,7 @@ import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.eventsub.EventSubClient
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.playback.BackupStreams
+import app.ultraviolet.twitch.playback.RecordingStreams
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.playback.ServerClock
 import app.ultraviolet.twitch.playback.TokenStyle
@@ -142,6 +143,9 @@ object AppModule {
 
     @Provides @Singleton
     fun backupStreams(resolver: PlaybackResolver, http: OkHttpClient) = BackupStreams(resolver, http)
+
+    @Provides @Singleton
+    fun recordingStreams(videos: app.ultraviolet.twitch.playback.VideoPlaybackResolver, http: OkHttpClient) = RecordingStreams(http, videos)
 }
 
 @Module

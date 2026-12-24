@@ -162,6 +162,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.coil.gif)
 
+    testImplementation(testFixtures(project(":core:twitch")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

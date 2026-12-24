@@ -51,6 +51,7 @@
     <string name="keep_playing">Keep playing during ads</string>
     <string name="keep_playing_summary">During an ad break, switch to an ad-free copy of the stream when Twitch offers one (possibly in lower quality). Otherwise, or when none is found, the stream pauses until the ads end.</string>
     <string name="ad_replaced">Ad break skipped · backup stream %1$s</string>
+    <string name="ad_from_recording">Ad break skipped · from the recording, about 20 s behind</string>
     <string name="save">Save</string>
     <string name="refresh">Refresh</string>
     <string name="delete">Delete</string>
