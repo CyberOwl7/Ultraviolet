@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.time.LocalDate
 
 class ChatLogArchiveTest {
@@ -54,6 +55,17 @@ class ChatLogArchiveTest {
         assertEquals("400", request.url.queryParameter("offset"))
         assertTrue("raw" in request.url.queryParameterNames)
         assertTrue("reverse" in request.url.queryParameterNames)
+    }
+
+    @Test fun `a last line without an end is read, one that never ends isn't`() = runTest {
+        val archive = ChatLogArchive(OkHttpClient())
+        suspend fun page(body: String): ChatLogArchive.Page {
+            server.enqueue(MockResponse.Builder().body(body).build())
+            return archive.page(server.url("/").toString(), "xqc", LocalDate.of(2026, 3, 5), limit = 200, offset = 0)
+        }
+        assertEquals(2, page(line("b", 2_000) + "\r\n\n" + line("a", 1_000)).lineCount)
+        assertEquals(0, page("").lineCount)
+        assertTrue(runCatching { page("x".repeat(1_000_000)) }.exceptionOrNull() is IOException)
     }
 
     @Test fun `finds where chat older than a time starts on a busy day`() = runTest {

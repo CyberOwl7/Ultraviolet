@@ -8,6 +8,7 @@ import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.playback.PlaybackException
 import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.twitch.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -119,7 +120,7 @@ class StreamPrefetch @Inject constructor(
             runCatching {
                 val base = playlistUrl.toHttpUrlOrNull() ?: return@runCatching
                 if (!claimHost(base.host)) return@runCatching
-                val text = http.newCall(Request.Builder().url(base).build()).await().use { if (it.isSuccessful) it.body.string() else null }
+                val text = http.newCall(Request.Builder().url(base).build()).await().use { if (it.isSuccessful) it.body.text() else null }
                     ?: return@runCatching
                 val segment = newestSegment(text)?.let { base.resolve(it) } ?: return@runCatching
                 if (!claimHost(segment.host)) return@runCatching

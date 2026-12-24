@@ -5,6 +5,7 @@ import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.gql.IntegrityToken
 import app.ultraviolet.twitch.gqlRequest
+import app.ultraviolet.twitch.text
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.boolean
@@ -244,7 +245,7 @@ class PlaybackResolver(
         }
     }
 
-    private suspend fun Response.text(): String = withContext(Dispatchers.IO) { body.string() }
+    private suspend fun Response.text(): String = withContext(Dispatchers.IO) { body.text() }
 
     private data class AccessToken(val value: String, val signature: String, val authenticated: Boolean, val refusal: LoginRefusal?)
 

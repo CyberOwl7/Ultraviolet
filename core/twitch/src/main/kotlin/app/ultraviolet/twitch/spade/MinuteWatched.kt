@@ -1,6 +1,7 @@
 package app.ultraviolet.twitch.spade
 
 import app.ultraviolet.twitch.await
+import app.ultraviolet.twitch.text
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.put
@@ -103,7 +104,7 @@ class MinuteWatched(
 
     private suspend fun get(url: String): String? =
         http.newCall(Request.Builder().url(url).header("User-Agent", userAgent).build()).await().use {
-            if (it.isSuccessful) it.body.string() else null
+            if (it.isSuccessful) it.body.text() else null
         }
 
     companion object {

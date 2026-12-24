@@ -12,9 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.PronounsApi
 import dagger.Module
@@ -35,7 +35,7 @@ import okhttp3.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.pronounsStore by preferencesDataStore("pronouns")
+private val Context.pronounsStore by guardedDataStore("pronouns")
 
 /**
  * Chatters' pronouns (Settings › Chat › Pronouns, on by default), shown on their user card; before their name in

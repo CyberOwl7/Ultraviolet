@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.emotes
 
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.parsing
+import app.ultraviolet.twitch.text
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -26,7 +27,7 @@ internal suspend fun OkHttpClient.getIfChanged(url: String, provider: EmoteProvi
             it.code == 304 -> Conditional.NotModified
             it.code == 404 -> Conditional.Body(null, Validators.None)
             !it.isSuccessful -> throw EmoteApiException(provider, it.code)
-            else -> Conditional.Body(it.body.string(), Validators(it.header("ETag"), it.header("Last-Modified")))
+            else -> Conditional.Body(it.body.text(), Validators(it.header("ETag"), it.header("Last-Modified")))
         }
     }
 }

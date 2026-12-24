@@ -70,7 +70,12 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   owning the players; screens use a `MediaController`), `NowPlaying` (singleton shared by screens and service),
   `ChannelViewModel` + separate `ChannelModViewModel` / `ChannelChatViewModel` collecting the same flows
   (ref-counting means Twitch sees one subscription), `LocalAppActions` for navigation from shared screens.
-- Logout (`AccountCleanup`): notifications off, web login + WebView cookies/storage, pending login, follows and mod
+- Storage (`storage/`): every DataStore is a `guardedDataStore`, never `preferencesDataStore` (a damaged file would crash
+  every start); a JSON file of its own is a `SafeFile`; a list in a DataStore is a `StoredList`, or uses `setAside` before
+  it writes over text it couldn't read. A new store is in backups by itself: logins and secrets go in
+  `SettingsBackup.LOGINS`, caches in `NEVER`. Data outside DataStores needs an entry in `SettingsBackup.EXTRAS`.
+  Text a server sends is read with `ResponseBody.text()`, which has a limit, not `string()`.
+- Logout (`AccountCleanup`): a copy for Backup & restore first (`backup/CopyKeeper`), then notifications off, web login + WebView cookies/storage, pending login, follows and mod
   caches, watch-streak data, dismissed banners, presence; keeps saved channels, mod history/notes and Settings.
 
 ## Playback

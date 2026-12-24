@@ -3,6 +3,7 @@ package app.ultraviolet.twitch.emotes
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.parsing
+import app.ultraviolet.twitch.text
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -58,7 +59,7 @@ object GifLinks {
      */
     suspend fun tenorImage(http: OkHttpClient, pageLink: String, oembed: HttpUrl = "https://tenor.com/oembed".toHttpUrl()): String? {
         val url = oembed.newBuilder().addQueryParameter("url", pageLink).build()
-        val body = http.newCall(Request.Builder().url(url).build()).await { if (it.isSuccessful) it.body.string() else null } ?: return null
+        val body = http.newCall(Request.Builder().url(url).build()).await { if (it.isSuccessful) it.body.text() else null } ?: return null
         val thumb = runCatching { TwitchJson.decodeFromString<OEmbed>(body).thumbnailUrl }.getOrNull()
         return thumb?.takeIf { it.startsWith("https://") }
     }

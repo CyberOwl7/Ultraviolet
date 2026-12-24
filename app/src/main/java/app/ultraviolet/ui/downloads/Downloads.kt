@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +40,7 @@ import androidx.media3.exoplayer.offline.Download
 import app.ultraviolet.R
 import app.ultraviolet.downloads.VideoDownloads
 import app.ultraviolet.ui.common.AppMenuItem
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.FullScreenDialog
 import app.ultraviolet.ui.common.MenuEntry
@@ -78,9 +81,21 @@ fun DownloadMenuSection(vm: VideoPlayerViewModel, close: () -> Unit) {
             leadingIcon = { Icon(if (d.done) Icons.Default.DownloadDone else Icons.Default.Download, null) },
             onClick = close,
         )
-        MenuEntry(R.string.downloads_delete, Icons.Default.Delete) { close(); vm.removeDownload() }
+        var deleting by remember { mutableStateOf(false) }
+        MenuEntry(R.string.downloads_delete, Icons.Default.Delete) { deleting = true }
+        if (deleting) DeleteDownloadDialog(d, onConfirm = { close(); vm.removeDownload() }, onDismiss = { deleting = false })
     }
 }
+
+/** Asked first: Twitch deletes videos after a while, so what is on the phone may be the only one left. */
+@Composable
+private fun DeleteDownloadDialog(d: VideoDownloads.Item, onConfirm: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
+    stringResource(R.string.downloads_delete),
+    stringResource(R.string.downloads_delete_text, d.route.title.ifBlank { d.route.id }),
+    stringResource(R.string.delete),
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
+)
 
 /** The home screen menu's Downloads entry; [onOpen] shows the list. */
 @Composable
@@ -102,6 +117,8 @@ fun DownloadsDialog(onDismiss: () -> Unit, vm: DownloadsViewModel = hiltViewMode
         }
     }
     val total = items.sumOf { it.bytes }
+    var deleting by remember { mutableStateOf<VideoDownloads.Item?>(null) }
+    deleting?.let { d -> DeleteDownloadDialog(d, onConfirm = { vm.downloads.remove(d.route.id) }, onDismiss = { deleting = null }) }
     FullScreenDialog(
         stringResource(R.string.downloads_title),
         onDismiss,
@@ -126,7 +143,7 @@ fun DownloadsDialog(onDismiss: () -> Unit, vm: DownloadsViewModel = hiltViewMode
                             ProgressBar({ d.percent / 100f }, Modifier.padding(top = 4.dp))
                         }
                     }
-                    IconButton(onClick = { vm.downloads.remove(d.route.id) }) {
+                    IconButton(onClick = { deleting = d }) {
                         Icon(Icons.Default.Delete, stringResource(R.string.downloads_delete))
                     }
                 }

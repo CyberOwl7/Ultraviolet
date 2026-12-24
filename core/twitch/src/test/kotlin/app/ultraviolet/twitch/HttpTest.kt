@@ -9,6 +9,9 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.Buffer
+import okio.GzipSink
+import okio.buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -54,6 +57,21 @@ class HttpTest {
         server.enqueue(MockResponse.Builder().body("hello").build())
         val e = assertThrows(IOException::class.java) { runBlocking { call().await<String> { throw IOException("broken") } } }
         assertEquals("broken", e.message)
+    }
+
+    @Test
+    fun `an answer without an end isn't read into memory`() {
+        fun gzipped(bytes: Int) = Buffer().also { b -> GzipSink(b).buffer().use { it.write(ByteArray(bytes) { 'a'.code.toByte() }) } }
+        fun read(max: Long) = call().execute().use { it.body.text(max) }
+        server.enqueue(MockResponse.Builder().body("a".repeat(1000)).build())
+        assertEquals(1000, read(1000).length)
+        server.enqueue(MockResponse.Builder().body("a".repeat(1001)).build())
+        assertThrows(IOException::class.java) { read(1000) }
+        // Small on the way, big once unpacked.
+        server.enqueue(MockResponse.Builder().addHeader("Content-Encoding", "gzip").body(gzipped(5_000_000)).build())
+        assertThrows(IOException::class.java) { read(1_000_000) }
+        server.enqueue(MockResponse.Builder().addHeader("Content-Encoding", "gzip").body(gzipped(1_000_000)).build())
+        assertEquals(1_000_000, read(1_000_000).length)
     }
 
     @Test

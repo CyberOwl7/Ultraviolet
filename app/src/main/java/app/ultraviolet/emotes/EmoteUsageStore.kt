@@ -3,8 +3,9 @@ package app.ultraviolet.emotes
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.storage.guardedDataStore
+import app.ultraviolet.storage.setAside
 import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.catching
@@ -27,7 +28,7 @@ import kotlinx.serialization.Serializable
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.emoteUsageStore by preferencesDataStore("emote_usage")
+private val Context.emoteUsageStore by guardedDataStore("emote_usage")
 
 /**
  * What the user does with emotes, kept on the phone: favorites, recently and most used (the emotes in messages
@@ -50,6 +51,8 @@ class EmoteUsageStore @Inject constructor(
 
     private val loadLock = Mutex()
     @Volatile private var loaded = false
+    /** What was stored couldn't be read (favorites are in it): the first write keeps it aside. */
+    @Volatile private var unreadable = false
 
     /** Room (channel ID) -> chat image URL -> times seen in that chat. Guarded by itself. */
     private val rooms = LruMap<String, HashMap<String, Int>>(MAX_ROOMS)
@@ -66,7 +69,13 @@ class EmoteUsageStore @Inject constructor(
                 if (!loaded) continue
                 val snapshot = _usage.value
                 // A write that fails (disk full) is tried again with the next change, instead of ending this loop.
-                catching { context.emoteUsageStore.edit { it[usageKey] = TwitchJson.encodeToString(EmoteUsage.serializer(), snapshot) } }
+                catching {
+                    context.emoteUsageStore.edit {
+                        if (unreadable) it.setAside(usageKey)
+                        it[usageKey] = TwitchJson.encodeToString(EmoteUsage.serializer(), snapshot)
+                    }
+                    unreadable = false
+                }
             }
         }
         scope.launch {
@@ -89,6 +98,7 @@ class EmoteUsageStore @Inject constructor(
             val prefs = catching { context.emoteUsageStore.data.first() }.orElse { return }
             val usage = prefs[usageKey]?.let { runCatching { TwitchJson.decodeFromString(EmoteUsage.serializer(), it) }.getOrNull() }
             val stored = prefs[roomsKey]?.let { runCatching { TwitchJson.decodeFromString(StoredRooms.serializer(), it) }.getOrNull() }
+            unreadable = usage == null && prefs[usageKey] != null
             // Anything recorded before loading finished is merged on top.
             if (usage != null) _usage.update { now -> usage.merge(now) }
             if (stored != null) synchronized(rooms) {

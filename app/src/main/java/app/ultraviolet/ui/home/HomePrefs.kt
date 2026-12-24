@@ -6,8 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.settings.enumOr
+import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.homePrefs by preferencesDataStore("home")
+private val Context.homePrefs by guardedDataStore("home")
 
 /** The start screen's settings, and the cached answer to "show the Moderation tab?". Own DataStore ("home"). */
 @Singleton

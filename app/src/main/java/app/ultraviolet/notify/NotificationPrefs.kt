@@ -10,9 +10,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.channels.channelLogins
 import app.ultraviolet.channels.withChannel
+import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -22,7 +22,7 @@ import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.notificationPrefs by preferencesDataStore("notifications")
+private val Context.notificationPrefs by guardedDataStore("notifications")
 
 /** What happens between [NotifyPrefs.quietStart] and [NotifyPrefs.quietEnd]. */
 enum class QuietMode {

@@ -16,6 +16,7 @@ import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.notify.inQuietHours
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.storage.SafeFile
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.NoticeCategory
@@ -178,7 +179,7 @@ class Drops @Inject constructor(
     @Volatile private var pendingRefresh: Job? = null
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val file get() = File(context.filesDir, FILE)
+    private val file = SafeFile(File(context.filesDir, FILE))
     private val writes = Dispatchers.IO.limitedParallelism(1)
 
     @Serializable
@@ -562,7 +563,7 @@ class Drops @Inject constructor(
         claimFails.clear()
         lastRefreshMs = 0L
         val stored = withContext(Dispatchers.IO) {
-            runCatching { json.decodeFromString(Stored.serializer(), file.readText()) }.getOrNull()
+            file.readOrSetAside { json.decodeFromString(Stored.serializer(), it) }
         }
         _notes.value = stored?.takeIf { login != null && it.owner == login }?.notes.orEmpty()
     }
@@ -573,9 +574,8 @@ class Drops @Inject constructor(
             val snapshot = Stored(owner ?: return, _notes.value)
             scope.launch(writes) {
                 runCatching {
-                    val tmp = File(context.filesDir, "$FILE.tmp")
-                    tmp.writeText(json.encodeToString(Stored.serializer(), snapshot))
-                    if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+                    // The one before may be another account's.
+                    file.write(json.encodeToString(Stored.serializer(), snapshot), keepPrevious = false)
                 }.onFailure { DebugLog.warn(TAG, "Drop notes not saved (${it.javaClass.simpleName})") }
             }
         }

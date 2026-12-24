@@ -4,6 +4,7 @@ import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.text
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelChildren
@@ -189,7 +190,7 @@ class BackupStreams(
 
     private suspend fun fetch(url: String): String = http.newCall(Request.Builder().url(url).build()).await {
         if (!it.isSuccessful) throw TwitchApiException(it.code, "Backup playlist request failed")
-        it.body.string()
+        it.body.text()
     }
 
     companion object {

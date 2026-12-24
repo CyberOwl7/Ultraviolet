@@ -33,9 +33,12 @@ object StreamPresets {
 
     fun encode(presets: List<StreamPreset>): String = json.encodeToString(Stored.serializer(), Stored(presets = presets))
 
-    fun decode(text: String?): List<StreamPreset> {
+    fun decode(text: String?): List<StreamPreset> = decodeOrNull(text).orEmpty()
+
+    /** Null when there is something in [text], but it can't be read. */
+    fun decodeOrNull(text: String?): List<StreamPreset>? {
         if (text.isNullOrBlank()) return emptyList()
-        return runCatching { json.decodeFromString(Stored.serializer(), text).presets }.getOrDefault(emptyList())
+        return runCatching { json.decodeFromString(Stored.serializer(), text).presets }.getOrNull()
     }
 
     /** Twitch's tag rules: up to 10 tags, each 1–25 letters/digits (no spaces or symbols). Returns the cleaned list. */

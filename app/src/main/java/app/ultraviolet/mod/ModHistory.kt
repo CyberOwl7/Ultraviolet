@@ -9,10 +9,12 @@ import app.ultraviolet.twitch.chat.ChatMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /**
  * Local chat history of moderated channels plus private mod notes. Messages are kept [RETENTION_DAYS] days and
@@ -21,6 +23,7 @@ import javax.inject.Singleton
 @Singleton
 class ModHistory @Inject constructor(
     private val dao: ModDao,
+    private val notesCopy: ModNotesCopy,
     @AppScope private val scope: CoroutineScope,
 ) {
     @Volatile private var lastPrune = 0L
@@ -48,7 +51,7 @@ class ModHistory @Inject constructor(
         }
         writes.trySend {
             runCatching { dao.insertMessages(rows) }
-            pruneNowAndThen()
+            pruneNowAndThen(newest = rows.maxOf { it.sentAt })
         }
     }
 
@@ -84,19 +87,24 @@ class ModHistory @Inject constructor(
     suspend fun coverageMillis(channelId: String): Long =
         runCatching { dao.oldestMessageAt(channelId) }.getOrNull()?.let { System.currentTimeMillis() - it } ?: 0L
 
-    fun notes(channelId: String, userId: String): Flow<List<ModNote>> = dao.notes(channelId, userId)
+    fun notes(channelId: String, userId: String): Flow<List<ModNote>> =
+        dao.notes(channelId, userId).onStart { catching { notesCopy.putBack() } }
 
     suspend fun addNote(channelId: String, userId: String, login: String, text: String) =
         dao.addNote(ModNote(channelId = channelId, userId = userId, userLogin = login, text = text.trim(), createdAt = System.currentTimeMillis()))
 
     suspend fun deleteNote(id: Long) = dao.deleteNote(id)
 
-    private suspend fun pruneNowAndThen() {
+    /**
+     * By Twitch's clock too ([newest]: when the message just stored was sent), whichever is earlier: a phone whose date
+     * jumps ahead would otherwise drop the whole history at once.
+     */
+    private suspend fun pruneNowAndThen(newest: Long) {
         val now = System.currentTimeMillis()
-        if (now - lastPrune < PRUNE_EVERY_MS) return
+        if (abs(now - lastPrune) < PRUNE_EVERY_MS) return
         lastPrune = now
         runCatching {
-            dao.deleteOlderThan(now - RETENTION_DAYS * DAY_MS)
+            dao.deleteOlderThan(minOf(now, newest) - RETENTION_DAYS * DAY_MS)
             dao.trimTo(MAX_MESSAGES)
         }
     }

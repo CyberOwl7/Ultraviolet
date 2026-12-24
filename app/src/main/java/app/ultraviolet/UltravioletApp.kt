@@ -2,6 +2,8 @@ package app.ultraviolet
 
 import android.app.Application
 import android.os.Build
+import android.widget.Toast
+import app.ultraviolet.backup.PhoneBackup
 import app.ultraviolet.debug.DebugLog
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -46,6 +48,9 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     /** Started here: notes the streams watched in the app for the streak check (streaks/WatchedStreams). */
     @Inject lateinit var watchedStreams: app.ultraviolet.streaks.WatchedStreams
 
+    /** Started here: keeps copies of the app's data on the phone (backup/CopyKeeper). */
+    @Inject lateinit var copies: app.ultraviolet.backup.CopyKeeper
+
     @Inject lateinit var settings: app.ultraviolet.settings.SettingsStore
     @Inject lateinit var notificationPrefs: app.ultraviolet.notify.NotificationPrefs
     @Inject lateinit var watchStreaks: app.ultraviolet.streaks.WatchStreaks
@@ -53,15 +58,20 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
 
     override fun onCreate() {
         // A restore picked in Settings › Backup & restore: its DataStores go in place before any is opened.
-        val restored = runCatching {
-            app.ultraviolet.backup.SettingsBackup.applyStaged(java.io.File(filesDir, "restore"), java.io.File(filesDir, "datastore"))
-        }.getOrDefault(0)
+        val backup = PhoneBackup.of(this)
+        val restore = runCatching { backup.atStart(System.currentTimeMillis()) }.getOrDefault(PhoneBackup.Outcome.Nothing)
         // Settings › Debug: keep the last crash. Before super.onCreate(), where Hilt builds the singletons injected
         // above: a crash in one of them at start is kept too.
         DebugLog.installCrashSaver(this)
+        if (backup.onTrial) countCrashes(backup)
         super.onCreate()
-        if (restored > 0) {
-            DebugLog.log("backup", "Restored $restored settings stores from a backup")
+        if (restore != PhoneBackup.Outcome.Nothing) {
+            DebugLog.log("backup", "Restore: $restore")
+            when (restore) {
+                PhoneBackup.Outcome.Undone -> R.string.backup_undone
+                PhoneBackup.Outcome.NotRestored -> R.string.backup_not_restored
+                else -> null
+            }?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
             // The background checks as the restored settings have them.
             scope.launch {
                 LiveCheckWorker.schedule(this@UltravioletApp, settings.goLiveNotifications.first(), notificationPrefs.current().intervalMinutes)
@@ -77,11 +87,21 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         app.ultraviolet.ui.common.ForegroundActivity.register(this)
         // A signed-in Twitch page open when the process ended may have left the twitch.tv session cookie behind.
         app.ultraviolet.websession.WebSessionCookies.sweepAfterCrash(this)
+        copies.start()
         whispers.start()
         shouts.start()
         mentionAlerts.start()
         watchTime.start()
         watchedStreams.start()
+    }
+
+    /** A restore the app crashes with is undone at a later start (PhoneBackup.atStart). */
+    private fun countCrashes(backup: PhoneBackup) {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            backup.crashed()
+            previous?.uncaughtException(thread, e)
+        }
     }
 
     override val workManagerConfiguration: Configuration

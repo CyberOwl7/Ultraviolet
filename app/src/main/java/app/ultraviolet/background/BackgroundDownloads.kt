@@ -4,10 +4,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.work.Constraints
 import androidx.work.NetworkType
 import app.ultraviolet.playback.NowPlaying
+import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.backgroundDownloadsStore by preferencesDataStore("background_downloads")
+private val Context.backgroundDownloadsStore by guardedDataStore("background_downloads")
 
 /**
  * The rules for downloads the app starts on its own, in the background (pre-loading emotes now; any later prefetch

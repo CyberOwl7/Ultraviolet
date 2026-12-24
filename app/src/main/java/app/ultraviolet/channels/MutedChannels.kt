@@ -3,7 +3,7 @@ package app.ultraviolet.channels
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.helix.Stream
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.mutedChannels by preferencesDataStore("muted_channels")
+private val Context.mutedChannels by guardedDataStore("muted_channels")
 
 /**
  * "Mute": channels the user keeps following on Twitch but doesn't want to see. A muted channel is left out of every

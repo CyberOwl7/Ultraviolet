@@ -1,7 +1,7 @@
 package app.ultraviolet.channels
 
 import android.content.Context
-import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.helix.User
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +14,7 @@ import javax.inject.Singleton
 @Serializable
 data class SavedChannel(val id: String, val login: String, val displayName: String, val avatarUrl: String = "")
 
-private val Context.savedChannelsStore by preferencesDataStore("saved_channels")
+private val Context.savedChannelsStore by guardedDataStore("saved_channels")
 
 /**
  * Channels the user keeps a list of on the phone, independent of Twitch follows: the "Saved" tab, and the guest

@@ -5,9 +5,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.creatorSupportStore by preferencesDataStore("creator_support")
+private val Context.creatorSupportStore by guardedDataStore("creator_support")
 
 /**
  * Creator support: lurk the app creator's channel in the background while it is live ([enabled]), optionally ahead of

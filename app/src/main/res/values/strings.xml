@@ -114,14 +114,35 @@
     <string name="settings_page_backup">Backup &amp; restore</string>
     <string name="settings_page_backup_summary">Save your settings and lists to a file, or put them back from one</string>
     <string name="backup_title">Settings backup</string>
-    <string name="backup_summary">One file with your settings, saved channels, multi-view, watch streak and auto-lurk lists, muted channels, chat filters, emote favorites and the like. Not in it: your Twitch and twitch.tv logins (log in again after a restore), passwords, which only this install can read, and user scripts. Restoring replaces those settings and restarts the app.</string>
+    <string name="backup_summary">One file with your settings, saved channels, multi-view, watch streak and auto-lurk lists, muted channels, chat filters, emote favorites, moderation notes, watch stats and the like. Keep it somewhere other than this phone: it is what is left if the phone gets lost or the app is uninstalled. Not in it: your Twitch and twitch.tv logins (log in again after a restore), passwords, which only this install can read, user scripts and downloaded videos. Restoring replaces those settings and restarts the app; moderation notes are added to the ones here.</string>
     <string name="backup_save">Save a backup</string>
     <string name="backup_restore">Restore…</string>
-    <string name="backup_saved">Backup saved (%1$d settings groups).</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backup saved and checked (%1$d part).</item>
+        <item quantity="other">Backup saved and checked (%1$d parts).</item>
+    </plurals>
+    <string name="backup_not_whole">The file didn\'t come out whole. Save it again, somewhere else if this keeps happening.</string>
     <string name="backup_not_a_backup">That file isn\'t an Ultraviolet backup (or it\'s from a newer version).</string>
     <string name="backup_failed">Didn\'t work (%1$s).</string>
     <string name="backup_restore_title">Restore this backup?</string>
-    <string name="backup_restore_text">%1$d settings groups will replace the ones on this phone. The app restarts to put them in.</string>
+    <plurals name="backup_restore_text">
+        <item quantity="one">%1$d part will replace the one on this phone. The app restarts to put them in. What is on the phone now is kept as a copy first, so you can go back.</item>
+        <item quantity="other">%1$d parts will replace the ones on this phone. The app restarts to put them in. What is on the phone now is kept as a copy first, so you can go back.</item>
+    </plurals>
+    <plurals name="backup_restore_damaged">
+        <item quantity="one">%1$d more part is damaged and stays as it is on this phone.</item>
+        <item quantity="other">%1$d more parts are damaged and stay as they are on this phone.</item>
+    </plurals>
+    <string name="backup_undone">The app kept closing with the restored backup, so everything is back as it was before.</string>
+    <string name="backup_not_restored">Not restored: there is no room for a copy of what is on the phone now. Nothing was changed.</string>
+    <string name="backup_copies">Copies on this phone</string>
+    <string name="backup_copies_summary">Made by itself once a day while you use the app, and before a logout or a restore. Tap one to go back to it. They go when the app is uninstalled, so save a backup file too.</string>
+    <string name="backup_copies_none">None yet: the first one is made soon after the app starts.</string>
+    <string name="backup_copy_daily">Daily copy</string>
+    <string name="backup_copy_restore">Before a restore</string>
+    <string name="backup_copy_logout">Before a logout</string>
+    <string name="backup_copies_delete">Delete the copies</string>
+    <string name="backup_copies_delete_text">Also what you cleared or logged out of since they were made is still in them. Without them there is no going back; new ones are made from now on.</string>
     <string name="backup_restart">Restore and restart</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="sleep_timer_left">Sleep timer · %1$d min left</string>

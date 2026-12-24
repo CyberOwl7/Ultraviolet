@@ -7,7 +7,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
@@ -25,6 +27,7 @@ import app.ultraviolet.settings.DataSaverPrefs
 import app.ultraviolet.settings.DataSaverSettings
 import app.ultraviolet.settings.DataUsage
 import app.ultraviolet.settings.MeteredAction
+import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.ProgressBar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -100,7 +103,17 @@ private fun DataUsageRows(vm: DataSaverViewModel, prefs: DataSaverPrefs) {
     if (prefs.dailyCapMb > 0) {
         ChoiceRow(R.string.data_cap_action, prefs.capAction, CapAction.entries, ::capLabel, vm::setCapAction)
     }
-    TextButton(onClick = { vm.usage.clear() }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.data_usage_reset)) }
+    var resetting by remember { mutableStateOf(false) }
+    if (resetting) {
+        ConfirmDialog(
+            stringResource(R.string.data_usage_reset),
+            stringResource(R.string.data_usage_reset_text),
+            stringResource(R.string.data_usage_reset_confirm),
+            onConfirm = { vm.usage.clear() },
+            onDismiss = { resetting = false },
+        )
+    }
+    TextButton(onClick = { resetting = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.data_usage_reset)) }
 }
 
 @StringRes

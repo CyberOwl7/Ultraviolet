@@ -15,6 +15,7 @@ import app.ultraviolet.twitch.playback.PlayerIdentity
 import app.ultraviolet.twitch.playback.RecordingStreams
 import app.ultraviolet.twitch.playback.Splice
 import app.ultraviolet.twitch.playback.Variant
+import app.ultraviolet.twitch.text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -638,7 +639,7 @@ class AdBlocker @Inject constructor(
 
     /** What [url] answers, or null for an HTTP error; blocks. */
     private fun OkHttpClient.textAt(url: String): String? =
-        newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body.string() else null }
+        newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body.text() else null }
 
     /** Waits up to [timeoutMs] for the search under way to find a copy (on the player's loading thread). */
     private fun awaitCopy(timeoutMs: Long) {

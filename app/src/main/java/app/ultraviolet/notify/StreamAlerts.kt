@@ -5,10 +5,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ultraviolet.R
 import app.ultraviolet.chat.ChatFilterRules
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.helix.Stream
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.streamAlerts by preferencesDataStore("stream_alerts")
+private val Context.streamAlerts by guardedDataStore("stream_alerts")
 
 /**
  * Category and title alerts: a notification when a followed or saved channel that is live plays one of the chosen

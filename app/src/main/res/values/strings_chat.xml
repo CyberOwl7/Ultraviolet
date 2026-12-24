@@ -279,6 +279,7 @@
     <string name="settings_chat_filters">Highlights and filters</string>
     <string name="settings_chat_filters_title">Your own highlights and filters</string>
     <string name="settings_chat_filters_summary">One per line. Words match whole words, ignoring case; * stands for any letters (gg* matches ggs and ggwp); /like this/ is a regular expression. Highlighted messages look like mentions of you; filtered ones are left out of chat (not blocked on Twitch).</string>
+    <string name="settings_filters_ignored">Not used, as they aren\'t valid or could make chat stand still: %1$s</string>
     <string name="settings_highlight_words">Highlight messages with these words</string>
     <string name="settings_highlight_users">Highlight messages from these chatters</string>
     <string name="settings_hide_words">Hide messages with these words</string>

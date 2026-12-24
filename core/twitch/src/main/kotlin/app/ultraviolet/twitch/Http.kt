@@ -17,6 +17,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody
 import java.io.IOException
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -57,13 +58,28 @@ suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellableCorouti
     })
 }
 
+/** The longest answer read as text: the biggest there are (a channel's emotes) take a few MB. */
+const val MAX_TEXT_BYTES = 32L * 1024 * 1024
+
+/**
+ * `string()` for anything a server sends, at most [max] bytes of it: more throws an IOException. Without an end to it,
+ * one bad answer (also a small one that unpacks to gigabytes) would take all the memory there is and the app with it.
+ */
+fun ResponseBody.text(max: Long = MAX_TEXT_BYTES): String {
+    if (source().request(max + 1)) {
+        close()
+        throw IOException("Answer too long")
+    }
+    return string()
+}
+
 /** Runs [read] (parsing a server's answer: up to megabytes of JSON) away from the caller's thread, mostly the main one. */
 @PublishedApi
 internal suspend fun <T> parsing(read: () -> T): T = withContext(Dispatchers.Default) { read() }
 
 /** Sends [request] and returns the answer's status code and text. */
 internal suspend fun OkHttpClient.answer(request: Request): Pair<Int, String> =
-    newCall(request).await { it.code to it.body.string() }
+    newCall(request).await { it.code to it.body.text() }
 
 /** The text at [url], or null when there is none (404); another error status throws, naming the [service]. */
 internal suspend fun OkHttpClient.getText(url: HttpUrl, service: String): String? {

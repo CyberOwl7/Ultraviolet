@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.ultraviolet.MainActivity
@@ -16,6 +15,7 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.streaks.BackgroundLurk
 import app.ultraviolet.twitch.chat.AnonymousChat
 import app.ultraviolet.twitch.chat.ChatEvent
@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.mentionAlertStore by preferencesDataStore("mention_alerts")
+private val Context.mentionAlertStore by guardedDataStore("mention_alerts")
 
 /**
  * Settings › Chat › "Mention alerts while away": a notification when someone @mentions the user (or replies to them)

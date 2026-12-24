@@ -1,7 +1,7 @@
 package app.ultraviolet.channels
 
 import android.content.Context
-import androidx.datastore.preferences.preferencesDataStore
+import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -24,7 +24,7 @@ data class Contact(
     val lastAt: Long = 0,
 )
 
-private val Context.networkStore by preferencesDataStore("network")
+private val Context.networkStore by guardedDataStore("network")
 
 /**
  * Browse › Networking: the people the user replies to a lot and the channels that raided them or they raided.

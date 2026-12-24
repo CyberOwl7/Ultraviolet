@@ -35,8 +35,10 @@ class WatchLogTest {
         assertEquals(listOf(100L, 300L, 50L, 0L, 0L, 10L, 0L), s.byWeekday)
     }
 
-    @Test fun `trimming drops old days`() {
-        val log = WatchLog().add(mon, 1, mapOf("a" to WatchLog.Seen())).add(mon.minusDays(500), 1, mapOf("a" to WatchLog.Seen()))
-        assertEquals(setOf("2026-12-14"), log.trimmed(mon.minusDays(400)).days.keys)
+    @Test fun `trimming drops the oldest days past the number kept`() {
+        val log = listOf(0L, 500L, 1L).fold(WatchLog()) { log, ago -> log.add(mon.minusDays(ago), 1, mapOf("a" to WatchLog.Seen())) }
+        assertEquals(setOf("2026-12-14", "2026-12-13"), log.trimmed(2).days.keys)
+        // Whatever today's date is taken for: a phone whose clock is years ahead keeps its history.
+        assertEquals(log, log.trimmed(3))
     }
 }

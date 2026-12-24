@@ -1,5 +1,6 @@
 package app.ultraviolet.twitch.chat
 
+import app.ultraviolet.twitch.MAX_TEXT_BYTES
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.getText
@@ -12,6 +13,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.BufferedSource
 import java.io.IOException
 import java.time.LocalDate
 
@@ -123,13 +125,22 @@ class ChatLogArchive(private val http: OkHttpClient) {
             if (it.code == 404) return@await emptyList()
             if (!it.isSuccessful) throw IOException("Chat logs: HTTP ${it.code}")
             val lines = ArrayList<String>()
-            val reader = it.body.charStream().buffered()
-            while (lines.size < READ_CAP) {
-                val line = reader.readLine() ?: break
+            val source = it.body.source()
+            var left = MAX_TEXT_BYTES
+            while (lines.size < READ_CAP && left > 0) {
+                val line = source.line() ?: break
+                left -= line.length
                 if (line.isNotBlank()) lines += line
             }
             lines
         }
+    }
+
+    /** The next line, null at the end. The service is anyone's (the user picks it): a line without an end isn't read. */
+    private fun BufferedSource.line(): String? {
+        if (exhausted()) return null
+        if (indexOf('\n'.code.toByte(), 0, MAX_LINE_BYTES) < 0 && request(MAX_LINE_BYTES)) throw IOException("Chat logs: line too long")
+        return readUtf8Line()
     }
 
     /** [events] as parsed from [lineCount] lines the service sent (so the caller can tell a full page). */
@@ -139,6 +150,8 @@ class ChatLogArchive(private val http: OkHttpClient) {
         const val DEFAULT_URL = "https://logs.ivr.fi"
         /** At most this many lines are read from one answer. */
         const val READ_CAP = 5_000
+        /** Twitch's own lines end at 8 KB of tags and half a KB of text. */
+        private const val MAX_LINE_BYTES = 64L * 1024
         /** [seekBefore] gives up past this many lines (then reads on from there). */
         private const val MAX_SEEK = 1 shl 20
 
