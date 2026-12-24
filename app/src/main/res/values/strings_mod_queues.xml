@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One queue for all channels the user moderates, and marking users as suspicious. -->
+<resources>
+    <string name="mod_all_queues">All queues</string>
+    <string name="mod_all_queues_summary">Held messages, unban requests and suspicious users of all your channels in one list</string>
+    <string name="mod_all_queues_everything">All (%1$d)</string>
+    <string name="mod_all_queues_automod">AutoMod (%1$d)</string>
+    <string name="mod_all_queues_unban">Unban requests (%1$d)</string>
+    <string name="mod_all_queues_suspicious">Suspicious users (%1$d)</string>
+    <string name="mod_all_queues_kind_automod">Held message</string>
+    <string name="mod_all_queues_kind_unban">Unban request</string>
+    <string name="mod_all_queues_kind_suspicious">Suspicious user</string>
+    <string name="mod_all_queues_empty">Nothing waits for you. Held messages and messages from suspicious users show up here from the moment you open this page (Twitch has no list of older ones); unban requests are all here.</string>
+    <string name="mod_all_queues_connecting">Connecting to Twitch: %1$d of %2$d channels</string>
+    <plurals name="mod_all_queues_left_out">
+        <item quantity="one">%1$d channel isn\'t listened to: Twitch limits how many the app can follow at once. These are your own, the live ones and others up to %2$d.</item>
+        <item quantity="other">%1$d channels aren\'t listened to: Twitch limits how many the app can follow at once. These are your own, the live ones and others up to %2$d.</item>
+    </plurals>
+    <string name="mod_all_queues_refused">Twitch refused part of this for: %1$s</string>
+    <string name="mod_all_queues_done">Done</string>
+    <plurals name="mod_all_queues_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages; this is the newest</item>
+    </plurals>
+
+    <string name="mod_suspicion_mark">Suspicious…</string>
+    <string name="mod_suspicion_monitored">Monitored</string>
+    <string name="mod_suspicion_restricted">Restricted</string>
+    <string name="mod_suspicion_current">Now</string>
+    <string name="mod_suspicion_monitor">Monitor</string>
+    <string name="mod_suspicion_monitor_summary">Their messages are pointed out to moderators</string>
+    <string name="mod_suspicion_restrict">Restrict</string>
+    <string name="mod_suspicion_restrict_summary">Only moderators see their messages</string>
+    <string name="mod_suspicion_none">Not suspicious</string>
+    <string name="mod_suspicion_none_summary">Treated like everyone else</string>
+    <string name="mod_monitored">%1$s is monitored now</string>
+    <string name="mod_restricted">%1$s is restricted now: only moderators see their messages</string>
+    <string name="mod_unsuspected">%1$s isn\'t marked as suspicious any more</string>
+    <string name="mod_suspicion_failed">Couldn\'t change that</string>
+    <string name="mod_error_needs_login">this needs a permission that your login doesn\'t have yet; log in again once to allow it</string>
+</resources>

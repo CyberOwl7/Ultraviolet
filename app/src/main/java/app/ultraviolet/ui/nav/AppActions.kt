@@ -30,6 +30,8 @@ data class AppActions(
     /** A guest logs in: back to the login screen (the stream playing ends). */
     val logIn: () -> Unit = {},
     val openDebug: () -> Unit = {},
+    /** The queues of all channels the user moderates, in one list. */
+    val openModQueues: () -> Unit = {},
     val openWebLogin: () -> Unit = {},
     /** The start screen's Browse page searching live streams with this tag (from a tag on any stream). */
     val openTagSearch: (tag: String) -> Unit = {},
