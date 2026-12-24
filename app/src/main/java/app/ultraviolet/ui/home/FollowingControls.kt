@@ -44,7 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -262,7 +262,7 @@ private const val FEW = 10
 @Composable
 private fun languageName(code: String): String {
     if (code == "other") return stringResource(R.string.following_language_other)
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     return Locale.forLanguageTag(code).getDisplayLanguage(locale).ifBlank { code }.replaceFirstChar { it.titlecase(locale) }
 }
 

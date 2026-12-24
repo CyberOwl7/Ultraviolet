@@ -126,7 +126,8 @@ class LiveActions @Inject constructor(
 
     /** [shown] again, silently, with [text] in place of its own; [tap]: what a tap does instead. */
     private fun say(id: Int, shown: Notification, text: String, tap: PendingIntent? = null, buttons: Boolean = true) {
-        val builder = Notification.Builder.recoverBuilder(context, shown)
+        // (A copy: the builder changes the notification it is given.)
+        val builder = Notification.Builder.recoverBuilder(context, shown.clone())
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setOnlyAlertOnce(true)
