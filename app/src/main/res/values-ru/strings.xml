@@ -605,6 +605,7 @@
     <string name="streak_sheet_list_summary">Напоминание или lurk, когда канал в эфире, а вы не смотрели; пропущенные стримы спасаются</string>
     <string name="streak_sheet_lurk">Список авто-lurk</string>
     <string name="streak_sheet_lurk_summary">Lurk в фоне по очереди, пока канал в эфире</string>
+    <string name="streak_missed_needs_exemption">Чтобы в следующий раз приложение могло посмотреть его само, исключите его из оптимизации батареи (Настройки › Серия просмотра).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">Загрузить более ранние сообщения</string>
@@ -1316,6 +1317,7 @@
     <string name="drops_farm_summary">Пока авто-lurk включён и есть свободное место, lurk идёт на канале в эфире, который засчитывается в начатую вами кампанию; если не засчитывается, он меняется на другой</string>
     <string name="drops_farm_needs_autolurk">Чтобы это работало, включите авто-lurk (главное меню).</string>
     <string name="autolurk_notify_text_drops">Собирает дропы, без звука в самом низком качестве, до %1$s.</string>
+    <string name="drops_claim_failed">Не удалось забрать этот дроп. Попробуйте ещё раз или заберите его на twitch.tv.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">Не удалось загрузить эмоуты %1$s. Повтор позже.</string>
@@ -2013,7 +2015,7 @@
     <string name="nav_minutes">%1$d мин</string>
     <string name="nav_hours">%1$d ч</string>
     <string name="nav_quiet_hours">Тихие часы</string>
-    <string name="nav_quiet_hours_summary">«Без уведомлений» продолжает проверять, поэтому никто не объявляется с опозданием. «Без проверок» экономит больше всего заряда; о каналах, которые потом ещё в эфире, сообщается уже тогда.</string>
+    <string name="nav_quiet_hours_summary">«Без уведомлений» продолжает проверять, поэтому никто не объявляется с опозданием. «Без проверок» экономит больше всего заряда: авто-lurk тоже ждёт, а о каналах, которые потом ещё в эфире, сообщается уже тогда.</string>
     <string name="nav_quiet_off">Выключено</string>
     <string name="nav_quiet_silent">Без уведомлений</string>
     <string name="nav_quiet_no_checks">Без проверок</string>
@@ -2339,7 +2341,7 @@
     <string name="minutes_watched_summary">Раз в минуту сообщает Twitch, что ваш аккаунт twitch.tv смотрит стрим, как это делает плеер Twitch, чтобы засчитывались серии и время просмотра. Только пока стрим действительно идёт, включая lurk в фоне и мультипросмотр. Нужен вход на twitch.tv.</string>
     <string name="minutes_watched_no_login">Войдите на twitch.tv (вверху настроек), чтобы это что-то отправляло.</string>
     <string name="settings_page_scripts_summary">Для опытных: правила, которые меняют страницы Twitch в приложении (в стиле uBlock Origin)</string>
-    <string name="scripts_explain">По одному правилу в строке, как в uBlock Origin: домен##+js(имя, аргументы). Они выполняются при открытии страниц Twitch, которые показывает само приложение (присутствие на Twitch, страница канала, страница бонуса), и никогда на страницах входа или оплаты. Встроены: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; всё остальное берётся из списка ресурсов ниже.</string>
+    <string name="scripts_explain">По одному правилу в строке, как в uBlock Origin: домен##+js(имя, аргументы). Правило без домена работает только на twitch.tv. Они выполняются при открытии страниц Twitch, которые показывает само приложение (присутствие на Twitch, страница канала, страница бонуса), и никогда на страницах входа или оплаты. Встроены: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; всё остальное берётся из списка ресурсов ниже.</string>
     <string name="scripts_warning">Скрипты выполняются на страницах Twitch под вашим входом: добавляйте только списки, которым доверяете.</string>
     <string name="scripts_rules">Правила</string>
     <string name="scripts_sources">Списки ресурсов (по одному URL в строке)</string>
@@ -2404,10 +2406,10 @@
     <string name="away_stop">Остановить (без трафика)</string>
     <string name="away_same">Как при выходе из приложения</string>
     <string name="data_saver_action">В мобильной сети</string>
-    <string name="data_saver_action_summary">Мобильная сеть и любое другое лимитное соединение (точка доступа, Wi-Fi с отметкой о лимите).</string>
+    <string name="data_saver_action_summary">Мобильная сеть и любое другое лимитное соединение (точка доступа, Wi-Fi с отметкой о лимите). При любом выборе, кроме «Ничего больше», загрузки видео ждут Wi-Fi.</string>
     <string name="data_saver_off">Ничего больше</string>
     <string name="data_saver_limit_action">Ограничить скорость</string>
-    <string name="data_saver_stop">Останавливать стримы</string>
+    <string name="data_saver_stop">Останавливать стримы и видео</string>
     <string name="data_saver_cut">Отключить соединение</string>
     <string name="data_saver_limit">Лимит видео</string>
     <string name="data_saver_limit_summary">Плеер не превышает этот битрейт (мультипросмотр делит его между стримами). Качество для мобильной сети действует дополнительно.</string>
@@ -2421,6 +2423,7 @@
     <string name="data_saver_paused_short">Остановлено: мобильная сеть</string>
     <string name="data_saver_play_anyway">Всё равно включить</string>
     <string name="data_saver_stopped">Остановлено в мобильной сети</string>
+    <string name="playback_offline_stopped">10 минут нет соединения: стрим остановлен, чтобы сберечь заряд.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Присутствие на Twitch</string>
@@ -2625,6 +2628,7 @@
     <string name="relogin_note_action">Войти снова</string>
     <string name="relogin_web_expired_banner">Ваш вход на twitch.tv истёк, поэтому Turbo, подписки, Bits и отслеживание не работают. Нажмите, чтобы войти снова.</string>
     <string name="streak_chip_kept_now">Серия сохранена! %1$s</string>
+    <string name="relogin_other_account">Это другой аккаунт. Чтобы сменить его, сначала выйдите из %1$s (Меню › Выйти), затем войдите с другим.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Награды</string>
@@ -2712,6 +2716,7 @@
     <string name="followed_categories_unfollow">Не отслеживать категорию</string>
     <string name="followed_categories_alert_on">Сообщать, когда в это играют отслеживаемые каналы</string>
     <string name="followed_categories_alert_off">Не сообщать об этой категории</string>
+    <string name="schedule_reminder_not_allowed">Уведомления не разрешены, поэтому напоминание до вас не дойдёт. Разрешите их в настройках Android для Ultraviolet.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">Отставание от эфира</string>
@@ -2841,7 +2846,7 @@
     <string name="start_search_none">По запросу «%1$s» ничего не найдено. Проверьте написание или введите часть имени.</string>
     <string name="tip_stats">Интересно, насколько вы отстаёте от эфира? Шестерёнка в плеере включает под видео поля с задержкой и статистикой.</string>
     <string name="log_out_title">Выйти из аккаунта?</string>
-    <string name="log_out_text">Уведомления об эфире выключатся, а серии просмотра и список авто-lurk удалятся с этого устройства. Остальные настройки и сохранённые каналы останутся.</string>
+    <string name="log_out_text">Уведомления об эфире и напоминания о стримах выключатся. Серии просмотра, статистика просмотра, список авто-lurk, шаблоны информации о стриме и список «Связи» в разделе «Обзор» удалятся с этого устройства; копия останется в Настройки › Резервная копия и восстановление. Остальные настройки и сохранённые каналы останутся.</string>
     <string name="nav_bar_labels">Названия на панели вкладок</string>
     <string name="nav_bar_labels_summary">Показывает название каждой вкладки рядом со значком. Если все не помещаются, название видно только у открытой вкладки.</string>
     <string name="settings_group_watching">Просмотр</string>
@@ -3415,10 +3420,10 @@
     <string name="autolurk_title">Авто-lurk</string>
     <string name="autolurk_summary">Само включает стримы в фоне, без звука и в самом низком качестве, с уведомлением, чтобы остановить: до двух сразу (больше Twitch не засчитывает), один — пока вы смотрите стрим. Сначала идут стримы, нужные вашим сериям, затем список авто-lurk по очереди, каждый на время ниже. Twitch не говорит, засчитывается ли для серии просмотр в других приложениях.</string>
     <string name="autolurk_explain_title">Разрешить приложению lurk в фоне?</string>
-    <string name="autolurk_explain_text">Android позволяет приложению начинать воспроизведение самому, без вашего касания, только если исключить его из оптимизации батареи. Именно об этом спросит следующий экран.\n\nЧего это стоит: каждый lurk воспроизводит целый стрим в самом низком качестве (с видео примерно 100–250 МБ в час, в зависимости от канала) и всё это время держит сеть устройства активной — для каждого выбранного канала, который вышел в эфир, а вы его не смотрели. Lurk останавливается через выбранное вами время и не работает в тихие часы, при низком заряде и в мобильной сети, если фоновые загрузки разрешены только по Wi-Fi.\n\nСохранит ли это серию, зависит от Twitch: он не говорит, как считает серии и засчитывает ли просмотр в другом приложении. Отменить исключение можно в любой момент в настройках батареи Android.</string>
+    <string name="autolurk_explain_text">Android позволяет приложению начинать воспроизведение самому, без вашего касания, только если исключить его из оптимизации батареи. Именно об этом спросит следующий экран.\n\nЧего это стоит: каждый lurk воспроизводит целый стрим в самом низком качестве (с видео примерно 100–250 МБ в час, в зависимости от канала) и всё это время держит сеть устройства активной — для каждого выбранного канала, который вышел в эфир, а вы его не смотрели. Lurk останавливается через выбранное вами время и не начинается при низком заряде, в тихие часы с выбором «Без проверок» и в мобильной сети, если фоновые загрузки разрешены только по Wi-Fi.\n\nСохранит ли это серию, зависит от Twitch: он не говорит, как считает серии и засчитывает ли просмотр в другом приложении. Отменить исключение можно в любой момент в настройках батареи Android.</string>
     <string name="autolurk_explain_continue">Продолжить</string>
     <string name="autolurk_exempt_missing">Не исключено из оптимизации батареи: lurk начинается, только пока приложение открыто. О каналах из списка серий вместо этого приходит напоминание.</string>
-    <string name="autolurk_notifications_missing">Уведомления не разрешены: lurk всегда показывает уведомление, поэтому он не начнётся.</string>
+    <string name="autolurk_notifications_missing">Уведомления не разрешены: lurk всё равно работает, но ничто его не показывает, и вне приложения нет кнопки остановки.</string>
     <string name="autolurk_exempt_fix">Разрешить</string>
     <string name="autolurk_exempt_ok">Исключено из оптимизации батареи: приложение может само начинать lurk.</string>
     <string name="autolurk_duration">Длительность lurk</string>

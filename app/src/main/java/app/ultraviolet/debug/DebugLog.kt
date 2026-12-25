@@ -68,14 +68,29 @@ object DebugLog {
     }
 
     /** "IOException: timeout", plus the cause's, without the stack trace. */
-    fun describe(e: Throwable): String {
-        val own = "${e.javaClass.simpleName}: ${e.message ?: "(no message)"}"
-        val cause = e.cause?.takeIf { it !== e }?.let { " (cause ${it.javaClass.simpleName}: ${it.message})" } ?: ""
-        return own + cause
-    }
+    fun describe(e: Throwable): String = kind(e) + (e.cause?.takeIf { it !== e }?.let { " (cause ${kind(it)})" } ?: "")
 
     /** What failed, without its message (which can quote Twitch's answer or name a host): "HTTP 503", "IOException". */
     fun kind(e: Throwable): String = if (e is TwitchApiException) "HTTP ${e.status}" else e.javaClass.simpleName
+
+    /**
+     * What a failure's [text] tells without quoting it, as it may be Twitch's own words or an exception's message (with a
+     * host name): the HTTP status, Twitch's code ("FORBIDDEN"), or what kind of trouble it was.
+     */
+    fun reason(text: String): String {
+        STATUS.find(text)?.let { return "HTTP ${it.value}" }
+        CODE.find(text)?.let { return it.value }
+        return when {
+            text.contains("resolve host", ignoreCase = true) -> "host not found"
+            text.contains("timeout", ignoreCase = true) || text.contains("timed out", ignoreCase = true) -> "timed out"
+            text.contains("network lost", ignoreCase = true) -> "network lost"
+            text.contains("connect", ignoreCase = true) || text.contains("closed", ignoreCase = true) || text.contains("reset", ignoreCase = true) -> "connection failed"
+            else -> "refused or failed"
+        }
+    }
+
+    private val STATUS = Regex("(?<![\\w.:])[45]\\d\\d(?!\\w|\\.\\d)")
+    private val CODE = Regex("\\b[A-Z]{2,}(_[A-Z]+)+\\b|\\b(FORBIDDEN|UNAUTHORIZED|UNKNOWN|DISABLED)\\b")
 
     // ---- Network changes ------------------------------------------------------------------------------------------
 

@@ -31,6 +31,14 @@ class DataSaverAndAwayTest {
         assertFalse(DataSaverDecision.of(prefs.copy(dailyCapMb = 0), metered, false, 9_000_000_000).capReached)
     }
 
+    @Test fun `downloads keep off metered networks once the data saver is set up, or the day's limit used up`() {
+        assertFalse(DataSaverDecision.holdsDownloads(DataSaverPrefs(MeteredAction.Off), 9_000_000_000))
+        assertTrue(DataSaverDecision.holdsDownloads(DataSaverPrefs(MeteredAction.LimitBandwidth), 0))
+        val cap = DataSaverPrefs(MeteredAction.Off, dailyCapMb = 500)
+        assertFalse(DataSaverDecision.holdsDownloads(cap, 499_000_000))
+        assertTrue(DataSaverDecision.holdsDownloads(cap, 500_000_000))
+    }
+
     @Test fun `usage log adds per day and network and keeps the newest days`() {
         val d = java.time.LocalDate.of(2026, 12, 1)
         val log = UsageLog().add(d, 10, metered = true).add(d, 5, metered = false).add(d.plusDays(1), 7, metered = true).add(d, 0, true)

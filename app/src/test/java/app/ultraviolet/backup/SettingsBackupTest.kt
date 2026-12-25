@@ -104,6 +104,20 @@ class SettingsBackupTest {
         assertEquals(listOf("playback", "files/mod_notes.json"), SettingsBackup.export(src, ByteArrayOutputStream(), "1.0", extras = extras))
     }
 
+    @Test fun `who was live stays out, on the way in too`() {
+        val live = stringPreferencesKey("known_live_ids")
+        val settings = writePreferences(preferencesOf(value to "S", live to "1,2"))
+        val src = tmp.newFolder("src")
+        File(src, "settings.preferences_pb").writeBytes(settings)
+        val out = ByteArrayOutputStream()
+        SettingsBackup.export(src, out, "1.0")
+        // A backup of this version, and one from before it was left out.
+        listOf(out.toByteArray(), zip("datastore/settings.preferences_pb" to settings)).forEach { bytes ->
+            assertEquals(SettingsBackup.StageResult.Ok(listOf("settings")), stage(bytes))
+            assertEquals(preferencesOf(value to "S"), readPreferences(File(tmp.root, "r/datastore/settings.preferences_pb").readBytes()))
+        }
+    }
+
     @Test fun `a file doesn't send streams through someone else's server`() {
         val agreed = booleanPreferencesKey("token_proxy")
         val server = stringPreferencesKey("token_proxy_host")

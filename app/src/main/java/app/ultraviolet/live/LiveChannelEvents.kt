@@ -189,6 +189,7 @@ class LiveChannelEvents @Inject constructor(
     private val LiveEvent.channel: String?
         get() = when (this) {
             is LiveEvent.PointsEarned -> channelId
+            is LiveEvent.PointsSpent -> channelId
             is LiveEvent.ClaimAvailable -> channelId
             else -> null
         }
@@ -199,7 +200,7 @@ class LiveChannelEvents @Inject constructor(
 
         /** Message types known and not used (so they don't fill the debug log). */
         val IGNORED = setOf(
-            "custom-reward-updated", "redemption-status-update", "hype-train-rewards", "points-spent", "reward-redeemed",
+            "custom-reward-updated", "redemption-status-update", "hype-train-rewards", "reward-redeemed",
             "automatic-reward-redeemed",
         )
     }

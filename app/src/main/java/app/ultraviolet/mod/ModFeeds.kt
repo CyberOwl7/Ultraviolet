@@ -45,7 +45,7 @@ data class ChannelModFeed(
 /**
  * The moderation feeds of the channels the user is looking at, shared by the channel screen and the moderation
  * screens: whoever calls [follow] keeps the channel's subscriptions alive; the state stays in memory afterwards
- * (until the app process ends) so going back and forth doesn't lose the log or the queue.
+ * (until a logout, or the app process ends) so going back and forth doesn't lose the log or the queue.
  */
 @Singleton
 class ModFeeds @Inject constructor(
@@ -112,6 +112,21 @@ class ModFeeds @Inject constructor(
         val wanted = listOf(feed.queues, feed.rest).filter { it.refs > 0 }
         val connected = wanted.isNotEmpty() && wanted.all { it.connected }
         feed.state.update { it.copy(connected = connected) }
+    }
+
+    /**
+     * Logging out: the feeds were read as that account, which moderates other channels than the next one. A screen that
+     * is still open goes with the logout; the next [follow] starts over.
+     */
+    fun clear() = synchronized(feeds) {
+        for (feed in feeds.values) {
+            for (part in listOf(feed.queues, feed.rest)) {
+                part.job?.cancel()
+                part.job = null
+                part.connected = false
+            }
+            feed.state.value = ChannelModFeed()
+        }
     }
 
     /** Reloads the pending unban requests from Twitch. */

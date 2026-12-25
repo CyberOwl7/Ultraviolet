@@ -37,7 +37,7 @@ import app.ultraviolet.twitch.helix.getClips
 import app.ultraviolet.twitch.helix.getCustomRewards
 import app.ultraviolet.twitch.helix.getPolls
 import app.ultraviolet.twitch.helix.getPredictions
-import app.ultraviolet.twitch.helix.getRedemptions
+import app.ultraviolet.twitch.helix.getOpenRedemptions
 import app.ultraviolet.twitch.helix.modifyChannelInformation
 import app.ultraviolet.twitch.helix.searchCategories
 import app.ultraviolet.twitch.helix.snoozeNextAd
@@ -122,8 +122,13 @@ data class RewardsState(
     val queue: List<Redemption> = emptyList(),
     /** Why rewards can't be shown at all (e.g. not an Affiliate). */
     val unavailable: UiText? = null,
+    /** Redemptions and rewards (their IDs, [NEW_REWARD] for one being created) with a request out. */
     val busy: Set<String> = emptySet(),
-)
+) {
+    companion object {
+        const val NEW_REWARD = "new"
+    }
+}
 
 data class RaidTarget(val id: String, val login: String, val name: String)
 
@@ -435,7 +440,7 @@ class StreamManagerViewModel @Inject constructor(
             }
             // Each reward's open redemptions; null where Twitch didn't answer.
             val open = coroutineScope {
-                manageable.map { id -> async { id to catching { helix.getRedemptions(me, id).data }.getOrNull() } }.awaitAll().toMap()
+                manageable.map { id -> async { id to catching { helix.getOpenRedemptions(me, id) }.getOrNull() } }.awaitAll().toMap()
             }
             val queue = open.values.filterNotNull().flatten()
             _rewards.update { r ->
@@ -459,29 +464,34 @@ class StreamManagerViewModel @Inject constructor(
     /** Fulfils or refunds ([refund]) a redemption; only possible for rewards this app created. */
     fun resolveRedemption(r: Redemption, refund: Boolean) {
         if (r.reward.id !in _rewards.value.manageable) return say(uiText(R.string.rewards_not_manageable))
-        if (r.id in _rewards.value.busy) return
-        _rewards.update { it.copy(busy = it.busy + r.id) }
-        act(::rewardError, done = { _rewards.update { it.copy(busy = it.busy - r.id) } }) {
+        rewardAct(r.id, ::rewardError) {
             helix.updateRedemptionStatus(me, r.reward.id, listOf(r.id), refund)
             _rewards.update { s -> s.copy(queue = s.queue.filterNot { it.id == r.id }) }
         }
+    }
+
+    /** One request at a time for [id]: a second tap while it is out would be refused by Twitch. */
+    private fun rewardAct(id: String, error: (Exception) -> UiText = { it.toUiText() }, block: suspend () -> Unit) {
+        if (id in _rewards.value.busy) return
+        _rewards.update { it.copy(busy = it.busy + id) }
+        act(error, done = { _rewards.update { it.copy(busy = it.busy - id) } }, block)
     }
 
     /** Hides a redemption this app can't resolve (another app's reward) from the queue. */
     fun dismissRedemption(r: Redemption) = _rewards.update { s -> s.copy(queue = s.queue.filterNot { it.id == r.id }) }
 
     /** Creates a reward ([rewardId] null) or updates one this app created. */
-    fun saveReward(rewardId: String?, draft: RewardDraft) = act(::rewardError) {
+    fun saveReward(rewardId: String?, draft: RewardDraft) = rewardAct(rewardId ?: RewardsState.NEW_REWARD, ::rewardError) {
         if (rewardId == null) helix.createCustomReward(me, draft) else helix.updateCustomReward(me, rewardId, draft)
         say(uiText(R.string.rewards_saved, draft.title))
-        loadRewards()
+        loadRewards().join() // until the list shows it
     }
 
     fun setRewardPaused(reward: CustomReward, paused: Boolean) = saveReward(reward.id, reward.toDraft().copy(isPaused = paused))
 
-    fun deleteReward(reward: CustomReward) = act {
+    fun deleteReward(reward: CustomReward) = rewardAct(reward.id) {
         helix.deleteCustomReward(me, reward.id)
-        loadRewards()
+        loadRewards().join()
     }
 
     // ---- Raids -------------------------------------------------------------------------------------------------

@@ -22,7 +22,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 
@@ -462,6 +464,24 @@ class ViewerGql(
         return LastLive(liveNow = user.obj("stream") != null, startedAt = user.obj("lastBroadcast")?.str("startedAt"))
     }
 
+    /** A channel's running or last stream: its [id] (as Helix has it) and when it started (ISO-8601). */
+    data class LastStream(val id: String, val startedAt: String)
+
+    /**
+     * The last stream of each of [userIds] (`lastBroadcast`), also when the channel keeps no past broadcasts; channels
+     * that never streamed are left out. A hundred to a request. Anonymous; throws when Twitch refuses.
+     */
+    suspend fun lastStreams(userIds: List<String>): Map<String, LastStream> = userIds.chunked(100).flatMap { ids ->
+        val data = query(LAST_STREAMS_QUERY, token = null) { putJsonArray("ids") { ids.forEach { add(JsonPrimitive(it)) } } }
+        if (data["users"] !is JsonArray) throw TwitchApiException(200, "Unexpected answer from Twitch")
+        data.objects("users").mapNotNull { u ->
+            val last = u.obj("lastBroadcast")
+            val id = last?.str("id")
+            val started = last?.str("startedAt")
+            if (id.isNullOrEmpty() || started.isNullOrEmpty()) null else (u.str("id") ?: return@mapNotNull null) to LastStream(id, started)
+        }
+    }.toMap()
+
     /** When [userId] followed [channelId] (ISO-8601), or null if they don't. Anonymous; throws when Twitch refuses. */
     suspend fun followedAt(userId: String, channelId: String): String? {
         val data = query(FOLLOW_QUERY, token = null) {
@@ -686,6 +706,12 @@ class ViewerGql(
         private val LAST_LIVE_QUERY = """
             query LastLive(${'$'}userID: ID!) {
               user(id: ${'$'}userID) { stream { id } lastBroadcast { startedAt } }
+            }
+        """.trimIndent()
+
+        private val LAST_STREAMS_QUERY = """
+            query LastStreams(${'$'}ids: [ID!]) {
+              users(ids: ${'$'}ids) { id lastBroadcast { id startedAt } }
             }
         """.trimIndent()
 

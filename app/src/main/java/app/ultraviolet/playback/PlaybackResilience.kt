@@ -1,6 +1,9 @@
 package app.ultraviolet.playback
 
+import app.ultraviolet.R
+import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppTexts
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
@@ -17,6 +20,9 @@ import app.ultraviolet.twitch.playback.RecoveryPlan
 import app.ultraviolet.twitch.playback.RetryBackoff
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** The connection state a player's [PlaybackResilience] reports to. */
@@ -36,7 +42,7 @@ fun NowPlaying.asConnectionSink(): ConnectionSink = object : ConnectionSink {
  * the main thread):
  * - **Network lost:** the player plays on from its buffer while downloads are retried with a growing pause
  *   (ResilientLoadErrorPolicy); "No connection" / "Reconnecting…" is published for the player overlay. Back online,
- *   a player that did give up is restarted.
+ *   a player that did give up is restarted. Out of sight it is stopped after ten minutes of that.
  * - **Errors:** an expired or refused token (HTTP 403/410, or past the token's `expires`) gets a fresh stream URL
  *   ([freshUrl], the same rules as when the stream started); other errors are retried with a pause, a fresh URL
  *   from the second attempt; after [MAX_ATTEMPTS] the overlay offers "Try again" instead of a dead player.
@@ -81,6 +87,7 @@ class PlaybackResilience(
 
     fun start() {
         scope.launch { followNetwork() }
+        scope.launch { stopWhenOfflineForLong() }
         scope.launch {
             adBlocker.breakEnded.collect {
                 // Let the playlists of the stream after the break arrive (or the switch back settle) first.
@@ -305,6 +312,27 @@ class PlaybackResilience(
         }
     }
 
+    /**
+     * Without a network the player tries again every few seconds, which keeps the phone and its Wi-Fi awake. Out of
+     * sight that ends after [OFFLINE_STOP_MS] with nothing to play; "Try again" starts it.
+     */
+    private suspend fun stopWhenOfflineForLong() {
+        network.state.map { it.online }.distinctUntilChanged().collectLatest { online ->
+            if (online) return@collectLatest
+            var waited = 0L
+            while (true) {
+                delay(OFFLINE_CHECK_MS)
+                val waits = player.playWhenReady && player.mediaItemCount > 0 && !player.isPlaying && !player.stoppedOnPurpose
+                waited = if (waits && !appOnScreen()) waited + OFFLINE_CHECK_MS else 0
+                if (waited < OFFLINE_STOP_MS) continue
+                DebugLog.warn(TAG, "Offline for ${OFFLINE_STOP_MS / 60_000} minutes in the background: stopped")
+                beforeReload()
+                player.stop()
+                status.publish(ConnectionStatus.Failed(AppTexts.get(R.string.playback_offline_stopped)))
+            }
+        }
+    }
+
     private suspend fun withFreshUrl(item: MediaItem): MediaItem {
         val login = item.mediaId.takeIf { it.isNotBlank() } ?: return item
         val url = catching {
@@ -340,6 +368,8 @@ class PlaybackResilience(
         const val POLL_MS = 250L
         const val PLAYING_WAIT_MS = 10_000L
         const val AFTER_BREAK_CHECK_MS = 1_500L
+        const val OFFLINE_CHECK_MS = 30_000L
+        const val OFFLINE_STOP_MS = 10 * 60_000L
         /** Fetch a new token a minute before the old one runs out. */
         const val TOKEN_MARGIN_MS = 60_000L
     }

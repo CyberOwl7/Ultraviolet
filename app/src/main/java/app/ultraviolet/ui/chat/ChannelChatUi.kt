@@ -215,7 +215,7 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
         partChannel?.let { ResubPart(it, partVm) }
         PointsRow(
             // Claiming presses Twitch's button on its page in the background; the page only opens if that fails.
-            points, onReminder = picks::reminder, onLurkList = picks::lurkList, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
+            points, chatVm.loggedIn, onReminder = picks::reminder, onLurkList = picks::lurkList, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
             onRewards = if (points.canRedeem || hasGoals) chatVm::openRewards else null,
             // The balance comes from the twitch.tv login, which Bits and the checkout pages need too.
             onBits = if (points.balance != null) chatVm::openBits else null,
@@ -436,6 +436,8 @@ private fun ListToggle(
 @Composable
 private fun PointsRow(
     points: PointsUi,
+    /** With an account the row always shows, for its two list buttons; as a guest only when there is something in it. */
+    loggedIn: Boolean,
     onReminder: (Boolean) -> Unit,
     onLurkList: (Boolean) -> Unit,
     onClaimOnPage: (() -> Unit)? = null,
@@ -451,7 +453,7 @@ private fun PointsRow(
     // channel's settings say watch streaks are off).
     val streakShown = points.status != null ||
         points.streak?.let { it.count != null || (it.keptRecently() && !points.streaksOff) } == true
-    if (points.balance == null && !streakShown && !points.streakReminder && !points.lurkListed && points.problem == null && !points.bonusReady && !points.streaksOff && onShareStreak == null) return
+    if (!loggedIn && points.balance == null && !streakShown && !points.streakReminder && !points.lurkListed && points.problem == null && !points.bonusReady && !points.streaksOff && onShareStreak == null) return
     // Two lines: balance, bonus, streak and the two list buttons (watch streak, auto-lurk); then any problem and its "Claim on Twitch's page"
     // (on one line they didn't fit a phone, and the button was squeezed into a letters-wide column).
     BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {

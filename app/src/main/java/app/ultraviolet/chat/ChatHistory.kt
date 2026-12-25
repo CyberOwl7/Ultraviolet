@@ -188,7 +188,7 @@ class ChatHistory @Inject constructor(
                     is ChatEvent.Message -> byId.putIfAbsent(event.message.id, event.message to false)
                     is ChatEvent.Notice -> event.userMessage?.let { byId.putIfAbsent(it.id, it to false) }
                     is ChatEvent.MessageDeleted -> byId[event.messageId]?.let { byId[event.messageId] = it.first to true }
-                    is ChatEvent.UserCleared -> byId.replaceAll { _, v -> if (v.first.userId == event.userId) v.first to true else v }
+                    is ChatEvent.UserCleared -> byId.replaceAll { _, v -> if (v.first.userId == event.userId && event.hits(v.first.timestampMillis)) v.first to true else v }
                     else -> Unit
                 }
             }

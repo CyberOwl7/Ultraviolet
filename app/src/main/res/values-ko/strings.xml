@@ -551,6 +551,7 @@
     <string name="streak_sheet_list_summary">방송 중인데 안 봤으면 알림 또는 눈팅, 놓친 방송은 살리기</string>
     <string name="streak_sheet_lurk">자동 눈팅 목록</string>
     <string name="streak_sheet_lurk_summary">방송 중에 번갈아 백그라운드에서 눈팅</string>
+    <string name="streak_missed_needs_exemption">다음에는 앱이 스스로 시청할 수 있도록 배터리 최적화에서 제외하세요(설정 › 연속 시청).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">이전 메시지 불러오기</string>
@@ -1157,6 +1158,7 @@
     <string name="drops_farm_summary">자동 눈팅이 켜져 있고 자리가 비어 있으면, 시작한 캠페인이 진행되는 라이브 채널을 눈팅합니다. 진행되지 않는 채널은 다른 채널로 바꿉니다</string>
     <string name="drops_farm_needs_autolurk">작동하려면 자동 눈팅을 켜세요(홈 메뉴).</string>
     <string name="autolurk_notify_text_drops">%1$s까지 최저 화질로 소리 없이 드롭스를 모으는 중입니다.</string>
+    <string name="drops_claim_failed">이 드롭스를 받지 못했습니다. 다시 시도하거나 twitch.tv에서 받으세요.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">%1$s 이모티콘을 불러오지 못했습니다. 나중에 다시 시도합니다.</string>
@@ -1794,7 +1796,7 @@
     <string name="nav_minutes">%1$d분</string>
     <string name="nav_hours">%1$d시간</string>
     <string name="nav_quiet_hours">방해 금지 시간</string>
-    <string name="nav_quiet_hours_summary">‘알림 없음’은 확인을 계속하므로 늦게 알리는 일이 없습니다. ‘확인 안 함’은 배터리를 가장 많이 아낍니다. 끝난 뒤에도 라이브 중인 채널은 그때 알려 줍니다.</string>
+    <string name="nav_quiet_hours_summary">‘알림 없음’은 확인을 계속하므로 늦게 알리는 일이 없습니다. ‘확인 안 함’은 배터리를 가장 많이 아낍니다. 자동 눈팅도 기다리며, 끝난 뒤에도 라이브 중인 채널은 그때 알려 줍니다.</string>
     <string name="nav_quiet_off">끄기</string>
     <string name="nav_quiet_silent">알림 없음</string>
     <string name="nav_quiet_no_checks">확인 안 함</string>
@@ -2111,7 +2113,7 @@
     <string name="minutes_watched_summary">Twitch 자체 플레이어처럼 내 twitch.tv 계정이 방송을 보고 있음을 1분에 한 번 Twitch에 알려 연속 시청과 시청 시간이 집계될 수 있게 합니다. 백그라운드 눈팅과 멀티뷰를 포함해 방송이 실제로 재생될 때만 보냅니다. twitch.tv 로그인이 필요합니다.</string>
     <string name="minutes_watched_no_login">전송하려면 twitch.tv에 로그인하세요(설정 맨 위).</string>
     <string name="settings_page_scripts_summary">전문가용: 앱 안의 Twitch 페이지를 바꾸는 규칙(uBlock Origin 방식)</string>
-    <string name="scripts_explain">uBlock Origin처럼 한 줄에 규칙 하나: domain##+js(name, arguments). 앱이 직접 표시하는 Twitch 페이지(Twitch 접속 상태, 채널 페이지, 보너스 받기 페이지)가 시작될 때 실행되며, 로그인이나 결제 페이지에서는 실행되지 않습니다. 내장: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read. 그 밖의 것은 아래 리소스 목록에서 가져옵니다.</string>
+    <string name="scripts_explain">uBlock Origin처럼 한 줄에 규칙 하나: domain##+js(name, arguments). 도메인이 없는 규칙은 twitch.tv에서만 실행됩니다. 앱이 직접 표시하는 Twitch 페이지(Twitch 접속 상태, 채널 페이지, 보너스 받기 페이지)가 시작될 때 실행되며, 로그인이나 결제 페이지에서는 실행되지 않습니다. 내장: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read. 그 밖의 것은 아래 리소스 목록에서 가져옵니다.</string>
     <string name="scripts_warning">스크립트는 로그인된 상태의 Twitch 페이지에서 실행됩니다. 신뢰하는 목록만 추가하세요.</string>
     <string name="scripts_rules">규칙</string>
     <string name="scripts_sources">리소스 목록(한 줄에 URL 하나)</string>
@@ -2167,10 +2169,10 @@
     <string name="away_stop">중지(데이터 없음)</string>
     <string name="away_same">앱을 나갈 때와 같음</string>
     <string name="data_saver_action">모바일 데이터에서</string>
-    <string name="data_saver_action_summary">모바일 데이터 및 기타 종량제 연결(핫스팟, 종량제로 표시된 Wi-Fi)에 적용됩니다.</string>
+    <string name="data_saver_action_summary">모바일 데이터 및 기타 종량제 연결(핫스팟, 종량제로 표시된 Wi-Fi)에 적용됩니다. ‘추가 제한 없음’이 아니면 동영상 다운로드는 Wi-Fi를 기다립니다.</string>
     <string name="data_saver_off">추가 제한 없음</string>
     <string name="data_saver_limit_action">대역폭 제한</string>
-    <string name="data_saver_stop">방송 중지</string>
+    <string name="data_saver_stop">방송과 동영상 중지</string>
     <string name="data_saver_cut">연결 차단</string>
     <string name="data_saver_limit">동영상 제한</string>
     <string name="data_saver_limit_summary">플레이어가 이 비트레이트 이하로 유지됩니다(멀티뷰에서는 방송끼리 나눠 씁니다). 모바일 데이터 화질 설정도 함께 적용됩니다.</string>
@@ -2184,6 +2186,7 @@
     <string name="data_saver_paused_short">중지됨: 모바일 데이터</string>
     <string name="data_saver_play_anyway">그래도 재생</string>
     <string name="data_saver_stopped">모바일 데이터에서 중지됨</string>
+    <string name="playback_offline_stopped">10분 동안 연결이 없어 배터리를 아끼려고 방송을 중지했습니다.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Twitch 접속 상태</string>
@@ -2376,6 +2379,7 @@
     <string name="relogin_note_action">다시 로그인</string>
     <string name="relogin_web_expired_banner">twitch.tv 로그인이 만료되어 Turbo, 구독, 비트, 팔로우가 작동하지 않습니다. 탭하여 다시 로그인하세요.</string>
     <string name="streak_chip_kept_now">연속 시청 유지! %1$s</string>
+    <string name="relogin_other_account">다른 계정입니다. 바꾸려면 먼저 %1$s 계정에서 로그아웃한 다음(메뉴 › 로그아웃) 다른 계정으로 로그인하세요.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">보상</string>
@@ -2463,6 +2467,7 @@
     <string name="followed_categories_unfollow">카테고리 언팔로우</string>
     <string name="followed_categories_alert_on">팔로우한 채널이 이것을 하면 알림</string>
     <string name="followed_categories_alert_off">이 카테고리 알림 중지</string>
+    <string name="schedule_reminder_not_allowed">알림이 허용되지 않아 미리 알림을 받을 수 없습니다. Android 설정에서 Ultraviolet의 알림을 허용하세요.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">라이브 지연</string>
@@ -2580,7 +2585,7 @@
     <string name="start_search_none">\"%1$s\"에 대한 결과가 없습니다. 철자를 확인하거나 이름 일부로 검색해 보세요.</string>
     <string name="tip_stats">라이브보다 얼마나 늦는지 궁금한가요? 플레이어의 톱니바퀴에서 동영상 아래에 지연 시간과 통계 상자를 표시할 수 있습니다.</string>
     <string name="log_out_title">로그아웃할까요?</string>
-    <string name="log_out_text">방송 시작 알림이 꺼지고, 연속 시청 기록과 자동 눈팅 목록이 이 기기에서 삭제됩니다. 다른 설정과 저장한 채널은 유지됩니다.</string>
+    <string name="log_out_text">방송 시작 알림과 방송 일정 알림이 꺼집니다. 연속 시청 기록, 시청 통계, 자동 눈팅 목록, 방송 정보 프리셋, 탐색의 ‘인맥’ 목록이 이 기기에서 삭제되며, 사본은 설정 › 백업 및 복원에 남습니다. 다른 설정과 저장한 채널은 유지됩니다.</string>
     <string name="nav_bar_labels">탭 바에 이름 표시</string>
     <string name="nav_bar_labels_summary">각 탭의 아이콘 옆에 이름을 표시합니다. 모두 들어가지 않으면 열린 탭의 이름만 표시됩니다.</string>
     <string name="settings_group_watching">시청</string>
@@ -3115,10 +3120,10 @@
     <string name="autolurk_title">자동 눈팅</string>
     <string name="autolurk_summary">백그라운드에서 라이브 채널을 음소거 및 최저 화질로 스스로 재생하며, 중지할 수 있는 알림을 표시합니다. 한 번에 최대 2개(Twitch가 그 이상은 집계하지 않음), 방송을 보는 동안에는 1개입니다. 연속 시청에 필요한 방송이 먼저이고, 그다음 자동 눈팅 목록을 차례로, 각각 아래 시간만큼 재생합니다. 다른 앱에서의 시청이 연속 시청에 집계되는지는 Twitch가 밝히지 않습니다.</string>
     <string name="autolurk_explain_title">앱이 백그라운드에서 눈팅하도록 할까요?</string>
-    <string name="autolurk_explain_text">Android는 배터리 최적화에서 제외된 앱만 탭 없이 스스로 재생을 시작하게 합니다. 다음 화면에서 바로 그 허용을 요청합니다.\n\n드는 비용: 눈팅할 때마다 방송 전체를 최저 화질로 재생하고(동영상 포함 시간당 약 100–250MB, 채널에 따라 다름) 그동안 기기의 네트워크를 계속 켜 둡니다. 선택한 채널이 내가 보지 않은 채 방송을 시작할 때마다 실행됩니다. 눈팅은 정해 둔 시간이 지나면 멈추며, 방해 금지 시간, 배터리가 부족할 때, 백그라운드 다운로드가 Wi-Fi 전용일 때의 모바일 데이터에서는 실행되지 않습니다.\n\n연속 시청이 유지되는지는 Twitch에 달려 있습니다. 어떻게 세는지, 다른 앱에서의 시청이 집계되는지 밝히지 않습니다. 이 예외는 언제든 Android 배터리 설정에서 취소할 수 있습니다.</string>
+    <string name="autolurk_explain_text">Android는 배터리 최적화에서 제외된 앱만 탭 없이 스스로 재생을 시작하게 합니다. 다음 화면에서 바로 그 허용을 요청합니다.\n\n드는 비용: 눈팅할 때마다 방송 전체를 최저 화질로 재생하고(동영상 포함 시간당 약 100–250MB, 채널에 따라 다름) 그동안 기기의 네트워크를 계속 켜 둡니다. 선택한 채널이 내가 보지 않은 채 방송을 시작할 때마다 실행됩니다. 눈팅은 정해 둔 시간이 지나면 멈추며, 배터리가 부족할 때, ‘확인 안 함’으로 설정한 방해 금지 시간, 백그라운드 다운로드가 Wi-Fi 전용일 때의 모바일 데이터에서는 시작되지 않습니다.\n\n연속 시청이 유지되는지는 Twitch에 달려 있습니다. 어떻게 세는지, 다른 앱에서의 시청이 집계되는지 밝히지 않습니다. 이 예외는 언제든 Android 배터리 설정에서 취소할 수 있습니다.</string>
     <string name="autolurk_explain_continue">계속</string>
     <string name="autolurk_exempt_missing">배터리 최적화에서 제외되지 않음: 앱이 열려 있을 때만 눈팅이 시작됩니다. 연속 시청 목록의 채널은 대신 알림을 받습니다.</string>
-    <string name="autolurk_notifications_missing">알림이 허용되지 않음: 눈팅은 항상 알림을 표시하므로 시작되지 않습니다.</string>
+    <string name="autolurk_notifications_missing">알림이 허용되지 않음: 눈팅은 계속 실행되지만 표시되지 않고, 앱 밖에는 중지 버튼이 없습니다.</string>
     <string name="autolurk_exempt_fix">허용</string>
     <string name="autolurk_exempt_ok">배터리 최적화에서 제외됨: 앱이 스스로 눈팅을 시작할 수 있습니다.</string>
     <string name="autolurk_duration">눈팅 시간</string>

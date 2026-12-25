@@ -551,6 +551,7 @@
     <string name="streak_sheet_list_summary">開台而你未觀看時提醒或掛台；錯過的實況會補救</string>
     <string name="streak_sheet_lurk">自動掛台清單</string>
     <string name="streak_sheet_lurk_summary">直播期間輪流在背景掛台</string>
+    <string name="streak_missed_needs_exemption">若要讓應用程式下次自行觀看，請將其排除在電池最佳化之外（設定 › 連續觀看）。</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">載入更早的訊息</string>
@@ -1157,6 +1158,7 @@
     <string name="drops_farm_summary">自動掛台開啟且有空位時，為能推進你已開始活動的實況頻道掛台；無法推進的頻道會換成另一個</string>
     <string name="drops_farm_needs_autolurk">需要開啟自動掛台（首頁選單）才能執行。</string>
     <string name="autolurk_notify_text_drops">正在以最低畫質靜音取得掉寶，直到 %1$s。</string>
+    <string name="drops_claim_failed">無法領取該掉寶。請再試一次，或在 twitch.tv 上領取。</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">無法載入 %1$s 表情符號。稍後會重試。</string>
@@ -1794,7 +1796,7 @@
     <string name="nav_minutes">%1$d 分鐘</string>
     <string name="nav_hours">%1$d 小時</string>
     <string name="nav_quiet_hours">靜音時段</string>
-    <string name="nav_quiet_hours_summary">「不通知」仍會檢查，因此不會有遲來的通知。「不檢查」最省電；時段結束後仍在實況的頻道會在那時通知。</string>
+    <string name="nav_quiet_hours_summary">「不通知」仍會檢查，因此不會有遲來的通知。「不檢查」最省電：自動掛台也會等待，時段結束後仍在實況的頻道會在那時通知。</string>
     <string name="nav_quiet_off">關閉</string>
     <string name="nav_quiet_silent">不通知</string>
     <string name="nav_quiet_no_checks">不檢查</string>
@@ -2111,7 +2113,7 @@
     <string name="minutes_watched_summary">像 Twitch 自己的播放器一樣，每分鐘告訴 Twitch 一次你的 twitch.tv 帳號正在觀看實況，讓連續觀看和觀看時長可以計入。僅在實況真正播放時傳送，包括背景掛台和多重畫面。需要 twitch.tv 登入。</string>
     <string name="minutes_watched_no_login">登入 twitch.tv（在設定頂部）後才會傳送內容。</string>
     <string name="settings_page_scripts_summary">供專業使用者使用：變更應用程式內 Twitch 頁面的規則（uBlock Origin 風格）</string>
-    <string name="scripts_explain">與 uBlock Origin 相同，每行一條規則：domain##+js(name, arguments)。規則在應用程式自己顯示的 Twitch 頁面（Twitch 線上狀態、頻道頁面、獎勵領取頁面）開始時執行，絕不在登入或付款頁面執行。內建：no-fetch-if、no-xhr-if、set-constant、abort-on-property-read；其他則來自下方的資源清單。</string>
+    <string name="scripts_explain">與 uBlock Origin 相同，每行一條規則：domain##+js(name, arguments)。沒有網域的規則只在 twitch.tv 上執行。規則在應用程式自己顯示的 Twitch 頁面（Twitch 線上狀態、頻道頁面、獎勵領取頁面）開始時執行，絕不在登入或付款頁面執行。內建：no-fetch-if、no-xhr-if、set-constant、abort-on-property-read；其他則來自下方的資源清單。</string>
     <string name="scripts_warning">指令碼會在你已登入的 Twitch 頁面上執行：只新增你信任的清單。</string>
     <string name="scripts_rules">規則</string>
     <string name="scripts_sources">資源清單（每行一個網址）</string>
@@ -2167,10 +2169,10 @@
     <string name="away_stop">停止（不用流量）</string>
     <string name="away_same">與離開應用程式時相同</string>
     <string name="data_saver_action">使用行動數據時</string>
-    <string name="data_saver_action_summary">行動數據和其他任何依用量計費的連線（熱點、標為依用量計費的 Wi-Fi）。</string>
+    <string name="data_saver_action_summary">行動數據和其他任何依用量計費的連線（熱點、標為依用量計費的 Wi-Fi）。只要選擇的不是「不作額外限制」，影片下載就會等待 Wi-Fi。</string>
     <string name="data_saver_off">不作額外限制</string>
     <string name="data_saver_limit_action">限制頻寬</string>
-    <string name="data_saver_stop">停止直播</string>
+    <string name="data_saver_stop">停止實況和影片</string>
     <string name="data_saver_cut">切斷連線</string>
     <string name="data_saver_limit">影片上限</string>
     <string name="data_saver_limit_summary">播放器會保持在此位元速率或以下（多重畫面由各場實況分攤）。行動數據畫質設定仍會同時生效。</string>
@@ -2184,6 +2186,7 @@
     <string name="data_saver_paused_short">已停止：行動數據</string>
     <string name="data_saver_play_anyway">仍要播放</string>
     <string name="data_saver_stopped">因使用行動數據而停止</string>
+    <string name="playback_offline_stopped">已有 10 分鐘沒有網路連線，為節省電量已停止實況。</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Twitch 線上狀態</string>
@@ -2376,6 +2379,7 @@
     <string name="relogin_note_action">重新登入</string>
     <string name="relogin_web_expired_banner">你的 twitch.tv 登入已過期，因此 Turbo、訂閱、Bits 和追隨無法使用。點按以重新登入。</string>
     <string name="streak_chip_kept_now">連續觀看已保持！%1$s</string>
+    <string name="relogin_other_account">這是另一個帳號。要切換，請先登出 %1$s（選單 › 登出），再用另一個帳號登入。</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">獎勵</string>
@@ -2463,6 +2467,7 @@
     <string name="followed_categories_unfollow">取消追隨類別</string>
     <string name="followed_categories_alert_on">追隨的頻道玩這個時提醒我</string>
     <string name="followed_categories_alert_off">停止此類別的提醒</string>
+    <string name="schedule_reminder_not_allowed">未允許通知，因此提醒無法送達。請在 Android 設定中為 Ultraviolet 允許通知。</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">實況延遲</string>
@@ -2580,7 +2585,7 @@
     <string name="start_search_none">找不到「%1$s」。請檢查拼字，或嘗試輸入部分名稱。</string>
     <string name="tip_stats">想知道你比實況落後多少嗎？播放器上的齒輪可在影片下方顯示延遲和統計框。</string>
     <string name="log_out_title">要登出嗎？</string>
-    <string name="log_out_text">開台通知將關閉，你的連續觀看紀錄和自動掛台清單將從此裝置中移除。其他設定和已儲存的頻道會保留。</string>
+    <string name="log_out_text">開台通知和實況提醒將關閉。你的連續觀看紀錄、觀看統計、自動掛台清單、實況資訊預設組合以及「瀏覽」中的「人脈」清單將從此裝置中移除；副本會保留在設定 › 備份與還原中。其他設定和已儲存的頻道會保留。</string>
     <string name="nav_bar_labels">分頁列上顯示名稱</string>
     <string name="nav_bar_labels_summary">在每個分頁的圖示旁顯示名稱。放不下時，只有目前標籤顯示名稱。</string>
     <string name="settings_group_watching">觀看</string>
@@ -3115,10 +3120,10 @@
     <string name="autolurk_title">自動掛台</string>
     <string name="autolurk_summary">自動在背景播放實況頻道，靜音並使用最低畫質，並顯示可停止它的通知：最多同時兩場（Twitch 不會計入更多），你觀看直播時為一場。先播放你的連續觀看所需的實況，再輪流播放自動掛台清單，每場播放下方設定的時間。Twitch 沒有說明在其他應用程式中觀看是否計入連續觀看。</string>
     <string name="autolurk_explain_title">要讓應用程式在背景掛台嗎？</string>
-    <string name="autolurk_explain_text">只有將應用程式排除在電池最佳化之外，Android 才允許它在你未點按的情況下自行開始播放。下一個頁面請求的正是這一點。\n\n代價：每次掛台都會以最低畫質播放整場實況（帶影片時每小時約 100–250 MB，視頻道而定），並在執行期間保持裝置連線；每個選定的頻道在你未觀看時開台，都會如此。掛台會在你設定的時間後停止，在靜音時段、電量不足，以及背景下載僅限 Wi-Fi 而使用行動數據時不會執行。\n\n能否保持連續觀看由 Twitch 決定：它沒有說明如何計算，也沒有說明在其他應用程式中觀看是否計入。你可以隨時在 Android 的電池設定中撤銷此例外。</string>
+    <string name="autolurk_explain_text">只有將應用程式排除在電池最佳化之外，Android 才允許它在你未點按的情況下自行開始播放。下一個頁面請求的正是這一點。\n\n代價：每次掛台都會以最低畫質播放整場實況（帶影片時每小時約 100–250 MB，視頻道而定），並在執行期間保持裝置連線；每個選定的頻道在你未觀看時開台，都會如此。掛台會在你設定的時間後停止，在電量不足、設為「不檢查」的靜音時段，以及背景下載僅限 Wi-Fi 而使用行動數據時不會開始。\n\n能否保持連續觀看由 Twitch 決定：它沒有說明如何計算，也沒有說明在其他應用程式中觀看是否計入。你可以隨時在 Android 的電池設定中撤銷此例外。</string>
     <string name="autolurk_explain_continue">繼續</string>
     <string name="autolurk_exempt_missing">未排除在電池最佳化之外：只有在應用程式開啟時才會開始掛台。對於連續觀看清單中的頻道，你會改為收到提醒。</string>
-    <string name="autolurk_notifications_missing">未允許通知：掛台必須顯示通知，因此不會開始。</string>
+    <string name="autolurk_notifications_missing">未允許通知：掛台仍會執行，但不會有任何顯示，應用程式之外也沒有停止按鈕。</string>
     <string name="autolurk_exempt_fix">允許</string>
     <string name="autolurk_exempt_ok">已排除在電池最佳化之外：應用程式可以自行開始掛台。</string>
     <string name="autolurk_duration">掛台時長</string>

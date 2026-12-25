@@ -587,6 +587,7 @@
     <string name="streak_sheet_list_summary">Rappel ou lurk quand la chaîne est en live et que vous n\'avez pas regardé ; streams manqués sauvés</string>
     <string name="streak_sheet_lurk">Liste d\'auto-lurk</string>
     <string name="streak_sheet_lurk_summary">Lurk en arrière-plan, à tour de rôle, quand la chaîne est en live</string>
+    <string name="streak_missed_needs_exemption">Pour que l\'app puisse le regarder d\'elle-même la prochaine fois, excluez-la de l\'optimisation de la batterie (Paramètres › Série de visionnage).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">Charger les messages précédents</string>
@@ -1263,6 +1264,7 @@
     <string name="drops_farm_summary">Quand l\'auto-lurk est activé et qu\'une place est libre, fait un lurk sur une chaîne en live qui compte pour une campagne commencée ; si une chaîne ne compte pas, une autre la remplace</string>
     <string name="drops_farm_needs_autolurk">Activez l\'auto-lurk (menu d\'accueil) pour que cela fonctionne.</string>
     <string name="autolurk_notify_text_drops">Gagne des drops, sans son et dans la qualité la plus basse, jusqu\'à %1$s.</string>
+    <string name="drops_claim_failed">Impossible de récupérer ce drop. Réessayez ou récupérez-le sur twitch.tv.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">Impossible de charger les emotes %1$s. Nouvel essai plus tard.</string>
@@ -1940,7 +1942,7 @@
     <string name="nav_minutes">%1$d min</string>
     <string name="nav_hours">%1$d h</string>
     <string name="nav_quiet_hours">Heures calmes</string>
-    <string name="nav_quiet_hours_summary">« Aucune notification » continue de vérifier, personne n\'est donc annoncé en retard. « Aucune vérification » économise le plus de batterie ; les chaînes encore en live ensuite sont annoncées à ce moment-là.</string>
+    <string name="nav_quiet_hours_summary">« Aucune notification » continue de vérifier, personne n\'est donc annoncé en retard. « Aucune vérification » économise le plus de batterie : l\'auto-lurk attend aussi, et les chaînes encore en live ensuite sont annoncées à ce moment-là.</string>
     <string name="nav_quiet_off">Désactivé</string>
     <string name="nav_quiet_silent">Aucune notification</string>
     <string name="nav_quiet_no_checks">Aucune vérification</string>
@@ -2263,7 +2265,7 @@
     <string name="minutes_watched_summary">Indique à Twitch une fois par minute que votre compte twitch.tv regarde le stream, comme le fait le lecteur de Twitch, pour que les séries et le temps de visionnage puissent compter. Seulement quand un stream est vraiment lu, y compris en lurk en arrière-plan et en multivue. Nécessite la connexion à twitch.tv.</string>
     <string name="minutes_watched_no_login">Connectez-vous à twitch.tv (en haut des Paramètres) pour que ceci envoie quelque chose.</string>
     <string name="settings_page_scripts_summary">Pour les experts : des règles qui modifient les pages de Twitch dans l\'app (à la manière d\'uBlock Origin)</string>
-    <string name="scripts_explain">Une règle par ligne, comme dans uBlock Origin : domaine##+js(nom, arguments). Elles s\'exécutent au démarrage des pages de Twitch que l\'app affiche elle-même (présence sur Twitch, page d\'une chaîne, page du bonus), jamais sur les pages de connexion ou de paiement. Intégrés : no-fetch-if, no-xhr-if, set-constant, abort-on-property-read ; tout le reste vient d\'une liste de ressources ci-dessous.</string>
+    <string name="scripts_explain">Une règle par ligne, comme dans uBlock Origin : domaine##+js(nom, arguments). Une règle sans domaine ne s\'exécute que sur twitch.tv. Elles s\'exécutent au démarrage des pages de Twitch que l\'app affiche elle-même (présence sur Twitch, page d\'une chaîne, page du bonus), jamais sur les pages de connexion ou de paiement. Intégrés : no-fetch-if, no-xhr-if, set-constant, abort-on-property-read ; tout le reste vient d\'une liste de ressources ci-dessous.</string>
     <string name="scripts_warning">Les scripts s\'exécutent sur les pages de Twitch où vous êtes connecté : n\'ajoutez que des listes de confiance.</string>
     <string name="scripts_rules">Règles</string>
     <string name="scripts_sources">Listes de ressources (une URL par ligne)</string>
@@ -2325,10 +2327,10 @@
     <string name="away_stop">Arrêter (aucune donnée)</string>
     <string name="away_same">Comme en quittant l\'app</string>
     <string name="data_saver_action">En données mobiles</string>
-    <string name="data_saver_action_summary">Données mobiles et toute autre connexion limitée (partage de connexion, Wi-Fi marqué comme limité).</string>
+    <string name="data_saver_action_summary">Données mobiles et toute autre connexion limitée (partage de connexion, Wi-Fi marqué comme limité). Avec tout autre choix que « Rien de plus », les téléchargements de vidéos attendent le Wi-Fi.</string>
     <string name="data_saver_off">Rien de plus</string>
     <string name="data_saver_limit_action">Limiter le débit</string>
-    <string name="data_saver_stop">Arrêter les streams</string>
+    <string name="data_saver_stop">Arrêter les streams et les vidéos</string>
     <string name="data_saver_cut">Couper la connexion</string>
     <string name="data_saver_limit">Limite vidéo</string>
     <string name="data_saver_limit_summary">Le lecteur ne dépasse pas ce débit (la multivue le répartit entre ses streams). La qualité pour les données mobiles s\'applique en plus.</string>
@@ -2342,6 +2344,7 @@
     <string name="data_saver_paused_short">Arrêté : données mobiles</string>
     <string name="data_saver_play_anyway">Lire quand même</string>
     <string name="data_saver_stopped">Arrêté en données mobiles</string>
+    <string name="playback_offline_stopped">Pas de connexion depuis 10 minutes : le stream a été arrêté pour économiser la batterie.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Présence sur Twitch</string>
@@ -2542,6 +2545,7 @@
     <string name="relogin_note_action">Se reconnecter</string>
     <string name="relogin_web_expired_banner">Votre connexion à twitch.tv a expiré : Turbo, les subs, les Bits et les suivis ne fonctionnent plus. Touchez pour vous reconnecter.</string>
     <string name="streak_chip_kept_now">Série conservée ! %1$s</string>
+    <string name="relogin_other_account">C\'est un autre compte. Pour changer, déconnectez-vous d\'abord de %1$s (Menu › Se déconnecter), puis connectez-vous avec l\'autre.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Récompenses</string>
@@ -2629,6 +2633,7 @@
     <string name="followed_categories_unfollow">Ne plus suivre la catégorie</string>
     <string name="followed_categories_alert_on">M\'alerter quand des chaînes suivies y jouent</string>
     <string name="followed_categories_alert_off">Arrêter les alertes pour cette catégorie</string>
+    <string name="schedule_reminder_not_allowed">Les notifications ne sont pas autorisées, un rappel ne peut donc pas vous parvenir. Autorisez-les dans les paramètres d\'Android pour Ultraviolet.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">Retard sur le direct</string>
@@ -2754,7 +2759,7 @@
     <string name="start_search_none">Aucun résultat pour « %1$s ». Vérifiez l\'orthographe, ou essayez une partie du nom.</string>
     <string name="tip_stats">Envie de savoir quel retard vous avez sur le direct ? La roue dentée du lecteur affiche des encadrés de latence et de statistiques sous la vidéo.</string>
     <string name="log_out_title">Se déconnecter ?</string>
-    <string name="log_out_text">Les alertes de live sont désactivées, et vos séries de visionnage ainsi que votre liste d\'auto-lurk sont supprimées de cet appareil. Vos autres réglages et les chaînes enregistrées restent.</string>
+    <string name="log_out_text">Les alertes de live et les rappels de streams sont désactivés. Vos séries de visionnage, vos statistiques de visionnage, votre liste d\'auto-lurk, les préréglages d\'infos du stream et la liste « Réseau » de Parcourir sont supprimés de cet appareil ; une copie reste dans Paramètres › Sauvegarde et restauration. Vos autres réglages et les chaînes enregistrées restent.</string>
     <string name="nav_bar_labels">Noms dans la barre d\'onglets</string>
     <string name="nav_bar_labels_summary">Affiche le nom de chaque onglet à côté de son icône. S\'il n\'y a pas assez de place, seul l\'onglet ouvert affiche son nom.</string>
     <string name="settings_group_watching">Regarder</string>
@@ -3315,10 +3320,10 @@
     <string name="autolurk_title">Auto-lurk</string>
     <string name="autolurk_summary">Lit seul des chaînes en live en arrière-plan, sans le son et dans la qualité la plus basse, avec une notification pour l\'arrêter : jusqu\'à deux à la fois (Twitch n\'en compte pas plus), une pendant que vous regardez un stream. Les streams dont vos séries ont encore besoin passent d\'abord, puis la liste d\'auto-lurk à tour de rôle, pendant la durée ci-dessous. Twitch ne dit pas si regarder dans d\'autres apps compte pour une série.</string>
     <string name="autolurk_explain_title">Laisser l\'app faire du lurk en arrière-plan ?</string>
-    <string name="autolurk_explain_text">Android ne laisse une app lancer la lecture d\'elle-même, sans action de votre part, que si vous l\'excluez de l\'optimisation de la batterie. L\'écran suivant demande exactement cela.\n\nCe que cela coûte : chaque lurk lit un stream entier dans la qualité la plus basse (environ 100 à 250 Mo par heure avec la vidéo, selon la chaîne) et garde le réseau de l\'appareil actif pendant ce temps, pour chaque chaîne choisie qui passe en live sans que vous ayez regardé. Les lurks s\'arrêtent après la durée choisie, et ne tournent pas pendant les heures calmes, ni avec une batterie faible, ni en données mobiles si les téléchargements en arrière-plan sont limités au Wi-Fi.\n\nQue cela préserve votre série dépend de Twitch : il ne dit pas comment il compte les séries, ni si le visionnage dans une autre app compte. Vous pouvez annuler l\'exclusion à tout moment dans les paramètres de batterie d\'Android.</string>
+    <string name="autolurk_explain_text">Android ne laisse une app lancer la lecture d\'elle-même, sans action de votre part, que si vous l\'excluez de l\'optimisation de la batterie. L\'écran suivant demande exactement cela.\n\nCe que cela coûte : chaque lurk lit un stream entier dans la qualité la plus basse (environ 100 à 250 Mo par heure avec la vidéo, selon la chaîne) et garde le réseau de l\'appareil actif pendant ce temps, pour chaque chaîne choisie qui passe en live sans que vous ayez regardé. Les lurks s\'arrêtent après la durée choisie, et ne démarrent pas avec une batterie faible, ni pendant les heures calmes réglées sur « Aucune vérification », ni en données mobiles si les téléchargements en arrière-plan sont limités au Wi-Fi.\n\nQue cela préserve votre série dépend de Twitch : il ne dit pas comment il compte les séries, ni si le visionnage dans une autre app compte. Vous pouvez annuler l\'exclusion à tout moment dans les paramètres de batterie d\'Android.</string>
     <string name="autolurk_explain_continue">Continuer</string>
     <string name="autolurk_exempt_missing">Non exclue de l\'optimisation de la batterie : les lurks ne démarrent que lorsque l\'app est ouverte. Pour les chaînes de la liste des séries de visionnage, vous recevez le rappel à la place.</string>
-    <string name="autolurk_notifications_missing">Les notifications ne sont pas autorisées : un lurk en affiche toujours une, donc aucun ne démarre.</string>
+    <string name="autolurk_notifications_missing">Les notifications ne sont pas autorisées : les lurks tournent quand même, mais rien ne les montre et il n\'y a pas de bouton Arrêter en dehors de l\'app.</string>
     <string name="autolurk_exempt_fix">Autoriser</string>
     <string name="autolurk_exempt_ok">Exclue de l\'optimisation de la batterie : l\'app peut lancer des lurks d\'elle-même.</string>
     <string name="autolurk_duration">Durée d\'un lurk</string>

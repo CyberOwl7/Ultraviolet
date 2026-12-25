@@ -24,7 +24,7 @@ import app.ultraviolet.R
 import app.ultraviolet.notify.canPostNotifications
 
 /**
- * Asks for what Android wants before the app may lurk by itself: notifications (a lurk always shows one) and, with an
+ * Asks for what Android wants before the app may lurk by itself: notifications (they show the lurk, with Stop; it runs without them too) and, with an
  * explanation first, the exemption from battery optimisation. Auto-lurk is on from the start, so this comes when the
  * first channel is picked ([added]) or when auto-lurk is started by hand ([start]).
  */

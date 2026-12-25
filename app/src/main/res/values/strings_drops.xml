@@ -72,4 +72,5 @@
     <string name="drops_farm_summary">While auto-lurk is on and a lane is free, lurk a live channel that earns a campaign you\'ve started; one that doesn\'t earn is swapped for another</string>
     <string name="drops_farm_needs_autolurk">Turn on auto-lurk (home menu) for this to run.</string>
     <string name="autolurk_notify_text_drops">Earning drops, muted in the lowest quality, until %1$s.</string>
+    <string name="drops_claim_failed">Couldn\'t claim that drop. Try again, or claim it on twitch.tv.</string>
 </resources>

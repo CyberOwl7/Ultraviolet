@@ -3,6 +3,7 @@ package app.ultraviolet.drops
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.ultraviolet.MainActivity
@@ -10,6 +11,7 @@ import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.notify.canPostNotifications
 import app.ultraviolet.notify.ensureNotificationChannel
@@ -415,23 +417,30 @@ class Drops @Inject constructor(
 
     /** Claims [drop] (from the window or the pop-up): its rewards go to the account. */
     fun claimNow(campaign: DropCampaign, drop: TimedDrop) {
-        scope.launch { claim(campaign, drop, playingChannelId(), byHand = true) }
+        scope.launch { if (!claim(campaign, drop, playingChannelId(), byHand = true)) sayNotClaimed() }
     }
 
     /** Claims everything earned (the window's "Claim all"). */
     fun claimAll() {
         scope.launch {
             val channelId = playingChannelId()
-            current()?.claimable?.forEach { (c, d) -> claim(c, d, channelId, byHand = true) }
+            val failed = current()?.claimable.orEmpty().count { (c, d) -> !claim(c, d, channelId, byHand = true) }
+            if (failed > 0) sayNotClaimed()
         }
     }
 
-    private suspend fun claim(campaign: DropCampaign, drop: TimedDrop, channelId: String?, byHand: Boolean = false) {
-        val instance = drop.instanceId ?: return
-        if (!campaign.canClaim) return
-        if (!tried.add(instance) && !byHand) return
+    /** A claim by hand failed: said once, whatever screen the button was on. */
+    private suspend fun sayNotClaimed() = withContext(Dispatchers.Main) {
+        Toast.makeText(context, AppTexts.get(R.string.drops_claim_failed), Toast.LENGTH_LONG).show()
+    }
+
+    /** Claims [drop]; false when Twitch didn't take the claim (a dropout, or its no). */
+    private suspend fun claim(campaign: DropCampaign, drop: TimedDrop, channelId: String?, byHand: Boolean = false): Boolean {
+        val instance = drop.instanceId ?: return true
+        if (!campaign.canClaim) return true
+        if (!tried.add(instance) && !byHand) return true
         // Claim all, auto-claim and the pop-up can ask at once: only one of them claims a drop.
-        if (drop.id in _claiming.getAndUpdate { it + drop.id }) return
+        if (drop.id in _claiming.getAndUpdate { it + drop.id }) return true
         val result = try {
             catching { gql.claim(instance) }.getOrElse { DropClaimResult.Failed(it.javaClass.simpleName) }
         } finally {
@@ -446,11 +455,12 @@ class Drops @Inject constructor(
             }
             DropClaimResult.IntegrityRequired -> tell(DropNote.Kind.ClaimOnTwitch, campaign, drop, channelId)
             is DropClaimResult.Failed -> {
-                DebugLog.warn(TAG, "Drop claim failed: ${result.reason.take(80)}")
+                DebugLog.warn(TAG, "Drop claim failed: ${DebugLog.reason(result.reason)}")
                 claimFailed(instance)
                 if (!byHand) earned(campaign, drop, channelId)
             }
         }
+        return result !is DropClaimResult.Failed
     }
 
     private suspend fun claimById(instanceId: String) {

@@ -364,11 +364,8 @@ private fun ObsSettingsForm(initial: ObsConfig?, onSave: (String, Int, String) -
     val password = rememberTextFieldState(initial?.password.orEmpty())
     var showPassword by remember { mutableStateOf(false) }
 
-    val cleanHost = host.trim().removePrefix("ws://").removePrefix("wss://").trimEnd('/')
-    // "192.168.1.5:4455" (but not a bare IPv6 address) carries its own port.
-    val hostOnly = if (cleanHost.count { it == ':' } == 1) cleanHost.substringBefore(':') else cleanHost
-    val portFromHost = if (cleanHost.count { it == ':' } == 1) cleanHost.substringAfter(':').toIntOrNull() else null
-    val portValue = portFromHost ?: port.toIntOrNull()?.takeIf { it in 1..65535 }
+    val (hostOnly, portFromHost) = ObsConfig.parseAddress(host)
+    val portValue = (portFromHost ?: port.toIntOrNull())?.takeIf { it in 1..65535 }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {

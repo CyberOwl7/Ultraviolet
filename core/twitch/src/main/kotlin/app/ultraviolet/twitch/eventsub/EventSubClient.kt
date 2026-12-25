@@ -115,6 +115,8 @@ class EventSubClient(
         var id: String? = null
         /** Twitch delivers it on this session: created, or there already (then without an [id]). */
         var active = false
+        /** The session it is being created on. */
+        var creating: String? = null
     }
 
     /** Events for [specs] while collected. Cancel collection to unsubscribe. */
@@ -215,7 +217,24 @@ class EventSubClient(
     private suspend fun create(session: String, entry: Entry) {
         // The session was left meanwhile (the socket dropped), or the entry isn't wanted any more: nothing to
         // create. The next session creates what is still wanted.
-        if (!mutex.withLock { isCurrent(session, entry) }) return
+        val needed = mutex.withLock {
+            (isCurrent(session, entry) && !entry.active && entry.creating != session).also { if (it) entry.creating = session }
+        }
+        if (!needed) return
+        try {
+            createOn(session, entry)
+        } finally {
+            withContext(NonCancellable) { mutex.withLock { if (entry.creating == session) entry.creating = null } }
+        }
+        // Twitch moved the socket to a new session while this was out (session_reconnect), so it went to the old one:
+        // asked for again, or a chat opened in that moment stayed silent until the next reconnect.
+        val moved = mutex.withLock {
+            sessionId?.takeIf { it != session && isCurrent(it, entry) && !entry.active && entry.creating == null && entry.spec !in failed }
+        }
+        if (moved != null) create(moved, entry)
+    }
+
+    private suspend fun createOn(session: String, entry: Entry) {
         catching {
             val created = createPatiently(session, entry)
             val kept = mutex.withLock {
@@ -342,7 +361,10 @@ class EventSubClient(
                     onWelcome()
                     val toCreate = mutex.withLock {
                         sessionId = message.sessionId
-                        if (fresh) entries.values.toList() else emptyList()
+                        // Moved here from the last session, with its subscriptions: only what was opened in between is
+                        // missing (one being created on the old session right now sees to itself, see create).
+                        if (fresh) entries.values.toList()
+                        else entries.values.filter { !it.active && it.creating == null && it.spec !in failed }
                     }
                     _status.value = ConnectionStatus.Connected(message.sessionId)
                     // Twitch closes a session that gets no subscription within 10 seconds, so create them right away

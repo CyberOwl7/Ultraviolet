@@ -397,7 +397,8 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
                     continue
                 }
                 is ChatEvent.UserCleared -> {
-                    markDeleted(roomId) { it.userId == event.userId } // when it was isn't known: no line about it
+                    // Not those sent after it: a timeout from the history may have ended since. (No line about it.)
+                    markDeleted(roomId) { it.userId == event.userId && event.hits(it.timestampMillis) }
                     continue
                 }
                 else -> continue

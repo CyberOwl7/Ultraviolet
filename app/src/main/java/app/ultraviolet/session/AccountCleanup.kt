@@ -14,6 +14,7 @@ import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.storage.SafetyCopies
 import app.ultraviolet.ui.home.HomePrefs
 import app.ultraviolet.ui.weblogin.WebLoginCleanup
+import app.ultraviolet.widget.LiveWidget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -25,10 +26,12 @@ import javax.inject.Singleton
 /**
  * Logging out, completely: the Twitch login (revoked at Twitch), the twitch.tv web login and every cookie or bit of
  * storage the login web view kept, a login still waiting for approval, go-live checks, the cached follows and
- * moderated channels, the whispers kept here, and the Moderation tab's cached answer. Kept: channels saved on the phone (they belong to the
- * phone, not the account, and work without one), the moderation notes/history in the mod database, and a copy of what
- * the phone alone has (streak records, auto-lurk's lists; no logins or whispers), which Settings › Backup & restore can
- * put back or delete.
+ * moderated channels, the whispers kept here, the Moderation tab's cached answer and feeds, and what the phone noted
+ * about the account's viewing and streaming (streaks, watch stats, used rewards, Networking contacts, schedule
+ * reminders, stream info presets). Kept: channels saved on the phone (they belong to the phone, not the account, and
+ * work without one), the moderation notes/history in the mod database, and a copy of what the phone alone has (streak
+ * records, auto-lurk's lists, watch stats, contacts, presets; no logins, whispers or reminders), which Settings ›
+ * Backup & restore can put back or delete.
  */
 @Singleton
 class AccountCleanup @Inject constructor(
@@ -49,6 +52,14 @@ class AccountCleanup @Inject constructor(
     private val whispers: app.ultraviolet.whispers.Whispers,
     private val sentMessages: app.ultraviolet.chat.SentMessages,
     private val slowModes: app.ultraviolet.chat.SlowModes,
+    private val redeems: app.ultraviolet.ui.chat.StreamRedeemStore,
+    private val watchTime: app.ultraviolet.stats.WatchTime,
+    private val catchUp: app.ultraviolet.clips.CatchUpStore,
+    private val liveSeen: app.ultraviolet.channels.LiveSeen,
+    private val contacts: app.ultraviolet.channels.NetworkContacts,
+    private val reminders: app.ultraviolet.notify.ScheduleReminders,
+    private val presets: app.ultraviolet.stream.StreamPresetStore,
+    private val modFeeds: app.ultraviolet.mod.ModFeeds,
     private val copies: CopyKeeper,
     @AppScope private val scope: CoroutineScope,
 ) {
@@ -61,6 +72,7 @@ class AccountCleanup @Inject constructor(
         LiveCheckWorker.schedule(context, false)
         clearAccountData(userId)
         session.signOut()
+        LiveWidget.refresh(context) // it showed whom the account follows
         DebugLog.log("auth", "Logged out")
     }
 
@@ -78,8 +90,27 @@ class AccountCleanup @Inject constructor(
         clearAccountData(previous)
     }
 
+    /** A login was kept: the "Live now" widget shows its channels right away. */
+    fun afterLogin() = LiveWidget.refresh(context)
+
+    /**
+     * "Continue without login", after a login that ended by itself (expired, revoked): the twitch.tv and TV logins kept
+     * with it go, or a guest's streams, watched minutes, presence and claims would still run as that account. Its
+     * records stay, for logging in again with it ([beforeLogin] clears them for another one).
+     */
+    suspend fun beforeGuest() {
+        if (session.lastUserId() == null) return
+        webLogin.awaitLoaded()
+        webLogin.clear()
+        tvLogin.clear()
+        withContext(Dispatchers.Main) {
+            presence.signOut()
+            WebLoginCleanup.clearWebView()
+        }
+    }
+
     private suspend fun clearAccountData(userId: String?) {
-        // The streak records and auto-lurk's lists below exist nowhere else: a logout by mistake can be undone.
+        // The streak records, auto-lurk's lists, watch stats and presets below exist nowhere else: a logout by mistake can be undone.
         copies.keep(SafetyCopies.Reason.Logout)
         // Background lurks and a streak save play as this account: they end with it (auto-lurk's lists go below).
         lurks.stopAll(remember = false)
@@ -108,6 +139,14 @@ class AccountCleanup @Inject constructor(
         // held by open screens and go with them; the chat display settings stay.)
         streaks.clearAccountData()
         dismissedBanners.clear()
+        redeems.clear()
+        watchTime.clear()
+        catchUp.clearWatched()
+        liveSeen.clear()
+        contacts.clear()
+        reminders.clear()
+        presets.clear()
+        modFeeds.clear()
     }
 
     private companion object {

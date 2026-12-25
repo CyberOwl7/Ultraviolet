@@ -106,10 +106,18 @@ class PlayerHostViewModel @Inject constructor(
     /** Channel screens' view models; the playing channel's outlive its screen (its chat stays connected). */
     val channelScreens = app.ultraviolet.ui.channel.ChannelScreenStores()
 
+    /** Holds the view models of the navigation's screens, so they can be let go when the login ends (AppNav). */
+    val screens = object : androidx.lifecycle.ViewModelStoreOwner {
+        override val viewModelStore = androidx.lifecycle.ViewModelStore()
+    }
+
     init {
         // Watched here, not in the UI, so a stream that ends while the app is out of sight lets its chat go too.
         viewModelScope.launch { nowPlaying.channel.collect { channelScreens.playing(it?.login) } }
-        addCloseable { channelScreens.clear() }
+        addCloseable {
+            channelScreens.clear()
+            screens.viewModelStore.clear()
+        }
     }
 
     /** Channel screens no longer in [live] (back-stack entry ids) are let go, except the playing channel's. */

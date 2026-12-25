@@ -100,7 +100,7 @@
     <string name="minutes_watched_summary">Tells Twitch once a minute that your twitch.tv account watches the stream, as Twitch\'s own player does, so watch streaks and watch time can count. Only while a stream really plays, background lurks and multi-view included. Needs the twitch.tv login.</string>
     <string name="minutes_watched_no_login">Log in to twitch.tv (Settings, at the top) for this to send anything.</string>
     <string name="settings_page_scripts_summary">For experts: rules that change Twitch\'s own pages in the app (uBlock Origin style)</string>
-    <string name="scripts_explain">One rule per line, as in uBlock Origin: domain##+js(name, arguments). They run at the start of Twitch\'s pages the app shows itself (Twitch presence, a channel\'s page, the bonus claim page), never on login or payment pages. Built in: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; anything else comes from a resource list below.</string>
+    <string name="scripts_explain">One rule per line, as in uBlock Origin: domain##+js(name, arguments). A rule without a domain runs on twitch.tv only. They run at the start of Twitch\'s pages the app shows itself (Twitch presence, a channel\'s page, the bonus claim page), never on login or payment pages. Built in: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; anything else comes from a resource list below.</string>
     <string name="scripts_warning">Scripts run on Twitch\'s pages while you\'re signed in there: only add lists you trust.</string>
     <string name="scripts_rules">Rules</string>
     <string name="scripts_sources">Resource lists (one URL per line)</string>
@@ -163,10 +163,10 @@
 
     <!-- Settings › Data saver -->
     <string name="data_saver_action">On mobile data</string>
-    <string name="data_saver_action_summary">Mobile data and any other metered connection (a hotspot, Wi-Fi marked as metered).</string>
+    <string name="data_saver_action_summary">Mobile data and any other metered connection (a hotspot, Wi-Fi marked as metered). With anything but \"Nothing more\", video downloads wait for Wi-Fi.</string>
     <string name="data_saver_off">Nothing more</string>
     <string name="data_saver_limit_action">Limit the bandwidth</string>
-    <string name="data_saver_stop">Stop streams</string>
+    <string name="data_saver_stop">Stop streams and videos</string>
     <string name="data_saver_cut">Cut the connection</string>
     <string name="data_saver_limit">Video limit</string>
     <string name="data_saver_limit_summary">The player stays at or under this bitrate (the multi-view shares it between its streams). The quality for mobile data still applies on top.</string>
@@ -180,4 +180,5 @@
     <string name="data_saver_paused_short">Stopped: mobile data</string>
     <string name="data_saver_play_anyway">Play anyway</string>
     <string name="data_saver_stopped">Stopped on mobile data</string>
+    <string name="playback_offline_stopped">No connection for 10 minutes, so the stream was stopped to save battery.</string>
 </resources>

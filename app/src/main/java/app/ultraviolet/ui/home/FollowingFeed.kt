@@ -83,6 +83,8 @@ sealed interface ActivityItem {
         val title: String,
         val category: String,
         val recurring: Boolean,
+        /** The scheduled stream's ID at Twitch: it keeps it when it is moved. */
+        val segmentId: String = "",
     ) : ActivityItem
 
     data class Vacation(
@@ -121,7 +123,7 @@ object Activity {
             if ((end ?: (start + ASSUMED_LENGTH_MS)) < now || start > now + HORIZON_MS) return@mapNotNull null
             ActivityItem.Scheduled(
                 s.broadcasterId, s.broadcasterLogin, s.broadcasterName, start, end, seg.title,
-                seg.category?.name.orEmpty(), seg.isRecurring,
+                seg.category?.name.orEmpty(), seg.isRecurring, seg.id,
             )
         }
         listOfNotNull(vacation) + segments

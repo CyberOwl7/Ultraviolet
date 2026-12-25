@@ -67,6 +67,7 @@ object AppModule {
         clock: ServerClock,
         dataSaver: app.ultraviolet.settings.DataSaver,
         tvLogin: dagger.Lazy<app.ultraviolet.session.TvLoginStore>,
+        webLogin: dagger.Lazy<WebLoginStore>,
     ): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -75,13 +76,19 @@ object AppModule {
         // let those through (network_security_config.xml says why); OBS and a chat log service the user entered with
         // http:// allow it for themselves (ObsClient, ChatLogArchive).
         .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
+        // Integrity-guarded GQL mutations try the Android TV login first, when there is one (TvGqlInterceptor).
+        .addInterceptor(app.ultraviolet.session.TvGqlInterceptor(tvLogin, webLogin))
         .addInterceptor { chain ->
             // Settings › Data saver: "Cut the connection" on metered networks refuses everything the app sends.
             if (dataSaver.blocksAll()) throw app.ultraviolet.settings.DataSaverBlocked()
-            chain.proceed(chain.request().newBuilder().header("User-Agent", "Ultraviolet/${BuildConfig.VERSION_NAME} (Android)").build())
+            // A request with its own keeps it: the integrity token goes with the browser it was made for, and the
+            // watched-minutes report with the one it names.
+            val request = chain.request()
+            chain.proceed(
+                if (request.header("User-Agent") != null) request
+                else request.newBuilder().header("User-Agent", "Ultraviolet/${BuildConfig.VERSION_NAME} (Android)").build(),
+            )
         }
-        // Integrity-guarded GQL mutations try the Android TV login first, when there is one (TvGqlInterceptor).
-        .addInterceptor(app.ultraviolet.session.TvGqlInterceptor(tvLogin))
         .addNetworkInterceptor(ClockSampling(clock))
         .build()
 
@@ -130,7 +137,7 @@ object AppModule {
     /** Experimental minute-watched reports (WatchReporter). */
     @Provides @Singleton
     fun minuteWatched(http: OkHttpClient) = MinuteWatched(http) { reason ->
-        app.ultraviolet.debug.DebugLog.warn("streaks", "Minute-watched report couldn't connect ($reason): sending it with spade looked up over HTTPS (ad-blocking DNS?)")
+        app.ultraviolet.debug.DebugLog.warn("streaks", "Minute-watched report couldn't connect (${app.ultraviolet.debug.DebugLog.reason(reason)}): sending it with spade looked up over HTTPS (ad-blocking DNS?)")
     }
 
     /** Channel data without a login (guest mode). */

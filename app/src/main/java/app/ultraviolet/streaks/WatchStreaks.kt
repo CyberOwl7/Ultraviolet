@@ -99,6 +99,7 @@ class WatchStreaks @Inject constructor(
     private val autoSaveKey = booleanPreferencesKey("auto_save")
     private fun savingKey(channelId: String) = stringPreferencesKey("saving_$channelId") // "streamId:videoId": save started
     private fun savedKey(channelId: String) = stringPreferencesKey("saved_$channelId") // stream ID whose past broadcast was watched
+    private fun toldKey(channelId: String) = stringPreferencesKey("missed_told_$channelId") // stream ID: told, its save still tried
     private fun missedKey(channelId: String) = stringPreferencesKey("missed_$channelId") // stream ID: missed, told or handled
     private fun streakKey(channelId: String) = stringPreferencesKey("streak_$channelId") // "count:millis"
     private fun watchedKey(channelId: String) = stringPreferencesKey("watched_$channelId") // "streamId:millis"
@@ -344,6 +345,12 @@ class WatchStreaks @Inject constructor(
      * save. A failed save's mark ([setSaveFailed]) stays: that save may fail before this is written.
      */
     suspend fun setMissedHandled(channelId: String, streamId: String) = context.watchStreaks.edit { it[missedKey(channelId)] = streamId }
+
+    /** The user was told about the missed [streamId] early ([setMissedToldEarly]). */
+    suspend fun missedToldEarly(channelId: String, streamId: String): Boolean = context.watchStreaks.data.first()[toldKey(channelId)] == streamId
+
+    /** The user was told about the missed [streamId] because Android doesn't let its save start: still saved if it can be later. */
+    suspend fun setMissedToldEarly(channelId: String, streamId: String) = context.watchStreaks.edit { it[toldKey(channelId)] = streamId }
 
     /** The user was told about the missed [streamId] (a failed save included): done with it. */
     suspend fun setMissedTold(channelId: String, streamId: String) = context.watchStreaks.edit {
@@ -617,7 +624,7 @@ data class StreakSession(val startMillis: Long, val lastSeenMillis: Long, val st
 
         /**
          * The session of a stream the check never saw live, from its past broadcast ([streamId], made at
-         * [createdAtMillis], [durationMs] long), after [prev]; null when there's nothing new (already known, older
+         * [createdAtMillis], [durationMs] long; 0 without a past broadcast: its end isn't known), after [prev]; null when there's nothing new (already known, older
          * than [prev]'s last sighting, or past Twitch's saving window at [now]). A restart within the gap joins [prev].
          */
         fun fromVod(prev: StreakSession?, streamId: String?, createdAtMillis: Long, durationMs: Long, now: Long): StreakSession? {
@@ -631,6 +638,17 @@ data class StreakSession(val startMillis: Long, val lastSeenMillis: Long, val st
                 StreakSession(createdAtMillis, end, listOf(streamId))
             }
         }
+
+        /**
+         * Whether the channel's last stream ([streamId], started at [startedAtMillis]) is one the check hasn't seen, after
+         * [seen], that may still be savable at [now]: worth reading more about ([fromVod]).
+         */
+        fun unseen(seen: StreakSession?, streamId: String, startedAtMillis: Long, now: Long): Boolean =
+            (seen == null || (streamId !in seen.streamIds && startedAtMillis > seen.lastSeenMillis)) &&
+                now - startedAtMillis <= LONGEST_STREAM_MS + StreakStatus.RECOVERY_MS
+
+        /** Twitch ends a stream after 48 hours. */
+        private const val LONGEST_STREAM_MS = 48 * 60 * 60_000L
 
         /** Twitch's video length ("3h8m33s", "45m2s", "17s") in milliseconds; 0 when it can't be read. */
         fun parseDuration(text: String): Long {

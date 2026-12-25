@@ -133,6 +133,15 @@ class BackgroundLurk @Inject constructor(
         failed[streamId] = System.currentTimeMillis() + FAILED_PAUSE_MS
     }
 
+    /** Streams of the watch streak list whose lurk the user stopped, and until when they are left alone. */
+    private val resting = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Streams not to lurk now, nor to remind of: the user stopped their lurk a little while ago ([stopAll]). */
+    fun restingStreams(now: Long = System.currentTimeMillis()): Set<String> {
+        resting.entries.removeIf { it.value < now }
+        return resting.keys.toSet()
+    }
+
     /** The lurks playing now, for [LurkPlan.slotFor]. */
     fun running(): List<RunningLurk> = _sessions.value.map { RunningLurk(it.channelId, it.purpose) }
 
@@ -312,15 +321,29 @@ class BackgroundLurk @Inject constructor(
         stopAll(remember = false)
     }
 
-    /** Ends every lurk: the notification's Stop ([remember]: those streams aren't lurked again), or [turnOff]. */
+    /**
+     * Ends every lurk: the notification's Stop ([remember]: those streams aren't lurked again), or [turnOff]. A stream
+     * whose streak is still to keep, on the watch streak list, only rests for [STOPPED_REST_MS] after a Stop: the
+     * streak would be lost otherwise.
+     */
     fun stopAll(remember: Boolean = true) {
         scope.launch(Dispatchers.Main) {
-            lanes.values.toList().forEach {
-                it.stop = true
-                if (remember) streaks.setLurkStopped(it.session.streamId)
+            val stopped = lanes.values.toList()
+            stopped.forEach { it.stop = true }
+            if (!remember) return@launch
+            val streakIds = streaks.prefs.first().channels.map { it.id }.toSet()
+            stopped.map { it.session }.forEach {
+                if (it.purpose == LurkPurpose.Streak && it.channelId in streakIds) {
+                    resting[it.streamId] = System.currentTimeMillis() + STOPPED_REST_MS
+                } else {
+                    streaks.setLurkStopped(it.streamId)
+                }
             }
         }
     }
+
+    /** Ends the lurks for drops at once (Drops › Farm drops was turned off); the lane goes to whatever is next. */
+    fun stopDrops() = _sessions.value.filter { it.purpose == LurkPurpose.Drops }.forEach { stop(it.channelId) }
 
     /** Ends the lurk in [channelId] (DropFarm: the channel doesn't earn the campaign's drops); the next check follows. */
     fun stop(channelId: String) {
@@ -424,7 +447,7 @@ class BackgroundLurk @Inject constructor(
     }
 
     private fun notifyUpdate() {
-        @Suppress("MissingPermission") // lurks start only after StreakWorker checked the permission
+        @Suppress("MissingPermission") // not allowed: Android leaves it out, and lists the lurk among the active apps
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification())
     }
 
@@ -487,6 +510,8 @@ class BackgroundLurk @Inject constructor(
         const val FRESH_STREAM_WAIT_MS = 20_000L
         /** A stream that couldn't be played (or never counted) isn't tried again for this long. */
         const val FAILED_PAUSE_MS = 30 * 60_000L
+        /** A lurk for a streak that the user stopped may start again after this. */
+        const val STOPPED_REST_MS = 60 * 60_000L
         /** The longest the phone is kept awake for the tries after an error (they take about two minutes while online). */
         const val RETRY_AWAKE_MS = 5 * 60_000L
         /** A drops lurk plays this long before the check looks again (and usually goes on with it). */

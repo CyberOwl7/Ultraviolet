@@ -38,7 +38,17 @@ class DebugLogTest {
     fun `errors are described with their cause`() {
         DebugLog.error("net", "Network error", IOException("timeout", IllegalStateException("socket closed")))
         val message = DebugLog.entries().single().message
-        assertTrue(message, message.contains("IOException: timeout") && message.contains("IllegalStateException: socket closed"))
+        assertEquals("Network error: IOException (cause IllegalStateException)", message) // never their messages
+    }
+
+    @Test
+    fun `a reason is told without quoting it`() {
+        assertEquals("HTTP 403", DebugLog.reason("HTTP 403: the user somebody is banned"))
+        assertEquals("TRANSACTION_IN_PROGRESS", DebugLog.reason("Refused: TRANSACTION_IN_PROGRESS"))
+        assertEquals("host not found", DebugLog.reason("Unable to resolve host \"example.org\""))
+        assertEquals("timed out", DebugLog.reason("timeout"))
+        assertEquals("connection failed", DebugLog.reason("Failed to connect to example.org/10.0.0.1:443"))
+        assertEquals("refused or failed", DebugLog.reason("You cannot whisper to somebody"))
     }
 
     @Test

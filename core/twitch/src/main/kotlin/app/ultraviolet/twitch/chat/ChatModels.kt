@@ -91,9 +91,18 @@ sealed interface ChatEvent {
     data class MessageFlags(val messageId: String, val firstMessage: Boolean, val returningChatter: Boolean) : ChatEvent
     /**
      * A user's messages were removed. IRC also says why: [name] was [banned], or timed out for [seconds]; EventSub
-     * doesn't (then all three are empty).
+     * doesn't (then all three are empty). [atMillis]: when, by Twitch's clock; null when it isn't told (EventSub: now).
      */
-    data class UserCleared(val userId: String, val name: String = "", val seconds: Int? = null, val banned: Boolean = false) : ChatEvent
+    data class UserCleared(
+        val userId: String,
+        val name: String = "",
+        val seconds: Int? = null,
+        val banned: Boolean = false,
+        val atMillis: Long? = null,
+    ) : ChatEvent {
+        /** Removes a message [userId] sent at [sentAt]: one sent later came after the timeout had ended. */
+        fun hits(sentAt: Long?): Boolean = atMillis == null || sentAt == null || sentAt <= atMillis
+    }
     data object ChatCleared : ChatEvent
     /** Subs, raids, announcements and other system lines; [info] has what the app needs to show them (see [NoticeInfo]). */
     data class Notice(

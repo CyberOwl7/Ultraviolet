@@ -605,6 +605,7 @@
     <string name="streak_sheet_list_summary">Przypomnienie lub lurk, gdy kanał jest na żywo i nieoglądany; przegapione streamy ratowane</string>
     <string name="streak_sheet_lurk">Lista auto-lurku</string>
     <string name="streak_sheet_lurk_summary">Lurkowany w tle na zmianę, gdy jest na żywo</string>
+    <string name="streak_missed_needs_exemption">Aby następnym razem aplikacja mogła obejrzeć go sama, wyłącz dla niej optymalizację baterii (Ustawienia › Seria oglądania).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">Wczytaj wcześniejsze wiadomości</string>
@@ -1316,6 +1317,7 @@
     <string name="drops_farm_summary">Gdy auto-lurk jest włączony i jest wolne miejsce, lurkuje kanał na żywo, który posuwa rozpoczętą kampanię; jeśli nie posuwa, zmienia go na inny</string>
     <string name="drops_farm_needs_autolurk">Aby to działało, włącz auto-lurk (menu ekranu głównego).</string>
     <string name="autolurk_notify_text_drops">Zbieranie dropów bez dźwięku w najniższej jakości, do %1$s.</string>
+    <string name="drops_claim_failed">Nie udało się odebrać tego dropu. Spróbuj ponownie albo odbierz go na twitch.tv.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">Nie udało się wczytać emotek %1$s. Kolejna próba później.</string>
@@ -2013,7 +2015,7 @@
     <string name="nav_minutes">%1$d min</string>
     <string name="nav_hours">%1$d godz.</string>
     <string name="nav_quiet_hours">Godziny ciszy</string>
-    <string name="nav_quiet_hours_summary">„Bez powiadomień” nadal sprawdza, więc nikt nie jest ogłaszany z opóźnieniem. „Bez sprawdzania” najbardziej oszczędza baterię; kanały, które potem wciąż są na żywo, są ogłaszane wtedy.</string>
+    <string name="nav_quiet_hours_summary">„Bez powiadomień” nadal sprawdza, więc nikt nie jest ogłaszany z opóźnieniem. „Bez sprawdzania” najbardziej oszczędza baterię: auto-lurk też czeka, a kanały, które potem wciąż są na żywo, są ogłaszane wtedy.</string>
     <string name="nav_quiet_off">Wyłączone</string>
     <string name="nav_quiet_silent">Bez powiadomień</string>
     <string name="nav_quiet_no_checks">Bez sprawdzania</string>
@@ -2339,7 +2341,7 @@
     <string name="minutes_watched_summary">Raz na minutę informuje Twitcha, że twoje konto twitch.tv ogląda stream, tak jak robi to odtwarzacz Twitcha, by mogły się liczyć serie i czas oglądania. Tylko gdy stream naprawdę leci, także przy lurkowaniu w tle i w multi-view. Wymaga logowania do twitch.tv.</string>
     <string name="minutes_watched_no_login">Zaloguj się do twitch.tv (góra Ustawień), aby cokolwiek było wysyłane.</string>
     <string name="settings_page_scripts_summary">Dla ekspertów: reguły zmieniające strony Twitcha w aplikacji (w stylu uBlock Origin)</string>
-    <string name="scripts_explain">Jedna reguła w wierszu, jak w uBlock Origin: domain##+js(name, arguments). Działają na początku stron Twitcha, które pokazuje sama aplikacja (obecność na Twitchu, strona kanału, strona odbierania bonusów), nigdy na stronach logowania ani płatności. Wbudowane: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; wszystko inne pochodzi z listy zasobów poniżej.</string>
+    <string name="scripts_explain">Jedna reguła w wierszu, jak w uBlock Origin: domain##+js(name, arguments). Reguła bez domeny działa tylko na twitch.tv. Działają na początku stron Twitcha, które pokazuje sama aplikacja (obecność na Twitchu, strona kanału, strona odbierania bonusów), nigdy na stronach logowania ani płatności. Wbudowane: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; wszystko inne pochodzi z listy zasobów poniżej.</string>
     <string name="scripts_warning">Skrypty działają na stronach Twitcha, na których trwa twoja sesja: dodawaj tylko zaufane listy.</string>
     <string name="scripts_rules">Reguły</string>
     <string name="scripts_sources">Listy zasobów (jeden adres URL w wierszu)</string>
@@ -2404,10 +2406,10 @@
     <string name="away_stop">Zatrzymaj (bez danych)</string>
     <string name="away_same">Jak przy wyjściu z aplikacji</string>
     <string name="data_saver_action">W sieci komórkowej</string>
-    <string name="data_saver_action_summary">Dane komórkowe i każde inne połączenie taryfowe (hotspot, Wi-Fi oznaczone jako taryfowe).</string>
+    <string name="data_saver_action_summary">Dane komórkowe i każde inne połączenie taryfowe (hotspot, Wi-Fi oznaczone jako taryfowe). Przy każdym wyborze poza „Nic więcej” pobieranie filmów czeka na Wi-Fi.</string>
     <string name="data_saver_off">Nic więcej</string>
     <string name="data_saver_limit_action">Ogranicz przepustowość</string>
-    <string name="data_saver_stop">Zatrzymaj streamy</string>
+    <string name="data_saver_stop">Zatrzymaj streamy i filmy</string>
     <string name="data_saver_cut">Odetnij połączenie</string>
     <string name="data_saver_limit">Limit obrazu</string>
     <string name="data_saver_limit_summary">Odtwarzacz trzyma się tej przepływności lub niższej (multi-view dzieli ją między streamy). Jakość dla sieci komórkowej nadal obowiązuje dodatkowo.</string>
@@ -2421,6 +2423,7 @@
     <string name="data_saver_paused_short">Zatrzymano: sieć komórkowa</string>
     <string name="data_saver_play_anyway">Odtwórz mimo to</string>
     <string name="data_saver_stopped">Zatrzymano w sieci komórkowej</string>
+    <string name="playback_offline_stopped">Brak połączenia od 10 minut: stream zatrzymano, żeby oszczędzać baterię.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Obecność na Twitchu</string>
@@ -2625,6 +2628,7 @@
     <string name="relogin_note_action">Zaloguj się ponownie</string>
     <string name="relogin_web_expired_banner">Logowanie do twitch.tv wygasło, więc Turbo, suby, Bits i obserwowanie nie działają. Dotknij, aby zalogować się ponownie.</string>
     <string name="streak_chip_kept_now">Seria utrzymana! %1$s</string>
+    <string name="relogin_other_account">To inne konto. Aby je zmienić, najpierw wyloguj się z %1$s (Menu › Wyloguj się), a potem zaloguj się na drugie.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Nagrody</string>
@@ -2712,6 +2716,7 @@
     <string name="followed_categories_unfollow">Przestań obserwować kategorię</string>
     <string name="followed_categories_alert_on">Powiadamiaj, gdy obserwowane kanały w to grają</string>
     <string name="followed_categories_alert_off">Wyłącz powiadomienia dla tej kategorii</string>
+    <string name="schedule_reminder_not_allowed">Powiadomienia nie są dozwolone, więc przypomnienie do ciebie nie dotrze. Zezwól na nie w ustawieniach Androida dla Ultraviolet.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">Opóźnienie względem transmisji</string>
@@ -2841,7 +2846,7 @@
     <string name="start_search_none">Brak wyników dla \"%1$s\". Sprawdź pisownię albo wpisz część nazwy.</string>
     <string name="tip_stats">Ciekawi cię, jak daleko jesteś za transmisją? Koło zębate na odtwarzaczu pokazuje pola opóźnienia i statystyk pod obrazem.</string>
     <string name="log_out_title">Wylogować?</string>
-    <string name="log_out_text">Powiadomienia o streamach zostaną wyłączone, a zapisy serii oglądania i lista auto-lurku usunięte z tego urządzenia. Pozostałe ustawienia i zapisane kanały zostają.</string>
+    <string name="log_out_text">Powiadomienia o streamach i przypomnienia o streamach zostaną wyłączone. Zapisy serii oglądania, statystyki oglądania, lista auto-lurku, szablony informacji o streamie i lista „Sieć” w Przeglądaj zostaną usunięte z tego urządzenia; kopia zostaje w Ustawienia › Kopia zapasowa i przywracanie. Pozostałe ustawienia i zapisane kanały zostają.</string>
     <string name="nav_bar_labels">Nazwy na pasku kart</string>
     <string name="nav_bar_labels_summary">Pokazuj nazwę każdej karty obok ikony. Gdy wszystkie się nie mieszczą, nazwę pokazuje tylko otwarta karta.</string>
     <string name="settings_group_watching">Oglądanie</string>
@@ -3415,10 +3420,10 @@
     <string name="autolurk_title">Auto-lurk</string>
     <string name="autolurk_summary">Samo odtwarza w tle kanały na żywo, bez dźwięku i w najniższej jakości, z powiadomieniem do zatrzymania: do dwóch naraz (więcej Twitch nie liczy), jeden, gdy oglądasz stream. Najpierw streamy, których potrzebują twoje serie, potem na zmianę lista auto-lurku, każdy przez czas podany niżej. Twitch nie mówi, czy oglądanie w innych aplikacjach liczy się do serii.</string>
     <string name="autolurk_explain_title">Pozwolić aplikacji lurkować w tle?</string>
-    <string name="autolurk_explain_text">Android pozwala aplikacji zacząć odtwarzanie samej, bez twojego dotknięcia, tylko gdy wyłączysz dla niej optymalizację baterii. Następny ekran prosi właśnie o to.\n\nIle to kosztuje: każde lurkowanie odtwarza cały stream w najniższej jakości (około 100–250 MB na godzinę z obrazem, zależnie od kanału) i przez cały czas utrzymuje aktywną sieć urządzenia, dla każdego wybranego kanału, który jest na żywo bez twojego oglądania. Lurkowanie kończy się po wybranym czasie; nie działa w godzinach ciszy, przy słabej baterii ani w sieci komórkowej, dopóki pobieranie w tle jest tylko w Wi-Fi.\n\nCzy to utrzyma serię, zależy od Twitcha: nie mówi, jak liczy serie ani czy liczy oglądanie w innej aplikacji. Wyjątek możesz cofnąć w każdej chwili w ustawieniach baterii Androida.</string>
+    <string name="autolurk_explain_text">Android pozwala aplikacji zacząć odtwarzanie samej, bez twojego dotknięcia, tylko gdy wyłączysz dla niej optymalizację baterii. Następny ekran prosi właśnie o to.\n\nIle to kosztuje: każde lurkowanie odtwarza cały stream w najniższej jakości (około 100–250 MB na godzinę z obrazem, zależnie od kanału) i przez cały czas utrzymuje aktywną sieć urządzenia, dla każdego wybranego kanału, który jest na żywo bez twojego oglądania. Lurkowanie kończy się po wybranym czasie; nie zaczyna się przy słabej baterii, w godzinach ciszy z opcją „Bez sprawdzania” ani w sieci komórkowej, dopóki pobieranie w tle jest tylko w Wi-Fi.\n\nCzy to utrzyma serię, zależy od Twitcha: nie mówi, jak liczy serie ani czy liczy oglądanie w innej aplikacji. Wyjątek możesz cofnąć w każdej chwili w ustawieniach baterii Androida.</string>
     <string name="autolurk_explain_continue">Kontynuuj</string>
     <string name="autolurk_exempt_missing">Optymalizacja baterii jest włączona: lurkowanie zaczyna się tylko, gdy aplikacja jest otwarta. Dla kanałów z listy serii dostajesz zamiast tego przypomnienie.</string>
-    <string name="autolurk_notifications_missing">Powiadomienia nie są dozwolone: lurkowanie zawsze je pokazuje, więc żadne się nie zacznie.</string>
+    <string name="autolurk_notifications_missing">Powiadomienia nie są dozwolone: lurkowanie i tak działa, ale nic go nie pokazuje, a poza aplikacją nie ma przycisku zatrzymania.</string>
     <string name="autolurk_exempt_fix">Dopuść</string>
     <string name="autolurk_exempt_ok">Optymalizacja baterii jest wyłączona: aplikacja może sama zaczynać lurkowanie.</string>
     <string name="autolurk_duration">Czas lurkowania</string>

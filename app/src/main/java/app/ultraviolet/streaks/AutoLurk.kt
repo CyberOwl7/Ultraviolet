@@ -12,7 +12,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import app.ultraviolet.R
-import app.ultraviolet.notify.canPostNotifications
 import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -67,7 +66,7 @@ class AutoLurk @Inject constructor(@ApplicationContext private val context: Cont
         !on -> R.string.lurk_list_off
         !current().enabled -> R.string.lurk_list_on_off
         // Asked before and not allowed: said here, as the question doesn't come again.
-        context.autoLurkStore.data.first()[exemptionAskedKey] == true && !(exempt() && canPostNotifications(context)) ->
+        context.autoLurkStore.data.first()[exemptionAskedKey] == true && !exempt() ->
             R.string.lurk_list_on_not_allowed
         else -> R.string.lurk_list_on
     }

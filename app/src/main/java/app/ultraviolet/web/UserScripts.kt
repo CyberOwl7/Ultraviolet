@@ -233,9 +233,10 @@ class UserScripts @Inject constructor(
             return "try {\n$code\n} catch (e) { console.warn('user script ${rule.name.replace("'", "")}', e); }"
         }
 
-        /** WebView origin rules for [domains]: the domain and its subdomains, over HTTPS; every origin when empty. */
+        /** WebView origin rules for [domains]: the domain and its subdomains, over HTTPS. None named: twitch.tv only,
+         * as the signed-in web views also show others' pages (the payment provider's in a checkout). */
         fun originRules(domains: List<String>): Set<String> =
-            if (domains.isEmpty()) setOf("*") else domains.flatMap { listOf("https://$it", "https://*.$it") }.toSet()
+            domains.ifEmpty { listOf("twitch.tv") }.flatMap { listOf("https://$it", "https://*.$it") }.toSet()
 
         private fun sha(s: String): String = s.encodeUtf8().sha256().hex().take(16)
     }

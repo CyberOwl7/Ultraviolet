@@ -64,7 +64,7 @@
     <string name="nav_minutes">%1$d min</string>
     <string name="nav_hours">%1$d h</string>
     <string name="nav_quiet_hours">Quiet hours</string>
-    <string name="nav_quiet_hours_summary">\"No notifications\" still checks, so nobody is announced late. \"No checks\" saves the most battery; channels still live afterwards are announced then.</string>
+    <string name="nav_quiet_hours_summary">\"No notifications\" still checks, so nobody is announced late. \"No checks\" saves the most battery: auto-lurk waits too, and channels still live afterwards are announced then.</string>
     <string name="nav_quiet_off">Off</string>
     <string name="nav_quiet_silent">No notifications</string>
     <string name="nav_quiet_no_checks">No checks</string>

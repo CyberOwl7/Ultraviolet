@@ -15,7 +15,7 @@
 
     <!-- Logging out -->
     <string name="log_out_title">Log out?</string>
-    <string name="log_out_text">Go-live notifications are turned off, and your watch streak records and auto-lurk list are removed from this device. Your other settings and saved channels stay.</string>
+    <string name="log_out_text">Go-live notifications and stream reminders are turned off. Your watch streak records, watch stats, auto-lurk list, stream info presets and the Network list in Browse are removed from this device; a copy stays under Backup &amp; restore in Settings. Your other settings and saved channels stay.</string>
 
     <!-- Tab bar -->
     <string name="nav_bar_labels">Names on the tab bar</string>

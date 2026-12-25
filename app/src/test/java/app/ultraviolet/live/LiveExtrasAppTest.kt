@@ -126,6 +126,8 @@ class LiveExtrasAppTest {
         assertEquals(1_060L, p!!.balance)
         assertNull(p.claimId)
         // Another channel's events don't touch this one.
+        assertEquals(300L, PointsLive.apply(p, LiveEvent.PointsSpent("u", "42", 300), "42")?.balance)
+        assertSame(p, PointsLive.apply(p, LiveEvent.PointsSpent("u", "77", 300), "42"))
         assertSame(p, PointsLive.apply(p, LiveEvent.ClaimAvailable("u", "77", "c2"), "42"))
         assertSame(p, PointsLive.apply(p, LiveEvent.PointsEarned("u", "77", 10, "WATCH", 5), "42"))
         // Before the first read (or without one): the bonus still shows.

@@ -3,4 +3,5 @@
     <string name="relogin_note_action">Log in again</string>
     <string name="relogin_web_expired_banner">Your twitch.tv login has expired, so Turbo, subs, Bits and follows don\'t work. Tap to log in again.</string>
     <string name="streak_chip_kept_now">Streak kept! %1$s</string>
+    <string name="relogin_other_account">That is another account. To switch, log out of %1$s first (Menu › Log out), then log in with the other one.</string>
 </resources>

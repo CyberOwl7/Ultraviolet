@@ -570,7 +570,7 @@ class ChannelChatViewModel @Inject constructor(
                     DebugLog.warn("points", "Power-up ${powerUp.type} refused: ${result.code}")
                     refreshPoints()
                 }
-                is RedeemResult.Failed -> DebugLog.warn("points", "Power-up ${powerUp.type} failed: ${result.reason.take(120)}")
+                is RedeemResult.Failed -> DebugLog.warn("points", "Power-up ${powerUp.type} failed: ${DebugLog.reason(result.reason)}")
             }
         }
     }
@@ -615,7 +615,7 @@ class ChannelChatViewModel @Inject constructor(
                 }
                 BitsResult.IntegrityRequired -> DebugLog.warn("bits", "Cheer refused: Twitch asks for an integrity check")
                 is BitsResult.Refused -> DebugLog.warn("bits", "Cheer refused: ${result.code}")
-                is BitsResult.Failed -> DebugLog.warn("bits", "Cheer failed: ${result.reason.take(120)}")
+                is BitsResult.Failed -> DebugLog.warn("bits", "Cheer failed: ${DebugLog.reason(result.reason)}")
             }
         }
     }

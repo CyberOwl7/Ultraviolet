@@ -78,8 +78,8 @@ class ChatSearchViewModel @Inject constructor(private val log: ChatLog, private 
 
     private companion object {
         const val TYPING_PAUSE_MS = 250L
-        /** The newest of a channel's messages in the log ([ChatLog.PER_CHANNEL]): searched again at every pause in typing. */
-        const val MAX_SEARCHED = 3_000
+        /** All of a channel's messages in the log: read once, searched again at every pause in typing. */
+        const val MAX_SEARCHED = ChatLog.PER_CHANNEL
     }
 }
 

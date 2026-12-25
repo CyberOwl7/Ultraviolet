@@ -18,6 +18,9 @@ import androidx.navigation.toRoute
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.playback.PlaylistFilteringDataSource
 import app.ultraviolet.playback.VideoPositions
+import app.ultraviolet.settings.DataSaver
+import app.ultraviolet.settings.DataSaverBlocked
+import app.ultraviolet.settings.DataSaverDecision
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.playback.ClipPlayback
@@ -74,7 +77,7 @@ data class VideoRoute(
 }
 
 /** Why the video can't play. */
-enum class VideoProblem { NotFound, SubscribersOnly, Integrity, Failed }
+enum class VideoProblem { NotFound, SubscribersOnly, Integrity, Failed, DataSaver }
 
 data class VideoUiState(
     val loading: Boolean = true,
@@ -110,6 +113,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val settings: app.ultraviolet.settings.SettingsStore,
     private val channelPlayback: app.ultraviolet.channels.ChannelPlayback,
     private val clipQueue: ClipQueue,
+    private val dataSaver: DataSaver,
 ) : ViewModel() {
     /** What plays: what the screen was opened with, or with a [queue] the clip that is on. */
     var route = savedState.toRoute<VideoRoute>()
@@ -145,6 +149,11 @@ class VideoPlayerViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(VideoUiState())
     val state: StateFlow<VideoUiState> = _state.asStateFlow()
+
+    /** What Settings › Data saver asks for now. */
+    private var saver = DataSaverDecision.NONE
+    /** All of the video is on the phone: playing it costs no data. */
+    private var saved = false
 
     private var saving: Job? = null
     /** How long this video has played here, for saving a missed watch streak with it (WatchStreaks.vodWatched). */
@@ -215,6 +224,50 @@ class VideoPlayerViewModel @Inject constructor(
             }
         })
         load()
+        viewModelScope.launch {
+            dataSaver.decisions.collect {
+                saver = it
+                followDataSaver()
+            }
+        }
+    }
+
+    private val stoppedForData: Boolean get() = _state.value.problem == VideoProblem.DataSaver
+
+    /** On mobile data, as for live streams: stopped, sound only, or kept under a bitrate. */
+    private fun followDataSaver() {
+        val asked = if (saved) DataSaverDecision.NONE else saver
+        val now = player.trackSelectionParameters
+        val cap = asked.maxVideoBitrate ?: Int.MAX_VALUE
+        if (now.maxVideoBitrate != cap || (C.TRACK_TYPE_VIDEO in now.disabledTrackTypes) != asked.audioOnly) {
+            player.trackSelectionParameters = now.buildUpon()
+                .setMaxVideoBitrate(cap)
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, asked.audioOnly)
+                // A quality picked on Wi-Fi would go on over the cap.
+                .apply { if (cap < now.maxVideoBitrate) clearOverrides() }
+                .build()
+        }
+        if (asked.stopStreams) {
+            if (stoppedForData || player.mediaItemCount == 0) return // (one still being looked up: see load)
+            DebugLog.log("video", "Data saver: video stopped on a metered network")
+            player.stop()
+            _state.update { it.copy(problem = VideoProblem.DataSaver) }
+        } else if (stoppedForData && dataSaver.mayResume()) {
+            resumeAfterDataSaver()
+        }
+    }
+
+    private fun resumeAfterDataSaver() {
+        if (player.mediaItemCount == 0) return load()
+        _state.update { it.copy(problem = null) }
+        player.prepare() // where it was, paused if it was paused
+    }
+
+    /** "Play anyway": the data saver steps aside until the next unmetered network. */
+    fun playAnyway() {
+        dataSaver.allowForNow()
+        saver = DataSaverDecision.NONE
+        if (stoppedForData) resumeAfterDataSaver()
     }
 
     /** Finds the video's playlist (or the clip's files) and starts playing, where it was left for a video. */
@@ -222,6 +275,8 @@ class VideoPlayerViewModel @Inject constructor(
         _state.update { it.copy(loading = true, problem = null) }
         loading?.cancel()
         loading = viewModelScope.launch {
+            saved = !route.isClip && downloads.isComplete(route.id)
+            followDataSaver()
             val item = catching {
                 if (route.isClip) {
                     // Opened to save a missed streak: watched to its end, that saves it (see watchClipForSave).
@@ -245,6 +300,7 @@ class VideoPlayerViewModel @Inject constructor(
                     return@launch
                 }
                 val problem = when (e) {
+                    is DataSaverBlocked -> VideoProblem.DataSaver
                     is VideoPlaybackException.NotFound -> VideoProblem.NotFound
                     is VideoPlaybackException.SubscribersOnly -> VideoProblem.SubscribersOnly
                     is VideoPlaybackException.IntegrityRequired -> VideoProblem.Integrity
@@ -260,9 +316,10 @@ class VideoPlayerViewModel @Inject constructor(
                 else -> positions.get(route.id) ?: 0L // where it was left
             }
             player.setMediaItem(item, at)
-            player.prepare()
+            val held = saver.stopStreams && !saved
+            if (!held) player.prepare()
             player.playWhenReady = true
-            _state.update { it.copy(loading = false) }
+            _state.update { it.copy(loading = false, problem = if (held) VideoProblem.DataSaver else null) }
             keepSaving()
             watchClipForSave()
             replay?.start()
@@ -365,7 +422,7 @@ class VideoPlayerViewModel @Inject constructor(
         val at = player.currentPosition
         val playing = player.playWhenReady
         player.setMediaItem(MediaItem.Builder().setUri(q.url).setMimeType(MimeTypes.VIDEO_MP4).build(), at)
-        player.prepare()
+        if (!stoppedForData) player.prepare()
         player.playWhenReady = playing
         clipQualityName = q.label
         _state.update { it.copy(clipQuality = index) }

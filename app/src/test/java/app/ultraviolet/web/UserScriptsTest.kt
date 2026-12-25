@@ -49,7 +49,7 @@ class UserScriptsTest {
 
     @Test fun `origins are the domain and its subdomains over https`() {
         assertEquals(setOf("https://twitch.tv", "https://*.twitch.tv"), UserScripts.originRules(listOf("twitch.tv")))
-        assertEquals(setOf("*"), UserScripts.originRules(emptyList()))
+        assertEquals(setOf("https://twitch.tv", "https://*.twitch.tv"), UserScripts.originRules(emptyList()))
     }
 
     @Test fun `arguments can't break out of their string`() {

@@ -110,11 +110,15 @@ data class ChannelSchedule(
 @Serializable
 private data class ScheduleResponse(val data: ChannelSchedule? = null)
 
-/** The next [first] segments of [broadcasterId]'s schedule; null when the channel has none (Twitch answers 404). */
-suspend fun HelixClient.getSchedule(broadcasterId: String, first: Int = 5): ChannelSchedule? = try {
+/**
+ * The next [first] segments of [broadcasterId]'s schedule, those starting after [from] (RFC 3339; empty: now); null when
+ * the channel has none (Twitch answers 404).
+ */
+suspend fun HelixClient.getSchedule(broadcasterId: String, first: Int = 5, from: String = ""): ChannelSchedule? = try {
     get<ScheduleResponse>("schedule") {
         addQueryParameter("broadcaster_id", broadcasterId)
         addQueryParameter("first", first.coerceIn(1, 25).toString())
+        if (from.isNotEmpty()) addQueryParameter("start_time", from)
     }.data
 } catch (e: TwitchApiException) {
     if (e.status == 404) null else throw e

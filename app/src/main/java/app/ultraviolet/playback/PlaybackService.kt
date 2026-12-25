@@ -68,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
@@ -396,6 +397,12 @@ class PlaybackService : MediaSessionService() {
     private inner class EngineListener(private val exo: ExoPlayer) : Player.Listener {
         private val current: Boolean get() = exo === player
 
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (current && events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                playerChanges.value++
+            }
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             // Behind the live window after a long pause, a lost network, an expired token, a blocked ad
             // break that left no segments: PlaybackResilience gets it playing again or says why it can't.
@@ -472,6 +479,7 @@ class PlaybackService : MediaSessionService() {
      */
     private fun onHandedOver(next: PlayerEngine, jumpMs: Long, inStep: Boolean) {
         engine = next
+        playerChanges.value++
         lateness.onJump()
         skipping = false
         skipOnReady = false
@@ -554,7 +562,7 @@ class PlaybackService : MediaSessionService() {
             val buffered = player.bufferedPosition
             val action = watchdog.check(shouldPlay, player.isPlaying, position, buffered, android.os.SystemClock.elapsedRealtime())
             if (action == StallAction.None) {
-                awaitStream()
+                awaitPlay()
                 continue
             }
             DebugLog.warn("playback", "Playback stuck (${(buffered - position).coerceAtLeast(0)} ms buffered): $action")
@@ -791,9 +799,16 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /** With nothing to play, the loops that look at the player every second rest until there is a stream. */
-    private suspend fun awaitStream() {
-        if (player.mediaItemCount == 0) nowPlaying.channel.first { it != null }
+    /** Counts up whenever the player starts, stops or gets another stream (EngineListener). */
+    private val playerChanges = MutableStateFlow(0)
+
+    /** The player plays, or loads to play. */
+    private val playWanted: Boolean
+        get() = player.playWhenReady && player.mediaItemCount > 0 && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
+
+    /** While nothing plays, the loops that look at the player every second rest. */
+    private suspend fun awaitPlay() {
+        playerChanges.first { playWanted }
     }
 
     private suspend fun publishStats() {
@@ -806,7 +821,7 @@ class PlaybackService : MediaSessionService() {
                 nowPlaying.publish(null)
                 // Loading again after an error: chat goes on waiting a while, as for any picture that stands still.
                 lateness.look(watched, player.takeIf { it.mediaItemCount > 0 }, streamHasPrefetch)
-                awaitStream()
+                if (player.playerError == null) awaitPlay()
                 continue
             }
             lateness.look(watched, player, streamHasPrefetch)
@@ -861,6 +876,7 @@ class PlaybackService : MediaSessionService() {
                     playing = player.isPlaying,
                 ),
             )
+            awaitPlay() // paused: what was just told stays as it is
         }
     }
 

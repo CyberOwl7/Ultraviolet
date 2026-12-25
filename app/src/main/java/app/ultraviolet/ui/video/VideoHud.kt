@@ -216,7 +216,7 @@ fun BoxScope.VideoHud(
         CircularProgressIndicator(Modifier.align(Alignment.Center).size(48.dp), color = Color.White)
     }
     state.problem?.let { problem ->
-        Problem(problem, route, onRetry = vm::load, modifier = Modifier.align(Alignment.Center))
+        Problem(problem, route, onRetry = vm::load, onPlayAnyway = vm::playAnyway, modifier = Modifier.align(Alignment.Center))
     }
 
     AnimatedVisibility(shown || ended, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
@@ -434,7 +434,7 @@ private fun Header(text: String) {
 
 /** Why it doesn't play, with what can be done: try again, or watch it on Twitch. */
 @Composable
-private fun Problem(problem: VideoProblem, route: VideoRoute, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+private fun Problem(problem: VideoProblem, route: VideoRoute, onRetry: () -> Unit, onPlayAnyway: () -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Column(modifier.padding(24.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
@@ -444,6 +444,7 @@ private fun Problem(problem: VideoProblem, route: VideoRoute, onRetry: () -> Uni
                     VideoProblem.SubscribersOnly -> R.string.video_subs_only
                     VideoProblem.Integrity -> R.string.video_integrity
                     VideoProblem.Failed -> R.string.video_failed
+                    VideoProblem.DataSaver -> R.string.data_saver_paused
                 },
             ),
             color = Color.White,
@@ -453,7 +454,8 @@ private fun Problem(problem: VideoProblem, route: VideoRoute, onRetry: () -> Uni
         Spacer(Modifier.size(8.dp))
         Row {
             if (problem == VideoProblem.Failed) TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
-            if (problem != VideoProblem.NotFound) {
+            if (problem == VideoProblem.DataSaver) TextButton(onClick = onPlayAnyway) { Text(stringResource(R.string.data_saver_play_anyway)) }
+            if (problem != VideoProblem.NotFound && problem != VideoProblem.DataSaver) {
                 TextButton(onClick = { Browser.openOrTell(context, twitchUrl(route)) }) { Text(stringResource(R.string.video_on_twitch)) }
             }
         }

@@ -46,6 +46,9 @@ class NetworkContacts @Inject constructor(@ApplicationContext context: Context) 
     suspend fun recordRaid(incoming: Boolean, id: String, login: String, displayName: String, now: Long = System.currentTimeMillis()) =
         stored.edit { raid(it, incoming, id, login, displayName, now) }
 
+    /** Logging out: whom the account replied to and raided. */
+    suspend fun clear() = stored.edit { emptyList() }
+
     companion object {
         /** Replies it takes to count as "a lot". */
         const val MIN_REPLIES = 3

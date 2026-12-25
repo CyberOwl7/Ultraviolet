@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,8 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Fresh stream previews. Twitch's preview URL for a channel never changes (live_user_<login>-640x360.jpg) and Coil
- * keeps images in its disk cache without asking the server again, so a preview could stay hours old. Previews are
- * therefore cached under "URL#epoch": a new epoch (pull to refresh, the refresh button, coming back after a while)
+ * keeps images without asking the server again, so a preview could stay hours old. Previews are therefore kept under
+ * "URL#epoch", in memory only (each refresh left a set of files in the disk cache, which pushed out emotes): a new epoch (pull to refresh, the refresh button, coming back after a while)
  * fetches them again; until the new one has loaded, the old one stays on screen. The stream lists themselves are
  * not reloaded for this.
  */
@@ -57,7 +58,7 @@ fun rememberThumbnail(url: String): ImageRequest {
         ImageRequest.Builder(context)
             .data(url)
             .memoryCacheKey(key)
-            .diskCacheKey(key)
+            .diskCachePolicy(CachePolicy.DISABLED)
             .placeholderMemoryCacheKey(Thumbnails.previousKey(url))
             // The new preview fades in over the old one (or the empty box) instead of popping in.
             .crossfade(if (Motion.animationsOff(context)) 0 else Motion.CROSSFADE)

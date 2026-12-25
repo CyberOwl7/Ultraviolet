@@ -55,7 +55,7 @@ class ChannelActivity @Inject constructor(
                         ?: catching { ModEventParser.parse(n.subscriptionType, n.event, n.timestamp) }.getOrNull()?.let(modCards::of)
                     card?.let { send(it) }
                 }
-                is EventSubEvent.Failed -> DebugLog.log("live", "Not shown in chat: ${event.spec.type} (${event.reason})")
+                is EventSubEvent.Failed -> DebugLog.log("live", "Not shown in chat: ${event.spec.type} (${DebugLog.reason(event.reason)})")
                 EventSubEvent.Subscribed -> Unit
             }
         }
