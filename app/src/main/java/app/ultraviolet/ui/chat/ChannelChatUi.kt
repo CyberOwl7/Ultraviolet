@@ -62,8 +62,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.twitch.publicapi.RedeemResult
+import app.ultraviolet.twitch.publicapi.TakePartResult
+import app.ultraviolet.twitch.publicapi.ViewerBet
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChipRow
@@ -87,9 +90,15 @@ import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.SwipeAway
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberCopy
+import app.ultraviolet.ui.part.GoalsList
+import app.ultraviolet.ui.part.PartChannel
+import app.ultraviolet.ui.part.ResubPart
+import app.ultraviolet.ui.part.TakePartViewModel
+import app.ultraviolet.ui.part.rememberPartPage
 import app.ultraviolet.ui.settings.LurkSetup
 import app.ultraviolet.ui.settings.rememberLurkSetup
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
 
 // The channel screen's chat extras. ChannelScreen only places these; the state is in ChannelChatViewModel.
 
@@ -188,6 +197,11 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
     val shareable by chatVm.shareableStreak.collectAsStateWithLifecycle()
     var sharing by rememberSaveable { mutableStateOf(false) }
     var streakDetails by rememberSaveable { mutableStateOf(false) }
+    // Predicting, voting and sharing a resub, once the channel is looked up (ui/part).
+    val partVm = hiltViewModel<TakePartViewModel>()
+    val partChannel = rememberPartChannel(vm)
+    val parts by partVm.parts.collectAsStateWithLifecycle()
+    val hasGoals = parts[partChannel?.id]?.goals?.isNotEmpty() == true
     Column(modifier.fillMaxWidth()) {
         ConnectionPill(status)
         ChatWaitPill(vm.chatWait.collectAsStateWithLifecycle().value, onShowNow = vm::showChatNow)
@@ -197,11 +211,12 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
         Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PredictionBanner }) { b ->
             PredictionBanner(b.prediction, onDismiss = { chatVm.dismiss(b.key) })
         }
-        app.ultraviolet.ui.live.LiveEventBanners()
+        app.ultraviolet.ui.live.LiveEventBanners(channel = partChannel, onSpent = chatVm::pointsSpent)
+        partChannel?.let { ResubPart(it, partVm) }
         PointsRow(
             // Claiming presses Twitch's button on its page in the background; the page only opens if that fails.
             points, onReminder = picks::reminder, onLurkList = picks::lurkList, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
-            onRewards = if (points.canRedeem) chatVm::openRewards else null,
+            onRewards = if (points.canRedeem || hasGoals) chatVm::openRewards else null,
             // The balance comes from the twitch.tv login, which Bits and the checkout pages need too.
             onBits = if (points.balance != null) chatVm::openBits else null,
             onShareStreak = shareable?.let { { sharing = true } },
@@ -300,7 +315,14 @@ private fun SharedChatBanner(shared: SharedChatUi, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun PollBanner(poll: Poll, onDismiss: () -> Unit) {
+internal fun PollBanner(
+    poll: Poll,
+    onDismiss: () -> Unit,
+    /** Choice ID -> the viewer's own votes, a line on taking part, and a tap on a choice (ui/part). */
+    votes: Map<String, Int> = emptyMap(),
+    note: String? = null,
+    onPick: ((Poll.Choice) -> Unit)? = null,
+) {
     BannerFrame(onDismiss) {
         Column {
             Text(
@@ -312,16 +334,44 @@ internal fun PollBanner(poll: Poll, onDismiss: () -> Unit) {
             // Once it's over, the choice(s) with the most votes are marked.
             val top = if (poll.isActive || poll.totalVotes == 0) -1 else poll.choices.maxOf { it.votes }
             poll.choices.forEach { c ->
-                VoteRow(c.title, c.votes.toLong(), poll.totalVotes.toLong(), won = c.votes == top, style = MaterialTheme.typography.bodySmall) { percent ->
-                    "$percent% · ${compactCount(c.votes)}"
+                val mine = when (val n = votes[c.id] ?: 0) {
+                    0 -> null
+                    1 -> stringResource(R.string.part_my_vote)
+                    else -> stringResource(R.string.part_my_votes, n)
+                }
+                Pickable(stringResource(R.string.part_pick_choice, c.title), onPick?.let { { it(c) } }) {
+                    VoteRow(c.title, c.votes.toLong(), poll.totalVotes.toLong(), won = c.votes == top, style = MaterialTheme.typography.bodySmall) { percent ->
+                        listOfNotNull(mine, "$percent%", compactCount(c.votes)).joinToString(" · ")
+                    }
                 }
             }
+            note?.let { BannerNote(it) }
         }
     }
 }
 
+/** A banner's row that can be tapped ([label] says what for); as it is without [onClick]. */
 @Composable
-internal fun PredictionBanner(p: Prediction, onDismiss: () -> Unit) {
+private fun Pickable(label: String, onClick: (() -> Unit)?, content: @Composable () -> Unit) {
+    if (onClick == null) return content()
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = label, onClick = onClick).padding(vertical = 7.dp),
+    ) { content() }
+}
+
+@Composable
+private fun BannerNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
+    Text(text, style = MaterialTheme.typography.labelSmall, color = color, modifier = Modifier.padding(vertical = 2.dp))
+
+@Composable
+internal fun PredictionBanner(
+    p: Prediction,
+    onDismiss: () -> Unit,
+    /** The viewer's own points in it, a line on taking part, and a tap on an outcome (ui/part). */
+    bet: ViewerBet? = null,
+    note: String? = null,
+    onPick: ((Prediction.Outcome) -> Unit)? = null,
+) {
     BannerFrame(onDismiss) {
         Column {
             Text(
@@ -340,12 +390,23 @@ internal fun PredictionBanner(p: Prediction, onDismiss: () -> Unit) {
             )
             val total = p.outcomes.sumOf { it.channelPoints }
             p.outcomes.forEach { o ->
-                VoteRow(
-                    o.title, o.channelPoints, total,
-                    won = p.status == "RESOLVED" && o.id == p.winningOutcomeId,
-                    color = if (o.color.equals("PINK", ignoreCase = true)) PredictionPink else PredictionBlue,
-                    style = MaterialTheme.typography.bodySmall,
-                ) { percent -> "$percent% · ${compactCount(o.users)}" }
+                val mine = bet?.takeIf { it.outcomeId == o.id }?.let { stringResource(R.string.part_my_bet, compactCount(it.points)) }
+                // Once the viewer's points are on one outcome, only that one takes more.
+                val pick = onPick?.takeIf { bet == null || mine != null }
+                Pickable(stringResource(R.string.part_pick_outcome, o.title), pick?.let { { it(o) } }) {
+                    VoteRow(
+                        o.title, o.channelPoints, total,
+                        won = p.status == "RESOLVED" && o.id == p.winningOutcomeId,
+                        color = if (o.color.equals("PINK", ignoreCase = true)) PredictionPink else PredictionBlue,
+                        style = MaterialTheme.typography.bodySmall,
+                    ) { percent -> listOfNotNull(mine, "$percent%", compactCount(o.users)).joinToString(" · ") }
+                }
+            }
+            when (bet?.result) {
+                "WIN" -> BannerNote(stringResource(R.string.part_bet_won, compactCount(bet.won ?: 0)), MaterialTheme.colorScheme.primary)
+                "LOSE" -> BannerNote(stringResource(R.string.part_bet_lost, compactCount(bet.points)))
+                "REFUND" -> BannerNote(stringResource(R.string.part_bet_refunded, compactCount(bet.points)))
+                else -> note?.let { BannerNote(it) }
             }
         }
     }
@@ -511,6 +572,16 @@ private val BONUS_NAME_MIN_WIDTH = 370.dp
 /** Narrower than this, the balance is its star and number only. */
 private val POINTS_NAME_MIN_WIDTH = 310.dp
 
+private const val GOALS_REFRESH_MS = 20_000L
+
+/** The channel on screen, once looked up, for taking part in what it runs. */
+@Composable
+private fun rememberPartChannel(vm: ChannelViewModel): PartChannel? {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val user = state.user
+    return remember(user?.id, user?.login) { user?.let { PartChannel(it.id, it.login) } }
+}
+
 /** The user card and badge sheet for everyone, and short confirmations. */
 @Composable
 fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines: List<ChatLine>) {
@@ -526,7 +597,19 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
     val unlocked = ((rewards?.state as? RedeemState.Done)?.result as? RedeemResult.Unlocked)?.emoteId
     LaunchedEffect(unlocked) { if (unlocked != null) vm.emotes.refreshTwitch() }
     val ownEmotes by vm.emotes.twitch.collectAsStateWithLifecycle()
+    val partVm = hiltViewModel<TakePartViewModel>()
+    val partChannel = rememberPartChannel(vm)
+    val parts by partVm.parts.collectAsStateWithLifecycle()
+    // Community goals move with everybody's points: read again while the sheet is open, as the rewards are.
+    val watched = partChannel?.id.takeIf { rewards != null }
+    LaunchedEffect(watched) {
+        while (watched != null) {
+            partVm.refresh(watched)
+            delay(GOALS_REFRESH_MS)
+        }
+    }
     rewards?.let {
+        val goals = parts[partChannel?.id]?.goals.orEmpty()
         RewardsSheet(
             it,
             onRedeem = chatVm::redeem,
@@ -541,6 +624,17 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
             onFavorite = { reward, on -> chatVm.setFavoriteReward(reward.id, on) },
             onFavoritesOnly = { on -> chatVm.setFavoriteRewardsOnly(on) },
             onDismiss = chatVm::closeRewards,
+            goals = if (partChannel != null && goals.isNotEmpty()) {
+                {
+                    GoalsList(
+                        goals, it.balance,
+                        onGive = { goal, amount, id ->
+                            partVm.give(partChannel.id, goal, amount, id).also { r -> if (r == TakePartResult.Done) chatVm.pointsSpent() }
+                        },
+                        onPage = rememberPartPage(partChannel),
+                    )
+                }
+            } else null,
         )
     }
     val bitsSheet by chatVm.bitsSheet.collectAsStateWithLifecycle()

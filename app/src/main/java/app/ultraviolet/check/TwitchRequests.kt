@@ -255,6 +255,11 @@ class TwitchRequests @Inject constructor(
                 ask { viewer.watchStreak(channel.userId) }
                 CheckResult.works()
             }
+            CheckItem.TakePart -> {
+                val channel = channel()
+                ask { viewer.viewerPart(channel.userId) }
+                CheckResult.works()
+            }
             CheckItem.Bits -> {
                 ask { viewer.bitsBalance() }
                 CheckResult.works()
@@ -299,6 +304,7 @@ class TwitchRequests @Inject constructor(
             }
             CheckItem.Follow, CheckItem.ClaimBonus, CheckItem.Redeem, CheckItem.PowerUps, CheckItem.ShareStreak, CheckItem.Cheer, CheckItem.ClaimDrop,
             CheckItem.ChangeIdentity, CheckItem.DeleteMessage, CheckItem.ReadShouts, CheckItem.SendShouts,
+            CheckItem.ShareResub, CheckItem.Predict, CheckItem.Vote, CheckItem.GiveToGoal, CheckItem.JoinRaid,
             -> error("A change is rehearsed")
         }
 

@@ -88,7 +88,7 @@ much more.
 - **Save groups** of streams and open them again, and **line up** streams that show the same event.
 - A combined chat (each message tinted with its stream's colour) or one chat at a time, with a box that writes to
   any of them, the **emote picker and suggestions** of the channel you write to, and viewer cards.
-- Each channel's polls, predictions, hype trains and pinned message show above the chat.
+- Each channel's polls, predictions, hype trains and pinned message show above the chat, and you can vote and predict there.
 - Watched minutes count for up to two tiles, so drops, streaks and points keep moving while you watch in multi-view.
 - Ads are blocked per tile, and multi-view keeps playing in the background with the screen off.
 
@@ -105,6 +105,8 @@ much more.
 
 - Live chat with badges, animated Twitch emotes, cheers, replies, mentions highlighted, and subs, gifts, raids,
   shoutouts, announcements and watch streaks as cards.
+- **Take part:** put channel points on predictions, vote in polls, give to community goals and share your resub. The app
+  always asks before it spends points.
 - **7TV, BetterTTV and FrankerFaceZ** emotes (animated, wide and zero-width), live 7TV updates, **personal emotes**
   (7TV and BTTV Pro), and **7TV name paints and badges**.
 - **Emote picker** with Favorites, Recently used, Most used and per-channel groups, search, and suggestions while

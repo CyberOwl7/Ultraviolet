@@ -53,6 +53,7 @@ class LiveRequestsCheck {
         }
         ask("points") { viewer.channelPoints(login)?.let { it.rewards.size to it.balance } }
         ask("streak") { viewer.watchStreak(channel) }
+        ask("taking part") { viewer.viewerPart(channel) }
         ask("bits") { viewer.bitsBalance() }
         ask("identity") { viewer.chatIdentity(login) }
         ask("colour") { viewer.chatColor() }

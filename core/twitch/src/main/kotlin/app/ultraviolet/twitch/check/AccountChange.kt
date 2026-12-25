@@ -27,6 +27,14 @@ enum class AccountChange(private vararg val sends: suspend (ViewerGql, OkHttpCli
         }.toTypedArray(),
     ),
     ShareStreak({ viewer, _, _ -> viewer.shareStreak(NOBODY, NOTHING, "-") }),
+    ShareResub({ viewer, _, _ -> viewer.shareResub(channelLogin = "-", token = NOTHING, message = "", withStreak = false) }),
+    Predict({ viewer, _, _ -> viewer.predict(NOTHING, NOTHING, points = 0, id = NOTHING) }),
+    Vote({ viewer, _, _ -> viewer.voteInPoll(NOTHING, NOTHING, NOBODY, points = 0, id = NOTHING) }),
+    GiveToGoal({ viewer, _, _ -> viewer.giveToGoal(NOBODY, NOTHING, points = 0, id = NOTHING) }),
+    Raid(
+        { viewer, _, _ -> viewer.joinRaid(NOTHING) },
+        { viewer, _, _ -> viewer.leaveRaid(NOTHING) },
+    ),
     Bits(
         { viewer, _, _ -> viewer.sendCheer(NOBODY, bits = 0, message = "-") },
         { viewer, _, _ -> viewer.gigantifyEmote(NOBODY, bitsCost = 0, emoteId = NOBODY, emoteToken = "-", message = "-") },

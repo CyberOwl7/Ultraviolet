@@ -67,6 +67,8 @@ fun ChannelLiveEffects(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltVi
         vm.carryChoicesTo(f.login)
         actions.followRaid(f.login, vm.state.value.login)
     }
+    val raid by live.raid.collectAsStateWithLifecycle()
+    LaunchedEffect(raid?.key, mayFollow) { if (mayFollow) live.countInAhead() }
 
     val endedAt by live.endedAt.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -133,7 +135,7 @@ fun LiveStreamBanners(vm: ChannelViewModel, live: ChannelLiveViewModel = hiltVie
     val actions = LocalAppActions.current
     val name = state.user?.displayName ?: state.login
 
-    Leaving(raid) { r -> RaidBanner(r, onGo = { live.dismissRaid(); actions.followRaid(r.raid.targetLogin, state.login) }, onDismiss = live::dismissRaid) }
+    Leaving(raid) { r -> RaidBanner(r, onGo = { live.goAlong(); actions.followRaid(r.raid.targetLogin, state.login) }, onDismiss = live::dismissRaid) }
     // Only once the screen shows it as offline (the player played out what it had).
     AnimatedVisibility(ended && raid == null && state.video is VideoState.Offline, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) {
         StreamNote(Icons.Default.TvOff, MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.live_extras_stream_ended, name), live::dismissEnded) {
