@@ -1,5 +1,6 @@
 package app.ultraviolet.playback
 
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import app.ultraviolet.twitch.playback.QualityLimits
@@ -13,6 +14,12 @@ fun Player.applyQualityLimits(limits: QualityLimits) {
     val current = trackSelectionParameters
     val next = current.withLimits(limits)
     if (next != current) trackSelectionParameters = next
+}
+
+/** Lets go of a quality picked by hand in the player menu: the limits decide again. */
+fun Player.clearQualityPick() {
+    if (trackSelectionParameters.overrides.isEmpty()) return
+    trackSelectionParameters = trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO).build()
 }
 
 fun TrackSelectionParameters.withLimits(limits: QualityLimits): TrackSelectionParameters = buildUpon()

@@ -32,10 +32,17 @@ import kotlin.math.min
  * anything else goes straight through.
  *
  * Night mode ([NightMode]) compresses the sound here too ([NightCompressor]), before [routing] (the multi-view's
- * tiles) sends stereo sound to one ear only ([EarMix]): each tile is compressed on its own sound, then placed.
+ * tiles) sends stereo sound to one ear only ([EarMix]): each tile is compressed on its own sound, then placed. Between
+ * the two comes the boost for quiet streams ([StreamLevel], [BoostLimiter]).
  */
 @UnstableApi
-class SyncedAudioSink(sink: AudioSink, private val routing: EarRouting? = null) : ForwardingAudioSink(sink) {
+class SyncedAudioSink(
+    sink: AudioSink,
+    private val routing: EarRouting? = null,
+    private val level: StreamLevel? = null,
+    /** Whether [NightMode] applies to this player. */
+    private val nightMode: Boolean = true,
+) : ForwardingAudioSink(sink) {
     private var bytesPerFrame = 0 // 0: not 16-bit PCM, pass everything through
     private var channels = 0
     private var sampleRate = 0
@@ -55,6 +62,7 @@ class SyncedAudioSink(sink: AudioSink, private val routing: EarRouting? = null) 
     private var earScratch: ByteBuffer? = null
     /** Night mode's state for this player's sound (null: not 16-bit PCM). */
     private var night: NightCompressor? = null
+    private var limiter: BoostLimiter? = null
 
     private var lastLogMs = 0L
     private var corrections = 0
@@ -65,7 +73,8 @@ class SyncedAudioSink(sink: AudioSink, private val routing: EarRouting? = null) 
         channels = f.channelCount
         sampleRate = f.sampleRate
         bytesPerFrame = if (pcm16 && channels > 0 && sampleRate > 0) 2 * channels else 0
-        night = if (bytesPerFrame > 0) NightCompressor(sampleRate, channels, NightMode.enabled) else null
+        night = if (bytesPerFrame > 0 && nightMode) NightCompressor(sampleRate, channels, NightMode.enabled) else null
+        limiter = if (bytesPerFrame > 0 && level != null) BoostLimiter(sampleRate, channels) else null
         clear()
         super.configure(config)
     }
@@ -110,6 +119,7 @@ class SyncedAudioSink(sink: AudioSink, private val routing: EarRouting? = null) 
         outgoing = null
         silence = null
         night?.reset()
+        limiter?.reset()
     }
 
     /** A new buffer from the decoder: decides what goes out for it (see the class comment). */
@@ -152,6 +162,14 @@ class SyncedAudioSink(sink: AudioSink, private val routing: EarRouting? = null) 
             if ((nightOn || !n.idle) && buffer.hasRemaining()) {
                 val out = outgoing ?: scratchCopy(buffer)
                 n.process(out, nightOn)
+                outgoing = out
+            }
+        }
+        val boost = level?.boost ?: 1f
+        limiter?.let { l ->
+            if ((boost > 1f || !l.idle) && buffer.hasRemaining()) {
+                val out = outgoing ?: scratchCopy(buffer)
+                l.process(out, boost)
                 outgoing = out
             }
         }
@@ -235,11 +253,20 @@ object AudioSplice {
  * waveform breaks, and each change pops. The AudioTrack changes the speed inside the output stream, nothing dropped.
  */
 @UnstableApi
-class SyncedRenderersFactory(context: Context, private val routing: EarRouting? = null) : DefaultRenderersFactory(context) {
+class SyncedRenderersFactory(
+    context: Context,
+    private val routing: EarRouting? = null,
+    /** How loud this player is, for the boost over 100%. */
+    private val level: StreamLevel? = null,
+    /** False for past videos and clips: their speed is the viewer's choice (up to 2x), Night mode is live only. */
+    live: Boolean = true,
+) : DefaultRenderersFactory(context) {
+    private val nightMode = live
+
     init {
-        setEnableAudioTrackPlaybackParams(true)
+        setEnableAudioTrackPlaybackParams(live)
     }
 
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? =
-        super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let { SyncedAudioSink(it, routing) }
+        super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let { SyncedAudioSink(it, routing, level, nightMode) }
 }

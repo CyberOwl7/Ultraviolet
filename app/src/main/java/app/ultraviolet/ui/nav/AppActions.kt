@@ -9,7 +9,10 @@ import app.ultraviolet.websession.WebSessionPurpose
  */
 data class AppActions(
     val openChannel: (login: String) -> Unit = {},
-    /** The channel a raid went to, in place of the raiding channel's screen [from]: back skips the raider (offline now). */
+    /**
+     * Another channel in place of the screen of [from]: the one a raid went to (back skips the raider, offline now), or one
+     * picked in the player's stream switcher.
+     */
     val followRaid: (login: String, from: String) -> Unit = { _, _ -> },
     /**
      * The channel's page in the app (ChannelProfileScreen): for an offline channel, or a channel's name or picture.

@@ -39,6 +39,7 @@ import app.ultraviolet.playback.AdBlocker
 import app.ultraviolet.playback.ConnectionStatus
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.playback.PlayerCommand
+import app.ultraviolet.playback.StreamLevel
 import app.ultraviolet.settings.PlayerUiPrefs
 import app.ultraviolet.settings.PlayerUiSettings
 import app.ultraviolet.settings.ResizeMode
@@ -63,6 +64,8 @@ class PlayerUiViewModel @Inject constructor(
 ) : ViewModel() {
     val prefs: StateFlow<PlayerUiPrefs> = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiPrefs())
     val connection: StateFlow<ConnectionStatus> = nowPlaying.connection
+    /** How loud the stream plays when not muted, over 100% too. */
+    val level: StreamLevel = nowPlaying.level
     val adFree: StateFlow<AdFreeReason?> = adBlocker.adFree
     /** The subscription tier while ad-free as a subscriber (SubscriptionTierNote.kt). */
     val subTier: StateFlow<String?> = subscriptionTier(adBlocker.adFree, nowPlaying.channel, webLogin.benefits)

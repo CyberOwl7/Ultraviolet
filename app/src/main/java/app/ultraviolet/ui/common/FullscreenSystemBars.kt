@@ -37,9 +37,13 @@ fun LightStatusBarIcons() = DisposableEffect(Unit) {
     onDispose { screensOverBlack-- }
 }
 
+/** How many screens with [FullscreenSystemBars] are there: from one to the next (another stream picked) both are for a moment. */
+private var fullscreenScreens = 0
+
 /**
  * Landscape is full screen: system bars hidden, back on a swipe. Bars come back on leaving landscape or the screen,
- * and the orientation is released when the screen goes.
+ * and the orientation is released when the screen goes, unless another such screen took its place: from one stream to
+ * the next it stays full screen, instead of the picture turning upright in between.
  */
 @Composable
 fun FullscreenSystemBars(activity: Activity?, landscape: Boolean) {
@@ -52,9 +56,17 @@ fun FullscreenSystemBars(activity: Activity?, landscape: Boolean) {
         } else {
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
-        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+        onDispose {}
     }
-    DisposableEffect(Unit) { onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
+    DisposableEffect(activity) {
+        fullscreenScreens++
+        onDispose {
+            if (--fullscreenScreens == 0) {
+                activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView).show(WindowInsetsCompat.Type.systemBars()) }
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
 }
 
 /**

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Volume and quality per channel, the stream switcher in the player, multi-view groups and lining streams up. -->
+<resources>
+    <!-- Settings › Player -->
+    <string name="settings_heading_volume">Volume</string>
+    <string name="channel_memory">Remember volume and quality for each channel</string>
+    <string name="channel_memory_summary">What you set in the player stays with that channel: its volume, and its quality on Wi-Fi and on mobile data. Off: the volume counts for every channel, and a quality only until you leave the stream.</string>
+    <string name="channel_memory_others">Volume for other channels</string>
+    <string name="channel_memory_others_summary">For channels whose volume you haven\'t set. Over 100% makes quiet streams louder; loud moments are held back so they don\'t distort.</string>
+    <string name="channel_memory_all">Volume</string>
+    <string name="channel_memory_all_summary">For every channel, as set in the player. Over 100% makes quiet streams louder; loud moments are held back so they don\'t distort.</string>
+    <string name="channel_memory_forget">Forget saved volumes and qualities</string>
+    <plurals name="channel_memory_count">
+        <item quantity="one">Saved for %1$d channel</item>
+        <item quantity="other">Saved for %1$d channels</item>
+    </plurals>
+    <string name="channel_memory_forget_question">Every channel goes back to the volume and quality set here. This can\'t be undone.</string>
+    <string name="channel_memory_forget_confirm">Forget</string>
+
+    <!-- Multi-view: groups -->
+    <string name="multi_more">More</string>
+    <string name="multi_group_save">Save as group</string>
+    <string name="multi_group_name">Name</string>
+    <string name="multi_group_replaces">Replaces the group saved under this name</string>
+    <string name="multi_groups">Saved groups</string>
+    <string name="multi_groups_explained">A group keeps its streams, the layout, what is heard and how the streams are lined up.</string>
+    <string name="multi_group_opened">Opened %1$s</string>
+    <string name="multi_group_deleted">Deleted %1$s</string>
+    <string name="multi_group_delete">Delete %1$s</string>
+    <string name="multi_group_live">%1$d of %2$d live</string>
+
+    <!-- Multi-view: lining up -->
+    <string name="multi_line_up">Line up streams</string>
+    <string name="multi_lined_up">Lined up. If a stream shows it too early, press + on it; if too late, press −.</string>
+    <string name="multi_line_up_off">Turn off</string>
+    <string name="multi_play_later">Play %1$s later</string>
+    <string name="multi_play_earlier">Play %1$s earlier</string>
+    <string name="multi_delay">%1$+.1f s</string>
+    <string name="multi_delay_none">0 s</string>
+
+    <!-- Multi-view: another stream in a tile -->
+    <string name="multi_switch">Switch stream</string>
+    <string name="multi_switch_confirm">Switch</string>
+
+    <!-- The stream switcher in the player -->
+    <string name="switch_stream">Switch stream</string>
+    <string name="switcher_title">Live now</string>
+    <string name="switcher_before">Watched before this</string>
+    <string name="switcher_followed">Following</string>
+    <string name="switcher_saved">Saved channels</string>
+    <string name="switcher_category">More in %1$s</string>
+    <string name="switcher_none_followed">Nobody else you follow is live.</string>
+    <string name="switcher_none_saved">None of your saved channels is live.</string>
+    <string name="switcher_failed">Couldn\'t load who is live.</string>
+</resources>

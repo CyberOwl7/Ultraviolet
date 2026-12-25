@@ -61,6 +61,9 @@ class NowPlaying @Inject constructor() {
     private val _choices = MutableStateFlow(StreamChoices())
     val choices: StateFlow<StreamChoices> = _choices.asStateFlow()
 
+    /** How loud it plays when not muted; the slider sets it, the service keeps each channel's own (ChannelPlayback). */
+    val level = StreamLevel()
+
     private val _commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = 8)
     val commands: SharedFlow<PlayerCommand> = _commands
 
@@ -86,6 +89,12 @@ class NowPlaying @Inject constructor() {
 
     private var carried: Carried? = null
 
+    /** The channels whose streams were started last, the latest first (it may play or not); two are enough. */
+    private var latest: List<String> = emptyList()
+
+    /** The channel watched before [login], for going back to it from the player's stream switcher; null: none yet. */
+    fun previousTo(login: String): String? = latest.firstOrNull { it != login.lowercase() }
+
     /**
      * A raid out of [from] to [to] is followed by itself: if [from] is what plays, [to] starts with its choices, so a
      * muted lurk doesn't turn into a stream at full volume (and full quality) without anyone touching the phone.
@@ -104,6 +113,7 @@ class NowPlaying @Inject constructor() {
             chatDraft = null
         }
         carried = null
+        channel.login.lowercase().let { latest = (listOf(it) + (latest - it)).take(2) }
         _channel.value = channel
     }
 

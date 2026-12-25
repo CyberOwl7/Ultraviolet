@@ -66,6 +66,13 @@ class LiveSpeedControl(
     @Volatile var ignoreStalls = false
     /** What plays is behind live on purpose (an ad break filled from the stream's recording): no catching up, no jumps. */
     @Volatile var hold = false
+    /** Further behind live than the stream needs, to show the same moment as the others of the multi-view (StreamLineUp). */
+    @Volatile var lineUpMs: Long? = null
+        @Synchronized set(value) {
+            if (field == value) return
+            field = value
+            syncTarget()
+        }
     private var lastJumpAt = 0L
 
     /**
@@ -158,14 +165,18 @@ class LiveSpeedControl(
 
     /** The latency aimed for now (Twitch's clock). */
     @Synchronized
-    fun targetMs(): Long = governor.targetMs()
+    fun targetMs(): Long = maxOf(governor.targetMs(), lineUpMs ?: 0L)
+
+    /** The latency this stream would aim for by itself ([targetMs] without [lineUpMs]). */
+    @Synchronized
+    fun ownTargetMs(): Long = governor.targetMs()
 
     @Synchronized
     fun floorMs(): Long = governor.floorMs()
 
     /** The most the target may rise to: Media3's live configuration gets it as the maximum offset. */
     @Synchronized
-    fun maxTargetMs(): Long = maxOf(governor.floorMs(), GovernorTuning.of(catchUp.mode).capMs)
+    fun maxTargetMs(): Long = maxOf(lineUpMs ?: 0L, governor.floorMs(), GovernorTuning.of(catchUp.mode).capMs)
 
     /** What the stats boxes show about the target. */
     @Synchronized
@@ -246,7 +257,7 @@ class LiveSpeedControl(
     /** How much the load control waits for before playing (see BufferPolicy.startThresholdMs). */
     @Synchronized
     fun startThresholdMs(policy: BufferPolicy, afterRebuffer: Boolean): Long =
-        policy.startThresholdMs(governor.targetMs(), afterRebuffer, governor.edgeLagMs())
+        policy.startThresholdMs(targetMs(), afterRebuffer, governor.edgeLagMs())
 
     /** The target in the phone's clock, as Media3 measures (for seeking to it). */
     fun targetPhoneMs(): Long = targetMs() + aheadMs()
@@ -305,8 +316,10 @@ class LiveSpeedControl(
 
     /** The catch-up follows the governor's target and headroom. */
     private fun syncTarget() {
-        catchUp.target = governor.targetMs()
-        catchUp.headroomMs = governor.headroomMs()
+        val target = targetMs()
+        catchUp.target = target
+        // Held further back, that much more is buffered.
+        catchUp.headroomMs = governor.headroomMs() + target - governor.targetMs()
     }
 
     override fun setLiveConfiguration(liveConfiguration: MediaItem.LiveConfiguration) = Unit
@@ -343,7 +356,7 @@ class LiveSpeedControl(
 
     /** In the phone's clock, as Media3 measures: the real target plus the clock error. */
     @Synchronized
-    override fun getTargetLiveOffsetUs(): Long = (governor.targetMs() + aheadMs()) * 1_000
+    override fun getTargetLiveOffsetUs(): Long = (targetMs() + aheadMs()) * 1_000
 
     private fun describe(c: TargetChange): String {
         val verb = if (c.raised) "raised" else "lowered"
