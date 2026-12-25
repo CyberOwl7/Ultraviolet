@@ -64,7 +64,7 @@ class EmoteOffersTest {
     fun `after an emote - again, what usually follows, overlays`() {
         assertEquals(listOf("KEKW", "RainTime"), offers("lol KEKW ").names())
         assertEquals(EmoteOffer(emote("KEKW"), 9, 9), offers("lol KEKW ").first())
-        val habits = EmoteHabits(EmoteUsage().used(listOf(key("KEKW"), key("Kappa"))))
+        val habits = EmoteHabits(EmoteUsage().sent(listOf(emote("KEKW"), emote("Kappa")), "1", 0L))
         assertEquals(listOf("KEKW", "Kappa", "RainTime"), offers("KEKW ", habits).names())
         assertEquals(listOf("RainTime"), offers("KEKW RainTime ").names())
         assertEquals(emptyList<String>(), offers("KEKW ", plain = false).names())
@@ -73,6 +73,28 @@ class EmoteOffersTest {
         assertEquals("hi", offers("hi ", EmoteHabits(EmoteUsage(recent = listOf(key("hi"))))).first().emote.name)
         assertEquals(emptyList<EmoteOffer>(), offerEmotes("KEKW lol", 5, catalog, none)) // at the start of a word
         assertEquals(emptyList<EmoteOffer>(), offers(""))
+    }
+
+    @Test
+    fun `numbers`() {
+        val numbers = EmoteCatalog("1", emptyList(), EmoteIndex(listOf(EmoteSet(EmoteProvider.SevenTv, true, listOf("4Head", "5Head", "moon2S", "pepeD1", "pepeD10", "pepeD2", "x4").map { emote(it) }))))
+        fun names(text: String) = offerEmotes(text, text.length, numbers, none).names()
+        assertEquals(listOf("4Head"), names("so 4")) // not every name with a 4 in it
+        assertEquals(EmoteOffer(emote("4Head"), 3, 9, "4head"), offerEmotes("so 4 head", 9, numbers, none).first())
+        assertEquals("5Head", names("five head").first())
+        assertEquals("5Head", names("fiveh").first())
+        assertEquals("moon2S", names("moon 2 s").first())
+        assertEquals(listOf("pepeD1", "pepeD2", "pepeD10"), names("pepeD"))
+        assertEquals(listOf("pepeD1", "pepeD10"), names("pepeD1"))
+        assertEquals(emptyList<String>(), offerEmotes("2", 1, numbers, none).names())
+        assertEquals(EmoteOffer(emote("5Head"), 0, 7, "5head"), closedEmote(":5head", ":5head:", 7, numbers, none))
+    }
+
+    @Test
+    fun `after an emote, what usually follows it is likelier`() {
+        val habits = EmoteHabits(EmoteUsage(followers = mapOf("Kappa" to listOf("KEKWait"))))
+        assertEquals("KEKW", offers("so kek", habits).first().emote.name)
+        assertEquals("KEKWait", offers("Kappa kek", habits).first().emote.name)
     }
 
     @Test

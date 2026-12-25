@@ -676,10 +676,10 @@ class ChannelViewModel @Inject constructor(
     /** The user followed or unfollowed this channel in the app: follower emotes come or go. */
     fun onFollowChanged() = emotes.refreshTwitch()
 
-    /** Chatters for "@[prefix]" in the chat box, latest first, not the user themselves (main thread). */
-    fun mentionSuggestions(prefix: String): List<Chatter> {
+    /** Chatters for [query] in the chat box, not the user themselves (main thread). */
+    fun mentionSuggestions(query: MentionQuery): List<Chatter> {
         val me = session.account?.login?.lowercase()
-        return suggestMentions(prefix, chatters.all.filter { it.login != me })
+        return suggestMentions(query.prefix, chatters.all.filter { it.login != me }, loose = query.asked)
     }
 
     /** Sends [text]; returns false (and explains in chat) when it can't be sent, so the input keeps the text. */

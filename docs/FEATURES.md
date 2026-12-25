@@ -138,10 +138,12 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
 - **7TV, BTTV and FFZ emotes** in chat (animated, wide and zero-width ones too), an emote picker grouped into
   Favorites, Recently used, Most used, this channel, other channels and global, with search, and emote name
   suggestions while typing (or after `:`), best matches first: the whole name, names starting with the word, a
-  word inside a name ("wait" for KEKWait), then anywhere in the name; after `:` and in the picker's search also
+  word inside a name ("wait" for KEKWait), names that fit but for their numbers ("moons" for moon2S, "head4" for
+  4Head, "based" for B4SED, "five head" for 5Head), then anywhere in the name; after `:` and in the picker's search also
   word starts ("fgm" for FeelsGoodMan), meanings ("laugh" for KEKW), typos and letters in order
-  (`twitch/emotes/EmoteMatch.kt`). What you favorite, send and picked before for the same letters, and what the chat
-  is using right now, come sooner (`EmoteHabits.kt`). Names split by the keyboard are found too ("feels good"), a
+  (`twitch/emotes/EmoteMatch.kt`). What you send in this channel comes soonest, then what you send anywhere, lately
+  or as a favorite, what you picked before for the same letters, and what this chat uses, right now and over time; old
+  use fades (`EmoteHabits.kt`). Names split by the keyboard are found too ("feels good"), a
   lone `:` lists your usual ones, `:kekw:` turns into the emote, and after an emote the row offers it again, what you
   usually send after it, and overlay emotes (`emotes/EmoteAutocomplete.kt`). Tap an emote in chat
   for its details. Only emotes you can use in the
