@@ -3,6 +3,8 @@ package app.ultraviolet.ui.common
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -38,7 +40,7 @@ import androidx.compose.ui.unit.dp
 /**
  * The app's dropdown menu: a rounded panel in the theme's raised surface with a hairline edge and a soft shadow
  * (Material's default is a nearly square box), items as rounded rows inside it ([AppMenuItem]). For a button at the
- * screen's right edge, [fromEdge] keeps the menu that far from it.
+ * screen's right edge, [fromEdge] keeps the menu that far from it. [scrollState]: where a long menu starts.
  */
 @Composable
 fun AppDropdownMenu(
@@ -46,12 +48,14 @@ fun AppDropdownMenu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     fromEdge: Dp = 0.dp,
+    scrollState: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) = DropdownMenu(
     expanded = expanded,
     onDismissRequest = onDismissRequest,
     modifier = modifier.widthIn(min = 180.dp),
     offset = DpOffset(-fromEdge, 0.dp),
+    scrollState = scrollState,
     shape = MaterialTheme.shapes.large,
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     tonalElevation = 0.dp,

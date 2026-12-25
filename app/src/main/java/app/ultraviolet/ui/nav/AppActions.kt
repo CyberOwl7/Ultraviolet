@@ -18,6 +18,8 @@ data class AppActions(
     val openProfile: (login: String) -> Unit = {},
     /** A channel video or clip in the app's video player. */
     val openVideo: (route: app.ultraviolet.ui.video.VideoRoute) -> Unit = {},
+    /** The best clips of the user's channels since they last watched them (CatchUpScreen). */
+    val openCatchUp: () -> Unit = {},
     /** Ends the live stream (and its mini player): a video player opening. */
     val stopStream: () -> Unit = {},
     /** The channel's stream screen from its page: back to it if it's in the back stack, else a new one. */
@@ -31,6 +33,8 @@ data class AppActions(
     val logIn: () -> Unit = {},
     val openDebug: () -> Unit = {},
     val openTwitchCheck: () -> Unit = {},
+    /** The queues of all channels the user moderates, in one list. */
+    val openModQueues: () -> Unit = {},
     val openWebLogin: () -> Unit = {},
     /** The start screen's Browse page searching live streams with this tag (from a tag on any stream). */
     val openTagSearch: (tag: String) -> Unit = {},

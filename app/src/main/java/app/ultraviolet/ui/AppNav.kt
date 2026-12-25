@@ -114,6 +114,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 @Serializable data object WebLoginRoute
 @Serializable data object MultiViewRoute
+@Serializable data object CatchUpRoute
 
 @Composable
 fun AppNav(session: SessionStore) {
@@ -246,6 +247,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             followRaid = { login, from -> host.warm(login); navigateToChannel(nav, login, replacing = from) },
             openProfile = { navigateToProfile(nav, it) },
             // Unless that video's player is on top already (a second tap before the first one's screen is up).
+            openCatchUp = { nav.navigate(CatchUpRoute) { launchSingleTop = true } },
             openVideo = { route ->
                 val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<VideoRoute>() }?.toRoute<VideoRoute>()
                 if (top == null || top.kind != route.kind || top.id != route.id || top.startSeconds != route.startSeconds) nav.navigate(route)
@@ -254,6 +256,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             watchChannel = { host.warm(it); openChannel(nav, it) },
             openSignedInPage = { login, id, purpose -> nav.navigate(ChannelPageRoute(login, false, purpose.name, id)) { launchSingleTop = true } },
             openCategory = { id, name -> nav.navigate(CategoryRoute(id, name)) { launchSingleTop = true } },
+            openModQueues = { nav.navigate(app.ultraviolet.ui.mod.AllQueuesRoute) { launchSingleTop = true } },
             openRelogin = { nav.navigate(ReloginRoute) { launchSingleTop = true } },
             logIn = logIn,
             openDebug = { nav.navigate(DebugRoute) { launchSingleTop = true } },
@@ -311,6 +314,22 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             }
         }
     }
+    // From the notification of a channel put in the multi-view there (notify/LiveActions).
+    LaunchedEffect(nav) {
+        app.ultraviolet.notify.OpenMultiView.pending.collect { open ->
+            if (open) {
+                app.ultraviolet.notify.OpenMultiView.pending.value = false
+                nav.navigate(MultiViewRoute) { launchSingleTop = true }
+            }
+        }
+    }
+    // A notification's Listen started another channel than the one whose screen is open: its screen goes there too.
+    LaunchedEffect(actions) {
+        app.ultraviolet.playback.BackgroundListen.started.collect { login ->
+            val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+            if (top != null) actions.followRaid(login, top)
+        }
+    }
     val channelLinks: app.ultraviolet.ui.common.ChannelLinkViewModel = hiltViewModel()
     val linkContext = LocalContext.current
     val links = remember(actions, linkContext) {
@@ -358,6 +377,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                 cardScreen<ChannelPageRoute> { ChannelPageScreen(it.toRoute(), onBack = { nav.popBackStack() }) }
                 cardScreen<ChannelProfileRoute> { ChannelProfileScreen(onBack = { nav.popBackStack() }) }
                 cardScreen<VideoRoute> { VideoPlayerScreen(onBack = { nav.popBackStack() }) }
+                cardScreen<CatchUpRoute> { app.ultraviolet.ui.catchup.CatchUpScreen(onBack = { nav.popBackStack() }) }
                 cardScreen<ReloginRoute> { ReloginScreen(onDone = { nav.popBackStack() }) }
                 cardScreen<DebugRoute> { DebugScreen(onBack = { nav.popBackStack() }) }
                 cardScreen<TwitchCheckRoute> { TwitchCheckScreen(onBack = { nav.popBackStack() }) }

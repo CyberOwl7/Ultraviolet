@@ -162,10 +162,10 @@ class BackgroundLurk @Inject constructor(
                 LurkPurpose.Streak -> "a stream whose streak is still to keep"
                 LurkPurpose.Drops -> "a stream that earns drops"
                 LurkPurpose.Balance -> "a priority stream"
+                LurkPurpose.User -> "a stream the user picked"
             }
             DebugLog.log(TAG, "Auto-lurk: making way for $why")
-            withContext(Dispatchers.Main) { replace.forEach { lanes[it]?.stop = true } }
-            if (withTimeoutOrNull(SWITCH_WAIT_MS) { _sessions.first { s -> s.none { it.channelId in replace } } } == null) {
+            if (!end(replace)) {
                 StreakWorker.runSoon(context)
                 return false
             }
@@ -174,6 +174,35 @@ class BackgroundLurk @Inject constructor(
         // A lurk ended for this one and nothing took its place: looked at again now, not in 15 minutes.
         if (!started && replace.isNotEmpty()) StreakWorker.runSoon(context)
         return started
+    }
+
+    /**
+     * The user asked to lurk in [stream] (a go-live notification's Lurk): plays it until they stop it or it is over,
+     * in place of a lurk the app started by itself when no lane is free. Neither auto-lurk's switch nor its rules for
+     * battery and Wi-Fi are asked, and Android allows the start for the moments after the tap.
+     */
+    suspend fun startByUser(stream: Stream): UserLurk {
+        if (_sessions.value.any { it.channelId == stream.userId && it.purpose == LurkPurpose.User }) return UserLurk.Already
+        if (player.userHas(stream.userLogin)) return UserLurk.Watching
+        val slot = LurkPlan.slotForUser(stream.userId, running(), player.free()) ?: return UserLurk.Full
+        // Found first: a stream that can't be played doesn't cut a running lurk short.
+        val resolved = resolve(stream, pauseOnFailure = false) ?: return UserLurk.Failed
+        if (slot is LurkSlot.Replace && !end(slot.channelIds)) return UserLurk.Failed
+        val key = BackgroundPlayer.lurkKey(stream.userId)
+        if (!player.claim(key, BackgroundPlayer.Owner.Lurk)) return UserLurk.Full
+        var started = false
+        try {
+            started = withContext(Dispatchers.Main) { play(stream, autoLurk.current(), LurkPurpose.User, resolved, tag = null, recheck = false) }
+        } finally {
+            if (!started) player.release(key)
+        }
+        return if (started) UserLurk.Started else UserLurk.Failed
+    }
+
+    /** Ends the lurks in [channelIds] to make room; false when they didn't end in time. */
+    private suspend fun end(channelIds: List<String>): Boolean {
+        withContext(Dispatchers.Main) { channelIds.forEach { lanes[it]?.stop = true } }
+        return withTimeoutOrNull(SWITCH_WAIT_MS) { _sessions.first { s -> s.none { it.channelId in channelIds } } } != null
     }
 
     /** [tryStart] once a lane should be free: takes it and plays [stream] ([resolved]: its playback, if had already). */
@@ -229,6 +258,7 @@ class BackgroundLurk @Inject constructor(
             // Then the check runs again: the same channel goes on while it still earns (DropFarm).
             LurkPurpose.Drops -> FARM_LURK_MS
             LurkPurpose.Balance -> prefs.minutes * 60_000L
+            LurkPurpose.User -> USER_LURK_MAX_MS
         }
         val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose, tag = tag, recheck = recheck)
         val exo = catching {
@@ -419,8 +449,12 @@ class BackgroundLurk @Inject constructor(
             .setOnlyAlertOnce(true)
             .addAction(0, context.getString(R.string.autolurk_notify_stop), stop)
         if (first != null) {
-            val until = DateFormat.getTimeFormat(context).format(Date(now.maxOf { it.endsAt }))
+            // One the user started has no set end.
+            val auto = now.filter { it.purpose != LurkPurpose.User }
+            val until = auto.maxOfOrNull { it.endsAt }?.let { DateFormat.getTimeFormat(context).format(Date(it)) }.orEmpty()
             val text = when {
+                auto.isEmpty() -> R.string.autolurk_notify_text_user
+                auto.size < now.size -> R.string.autolurk_notify_text_mixed
                 now.any { it.purpose == LurkPurpose.Streak } -> R.string.autolurk_notify_text
                 now.all { it.purpose == LurkPurpose.Drops } -> R.string.autolurk_notify_text_drops
                 else -> R.string.autolurk_notify_text_turns
@@ -457,7 +491,21 @@ class BackgroundLurk @Inject constructor(
         const val RETRY_AWAKE_MS = 5 * 60_000L
         /** A drops lurk plays this long before the check looks again (and usually goes on with it). */
         const val FARM_LURK_MS = 60 * 60_000L
+        /** A lurk the user started ends with the stream; this only bounds one that never does (a 24-hour channel). */
+        const val USER_LURK_MAX_MS = 12 * 60 * 60_000L
     }
+}
+
+/** How [BackgroundLurk.startByUser] went. */
+enum class UserLurk {
+    Started,
+    /** The user started this one before. */
+    Already,
+    /** The stream is open in the app. */
+    Watching,
+    /** Every lane is taken by what the user picked. */
+    Full,
+    Failed,
 }
 
 /** Keeps the app in the foreground (media playback) while any background lurk plays, with their notification. */

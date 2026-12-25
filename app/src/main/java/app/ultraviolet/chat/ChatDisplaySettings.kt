@@ -81,6 +81,8 @@ data class ChatDisplayPrefs(
      * buttons (balance, diamond), which are there either way.
      */
     val floatingChatButtons: Boolean = true,
+    /** Chat waits while the video is further behind live than usual, so it doesn't tell what comes next (ChatDelays). */
+    val keepInStep: Boolean = true,
 ) {
     /** What the switches above leave out of the chat. */
     val hiddenEventGroups: Set<NoticeCategory.Group>
@@ -116,6 +118,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     private val stvPaintsKey = booleanPreferencesKey("stv_paints")
     private val backgroundKey = intPreferencesKey("background_minutes")
     private val floatingButtonsKey = booleanPreferencesKey("floating_chat_buttons")
+    private val keepInStepKey = booleanPreferencesKey("keep_in_step")
 
     val prefs: Flow<ChatDisplayPrefs> = context.chatDisplay.data.map { p ->
         val d = ChatDisplayPrefs()
@@ -142,6 +145,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
             stvPaints = p[stvPaintsKey] ?: d.stvPaints,
             backgroundMinutes = backgroundMinutes(p[backgroundKey]),
             floatingChatButtons = p[floatingButtonsKey] ?: d.floatingChatButtons,
+            keepInStep = p[keepInStepKey] ?: d.keepInStep,
         )
     }.distinctUntilChanged()
 
@@ -165,6 +169,7 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     suspend fun setStvPaints(on: Boolean) = context.chatDisplay.edit { it[stvPaintsKey] = on }
     suspend fun setBackgroundMinutes(minutes: Int) = context.chatDisplay.edit { it[backgroundKey] = backgroundMinutes(minutes) }
     suspend fun setFloatingChatButtons(on: Boolean) = context.chatDisplay.edit { it[floatingButtonsKey] = on }
+    suspend fun setKeepInStep(on: Boolean) = context.chatDisplay.edit { it[keepInStepKey] = on }
 
     suspend fun setBadgeCategoryHidden(category: BadgeCategory, hidden: Boolean) = context.chatDisplay.edit { p ->
         val now = p[hiddenCategoriesKey].orEmpty()

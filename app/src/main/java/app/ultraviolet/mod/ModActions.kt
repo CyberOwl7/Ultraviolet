@@ -1,6 +1,7 @@
 package app.ultraviolet.mod
 
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.twitch.auth.Scopes
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.ChatSettings
 import app.ultraviolet.twitch.helix.ChatSettingsUpdate
@@ -29,6 +30,8 @@ import app.ultraviolet.twitch.helix.removeBlockedTerm
 import app.ultraviolet.twitch.helix.setModerator
 import app.ultraviolet.twitch.helix.setVip
 import app.ultraviolet.twitch.helix.startRaid
+import app.ultraviolet.twitch.helix.Suspicion
+import app.ultraviolet.twitch.helix.setSuspicion
 import app.ultraviolet.twitch.helix.PinnedChatMessage
 import app.ultraviolet.twitch.helix.getPinnedChatMessage
 import app.ultraviolet.twitch.helix.pinChatMessage
@@ -131,6 +134,12 @@ class ModActions @Inject constructor(
     suspend fun cancelRaid(channelId: String) = call { helix.cancelRaid(channelId) }
 
     suspend fun warn(channelId: String, userId: String, reason: String) = call { helix.warnUser(channelId, it, userId, reason) }
+
+    /** Marks [userId] as suspicious, or takes the mark off (null). Callers go through ModFeeds, which keeps its lists in step. */
+    suspend fun setSuspicion(channelId: String, userId: String, suspicion: Suspicion?): ModResult<Unit> {
+        if (!session.hasScopes(Scopes.suspicion)) return ModResult.Failed(ModError.NeedsLogin("Missing scope"))
+        return call { helix.setSuspicion(channelId, it, userId, suspicion) }
+    }
 
     suspend fun deleteMessage(channelId: String, messageId: String) = call {
         helix.deleteChatMessages(channelId, it, messageId).also { history.markDeleted(messageId) }

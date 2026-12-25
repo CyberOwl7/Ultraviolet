@@ -2,6 +2,7 @@ package app.ultraviolet.twitch
 
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.getAllFollowedChannels
+import app.ultraviolet.twitch.helix.getChannelClips
 import app.ultraviolet.twitch.helix.getSchedule
 import app.ultraviolet.twitch.helix.getStreamsByGames
 import app.ultraviolet.twitch.helix.getTopGames
@@ -67,6 +68,18 @@ class HelixBrowseTest {
         assertEquals(listOf("one", "two"), helix.getAllFollowedChannels("me").map { it.broadcasterLogin })
         assertTrue(server.takeRequest().url.toString().contains("user_id=me"))
         assertTrue(server.takeRequest().url.toString().contains("after=c1"))
+    }
+
+    @Test
+    fun `clips since a date are asked for up to now`() = runTest {
+        repeat(2) { respond("""{"data":[],"pagination":{}}""") }
+        helix.getChannelClips("9", startedAt = "2026-11-01T00:00:00Z")
+        val url = server.takeRequest().url
+        assertEquals("2026-11-01T00:00:00Z", url.queryParameter("started_at"))
+        // Without an end Twitch answers with one week from the start.
+        assertTrue(url.toString(), url.queryParameter("ended_at").orEmpty() > "2026-11-01T00:00:00Z")
+        helix.getChannelClips("9")
+        assertNull(server.takeRequest().url.queryParameter("ended_at"))
     }
 
     @Test

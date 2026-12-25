@@ -74,6 +74,7 @@ import app.ultraviolet.ui.common.relativeTime
 import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.common.rememberStreamGrid
 import app.ultraviolet.ui.common.Thumbnails
+import app.ultraviolet.ui.follow.ChannelGroupsDialog
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.common.StreamGrid
@@ -101,7 +102,8 @@ fun FollowingPage(
     val state by vm.state.collectAsStateWithLifecycle()
     val changes by follow.changes.collectAsStateWithLifecycle()
     // Offline channels and the activity list open the channel's page; live streams open the stream.
-    val openProfile = LocalAppActions.current.openProfile
+    val actions = LocalAppActions.current
+    val openProfile = actions.openProfile
     var adding by rememberSaveable { mutableStateOf(false) }
     val feed = state.feed
     val pinch = rememberStreamGrid()
@@ -110,8 +112,27 @@ fun FollowingPage(
     val categories by vm.followedCategories.collectAsStateWithLifecycle()
     val continueWatchingVm: ContinueWatchingViewModel = hiltViewModel()
     val continueWatching by continueWatchingVm.entries.collectAsStateWithLifecycle()
+    val order by vm.order.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
+    val groups by vm.groups.collectAsStateWithLifecycle()
+    val watched by vm.watched.collectAsStateWithLifecycle()
+    var sheet by rememberSaveable { mutableStateOf(false) }
+    var editingGroups by rememberSaveable { mutableStateOf(false) }
+    var finding by rememberSaveable { mutableStateOf(false) }
+    // (Also open where the text was typed in another section.)
+    val findOpen = finding || filter.text.isNotEmpty()
+    val showAll = { finding = false; vm.setFilter { FollowingFilter() } }
+    val liveParts = remember(feed, order, filter, groups, watched) { feed?.let { FollowingView.live(it, order, filter, groups, watched) }.orEmpty() }
+    val offlineParts = remember(feed, order, filter, groups, watched) { feed?.let { FollowingView.offline(it, order, filter, groups, watched) }.orEmpty() }
+    val activity = remember(state.activity, filter, groups) { state.activity?.let { FollowingView.activity(it, filter, groups) } }
+    // Another order is read from its start.
+    var orderShown by remember { mutableStateOf(order) }
+    LaunchedEffect(order) {
+        if (order != orderShown) scroll.scrollToItem(0)
+        orderShown = order
+    }
     // Saving a missed streak: its past broadcast, once found.
-    val openVideo = LocalAppActions.current.openVideo
+    val openVideo = actions.openVideo
     LaunchedEffect(state.openVideo) {
         state.openVideo?.let { route ->
             vm.videoOpened()
@@ -142,26 +163,64 @@ fun FollowingPage(
             state.error?.let { error ->
                 wideItem("error") { ErrorNote(error, onRetry = { vm.refresh(force = true) }, Modifier.animateItem()) }
             }
+            // Always there, also while loading: a row that joined later would sit above the screen's top edge, unseen.
+            val nothing = feed != null && feed.live.isEmpty() && feed.offline.isEmpty()
+            if (!nothing && (section != HomeSection.Activity || groups.isNotEmpty())) {
+                wideItem("bar") {
+                    FollowingBar(
+                        section, order, filter, groups, findOpen,
+                        onCatchUp = actions.openCatchUp.takeIf { !guest && section == HomeSection.Live },
+                        onSheet = { sheet = true },
+                        onFind = { finding = !findOpen; if (!finding) vm.setFilter { it.copy(text = "") } },
+                        onGroup = { id -> vm.setFilter { it.copy(group = id) } },
+                        onEditGroups = { editingGroups = true },
+                    )
+                }
+                if (findOpen && section != HomeSection.Activity) {
+                    wideItem("find") {
+                        FollowingFindField(
+                            filter.text, focus = finding, offline = section == HomeSection.Offline,
+                            onText = { text -> vm.setFilter { it.copy(text = text) } },
+                            onClose = { finding = false; vm.setFilter { it.copy(text = "") } },
+                        )
+                    }
+                }
+            }
             when (section) {
                 HomeSection.Offline -> {
                     if (feed?.offline?.isEmpty() == true) {
                         wideItem("offlineEmpty") { EmptyState(Icons.Default.History, null, stringResource(R.string.offline_empty)) }
+                    } else if (feed != null && offlineParts.isEmpty()) {
+                        wideItem("noneMatch") { FollowingNoneMatch(R.string.following_none_match_offline, showAll) }
+                    } else if (feed != null && filter.activeOffline) {
+                        wideItem("filterNote") { FollowingFilterNote(offlineParts.sumOf { it.items.size }, feed.offline.size, showAll) }
                     }
-                    if (feed == null && state.error == null) channelPlaceholders() else offlineRows(feed?.offline.orEmpty(), "offline:")
+                    if (feed == null && state.error == null) channelPlaceholders()
+                    offlineParts.forEach { part ->
+                        if (offlineParts.size > 1 || part.title != null) partTitle(part)
+                        offlineRows(part.items, "offline:")
+                    }
                 }
-                HomeSection.Activity -> activityItems(state, openProfile, onRetry = { vm.refresh(force = true) })
+                HomeSection.Activity -> activityItems(state, activity, openProfile, onRetry = { vm.refresh(force = true) })
                 else -> {
                     if (feed != null && feed.live.isEmpty() && feed.offline.isEmpty()) {
                         wideItem("noChannels") { NoChannels(guest, onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
                     } else if (feed != null && feed.live.isEmpty()) {
                         wideItem("nobodyLive") { NobodyLive(onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
                     }
-                    // Categories followed in the app (category screen's pin).
-                    if (!guest && categories.isNotEmpty()) {
+                    if (feed != null && feed.live.isNotEmpty() && filter.active) {
+                        if (liveParts.isEmpty()) {
+                            wideItem("noneMatch") { FollowingNoneMatch(R.string.following_none_match_live, showAll) }
+                        } else {
+                            wideItem("filterNote") { FollowingFilterNote(liveParts.sumOf { it.items.size }, feed.live.size, showAll) }
+                        }
+                    }
+                    // Categories followed in the app (category screen's pin). These rows are no part of what is looked for.
+                    if (!guest && categories.isNotEmpty() && !filter.active) {
                         wideItem("followedCategories") { FollowedCategoriesRow(categories, Modifier.animateItem()) }
                     }
                     // Past broadcasts started and not finished (ui/continuewatching); takes no room when there are none.
-                    if (continueWatching.isNotEmpty()) {
+                    if (continueWatching.isNotEmpty() && !filter.active) {
                         wideItem("continueWatching") {
                             ContinueWatchingRow(continueWatchingVm, Modifier.animateItem())
                         }
@@ -171,7 +230,7 @@ fun FollowingPage(
                         val st = state.streaks[it.id]
                         st is StreakStatus.Missed || st is StreakStatus.Saving
                     }
-                    if (missed.isNotEmpty()) {
+                    if (missed.isNotEmpty() && !filter.active) {
                         wideItem("missedHeader") {
                             Text(
                                 stringResource(R.string.streak_missed_header),
@@ -183,18 +242,21 @@ fun FollowingPage(
                         offlineRows(missed, "missed:")
                     }
                     if (feed == null && state.error == null) streamPlaceholders()
-                    items(feed?.live.orEmpty(), key = { it.stream.id }) { e ->
-                        StreamCard(
-                            modifier = Modifier.animateItem(),
-                            stream = e.stream,
-                            followed = changes[e.stream.userId] ?: e.followed,
-                            saved = e.saved,
-                            follow = follow,
-                            onClick = { openChannel(e.stream.userLogin) },
-                            onTag = onTag,
-                            onUnfollowRequest = onUnfollowRequest,
-                            streak = state.streaks[e.stream.userId],
-                        )
+                    liveParts.forEach { part ->
+                        if (liveParts.size > 1 || part.title != null) partTitle(part)
+                        items(part.items, key = { it.stream.id }) { e ->
+                            StreamCard(
+                                modifier = Modifier.animateItem(),
+                                stream = e.stream,
+                                followed = changes[e.stream.userId] ?: e.followed,
+                                saved = e.saved,
+                                follow = follow,
+                                onClick = { openChannel(e.stream.userLogin) },
+                                onTag = onTag,
+                                onUnfollowRequest = onUnfollowRequest,
+                                streak = state.streaks[e.stream.userId],
+                            )
+                        }
                     }
                     // Adding channels saved on the phone: at the end of the list, out of the way.
                     if (feed != null) {
@@ -211,11 +273,28 @@ fun FollowingPage(
             }
         }
     }
+    if (sheet && section != HomeSection.Activity) {
+        FollowingSheet(
+            section, order, filter, feed, hasGroups = groups.isNotEmpty(),
+            onOrder = vm::setOrder,
+            onFilter = { picked -> vm.setFilter { it.copy(categories = picked.categories, languages = picked.languages) } },
+            onEditGroups = { sheet = false; editingGroups = true },
+            onDismiss = { sheet = false },
+        )
+    }
+    if (editingGroups) {
+        val avatars by follow.avatarUrls.collectAsStateWithLifecycle()
+        val channels = remember(feed, avatars) { feed?.channels(avatars).orEmpty() }
+        ChannelGroupsDialog(channels, onDismiss = { editingGroups = false })
+    }
     if (adding) AddChannelsDialog(onAdd = { vm.addSaved(it); adding = false }, onDismiss = { adding = false })
 }
 
-private fun LazyGridScope.activityItems(state: FollowingPageState, openProfile: (String) -> Unit, onRetry: () -> Unit) {
-    val list = state.activity
+private fun LazyGridScope.partTitle(part: FollowingPart<*>) =
+    wideItem("part:" + part.key) { FollowingPartTitle(part.title, part.items.size, Modifier.animateItem()) }
+
+/** [list]: the activity as far as it fits the picked group. */
+private fun LazyGridScope.activityItems(state: FollowingPageState, list: List<ActivityItem>?, openProfile: (String) -> Unit, onRetry: () -> Unit) {
     if (list == null) {
         when {
             state.error != null -> Unit // said above, with its own "Try again"
@@ -226,7 +305,8 @@ private fun LazyGridScope.activityItems(state: FollowingPageState, openProfile: 
     }
     if (state.activityLoading) wideItem("activityLoading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     if (list.isEmpty()) {
-        wideItem("activityEmpty") { EmptyState(Icons.Default.EventBusy, null, stringResource(R.string.home_activity_empty)) }
+        val text = if (state.activity.isNullOrEmpty()) R.string.home_activity_empty else R.string.following_none_match_activity
+        wideItem("activityEmpty") { EmptyState(Icons.Default.EventBusy, null, stringResource(text)) }
     }
     // Day by day, each under its name.
     val zone = ZoneId.systemDefault()

@@ -47,6 +47,8 @@ class AccountCleanup @Inject constructor(
     private val lurks: app.ultraviolet.streaks.BackgroundLurk,
     private val backgroundPlayer: app.ultraviolet.streaks.BackgroundPlayer,
     private val whispers: app.ultraviolet.whispers.Whispers,
+    private val sentMessages: app.ultraviolet.chat.SentMessages,
+    private val slowModes: app.ultraviolet.chat.SlowModes,
     private val copies: CopyKeeper,
     @AppScope private val scope: CoroutineScope,
 ) {
@@ -93,6 +95,8 @@ class AccountCleanup @Inject constructor(
         pending.clear()
         follows.clear()
         whispers.clearAccountData()
+        sentMessages.clear()
+        slowModes.clear()
         homePrefs.clearModTabCache()
         if (userId != null) runCatching { modDao.replaceModeratedChannels(userId, emptyList()) }
         // A lurk told to stop above notes what it lurked when its player ends, within a second, on the main thread:
