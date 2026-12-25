@@ -82,8 +82,15 @@ object AppLanguage {
     }
 
     /** Which of [tags] is meant by [tag], which may name a country too ("de-DE" for "de"). */
-    internal fun match(tag: String, tags: List<String>): String? =
-        tag.takeIf { it in tags } ?: tags.firstOrNull { it.substringBefore('-') == tag.substringBefore('-') }
+    internal fun match(tag: String, tags: List<String>): String? {
+        val language = tag.substringBefore('-')
+        return tags.firstOrNull { tag == it || tag.startsWith("$it-") }
+            // Chinese is there in two scripts; without one in the tag, the country tells which.
+            ?: (if (language == "zh") chineseOf(tag) else null)?.takeIf { it in tags }
+            ?: tags.firstOrNull { it.substringBefore('-') == language }
+    }
+
+    private fun chineseOf(tag: String) = if (Locale.forLanguageTag(tag).country in TRADITIONAL_CHINESE) "zh-Hant" else "zh-Hans"
 
     /** For the application and the services, in attachBaseContext: their texts follow the choice from then on. */
     fun wrap(base: Context): Context = if (androidKeepsIt) base else TranslatedContext(base)
@@ -121,5 +128,6 @@ object AppLanguage {
     private fun prefs(context: Context) = context.getSharedPreferences("language", Context.MODE_PRIVATE)
 
     private const val TAG = "tag"
+    private val TRADITIONAL_CHINESE = setOf("TW", "HK", "MO")
     private const val ANDROID = "http://schemas.android.com/apk/res/android"
 }

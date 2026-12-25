@@ -1,7 +1,7 @@
 ### Added
 
-- **Ultraviolet in seven more languages:** Brazilian Portuguese, French, German, Russian, Spanish, Swedish and Ukrainian. It
-  follows the phone's language.
+- **Ultraviolet in fourteen more languages:** Brazilian Portuguese, Chinese (simplified and traditional), French, German,
+  Italian, Japanese, Korean, Polish, Russian, Spanish, Swedish, Turkish and Ukrainian. It follows the phone's language.
 - **Language** in Settings › Appearance: Ultraviolet in another language than the phone. On Android 13 and later Android's
   own per-app language setting shows the same choice.
 
