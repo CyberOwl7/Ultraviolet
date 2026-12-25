@@ -54,12 +54,21 @@ object Motion {
      */
     val Glide = CubicBezierEasing(0.35f, 0f, 0.15f, 1f)
 
+    /**
+     * For what the back gesture moves: about as far as the finger (the gesture's progress is the animation's time),
+     * slowing down only towards the end, which plays by itself once the finger lets go.
+     */
+    val Follow = CubicBezierEasing(0.5f, 0.5f, 0.6f, 1f)
+
     fun <T> enter(duration: Int = MEDIUM, delay: Int = 0): FiniteAnimationSpec<T> = tween(duration, delay, EmphasizedDecelerate)
     fun <T> exit(duration: Int = EXIT): FiniteAnimationSpec<T> = tween(duration, 0, Accelerate)
     fun <T> move(duration: Int = MEDIUM): FiniteAnimationSpec<T> = tween(duration, 0, Emphasized)
 
     /** A card sliding in or out (and what moves with it): see [Glide]. */
     fun <T> slide(duration: Int = SLIDE): FiniteAnimationSpec<T> = tween(duration, 0, Glide)
+
+    /** The same while the back gesture moves it: see [Follow]. */
+    fun <T> follow(duration: Int = SLIDE): FiniteAnimationSpec<T> = tween(duration, 0, Follow)
 
     /**
      * Runs [onStep] from 0 to 1 over [duration] ms, once a frame. Unlike Compose's own animations, a late frame holds

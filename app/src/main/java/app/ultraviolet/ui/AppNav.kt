@@ -356,6 +356,9 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                     exitTransition = motion.exit,
                     popEnterTransition = motion.popEnter,
                     popExitTransition = motion.popExit,
+                    // The back gesture's own: without them it gets the library's (the page shrinks and is gone).
+                    predictivePopEnterTransition = motion.gestureEnter,
+                    predictivePopExitTransition = motion.gestureExit,
                 ) {
                     // The start screen: Following / Browse / Moderation pages (ui/home).
                     cardScreen<FollowingRoute> {
