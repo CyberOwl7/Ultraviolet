@@ -94,7 +94,7 @@ internal fun PredictDialog(
 
 /**
  * Asks for an amount of points between [least] and [most] and sends it. The same amount tried again after a lost answer
- * goes out under the same ID, which Twitch doesn't charge twice.
+ * goes out under the same ID, which Twitch doesn't charge twice; closed and opened again, [UnansweredRequests] sees to it.
  */
 @Composable
 internal fun PointsDialog(
@@ -246,6 +246,8 @@ internal fun ActDialog(
                         if (result == TakePartResult.Done) {
                             Toast.makeText(context, doneText, Toast.LENGTH_SHORT).show()
                             onDismiss()
+                        } else if (result == TakePartResult.AlreadyDone) {
+                            onDismiss() // what the viewer has going is read again: that shows it
                         } else {
                             problem = result
                         }
@@ -270,7 +272,7 @@ internal fun needsPage(p: TakePartResult): Boolean =
 
 @Composable
 private fun problemText(p: TakePartResult, failed: String): String = when (p) {
-    TakePartResult.Done -> ""
+    TakePartResult.Done, TakePartResult.AlreadyDone -> ""
     TakePartResult.IntegrityRequired -> stringResource(R.string.part_integrity)
     is TakePartResult.Failed -> failed
     is TakePartResult.Refused -> if (p.code == "MUST_ACCEPT_TOS") {

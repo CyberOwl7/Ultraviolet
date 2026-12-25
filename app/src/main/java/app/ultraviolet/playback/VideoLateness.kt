@@ -18,8 +18,13 @@ class VideoLateness(private val delays: ChatDelays, private val ads: AdBlocker, 
     private val delay = ChatDelay()
     private var login: String? = null
 
+    /** Chat waits for the video as of the last [look]: another one is needed, or it would wait on after the video ended. */
+    var waiting = false
+        private set
+
     /** A look every second or two at [player], which plays [login]'s stream; null: nothing plays (or nobody watches). */
     fun look(login: String?, player: Player?, lowLatency: Boolean? = null) {
+        waiting = false
         if (login != this.login) {
             this.login?.let { delays.set(it, 0) }
             delay.reset()
@@ -43,6 +48,7 @@ class VideoLateness(private val delays: ChatDelays, private val ads: AdBlocker, 
             ),
         )
         delays.set(login, ms)
+        waiting = ms > 0
     }
 
     /** The player went from [from] to [to] by a seek. */

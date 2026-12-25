@@ -67,16 +67,18 @@ class StreamAlerts @Inject constructor(
         if (rules.isEmpty) return
         val matches = matches(streams.filter { it.userId !in hidden }, rules)
         val before = context.streamAlerts.data.first()[matchedKey]
+        // One notification per channel: the first new reason.
+        val fresh = if (before == null) emptyList() else matches.filter { it.key !in before }.distinctBy { it.stream.userId }
+        val told = if (silent) emptyList() else fresh.take(MAX_SHOWN)
+        // Before the matches are remembered: Android may stop the check while the pictures load, and the next one has to
+        // find these new again.
+        val pictures = notifications.pictures(told.map { it.stream })
         context.streamAlerts.edit { it[matchedKey] = matches.map { m -> m.key }.toSet() }
         if (before == null) return
-        // One notification per channel: the first new reason.
-        val fresh = matches.filter { it.key !in before }.distinctBy { it.stream.userId }
         DebugLog.log("live-check", "Alerts: ${matches.size} matching, ${fresh.size} new" + if (silent) " (not shown)" else "")
         if (fresh.isEmpty() || silent) return
         ensureNotificationChannel(context, CHANNEL_ID, R.string.alerts_channel_name)
         val nm = NotificationManagerCompat.from(context)
-        val told = fresh.take(MAX_SHOWN)
-        val pictures = notifications.pictures(told.map { it.stream })
         told.forEach { m ->
             val s = m.stream
             val title = if (m.category != null) context.getString(R.string.alerts_playing, s.userName, s.gameName)

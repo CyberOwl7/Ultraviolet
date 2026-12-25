@@ -61,7 +61,7 @@ fun PredictionPart(p: Prediction, channel: PartChannel, vm: TakePartViewModel, o
     val over = p.status in LiveBannerState.FINAL
     LaunchedEffect(channel.id, p.id, over) { if (over) vm.refreshResult(channel.id, p.id) else vm.refresh(channel.id) }
     PredictionPart(p, part, rememberPartPage(channel), onDismiss) { outcomeId, points, id ->
-        vm.predict(channel.id, p.id, outcomeId, points, id).also { if (it == TakePartResult.Done) onSpent() }
+        vm.predict(channel.id, p.id, outcomeId, points, id).also { if (it.wentThrough) onSpent() }
     }
 }
 
@@ -111,7 +111,7 @@ fun PollPart(poll: Poll, channel: PartChannel, vm: TakePartViewModel, onSpent: (
     val parts by vm.parts.collectAsStateWithLifecycle()
     LaunchedEffect(channel.id, poll.id) { if (poll.isActive) vm.refresh(channel.id) }
     PollPart(poll, parts[channel.id], rememberPartPage(channel), onDismiss) { choiceId, points, id ->
-        vm.vote(channel.id, poll.id, choiceId, points, id).also { if (it == TakePartResult.Done && points > 0) onSpent() }
+        vm.vote(channel.id, poll.id, choiceId, points, id).also { if (it.wentThrough && points > 0) onSpent() }
     }
 }
 

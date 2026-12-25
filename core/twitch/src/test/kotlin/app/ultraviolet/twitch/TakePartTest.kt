@@ -85,7 +85,7 @@ class TakePartTest {
     fun answersSayWhatHappened() {
         fun predict(error: String) = TakePart.parseAnswer(data("""{"makePrediction":{"error":$error}}"""), "makePrediction")
         assertEquals(TakePartResult.Done, predict("null"))
-        assertEquals(TakePartResult.Done, predict("""{"code":"DUPLICATE_TRANSACTION"}"""))
+        assertEquals(TakePartResult.AlreadyDone, predict("""{"code":"DUPLICATE_TRANSACTION"}"""))
         assertEquals(TakePartResult.Refused("EVENT_NOT_ACTIVE"), predict("""{"code":"EVENT_NOT_ACTIVE","maxPointsPerEvent":0}"""))
         assertEquals(TakePartResult.Refused("MAX_POINTS_PER_EVENT", 250_000), predict("""{"code":"MAX_POINTS_PER_EVENT","maxPointsPerEvent":250000}"""))
         assertEquals(TakePartResult.IntegrityRequired, predict("""{"code":"INTEGRITY_CHECK_FAILED"}"""))

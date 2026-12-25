@@ -75,6 +75,7 @@ class TakePartViewModel @Inject constructor(
     private val gql: ViewerGql,
     private val session: SessionStore,
     private val dismissed: DismissedBanners,
+    private val unanswered: UnansweredRequests,
 ) : ViewModel() {
     private val known = MutableStateFlow<Map<String, ViewerPart>>(emptyMap())
     private val sharedResubs = MutableStateFlow<Set<String>>(emptySet())
@@ -132,25 +133,44 @@ class TakePartViewModel @Inject constructor(
                     DebugLog.log(TAG, "$what: done")
                     known.update { it + (channelId to done(it[channelId] ?: ViewerPart())) }
                 }
+                // Not added to what is known: a read may have it already.
+                TakePartResult.AlreadyDone -> DebugLog.log(TAG, "$what: went through before")
                 TakePartResult.IntegrityRequired -> DebugLog.warn(TAG, "$what refused: Twitch asks for an integrity check")
                 is TakePartResult.Refused -> DebugLog.warn(TAG, "$what refused: ${result.code}")
                 is TakePartResult.Failed -> DebugLog.warn(TAG, "$what: no usable answer")
             }
             // Twitch's own word on it a moment later, whatever it answered.
-            refresh(channelId, REREAD_MS)
+            refresh(channelId, if (result == TakePartResult.AlreadyDone) 0 else REREAD_MS)
             result
         }.await()
 
+    /** [act] for something that costs points: under the ID of the same request whose answer got lost, if there is one. */
+    private suspend fun spend(
+        channelId: String,
+        what: String,
+        /** What it is for: the same again must not be charged twice while its answer is out. */
+        target: String,
+        points: Long,
+        id: String,
+        request: suspend (id: String) -> TakePartResult,
+        done: (ViewerPart) -> ViewerPart,
+    ): TakePartResult {
+        val key = "${session.account?.userId}:$target:$points"
+        return act(channelId, what, {
+            request(unanswered.idFor(key, id)).also { if (it.wentThrough || isRefusal(it)) unanswered.answered(key) }
+        }, done)
+    }
+
     suspend fun predict(channelId: String, eventId: String, outcomeId: String, points: Long, id: String): TakePartResult =
-        act(channelId, "Prediction", { gql.predict(eventId, outcomeId, points, id) }) { PartRules.predicted(it, eventId, outcomeId, points) }
+        spend(channelId, "Prediction", "$eventId:$outcomeId", points, id, { gql.predict(eventId, outcomeId, points, it) }) { PartRules.predicted(it, eventId, outcomeId, points) }
 
     suspend fun vote(channelId: String, pollId: String, choiceId: String, points: Long, id: String): TakePartResult {
         val me = session.account?.userId ?: return TakePartResult.Failed(AppTexts.get(R.string.line_not_signed_in))
-        return act(channelId, "Poll vote", { gql.voteInPoll(pollId, choiceId, me, points, id) }) { PartRules.voted(it, pollId, choiceId, points) }
+        return spend(channelId, "Poll vote", "$pollId:$choiceId", points, id, { gql.voteInPoll(pollId, choiceId, me, points, it) }) { PartRules.voted(it, pollId, choiceId, points) }
     }
 
     suspend fun give(channelId: String, goal: CommunityGoal, points: Long, id: String): TakePartResult =
-        act(channelId, "Community goal", { gql.giveToGoal(channelId, goal.id, points, id) }) { PartRules.gave(it, goal.id, points) }
+        spend(channelId, "Community goal", goal.id, points, id, { gql.giveToGoal(channelId, goal.id, points, it) }) { PartRules.gave(it, goal.id, points) }
 
     suspend fun shareResub(channelId: String, login: String, offer: ResubOffer, message: String, withStreak: Boolean): TakePartResult =
         act(channelId, "Resub share", { gql.shareResub(login, offer.token, message, withStreak) }) { it }

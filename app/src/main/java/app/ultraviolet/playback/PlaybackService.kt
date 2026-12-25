@@ -821,7 +821,7 @@ class PlaybackService : MediaSessionService() {
                 nowPlaying.publish(null)
                 // Loading again after an error: chat goes on waiting a while, as for any picture that stands still.
                 lateness.look(watched, player.takeIf { it.mediaItemCount > 0 }, streamHasPrefetch)
-                if (player.playerError == null) awaitPlay()
+                if (player.playerError == null && !lateness.waiting) awaitPlay()
                 continue
             }
             lateness.look(watched, player, streamHasPrefetch)
@@ -876,7 +876,8 @@ class PlaybackService : MediaSessionService() {
                     playing = player.isPlaying,
                 ),
             )
-            awaitPlay() // paused: what was just told stays as it is
+            // Paused: what was just told stays as it is. Over, with chat still waiting for it: looked at until chat is let go.
+            if (!lateness.waiting) awaitPlay()
         }
     }
 
