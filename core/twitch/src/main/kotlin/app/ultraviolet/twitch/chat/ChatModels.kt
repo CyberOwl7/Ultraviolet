@@ -104,7 +104,11 @@ sealed interface ChatEvent {
         val info: NoticeInfo = NoticeInfo(NoticeKinds.categoryOf(kind)),
     ) : ChatEvent
     data object Connected : ChatEvent
-    data class Problem(val text: String) : ChatEvent
+    data class Problem(
+        val text: String,
+        /** When Twitch refused the chat's messages themselves: its reason. */
+        val refusal: String? = null,
+    ) : ChatEvent
 
     /** Something about the chat itself, to show as a plain line (its modes changed, a held message was approved). */
     data class Info(

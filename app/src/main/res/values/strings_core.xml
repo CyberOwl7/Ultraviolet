@@ -10,6 +10,136 @@
     <string name="core_shared_chat_ended">Shared Chat ended</string>
     <string name="core_shared_chat_with">Shared Chat: %1$s</string>
     <string name="core_shared_chat_started">Shared Chat: several channels</string>
+    <string name="core_own_held">Your message is held until a moderator has looked at it</string>
+    <string name="core_own_approved">Your held message was approved</string>
+    <string name="core_own_denied">Your held message was denied by a moderator</string>
+    <string name="core_own_expired">Your held message expired before a moderator saw it</string>
+    <string name="core_modes_off">Chat modes are off: everyone can chat</string>
+    <string name="core_modes_now">Chat is now: %1$s</string>
+    <string name="core_mode_subs">subscribers only</string>
+    <string name="core_mode_followers">followers only</string>
+    <string name="core_mode_followers_for">followers only (%1$s)</string>
+    <string name="core_mode_emotes">emotes only</string>
+    <string name="core_mode_slow">slow mode</string>
+    <string name="core_mode_slow_for">slow mode (%1$s)</string>
+    <string name="core_mode_unique">unique messages only</string>
+    <string name="core_cant_read_chat">Can\'t read chat: %1$s</string>
+    <string name="core_no_notices">Subs, raids and announcements won\'t show here: %1$s</string>
+    <string name="core_subscribed">%1$s subscribed</string>
+    <string name="core_resubscribed">%1$s resubscribed</string>
+    <string name="core_gifted_sub">%1$s gifted a sub</string>
+    <string name="core_gifted_sub_to">%1$s gifted a sub to %2$s</string>
+    <string name="core_gifted_some_subs">%1$s gifted subs to the community</string>
+    <string name="core_moderator_anniversary">%1$s is celebrating being a moderator here</string>
+    <string name="core_gifted_drops">%1$s gifted drops</string>
+    <string name="core_donated">%1$s donated</string>
+    <string name="core_donated_amount">%1$s donated %2$s</string>
+    <string name="core_donated_to">%1$s donated to %2$s</string>
+    <string name="core_donated_amount_to">%1$s donated %2$s to %3$s</string>
+    <string name="core_something_new">Something new happened in chat</string>
+    <string name="core_something_new_by">Something new happened in chat, by %1$s</string>
+    <string name="core_message_unpinned">Message unpinned</string>
+    <string name="core_message_pinned">Message pinned</string>
+    <string name="core_message_pinned_by">Message pinned by %1$s</string>
+    <string name="core_hype_chat_pinned">Hype Chat pinned</string>
+    <string name="core_raid_about_to_start">A raid to %1$s is about to start</string>
+    <string name="core_raid_called_off">The raid to %1$s was called off</string>
+    <string name="core_shoutout_to">Shoutout to %1$s</string>
+    <string name="core_poll">Poll: %1$s</string>
+    <string name="core_poll_ended">Poll ended: %1$s</string>
+    <string name="core_no_votes">No votes</string>
+    <string name="core_prediction">Prediction: %1$s</string>
+    <string name="core_prediction_closed">Prediction closed: %1$s</string>
+    <string name="core_prediction_result">Prediction result: %1$s</string>
+    <string name="core_prediction_canceled">Prediction canceled, points refunded: %1$s</string>
+    <string name="core_outcome_share">%1$s %2$s%%</string>
+    <string name="core_hype_train_started">Hype Train started</string>
+    <string name="core_hype_train_at_level">Hype Train at level %1$s</string>
+    <string name="core_hype_train_reached_level">Hype Train reached level %1$s</string>
+    <string name="core_hype_train_ended">Hype Train ended</string>
+    <string name="core_hype_train_ended_at_level">Hype Train ended at level %1$s</string>
+    <string name="core_hype_train_soon">A Hype Train is about to start</string>
+    <string name="core_hype_train_leader">%1$s leads the Hype Train</string>
+    <string name="core_hype_train_leader_subs">%1$s leads the Hype Train with subs</string>
+    <string name="core_hype_train_leader_bits">%1$s leads the Hype Train with Bits</string>
+    <string name="core_hype_train_ready">The next Hype Train can start</string>
+    <string name="core_ad_break">Ad break</string>
+    <string name="core_ad_break_scheduled">Ad break, as scheduled</string>
+    <string name="core_ad_break_by">Ad break, started by %1$s</string>
+    <string name="core_ad_break_of">Ad break of %1$s</string>
+    <string name="core_ad_break_of_scheduled">Ad break of %1$s, as scheduled</string>
+    <string name="core_ad_break_of_by">Ad break of %1$s, started by %2$s</string>
+    <string name="core_stream_started">The stream started</string>
+    <string name="core_stream_ended">The stream ended</string>
+    <string name="core_new_title">Title: %1$s</string>
+    <string name="core_new_category">Category: %1$s</string>
+    <string name="core_subscribed_at_tier">%1$s subscribed at Tier %2$s</string>
+    <string name="core_sub_ended">%1$s\'s sub ended</string>
+    <string name="core_gifted_sub_ended">%1$s\'s gifted sub ended</string>
+    <string name="core_redemption_done">%1$s: done for %2$s</string>
+    <string name="core_redemption_refunded">%1$s: %2$s got the points back</string>
+    <string name="core_charity_started">Charity campaign for %1$s started</string>
+    <string name="core_charity_ended">Charity campaign for %1$s ended</string>
+    <string name="core_charity_goal">Goal: %1$s</string>
+    <string name="core_charity_raised">Raised: %1$s</string>
+    <string name="core_shoutout_from">%1$s gave this channel a shoutout</string>
+    <string name="core_bonus_ready">Your channel points bonus is ready</string>
+    <string name="core_reward_new">New reward: %1$s (%2$s)</string>
+    <string name="core_reward_removed">Reward removed: %1$s</string>
+    <string name="core_reward_changed">Reward %1$s: %2$s</string>
+    <string name="core_reward_was">was %1$s</string>
+    <string name="core_reward_on">turned on</string>
+    <string name="core_reward_off">turned off</string>
+    <string name="core_reward_paused">paused</string>
+    <string name="core_reward_unpaused">no longer paused</string>
+    <string name="core_community_goal_new">New community goal: %1$s (%2$s)</string>
+    <string name="core_community_goal_removed">Community goal removed: %1$s</string>
+    <string name="core_community_goal_reached">Community goal reached: %1$s</string>
+    <string name="core_community_goal_over">Community goal over: %1$s</string>
+    <string name="core_goal_new">New goal: %1$s</string>
+    <string name="core_goal_reached">Goal reached: %1$s</string>
+    <string name="core_goal_over">Goal over: %1$s</string>
+    <string name="core_goal_over_at">Goal over: %1$s of %2$s</string>
+    <string name="core_a_moderator">A moderator</string>
+    <string name="core_held_for_review">Held for review (%1$s): %2$s</string>
+    <string name="core_held_blocked_term">blocked term</string>
+    <string name="core_held_link">link</string>
+    <string name="core_held_allowed">%1$s allowed %2$s\'s held message</string>
+    <string name="core_held_allowed_unknown">%1$s allowed a held message</string>
+    <string name="core_held_denied">%1$s denied %2$s\'s held message</string>
+    <string name="core_held_denied_unknown">%1$s denied a held message</string>
+    <string name="core_held_expired">%1$s\'s held message expired without a decision</string>
+    <string name="core_held_expired_unknown">A held message expired without a decision</string>
+    <string name="core_unban_asked">%1$s asks to be unbanned</string>
+    <string name="core_unban_approved">%1$s approved %2$s\'s unban request</string>
+    <string name="core_unban_denied">%1$s denied %2$s\'s unban request</string>
+    <string name="core_unban_withdrawn">%1$s withdrew the unban request</string>
+    <string name="core_monitored_by">%1$s is having %2$s monitored</string>
+    <string name="core_restricted_by">%1$s restricted %2$s: only moderators see their messages</string>
+    <string name="core_unrestricted_by">%1$s ended the restrictions on %2$s</string>
+    <string name="core_warning_read">%1$s has read the warning</string>
+    <string name="core_automod_changed">%1$s changed the AutoMod settings</string>
+    <string name="core_automod_changed_level">%1$s changed the AutoMod settings: level %2$s</string>
+    <string name="core_shield_on">%1$s turned Shield Mode on</string>
+    <string name="core_shield_off">%1$s turned Shield Mode off</string>
+    <string name="core_restricted">Restricted: %1$s</string>
+    <string name="core_restricted_because">Restricted: %1$s (%2$s)</string>
+    <string name="core_suspicious">Suspicious: %1$s</string>
+    <string name="core_suspicious_because">Suspicious: %1$s (%2$s)</string>
+    <string name="core_evading_likely">likely evading a ban</string>
+    <string name="core_evading_possibly">possibly evading a ban</string>
+    <string name="core_banned_elsewhere">banned in a channel that shares bans</string>
+    <string name="core_unknown_reason">unknown reason</string>
+    <string name="core_no_answer">No answer from Twitch</string>
+    <string name="core_no_data">Twitch sent no data</string>
+    <string name="core_twitch_answered">Twitch answered %1$s</string>
+    <string name="core_refused">Twitch refused it</string>
+    <string name="core_not_taken">Twitch didn\'t take it</string>
+    <string name="core_share_not_confirmed">Twitch didn\'t confirm the share</string>
+    <string name="core_not_a_channel_name">not a channel name</string>
+    <string name="core_cant_reply">can\'t reply to this message</string>
+    <string name="core_chat_silent">Twitch\'s chat didn\'t answer</string>
+    <string name="core_cant_join_chat">couldn\'t join the chat</string>
     <plurals name="core_days">
         <item quantity="one">%1$s day</item>
         <item quantity="other">%1$s days</item>
@@ -37,5 +167,85 @@
     <plurals name="core_shared_chat_left" tools:ignore="ImpliedQuantity">
         <item quantity="one">%2$s left the Shared Chat</item>
         <item quantity="other">%2$s left the Shared Chat</item>
+    </plurals>
+    <plurals name="core_whole_hours">
+        <item quantity="one">%1$s hour</item>
+        <item quantity="other">%1$s hours</item>
+    </plurals>
+    <plurals name="core_points">
+        <item quantity="one">%1$s point</item>
+        <item quantity="other">%1$s points</item>
+    </plurals>
+    <plurals name="core_followers">
+        <item quantity="one">%1$s follower</item>
+        <item quantity="other">%1$s followers</item>
+    </plurals>
+    <plurals name="core_subs">
+        <item quantity="one">%1$s sub</item>
+        <item quantity="other">%1$s subs</item>
+    </plurals>
+    <plurals name="core_new_subs">
+        <item quantity="one">%1$s new sub</item>
+        <item quantity="other">%1$s new subs</item>
+    </plurals>
+    <plurals name="core_seen_by">
+        <item quantity="one">Seen by %1$s viewer</item>
+        <item quantity="other">Seen by %1$s viewers</item>
+    </plurals>
+    <plurals name="core_reward_now_costs">
+        <item quantity="one">now costs %1$s point</item>
+        <item quantity="other">now costs %1$s points</item>
+    </plurals>
+    <plurals name="core_resubscribed_months">
+        <item quantity="one">%2$s resubscribed: %1$s month</item>
+        <item quantity="other">%2$s resubscribed: %1$s months</item>
+    </plurals>
+    <plurals name="core_gifted_subs">
+        <item quantity="one">%2$s gifted %1$s sub to the community</item>
+        <item quantity="other">%2$s gifted %1$s subs to the community</item>
+    </plurals>
+    <plurals name="core_moderator_for">
+        <item quantity="one">%2$s has been a moderator here for %1$s month</item>
+        <item quantity="other">%2$s has been a moderator here for %1$s months</item>
+    </plurals>
+    <plurals name="core_gifted_drops_to">
+        <item quantity="one">%2$s gifted drops to %1$s viewer</item>
+        <item quantity="other">%2$s gifted drops to %1$s viewers</item>
+    </plurals>
+    <plurals name="core_raiding">
+        <item quantity="one">Raiding %2$s with %1$s viewer</item>
+        <item quantity="other">Raiding %2$s with %1$s viewers</item>
+    </plurals>
+    <plurals name="core_poll_winner">
+        <item quantity="one">Winner: %2$s (%3$s%%, %1$s vote)</item>
+        <item quantity="other">Winner: %2$s (%3$s%%, %1$s votes)</item>
+    </plurals>
+    <plurals name="core_poll_tie">
+        <item quantity="one">Tie: %2$s (%3$s%%, %1$s vote each)</item>
+        <item quantity="other">Tie: %2$s (%3$s%%, %1$s votes each)</item>
+    </plurals>
+    <plurals name="core_prediction_paid">
+        <item quantity="one">%2$s · %3$s to %1$s viewer</item>
+        <item quantity="other">%2$s · %3$s to %1$s viewers</item>
+    </plurals>
+    <plurals name="core_earned_watching">
+        <item quantity="one">You earned %1$s channel point for watching</item>
+        <item quantity="other">You earned %1$s channel points for watching</item>
+    </plurals>
+    <plurals name="core_earned_bonus">
+        <item quantity="one">You earned %1$s channel point for the bonus</item>
+        <item quantity="other">You earned %1$s channel points for the bonus</item>
+    </plurals>
+    <plurals name="core_earned_raid">
+        <item quantity="one">You earned %1$s channel point for joining a raid</item>
+        <item quantity="other">You earned %1$s channel points for joining a raid</item>
+    </plurals>
+    <plurals name="core_earned_following">
+        <item quantity="one">You earned %1$s channel point for following</item>
+        <item quantity="other">You earned %1$s channel points for following</item>
+    </plurals>
+    <plurals name="core_earned_for">
+        <item quantity="one">You earned %1$s channel point for %2$s</item>
+        <item quantity="other">You earned %1$s channel points for %2$s</item>
     </plurals>
 </resources>

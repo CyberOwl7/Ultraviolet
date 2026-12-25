@@ -21,6 +21,7 @@ import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.follows.Follows
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.notify.openInApp
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
@@ -94,7 +95,7 @@ object LiveWidget {
         compact(s.viewerCount),
     ).filterNotNull().joinToString(" · ")
 
-    internal fun compact(n: Int): String = when {
+    internal fun compact(n: Int): String = AppTexts.compact(n) ?: when {
         n >= 1_000_000 -> "%.1fM".format(java.util.Locale.ROOT, n / 1_000_000.0)
         n >= 1_000 -> "%.1fK".format(java.util.Locale.ROOT, n / 1_000.0)
         else -> n.toString()

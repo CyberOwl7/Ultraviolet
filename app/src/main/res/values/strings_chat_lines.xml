@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Small lines the app itself writes into a chat, between the messages -->
+    <string name="line_joining">Joining chat…</string>
+    <string name="line_joining_channel">Joining %1$s\'s chat…</string>
+    <string name="line_connected">Connected to chat</string>
+    <string name="line_reconnected">Reconnected to chat</string>
+    <!-- %1$s: why, from the connection itself, in English -->
+    <string name="line_disconnected">Chat disconnected (%1$s); reconnecting…</string>
+    <string name="line_disconnected_background">Chat disconnected while the app was in the background</string>
+    <string name="line_in_background">In the background</string>
+    <string name="line_cleared">Chat was cleared by a moderator</string>
+    <plurals name="line_filled_in">
+        <item quantity="one">%1$d missed message filled in</item>
+        <item quantity="other">%1$d missed messages filled in</item>
+    </plurals>
+    <string name="line_earlier">Earlier messages</string>
+    <string name="line_earlier_phone">Earlier messages (kept on this device)</string>
+    <string name="line_earlier_failed">Couldn\'t load earlier messages</string>
+    <string name="line_not_loaded">Couldn\'t load %1$s: %2$s</string>
+    <!-- %1$s: why, one of the lines below or Twitch\'s own words -->
+    <string name="line_not_sent">Not sent: %1$s</string>
+    <!-- Multi-view: %1$s the channel, %2$s why -->
+    <string name="line_not_sent_to">Not sent to %1$s: %2$s</string>
+    <!-- "/me" is typed as it is -->
+    <string name="line_me_usage">Usage: /me &lt;message&gt;</string>
+    <string name="line_me_needs_login">/me needs a chat permission your login doesn\'t have yet: log out and in again, or log in to twitch.tv in Settings with this account</string>
+    <string name="line_not_signed_in">Not signed in</string>
+
+    <!-- Why something couldn\'t be done, inside another sentence -->
+    <string name="reason_error">Error</string>
+    <string name="reason_cant_play">Can\'t play this stream</string>
+    <string name="reason_refused_playback">Twitch refused playback: %1$s</string>
+    <string name="reason_proxy">Proxy failed: %1$s</string>
+    <string name="reason_no_channel">No channel</string>
+    <string name="reason_nothing_to_share">Nothing to share</string>
+    <string name="reason_channel_not_named">Twitch didn\'t name this channel</string>
+    <string name="reason_no_answer">No answer</string>
+    <string name="reason_data_saver">Blocked by the data saver (metered connection)</string>
+
+    <!-- Twitch check: the parts of a feature that were tried, listed after "Doesn\'t work:" -->
+    <string name="check_name_streams">streams</string>
+    <string name="check_name_top_categories">top categories</string>
+    <string name="check_name_search_categories">search categories</string>
+    <string name="check_name_search_channels">search channels</string>
+    <string name="check_name_page">page</string>
+    <string name="check_name_similar_channels">similar channels</string>
+    <string name="check_name_last_live">last live</string>
+    <string name="check_name_follow_date">follow date</string>
+    <string name="check_name_videos">videos</string>
+    <string name="check_name_clips">clips</string>
+    <string name="check_name_schedule">schedule</string>
+    <string name="check_name_emotes">emotes</string>
+    <string name="check_name_badges">badges</string>
+    <string name="check_name_cheers">cheers</string>
+    <string name="check_name_chat_modes">chat modes</string>
+    <string name="check_name_shield_mode">shield mode</string>
+    <string name="check_name_bans">bans</string>
+    <string name="check_name_blocked_terms">blocked terms</string>
+    <string name="check_name_unban_requests">unban requests</string>
+    <string name="check_name_vips">VIPs</string>
+    <string name="check_name_mods">mods</string>
+    <string name="check_name_pinned_message">pinned message</string>
+    <string name="check_name_stream_info">stream info</string>
+    <string name="check_name_polls">polls</string>
+    <string name="check_name_predictions">predictions</string>
+    <string name="check_name_rewards">rewards</string>
+    <string name="check_name_ads">ads</string>
+</resources>

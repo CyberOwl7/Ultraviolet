@@ -3,6 +3,7 @@ package app.ultraviolet.twitch.moderation
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.live.CardMaker
+import app.ultraviolet.twitch.text.CoreText
 
 /**
  * Rows for one channel's chat about its moderation, for its moderators: what the mod log, the AutoMod queue and the other
@@ -21,49 +22,50 @@ class ModEventCards(channelId: String, now: () -> Long = System::currentTimeMill
         is ModEvent.AutoModHeld -> {
             held[e.messageId] = e.user.display
             val why = when (e.reason) {
-                "blocked_term" -> "blocked term"
-                "blocked_link" -> "link"
+                "blocked_term" -> CoreText.HELD_BLOCKED_TERM()
+                "blocked_link" -> CoreText.HELD_LINK()
                 else -> e.category?.replace('_', ' ').orEmpty().ifEmpty { "AutoMod" }
             }
-            row("held-${e.messageId}", "Held for review ($why): ${e.user.display}", e.text, e.user, mapOf(HELD_MESSAGE to e.messageId))
+            row("held-${e.messageId}", CoreText.HELD_FOR_REVIEW(why, e.user.display), e.text, e.user, mapOf(HELD_MESSAGE to e.messageId))
         }
         is ModEvent.AutoModResolved -> {
-            val whose = held.remove(e.messageId)?.let { "$it's held message" } ?: "a held message"
-            val by = e.moderator?.display ?: "A moderator"
+            val whose = held.remove(e.messageId)
+            val by = name(e.moderator)
             when (e.status) {
-                "approved" -> "$by allowed $whose"
-                "denied" -> "$by denied $whose"
-                "expired" -> whose.replaceFirstChar { it.uppercase() } + " expired without a decision"
+                "approved" -> if (whose != null) CoreText.HELD_ALLOWED(by, whose) else CoreText.HELD_ALLOWED_UNKNOWN(by)
+                "denied" -> if (whose != null) CoreText.HELD_DENIED(by, whose) else CoreText.HELD_DENIED_UNKNOWN(by)
+                "expired" -> if (whose != null) CoreText.HELD_EXPIRED(whose) else CoreText.HELD_EXPIRED_UNKNOWN()
                 else -> null
             }?.let { row("resolved-${e.messageId}", it) }
         }
-        is ModEvent.UnbanRequested -> row("unban-${e.requestId}", "${e.user.display} asks to be unbanned", e.text, e.user)
+        is ModEvent.UnbanRequested -> row("unban-${e.requestId}", CoreText.UNBAN_ASKED(e.user.display), e.text, e.user)
         is ModEvent.UnbanResolved -> {
-            val by = e.moderator?.display ?: "A moderator"
-            val whose = "${e.user.display}'s unban request"
+            val by = name(e.moderator)
             when (e.status.lowercase()) {
-                "approved" -> "$by approved $whose"
-                "denied" -> "$by denied $whose"
-                "canceled" -> "${e.user.display} withdrew the unban request"
+                "approved" -> CoreText.UNBAN_APPROVED(by, e.user.display)
+                "denied" -> CoreText.UNBAN_DENIED(by, e.user.display)
+                "canceled" -> CoreText.UNBAN_WITHDRAWN(e.user.display)
                 else -> null
             }?.let { row("unban-${e.requestId}-done", it, e.resolutionText.orEmpty(), e.user) }
         }
         is ModEvent.SuspiciousMessage -> suspicious(e)
         is ModEvent.SuspicionChanged -> {
-            val by = e.moderator?.display ?: "A moderator"
+            val by = name(e.moderator)
             val what = when (e.lowTrustStatus) {
-                "active_monitoring" -> "$by is having ${e.user.display} monitored"
-                "restricted" -> "$by restricted ${e.user.display}: only moderators see their messages"
-                else -> "$by ended the restrictions on ${e.user.display}"
+                "active_monitoring" -> CoreText.MONITORED_BY(by, e.user.display)
+                "restricted" -> CoreText.RESTRICTED_BY(by, e.user.display)
+                else -> CoreText.UNRESTRICTED_BY(by, e.user.display)
             }
             row("suspicion-${e.user.id}-${e.timestamp}", what, user = e.user)
         }
-        is ModEvent.WarningAcknowledged -> row("warned-${e.user.id}-${e.timestamp}", "${e.user.display} has read the warning", user = e.user)
+        is ModEvent.WarningAcknowledged -> row("warned-${e.user.id}-${e.timestamp}", CoreText.WARNING_READ(e.user.display), user = e.user)
         is ModEvent.AutoModSettingsChanged ->
-            row("automod-${e.timestamp}", "${e.moderator?.display ?: "A moderator"} changed the AutoMod settings" + e.level?.let { ": level $it" }.orEmpty())
+            row("automod-${e.timestamp}", e.level?.let { CoreText.AUTOMOD_CHANGED_LEVEL(name(e.moderator), it) } ?: CoreText.AUTOMOD_CHANGED(name(e.moderator)))
         is ModEvent.ShieldMode ->
-            row("shield-${e.active}-${now()}", "${e.moderator?.display ?: "A moderator"} turned Shield Mode ${if (e.active) "on" else "off"}")
+            row("shield-${e.active}-${now()}", (if (e.active) CoreText.SHIELD_ON else CoreText.SHIELD_OFF)(name(e.moderator)))
     }
+
+    private fun name(moderator: UserRef?): String = moderator?.display ?: CoreText.A_MODERATOR()
 
     private fun action(a: ModEvent.Action): ChatEvent.Notice? {
         // A line of chat's own tells these already (its modes, a clear, raids) or another event here does (unban requests).
@@ -74,15 +76,15 @@ class ModEventCards(channelId: String, now: () -> Long = System::currentTimeMill
     /** A restricted user's message isn't in chat: it is shown here. A monitored one's is, so they are pointed out once. */
     private fun suspicious(e: ModEvent.SuspiciousMessage): ChatEvent.Notice? {
         val evader = when (e.banEvasion) {
-            "likely" -> "likely evading a ban"
-            "possible" -> "possibly evading a ban"
+            "likely" -> CoreText.EVADING_LIKELY()
+            "possible" -> CoreText.EVADING_POSSIBLY()
             else -> null
         }
-        val why = listOfNotNull(evader, if (e.sharedBanChannelIds.isNotEmpty()) "banned in a channel that shares bans" else null)
-        val because = if (why.isEmpty()) "" else why.joinToString(", ", " (", ")")
+        val why = listOfNotNull(evader, if (e.sharedBanChannelIds.isNotEmpty()) CoreText.BANNED_ELSEWHERE() else null)
+        fun text(plain: CoreText, because: CoreText) = if (why.isEmpty()) plain(e.user.display) else because(e.user.display, why.joinToString(", "))
         return when {
-            e.lowTrustStatus == "restricted" -> row("restricted-${e.messageId}", "Restricted: ${e.user.display}$because", e.text, e.user)
-            e.lowTrustStatus == "active_monitoring" || why.isNotEmpty() -> row("monitored-${e.user.id}", "Suspicious: ${e.user.display}$because", user = e.user)
+            e.lowTrustStatus == "restricted" -> row("restricted-${e.messageId}", text(CoreText.RESTRICTED, CoreText.RESTRICTED_BECAUSE), e.text, e.user)
+            e.lowTrustStatus == "active_monitoring" || why.isNotEmpty() -> row("monitored-${e.user.id}", text(CoreText.SUSPICIOUS, CoreText.SUSPICIOUS_BECAUSE), user = e.user)
             else -> null
         }
     }

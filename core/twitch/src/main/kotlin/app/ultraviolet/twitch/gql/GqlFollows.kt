@@ -6,6 +6,7 @@ import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.randomHexId
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -78,7 +79,7 @@ class GqlFollows(
             SignedAnswer.NeedsIntegrity -> FollowResult.NeedsIntegrity
             is SignedAnswer.Failed -> FollowResult.Failed(answer.reason)
             is SignedAnswer.Data -> {
-                val result = answer.data?.obj(field) ?: return FollowResult.Failed("Twitch refused it")
+                val result = answer.data?.obj(field) ?: return FollowResult.Failed(CoreText.REFUSED())
                 result.obj("error")?.str("code")?.let { FollowResult.Failed(it) } ?: FollowResult.Success
             }
         }

@@ -74,9 +74,9 @@ object AppDateTime {
         else -> "h:mm a"
     }
 
-    /** A short date for chat lines ("28 Nov", "2026-11-28", "28/11", "11/28"). Pure. */
-    fun shortDatePattern(order: DateOrder): String = when (order) {
-        DateOrder.System -> "d MMM"
+    /** A short date for chat lines ("28 Nov", in [locale]'s way where that isn't English; "2026-11-28", "28/11", "11/28"). */
+    fun shortDatePattern(order: DateOrder, locale: Locale = Locale.getDefault()): String = when (order) {
+        DateOrder.System -> if (locale.language == "en") "d MMM" else android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
         DateOrder.Iso -> "yyyy-MM-dd"
         DateOrder.DayMonthYear -> "dd/MM"
         DateOrder.MonthDayYear -> "MM/dd"

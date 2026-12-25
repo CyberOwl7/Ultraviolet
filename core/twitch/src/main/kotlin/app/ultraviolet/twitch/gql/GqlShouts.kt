@@ -9,6 +9,7 @@ import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.randomHexId
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.addJsonObject
@@ -232,7 +233,7 @@ class GqlShouts(
             SignedAnswer.LoginRejected -> ShoutResult.NoWebLogin
             SignedAnswer.NeedsIntegrity -> ShoutResult.NeedsIntegrity
             is SignedAnswer.Failed -> ShoutResult.Failed(answer.reason)
-            is SignedAnswer.Data -> answer.data?.let(read)?.let { ShoutResult.Ok(it) } ?: ShoutResult.Failed("Twitch sent no data")
+            is SignedAnswer.Data -> answer.data?.let(read)?.let { ShoutResult.Ok(it) } ?: ShoutResult.Failed(CoreText.NO_DATA())
         }
     }
 

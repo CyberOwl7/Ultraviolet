@@ -1,5 +1,6 @@
 package app.ultraviolet.twitch.helix
 
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -99,7 +100,7 @@ data class SentChatMessage(
     @SerialName("drop_reason") val dropReason: DropReason? = null,
 ) {
     /** Why Twitch dropped it, for a "Not sent: …" line: its message, else its code. */
-    val dropText: String get() = dropReason?.message?.ifBlank { null } ?: dropReason?.code?.ifBlank { null } ?: "unknown reason"
+    val dropText: String get() = dropReason?.message?.ifBlank { null } ?: dropReason?.code?.ifBlank { null } ?: CoreText.UNKNOWN_REASON()
 
     @Serializable
     data class DropReason(val code: String = "", val message: String = "")
