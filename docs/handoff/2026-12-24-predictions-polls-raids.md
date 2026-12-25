@@ -13,6 +13,7 @@ that doesn't exist, so nothing ran); **none was ever carried out, and nothing ha
 - **Never charged twice:** a dialog keeps its transaction ID for the same amount until Twitch gives a final no (`isRefusal`).
 - **Raids:** `live/RaidJoiner.kt`. Twitch only counts viewers who join before the raid goes, so with Follow raids the join goes out
   when the countdown appears on screen. Raids the user doesn't follow are never joined.
+- **Twitch check page:** the read is the row "Predictions, polls and goals"; the changes are rehearsed there with IDs that don't exist.
 
 ## Guesses to confirm
 - The least a prediction takes is 10 points and the most 250,000 per viewer (from open-source tools; Twitch's refusal is shown).

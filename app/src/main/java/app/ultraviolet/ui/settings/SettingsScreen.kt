@@ -240,7 +240,10 @@ fun SettingsScreen(
                         item(key = "pages:" + group.name) {
                             SettingsCard {
                                 SettingsPage.entries.filter { it.group == group }.forEach { p -> SettingsPageRow(p) { page = p } }
-                                if (group == SettingsGroup.Advanced) DebugRow()
+                                if (group == SettingsGroup.Advanced) {
+                                    TwitchCheckRow()
+                                    DebugRow()
+                                }
                             }
                         }
                     }

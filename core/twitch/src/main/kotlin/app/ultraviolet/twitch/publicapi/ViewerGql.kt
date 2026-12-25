@@ -733,6 +733,9 @@ class ViewerGql(
             ),
         )
 
+        /** The hashes of [POWER_UP_OPS] (for the Twitch check, which tells changes from reads by them). */
+        internal val POWER_UP_HASHES: Set<String> get() = POWER_UP_OPS.values.mapNotNullTo(HashSet()) { it.hash }
+
         /** Twitch's answer to a request it already took (same transaction): it went through. */
         private const val ALREADY_COMMITTED = "TRANSACTION_ALREADY_COMMITTED"
 

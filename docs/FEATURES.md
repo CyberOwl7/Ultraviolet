@@ -155,6 +155,13 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   addresses are taken out (`debug/Redactor.kt`). Code anywhere can add to the log with
   `DebugLog.log(tag, message)` / `warn` / `error(tag, message, throwable)` (`debug/DebugLog.kt`, 500 entries in
   memory).
+- **Settings › Twitch check:** one tap tries what the app needs from Twitch with the user's logins (follows, playback, chat
+  and its events, emotes, points, streaks, drops, Shouts, moderation, the stream manager) and lists what works, what works
+  with limits and what doesn't, with Twitch's own words. Results can be shared or copied; they have no account or channel
+  names in them. It changes nothing on the account: reads go through a client that lets no change leave the phone, and
+  follows, claims, redeems, cheers and the like are only rehearsed, in a form Twitch checks but can't carry out
+  (`check/TwitchRequests.kt`, `twitch/check/SafeRequests.kt`). It also tells whether Twitch's integrity check is passed.
+  A feature with a new Twitch request gets a line in `check/CheckItem.kt`; a new mutation goes in `AccountChange`.
 - **Links:** twitch.tv/<channel> links open in the app once allowed in *App info › Open by default*. Twitch pages
   that aren't channels (login, twitch.tv/activate, settings, …) go on to the browser.
 
