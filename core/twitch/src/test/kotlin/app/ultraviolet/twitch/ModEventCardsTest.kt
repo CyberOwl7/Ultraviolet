@@ -16,13 +16,15 @@ class ModEventCardsTest {
     private fun action(name: String) =
         ModEvent.Action("7", name, mia, bob, null, null, null, null, null, null, emptyList(), null, null, "2026-12-23T10:00:00Z")
 
-    @Test fun `mod log entries, except what chat says itself`() {
+    @Test fun `mod log entries, except what another event tells`() {
         val row = cards.of(action("timeout"))!!
         assertEquals("Mia: timeout", row.text)
         assertEquals(NoticeCategory.MODERATION, row.info.category)
         assertEquals("bob", row.info.login)
         assertNull(cards.of(action("timeout")))
-        listOf("slow", "clear", "raid", "approve_unban_request").forEach { assertNull(cards.of(action(it))) }
+        // Chat says that slow mode is on; only this says who turned it on.
+        listOf("slow", "clear", "raid").forEach { assertEquals("Mia: $it", cards.of(action(it))!!.text) }
+        listOf("approve_unban_request", "deny_unban_request").forEach { assertNull(cards.of(action(it))) }
     }
 
     @Test fun `a held message and what became of it`() {

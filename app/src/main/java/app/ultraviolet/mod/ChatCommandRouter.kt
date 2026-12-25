@@ -12,6 +12,8 @@ import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.twitch.moderation.CommandParse
 import app.ultraviolet.twitch.moderation.ModError
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.ui.mod.ModQuestion
+import app.ultraviolet.ui.mod.ModQuestions
 import app.ultraviolet.ui.mod.describe
 import app.ultraviolet.ui.mod.formatDuration
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,7 +26,8 @@ data class CommandReply(val ok: Boolean, val text: String, /** A button under it
 /**
  * Runs Twitch-style moderator commands (/ban, /timeout, /slow, ...) typed into the chat box. Helix has no
  * "send a command" endpoint, so each command maps to its own API call. Commands only work where the user
- * moderates; elsewhere they get an explanation instead of the message being sent as text.
+ * moderates; elsewhere they get an explanation instead of the message being sent as text. What a command does is asked
+ * about first (ui/mod/ModQuestions.kt): a mistyped name or a command picked from the sent messages can't slip through.
  */
 @Singleton
 class ChatCommandRouter @Inject constructor(
@@ -35,7 +38,8 @@ class ChatCommandRouter @Inject constructor(
     private val feeds: ModFeeds,
     private val session: app.ultraviolet.session.SessionStore,
 ) {
-    suspend fun run(channelId: String, input: String): CommandReply {
+    /** Null when the user, asked by [confirm], didn't want it after all. [channelName]: how the question calls the channel. */
+    suspend fun run(channelId: String, channelName: String, input: String, confirm: suspend (ModQuestion) -> Boolean): CommandReply? {
         val command = when (val parsed = ChatCommands.parse(input)) {
             is CommandParse.Unknown -> return fail(R.string.mod_cmd_unknown, "/" + parsed.name)
             is CommandParse.Usage -> return fail(R.string.mod_cmd_usage, parsed.usage)
@@ -45,6 +49,7 @@ class ChatCommandRouter @Inject constructor(
         // Raids, VIPs and moderators are the broadcaster's own: Twitch refuses them from moderators.
         val ownOnly = command is ChatCommand.Raid || command is ChatCommand.Unraid || command is ChatCommand.Vip || command is ChatCommand.Mod
         if (ownOnly && session.account?.userId != channelId) return fail(R.string.mod_cmd_own_channel)
+        ModQuestions.of(command, channelName)?.let { if (!confirm(it)) return null }
         return when (command) {
             is ChatCommand.Raid -> withUser(command.login) { id ->
                 actions.raid(channelId, id).reply(R.string.mod_raid_started, command.login)

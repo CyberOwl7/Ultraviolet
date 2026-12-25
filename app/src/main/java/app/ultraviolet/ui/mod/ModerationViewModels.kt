@@ -1,25 +1,14 @@
 package app.ultraviolet.ui.mod
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
-import app.ultraviolet.R
-import app.ultraviolet.mod.ChannelModFeed
-import app.ultraviolet.mod.ModActions
-import app.ultraviolet.mod.ModFeeds
-import app.ultraviolet.mod.ModResult
 import app.ultraviolet.mod.ModRoles
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
-import app.ultraviolet.twitch.helix.Suspicion
-import app.ultraviolet.twitch.helix.UnbanRequest
-import app.ultraviolet.twitch.moderation.ModEvent
 import app.ultraviolet.twitch.orElse
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -75,70 +64,6 @@ class ModerationViewModel @Inject constructor(
     }
 }
 
-/** Route of one channel's moderation tabs. */
+/** Route of one channel's moderation page (ModChannelScreen); [ChannelModViewModel] reads it by these names. */
 @kotlinx.serialization.Serializable
 data class ModChannelRoute(val channelId: String, val login: String, val name: String)
-
-/**
- * One channel's queues on the moderation screen. While this screen is open the channel's moderation events
- * are subscribed (through [ModFeeds], shared with the channel screen), so items arrive live.
- */
-@HiltViewModel
-class ModQueueViewModel @Inject constructor(
-    savedState: SavedStateHandle,
-    private val feeds: ModFeeds,
-    private val actions: ModActions,
-) : ViewModel() {
-    val route = savedState.toRoute<ModChannelRoute>()
-    val feed: StateFlow<ChannelModFeed> = feeds.state(route.channelId)
-
-    private val snacks = ModSnacks()
-    val snackbar: Flow<ModSnack> = snacks.flow
-
-    init {
-        viewModelScope.launch { feeds.follow(route.channelId) }
-    }
-
-    fun resolveAutoMod(item: ModEvent.AutoModHeld, allow: Boolean) {
-        viewModelScope.launch {
-            val r = feeds.resolveAutoMod(item, allow)
-            if (r is ModResult.Failed) snacks.failed(r.error, R.string.mod_automod_failed)
-        }
-    }
-
-    fun resolveUnbanRequest(request: UnbanRequest, approve: Boolean, note: String) {
-        viewModelScope.launch {
-            val name = request.userName.ifBlank { request.userLogin }
-            snacks.report(
-                feeds.resolveUnbanRequest(route.channelId, request, approve, note),
-                ModText.Res(if (approve) R.string.mod_unban_request_approved else R.string.mod_unban_request_denied, listOf(name)),
-                R.string.mod_unban_request_failed,
-            )
-        }
-    }
-
-    fun reloadUnbanRequests() = feeds.reloadUnbanRequests(route.channelId)
-
-    fun ban(userId: String, name: String, reason: String) {
-        viewModelScope.launch {
-            snacks.report(
-                actions.ban(route.channelId, userId, name, reason),
-                ModText.Res(R.string.mod_banned, listOf(name)),
-                R.string.mod_ban_failed,
-                undo = { unban(userId, name) },
-            )
-        }
-    }
-
-    fun setSuspicion(userId: String, name: String, suspicion: Suspicion?) {
-        viewModelScope.launch {
-            snacks.report(feeds.setSuspicion(route.channelId, userId, suspicion), suspicionText(name, suspicion), R.string.mod_suspicion_failed)
-        }
-    }
-
-    private fun unban(userId: String, name: String) {
-        viewModelScope.launch {
-            snacks.report(actions.unban(route.channelId, userId), ModText.Res(R.string.mod_unbanned, listOf(name)), R.string.mod_unban_failed)
-        }
-    }
-}

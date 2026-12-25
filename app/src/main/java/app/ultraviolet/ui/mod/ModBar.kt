@@ -2,7 +2,6 @@ package app.ultraviolet.ui.mod
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -38,17 +37,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
-import app.ultraviolet.twitch.helix.ChatSettingsUpdate
 import app.ultraviolet.twitch.moderation.SpikeLevel
 import app.ultraviolet.twitch.moderation.SpikeStats
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 import kotlin.math.roundToInt
-import app.ultraviolet.ui.common.AppDropdownMenu
-import app.ultraviolet.ui.common.AppMenuItem
 
 /**
- * The moderator's bar above the chat input: the raid/spike warning with its one-tap lockdown, then a row of
- * chips for the chat modes, shield mode and the AutoMod queue. Every chip shows the channel's current state
+ * The moderator's bar above the chat input: the raid/spike warning with its lockdown, then a row of chips for
+ * the moderation view, the chat modes and shield mode. What changes anything asks first. Every chip shows the channel's current state
  * (kept current by channel.moderate events, so changes by other mods show up too).
  */
 @Composable
@@ -58,12 +65,14 @@ fun ModBar(
     /** How many of the user's own timeouts and bans can be undone; none: no chip for them. */
     undoable: Int,
     onOpenUndo: () -> Unit,
-    onOpenQueue: () -> Unit,
+    /** Opens the moderation view; null: it is on the same page, so no chips for it. */
+    onOpenView: ((ModTab) -> Unit)?,
     onOpenLists: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val channel by vm.name.collectAsStateWithLifecycle()
     Column(modifier.fillMaxWidth()) {
-        SpikeBanner(state, onLockdown = vm::lockdown, onLift = vm::liftLockdown)
+        SpikeBanner(state, onLockdown = vm::askLockdown, onLift = vm::askLiftLockdown)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -73,16 +82,27 @@ fun ModBar(
             state.spike?.let { SpikeChip(it) }
             if (state.lockdownBefore != null) {
                 AssistChip(
-                    onClick = vm::liftLockdown,
+                    onClick = vm::askLiftLockdown,
                     label = { Text(stringResource(R.string.mod_lift_lockdown)) },
                     leadingIcon = { Icon(Icons.Default.LockOpen, null, Modifier.size(18.dp)) },
                 )
             }
-            AssistChip(
-                onClick = onOpenQueue,
-                label = { Text(stringResource(R.string.mod_queue_chip, state.autoModCount)) },
-                leadingIcon = { Icon(Icons.Default.Inbox, null, Modifier.size(18.dp)) },
-            )
+            if (onOpenView != null) {
+                AssistChip(
+                    onClick = { onOpenView(ModTab.AutoMod) },
+                    label = { Text(stringResource(R.string.mod_queue_chip, state.autoModCount)) },
+                    leadingIcon = { Icon(Icons.Default.Inbox, null, Modifier.size(18.dp)) },
+                )
+                if (state.unbanCount > 0) AssistChip(
+                    onClick = { onOpenView(ModTab.UnbanRequests) },
+                    label = { Text(stringResource(R.string.mod_unban_chip, state.unbanCount)) },
+                )
+                AssistChip(
+                    onClick = { onOpenView(ModTab.Log) },
+                    label = { Text(stringResource(R.string.mod_tab_log)) },
+                    leadingIcon = { Icon(Icons.Default.History, null, Modifier.size(18.dp)) },
+                )
+            }
             if (undoable > 0) {
                 AssistChip(
                     onClick = onOpenUndo,
@@ -90,16 +110,19 @@ fun ModBar(
                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, null, Modifier.size(18.dp)) },
                 )
             }
+            val context = LocalContext.current
+            val anyFollower = stringResource(R.string.mod_followers_any)
             DurationChip(
                 on = s?.slowMode == true,
                 enabled = s != null && !state.busy,
                 label = if (s?.slowMode == true) stringResource(R.string.mod_mode_slow_on, s.slowModeSeconds ?: 0) else stringResource(R.string.mod_mode_slow),
+                title = stringResource(R.string.mod_slow_title, channel),
+                text = stringResource(R.string.mod_slow_text),
                 choices = SLOW_CHOICES,
-                choiceText = { stringResource(R.string.mod_seconds_short, it) },
-                onOff = { vm.setChatModes(ChatSettingsUpdate(slowMode = false)) },
-                onPick = { vm.setChatModes(ChatSettingsUpdate(slowMode = true, slowModeSeconds = it)) },
+                now = s?.slowModeSeconds,
+                choiceText = { formatDuration(context, it) },
+                onSet = vm::setSlow,
             )
-            val context = LocalContext.current
             DurationChip(
                 on = s?.followerMode == true,
                 enabled = s != null && !state.busy,
@@ -108,29 +131,26 @@ fun ModBar(
                 } else {
                     stringResource(R.string.mod_mode_followers)
                 },
+                title = stringResource(R.string.mod_followers_title, channel),
+                text = stringResource(R.string.mod_followers_text),
                 choices = FOLLOW_CHOICES,
-                choiceText = { if (it == 0) stringResource(R.string.mod_followers_any) else formatDuration(context, it * 60) },
-                onOff = { vm.setChatModes(ChatSettingsUpdate(followerMode = false)) },
-                onPick = { vm.setChatModes(ChatSettingsUpdate(followerMode = true, followerModeMinutes = it)) },
+                now = s?.followerModeMinutes,
+                choiceText = { if (it == 0) anyFollower else formatDuration(context, it * 60) },
+                onSet = vm::setFollowers,
             )
-            ToggleChip(s?.subscriberMode, !state.busy, stringResource(R.string.mod_mode_subs)) {
-                vm.setChatModes(ChatSettingsUpdate(subscriberMode = it))
-            }
-            ToggleChip(s?.emoteMode, !state.busy, stringResource(R.string.mod_mode_emotes)) {
-                vm.setChatModes(ChatSettingsUpdate(emoteMode = it))
-            }
-            ToggleChip(s?.uniqueChatMode, !state.busy, stringResource(R.string.mod_mode_unique)) {
-                vm.setChatModes(ChatSettingsUpdate(uniqueChatMode = it))
-            }
+            ToggleChip(s?.subscriberMode, !state.busy, stringResource(R.string.mod_mode_subs)) { vm.askMode(ToggleMode.Subscribers, it) }
+            ToggleChip(s?.emoteMode, !state.busy, stringResource(R.string.mod_mode_emotes)) { vm.askMode(ToggleMode.Emotes, it) }
+            ToggleChip(s?.uniqueChatMode, !state.busy, stringResource(R.string.mod_mode_unique)) { vm.askMode(ToggleMode.Unique, it) }
             FilterChip(
                 selected = state.shield == true,
-                onClick = { vm.setShield(state.shield != true) },
+                onClick = { vm.askShield(state.shield != true) },
                 enabled = state.shield != null,
                 label = { Text(stringResource(R.string.mod_shield)) },
                 leadingIcon = { Icon(Icons.Default.Shield, null, Modifier.size(18.dp)) },
             )
             // Blocked terms, and (own channel) who is banned or timed out: ModLists.kt.
             AssistChip(onClick = onOpenLists, label = { Text(stringResource(R.string.mod_lists)) })
+            AssistChip(onClick = vm::askClearChat, label = { Text(stringResource(R.string.mod_clear_chat)) })
         }
     }
 }
@@ -140,27 +160,71 @@ private fun ToggleChip(on: Boolean?, enabled: Boolean, label: String, onChange: 
     FilterChip(selected = on == true, onClick = { onChange(on != true) }, enabled = on != null && enabled, label = { Text(label) })
 }
 
-/** On: tap turns it off. Off: tap opens a menu of durations. */
+/** A mode with a length: a tap opens a dialog to choose it in, or to turn the mode off. */
 @Composable
 private fun DurationChip(
     on: Boolean,
     enabled: Boolean,
     label: String,
+    title: String,
+    text: String,
     choices: List<Int>,
-    /** Called with the menu open only: the bar is drawn again every second while chat moves. */
-    choiceText: @Composable (Int) -> String,
-    onOff: () -> Unit,
-    onPick: (Int) -> Unit,
+    /** The length set now, or from the last time. */
+    now: Int?,
+    /** Called with the dialog open only: the bar is drawn again every second while chat moves. */
+    choiceText: (Int) -> String,
+    /** Null: off. */
+    onSet: (Int?) -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(selected = on, enabled = enabled, onClick = { if (on) onOff() else menu = true }, label = { Text(label) })
-        AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            choices.forEach { value ->
-                AppMenuItem(text = { Text(choiceText(value)) }, onClick = { menu = false; onPick(value) })
+    var open by rememberSaveable { mutableStateOf(false) }
+    FilterChip(selected = on, enabled = enabled, onClick = { open = true }, label = { Text(label) })
+    if (open) DurationModeDialog(on, title, text, choices, now, choiceText, onDismiss = { open = false }, onSet = onSet)
+}
+
+@Composable
+internal fun DurationModeDialog(
+    on: Boolean,
+    title: String,
+    text: String,
+    choices: List<Int>,
+    now: Int?,
+    choiceText: (Int) -> String,
+    onDismiss: () -> Unit,
+    onSet: (Int?) -> Unit,
+) {
+    var chosen by rememberSaveable { mutableStateOf(now?.takeIf { on }) }
+    // One set elsewhere to a length that isn't among the choices is one of them too.
+    val all = remember(choices, now, on) { (choices + listOfNotNull(now?.takeIf { on })).distinct().sorted() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(text, Modifier.padding(bottom = 8.dp))
+                all.forEach { value ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                            .selectable(chosen == value, role = Role.RadioButton) { chosen = value }
+                            .heightIn(min = 44.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(chosen == value, onClick = null)
+                        Text(choiceText(value), Modifier.padding(start = 12.dp))
+                    }
+                }
             }
-        }
-    }
+        },
+        confirmButton = {
+            // Nothing is chosen beforehand, or only what is set already: the button never does what wasn't picked here.
+            TextButton(onClick = { onDismiss(); onSet(chosen) }, enabled = chosen != null && !(on && chosen == now)) {
+                Text(stringResource(if (on) R.string.mod_change else R.string.mod_turn_on), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            if (on) TextButton(onClick = { onDismiss(); onSet(null) }) { Text(stringResource(R.string.mod_turn_off)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

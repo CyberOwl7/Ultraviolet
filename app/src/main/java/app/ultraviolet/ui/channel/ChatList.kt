@@ -90,7 +90,11 @@ import kotlin.math.roundToInt
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.WhileOpen
+import androidx.compose.ui.text.font.FontWeight
 import app.ultraviolet.ui.mod.MessageActions
+import app.ultraviolet.ui.mod.flagText
+import app.ultraviolet.chat.DeletedStyle
+import app.ultraviolet.mod.UserFlag
 
 /**
  * What a moderator can do from a chat row (see ui/mod/ChannelModTools.kt). Null for everyone else, who keep the
@@ -104,8 +108,9 @@ class ChatModHooks(
     val onUser: (ChatMessage) -> Unit,
     /** Shows what can be done about the message (a swipe to the left). */
     val onActions: (ChatMessage) -> Unit,
+    /** Asks, then deletes the message. */
     val onDelete: (ChatMessage) -> Unit,
-    /** Times the sender out for so many seconds, at once. */
+    /** Asks, then times the sender out for so many seconds. */
     val onTimeout: (ChatMessage, seconds: Int) -> Unit,
     /** Asks for how long, then times the sender out. */
     val onCustomTimeout: (ChatMessage) -> Unit,
@@ -119,6 +124,8 @@ class ChatModHooks(
     /** The IDs of the messages AutoMod holds now: their rows have Allow and Deny ([onHeld]). */
     val held: State<Set<String>> = mutableStateOf(emptySet()),
     val onHeld: (messageId: String, allow: Boolean) -> Unit = { _, _ -> },
+    /** User ID -> what makes them suspicious (monitored, a possible ban evader, ...): said over their messages. */
+    val flags: State<Map<String, UserFlag>> = mutableStateOf(emptyMap()),
 )
 
 /**
@@ -333,7 +340,11 @@ private fun MessageRow(
     val muted = MaterialTheme.colorScheme.outline
 
     var revealed by remember(m.id) { mutableStateOf(false) }
-    val (text, inline) = chatLineText(line, badges, fontSize, dark, nameColor, muted, decor, revealed && line.deleted)
+    val (text, inline) = chatLineText(
+        line, badges, fontSize, dark, nameColor, muted, decor, revealed && line.deleted,
+        // Hiding what was deleted is for viewers: a moderator has to see it.
+        deletedStyle = if (mod != null && decor.prefs.deleted == DeletedStyle.Hidden) DeletedStyle.Greyed else decor.prefs.deleted,
+    )
     // Badges and name come first in the text; a tap up to the end of the name opens the user card.
     val nameEnd = remember(text, m.displayName) {
         text.text.indexOf(m.displayName + if (m.action) " " else ": ").takeIf { it >= 0 }?.let { it + m.displayName.length } ?: 0
@@ -374,6 +385,7 @@ private fun MessageRow(
                 .alpha(if (line.historical) HISTORICAL_ALPHA else 1f)
                 .padding(vertical = 2.dp),
         ) {
+            mod?.flags?.value?.get(m.userId)?.let { ChatLabel(flagText(it), fontSize, MaterialTheme.colorScheme.error, FontWeight.SemiBold) }
             ChatterHeader(m, fontSize)
             if (m.rewardId != null) RedemptionHeader(m, line.count, decor, fontSize)
             else powerUpOf(m.messageType)?.let { PowerUpHeader(it, m, decor, fontSize) }

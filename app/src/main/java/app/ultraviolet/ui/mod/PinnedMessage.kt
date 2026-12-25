@@ -98,7 +98,7 @@ fun PinnedMessageBanner(vm: ChannelModViewModel, modifier: Modifier = Modifier) 
         enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
         exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
     ) { pin ->
-        SwipeAway(vm::hidePin) { PinnedCard(pin, onUnpin = vm::unpin, onExtend = { extend = true }, onHide = vm::hidePin) }
+        SwipeAway(vm::hidePin) { PinnedCard(pin, onUnpin = vm::askUnpin, onExtend = { extend = true }, onHide = vm::hidePin) }
     }
     if (extend) {
         PinDurationDialog(

@@ -135,6 +135,7 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
     }
     val card by vm.card.collectAsStateWithLifecycle()
     card?.let { MultiUserCard(it, vm, decor, badges) }
+    app.ultraviolet.ui.mod.CommandQuestionDialog(vm.commandQuestions)
 
     Column(modifier.background(MaterialTheme.colorScheme.surface)) {
         // Compact (typing in a short window): no channel chips, so the messages and the box keep the room.

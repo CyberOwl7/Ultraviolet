@@ -163,6 +163,8 @@
     <string name="check_moderated_detail">Moderating: %1$d</string>
     <string name="check_mod_tools">Mod tools</string>
     <string name="check_mod_tools_needed">Chat modes, bans, blocked terms, unban requests, VIPs and mods. Tried by reading your own channel.</string>
+    <string name="check_user_logs">User logs for moderators</string>
+    <string name="check_user_logs_needed">What someone wrote and what moderators did about them, on the user card. Tried on yourself in your own channel.</string>
     <string name="check_stream_tools">Stream manager</string>
     <string name="check_stream_tools_needed">Stream info, polls, predictions, rewards and ads. Tried by reading your own channel.</string>
     <string name="check_channel_events">Channel and mod events</string>
