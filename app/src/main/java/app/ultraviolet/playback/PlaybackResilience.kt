@@ -19,6 +19,7 @@ import app.ultraviolet.twitch.playback.LiveRecovery
 import app.ultraviolet.twitch.playback.RecoveryPlan
 import app.ultraviolet.twitch.playback.RetryBackoff
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -84,6 +85,8 @@ class PlaybackResilience(
     private var bufferingSince: Long? = null
     /** When playback last became ready; the retry count starts over only once it has played for [STABLE_MS]. */
     private var readySince: Long? = null
+    /** The restart after the last error, waiting or under way. One at a time: a newer error or load takes its place. */
+    private var retry: Job? = null
 
     fun start() {
         scope.launch { followNetwork() }
@@ -141,6 +144,7 @@ class PlaybackResilience(
      */
     fun onPlayerError(error: PlaybackException): Boolean {
         if (player.mediaItemCount == 0) return false
+        retry?.cancel()
         val code = httpCode(error)
         val tokenRefused = code == 403 || code == 410 || currentTokenExpired()
         val now = SystemClock.elapsedRealtime()
@@ -154,7 +158,7 @@ class PlaybackResilience(
             DebugLog.error(TAG, "Cause: ${c.javaClass.name} at ${c.stackTrace.take(6).joinToString(" < ")}")
         }
         when {
-            error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> scope.launch {
+            error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> retry = scope.launch {
                 // Fell out of the playlist (a long pause, ads waited out): the stream itself is fine. Once more
                 // with a new session if that didn't hold.
                 restart(fresh = false, sameSession = attempts == 1)
@@ -168,7 +172,7 @@ class PlaybackResilience(
                 // At once the first time; if a fresh URL didn't help (or couldn't be had), with a pause.
                 DebugLog.log(TAG, "Stream token refused or expired: fetching a fresh stream URL")
                 status.publish(ConnectionStatus.Reconnecting(attempts))
-                scope.launch {
+                retry = scope.launch {
                     if (attempts > 1) {
                         delay(backoff.delayMs(attempts - 1))
                         if (player.playerError == null) return@launch // see below
@@ -178,7 +182,7 @@ class PlaybackResilience(
             }
             adBlocker.adBreak.value != null || attempts <= MAX_ATTEMPTS -> {
                 status.publish(ConnectionStatus.Reconnecting(attempts))
-                scope.launch {
+                retry = scope.launch {
                     delay(backoff.delayMs(attempts))
                     // Loaded again (Try again, the network back, another channel) or stopped during the wait: this
                     // error is dealt with, and a restart now would interrupt or start what plays or was stopped since.
@@ -196,15 +200,17 @@ class PlaybackResilience(
 
     /** The stream is loaded anew from outside (a multi-view tile's Try again): past failures no longer count. */
     fun forgetFailures() {
+        retry?.cancel()
         attempts = 0
         readySince = null
     }
 
     /** "Try again" / refresh: a fresh URL, at live. */
     fun retryNow() {
+        retry?.cancel()
         attempts = 0
         status.publish(ConnectionStatus.Reconnecting(1))
-        scope.launch { restart(fresh = true, play = true) }
+        retry = scope.launch { restart(fresh = true, play = true) }
     }
 
     /**
@@ -301,6 +307,7 @@ class PlaybackResilience(
                 // Back online. A player still retrying picks up by itself within seconds; one that gave up (or
                 // never started) is restarted, with a fresh URL if its token ran out meanwhile.
                 if (player.playerError != null || player.playbackState == Player.STATE_IDLE) {
+                    retry?.cancel()
                     attempts = 0
                     status.publish(ConnectionStatus.Reconnecting(1))
                     restart(fresh = false)

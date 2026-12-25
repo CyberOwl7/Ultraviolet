@@ -72,6 +72,17 @@ object LurkPlan {
         }
 
     /**
+     * Whether a lurk playing for [purpose] goes on now that its channel is on the watch streak list ([streakListed]), on
+     * the auto-lurk list ([lurkListed]) or lurked for creator support ([creator]). Taken off what it was picked from, it ends.
+     */
+    fun stillPicked(purpose: LurkPurpose, streakListed: Boolean, lurkListed: Boolean, creator: Boolean): Boolean = when (purpose) {
+        LurkPurpose.Streak -> streakListed || lurkListed || creator
+        LurkPurpose.Balance -> lurkListed || creator
+        // Not picked from the lists: Drops › Farm drops and the user's own Lurk have their own end.
+        LurkPurpose.Drops, LurkPurpose.User -> true
+    }
+
+    /**
      * Where [pick] can play now, with [running] lurks playing and [free] lanes left (see BackgroundPlayer.free):
      * a free lane, else in place of lurks it may cut short ([replaces]; [priorityIds]: running channels with
      * priority): one, or more when [free] is below 0 (the user opened a stream while every lane was taken). Null: not

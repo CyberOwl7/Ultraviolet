@@ -2747,6 +2747,7 @@
     <string name="rewards_redeemed_by">%1$s · %2$d 积分</string>
     <string name="rewards_fulfil">完成</string>
     <string name="rewards_refund">退还</string>
+    <string name="rewards_refund_text">要退还“%1$s”（%2$s）吗？点数会退回给观众。</string>
     <string name="rewards_other_app_redemption">来自 twitch.tv 的奖励：请在那里完成或退还。</string>
     <string name="rewards_dismiss">隐藏</string>
     <string name="rewards_not_manageable">此奖励不是在 Ultraviolet 中创建的，因此 Twitch 不允许应用更改它。</string>
@@ -2853,6 +2854,7 @@
     <string name="obs_live_timecode">开 · %1$s</string>
     <string name="obs_current_scene">场景</string>
     <string name="obs_start_stream">开始直播</string>
+    <string name="obs_start_stream_text">现在通过 OBS 开播吗？观众会看到直播。</string>
     <string name="obs_stop_stream">停止直播</string>
     <string name="obs_stop_stream_text">要结束 OBS 中的直播吗？观众会看到你下播。</string>
     <string name="obs_start_record">开始录制</string>

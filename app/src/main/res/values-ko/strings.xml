@@ -2747,6 +2747,7 @@
     <string name="rewards_redeemed_by">%1$s · %2$d포인트</string>
     <string name="rewards_fulfil">완료</string>
     <string name="rewards_refund">환불</string>
+    <string name="rewards_refund_text">“%1$s”(%2$s)을(를) 환불할까요? 포인트가 시청자에게 돌아갑니다.</string>
     <string name="rewards_other_app_redemption">twitch.tv의 보상: 그곳에서 완료하거나 환불하세요.</string>
     <string name="rewards_dismiss">숨기기</string>
     <string name="rewards_not_manageable">이 보상은 Ultraviolet에서 만들지 않았으므로 Twitch가 앱에서의 변경을 허용하지 않습니다.</string>
@@ -2853,6 +2854,7 @@
     <string name="obs_live_timecode">켜짐 · %1$s</string>
     <string name="obs_current_scene">장면</string>
     <string name="obs_start_stream">방송 시작</string>
+    <string name="obs_start_stream_text">지금 OBS에서 방송을 시작할까요? 시청자에게 방송이 표시됩니다.</string>
     <string name="obs_stop_stream">방송 중지</string>
     <string name="obs_stop_stream_text">OBS에서 방송을 끝낼까요? 시청자에게 오프라인으로 표시됩니다.</string>
     <string name="obs_start_record">녹화 시작</string>

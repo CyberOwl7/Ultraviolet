@@ -61,8 +61,8 @@ interface ChatLogDao {
     @Query("UPDATE chat_log SET deleted = 1 WHERE id = :id")
     suspend fun markDeleted(id: String)
 
-    @Query("UPDATE chat_log SET deleted = 1 WHERE channelId = :channelId AND userId = :userId AND sentAt >= :since")
-    suspend fun markUserDeleted(channelId: String, userId: String, since: Long)
+    @Query("UPDATE chat_log SET deleted = 1 WHERE channelId = :channelId AND userId = :userId AND sentAt BETWEEN :since AND :until")
+    suspend fun markUserDeleted(channelId: String, userId: String, since: Long, until: Long)
 
     @Query("UPDATE chat_log SET deleted = 1 WHERE channelId = :channelId AND sentAt >= :since")
     suspend fun markAllDeleted(channelId: String, since: Long)
@@ -136,10 +136,13 @@ class ChatLog @Inject constructor(
         writes.trySend { dao.markDeleted(messageId) }
     }
 
-    /** A ban, timeout or "clear user" in [channelId]: [userId]'s recent messages count as deleted. */
-    fun markUserCleared(channelId: String, userId: String) {
-        val since = System.currentTimeMillis() - CLEAR_WINDOW_MS
-        writes.trySend { dao.markUserDeleted(channelId, userId, since) }
+    /**
+     * A ban, timeout or "clear user" in [channelId]: [userId]'s recent messages count as deleted. [atMillis]: when
+     * it was, if not just now: what they sent since then stays.
+     */
+    fun markUserCleared(channelId: String, userId: String, atMillis: Long? = null) {
+        val since = (atMillis ?: System.currentTimeMillis()) - CLEAR_WINDOW_MS
+        writes.trySend { dao.markUserDeleted(channelId, userId, since, until = atMillis ?: Long.MAX_VALUE) }
     }
 
     /** A moderator cleared [channelId]'s chat: its recent messages count as deleted. */

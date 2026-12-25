@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -91,6 +92,7 @@ class BackgroundLurk @Inject constructor(
     private val reporter: WatchReporter,
     private val network: NetworkMonitor,
     private val dropsPrefs: DropsPrefs,
+    private val creatorSupport: CreatorSupport,
     @AppScope private val scope: CoroutineScope,
 ) {
     data class Session(
@@ -378,6 +380,18 @@ class BackgroundLurk @Inject constructor(
         }
     }
 
+    /** Returns once the channel of [s] was taken off the list it is lurked from ([LurkPlan.stillPicked]). */
+    private suspend fun awaitUnpicked(s: Session) {
+        combine(streaks.prefs, creatorSupport.prefs) { lists, support ->
+            LurkPlan.stillPicked(
+                s.purpose,
+                streakListed = lists.channels.any { it.id == s.channelId },
+                lurkListed = lists.lurkChannels.any { it.id == s.channelId },
+                creator = support.enabled && s.channelId == CreatorSupport.CREATOR_ID,
+            )
+        }.first { picked -> !picked }
+    }
+
     private enum class End { TimeUp, Watched, Stopped, TakenOver, Failed, StreamOver }
 
     /** Main thread: plays [lane] until it is done, counting the time its picture moved. */
@@ -393,6 +407,12 @@ class BackgroundLurk @Inject constructor(
         var failing = false
         // Its minutes are reported (and credited after what the user watches) by WatchReporter.
         val watch = reporter.track(s.login, { WatchReporter.RANK_LURK }, lane.stream) { lane.exo.isPlaying }
+        val unpicked = scope.launch(Dispatchers.Main) {
+            awaitUnpicked(s)
+            DebugLog.log(TAG, "Auto-lurk: the channel was taken off the list")
+            lane.stop = true
+            lane.restart = true // the lane goes to the next stream
+        }
         try {
             while (System.currentTimeMillis() < s.endsAt) {
                 delay(TICK_MS)
@@ -451,6 +471,7 @@ class BackgroundLurk @Inject constructor(
             }
         } finally {
             withContext(NonCancellable) {
+                unpicked.cancel()
                 watch.close()
                 awake.release()
                 lane.exo.release()

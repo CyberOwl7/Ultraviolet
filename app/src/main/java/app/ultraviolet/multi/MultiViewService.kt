@@ -67,7 +67,9 @@ class MultiViewService : Service() {
             // Only what the notification shows: a layout or ear change doesn't rebuild and repost it.
             store.setup.map { MultiViewSetup(logins = it.logins, audio = it.audio, alsoHeard = it.alsoHeard) }.distinctUntilChanged().collect { s ->
                 val allowed = app.ultraviolet.notify.canPostNotifications(this@MultiViewService)
-                if (allowed) runCatching { NotificationManagerCompat.from(this@MultiViewService).notify(NOTIFICATION_ID, notification(this@MultiViewService, s)) }
+                if (!allowed) return@collect
+                @Suppress("MissingPermission") // asked just above
+                runCatching { NotificationManagerCompat.from(this@MultiViewService).notify(NOTIFICATION_ID, notification(this@MultiViewService, s)) }
             }
         }
         return START_NOT_STICKY

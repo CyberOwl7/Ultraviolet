@@ -2747,6 +2747,7 @@
     <string name="rewards_redeemed_by">%1$s・%2$dポイント</string>
     <string name="rewards_fulfil">完了</string>
     <string name="rewards_refund">返却</string>
+    <string name="rewards_refund_text">「%1$s」（%2$s）を返却しますか？ポイントは視聴者に戻ります。</string>
     <string name="rewards_other_app_redemption">twitch.tvの報酬です。完了または返却はtwitch.tvで行ってください。</string>
     <string name="rewards_dismiss">非表示</string>
     <string name="rewards_not_manageable">この報酬はUltravioletで作成されていないため、Twitchはアプリからの変更を許可していません。</string>
@@ -2853,6 +2854,7 @@
     <string name="obs_live_timecode">オン・%1$s</string>
     <string name="obs_current_scene">シーン</string>
     <string name="obs_start_stream">配信を開始</string>
+    <string name="obs_start_stream_text">OBSで今すぐ配信を開始しますか？視聴者に配信が表示されます。</string>
     <string name="obs_stop_stream">配信を停止</string>
     <string name="obs_stop_stream_text">OBSの配信を終了しますか？視聴者にはオフラインになったと表示されます。</string>
     <string name="obs_start_record">録画を開始</string>

@@ -20,9 +20,11 @@ object TranslateText {
             .setType("text/plain")
             .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
             .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-        val tries = listOf(
+        val tries = listOfNotNull(
             Intent(process).setPackage(GOOGLE_TRANSLATE),
-            Intent.createChooser(process, context.getString(R.string.translate_choose)),
+            // Android shows an empty list rather than refusing when no app works on text (seen thanks to <queries>).
+            Intent.createChooser(process, context.getString(R.string.translate_choose))
+                .takeIf { process.resolveActivity(context.packageManager) != null },
             Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), context.getString(R.string.translate_choose)),
         )
         for (intent in tries) {

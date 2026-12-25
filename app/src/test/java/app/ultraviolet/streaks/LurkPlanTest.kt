@@ -40,6 +40,20 @@ class LurkPlanTest {
         assertEquals("b", LurkPlan.pick(listOf(c("a", 100, true, streak = true), c("b", 200, true, streak = true)), setOf("s-a"))?.candidate?.channelId)
     }
 
+    @Test fun `a lurk ends when its channel leaves the list it was picked from`() {
+        fun picked(purpose: LurkPurpose, streak: Boolean = false, lurk: Boolean = false, creator: Boolean = false) =
+            LurkPlan.stillPicked(purpose, streak, lurk, creator)
+        assertTrue(picked(LurkPurpose.Balance, lurk = true))
+        assertFalse(picked(LurkPurpose.Balance, streak = true)) // the streak list has no turns
+        assertTrue(picked(LurkPurpose.Balance, creator = true))
+        assertTrue(picked(LurkPurpose.Streak, streak = true))
+        assertTrue(picked(LurkPurpose.Streak, lurk = true))
+        assertFalse(picked(LurkPurpose.Streak))
+        // Not from a list.
+        assertTrue(picked(LurkPurpose.User))
+        assertTrue(picked(LurkPurpose.Drops))
+    }
+
     @Test fun `only a streak to keep cuts a turn short`() {
         val streak = LurkPick(c("a", 1, true, streak = true), LurkPurpose.Streak)
         val turn = LurkPick(c("a", 1, false, lurk = true), LurkPurpose.Balance)
