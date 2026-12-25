@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -627,7 +628,7 @@ private val NOTE_GAP = 6.dp
 private fun Message(text: String, onRetry: () -> Unit, onSwitch: (() -> Unit)? = null) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
         Text(text, color = Color.White, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), modifier = Modifier.padding(top = 8.dp)) {
             OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.try_again), color = Color.White) }
             if (onSwitch != null) OutlinedButton(onClick = onSwitch) { Text(stringResource(R.string.switch_stream), color = Color.White) }
         }
@@ -643,7 +644,7 @@ private fun NeedsTwitchMessage(login: String, onRetry: () -> Unit) {
     val context = LocalContext.current
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
         Text(stringResource(R.string.player_needs_integrity), color = Color.White, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), modifier = Modifier.padding(top = 8.dp)) {
             OutlinedButton(onClick = {
                 Browser.openOrTell(context, twitchChannelUrl(login, mobile = true))
             }) { Text(stringResource(R.string.player_watch_on_twitch), color = Color.White) }

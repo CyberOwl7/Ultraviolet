@@ -5,13 +5,14 @@ import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
 import android.icu.text.RelativeDateTimeFormatter.Direction
 import android.text.format.DateUtils
 import androidx.compose.ui.graphics.Color
+import app.ultraviolet.language.AppTexts
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
 
-/** 1234 -> "1.2K", 1_500_000 -> "1.5M". */
-fun compactCount(n: Int): String = when {
+/** 1234 -> "1.2K", 1_500_000 -> "1.5M"; other languages shorten numbers their own way. */
+fun compactCount(n: Int): String = AppTexts.compact(n) ?: when {
     n >= 1_000_000 -> String.format(Locale.getDefault(), "%.1fM", n / 1_000_000.0)
     n >= 10_000 -> "${n / 1000}K"
     n >= 1_000 -> String.format(Locale.getDefault(), "%.1fK", n / 1000.0)

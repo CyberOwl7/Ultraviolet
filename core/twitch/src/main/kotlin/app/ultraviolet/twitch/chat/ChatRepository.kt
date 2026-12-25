@@ -7,6 +7,7 @@ import app.ultraviolet.twitch.eventsub.SubscriptionSpec
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.SentChatMessage
 import app.ultraviolet.twitch.stream.StreamEvents
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -44,12 +45,12 @@ class ChatRepository(private val eventSub: EventSubClient, private val helix: He
                         // Said out loud: without it no sub, gift, raid or announcement appears, and nothing would tell.
                         // Not when messages were refused too: chat is then read over IRC, which has them.
                         val reason = refused[ChatTypes.NOTIFICATION]
-                        if (reason != null && ChatTypes.MESSAGE !in refused) send(ChatEvent.Problem(NO_NOTICES + reason))
+                        if (reason != null && ChatTypes.MESSAGE !in refused) send(ChatEvent.Problem(CoreText.NO_NOTICES(reason)))
                         refused.clear()
                     }
                     is EventSubEvent.Failed -> {
                         refused[event.spec.type] = event.reason
-                        if (event.spec.type == ChatTypes.MESSAGE) send(ChatEvent.Problem(CANT_READ + event.reason))
+                        if (event.spec.type == ChatTypes.MESSAGE) send(ChatEvent.Problem(CoreText.CANT_READ_CHAT(event.reason), refusal = event.reason))
                     }
                     is EventSubEvent.Notification -> toChatEvent(event)?.let { e ->
                         // Twitch sends the modes once per setting changed, each time all of them: one line is enough.
@@ -75,10 +76,6 @@ class ChatRepository(private val eventSub: EventSubClient, private val helix: He
         helix.sendChatMessage(channelId, userId, text, replyTo)
 
     companion object {
-        /** Starts the [ChatEvent.Problem] text when Twitch refuses the chat subscription (Twitch's reason follows). */
-        const val CANT_READ = "Can't read chat: "
-        internal const val NO_NOTICES = "Subs, raids and announcements won't show here: "
-
         /** What the user's own channel adds to its chat: polls, predictions and redemptions (broadcaster scopes). */
         val OWN_CHANNEL_TYPES = listOf(
             "channel.poll.begin", "channel.poll.progress", "channel.poll.end",

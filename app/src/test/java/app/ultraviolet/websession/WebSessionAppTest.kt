@@ -1,5 +1,6 @@
 package app.ultraviolet.websession
 
+import app.ultraviolet.R
 import app.ultraviolet.playback.AdFreeBenefits
 import app.ultraviolet.playback.BenefitsLookup
 import app.ultraviolet.playback.StreamSource
@@ -112,8 +113,8 @@ class WebSessionAppTest {
     }
 
     @Test fun `the stream note says why the login wasn't used`() {
-        assertTrue("Log in again" in StreamSource.refusalNote(LoginRefusal.Expired))
-        assertTrue("integrity" in StreamSource.refusalNote(LoginRefusal.Integrity))
+        assertEquals(R.string.note_login_expired, StreamSource.refusalNote(LoginRefusal.Expired))
+        assertEquals(R.string.note_login_integrity, StreamSource.refusalNote(LoginRefusal.Integrity))
         assertEquals(StreamSource.refusalNote(null), StreamSource.refusalNote(LoginRefusal.Other))
     }
 

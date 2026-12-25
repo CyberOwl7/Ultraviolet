@@ -86,6 +86,21 @@ in the debug report and the build output. Test it with `node --test scripts/buil
   chat parsing, playback resolver. Unit-tested against a local mock server (`./gradlew :core:twitch:test`).
 - `app` – the Android app: Jetpack Compose UI, Hilt, Media3 playback service, session store, WorkManager check.
 
+## Texts and languages
+
+- Every text the user sees is a string resource (`app/src/main/res/values/strings_*.xml`, in English); anything counted is a
+  `<plurals>`. Whole sentences with placeholders, not pieces put together in code: other languages order and bend words
+  differently. Code without a `Context` uses `language/AppTexts.kt`. The log and the debug report stay in English.
+- `core/twitch` has no resources: its sentences are listed in `text/CoreText.kt`, each with a resource of the same name in
+  `strings_core.xml` (`CoreTextResources.kt` ties them together, so a new one doesn't compile without it).
+- A language is one `values-<code>/strings.xml` with every text, in the order of the English files, and a line in
+  `res/xml/locales_config.xml`: that puts it in *Settings › Appearance › Language* and in Android's own per-app language
+  setting (`language/AppLanguage.kt`). Its `language_tag` is the language's own code, which picks its plural and number rules.
+- Settings that a text names ("Settings › Watch streaks") have to be called what the page is called in that language.
+- Translations are often a third longer than English: a row of buttons is a `FlowRow`, a bar's title a `BarTitle`.
+- A text without a translation is shown in English, so a new feature doesn't have to wait for its translations.
+  `TranslationsTest` checks names and placeholders in every language.
+
 ## Working on this repository
 
 - Changes for users go in `changelog.d/<branch>.md`, not `CHANGELOG.md` (see `changelog.d/README.md`).

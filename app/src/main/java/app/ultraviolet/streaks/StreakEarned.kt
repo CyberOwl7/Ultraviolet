@@ -77,7 +77,7 @@ class StreakEarned @Inject constructor(
         val now = System.currentTimeMillis()
         DebugLog.log(TAG, "Watch streak bonus: +${e.amount} in channel ${e.channelId} (balance ${e.balance ?: "?"})")
         streaks.recordKept(e.channelId, now)
-        notices.tryEmit(e.channelId to notice(e, session.account, now, context.getString(R.string.streak_kept_chat, e.amount)))
+        notices.tryEmit(e.channelId to notice(e, session.account, now, context.resources.getQuantityString(R.plurals.streak_kept_chat, e.amount.toInt(), e.amount)))
         if (streaks.prefs.first().notifyKept) notify(e, playingIn(e.channelId))
     }
 
@@ -118,7 +118,7 @@ class StreakEarned @Inject constructor(
                 if (channel != null) context.getString(R.string.streak_kept_title, channel.displayName)
                 else context.getString(R.string.streak_kept_title_any),
             )
-            .setContentText(context.getString(R.string.streak_kept_text, e.amount))
+            .setContentText(context.resources.getQuantityString(R.plurals.streak_kept_text, e.amount.toInt(), e.amount))
             .setAutoCancel(true)
         if (channel != null) builder.setContentIntent(StreakWorker.open(context, channel.login, lurk = false))
         @Suppress("MissingPermission")

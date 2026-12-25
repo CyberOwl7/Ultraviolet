@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lines and errors written by code away from the screens. -->
+
+    <!-- Lines in chat when a stream starts (playback/StreamSource) -->
+    <string name="note_login_expired">Your twitch.tv login has expired, so Turbo and subs don\'t apply: playing without it. Log in again to get them back</string>
+    <string name="note_login_integrity">Twitch wants an integrity check (only its own app can pass it) before it plays the stream as you: playing without your twitch.tv login, so ads are possible</string>
+    <string name="note_login_token_proxy">Asking through your token proxy, which never gets your twitch.tv login: Turbo and subs don\'t apply, ads are possible</string>
+    <string name="note_login_refused">Twitch didn\'t accept your twitch.tv login for playback; playing without it</string>
+    <!-- %1$s: the technical reason -->
+    <string name="note_proxy_failed">Proxy didn\'t work (%1$s); playing directly from Twitch</string>
+    <string name="note_proxy_used">Playing through your proxy</string>
+    <string name="note_ad_free_subscriber">Ad-free: you\'re subscribed</string>
+    <string name="note_ad_free_turbo">Ad-free: Turbo</string>
+    <string name="note_ad_free_account">Ad-free for your account</string>
+    <!-- %1$s: one of the three above -->
+    <string name="note_ad_free_direct">%1$s · playing directly from Twitch, not through the proxy</string>
+    <string name="note_ad_free_no_blocking">%1$s · no ad blocking needed</string>
+
+    <!-- Logging in (ui/login, session) -->
+    <string name="login_declined">Login was declined on Twitch.</string>
+    <string name="login_code_expired">The code expired. Try again.</string>
+    <string name="tv_login_refused">Twitch didn\'t accept the TV login</string>
+    <string name="tv_login_other_account">The TV login belongs to another account</string>
+    <string name="web_token_not_one">That doesn\'t look like a token.</string>
+    <!-- %1$s: the technical reason -->
+    <string name="web_token_not_checked">Couldn\'t check it with Twitch: %1$s</string>
+    <string name="web_token_refused">Twitch didn\'t accept that token (expired or wrong).</string>
+    <string name="web_token_other_account">The twitch.tv sign-in belongs to another account.</string>
+    <string name="web_token_saved">Logged in to twitch.tv as %1$s</string>
+    <string name="web_token_failed">Didn\'t work</string>
+    <string name="web_login_removed">Logged out of twitch.tv in Ultraviolet</string>
+
+    <!-- Making a clip (ui/player/ClipCreator) -->
+    <string name="clip_needs_login">Clips need a Twitch login: log in from the menu.</string>
+    <string name="clip_needs_new_login">Your login is from before Ultraviolet could make clips. Log out and in again (Menu › Log out) to allow it.</string>
+    <string name="clip_not_allowed">Twitch didn\'t allow this clip (clips may be off for this channel, or your account can\'t clip here).</string>
+    <string name="clip_not_live">Twitch can\'t clip this channel right now (it has to be live).</string>
+    <string name="clip_too_many">Too many clips in a short time; try again in a minute.</string>
+    <!-- %1$s: the technical reason -->
+    <string name="clip_error">Couldn\'t make the clip: %1$s</string>
+    <string name="no_channel_called">No channel called %1$s</string>
+
+    <!-- Why the network doesn\'t work (ui/common/NetworkDiagnostics) -->
+    <string name="network_works_again">Twitch is reachable now. Try again.</string>
+    <string name="network_none">Android reports no internet for Ultraviolet. If the device is online: on GrapheneOS open App info › Permissions › Network and allow it (for the debug build too, it\'s a separate app), check firewall/VPN apps, then force-stop Ultraviolet and open it again.</string>
+    <string name="network_blocked">Ultraviolet can\'t look up any address, although Android says the device is online. Something blocks this app\'s network: on GrapheneOS allow App info › Permissions › Network (and check it\'s the right app: the debug build is called app.ultraviolet.debug), check firewall/VPN apps, then force-stop Ultraviolet and open it again.</string>
+    <!-- After network_blocked. %1$s: a server\'s name, or network_private_dns_auto -->
+    <string name="network_blocked_private_dns">Private DNS is on (%1$s): try turning it off.</string>
+    <string name="network_private_dns_auto">automatic</string>
+    <string name="network_dns_blocks_twitch">Your DNS blocks Twitch: other addresses work, id.twitch.tv doesn\'t. Allow twitch.tv, ttvnw.net and jtvnw.net in your DNS/ad blocker, or turn Private DNS off.</string>
+    <string name="network_dns_blocks_twitch_private">Your DNS blocks Twitch: other addresses work, id.twitch.tv doesn\'t (Private DNS: %1$s). Allow twitch.tv, ttvnw.net and jtvnw.net in your DNS/ad blocker, or turn Private DNS off.</string>
+
+    <!-- 7TV emotes changing while a chat is open (emotes/LiveEmotes). %2$s: the emotes\' names; %3$s: who did it -->
+    <string name="stv_other_set">The channel switched to another 7TV emote set</string>
+    <plurals name="stv_added">
+        <item quantity="one">%3$s added the 7TV emote %2$s</item>
+        <item quantity="other">%3$s added %1$d emotes from 7TV: %2$s</item>
+    </plurals>
+    <plurals name="stv_removed">
+        <item quantity="one">%3$s removed the 7TV emote %2$s</item>
+        <item quantity="other">%3$s removed %1$d emotes from 7TV: %2$s</item>
+    </plurals>
+    <plurals name="stv_renamed">
+        <item quantity="one">%3$s renamed the 7TV emote %2$s</item>
+        <item quantity="other">%3$s renamed %1$d emotes from 7TV: %2$s</item>
+    </plurals>
+    <!-- Who, when 7TV doesn\'t say -->
+    <string name="stv_the_channel">The channel</string>
+</resources>

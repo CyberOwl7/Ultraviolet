@@ -74,7 +74,7 @@ class ChatSource @Inject constructor(
         var via = if (me != null) "EventSub" else "anonymous IRC"
         val live = if (me != null) {
             signedIn(channelId, login, me.userId) { reason ->
-                DebugLog.warn(TAG, "Twitch refused EventSub chat (${reason.removePrefix(ChatRepository.CANT_READ)}): reading this chat over IRC instead")
+                DebugLog.warn(TAG, "Twitch refused EventSub chat ($reason): reading this chat over IRC instead")
                 via = "IRC, EventSub refused"
                 eventSubWorks.value = false // the socket may close: nothing else holds on to it
             }
@@ -125,7 +125,7 @@ class ChatSource @Inject constructor(
     }
 
     /**
-     * Signed in: chat over EventSub. If Twitch refuses this connection the channel's chat ([ChatRepository.CANT_READ];
+     * Signed in: chat over EventSub. If Twitch refuses this connection the channel's chat ([ChatEvent.Problem.refusal];
      * seen with the same account watching on another device at the same time), Twitch closes the then unused socket
      * every ~10 s (4003, "connection unused") and the chat reloaded each time: instead it's read over IRC, as when
      * signed out, until the chat is opened again ([onRefused] with Twitch's reason). Sending is unaffected (Helix).
@@ -135,7 +135,8 @@ class ChatSource @Inject constructor(
             val refused = CompletableDeferred<String>()
             val eventSub = launch {
                 repository.events(channelId, userId).collect { e ->
-                    if (e is ChatEvent.Problem && e.text.startsWith(ChatRepository.CANT_READ)) refused.complete(e.text) else send(e)
+                    val refusal = (e as? ChatEvent.Problem)?.refusal
+                    if (refusal != null) refused.complete(refusal) else send(e)
                 }
             }
             val reason = refused.await()

@@ -33,6 +33,8 @@ import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.createClip
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.rememberCopy
+import app.ultraviolet.ui.stream.UiText
+import app.ultraviolet.ui.stream.uiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +49,7 @@ sealed interface ClipState {
     data object Creating : ClipState
     /** Twitch accepted it; [url] works once Twitch has processed it (a few seconds). */
     data class Created(val url: String, val editUrl: String) : ClipState
-    data class Failed(val message: String) : ClipState
+    data class Failed(val message: UiText) : ClipState
 }
 
 /**
@@ -68,36 +70,36 @@ class ClipViewModel @Inject constructor(
         if (_state.value == ClipState.Creating) return
         val signedIn = session.state.value as? SessionState.LoggedIn
         if (signedIn == null) {
-            _state.value = ClipState.Failed(GUEST)
+            _state.value = ClipState.Failed(uiText(R.string.clip_needs_login))
             return
         }
         if (CLIP_SCOPE in signedIn.missingScopes) {
-            _state.value = ClipState.Failed(RELOGIN)
+            _state.value = ClipState.Failed(uiText(R.string.clip_needs_new_login))
             return
         }
         val login = nowPlaying.channel.value?.login ?: return
         _state.value = ClipState.Creating
         viewModelScope.launch {
             _state.value = try {
-                val channel = directory.user(login) ?: throw IllegalStateException("No channel called $login")
-                val clip = helix.createClip(channel.id)
-                ClipState.Created(ClipLinks.url(clip.id), clip.editUrl)
+                val clip = directory.user(login)?.let { helix.createClip(it.id) }
+                if (clip == null) ClipState.Failed(uiText(R.string.no_channel_called, login))
+                else ClipState.Created(ClipLinks.url(clip.id), clip.editUrl)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: TwitchApiException) {
                 DebugLog.warn("clip", "Clip failed: HTTP ${e.status}")
                 ClipState.Failed(
                     when (e.status) {
-                        401 -> RELOGIN
-                        403 -> "Twitch didn't allow this clip (clips may be off for this channel, or your account can't clip here)."
-                        404 -> "Twitch can't clip this channel right now (it has to be live)."
-                        429 -> "Too many clips in a short time; try again in a minute."
-                        else -> "Couldn't make the clip: ${e.message}"
+                        401 -> uiText(R.string.clip_needs_new_login)
+                        403 -> uiText(R.string.clip_not_allowed)
+                        404 -> uiText(R.string.clip_not_live)
+                        429 -> uiText(R.string.clip_too_many)
+                        else -> uiText(R.string.clip_error, e.message.orEmpty())
                     },
                 )
             } catch (e: Exception) {
                 DebugLog.error("clip", "Clip failed: ${e.javaClass.simpleName}")
-                ClipState.Failed("Couldn't make the clip: ${e.message}")
+                ClipState.Failed(uiText(R.string.clip_error, e.message.orEmpty()))
             }
         }
     }
@@ -108,8 +110,6 @@ class ClipViewModel @Inject constructor(
 
     private companion object {
         const val CLIP_SCOPE = "clips:edit"
-        const val GUEST = "Clips need a Twitch login: log in from the menu."
-        const val RELOGIN = "Your login is from before Ultraviolet could make clips. Log out and in again (Menu › Log out) to allow it."
     }
 }
 
@@ -167,7 +167,7 @@ fun ClipDialog(vm: ClipViewModel) {
         is ClipState.Failed -> AlertDialog(
             onDismissRequest = vm::dismiss,
             title = { Text(stringResource(R.string.clip_failed)) },
-            text = { Text(s.message) },
+            text = { Text(s.message.resolve()) },
             confirmButton = { TextButton(onClick = vm::dismiss) { Text(stringResource(android.R.string.ok)) } },
         )
     }

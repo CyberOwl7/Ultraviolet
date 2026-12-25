@@ -2,7 +2,7 @@ package app.ultraviolet.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -87,7 +87,7 @@ private fun ScriptsEditor(vm: ScriptsSettingsViewModel = hiltViewModel()) {
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { vm.save(rules.orEmpty(), sources.orEmpty()) }) { Text(stringResource(R.string.save)) }
             OutlinedButton(onClick = vm::update) { Text(stringResource(R.string.scripts_update)) }
         }

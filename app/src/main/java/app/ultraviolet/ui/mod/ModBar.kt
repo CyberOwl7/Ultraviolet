@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -210,7 +211,7 @@ private fun SpikeBanner(state: ModBarState, onLockdown: () -> Unit, onLift: () -
                 if (stats.duplicateShare >= 0.2) add(stringResource(R.string.mod_spike_copies, percent(stats.duplicateShare)))
             }
             Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow {
                 if (state.lockdownBefore == null) {
                     Button(onClick = onLockdown) {
                         Icon(Icons.Default.Lock, null, Modifier.size(18.dp))

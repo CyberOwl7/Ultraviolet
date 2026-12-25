@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.AppDropdownMenu
@@ -32,7 +33,7 @@ fun SleepTimerMenuItem(onPicked: () -> Unit) {
         )
         AppDropdownMenu(choose, onDismissRequest = { choose = false }) {
             app.ultraviolet.playback.SleepTimer.CHOICES.forEach { minutes ->
-                AppMenuItem(text = { Text(stringResource(R.string.sleep_timer_minutes, minutes)) }, onClick = {
+                AppMenuItem(text = { Text(pluralStringResource(R.plurals.sleep_timer_minutes, minutes, minutes)) }, onClick = {
                     app.ultraviolet.playback.SleepTimer.set(minutes)
                     choose = false
                     onPicked()

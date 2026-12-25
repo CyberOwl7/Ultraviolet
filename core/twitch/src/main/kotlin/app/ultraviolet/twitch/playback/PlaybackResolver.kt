@@ -121,9 +121,9 @@ data class HttpProxy(val host: String, val port: Int, val user: String? = null, 
 
 sealed class PlaybackException(message: String) : Exception(message) {
     class Offline(login: String) : PlaybackException("$login is offline")
-    class NotFound(login: String) : PlaybackException("No channel called $login")
-    class Forbidden(reason: String) : PlaybackException("Twitch refused playback: $reason")
-    class ProxyFailed(reason: String) : PlaybackException("Proxy failed: $reason")
+    class NotFound(val login: String) : PlaybackException("No channel called $login")
+    class Forbidden(val reason: String) : PlaybackException("Twitch refused playback: $reason")
+    class ProxyFailed(val reason: String) : PlaybackException("Proxy failed: $reason")
     /**
      * Twitch refused even the anonymous playback token with "failed integrity check": only its own website and apps
      * can play this stream right now. Not a network blip, so retrying at once won't help; hand the user to twitch.tv.

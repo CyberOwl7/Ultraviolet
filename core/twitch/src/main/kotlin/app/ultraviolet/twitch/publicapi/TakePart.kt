@@ -5,6 +5,7 @@ import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.json.JsonObject
 
 /** How taking part went: a prediction, a poll vote, points for a community goal, a shared resub, joining a raid. */
@@ -87,7 +88,7 @@ object TakePart {
 
     /** The answer of the mutation [field], which names its error in `error.code`. */
     fun parseAnswer(data: JsonObject, field: String): TakePartResult {
-        val payload = data.obj(field) ?: return TakePartResult.Failed("No answer from Twitch")
+        val payload = data.obj(field) ?: return TakePartResult.Failed(CoreText.NO_ANSWER())
         val error = payload.obj("error")
         val code = error?.str("code")
         return when {
@@ -100,11 +101,11 @@ object TakePart {
 
     /** `useChatNotificationToken`'s answer: it only says whether it worked. */
     fun parseResub(data: JsonObject): TakePartResult =
-        if (data.obj("useChatNotificationToken")?.bool("isSuccess") == true) TakePartResult.Done else TakePartResult.Failed("Twitch didn't take it")
+        if (data.obj("useChatNotificationToken")?.bool("isSuccess") == true) TakePartResult.Done else TakePartResult.Failed(CoreText.NOT_TAKEN())
 
     /** The answer of `joinRaid` or `leaveRaid` ([field]): the raid's ID again. */
     fun parseRaid(data: JsonObject, field: String): TakePartResult =
-        if (data.obj(field)?.str("raidID") != null) TakePartResult.Done else TakePartResult.Failed("No answer from Twitch")
+        if (data.obj(field)?.str("raidID") != null) TakePartResult.Done else TakePartResult.Failed(CoreText.NO_ANSWER())
 
     fun parse(data: JsonObject): ViewerPart {
         val user = data.obj("user")

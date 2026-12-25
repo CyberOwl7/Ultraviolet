@@ -1,5 +1,8 @@
 package app.ultraviolet.twitch.chat
 
+import app.ultraviolet.twitch.text.CoreCount
+import app.ultraviolet.twitch.text.CoreText
+
 /** What a chat notice is about, the same for EventSub's `notice_type` and IRC's `msg-id`. */
 enum class NoticeCategory {
     SUB,
@@ -112,22 +115,28 @@ object NoticeKinds {
      * (see [NoticeInfo.params]), so that none is an empty or cryptic line.
      */
     fun fallbackText(kind: String, name: String, params: Map<String, String>): String {
-        val who = name.ifBlank { "Someone" }
-        fun count(key: String, one: String, many: String): String? =
-            params[key]?.toLongOrNull()?.let { if (it == 1L) "1 $one" else "$it $many" }
+        val who = name.ifBlank { CoreText.SOMEONE() }
+        fun count(key: String): Long? = params[key]?.toLongOrNull()
         return when (categoryOf(kind)) {
-            NoticeCategory.SUB -> "$who subscribed"
-            NoticeCategory.RESUB -> count("months", "month", "months")?.let { "$who resubscribed: $it" } ?: "$who resubscribed"
-            NoticeCategory.GIFT -> "$who gifted a sub" + params["recipient"]?.let { " to $it" }.orEmpty()
-            NoticeCategory.COMMUNITY_GIFT -> "$who gifted ${count("total", "sub", "subs") ?: "subs"} to the community"
-            NoticeCategory.MODIVERSARY ->
-                count("months", "month", "months")?.let { "$who has been a moderator here for $it" } ?: "$who is celebrating being a moderator here"
-            NoticeCategory.GIFTED_DROPS -> "$who gifted drops" + count("total", "viewer", "viewers")?.let { " to $it" }.orEmpty()
-            NoticeCategory.CHARITY ->
-                "$who donated" + params["amount"]?.let { " $it" }.orEmpty() + params["charity"]?.let { " to $it" }.orEmpty()
+            NoticeCategory.SUB -> CoreText.SUBSCRIBED(who)
+            NoticeCategory.RESUB -> count("months")?.let { CoreCount.RESUBSCRIBED_MONTHS(it, who) } ?: CoreText.RESUBSCRIBED(who)
+            NoticeCategory.GIFT -> params["recipient"]?.let { CoreText.GIFTED_SUB_TO(who, it) } ?: CoreText.GIFTED_SUB(who)
+            NoticeCategory.COMMUNITY_GIFT -> count("total")?.let { CoreCount.GIFTED_SUBS(it, who) } ?: CoreText.GIFTED_SOME_SUBS(who)
+            NoticeCategory.MODIVERSARY -> count("months")?.let { CoreCount.MODERATOR_FOR(it, who) } ?: CoreText.MODERATOR_ANNIVERSARY(who)
+            NoticeCategory.GIFTED_DROPS -> count("total")?.let { CoreCount.GIFTED_DROPS_TO(it, who) } ?: CoreText.GIFTED_DROPS(who)
+            NoticeCategory.CHARITY -> {
+                val amount = params["amount"]
+                val charity = params["charity"]
+                when {
+                    amount != null && charity != null -> CoreText.DONATED_AMOUNT_TO(who, amount, charity)
+                    amount != null -> CoreText.DONATED_AMOUNT(who, amount)
+                    charity != null -> CoreText.DONATED_TO(who, charity)
+                    else -> CoreText.DONATED(who)
+                }
+            }
             else -> when (val plain = kind.removePrefix(SHARED_PREFIX)) {
                 // EventSub's word for something newer than its own list.
-                "", "unknown" -> if (name.isBlank()) "Something new happened in chat" else "Something new happened in chat, by $name"
+                "", "unknown" -> if (name.isBlank()) CoreText.SOMETHING_NEW() else CoreText.SOMETHING_NEW_BY(name)
                 else -> plain.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() }
             }
         }

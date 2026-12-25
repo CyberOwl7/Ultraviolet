@@ -1,8 +1,10 @@
 package app.ultraviolet
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.ui.common.screensOverBlack
 import app.ultraviolet.ui.theme.isDark
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +60,11 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var copies: app.ultraviolet.backup.CopyKeeper
     @Volatile private var backToPip = true
     private val pip by lazy { PipController(this) }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppLanguage.overrides()?.let(::applyOverrideConfiguration)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         intent = IncomingIntent.clean(intent) // before anything reads it

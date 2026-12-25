@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.auth.Scopes
@@ -96,7 +98,7 @@ class ChatIdentityViewModel @Inject constructor(
 
     /** Uses [badge] in this channel instead of the global badge; null goes back to the global one. */
     fun selectChannel(badge: IdentityBadge?) = change("channel") {
-        val channelId = _ui.value.identity?.channelId ?: return@change IdentityChange.Failed("Twitch didn't name this channel")
+        val channelId = _ui.value.identity?.channelId ?: return@change IdentityChange.Failed(AppTexts.get(R.string.reason_channel_not_named))
         val result = gql.selectChannelBadge(channelId, badge)
         if (result == IdentityResult.Done) _ui.update { it.copy(identity = it.identity?.copy(selectedChannel = badge)) }
         result.toChange()

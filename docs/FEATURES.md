@@ -68,6 +68,10 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
 - **Intro and tips:** a fresh install opens with a five-page intro (start screen, watching, chat, settings; Skip ends
   it, Settings › Appearance shows it again). A tip sits at the end of the Following and Browse lists, a new one each
   app start, with Next tip and Hide tips (Settings › Appearance › Tips). `ui/onboarding/`, `onboarding/`.
+- **Language:** follows the phone; Settings › Appearance › Language picks another one for the app alone. Android 13 and
+  later keep that choice per app and show it in their own settings, below that the app keeps it (`language/AppLanguage.kt`).
+  A text that isn't translated yet shows in English. The debug log and report, the technical reason inside an error and
+  sentences that come from Twitch stay as they are.
 - **Motion:** screens slide over each other as cards; a channel comes in as two (player from the top, chat from the
   bottom) and leaves the same way, or shrinks into the mini player, which slides off over the nearer edge when closed.
   List items move to their new places, previews, avatars and box art fade in, banners fade and the space around them

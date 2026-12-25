@@ -3,6 +3,7 @@ package app.ultraviolet.session
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.ultraviolet.R
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.AdFreeBenefits
 import app.ultraviolet.playback.HelixViewer
@@ -33,7 +34,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class WebLoginStore @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     private val cipher: TokenCipher,
     private val auth: DeviceCodeAuth,
     @AppScope scope: CoroutineScope,
@@ -103,14 +104,14 @@ class WebLoginStore @Inject constructor(
      */
     suspend fun save(rawToken: String, expectedUserId: String? = null): Result<String> {
         val value = rawToken.trim().removePrefix("OAuth ").removePrefix("auth-token=").trim().trim('"')
-        if (value.length < 20 || value.any { it.isWhitespace() }) return Result.failure(IllegalArgumentException("That doesn't look like a token."))
+        if (value.length < 20 || value.any { it.isWhitespace() }) return Result.failure(IllegalArgumentException(context.getString(R.string.web_token_not_one)))
         val owner = try {
             auth.validate(value)
         } catch (e: Exception) {
-            return Result.failure(IllegalStateException("Couldn't check it with Twitch: ${e.message}"))
-        } ?: return Result.failure(IllegalArgumentException("Twitch didn't accept that token (expired or wrong)."))
+            return Result.failure(IllegalStateException(context.getString(R.string.web_token_not_checked, e.message.orEmpty())))
+        } ?: return Result.failure(IllegalArgumentException(context.getString(R.string.web_token_refused)))
         if (expectedUserId != null && owner.userId != expectedUserId) {
-            return Result.failure(IllegalStateException("The twitch.tv sign-in belongs to another account."))
+            return Result.failure(IllegalStateException(context.getString(R.string.web_token_other_account)))
         }
         store.edit {
             it[tokenKey] = cipher.encrypt(value)

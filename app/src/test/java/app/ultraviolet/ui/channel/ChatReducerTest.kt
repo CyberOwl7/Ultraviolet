@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.channel
 
+import app.ultraviolet.language.EnglishTexts
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.Fragment
@@ -295,7 +296,7 @@ class ChatReducerTest {
         assertEquals(listOf("m:a", "n:n1", "m:r1", "n:n2", "n:n3", "m:b"), plain.freshWithNotices(plain.pastLines(past) { it }, notices).map { it.key })
     }
 
-    @Test fun `connection status and backfill notes`() {
+    @Test fun `connection status and backfill notes`() = EnglishTexts.use {
         val system = mutableListOf<String>()
         val feed = ChatFeed(lines) { text, _ -> system += text }
         feed.apply(ChatEvent.Connected)
@@ -313,7 +314,7 @@ class ChatReducerTest {
         assertFalse(system.any { it.isBlank() })
     }
 
-    @Test fun `back after chat was let go in the background, it says so and that it is connected again`() {
+    @Test fun `back after chat was let go in the background, it says so and that it is connected again`() = EnglishTexts.use {
         val system = mutableListOf<String>()
         val feed = ChatFeed(lines) { text, _ -> system += text }
         feed.apply(ChatEvent.Connected)

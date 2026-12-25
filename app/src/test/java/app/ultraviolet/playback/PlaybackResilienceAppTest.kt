@@ -75,7 +75,7 @@ class StreamSourceTest {
         assertEquals(AdFreeReason.Subscriber, resolved.adFree)
         assertFalse(resolved.playback.viaProxy)
         assertFalse("the proxy must not be asked", "proxy.example" in fake.asked)
-        assertTrue(resolved.notes.single().text.startsWith("Ad-free: you're subscribed"))
+        assertFalse(resolved.notes.single().important) // says why it is ad-free
     }
 
     @Test fun `with a login but ads, the proxy is still used`() = runTest {

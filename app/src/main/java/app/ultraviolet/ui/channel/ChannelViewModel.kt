@@ -30,6 +30,7 @@ import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.playback.ChatDraft
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import app.ultraviolet.R
 import app.ultraviolet.playback.PlayerCommand
 import app.ultraviolet.playback.PlayingChannel
 import app.ultraviolet.playback.StreamChoices
@@ -37,6 +38,7 @@ import app.ultraviolet.settings.PlaybackPrefs
 import app.ultraviolet.settings.PlaybackSettings
 import app.ultraviolet.emotes.Cheers
 import app.ultraviolet.emotes.ChatEmotes
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.playback.AdBlocker
 import app.ultraviolet.playback.AdBreak
 import app.ultraviolet.session.SessionStore
@@ -321,14 +323,14 @@ class ChannelViewModel @Inject constructor(
         val user = catching {
             directory.user(login) // retries a few times itself
         }.orElse { e ->
-            system("Couldn't load $login: ${e.message}", important = true)
+            system(AppTexts.get(R.string.line_not_loaded, login, e.message.orEmpty()), important = true)
             // The stream may well play (it was looked for separately): then only chat is missing.
-            _state.update { if (it.video is VideoState.Ready) it else it.copy(video = VideoState.Failed(e.message ?: "Error")) }
+            _state.update { if (it.video is VideoState.Ready) it else it.copy(video = VideoState.Failed(e.message ?: AppTexts.get(R.string.reason_error))) }
             // The stream may play all along, without a Try again anywhere: chat comes once Twitch can be asked.
             directory.userOnceReachable(login).also { if (it != null && _state.value.video is VideoState.Failed) resolveVideo() }
         }
         if (user == null) {
-            _state.update { it.copy(notFound = true, video = VideoState.Failed("No channel called $login")) }
+            _state.update { it.copy(notFound = true, video = VideoState.Failed(AppTexts.get(R.string.no_channel_called, login))) }
             return
         }
         _state.update { it.copy(user = user) }
@@ -366,7 +368,7 @@ class ChannelViewModel @Inject constructor(
                 DebugLog.warn("playback", "Twitch asks for an integrity check to play this channel: offering twitch.tv")
                 VideoState.NeedsTwitch(login)
             } catch (e: Exception) {
-                VideoState.Failed(e.message ?: "Can't play this stream")
+                VideoState.Failed(playbackFailure(e))
             }
             // "No channel called X" from the lookup says more than the stream's own failure.
             _state.update { if (it.notFound) it else it.copy(video = video) }
@@ -498,7 +500,7 @@ class ChannelViewModel @Inject constructor(
         _earlier.value = EarlierState.Idle
         feed.reducer.me = session.account?.login // before the history, whose mentions are marked with it
         loadHistory(channelId)
-        system("Joining chat…")
+        system(AppTexts.get(R.string.line_joining))
         chatChannelId = channelId
         viewModelScope.launch { moderates.value = catching { modRoles.canModerate(channelId) }.orElse { false } }
         // Out of sight for longer than the setting already: joined when the app is back (see init).
@@ -581,10 +583,10 @@ class ChannelViewModel @Inject constructor(
     private fun insertHistory(history: History) {
         val fresh = fresh(history.lines, history.notices)
         val note = when {
-            fresh.isEmpty() && history.failed -> "Couldn't load earlier messages"
+            fresh.isEmpty() && history.failed -> AppTexts.get(R.string.line_earlier_failed)
             fresh.isEmpty() -> return
-            history.sources == setOf(PastChat.Source.Phone) -> "Earlier messages (kept on this device)"
-            else -> "Earlier messages"
+            history.sources == setOf(PastChat.Source.Phone) -> AppTexts.get(R.string.line_earlier_phone)
+            else -> AppTexts.get(R.string.line_earlier)
         }
         lines.addAll(0, fresh + ChatLine.System("h:" + counter++, note))
     }
@@ -650,7 +652,7 @@ class ChannelViewModel @Inject constructor(
 
     /** Puts this channel into the multi-view, then [open]s it (or says it's full). */
     fun addToMultiView(open: () -> Unit) = viewModelScope.launch {
-        if (multiStreams.add(login)) open() else system("Multi-view is full (4 streams)", important = true)
+        if (multiStreams.add(login)) open() else system(AppTexts.get(R.string.multi_full), important = true)
     }
     fun jumpToLive() = nowPlaying.send(PlayerCommand.JumpToLive)
 
@@ -703,11 +705,11 @@ class ChannelViewModel @Inject constructor(
                 sentReply(parent, me.userId)
             } else {
                 slowModes.refused(channel.id, "${result.dropReason?.code} ${result.dropText}")
-                system("Not sent: ${result.dropText}", important = true)
+                system(AppTexts.get(R.string.line_not_sent, result.dropText), important = true)
             }
             result.isSent
         }.orElse { e ->
-            system("Not sent: ${e.message}", important = true)
+            system(AppTexts.get(R.string.line_not_sent, e.message.orEmpty()), important = true)
             false
         }
     }
@@ -715,7 +717,7 @@ class ChannelViewModel @Inject constructor(
     /** /me [body]: sent over chat IRC, as a reply when one is open (see MeCommand). */
     private suspend fun sendMe(channelLogin: String, body: String, myId: String): Boolean {
         if (body.isEmpty()) {
-            system("Usage: /me <message>", important = true)
+            system(AppTexts.get(R.string.line_me_usage), important = true)
             return false
         }
         val parent = _state.value.replyTo
@@ -723,7 +725,7 @@ class ChannelViewModel @Inject constructor(
         val channelId = _state.value.user?.id
         if (problem != null) {
             if (channelId != null) slowModes.refused(channelId, problem)
-            system("Not sent: $problem", important = true)
+            system(AppTexts.get(R.string.line_not_sent, problem), important = true)
             return false
         }
         if (channelId != null) slowModes.sent(channelId)
@@ -751,4 +753,12 @@ class ChannelViewModel @Inject constructor(
         const val RERESOLVE_DELAY_MS = 300L
         const val LIVE_VIEWERS_FRESH_MS = 2 * 60_000L
     }
+}
+
+/** Why a stream doesn't play, in the user's language as far as the app has the words. */
+private fun playbackFailure(e: Exception): String = when (e) {
+    is PlaybackException.NotFound -> AppTexts.get(R.string.no_channel_called, e.login)
+    is PlaybackException.Forbidden -> AppTexts.get(R.string.reason_refused_playback, e.reason)
+    is PlaybackException.ProxyFailed -> AppTexts.get(R.string.reason_proxy, e.reason)
+    else -> e.message ?: AppTexts.get(R.string.reason_cant_play)
 }

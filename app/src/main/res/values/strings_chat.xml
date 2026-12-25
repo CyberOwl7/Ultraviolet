@@ -102,11 +102,17 @@
     <string name="streak_notify_lurk">Lurk</string>
     <string name="streak_recheck_text">Twitch hasn\'t confirmed your watch streak for this stream (the streak count hasn\'t gone up): watch a bit more to be sure.</string>
     <string name="streak_recheck_text_lurk">Twitch hasn\'t confirmed your watch streak for this stream (the streak count hasn\'t gone up). Lurk plays it muted in the lowest quality: still uses data and battery for as long as it runs.</string>
-    <string name="streak_kept_chat">You kept your watch streak here: +%1$d bonus points</string>
+    <plurals name="streak_kept_chat">
+        <item quantity="one">You kept your watch streak here: +%1$d bonus point</item>
+        <item quantity="other">You kept your watch streak here: +%1$d bonus points</item>
+    </plurals>
     <string name="streak_kept_channel_name">Watch streaks kept</string>
     <string name="streak_kept_title">Watch streak kept in %1$s</string>
     <string name="streak_kept_title_any">Watch streak kept</string>
-    <string name="streak_kept_text">Twitch gave you %1$d bonus channel points for it.</string>
+    <plurals name="streak_kept_text">
+        <item quantity="one">Twitch gave you %1$d bonus channel point for it.</item>
+        <item quantity="other">Twitch gave you %1$d bonus channel points for it.</item>
+    </plurals>
     <!-- Watch streak status (Following page) and saving a missed streak -->
     <string name="streak_status_kept">Streak kept</string>
     <string name="streak_status_unconfirmed">Streak not confirmed</string>
@@ -273,7 +279,10 @@
     <string name="chat_search">Search chat</string>
     <string name="chat_search_hint">Words, or from:name</string>
     <string name="chat_search_help">Searches this channel\'s chat kept on the phone (up to 3,000 messages). All words must be in a message; from:name keeps one chatter\'s.</string>
-    <string name="chat_search_none">Nothing found in %1$d messages.</string>
+    <plurals name="chat_search_none">
+        <item quantity="one">Nothing found in %1$d message.</item>
+        <item quantity="other">Nothing found in %1$d messages.</item>
+    </plurals>
     <string name="chat_search_no_log">Chat isn\'t kept on the phone (Settings › Chat › Chat history), so there is nothing to search.</string>
     <string name="settings_chat_text_size_title">Chat text size</string>
     <string name="settings_chat_filters">Highlights and filters</string>

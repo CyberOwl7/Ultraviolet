@@ -16,6 +16,7 @@ import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.randomHexId
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -384,7 +385,7 @@ class ViewerGql(
             when {
                 error != null && isIntegrity(error) -> ShareResult.IntegrityRequired
                 error != null -> ShareResult.Failed(error)
-                result?.obj("milestone") == null -> ShareResult.Failed("Twitch didn't confirm the share")
+                result?.obj("milestone") == null -> ShareResult.Failed(CoreText.SHARE_NOT_CONFIRMED())
                 else -> ShareResult.Shared
             }
         }
@@ -586,8 +587,8 @@ class ViewerGql(
             val data = query(mutation, token, integrityToken, variables)
             val payload = data.obj(field)
             when {
-                payload == null -> IdentityResult.Failed("No answer from Twitch")
-                payload.bool("isSuccessful") == false -> IdentityResult.Failed("Twitch didn't take it")
+                payload == null -> IdentityResult.Failed(CoreText.NO_ANSWER())
+                payload.bool("isSuccessful") == false -> IdentityResult.Failed(CoreText.NOT_TAKEN())
                 else -> {
                     answer = data
                     IdentityResult.Done
@@ -609,7 +610,7 @@ class ViewerGql(
                     put("messageID", messageId)
                 }
             }
-            val code = data.obj("deleteChatMessage")?.str("responseCode") ?: "No answer from Twitch"
+            val code = data.obj("deleteChatMessage")?.str("responseCode") ?: CoreText.NO_ANSWER()
             code.takeIf { it != "SUCCESS" }
         }
 
@@ -744,7 +745,7 @@ class ViewerGql(
          * with [emoteId] (the chosen one) or, for a random one, the emote Twitch names if it does.
          */
         fun parsePowerUp(data: JsonObject, field: String, emoteId: String?): RedeemResult {
-            val payload = data.obj(field) ?: return RedeemResult.Failed("No answer from Twitch")
+            val payload = data.obj(field) ?: return RedeemResult.Failed(CoreText.NO_ANSWER())
             val code = payload.obj("error")?.str("code")
             val won = (payload.obj("emote") ?: payload.obj("unlockedEmote"))?.let { e -> e.str("id")?.let { it to e.str("token") } }
             return when {
@@ -793,7 +794,7 @@ class ViewerGql(
         fun newTransactionId(): String = randomHexId()
 
         fun parseRedeem(data: JsonObject): RedeemResult {
-            val payload = data.obj("redeemCommunityPointsCustomReward") ?: return RedeemResult.Failed("No answer from Twitch")
+            val payload = data.obj("redeemCommunityPointsCustomReward") ?: return RedeemResult.Failed(CoreText.NO_ANSWER())
             val code = payload.obj("error")?.str("code")
             return when {
                 code == null -> RedeemResult.Redeemed

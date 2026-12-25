@@ -6,6 +6,8 @@ import app.ultraviolet.twitch.chat.NoticeInfo
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.stream.StreamEvent
+import app.ultraviolet.twitch.text.CoreCount
+import app.ultraviolet.twitch.text.CoreText
 import java.time.Instant
 
 /**
@@ -44,8 +46,6 @@ abstract class CardMaker(private val channelId: String, protected val now: () ->
         ),
     )
 
-    protected fun count(n: Long, what: String): String = "%,d ".format(java.util.Locale.ROOT, n) + if (n == 1L) what else what + "s"
-
     private companion object {
         const val REMEMBERED = 1_000
     }
@@ -67,7 +67,7 @@ class LiveEventCards(channelId: String, now: () -> Long = System::currentTimeMil
         is LiveEvent.HypeTrainChanged -> hypeTrain(event.train)
         is LiveEvent.HypeTrainNews -> hypeTrainNews(event)
         is LiveEvent.Pinned -> pinned(event.pin)
-        is LiveEvent.Unpinned -> card(NoticeCategory.PIN, "unpin-${event.pinId}", "Message unpinned")
+        is LiveEvent.Unpinned -> card(NoticeCategory.PIN, "unpin-${event.pinId}", CoreText.MESSAGE_UNPINNED())
         else -> null
     }
 
@@ -78,9 +78,9 @@ class LiveEventCards(channelId: String, now: () -> Long = System::currentTimeMil
         val gone = "raid-${raid.id}"
         val off = "$gone-off"
         val (id, text) = when (event) {
-            is RaidEvent.Update -> if (isTold(gone) || isTold(off)) return null else "$gone-start" to "A raid to ${raid.targetName} is about to start"
-            is RaidEvent.Go -> gone to "Raiding ${raid.targetName} with ${count(raid.viewers.toLong(), "viewer")}"
-            is RaidEvent.Cancelled -> off to "The raid to ${raid.targetName} was called off"
+            is RaidEvent.Update -> if (isTold(gone) || isTold(off)) return null else "$gone-start" to CoreText.RAID_ABOUT_TO_START(raid.targetName)
+            is RaidEvent.Go -> gone to CoreCount.RAIDING(raid.viewers, raid.targetName)
+            is RaidEvent.Cancelled -> off to CoreText.RAID_CALLED_OFF(raid.targetName)
         }
         return card(NoticeCategory.RAID_OUT, id, text, userId = raid.targetId, login = raid.targetLogin, name = raid.targetName)
     }
@@ -88,16 +88,16 @@ class LiveEventCards(channelId: String, now: () -> Long = System::currentTimeMil
     private fun pinned(p: PinnedChat): ChatEvent.Notice? {
         val by = p.pinnedBy.ifBlank { null }
         val text = when {
-            p.type == "PAID" -> "Hype Chat pinned"
-            by != null -> "Message pinned by $by"
-            else -> "Message pinned"
+            p.type == "PAID" -> CoreText.HYPE_CHAT_PINNED()
+            by != null -> CoreText.MESSAGE_PINNED_BY(by)
+            else -> CoreText.MESSAGE_PINNED()
         }
         return card(NoticeCategory.PIN, "pin-${p.id}", text, listOf(p.senderName, p.text).filter { it.isNotBlank() }.joinToString(": "))
     }
 
     /** Shoutouts come once each: never held back. */
     fun of(s: Shoutout): ChatEvent.Notice = notice(
-        NoticeCategory.SHOUTOUT, "shoutout-${s.id}", "Shoutout to ${s.targetName}",
+        NoticeCategory.SHOUTOUT, "shoutout-${s.id}", CoreText.SHOUTOUT_TO(s.targetName),
         userId = s.targetId, login = s.targetLogin, name = s.targetName, params = mapOf("by" to s.byLogin),
     )
 
@@ -105,16 +105,15 @@ class LiveEventCards(channelId: String, now: () -> Long = System::currentTimeMil
         val start = "poll-${p.id}-start"
         val end = "poll-${p.id}-end"
         return when (p.status) {
-            "ACTIVE" -> if (isTold(end)) null else card(NoticeCategory.POLL, start, "Poll: ${p.title}", p.choices.joinToString(" · ") { it.title })
+            "ACTIVE" -> if (isTold(end)) null else card(NoticeCategory.POLL, start, CoreText.POLL(p.title), p.choices.joinToString(" · ") { it.title })
             "COMPLETED", "TERMINATED" -> {
                 val most = p.choices.maxOfOrNull { it.votes } ?: 0
-                val detail = if (most == 0) "No votes" else {
+                val detail = if (most == 0) CoreText.NO_VOTES() else {
                     val winners = p.choices.filter { it.votes == most }
                     val share = percent(most.toLong(), p.totalVotes.toLong())
-                    (if (winners.size > 1) "Tie: " else "Winner: ") + winners.joinToString(", ") { it.title } +
-                        " ($share%, ${count(most.toLong(), "vote")}" + (if (winners.size > 1) " each)" else ")")
+                    (if (winners.size > 1) CoreCount.POLL_TIE else CoreCount.POLL_WINNER)(most, winners.joinToString(", ") { it.title }, share)
                 }
-                card(NoticeCategory.POLL, end, "Poll ended: ${p.title}", detail)
+                card(NoticeCategory.POLL, end, CoreText.POLL_ENDED(p.title), detail)
             }
             else -> null // archived (after its result) or removed by Twitch
         }
@@ -126,19 +125,19 @@ class LiveEventCards(channelId: String, now: () -> Long = System::currentTimeMil
         val over = isTold(id("end"))
         return when (p.status) {
             "ACTIVE" -> if (over || isTold(id("locked"))) null
-            else card(NoticeCategory.PREDICTION, id("start"), "Prediction: ${p.title}", p.outcomes.joinToString(" · ") { it.title })
+            else card(NoticeCategory.PREDICTION, id("start"), CoreText.PREDICTION(p.title), p.outcomes.joinToString(" · ") { it.title })
             "LOCKED" -> if (over) null else card(
-                NoticeCategory.PREDICTION, id("locked"), "Prediction closed: ${p.title}",
-                p.outcomes.joinToString(" · ") { o -> o.title + if (total > 0) " ${percent(o.channelPoints, total)}%" else "" },
+                NoticeCategory.PREDICTION, id("locked"), CoreText.PREDICTION_CLOSED(p.title),
+                p.outcomes.joinToString(" · ") { o -> if (total > 0) CoreText.OUTCOME_SHARE(o.title, percent(o.channelPoints, total)) else o.title },
             )
             "RESOLVED" -> {
                 val winner = p.outcomes.firstOrNull { it.id == p.winningOutcomeId }
                 card(
-                    NoticeCategory.PREDICTION, id("end"), "Prediction result: ${p.title}",
-                    winner?.let { w -> w.title + if (w.users > 0) " · ${count(total, "point")} to ${count(w.users.toLong(), "viewer")}" else "" }.orEmpty(),
+                    NoticeCategory.PREDICTION, id("end"), CoreText.PREDICTION_RESULT(p.title),
+                    winner?.let { w -> if (w.users > 0) CoreCount.PREDICTION_PAID(w.users, w.title, CoreCount.POINTS(total)) else w.title }.orEmpty(),
                 )
             }
-            "CANCELED" -> card(NoticeCategory.PREDICTION, id("end"), "Prediction canceled, points refunded: ${p.title}")
+            "CANCELED" -> card(NoticeCategory.PREDICTION, id("end"), CoreText.PREDICTION_CANCELED(p.title))
             else -> null // being resolved or canceled: the next message says how it went
         }
     }
@@ -150,13 +149,13 @@ class LiveEventCards(channelId: String, now: () -> Long = System::currentTimeMil
             val start = "hype-${t.id}-start"
             val seen = train?.takeIf { it.id == t.id && isTold(start) }
             train = t
-            if (seen == null) return card(NoticeCategory.HYPE_TRAIN, start, if (t.level > 1) "Hype Train at level ${t.level}" else "Hype Train started")
-            return if (t.level > seen.level) card(NoticeCategory.HYPE_TRAIN, "hype-${t.id}-${t.level}", "Hype Train reached level ${t.level}") else null
+            if (seen == null) return card(NoticeCategory.HYPE_TRAIN, start, if (t.level > 1) CoreText.HYPE_TRAIN_AT_LEVEL(t.level) else CoreText.HYPE_TRAIN_STARTED())
+            return if (t.level > seen.level) card(NoticeCategory.HYPE_TRAIN, "hype-${t.id}-${t.level}", CoreText.HYPE_TRAIN_REACHED_LEVEL(t.level)) else null
         }
         // The end carries no level: the last one heard of, if this train was seen running.
         val level = train?.takeIf { it.id == t.id }?.level
         train = null
-        return card(NoticeCategory.HYPE_TRAIN, end, if (level != null) "Hype Train ended at level $level" else "Hype Train ended")
+        return card(NoticeCategory.HYPE_TRAIN, end, if (level != null) CoreText.HYPE_TRAIN_ENDED_AT_LEVEL(level) else CoreText.HYPE_TRAIN_ENDED())
     }
 
     private fun percent(part: Long, whole: Long): Long = if (whole <= 0) 0 else Math.round(part * 100.0 / whole)
@@ -166,16 +165,16 @@ class LiveEventCards(channelId: String, now: () -> Long = System::currentTimeMil
         val which = train?.id ?: (now() / NEWS_AGAIN_MS).toString()
         return when (e.kind) {
             LiveEvent.HypeTrainNews.Kind.APPROACHING ->
-                card(NoticeCategory.HYPE_TRAIN, "hype-soon-${e.id.ifEmpty { which }}", "A Hype Train is about to start")
+                card(NoticeCategory.HYPE_TRAIN, "hype-soon-${e.id.ifEmpty { which }}", CoreText.HYPE_TRAIN_SOON())
             LiveEvent.HypeTrainNews.Kind.CONDUCTOR -> {
                 val what = when (e.source) {
-                    "SUBS" -> " with subs"
-                    "BITS" -> " with Bits"
-                    else -> ""
+                    "SUBS" -> CoreText.HYPE_TRAIN_LEADER_SUBS
+                    "BITS" -> CoreText.HYPE_TRAIN_LEADER_BITS
+                    else -> CoreText.HYPE_TRAIN_LEADER
                 }
-                card(NoticeCategory.HYPE_TRAIN, "hype-lead-$which-${e.source}-${e.userName}", "${e.userName} leads the Hype Train$what")
+                card(NoticeCategory.HYPE_TRAIN, "hype-lead-$which-${e.source}-${e.userName}", what(e.userName))
             }
-            LiveEvent.HypeTrainNews.Kind.READY_AGAIN -> card(NoticeCategory.HYPE_TRAIN, "hype-ready-$which", "The next Hype Train can start")
+            LiveEvent.HypeTrainNews.Kind.READY_AGAIN -> card(NoticeCategory.HYPE_TRAIN, "hype-ready-$which", CoreText.HYPE_TRAIN_READY())
         }
     }
 

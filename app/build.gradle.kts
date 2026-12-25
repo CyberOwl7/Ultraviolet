@@ -100,11 +100,16 @@ android {
         buildConfig = true
     }
 
+    // The app can show another language than the phone (language/AppLanguage): every install needs them all.
+    bundle.language.enableSplit = false
+
     testOptions.unitTests.isReturnDefaultValues = true
 
     lint {
         // targetSdk stays at 36 until the app has been tested against Android 17's behavior changes.
         disable += "OldTargetApi"
+        // A new text may go out before it is translated: the app shows it in English. As an error it would stop release builds.
+        informational += "MissingTranslation"
     }
 }
 

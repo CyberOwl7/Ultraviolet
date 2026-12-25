@@ -1,5 +1,7 @@
 package app.ultraviolet.ui.channel
 
+import app.ultraviolet.R
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.SharedChatSession
@@ -37,21 +39,21 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
             ChatEvent.Connected -> when (rooms[roomId]) {
                 is ChatStatus.Reconnecting -> {
                     set(roomId, ChatStatus.Reconnected(0))
-                    system("Reconnected to chat", false)
+                    system(AppTexts.get(R.string.line_reconnected), false)
                 }
                 ChatStatus.Connected, is ChatStatus.Reconnected -> Unit
                 else -> {
                     set(roomId, ChatStatus.Connected)
-                    system("Connected to chat", false)
+                    system(AppTexts.get(R.string.line_connected), false)
                 }
             }
             is ChatEvent.Reconnecting -> if (rooms[roomId] !is ChatStatus.Reconnecting) {
                 set(roomId, ChatStatus.Reconnecting(event.reason))
-                system("Chat disconnected (${event.reason}); reconnecting…", true)
+                system(AppTexts.get(R.string.line_disconnected, event.reason), true)
             }
             is ChatEvent.Problem -> system(event.text, true)
             is ChatEvent.Info -> system(event.text, false)
-            ChatEvent.ChatCleared -> system("Chat was cleared by a moderator", false)
+            ChatEvent.ChatCleared -> system(AppTexts.get(R.string.line_cleared), false)
             is ChatEvent.SharedChatChanged -> {
                 SharedChatSession.changeText(shared[roomId], event.session)?.let { system(it, false) }
                 shared[roomId] = event.session
@@ -61,7 +63,7 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
         val added = reducer.apply(event, roomId)
         if (event is ChatEvent.Backfill) {
             val filled = added.size
-            if (filled > 0) system(if (filled == 1) "1 missed message filled in" else "$filled missed messages filled in", false)
+            if (filled > 0) system(AppTexts.count(R.plurals.line_filled_in, filled, filled), false)
             if (rooms[roomId] is ChatStatus.Reconnected) set(roomId, ChatStatus.Reconnected(filled))
         }
         return added
@@ -69,8 +71,8 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
 
     /** The app closed the connection itself (too long out of sight): coming back counts as after a drop. */
     fun letGo(roomId: String? = null) {
-        set(roomId, ChatStatus.Reconnecting("In the background"))
-        system("Chat disconnected while the app was in the background", false)
+        set(roomId, ChatStatus.Reconnecting(AppTexts.get(R.string.line_in_background)))
+        system(AppTexts.get(R.string.line_disconnected_background), false)
     }
 
     /** [past] chat (message, deleted) as lines: filtered, highlighted and with its emotes ([resolve]), as live chat is. */

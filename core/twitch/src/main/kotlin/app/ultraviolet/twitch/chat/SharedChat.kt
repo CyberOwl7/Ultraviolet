@@ -5,6 +5,8 @@ import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.HelixData
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreCount
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -26,14 +28,17 @@ data class SharedChatSession(
     companion object {
         /** What a change of the session from [before] to [now] is as a line for chat, or null when nobody came or went. */
         fun changeText(before: SharedChatSession?, now: SharedChatSession?): String? {
-            fun names(list: List<Participant>) = list.map { it.name.ifBlank { it.login } }.filter { it.isNotBlank() }.joinToString(", ")
-            if (now == null) return "Shared Chat ended"
-            if (before == null || before.sessionId != now.sessionId) return "Shared Chat: " + names(now.participants).ifEmpty { "several channels" }
+            fun names(list: List<Participant>) = list.map { it.name.ifBlank { it.login } }.filter { it.isNotBlank() }
+            if (now == null) return CoreText.SHARED_CHAT_ENDED()
+            if (before == null || before.sessionId != now.sessionId) {
+                val all = names(now.participants)
+                return if (all.isEmpty()) CoreText.SHARED_CHAT_STARTED() else CoreText.SHARED_CHAT_WITH(all.joinToString(", "))
+            }
             val joined = names(now.participants.filter { it.id !in before.participantIds })
             val left = names(before.participants.filter { it.id !in now.participantIds })
             return listOfNotNull(
-                joined.takeIf { it.isNotEmpty() }?.let { "$it joined the Shared Chat" },
-                left.takeIf { it.isNotEmpty() }?.let { "$it left the Shared Chat" },
+                joined.takeIf { it.isNotEmpty() }?.let { CoreCount.SHARED_CHAT_JOINED(it.size, it.joinToString(", ")) },
+                left.takeIf { it.isNotEmpty() }?.let { CoreCount.SHARED_CHAT_LEFT(it.size, it.joinToString(", ")) },
             ).joinToString("; ").ifEmpty { null }
         }
     }

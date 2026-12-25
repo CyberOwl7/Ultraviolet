@@ -8,6 +8,7 @@ import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.playback.PlaybackResolver
 import app.ultraviolet.twitch.randomHexId
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
@@ -92,7 +93,7 @@ class GqlWhispers(
             SignedAnswer.NeedsIntegrity -> WhisperHistoryResult.NeedsIntegrity
             is SignedAnswer.Failed -> WhisperHistoryResult.Failed(answer.reason)
             is SignedAnswer.Data -> {
-                val data = answer.data ?: return WhisperHistoryResult.Failed("Twitch sent no data")
+                val data = answer.data ?: return WhisperHistoryResult.Failed(CoreText.NO_DATA())
                 val viewer = data.obj("currentUser")?.str("id") ?: return WhisperHistoryResult.WebLoginRejected
                 WhisperHistoryResult.Ok(viewer, read(viewer, data))
             }

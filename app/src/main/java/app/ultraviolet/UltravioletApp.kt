@@ -1,6 +1,7 @@
 package app.ultraviolet
 
 import android.app.Application
+import android.content.Context
 import android.os.Build
 import android.widget.Toast
 import app.ultraviolet.backup.PhoneBackup
@@ -8,6 +9,8 @@ import app.ultraviolet.debug.DebugLog
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.language.AppLanguage
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.notify.LiveCheckWorker
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -59,6 +62,17 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     @Inject lateinit var watchStreaks: app.ultraviolet.streaks.WatchStreaks
     @Inject @AppScope lateinit var scope: CoroutineScope
 
+    override fun attachBaseContext(base: Context) {
+        AppLanguage.load(base)
+        super.attachBaseContext(AppLanguage.wrap(base))
+        AppTexts.install(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.setFormats()
+    }
+
     override fun onCreate() {
         // A restore picked in Settings › Backup & restore: its DataStores go in place before any is opened.
         val backup = PhoneBackup.of(this)
@@ -81,6 +95,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
                 watchStreaks.scheduleWorker()
             }
         }
+        AppLanguage.handOver(this)
         // Settings › Debug: log network changes (see debug/DebugLog).
         DebugLog.watchNetwork(this)
         // Bandwidth and latency learned in earlier launches: the first stream starts where the network left off.

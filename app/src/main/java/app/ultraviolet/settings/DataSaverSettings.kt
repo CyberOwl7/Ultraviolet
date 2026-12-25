@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.ultraviolet.R
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.playback.NetworkMonitor
 import app.ultraviolet.storage.guardedDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -100,7 +102,7 @@ data class DataSaverDecision(
 }
 
 /** A request refused because Settings › Data saver cuts the connection on metered networks. */
-class DataSaverBlocked : IOException("Blocked by the data saver (metered connection)")
+class DataSaverBlocked : IOException(AppTexts.get(R.string.reason_data_saver))
 
 /** Settings › Data saver. A setting, not account data: logging out keeps it. */
 @Singleton

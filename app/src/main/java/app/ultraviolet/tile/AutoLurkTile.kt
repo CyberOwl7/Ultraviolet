@@ -2,12 +2,14 @@ package app.ultraviolet.tile
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
 import app.ultraviolet.R
+import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.BackgroundLurk
 import dagger.hilt.android.AndroidEntryPoint
@@ -33,6 +35,8 @@ class AutoLurkTile : TileService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var listening: Job? = null
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
     override fun onStartListening() {
         listening?.cancel()

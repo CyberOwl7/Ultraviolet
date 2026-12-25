@@ -31,7 +31,10 @@
     <string name="recommendations_empty">Nothing to recommend right now: none of your follows is live.</string>
     <string name="network_hint">People you reply to a lot in chat, and channels that raided you or that you raided. Learned on this device from now on.</string>
     <string name="network_empty">Nobody yet. Reply to someone in chat a few times, or raid or get raided, and they show up here.</string>
-    <string name="network_replies">%1$d replies</string>
+    <plurals name="network_replies">
+        <item quantity="one">%1$d reply</item>
+        <item quantity="other">%1$d replies</item>
+    </plurals>
     <string name="network_raided_you">raided you %1$d×</string>
     <string name="network_you_raided">you raided %1$d×</string>
 

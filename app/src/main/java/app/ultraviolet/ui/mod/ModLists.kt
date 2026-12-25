@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -161,14 +162,19 @@ fun ModListsSheet(channelId: String, onDismiss: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 560.dp)) {
-            PrimaryTabRow(selectedTabIndex = tab) {
+            val everyones = @Composable {
                 TextTab(R.string.mod_blocked_terms, tab == 0) { tab = 0 }
                 TextTab(R.string.mod_banned_list, tab == 1) { tab = 1 }
-                // Twitch lists VIPs and moderators only to the broadcaster.
-                if (state.ownChannel) {
+            }
+            // Twitch lists VIPs and moderators only to the broadcaster. Four names don't fit side by side in every language.
+            if (state.ownChannel) {
+                PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+                    everyones()
                     TextTab(R.string.mod_vips_list, tab == 2) { tab = 2 }
                     TextTab(R.string.mod_mods_list, tab == 3) { tab = 3 }
                 }
+            } else {
+                PrimaryTabRow(selectedTabIndex = tab) { everyones() }
             }
             state.error?.let {
                 if (state.loadFailed) ErrorNote(it, onRetry = { vm.load(channelId) }, Modifier.padding(16.dp, 8.dp))

@@ -189,6 +189,8 @@ In channels you moderate (or your own):
 
 ### Make it yours
 
+- **In your language:** Brazilian Portuguese, English, French, German, Russian, Spanish, Swedish and Ukrainian. It follows the
+  phone, or pick one in Settings › Appearance. Found a sentence that sounds wrong? Corrections are welcome.
 - Light, dark or system theme, wallpaper colours, **pure black** for OLED screens, fonts, text and screen size.
 - A Settings search, **backup and restore** of settings, lists, moderation notes and watch stats (with daily copies
   on the phone to go back to, and daily backups to a folder you choose), and a debug report you can share (secrets removed).

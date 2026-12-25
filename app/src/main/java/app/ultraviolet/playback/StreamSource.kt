@@ -1,6 +1,9 @@
 package app.ultraviolet.playback
 
+import androidx.annotation.StringRes
+import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.gql.AdFreeDecision
@@ -74,7 +77,7 @@ object StreamSource {
             if (!direct.authenticated) {
                 DebugLog.warn(TAG, "Twitch didn't accept the twitch.tv login for playback (${direct.loginRefusal}); anonymous stream")
                 notes += StreamNote(
-                    refusalNote(direct.loginRefusal),
+                    AppTexts.get(refusalNote(direct.loginRefusal)),
                     important = true,
                     action = NoteAction.Relogin.takeIf { direct.loginRefusal == LoginRefusal.Expired },
                 )
@@ -116,12 +119,12 @@ object StreamSource {
             }.orElse { e ->
                 if (e is PlaybackException.Offline) throw e
                 DebugLog.warn(TAG, "Proxy failed (${e.javaClass.simpleName}); playing directly from Twitch")
-                notes += StreamNote("Proxy didn't work (${e.message}); playing directly from Twitch", important = true)
+                notes += StreamNote(AppTexts.get(R.string.note_proxy_failed, e.message.orEmpty()), important = true)
                 null
             }
             if (viaProxy != null) {
                 DebugLog.log(TAG, "Playing through the proxy")
-                notes += StreamNote("Playing through your proxy")
+                notes += StreamNote(AppTexts.get(R.string.note_proxy_used))
                 return@coroutineScope ResolvedStream(viaProxy, notes)
             }
         }
@@ -129,26 +132,24 @@ object StreamSource {
     }
 
     /** What to tell the user when Twitch played the stream without their twitch.tv login, and what they can do. */
-    fun refusalNote(refusal: LoginRefusal?): String = when (refusal) {
-        LoginRefusal.Expired ->
-            "Your twitch.tv login has expired, so Turbo and subs don't apply: playing without it. Log in again to get them back"
-        LoginRefusal.Integrity ->
-            "Twitch wants an integrity check (only its own app can pass it) before it plays the stream as you: playing without your twitch.tv login, so ads are possible"
-        LoginRefusal.TokenProxy ->
-            "Asking through your token proxy, which never gets your twitch.tv login: Turbo and subs don't apply, ads are possible"
-        LoginRefusal.Other, null -> "Twitch didn't accept your twitch.tv login for playback; playing without it"
+    @StringRes
+    fun refusalNote(refusal: LoginRefusal?): Int = when (refusal) {
+        LoginRefusal.Expired -> R.string.note_login_expired
+        LoginRefusal.Integrity -> R.string.note_login_integrity
+        LoginRefusal.TokenProxy -> R.string.note_login_token_proxy
+        LoginRefusal.Other, null -> R.string.note_login_refused
     }
 
     private const val TAG = "playback"
     /** At most this long does a stream start wait for the website's subscription answer. */
     const val BENEFITS_WAIT_MS = 2_500L
 
-    fun adFreeNote(reason: AdFreeReason, viaProxyAvoided: Boolean): String {
+    private fun adFreeNote(reason: AdFreeReason, viaProxyAvoided: Boolean): String {
         val why = when (reason) {
-            AdFreeReason.Subscriber -> "Ad-free: you're subscribed"
-            AdFreeReason.Turbo -> "Ad-free: Turbo"
-            AdFreeReason.NoAds -> "Ad-free for your account"
+            AdFreeReason.Subscriber -> R.string.note_ad_free_subscriber
+            AdFreeReason.Turbo -> R.string.note_ad_free_turbo
+            AdFreeReason.NoAds -> R.string.note_ad_free_account
         }
-        return why + if (viaProxyAvoided) " · playing directly from Twitch, not through the proxy" else " · no ad blocking needed"
+        return AppTexts.get(if (viaProxyAvoided) R.string.note_ad_free_direct else R.string.note_ad_free_no_blocking, AppTexts.get(why))
     }
 }

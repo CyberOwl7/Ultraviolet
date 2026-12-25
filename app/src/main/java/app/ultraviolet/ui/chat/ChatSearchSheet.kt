@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -103,7 +104,7 @@ fun ChatSearchSheet(channelId: String, onDismiss: () -> Unit, vm: ChatSearchView
             when {
                 !state.keepsLog -> Note(stringResource(R.string.chat_search_no_log))
                 results == null -> Note(stringResource(R.string.chat_search_help))
-                results.isEmpty() -> Note(stringResource(R.string.chat_search_none, state.searched))
+                results.isEmpty() -> Note(pluralStringResource(R.plurals.chat_search_none, state.searched, state.searched))
                 else -> LazyColumn {
                     items(results, key = { it.id }) { m ->
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
