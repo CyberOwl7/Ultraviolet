@@ -8,6 +8,11 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.9.0-beta.2] – 2026-12-25
+
+### Fixed
+- **Back gesture:** swiping back from Catch up, Settings, a category and other pages moves the page off to the right with your finger, as the back arrow does. It used to shrink and vanish.
+
 ## [1.9.0-beta.1] – 2026-12-25
 
 ### Added
