@@ -8,6 +8,106 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.9.0-beta.1] – 2026-12-25
+
+### Added
+- **Ultraviolet in fourteen more languages:** Brazilian Portuguese, Chinese (simplified and traditional), French, German,
+  Italian, Japanese, Korean, Polish, Russian, Spanish, Swedish, Turkish and Ukrainian. It follows the phone's language.
+- **Language** in Settings › Appearance: Ultraviolet in another language than the phone. On Android 13 and later Android's
+  own per-app language setting shows the same choice.
+- A video on mobile data follows the **data saver** like a live stream: stopped with "Play anyway", capped, or sound only. Fully saved
+  videos always play.
+- When Android doesn't let the app watch a missed stream by itself, the notification says so right away and names the setting.
+- **Chat in step with the video.** When the stream runs further behind than usual, such as about 20 seconds in some ad
+  breaks, chat waits by the same amount, so it doesn't give away what comes next. A note over the chat says so, with
+  *Show now*. Never where you moderate; Settings › Chat turns it off.
+- **Slow mode countdown** on the send button: it shows the seconds until you can write again.
+- **Bring back what you sent:** with an empty chat box, the button at its end lists your last 20 messages to use again
+  (up and down do the same on a keyboard). They are kept in memory only.
+- **One queue for all channels you moderate:** Menu › Moderation › *All queues* has their held messages, unban requests
+  and suspicious users in one list.
+- **Mark users as suspicious:** monitor or restrict them from their user card, the suspicious users list or with
+  `/monitor` and `/restrict`. Needs logging in again once.
+- **Catch up:** a button on the Following page plays the best clips of your channels from since you last watched each of
+  them, one after another. Clips you have seen don't come back, and "I'm caught up" puts the rest away.
+- **Sort and filter Following:** live channels by viewers, start time, how much you watch them, name or category; only the
+  categories or languages you pick; and a search in names, titles, categories and tags. Offline channels sort too.
+- **Groups of channels:** make your own (friends, speedruns, music), show one with a tap on the Following page, or have the page
+  under your groups' headers. A channel's menu has "Groups…".
+- **Buttons on live notifications:** *Lurk* and *Listen* start right there without opening the app, *Multi-view* adds the channel
+  to your multi-view for later. The notifications show the streamer's picture too.
+- **Switch streams inside the player.** A new button in the player lists who's live: the channel you watched before this one,
+  the channels you follow, and more streams in the same category. In fullscreen it slides in from the side and fullscreen
+  stays on. When a stream ends in fullscreen the list opens by itself. It can also be put on a gesture ("Switch stream").
+- **Volume and quality for each channel.** What you set in the player stays with that channel, the quality separately for Wi-Fi
+  and mobile data. Settings › Playback can switch this off, set the volume for all other channels, and forget what was saved.
+- **Volume up to 300%** for quiet streamers. Above 100% the slider turns orange, and loud moments are held back so they don't
+  distort. It works in live streams, past videos and multi-view.
+- **Saved multi-view groups.** Save the streams on screen with their layout, sound and delays under a name, and open them again
+  from the multi-view's new ⋮ menu or from an empty multi-view, which also shows how many of a group are live.
+- **Line up streams** in the multi-view, for streams that show the same event: all of them play equally far behind live, and
+  − and + on each stream move it in steps of half a second until they match.
+- **Volume and "Switch stream" for each stream** in the multi-view's stream menu.
+- **Predictions and polls:** tap an outcome or a choice in the banner over the chat to put channel points on it or to vote, in
+  a single stream and in multi-view. The app always asks first, and the banner shows your own points, votes and winnings.
+- **Community goals:** a Goals tab in the rewards sheet, when the channel runs some, shows how far they are and lets you give points.
+- **Share your resub:** when Twitch has one of yours to announce, a banner over the chat offers it, with a message and your streak.
+- **Raids count you in:** going along with a raid now tells Twitch, so you count among the raiders.
+
+These need your twitch.tv login.
+- **Settings › Twitch check**: one tap tests follows, streams, chat, emotes, points, streaks, drops, Shouts, moderation and
+  more with your login, and shows what works and what Twitch refuses. Nothing on your account changes: follows, claims and
+  redeems are only rehearsed. The results can be shared without account or channel names.
+
+### Changed
+- Numbers, dates and shortened counts ("1.2K") are written the way the app's language writes them.
+- Rows of buttons that don't fit side by side go on below instead of being squeezed, and long page titles get smaller before
+  they are cut off.
+- **Auto-lurk** also runs in quiet hours set to "No notifications"; "No checks" still holds it back. It runs without the notification
+  permission too.
+- Stop on the lurk notification: a watch streak channel whose streak is still to keep may be lurked again after an hour.
+- **Video downloads** wait for Wi-Fi when the data saver has anything set for mobile data, or the day's limit is used up.
+- **Logging out** also removes watch stats, stream info presets, the Network list, schedule reminders and used rewards. A copy of
+  the lists and stats stays under Backup & restore.
+- "Log in again" refuses another account: log out first. "Continue without login" after an expired login forgets the twitch.tv and TV
+  logins too.
+- Follows, claims and cheers use the TV login only when it, the app's login and the twitch.tv login are one account.
+- User script rules without a domain run on twitch.tv only, no longer on payment pages.
+- The row with your points and the two list buttons always shows above chat when you are logged in.
+- Chat search goes through all 10,000 messages kept for a channel.
+- A stream without a network for 10 minutes stops while the app is out of sight, to save battery. The OBS remote disconnects after 5
+  minutes out of sight and comes back by itself.
+- **Auto-lurk**: a stream that failed to play while its streak is still to keep is tried again after 5 minutes, then 10, then every 30,
+  instead of always after 30.
+
+### Fixed
+- "1 replies", "1 messages" and other counts of one are written correctly.
+- Streams between two checks are found also for channels that keep no past broadcasts, and streams still to keep are lurked before the
+  check goes through the offline channels.
+- Downloads that lost their network go on by themselves, also with the app closed.
+- Points spent on another device or on twitch.tv change the balance right away.
+- A drop that couldn't be claimed says so. Turning off farming ends the running farm lurk at once.
+- A timeout from the chat history no longer strikes messages sent after it ended.
+- A chat opened in the moment Twitch moves the connection no longer stays silent.
+- Schedule reminders ask for the notification permission, move with the stream, and stay quiet when it was cancelled.
+- Restoring a backup no longer announces every channel that is live as having just started.
+- Top streams show in Browse also when the top categories don't load. Previews no longer push emotes out of the image cache.
+- OBS remote: addresses like `[fe80::1]:4455` work, and a first read that fails is tried again.
+- Rewards: buttons wait while a change is being saved, and all open redemptions are read, not only the first 50.
+- With "Cut the connection", nothing goes out on mobile data in the first moments after a start either.
+- After a logout, the old account's screens stop loading and the Live now widget is refreshed.
+- **"30 days" of a channel's clips** only had the first week of them.
+- An offline stream's message in the multi-view no longer lies over its name on a small tile.
+- **Menus in Settings open at their arrow** on the right, not at the left edge of the screen.
+
+### Developer
+- Texts that were written in the code (login, clips, network errors, notes when a stream starts, chat events, 7TV and Shared
+  Chat lines, the Twitch check) are string resources now; `core/twitch` lists its sentences in `text/CoreText.kt`. See *Texts
+  and languages* in `docs/DEVELOPMENT.md`.
+- The debug log tells refusals and failures by kind only (`DebugLog.reason`).
+- Reconnect waits start over only after a connection held for 30 seconds (`Reconnector`).
+- `ViewerGql.lastStreams` reads the last stream of up to 100 channels in one request.
+
 ## [1.8.45] – 2026-12-24
 
 ### Added
