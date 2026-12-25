@@ -1,5 +1,7 @@
 package app.ultraviolet.twitch.moderation
 
+import app.ultraviolet.twitch.helix.Suspicion
+
 /** A moderator chat command typed into the message box, e.g. `/timeout spammer 10m caps`. */
 sealed interface ChatCommand {
     data class Ban(val login: String, val reason: String?) : ChatCommand
@@ -7,6 +9,8 @@ sealed interface ChatCommand {
     /** Also ends a timeout (/untimeout). */
     data class Unban(val login: String) : ChatCommand
     data class Warn(val login: String, val reason: String) : ChatCommand
+    /** Marks a user as suspicious; [suspicion] null takes the mark off. */
+    data class Suspect(val login: String, val suspicion: Suspicion?) : ChatCommand
     /** [seconds] null turns slow mode off. */
     data class Slow(val seconds: Int?) : ChatCommand
     /** [minutes] null turns followers-only off; 0 means any follower. */
@@ -52,6 +56,10 @@ object ChatCommands {
         "timeout" to "/timeout <user> [duration] [reason]",
         "untimeout" to "/untimeout <user>",
         "warn" to "/warn <user> <reason>",
+        "monitor" to "/monitor <user>",
+        "unmonitor" to "/unmonitor <user>",
+        "restrict" to "/restrict <user>",
+        "unrestrict" to "/unrestrict <user>",
         "slow" to "/slow [seconds]",
         "slowoff" to "/slowoff",
         "followers" to "/followers [duration]",
@@ -107,6 +115,9 @@ object ChatCommands {
                 val reason = after(1) ?: return usage()
                 ok(ChatCommand.Warn(login, reason))
             }
+            "monitor" -> user(0)?.let { ok(ChatCommand.Suspect(it, Suspicion.Monitored)) } ?: usage()
+            "restrict" -> user(0)?.let { ok(ChatCommand.Suspect(it, Suspicion.Restricted)) } ?: usage()
+            "unmonitor", "unrestrict" -> user(0)?.let { ok(ChatCommand.Suspect(it, null)) } ?: usage()
             "slow" -> {
                 val seconds = args.getOrNull(0)?.let { parseDuration(it, 1) ?: return usage() } ?: DEFAULT_SLOW_SECONDS
                 if (seconds !in 3..120) usage() else ok(ChatCommand.Slow(seconds))

@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.mod
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AllInbox
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
@@ -17,6 +19,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
@@ -32,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -45,6 +51,7 @@ import app.ultraviolet.ui.common.LiveBadge
 import app.ultraviolet.ui.common.ToTopEffect
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.home.HomeSection
+import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.nav.cardScreen
 import app.ultraviolet.R
 import app.ultraviolet.twitch.helix.UnbanRequest
@@ -64,6 +71,12 @@ fun NavGraphBuilder.moderationGraph(nav: NavController) {
         ModerationScreen(
             onBack = { nav.popBackStack() },
             openChannel = { nav.navigate(ModChannelRoute(it.id, it.login, it.name)) { launchSingleTop = true } },
+        )
+    }
+    cardScreen<AllQueuesRoute> {
+        AllQueuesScreen(
+            onBack = { nav.popBackStack() },
+            openChat = { login -> nav.navigate(ChannelRoute(login)) { launchSingleTop = true } },
         )
     }
     cardScreen<ModChannelRoute> {
@@ -100,6 +113,17 @@ fun ModerationScreen(
             val list = rememberLazyListState()
             if (embedded) ToTopEffect(HomeSection.Mod, list)
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(8.dp)) {
+                // With one channel, its own page has the same.
+                if (state.channels.size > 1) item(key = "all") {
+                    val openAll = LocalAppActions.current.openModQueues
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.mod_all_queues)) },
+                        supportingContent = { Text(stringResource(R.string.mod_all_queues_summary)) },
+                        leadingContent = { Icon(Icons.Default.AllInbox, null, tint = MaterialTheme.colorScheme.primary) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = openAll),
+                    )
+                }
                 items(state.channels, key = { it.id }) { c ->
                     LaunchedEffect(c.id) { follow.wantAvatar(c.id, c.login) }
                     ChannelRow(
@@ -171,7 +195,7 @@ fun ModChannelScreen(onBack: () -> Unit, openChat: (String) -> Unit, vm: ModQueu
                     0 -> AutoModQueue(feed.autoMod, vm::resolveAutoMod)
                     1 -> UnbanRequestQueue(feed.unbanRequests, feed.unbanRequestsLoaded, onResolve = { r, approve -> unbanDecision = r to approve })
                     2 -> ModLog(feed.log)
-                    else -> SuspiciousList(feed.suspicious, onBan = { banTarget = it })
+                    else -> SuspiciousList(feed.suspicious, onBan = { banTarget = it }, onMark = { s, to -> vm.setSuspicion(s.user.id, s.user.display, to) })
                 }
             }
         }

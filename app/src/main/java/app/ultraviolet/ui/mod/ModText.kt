@@ -29,6 +29,7 @@ sealed interface ModText {
 /** One clear sentence for a failed moderation call, with Twitch's own words where they help. */
 fun describe(context: Context, error: ModError): String = when (error) {
     is ModError.NoPermission -> context.getString(R.string.mod_error_permission)
+    is ModError.NeedsLogin -> context.getString(R.string.mod_error_needs_login)
     is ModError.Protected -> context.getString(R.string.mod_error_protected)
     is ModError.AlreadyBanned -> context.getString(R.string.mod_error_already_banned)
     is ModError.NotBanned -> context.getString(R.string.mod_error_not_banned)

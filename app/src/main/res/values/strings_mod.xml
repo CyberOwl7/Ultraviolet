@@ -115,7 +115,7 @@
     <string name="mod_error_other">Twitch said: %1$s</string>
 
     <!-- Chat commands -->
-    <string name="mod_cmd_unknown">Unknown command %1$s. Commands: /me; moderators: /ban, /timeout, /unban, /warn, /slow, /followers, /subscribers, /emoteonly, /uniquechat, /shield, /clear, /announce; your own channel: /raid, /unraid, /vip, /unvip, /mod, /unmod. Start with // to send a message that begins with a slash.</string>
+    <string name="mod_cmd_unknown">Unknown command %1$s. Commands: /me; moderators: /ban, /timeout, /unban, /warn, /monitor, /restrict, /slow, /followers, /subscribers, /emoteonly, /uniquechat, /shield, /clear, /announce; your own channel: /raid, /unraid, /vip, /unvip, /mod, /unmod. Start with // to send a message that begins with a slash.</string>
     <string name="mod_cmd_usage">Usage: %1$s</string>
     <string name="mod_cmd_not_mod">Commands only work in channels you moderate.</string>
     <string name="mod_cmd_no_such_user">There\'s no Twitch user called %1$s.</string>

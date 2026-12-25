@@ -47,7 +47,8 @@ enum class AdBreakMode {
 /**
  * An ad break in the stream that is playing. [atLiveEdge]: what plays in it is as close to live as the stream itself
  * (the ad-free copy has the segments still being made too), so the distance to live needn't grow for it.
- * [recording]: the break is filled from the stream's recording, which is around 20 s behind live.
+ * [recording]: the break is filled from the stream's recording, which is around 20 s behind live;
+ * [recordingBehindMs]: how much older it is than its times say, when known.
  */
 data class AdBreak(
     val endsAtMillis: Long?,
@@ -56,6 +57,7 @@ data class AdBreak(
     val backupQuality: String?,
     val atLiveEdge: Boolean = false,
     val recording: Boolean = false,
+    val recordingBehindMs: Long? = null,
 ) {
     val blocked: Boolean get() = mode != AdBreakMode.Playing
 }
@@ -421,6 +423,7 @@ class AdBlocker @Inject constructor(
                 endOf(scan.adBreakEndsAt?.toEpochMilli()), scan.rollType, mode, backup?.variant?.name ?: recordingQuality,
                 atLiveEdge = mode == AdBreakMode.Replaced && !splice.onRecording && behindEdge < BEHIND_EDGE_PLAYLISTS,
                 recording = splice.onRecording,
+                recordingBehindMs = splice.recordingBehindMs,
             )
         } else if (scan.liveSegments > 0 && _adBreak.value != null) {
             endBreak()

@@ -65,6 +65,7 @@ fun UserCardSheet(
     val messages by vm.cardMessages.collectAsStateWithLifecycle()
     val count by vm.cardMessageCount.collectAsStateWithLifecycle()
     val notes by vm.cardNotes.collectAsStateWithLifecycle()
+    val feed by vm.feed.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     var note by rememberSaveable(card.userId) { mutableStateOf("") }
     /** The note to delete, once that is confirmed. */
@@ -130,6 +131,7 @@ fun UserCardSheet(
                     OutlinedButton(onClick = { dialog = BAN }) { Text(stringResource(R.string.mod_ban)) }
                     OutlinedButton(onClick = { vm.unban(card.userId, name) }) { Text(stringResource(R.string.mod_unban)) }
                     OutlinedButton(onClick = { dialog = WARN }) { Text(stringResource(R.string.mod_warn)) }
+                    SuspicionButton(feed.suspicions[card.userId], known = card.userId in feed.suspicions) { vm.setSuspicion(card.userId, name, it) }
                     card.message?.takeIf { it.userId == card.userId }?.let { m ->
                         OutlinedButton(onClick = { vm.delete(m) }) { Text(stringResource(R.string.delete)) }
                     }

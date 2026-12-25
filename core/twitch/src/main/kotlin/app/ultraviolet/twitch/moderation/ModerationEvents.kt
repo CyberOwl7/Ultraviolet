@@ -21,9 +21,10 @@ sealed interface ModFeedEvent {
  * subscriptions, so Twitch sees each one once.
  */
 class ModerationEvents(private val eventSub: EventSubClient) {
-    fun events(channelId: String, moderatorId: String): Flow<ModFeedEvent> {
+    /** [types]: type to version (see [ModTypes]). */
+    fun events(channelId: String, moderatorId: String, types: Map<String, String> = ModTypes.all): Flow<ModFeedEvent> {
         val condition = mapOf("broadcaster_user_id" to channelId, "moderator_user_id" to moderatorId)
-        val specs = ModTypes.all.map { (type, version) -> SubscriptionSpec(type, version, condition) }
+        val specs = types.map { (type, version) -> SubscriptionSpec(type, version, condition) }
         return eventSub.subscribe(specs).mapNotNull { event ->
             when (event) {
                 EventSubEvent.Subscribed -> ModFeedEvent.Connected

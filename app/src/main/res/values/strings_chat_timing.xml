@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chat waits for a video that is further behind live than usual -->
+    <string name="settings_chat_in_step">Keep chat in step with the video</string>
+    <string name="settings_chat_in_step_summary">When the stream runs further behind than usual, such as about 20 seconds in some ad breaks, chat waits by the same amount so it doesn\'t give away what comes next. Never where you moderate</string>
+    <string name="chat_waits">Chat waits %1$d s for the video</string>
+    <string name="chat_waits_show_now">Show now</string>
+
+    <!-- Slow mode on the send button, and what the user sent lately -->
+    <string name="send_message_slow">Send a message (slow mode: %1$d s)</string>
+    <plurals name="slow_mode_wait">
+        <item quantity="one">Slow mode: you can write again in %1$d second</item>
+        <item quantity="other">Slow mode: you can write again in %1$d seconds</item>
+    </plurals>
+    <string name="sent_messages">Messages you sent</string>
+</resources>

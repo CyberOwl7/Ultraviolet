@@ -2,12 +2,15 @@ package app.ultraviolet.mod
 
 import android.content.Context
 import app.ultraviolet.R
+import app.ultraviolet.playback.NoteAction
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.ChatSettingsUpdate
 import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.Suspicion
 import app.ultraviolet.twitch.moderation.ChatCommand
 import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.twitch.moderation.CommandParse
+import app.ultraviolet.twitch.moderation.ModError
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.mod.describe
 import app.ultraviolet.ui.mod.formatDuration
@@ -16,7 +19,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** The answer to a chat command: a line for the chat, and whether the command went through (clears the input). */
-data class CommandReply(val ok: Boolean, val text: String)
+data class CommandReply(val ok: Boolean, val text: String, /** A button under it. */ val action: NoteAction? = null)
 
 /**
  * Runs Twitch-style moderator commands (/ban, /timeout, /slow, ...) typed into the chat box. Helix has no
@@ -29,6 +32,7 @@ class ChatCommandRouter @Inject constructor(
     private val helix: HelixClient,
     private val roles: ModRoles,
     private val actions: ModActions,
+    private val feeds: ModFeeds,
     private val session: app.ultraviolet.session.SessionStore,
 ) {
     suspend fun run(channelId: String, input: String): CommandReply {
@@ -65,6 +69,14 @@ class ChatCommandRouter @Inject constructor(
             is ChatCommand.Warn -> withUser(command.login) { id ->
                 actions.warn(channelId, id, command.reason).reply(R.string.mod_warned, command.login)
             }
+            is ChatCommand.Suspect -> withUser(command.login) { id ->
+                val done = when (command.suspicion) {
+                    Suspicion.Monitored -> R.string.mod_monitored
+                    Suspicion.Restricted -> R.string.mod_restricted
+                    null -> R.string.mod_unsuspected
+                }
+                feeds.setSuspicion(channelId, id, command.suspicion).reply(done, command.login)
+            }
             is ChatCommand.Slow -> settings(channelId, ChatSettingsUpdate(slowMode = command.seconds != null, slowModeSeconds = command.seconds))
             is ChatCommand.Followers -> settings(channelId, ChatSettingsUpdate(followerMode = command.minutes != null, followerModeMinutes = command.minutes))
             is ChatCommand.Subscribers -> settings(channelId, ChatSettingsUpdate(subscriberMode = command.on))
@@ -91,7 +103,7 @@ class ChatCommandRouter @Inject constructor(
 
     private fun ModResult<*>.reply(okText: Int, vararg args: Any): CommandReply = when (this) {
         is ModResult.Ok -> CommandReply(true, context.getString(okText, *args))
-        is ModResult.Failed -> CommandReply(false, describe(context, error))
+        is ModResult.Failed -> CommandReply(false, describe(context, error), NoteAction.Relogin.takeIf { error is ModError.NeedsLogin })
     }
 
     private fun fail(text: Int, vararg args: Any) = CommandReply(false, context.getString(text, *args))

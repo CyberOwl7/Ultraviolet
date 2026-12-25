@@ -1,5 +1,6 @@
 package app.ultraviolet.twitch
 
+import app.ultraviolet.twitch.helix.Suspicion
 import app.ultraviolet.twitch.moderation.ChatCommand
 import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.twitch.moderation.CommandParse
@@ -42,6 +43,15 @@ class ChatCommandsTest {
         assertEquals(ChatCommand.Timeout("u", 600, "caps lock"), ok("/timeout u caps lock"))
         assertTrue(ChatCommands.parse("/timeout u 3w") is CommandParse.Usage)
         assertTrue(ChatCommands.parse("/timeout u 0") is CommandParse.Usage)
+    }
+
+    @Test
+    fun `suspicious users`() {
+        assertEquals(ChatCommand.Suspect("u", Suspicion.Monitored), ok("/monitor @U"))
+        assertEquals(ChatCommand.Suspect("u", Suspicion.Restricted), ok("/restrict u"))
+        assertEquals(ChatCommand.Suspect("u", null), ok("/unmonitor u"))
+        assertEquals(ChatCommand.Suspect("u", null), ok("/unrestrict u"))
+        assertEquals("/restrict <user>", (ChatCommands.parse("/restrict") as CommandParse.Usage).usage)
     }
 
     @Test

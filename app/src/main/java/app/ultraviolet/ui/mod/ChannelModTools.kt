@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -93,15 +94,18 @@ fun ModSnackbarHost(snackbar: Flow<ModSnack>, modifier: Modifier = Modifier, clo
     val host = remember { SnackbarHostState() }
     val context = LocalContext.current
     val undo = stringResource(R.string.undo)
+    val relogin = stringResource(R.string.relogin_note_action)
+    val actions by rememberUpdatedState(app.ultraviolet.ui.nav.LocalAppActions.current)
     LaunchedEffect(snackbar) {
         snackbar.collectLatest { snack ->
+            val action = if (snack.relogin) relogin else undo.takeIf { snack.undo != null }
             val result = host.showSnackbar(
                 message = snack.text.resolve(context),
-                actionLabel = if (snack.undo != null) undo else null,
-                withDismissAction = closable && snack.undo == null,
-                duration = if (snack.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                actionLabel = action,
+                withDismissAction = closable && action == null,
+                duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short,
             )
-            if (result == SnackbarResult.ActionPerformed) snack.undo?.invoke()
+            if (result == SnackbarResult.ActionPerformed) if (snack.relogin) actions.openRelogin() else snack.undo?.invoke()
         }
     }
     SnackbarHost(host, modifier)

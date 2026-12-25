@@ -2,10 +2,12 @@ package app.ultraviolet.mod
 
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.twitch.helix.Suspicion
 import app.ultraviolet.twitch.helix.UnbanRequest
 import app.ultraviolet.twitch.moderation.ModError
 import app.ultraviolet.twitch.moderation.ModEvent
 import app.ultraviolet.twitch.moderation.ModFeedEvent
+import app.ultraviolet.twitch.moderation.ModTypes
 import app.ultraviolet.twitch.moderation.ModerationEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -33,6 +35,8 @@ data class ChannelModFeed(
     val unbanRequestsLoaded: Boolean = false,
     /** Messages from users Twitch flags as suspicious, newest first. */
     val suspicious: List<ModEvent.SuspiciousMessage> = emptyList(),
+    /** User ID -> how Twitch treats them (null: like anyone), of those it is known for: Twitch only tells it with an event. */
+    val suspicions: Map<String, Suspicion?> = emptyMap(),
     val shieldActive: Boolean? = null,
     /** EventSub types Twitch refused, with its reason (missing scope, not a mod any more...). */
     val problems: Map<String, String> = emptyMap(),
@@ -50,11 +54,18 @@ class ModFeeds @Inject constructor(
     private val session: SessionStore,
     @AppScope private val scope: CoroutineScope,
 ) {
+    /** Event types that are listened to together, for as long as someone needs them. */
+    private class Part(val types: Map<String, String>) {
+        var refs = 0
+        var job: Job? = null
+        var connected = false
+    }
+
     private class Feed {
         val state = MutableStateFlow(ChannelModFeed())
         val events = MutableSharedFlow<ModEvent>(extraBufferCapacity = 64)
-        var refs = 0
-        var job: Job? = null
+        val queues = Part(ModTypes.queues)
+        val rest = Part(ModTypes.all - ModTypes.queues.keys + (ModTypes.SUSPICIOUS_UPDATE to ModTypes.chatOnly.getValue(ModTypes.SUSPICIOUS_UPDATE)))
     }
 
     private val feeds = HashMap<String, Feed>()
@@ -66,25 +77,41 @@ class ModFeeds @Inject constructor(
     /** Every event as it arrives (for screens that react to them, e.g. chat mode changes). */
     fun events(channelId: String): SharedFlow<ModEvent> = feed(channelId).events.asSharedFlow()
 
-    /** Keeps [channelId]'s feed running until the calling coroutine is cancelled. */
-    suspend fun follow(channelId: String): Nothing {
+    /**
+     * Keeps [channelId]'s feed running until the calling coroutine is cancelled. [queuesOnly]: without the mod log and
+     * shield mode, for following many channels at once (Twitch limits how many events one connection can listen to).
+     */
+    suspend fun follow(channelId: String, queuesOnly: Boolean = false): Nothing {
         val feed = feed(channelId)
+        val parts = if (queuesOnly) listOf(feed.queues) else listOf(feed.queues, feed.rest)
         synchronized(feeds) {
-            feed.refs++
-            if (feed.job?.isActive != true) feed.job = scope.launch { run(channelId, feed) }
+            for (part in parts) {
+                part.refs++
+                if (part.job?.isActive != true) part.job = scope.launch { run(channelId, feed, part) }
+            }
+            showConnected(feed)
         }
         try {
             awaitCancellation()
         } finally {
             synchronized(feeds) {
-                feed.refs--
-                if (feed.refs <= 0) {
-                    feed.job?.cancel()
-                    feed.job = null
-                    feed.state.update { it.copy(connected = false) }
+                for (part in parts) {
+                    part.refs--
+                    if (part.refs > 0) continue
+                    part.job?.cancel()
+                    part.job = null
+                    part.connected = false
                 }
+                showConnected(feed)
             }
         }
+    }
+
+    /** Connected once all that is being followed is. Call with [feeds] locked. */
+    private fun showConnected(feed: Feed) {
+        val wanted = listOf(feed.queues, feed.rest).filter { it.refs > 0 }
+        val connected = wanted.isNotEmpty() && wanted.all { it.connected }
+        feed.state.update { it.copy(connected = connected) }
     }
 
     /** Reloads the pending unban requests from Twitch. */
@@ -107,6 +134,13 @@ class ModFeeds @Inject constructor(
         return r
     }
 
+    /** Marks [userId] as suspicious, or takes the mark off ([suspicion] null). */
+    suspend fun setSuspicion(channelId: String, userId: String, suspicion: Suspicion?): ModResult<Unit> {
+        val r = actions.setSuspicion(channelId, userId, suspicion)
+        if (r is ModResult.Ok) feed(channelId).state.update { it.withSuspicion(userId, suspicion) }
+        return r
+    }
+
     /** It is dealt with: now, or by someone else before. */
     private val ModResult<*>.settled: Boolean
         get() = when (this) {
@@ -114,18 +148,22 @@ class ModFeeds @Inject constructor(
             is ModResult.Failed -> error is ModError.Gone
         }
 
-    private suspend fun run(channelId: String, feed: Feed) {
+    private suspend fun run(channelId: String, feed: Feed, part: Part) {
         val me = session.account ?: return
         val refused = HashMap<String, String>() // since the last Connected, which follows them
-        events.events(channelId, me.userId).collect { e ->
+        events.events(channelId, me.userId, part.types).collect { e ->
             when (e) {
                 ModFeedEvent.Connected -> {
                     // What was refused before a reconnect may be allowed now.
                     val problems = refused.toMap()
                     refused.clear()
-                    feed.state.update { it.copy(connected = true, problems = it.problems.filterKeys { key -> key == UNBAN_REQUESTS } + problems) }
+                    feed.state.update { it.copy(problems = it.problems.filterKeys { key -> key !in part.types } + problems) }
+                    synchronized(feeds) {
+                        part.connected = part.refs > 0
+                        showConnected(feed)
+                    }
                     // Requests made while nobody listened don't arrive as events.
-                    scope.launch { loadUnbanRequests(channelId, feed) }
+                    if (part === feed.queues) scope.launch { loadUnbanRequests(channelId, feed) }
                 }
                 is ModFeedEvent.Failed -> {
                     refused[e.type] = e.reason
@@ -168,11 +206,21 @@ class ModFeeds @Inject constructor(
                 ),
             )
         is ModEvent.UnbanResolved -> s.copy(unbanRequests = s.unbanRequests.filterNot { it.id == e.requestId })
-        is ModEvent.SuspiciousMessage -> s.copy(suspicious = (listOf(e) + s.suspicious).take(MAX_LOG))
+        is ModEvent.SuspiciousMessage ->
+            s.copy(suspicious = (listOf(e) + s.suspicious).take(MAX_LOG), suspicions = s.suspicions + (e.user.id to suspicionOf(e.lowTrustStatus)))
+        is ModEvent.SuspicionChanged -> s.withSuspicion(e.user.id, suspicionOf(e.lowTrustStatus))
         is ModEvent.ShieldMode -> s.copy(shieldActive = e.active)
         // Only for chat (live/ChannelActivity asks for them); not among this feed's subscriptions.
-        is ModEvent.SuspicionChanged, is ModEvent.WarningAcknowledged, is ModEvent.AutoModSettingsChanged -> s
+        is ModEvent.WarningAcknowledged, is ModEvent.AutoModSettingsChanged -> s
     }
+
+    /** [userId] is treated so from now on, their messages in the list included. */
+    private fun ChannelModFeed.withSuspicion(userId: String, suspicion: Suspicion?) = copy(
+        suspicions = suspicions + (userId to suspicion),
+        suspicious = suspicious.map { if (it.user.id == userId) it.copy(lowTrustStatus = suspicion?.event ?: "none") else it },
+    )
+
+    private fun suspicionOf(lowTrustStatus: String): Suspicion? = Suspicion.entries.firstOrNull { it.event == lowTrustStatus }
 
     private companion object {
         const val MAX_LOG = 300

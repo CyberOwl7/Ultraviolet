@@ -19,13 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -140,8 +137,11 @@ internal fun ChatInput(
     val identityVm: ChatIdentityViewModel = hiltViewModel()
     val hasWebLogin by identityVm.hasWebLogin.collectAsStateWithLifecycle()
     var identityOpen by rememberSaveable { mutableStateOf(false) }
+    val slow by vm.slowMode.collectAsStateWithLifecycle()
+    val slowWait = rememberSlowWait(slow)
+    val sent by vm.sent.collectAsStateWithLifecycle()
     val send = {
-        if (!sending && value.text.isNotBlank()) {
+        if (!sending && value.text.isNotBlank() && !(slowWait > 0 && waitsForSlowMode(value.text))) {
             sending = true
             scope.launch {
                 val text = value.text
@@ -240,14 +240,20 @@ internal fun ChatInput(
             OutlinedTextField(
                 value = value,
                 onValueChange = { value = value.typed(it, vm.emotes, MAX_LENGTH) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).sentMessageKeys(value.text, sent) { value = inBox(it) },
                 shape = RoundedCornerShape(26.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     unfocusedBorderColor = Color.Transparent,
                 ),
-                placeholder = { Text(stringResource(R.string.send_message)) },
+                placeholder = {
+                    Text(
+                        if (slow.applies > 0) stringResource(R.string.send_message_slow, slow.applies) else stringResource(R.string.send_message),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                },
                 maxLines = 4,
                 // Shift on for each message's first letter, like other messaging apps (the user's choice, though a
                 // message that starts with a lowercase emote name needs Shift tapped off first).
@@ -259,17 +265,7 @@ internal fun ChatInput(
                     }
                 },
                 trailingIcon = {
-                    // Bright when there's something to send; dimmed as before otherwise.
-                    IconButton(
-                        onClick = { send() },
-                        enabled = !sending && value.text.isNotBlank(),
-                        colors = IconButtonDefaults.iconButtonColors(
-                            contentColor = MaterialTheme.colorScheme.primary,
-                            disabledContentColor = LocalContentColor.current.copy(alpha = 0.38f),
-                        ),
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send))
-                    }
+                    SendButton(value.text, sending, slowWait, slow.applies, sent, onSend = { send() }, onPick = { value = inBox(it) })
                 },
             )
         }

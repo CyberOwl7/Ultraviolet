@@ -84,8 +84,14 @@ object Scopes {
      */
     val chatEvents = listOf("moderator:read:shoutouts", "channel:read:charity", "moderator:read:automod_settings")
 
+    /**
+     * Marking users as suspicious where the user moderates. Asked for at login but not required, like [ircChat]: earlier
+     * logins lack it (no re-login banner), and the app says to log in again when it is needed.
+     */
+    val suspicion = listOf("moderator:manage:suspicious_users")
+
     /** What login asks Twitch for. */
-    val requested: List<String> = all + ircChat + chatColor + channelRoles + chatEvents
+    val requested: List<String> = all + ircChat + chatColor + channelRoles + chatEvents + suspicion
 
     /** The scopes in [all] that [granted] lacks; non-empty means the user should log in again. */
     fun missingFrom(granted: Collection<String>): List<String> = all.filterNot { it in granted }

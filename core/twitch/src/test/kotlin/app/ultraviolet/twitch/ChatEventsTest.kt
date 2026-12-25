@@ -149,6 +149,12 @@ class ChatEventsTest {
         assertEquals("Chat is now: followers only", modes("""{"follower_mode":true,"follower_mode_duration_minutes":0}"""))
     }
 
+    @Test fun `slow mode's seconds come with the chat modes`() {
+        fun info(json: String) = ChatParser.parse("channel.chat_settings.update", kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject, "") as ChatEvent.Info
+        assertEquals(30, info("""{"slow_mode":true,"slow_mode_wait_time_seconds":30}""").slowSeconds)
+        assertEquals(0, info("""{"slow_mode":false,"slow_mode_wait_time_seconds":null}""").slowSeconds)
+    }
+
     @Test fun `notice kinds from both protocols`() {
         assertEquals(NoticeCategory.COMMUNITY_GIFT, NoticeKinds.categoryOf("submysterygift"))
         assertEquals(NoticeCategory.GIFT, NoticeKinds.categoryOf("shared_chat_sub_gift"))

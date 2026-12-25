@@ -19,7 +19,10 @@ object ChatParser {
         ChatTypes.CLEAR_USER_MESSAGES -> event.str("target_user_id")?.let { ChatEvent.UserCleared(it) }
         ChatTypes.CLEAR -> ChatEvent.ChatCleared
         ChatTypes.NOTIFICATION -> notice(event, timestamp)
-        ChatTypes.SETTINGS -> ChatEvent.Info(chatModes(event))
+        ChatTypes.SETTINGS -> ChatEvent.Info(
+            chatModes(event),
+            slowSeconds = event.int("slow_mode_wait_time_seconds")?.takeIf { event.bool("slow_mode") == true } ?: 0,
+        )
         ChatTypes.OWN_MESSAGE_HOLD -> ChatEvent.Info("Your message is held until a moderator has looked at it")
         ChatTypes.OWN_MESSAGE_UPDATE -> ownMessageUpdate(event)?.let { ChatEvent.Info(it) }
         in SharedChatEvents.types -> ChatEvent.SharedChatChanged(SharedChatEvents.parse(subscriptionType, event))
