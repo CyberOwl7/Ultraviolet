@@ -160,15 +160,6 @@ class BackgroundLurk @Inject constructor(
         LurkPurpose.Balance, LurkPurpose.Drops -> false
     }
 
-    /** Streams of the watch streak list whose lurk the user stopped, and until when they are left alone. */
-    private val resting = java.util.concurrent.ConcurrentHashMap<String, Long>()
-
-    /** Streams not to lurk now, nor to remind of: the user stopped their lurk a little while ago ([stopAll]). */
-    fun restingStreams(now: Long = System.currentTimeMillis()): Set<String> {
-        resting.entries.removeIf { it.value < now }
-        return resting.keys.toSet()
-    }
-
     /** The lurks playing now, for [LurkPlan.slotFor]. */
     fun running(): List<RunningLurk> = _sessions.value.map { RunningLurk(it.channelId, it.purpose) }
 
@@ -223,14 +214,20 @@ class BackgroundLurk @Inject constructor(
         val slot = LurkPlan.slotForUser(stream.userId, running(), player.free()) ?: return UserLurk.Full
         // Found first: a stream that can't be played doesn't cut a running lurk short.
         val resolved = resolve(stream) ?: return UserLurk.Failed
-        if (slot is LurkSlot.Replace && !end(slot.channelIds)) return UserLurk.Failed
-        val key = BackgroundPlayer.lurkKey(stream.userId)
-        if (!player.claim(key, BackgroundPlayer.Owner.Lurk)) return UserLurk.Full
         var started = false
         try {
-            started = withContext(Dispatchers.Main) { play(stream, autoLurk.current(), LurkPurpose.User, resolved, tag = null, recheck = false) }
+            if (slot is LurkSlot.Replace && !end(slot.channelIds)) return UserLurk.Failed
+            val key = BackgroundPlayer.lurkKey(stream.userId)
+            if (!player.claim(key, BackgroundPlayer.Owner.Lurk)) return UserLurk.Full
+            try {
+                started = withContext(Dispatchers.Main) { play(stream, autoLurk.current(), LurkPurpose.User, resolved, tag = null, recheck = false) }
+            } finally {
+                if (!started) player.release(key)
+            }
         } finally {
-            if (!started) player.release(key)
+            // A lurk ended for this one and nothing took its place (also when the time for it ran out): the check goes
+            // on with it now, not in 15 minutes.
+            if (!started && slot is LurkSlot.Replace) StreakWorker.runSoon(context)
         }
         return if (started) UserLurk.Started else UserLurk.Failed
     }
@@ -360,8 +357,10 @@ class BackgroundLurk @Inject constructor(
             if (!remember) return@launch
             val streakIds = streaks.prefs.first().channels.map { it.id }.toSet()
             stopped.map { it.session }.forEach {
-                if (it.purpose == LurkPurpose.Streak && it.channelId in streakIds) {
-                    resting[it.streamId] = System.currentTimeMillis() + STOPPED_REST_MS
+                // Whoever started it: the user's own lurk can be what keeps the streak too.
+                val toKeep = it.purpose == LurkPurpose.Streak || streaks.watched(it.channelId)?.streamId != it.streamId
+                if (it.channelId in streakIds && toKeep) {
+                    streaks.setLurkResting(it.streamId, System.currentTimeMillis() + STOPPED_REST_MS)
                 } else {
                     streaks.setLurkStopped(it.streamId)
                 }

@@ -82,6 +82,9 @@ class BackgroundListen @Inject constructor(
                 started.tryEmit(login)
                 // Let go of the player only once it plays: until then nothing else keeps the service.
                 val plays = withTimeoutOrNull(PLAY_WAIT_MS) { while (!player.isPlaying) delay(100) } != null
+                // Muted by hand before (a stream left in the mini player): the sound is all that was asked for. Only now,
+                // when the service has the channel's own level.
+                if (player.volume == 0f) nowPlaying.level.hear(player)
                 DebugLog.log(TAG, if (plays) "Listen: playing" else "Listen: not playing yet")
                 if (plays || player.playerError == null) Result.Playing else Result.Failed
             } finally {

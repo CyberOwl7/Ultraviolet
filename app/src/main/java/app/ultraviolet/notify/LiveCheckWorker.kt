@@ -91,9 +91,12 @@ class LiveCheckWorker @AssistedInject constructor(
         val lastOwner = notificationPrefs.knownLiveOwner()
         val known = settings.knownLive().takeIf { lastOwner == null || lastOwner == owner }
         val nowLive = streams.map { it.userId }.toSet()
-        settings.setKnownLive(nowLive)
-        if (lastOwner != owner) notificationPrefs.setKnownLiveOwner(owner)
+        suspend fun rememberLive() {
+            settings.setKnownLive(nowLive)
+            if (lastOwner != owner) notificationPrefs.setKnownLiveOwner(owner)
+        }
         if (known == null) { // first check (also for this account): just remember who is live already
+            rememberLive()
             // The alerts too: their memory of what matched outlives the switch being off, and what matches now
             // would otherwise all be announced at once, as the old news this first check is there to hold back.
             alerts(streams, quiet = true)
@@ -109,14 +112,18 @@ class LiveCheckWorker @AssistedInject constructor(
             "live-check",
             "${streams.size} live, ${newlyLive.size} new, ${shown.size} to show" + if (quiet) " (quiet hours)" else "",
         )
-        if (shown.isNotEmpty() && canNotify()) {
+        val notifying = shown.isNotEmpty() && canNotify()
+        // Favorites first, so they are among the single ones when many go live at once.
+        val single = shown.sortedByDescending { it.userId in pick.favorites }.take(MAX_SINGLE)
+        // Before anything is remembered: Android may stop the check while they load, and the next one has to find these
+        // streams new again.
+        val pictures = if (notifying) notifications.pictures(single) else emptyMap()
+        rememberLive()
+        if (notifying) {
             ensureNotificationChannel(applicationContext, CHANNEL_ID, R.string.notify_channel_name)
             if (pick.favorites.isNotEmpty()) ensureFavoritesChannel(applicationContext)
             runCatching { notificationPrefs.recordNotified(shown.map { it.userId }, nowMillis) }
             val nm = NotificationManagerCompat.from(applicationContext)
-            // Favorites first, so they are among the single ones when many go live at once.
-            val single = shown.sortedByDescending { it.userId in pick.favorites }.take(MAX_SINGLE)
-            val pictures = notifications.pictures(single)
             single.forEach { s ->
                 val channel = if (s.userId in pick.favorites) FAVORITES_CHANNEL_ID else CHANNEL_ID
                 val title = applicationContext.getString(R.string.notify_is_live, s.userName)
