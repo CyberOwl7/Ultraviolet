@@ -90,6 +90,8 @@ class WatchStreaks @Inject constructor(
     private val lurkChannelsKey = stringSetPreferencesKey("lurk_channels") // "id:login"
     /** Streams the user stopped a background lurk in (from its notification): not lurked again. Latest few. */
     private val lurkStoppedKey = stringSetPreferencesKey("lurk_stopped")
+    /** Streams left alone for a while after the user stopped their lurk ([RestingStreams]). */
+    private val lurkRestingKey = stringSetPreferencesKey("lurk_resting")
     private fun lurkedKey(channelId: String) = stringPreferencesKey("lurked_$channelId") // "streamId:millis" lurked in it
     /** When the app first saw the channel offline after its session's last stream: "streamId:millis". */
     private fun offlineKey(channelId: String) = stringPreferencesKey("offline_$channelId")
@@ -200,8 +202,16 @@ class WatchStreaks @Inject constructor(
         return now
     }
 
-    /** Streams the user stopped a background lurk in: they aren't lurked again. */
-    suspend fun lurkStopped(): Set<String> = context.watchStreaks.data.first()[lurkStoppedKey].orEmpty()
+    /** Streams the user stopped a background lurk in: not lurked (nor reminded of) again, or not yet ([setLurkResting]). */
+    suspend fun lurkStopped(now: Long = System.currentTimeMillis()): Set<String> {
+        val p = context.watchStreaks.data.first()
+        return p[lurkStoppedKey].orEmpty() + RestingStreams.now(p[lurkRestingKey].orEmpty(), now)
+    }
+
+    /** [streamId] is left alone until [until]. Stored: the app's process often ends soon after its lurk. */
+    suspend fun setLurkResting(streamId: String, until: Long) = context.watchStreaks.edit { p ->
+        p[lurkRestingKey] = RestingStreams.add(p[lurkRestingKey].orEmpty(), streamId, until, System.currentTimeMillis())
+    }
 
     suspend fun setLurkStopped(streamId: String) = context.watchStreaks.edit { p ->
         p[lurkStoppedKey] = (p[lurkStoppedKey].orEmpty().toList().takeLast(MAX_STOPPED - 1) + streamId).toSet()

@@ -631,7 +631,7 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
                     GoalsList(
                         goals, it.balance,
                         onGive = { goal, amount, id ->
-                            partVm.give(partChannel.id, goal, amount, id).also { r -> if (r == TakePartResult.Done) chatVm.pointsSpent() }
+                            partVm.give(partChannel.id, goal, amount, id).also { r -> if (r.wentThrough) chatVm.pointsSpent() }
                         },
                         onPage = rememberPartPage(partChannel),
                     )

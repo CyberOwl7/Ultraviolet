@@ -61,7 +61,7 @@ class RaidJoiner internal constructor(
             result = request(raidId)
         }
         when (result) {
-            TakePartResult.Done -> DebugLog.log(TAG, "Raid $what")
+            TakePartResult.Done, TakePartResult.AlreadyDone -> DebugLog.log(TAG, "Raid $what")
             TakePartResult.IntegrityRequired -> DebugLog.warn(TAG, "Raid not $what: Twitch asks for an integrity check")
             is TakePartResult.Refused -> DebugLog.warn(TAG, "Raid not $what: ${result.code}")
             is TakePartResult.Failed -> DebugLog.warn(TAG, "Raid not $what: no answer")

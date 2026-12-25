@@ -10,7 +10,12 @@ import kotlinx.serialization.json.JsonObject
 
 /** How taking part went: a prediction, a poll vote, points for a community goal, a shared resub, joining a raid. */
 sealed interface TakePartResult {
+    /** Twitch took it, now or before. */
+    val wentThrough: Boolean get() = this == Done || this == AlreadyDone
+
     data object Done : TakePartResult
+    /** Twitch has this very request already (its answer got lost): it went through before, and nothing was taken again. */
+    data object AlreadyDone : TakePartResult
     /** Twitch wants a Client-Integrity token the app couldn't get: its own page can still do it. */
     data object IntegrityRequired : TakePartResult
     /** Twitch said no, with its reason ([code], e.g. EVENT_NOT_ACTIVE); [limit]: the most points it takes, if that's why. */
@@ -73,7 +78,7 @@ object TakePart {
     /** The most points one viewer can put on a prediction. */
     const val MAX_BET = 250_000L
 
-    /** Twitch already has this very request: it went through before (its answer got lost). */
+    /** Error codes for [TakePartResult.AlreadyDone]. */
     private val ALREADY_DONE = setOf("DUPLICATE_TRANSACTION", "VOTE_ID_CONFLICT", "TRANSACTION_ALREADY_COMMITTED")
 
     /**
@@ -92,7 +97,8 @@ object TakePart {
         val error = payload.obj("error")
         val code = error?.str("code")
         return when {
-            error == null || code in ALREADY_DONE -> TakePartResult.Done
+            error == null -> TakePartResult.Done
+            code in ALREADY_DONE -> TakePartResult.AlreadyDone
             code == null -> TakePartResult.Failed("Twitch didn't say why")
             ViewerGql.isIntegrity(code) -> TakePartResult.IntegrityRequired
             else -> TakePartResult.Refused(code, error.long("maxPointsPerEvent")?.takeIf { code == "MAX_POINTS_PER_EVENT" })

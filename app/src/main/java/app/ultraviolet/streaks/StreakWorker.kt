@@ -154,7 +154,7 @@ class StreakWorker @AssistedInject constructor(
         var reminded = 0
         var rechecked = 0
         val muted = mutedChannels.current()
-        val stopped = streaks.lurkStopped() + lurk.restingStreams()
+        val stopped = streaks.lurkStopped()
         if (!quiet && canNotify()) {
             for (plan in plans) {
                 val stream = plan.stream
@@ -225,7 +225,7 @@ class StreakWorker @AssistedInject constructor(
             )
         }
         // In LurkPlan's order: a stream that can't be played (sub-only, an error…) doesn't hold up the others.
-        for (pick in LurkPlan.order(candidates, streaks.lurkStopped() + lurk.failedStreams() + lurk.restingStreams())) {
+        for (pick in LurkPlan.order(candidates, streaks.lurkStopped() + lurk.failedStreams())) {
             val slot = LurkPlan.slotFor(pick, lurk.running(), player.free(), priorityIds) ?: continue
             val plan = plans.first { it.stream.userId == pick.candidate.channelId }
             val replace = (slot as? LurkSlot.Replace)?.channelIds.orEmpty()
