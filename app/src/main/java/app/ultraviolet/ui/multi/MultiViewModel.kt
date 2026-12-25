@@ -1,5 +1,14 @@
 package app.ultraviolet.ui.multi
 
+import androidx.annotation.StringRes
+import androidx.media3.common.Timeline
+import app.ultraviolet.R
+import app.ultraviolet.channels.ChannelMemory
+import app.ultraviolet.multi.MultiGroup
+import app.ultraviolet.playback.StreamLevel
+import app.ultraviolet.playback.seekToLatency
+import app.ultraviolet.twitch.playback.LineUpJumps
+import app.ultraviolet.twitch.playback.StreamLineUp
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.lifecycle.ViewModel
@@ -113,6 +122,9 @@ data class TileUi(
     val latencyMs: Long? = null,
 )
 
+/** Something that replaced or removed what was there, for as long as it can be taken back: [text] says what, about [name]. */
+class MultiUndo(@StringRes val text: Int, val name: String?, val undo: suspend () -> Unit)
+
 enum class TileStatus { Loading, Playing, Offline, Failed }
 
 /**
@@ -149,6 +161,7 @@ class MultiViewModel @Inject constructor(
     /** Minute-watched reports (Settings › Experimental), so drops, watch streaks and points count for tiles too. */
     private val watchReporter: app.ultraviolet.streaks.WatchReporter,
     private val raidJoiner: app.ultraviolet.live.RaidJoiner,
+    private val channelPlayback: app.ultraviolet.channels.ChannelPlayback,
     /** So each channel's chat can wait while its tile is further behind than usual. */
     private val chatDelays: app.ultraviolet.chat.ChatDelays,
 ) : ViewModel() {
@@ -180,6 +193,8 @@ class MultiViewModel @Inject constructor(
         val speed: LiveSpeedControl,
         val ads: AdBlocker,
         val routing: EarRouting,
+        /** How loud it plays while heard: the channel's own volume (ChannelPlayback), over 100% too. */
+        val level: StreamLevel,
         /** Its own scope for [resilience] (network, ad break ends), cancelled with the tile. */
         val scope: CoroutineScope,
         val resilience: PlaybackResilience,
@@ -199,10 +214,23 @@ class MultiViewModel @Inject constructor(
 
         /** The stream went offline and the tile stopped: no retries until it is loaded again. */
         @Volatile var ended = false
+
+        /** How far behind its broadcaster it plays; null while it doesn't, or isn't measured. */
+        val latencyMs: Long? get() = speed.last?.let { d -> d.behindTargetMs?.let { d.targetMs + it } }?.takeIf { player.isPlaying }
+
+        /** How much of the stream its playlist holds. */
+        val windowMs: Long?
+            get() = player.currentTimeline.takeIf { !it.isEmpty }?.getWindow(player.currentMediaItemIndex, Timeline.Window())?.durationMs?.takeIf { it != C.TIME_UNSET }
+
+        fun jumpToTarget() {
+            player.seekToLatency(speed.targetPhoneMs())
+            speed.onSeek()
+        }
     }
     private val players = LinkedHashMap<String, Tile>()
     /** Read on the players' loader threads too (see rewrite). */
     @Volatile private var prefs = PlaybackPrefs()
+    private var memory = ChannelMemory()
     @Volatile private var blockAds = false
     /** Settings › Keep playing during ads: fill breaks with a backup copy. */
     @Volatile private var keepPlaying = true
@@ -224,6 +252,8 @@ class MultiViewModel @Inject constructor(
     private var networkLimits = QualityLimits()
     /** The data saver has the tiles stopped (metered network). */
     private var stoppedForData = false
+    private val jumps = LineUpJumps()
+    private var lineUpJob: Job? = null
 
     init {
         store.playing.value = true
@@ -249,6 +279,12 @@ class MultiViewModel @Inject constructor(
                 if (volumeChanged) applyAudioAndQuality(setup.value)
             }
         }
+        viewModelScope.launch {
+            channelPlayback.saved.collect {
+                memory = it
+                applyAudioAndQuality(setup.value)
+            }
+        }
         viewModelScope.launch { setup.collect(::sync) }
         // A tile whose stream couldn't be found for lack of a network has nothing its resilience could restart:
         // looked for again once the network is back.
@@ -262,11 +298,11 @@ class MultiViewModel @Inject constructor(
             while (true) {
                 inSight.first { it }
                 players.values.forEach { t ->
-                    val d = t.speed.last
                     t.lateness.look(t.login, t.player.takeIf { !t.ended })
-                    val latency = d?.behindTargetMs?.let { d.targetMs + it }?.takeIf { t.player.isPlaying }
+                    val latency = t.latencyMs
                     setTile(t.login) { if (it.latencyMs == latency) it else it.copy(latencyMs = latency) }
                 }
+                lineUp()
                 delay(STATS_MS)
             }
         }
@@ -319,28 +355,129 @@ class MultiViewModel @Inject constructor(
     /** Two or more heard: the first to the left ear, the second to the right (more alternate); again: both ears. */
     fun splitEars() = viewModelScope.launch { store.splitEars() }
 
-    private val _undoReset = MutableStateFlow<MultiViewSetup?>(null)
-    /** What the reset button removed, while it can still be undone (a few seconds), else null. */
-    val undoReset: StateFlow<MultiViewSetup?> = _undoReset.asStateFlow()
+    /** [login]'s tile shows [new] instead, heard as it was. */
+    fun replace(login: String, new: String) = viewModelScope.launch { store.replace(login, new) }
+
+    private val _undo = MutableStateFlow<MultiUndo?>(null)
+    /** What a reset, or opening or deleting a group, did, while it can still be undone (a few seconds), else null. */
+    val undo: StateFlow<MultiUndo?> = _undo.asStateFlow()
     private var undoJob: Job? = null
 
-    /** One tap: every stream goes and the layout is back to the default; [undoResetNow] brings it back for a moment. */
-    fun reset() {
+    /** Shows what [change] returns for a few seconds (null: nothing to undo). */
+    private fun undoable(change: suspend () -> MultiUndo?) {
         undoJob?.cancel()
-        undoJob = viewModelScope.launch {
-            val before = store.reset()
-            if (before.logins.isEmpty()) return@launch
-            _undoReset.value = before
-            kotlinx.coroutines.delay(UNDO_RESET_MS)
-            _undoReset.value = null
+        _undo.value = null
+        // The change itself isn't part of the job: a second one right after must not cancel it halfway.
+        viewModelScope.launch {
+            val undo = change() ?: return@launch
+            undoJob?.cancel()
+            undoJob = launch {
+                _undo.value = undo
+                delay(UNDO_MS)
+                _undo.value = null
+            }
         }
     }
 
-    fun undoResetNow() {
-        val before = _undoReset.value ?: return
+    fun undoNow() {
+        val undo = _undo.value ?: return
         undoJob?.cancel()
-        _undoReset.value = null
-        viewModelScope.launch { store.restore(before) }
+        _undo.value = null
+        viewModelScope.launch { undo.undo() }
+    }
+
+    /** One tap: every stream goes and the layout is back to the default; [undoNow] brings it back for a moment. */
+    fun reset() = undoable {
+        val before = store.reset()
+        if (before.logins.isEmpty()) null else MultiUndo(R.string.multi_reset_done, null) { store.restore(before) }
+    }
+
+    /** Saved groups of streams; null until they are read. */
+    val groups: StateFlow<List<MultiGroup>?> = store.groups.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun saveGroup(name: String) = viewModelScope.launch { store.saveGroup(name) }
+
+    /** [group]'s streams take the place of what is shown. */
+    fun openGroup(group: MultiGroup) = undoable {
+        val before = store.openGroup(group)
+        if (before.logins.isEmpty() || before == group.setup) null
+        else MultiUndo(R.string.multi_group_opened, group.name) { store.restore(before) }
+    }
+
+    fun deleteGroup(group: MultiGroup) = undoable {
+        store.deleteGroup(group.name)
+        MultiUndo(R.string.multi_group_deleted, group.name) { store.restoreGroup(group) }
+    }
+
+    private val _live = MutableStateFlow<Set<String>?>(null)
+    /** Which of the saved groups' channels are live (null: not known yet), looked up when the list opens. */
+    val live: StateFlow<Set<String>?> = _live.asStateFlow()
+
+    fun lookUpGroups() = viewModelScope.launch {
+        val logins = (groups.value ?: return@launch).flatMap { it.setup.logins }.distinct()
+        if (logins.isEmpty()) return@launch
+        runCatching { directory.liveStreams(directory.users(logins).map { it.id }) }
+            .onSuccess { streams -> _live.value = streams.map { it.userLogin.lowercase() }.toSet() }
+    }
+
+    /** How loud [login]'s tile plays while it is heard. */
+    fun level(login: String): StreamLevel? = players[login]?.level
+
+    /** Its volume slider was let go at [volume]. */
+    fun saveVolume(login: String, volume: Float) = viewModelScope.launch { channelPlayback.chooseVolume(login, volume, playbackSettings) }
+
+    /** Hold the streams at the same moment of the event they show, or let each play as close to live as it can. */
+    fun setLinedUp(on: Boolean) = viewModelScope.launch {
+        store.setLinedUp(on)
+        lineUpSoon(0)
+    }
+
+    /** [login] shows the event too early: it plays [byMs] later (negative: earlier) against the others. */
+    fun nudge(login: String, byMs: Long) = viewModelScope.launch {
+        store.nudge(login, byMs)
+        lineUpSoon(NUDGE_SETTLE_MS)
+    }
+
+    /** After a change: every stream goes to its new place at once instead of gliding there, once the taps stop. */
+    private fun lineUpSoon(afterMs: Long) {
+        lineUpJob?.cancel()
+        lineUpJob = viewModelScope.launch {
+            delay(afterMs)
+            // (The changed setup may still be on its way here.)
+            val s = store.current()
+            jumps.expect(s.logins)
+            lineUp(s)
+        }
+    }
+
+    /**
+     * Tells each stream how far behind live to play so all show the same moment (StreamLineUp), and jumps there with one
+     * that is too far off to get there by playing faster or slower. Not lined up: each by itself again.
+     */
+    private fun lineUp(s: MultiViewSetup = setup.value) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        // One that is offline or failed keeps nobody waiting.
+        val playing = players.values.filter { t -> !t.ended && t.login in s.logins && tileUi(t.login)?.status != TileStatus.Offline && tileUi(t.login)?.status != TileStatus.Failed }
+        if (!s.linedUp || playing.size < 2) {
+            players.values.forEach { t ->
+                if (t.speed.lineUpMs == null) return@forEach
+                t.speed.lineUpMs = null
+                val behind = t.latencyMs?.let { it - t.speed.targetMs() }
+                if (behind != null && behind > JUMP_BACK_MS) t.jumpToTarget()
+            }
+            return
+        }
+        val aims = StreamLineUp.aims(playing.map { t -> StreamLineUp.Stream(t.login, t.speed.ownTargetMs(), s.delays[t.login] ?: 0, StreamLineUp.cap(t.windowMs)) })
+        playing.forEach { t ->
+            val aim = aims.getValue(t.login)
+            t.speed.lineUpMs = aim
+            // A stream waiting out an ad break, or in its recording, is where it is on purpose.
+            val off = t.latencyMs?.takeIf { t.ads.adBreak.value == null }?.let { it - aim }
+            if (jumps.check(t.login, off, now)) {
+                DebugLog.log("multi", "Lining up: ${t.login} jumps from ${off!! + aim} to $aim ms behind live")
+                t.jumpToTarget()
+            }
+        }
     }
 
     /** The data saver stopped the tiles: they play on this metered network after all. */
@@ -463,6 +600,7 @@ class MultiViewModel @Inject constructor(
             players.values.forEach {
                 if (it.player.mediaItemCount == 0) return@forEach
                 it.player.seekToDefaultPosition()
+                jumps.expect(listOf(it.login))
                 if (it.player.playbackState == Player.STATE_IDLE && !stoppedForData) it.player.prepare()
                 it.player.play()
             }
@@ -494,6 +632,7 @@ class MultiViewModel @Inject constructor(
         // Gone from the list: release.
         (players.keys - s.logins.toSet()).forEach { login ->
             players.remove(login)?.release()
+            jumps.forget(login)
         }
         // New: a player each, then find the stream.
         s.logins.filter { it !in players }.forEach { login ->
@@ -516,7 +655,8 @@ class MultiViewModel @Inject constructor(
         // The data saver's cap is for the whole connection: shared between the tiles.
         val shared = networkLimits.maxBitrate?.let { networkLimits.copy(maxBitrate = it / s.logins.size.coerceAtLeast(1)) } ?: networkLimits
         players.values.forEach { t ->
-            t.player.volume = if (t.login in heard) prefs.volume else 0f
+            t.level.set(memory.volume(t.login) ?: prefs.volume)
+            t.player.volume = if (t.login in heard) t.level.playerVolume else 0f
             t.routing.ear = s.ear(t.login)
             val limit = several && t.login != big
             val cap = when {
@@ -612,6 +752,7 @@ class MultiViewModel @Inject constructor(
 
     private suspend fun load(tile: Tile) {
         tile.ended = false
+        jumps.expect(listOf(tile.login))
         // Try again after the tile's resilience gave up: it starts counting again, and "Failed" is over.
         tile.resilience.forgetFailures()
         setTile(tile.login) {
@@ -662,6 +803,7 @@ class MultiViewModel @Inject constructor(
         }
         lateinit var player: ExoPlayer
         val routing = EarRouting()
+        val level = StreamLevel()
         // A tile: a little more room than the single player (LatencyGovernor), floor from its own playlists.
         // Twitch's program times jump when the streamer reconnects: corrected for, as for the single stream.
         val programTimes = ProgramTimeDrift()
@@ -687,7 +829,7 @@ class MultiViewModel @Inject constructor(
         speed.configure(prefs.latencyMode, prefs.catchUpSpeed)
         val bandwidth = LiveBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate)
         player = ExoPlayer.Builder(context)
-            .setRenderersFactory(SyncedRenderersFactory(context, routing))
+            .setRenderersFactory(SyncedRenderersFactory(context, routing, level))
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSources).setLoadErrorHandlingPolicy(errorPolicy))
             .setLivePlaybackSpeedControl(speed)
             .setBandwidthMeter(bandwidth)
@@ -742,7 +884,7 @@ class MultiViewModel @Inject constructor(
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = lateness.onJump()
         })
-        return Tile(login, player, speed, ads, routing, tileScope, resilience, lateness)
+        return Tile(login, player, speed, ads, routing, level, tileScope, resilience, lateness)
     }
 
     /**
@@ -778,6 +920,10 @@ class MultiViewModel @Inject constructor(
         const val STATS_MS = 2_000L
         const val SMALL_TILE_HEIGHT = 720
         const val AUDIO_ONLY_TILE_HEIGHT = 160
-        const val UNDO_RESET_MS = 6_000L
+        const val UNDO_MS = 6_000L
+        /** The streams line up anew this long after the last tap on a tile's earlier or later. */
+        const val NUDGE_SETTLE_MS = 500L
+        /** No longer lined up: further behind than this, a stream jumps back to its own place. */
+        const val JUMP_BACK_MS = 2_000L
     }
 }

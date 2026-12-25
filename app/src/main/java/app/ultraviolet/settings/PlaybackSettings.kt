@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.ultraviolet.playback.StreamLevel
 import app.ultraviolet.session.TokenCipher
 import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.playback.CatchUp
@@ -40,7 +41,10 @@ data class PlaybackPrefs(
      * the player's chat button, so every stream opens that way, also after minimising.
      */
     val chatInLandscape: Boolean = true,
-    /** The stream's own volume (0-1, on top of the phone's media volume), as last set with the player's slider. */
+    /**
+     * The streams' own volume (on top of the phone's media volume; over 1 is a boost, see StreamLevel): for channels
+     * without one of their own (ChannelPlayback), or as last set with the player's slider when those aren't kept.
+     */
     val volume: Float = 1f,
     /**
      * Pause when another app plays sound (a call, music, a video): Android's audio focus. Off (the default): the
@@ -109,7 +113,7 @@ class PlaybackSettings @Inject constructor(
             miniPlayer = it[miniKey] ?: d.miniPlayer,
             lurkCollapses = it[lurkCollapseKey] ?: d.lurkCollapses,
             chatInLandscape = it[chatInLandscapeKey] ?: d.chatInLandscape,
-            volume = (it[volumeKey] ?: d.volume).coerceIn(0.05f, 1f),
+            volume = StreamLevel.clamp(it[volumeKey] ?: d.volume),
             pauseForOtherAudio = it[audioFocusKey] ?: d.pauseForOtherAudio,
             experimentalToken = it[experimentalTokenKey] ?: d.experimentalToken,
             experimentalAv1 = it[experimentalAv1Key] ?: d.experimentalAv1,
@@ -132,7 +136,7 @@ class PlaybackSettings @Inject constructor(
     suspend fun startWithoutStats() = context.playbackSettings.edit { if (statsKey !in it) it[statsKey] = false }
     suspend fun setChatInLandscape(on: Boolean) = context.playbackSettings.edit { it[chatInLandscapeKey] = on }
     suspend fun setMiniPlayer(on: Boolean) = context.playbackSettings.edit { it[miniKey] = on }
-    suspend fun setVolume(volume: Float) = context.playbackSettings.edit { it[volumeKey] = volume.coerceIn(0.05f, 1f) }
+    suspend fun setVolume(volume: Float) = context.playbackSettings.edit { it[volumeKey] = StreamLevel.clamp(volume) }
     suspend fun setPauseForOtherAudio(on: Boolean) = context.playbackSettings.edit { it[audioFocusKey] = on }
     suspend fun setLurkCollapses(on: Boolean) = context.playbackSettings.edit { it[lurkCollapseKey] = on }
     suspend fun setExperimentalToken(on: Boolean) = context.playbackSettings.edit { it[experimentalTokenKey] = on }

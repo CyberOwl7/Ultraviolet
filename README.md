@@ -63,6 +63,8 @@ much more.
 - **Native player** (Media3 / ExoPlayer) with quality choice, audio-only mode, picture-in-picture in the video's own
   aspect ratio, background audio with lock-screen controls, a volume slider, and fit / fill / stretch with
   pinch-to-zoom.
+- **Switch streams inside the player:** a list of who's live, also in fullscreen and when a stream ends.
+- **Volume and quality remembered for each channel**, with a volume of up to 300% for quiet streamers.
 - **Low latency and catching up:** follows Twitch's low-latency mode, adapts to your connection, and speeds up
   slightly when it falls behind instead of reloading. Info boxes show latency, buffer, speed and quality, and say
   where stutter most likely comes from.
@@ -83,6 +85,7 @@ much more.
 
 - Up to **four streams** at once: grid, one large with the others beside it, or stacked. Hold a tile to rearrange.
 - Hear one stream, several, or put a stream in **one ear**.
+- **Save groups** of streams and open them again, and **line up** streams that show the same event.
 - A combined chat (each message tinted with its stream's colour) or one chat at a time, with a box that writes to
   any of them, the **emote picker and suggestions** of the channel you write to, and viewer cards.
 - Each channel's polls, predictions, hype trains and pinned message show above the chat, and you can vote and predict there.
