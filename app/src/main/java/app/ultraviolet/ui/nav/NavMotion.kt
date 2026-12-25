@@ -36,6 +36,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -53,8 +54,9 @@ import app.ultraviolet.ui.common.Motion
  *   player from the top, the chat from the bottom, meeting where they belong ([ChannelMove], [splitCard]). Leaving,
  *   they part the same way, the player up and the chat down, uncovering the screen under them.
  * Nothing fades: a screen is always whole, moving or still. Both ways use the same duration and easing, so the two
- * screens stay in step and a predictive back gesture (which drives these transitions with the finger, Android 14+)
- * moves the card as far as the finger. With animations turned off, Compose skips them (see [Motion]).
+ * screens stay in step. With animations turned off, Compose skips them (see [Motion]).
+ * - The back gesture (Android 14+) drives the same movement as the back arrow with the finger. The NavHost takes its
+ *   transitions separately ([gestureEnter], [gestureExit]): left out, it shrinks the page in place instead.
  */
 class NavMotion(
     private val isChannel: (NavDestination) -> Boolean,
@@ -68,6 +70,7 @@ class NavMotion(
     private val AnimatedContentTransitionScope<NavBackStackEntry>.fromChannel get() = isChannel(initialState.destination)
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        CardMove.byGesture = false
         when {
             toChannel && expanding() -> EnterTransition.None.also { ChannelMove.current = ChannelMove.Mini }
             // The screen itself stays put: its player and chat slide in as cards (splitCard), for as long as the
@@ -78,6 +81,7 @@ class NavMotion(
     }
 
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        CardMove.byGesture = false
         when {
             // The channel cards cover this screen: it stays where it is until they are in place.
             toChannel -> ExitTransition.KeepUntilTransitionsFinished
@@ -87,13 +91,34 @@ class NavMotion(
     }
 
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
+        CardMove.byGesture = false
+        backEnter()
+    }
+
+    val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+        CardMove.byGesture = false
+        backExit()
+    }
+
+    /** Back by gesture: as [popEnter], following the finger. From either edge the card leaves to the right. */
+    val gestureEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(swipeEdge: Int) -> EnterTransition = {
+        CardMove.byGesture = true
+        backEnter()
+    }
+
+    /** Back by gesture: as [popExit], following the finger. */
+    val gestureExit: AnimatedContentTransitionScope<NavBackStackEntry>.(swipeEdge: Int) -> ExitTransition = {
+        CardMove.byGesture = true
+        backExit()
+    }
+
+    private fun AnimatedContentTransitionScope<NavBackStackEntry>.backEnter(): EnterTransition =
         when {
             fromChannel -> EnterTransition.None // it was under the channel cards all along
             else -> underIn().also { if (toChannel) ChannelMove.current = ChannelMove.Whole }
         }
-    }
 
-    val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
+    private fun AnimatedContentTransitionScope<NavBackStackEntry>.backExit(): ExitTransition =
         when {
             // Shrinking into the mini window's place (the screen under it is back): once there, it hands over to the
             // mini window, which fades in on top. It shrinks and fades by itself (MinimizeState), which late frames
@@ -105,19 +130,18 @@ class NavMotion(
             fromChannel -> ExitTransition.KeepUntilTransitionsFinished.also { ChannelMove.current = ChannelMove.Split }
             else -> cardOut()
         }
-    }
 
     /** The new card, from the right edge all the way in. */
-    private fun cardIn(): EnterTransition = slideInHorizontally(Motion.slide()) { w -> w }
+    private fun cardIn(): EnterTransition = slideInHorizontally(CardMove.spec()) { w -> w }
 
     /** The top card leaving to the right (back): the same path as it came in, in the same time. */
-    private fun cardOut(): ExitTransition = slideOutHorizontally(Motion.slide()) { w -> w }
+    private fun cardOut(): ExitTransition = slideOutHorizontally(CardMove.spec()) { w -> w }
 
     /** The screen a new card covers: drifts left (the card's shadow darkens it, see [CardFrame]). */
-    private fun underOut(): ExitTransition = slideOutHorizontally(Motion.slide()) { w -> -(w * UNDER_SHIFT).toInt() }
+    private fun underOut(): ExitTransition = slideOutHorizontally(CardMove.spec()) { w -> -(w * UNDER_SHIFT).toInt() }
 
     /** The screen under a leaving card: drifts back from the left. */
-    private fun underIn(): EnterTransition = slideInHorizontally(Motion.slide()) { w -> -(w * UNDER_SHIFT).toInt() }
+    private fun underIn(): EnterTransition = slideInHorizontally(CardMove.spec()) { w -> -(w * UNDER_SHIFT).toInt() }
 
     private companion object {
         /** How far the covered screen drifts (a quarter of the width): parallax, so the card reads as on top. */
@@ -135,7 +159,7 @@ class NavMotion(
  */
 @Composable
 fun AnimatedVisibilityScope.CardFrame(fromBottom: Boolean = false, content: @Composable () -> Unit) {
-    val shown = transition.animateFloat(transitionSpec = { Motion.slide() }, label = "card") { if (it == EnterExitState.Visible) 1f else 0f }
+    val shown = transition.animateFloat(transitionSpec = { CardMove.spec() }, label = "card") { if (it == EnterExitState.Visible) 1f else 0f }
     // Ordinary screens keep a recording of themselves (drawn as they are anyway): the screen a channel card covers
     // is no longer composed, and its last picture is what shows behind the channel while it shrinks into the mini
     // window, instead of an empty page. The channel card draws it behind itself once it is in place.
@@ -185,6 +209,14 @@ fun AnimatedVisibilityScope.CardFrame(fromBottom: Boolean = false, content: @Com
     ) {
         if (arrival != null) CompositionLocalProvider(LocalSplitArrival provides arrival) { content() } else content()
     }
+}
+
+/** What moves the cards right now: the slide and [CardFrame]'s corners, shadow and veil share its spec. */
+private object CardMove {
+    /** The back gesture. Set by [NavMotion] with the transition it picks, and kept until the next one. Main thread. */
+    var byGesture = false
+
+    fun <T> spec(): FiniteAnimationSpec<T> = if (byGesture) Motion.follow() else Motion.slide()
 }
 
 /** How the channel screen comes or goes right now. */
