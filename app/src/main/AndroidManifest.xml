@@ -147,6 +147,11 @@
             android:name=".streaks.LurkStopReceiver"
             android:exported="false" />
 
+        <!-- The buttons on go-live notifications (notify/LiveActions.kt). -->
+        <receiver
+            android:name=".notify.LiveActionReceiver"
+            android:exported="false" />
+
         <!-- Android's installer reports back on an in-app update here (update/UpdateWorker.kt). -->
         <receiver
             android:name=".update.UpdateInstallReceiver"

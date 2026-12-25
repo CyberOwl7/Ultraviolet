@@ -389,6 +389,65 @@ class ViewerGql(
             }
         }
 
+    /** What the viewer has going in [channelId] ([ViewerPart]); null without a web login. Throws when refused. */
+    suspend fun viewerPart(channelId: String): ViewerPart? {
+        val token = webToken() ?: return null
+        return TakePart.parse(query(TakePart.QUERY, token) { put("id", channelId) })
+    }
+
+    /** Puts [points] on [outcomeId] of the prediction [eventId]; more later adds to it. A repeated [id] isn't charged twice. */
+    suspend fun predict(eventId: String, outcomeId: String, points: Long, id: String): TakePartResult =
+        takePart(TakePart.PREDICT_MUTATION, { TakePart.parseAnswer(it, "makePrediction") }) {
+            put("eventID", eventId)
+            put("outcomeID", outcomeId)
+            put("points", points)
+            put("transactionID", id)
+        }
+
+    /** The viewer's ([userId]) vote for [choiceId] in [pollId]: the free one, or another one for [points]. */
+    suspend fun voteInPoll(pollId: String, choiceId: String, userId: String, points: Long, id: String): TakePartResult =
+        takePart(TakePart.VOTE_MUTATION, { TakePart.parseAnswer(it, "voteInPoll") }) {
+            put("pollID", pollId)
+            put("choiceID", choiceId)
+            put("userID", userId)
+            put("voteID", id)
+            putJsonObject("tokens") {
+                put("bits", 0)
+                put("channelPoints", points)
+            }
+        }
+
+    /** Gives [points] to [channelId]'s community goal [goalId]. */
+    suspend fun giveToGoal(channelId: String, goalId: String, points: Long, id: String): TakePartResult =
+        takePart(TakePart.GOAL_MUTATION, { TakePart.parseAnswer(it, "contributeCommunityPointsCommunityGoal") }) {
+            put("channelID", channelId)
+            put("goalID", goalId)
+            put("amount", points)
+            put("transactionID", id)
+        }
+
+    /** Announces the viewer's resubscription ([ResubOffer.token]) in [channelLogin]'s chat, [withStreak] with its months in a row. */
+    suspend fun shareResub(channelLogin: String, token: String, message: String, withStreak: Boolean): TakePartResult =
+        takePart(TakePart.RESUB_MUTATION, TakePart::parseResub) {
+            put("channelLogin", channelLogin.lowercase())
+            put("tokenID", token)
+            put("includeStreak", withStreak)
+            message.trim().takeIf { it.isNotEmpty() }?.let { put("message", it) }
+        }
+
+    /** Tells Twitch that the viewer goes along with the raid [raidId], so it counts them. Before the raid goes. */
+    suspend fun joinRaid(raidId: String): TakePartResult =
+        takePart(TakePart.JOIN_RAID_MUTATION, { TakePart.parseRaid(it, "joinRaid") }) { put("raidID", raidId) }
+
+    /** Takes [joinRaid] back: the viewer stays behind after all. */
+    suspend fun leaveRaid(raidId: String): TakePartResult =
+        takePart(TakePart.LEAVE_RAID_MUTATION, { TakePart.parseRaid(it, "leaveRaid") }) { put("raidID", raidId) }
+
+    private suspend fun takePart(mutation: String, parse: (JsonObject) -> TakePartResult, input: JsonObjectBuilder.() -> Unit): TakePartResult =
+        mutate(TakePartResult.IntegrityRequired, TakePartResult::Failed) { token, integrityToken ->
+            parse(query(mutation, token, integrityToken) { putJsonObject("input", input) })
+        }
+
     /** [userId] is live now, or when their last broadcast started (ISO-8601; null: never, or Twitch didn't say). */
     data class LastLive(val liveNow: Boolean, val startedAt: String?)
 
@@ -673,6 +732,9 @@ class ViewerGql(
                 "unlockChosenModifiedSubscriberEmote", PowerUpInput.Emote,
             ),
         )
+
+        /** The hashes of [POWER_UP_OPS] (for the Twitch check, which tells changes from reads by them). */
+        internal val POWER_UP_HASHES: Set<String> get() = POWER_UP_OPS.values.mapNotNullTo(HashSet()) { it.hash }
 
         /** Twitch's answer to a request it already took (same transaction): it went through. */
         private const val ALREADY_COMMITTED = "TRANSACTION_ALREADY_COMMITTED"

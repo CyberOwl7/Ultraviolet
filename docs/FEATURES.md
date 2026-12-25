@@ -29,7 +29,13 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   tabs' names, others icons only (*Names on the tab bar*). The tab bar's highlight
   slides along with the swipe. Tap your account picture (top bar) to open your own channel; hold it for the menu.
   - *Following:* channels you follow on Twitch (`GET /channels/followed`, all pages, cached 30 min) and channels saved
-    on the phone, merged: live ones first (by viewers, with uptime), then the offline ones by name.
+    on the phone, merged: live ones first (with uptime), then the offline ones. The buttons on top sort (viewers, start time, how
+    much you watch them, name, category), filter (your groups, categories, languages, or a search in names, titles, categories
+    and tags) and put the page under headers (`ui/home/FollowingView.kt`). The order is kept, a filter isn't. **Groups** of
+    channels are your own, stay on the phone and are in backups (`channels/ChannelGroups.kt`).
+  - *Catch up* (on Following, with a login): the best clips of your channels since you last watched each (at most 14 days),
+    played one after another. Three clips a channel, five after more than three days away, each moment once; seen ones don't come back.
+    "Last watched" is noted after 3 minutes, along with the watch stats and only while those are on (`clips/`).
   - *Browse:* search channels and categories, top categories (tap for that category's live streams), top live streams,
     and *For you*: live channels you don't follow in the categories your live follows are streaming in (Helix has
     no recommendations endpoint, so this is what "recommended" means here). Guests get the top streams and open by name.
@@ -95,6 +101,11 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
   triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied and shared from the player. A **default
   quality for Wi-Fi and for mobile data** applies when a stream starts and when the network changes.
+  **Volume and quality stay with each channel** (`channels/ChannelPlayback.kt`; Settings › Playback switches it off), and the volume goes
+  up to 300%: above 100% the app makes the sound louder itself and holds loud moments back (`playback/BoostLimiter.kt`).
+- **Switching streams** (`ui/channel/StreamSwitcher.kt`): a list in the player with the channel watched before, the followed (or
+  saved) channels that are live and more in the same category. A panel over the video in fullscreen, which opens by itself
+  when a stream ends there; fullscreen stays on. Also a gesture ("Switch stream").
 - **Bad connections:** losing the network doesn't stop the stream: it plays on from its buffer, says "No
   connection" / "Reconnecting…", and continues when the network is back; an expired stream link is renewed by
   itself. After an ad break or a reconnect it skips or jumps back to live instead of catching up for minutes (see
@@ -103,6 +114,9 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   hear it, hold it to rearrange. Each has its own player (ads cut, low latency, catch-up); the others play in at
   most 720p. The chat button adds the chats of all of them, together (each message in its stream's frame colour)
   or one at a time, with a box that writes to the stream you're hearing or any other.
+  **Groups** (⋮) keep streams, layout, sound and delays under a name. **Line up streams** (⋮) plays all of them equally far
+  behind live, as far as the slowest needs; − and + on a stream move it by half a second, up to 12 s, for streamers whose own delay
+  differs (`twitch/playback/StreamLineUp.kt`).
 - **Low latency and catching up:** 1-1.5 s behind the broadcaster in Twitch's low-latency mode when the connection
   holds it, further out (and with more buffer) as soon as it stalls or the video arrives late, so it doesn't stall
   again; back closer only after minutes without trouble ("Adapt to connection" and "Lowest latency" in Settings ›
@@ -141,11 +155,21 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   favorites only (channel ⋮ › Favorite for notifications; favorites get their own heads-up notification type and
   may break through "No notifications" quiet hours), categories that don't notify, and a 1/3/6 h cooldown so a
   restarted stream isn't announced twice (`notify/GoLiveFilter.kt`).
+- **Buttons on live notifications** (go-live, category and title alerts; `notify/LiveActions.kt`): *Lurk* (background, muted, lowest
+  quality, until the stream ends; with a login), *Listen* (sound only, with the media controls) and *Multi-view* (added
+  for later). None opens the app. The streamer's picture is shown beside the text.
 - **Settings › Debug:** a report to share (Android share sheet, as a text file) or copy: app and device, settings that
   aren't secret, playback stats, the last crash and the recent app log. Tokens, URL query strings, e-mail and IP
   addresses are taken out (`debug/Redactor.kt`). Code anywhere can add to the log with
   `DebugLog.log(tag, message)` / `warn` / `error(tag, message, throwable)` (`debug/DebugLog.kt`, 500 entries in
   memory).
+- **Settings › Twitch check:** one tap tries what the app needs from Twitch with the user's logins (follows, playback, chat
+  and its events, emotes, points, streaks, drops, Shouts, moderation, the stream manager) and lists what works, what works
+  with limits and what doesn't, with Twitch's own words. Results can be shared or copied; they have no account or channel
+  names in them. It changes nothing on the account: reads go through a client that lets no change leave the phone, and
+  follows, claims, redeems, cheers and the like are only rehearsed, in a form Twitch checks but can't carry out
+  (`check/TwitchRequests.kt`, `twitch/check/SafeRequests.kt`). It also tells whether Twitch's integrity check is passed.
+  A feature with a new Twitch request gets a line in `check/CheckItem.kt`; a new mutation goes in `AccountChange`.
 - **Links:** twitch.tv/<channel> links open in the app once allowed in *App info › Open by default*. Twitch pages
   that aren't channels (login, twitch.tv/activate, settings, …) go on to the browser.
 
@@ -154,13 +178,16 @@ See `docs/HANDOFF.md` and `docs/handoff/` for the current state.
 ### Moderating
 
 In channels where you are a moderator (or your own), the channel screen grows mod tools: tap a name for the user
-card (account and follow age, the person's recent messages and your private notes, timeouts, ban, unban, warn),
+card (account and follow age, the person's recent messages and your private notes, timeouts, ban, unban, warn, and
+marking them as suspicious: monitored or restricted, also `/monitor` and `/restrict`),
 swipe a message right to delete it or left for a 10-minute timeout (with Undo), long-press for more (warn, ban,
 pin to chat, and "Ban everyone who sent this" for bot waves). A pinned message shows over the top of chat with
 Unpin and Keep pinned longer; EventSub has no event for pins, so the app reads the pin (Helix) when the channel opens and again whenever Hermes' `pinned-chat-updates-v1` says it changed, and every 20 s only while that topic isn't delivering (viewers get theirs from Hermes, see Chat). A mod bar above the chat box switches chat modes and shield mode, and
 warns about raids and bot floods with a one-tap lockdown. Moderator commands (`/ban`, `/timeout`, `/slow`, ...)
 work in the chat box. *Menu › Moderation* lists the channels you moderate, with the AutoMod queue, unban requests,
-mod log and suspicious users for each.
+mod log and suspicious users for each. *All queues* on top of it (`mod/AllQueues.kt`, `ui/mod/AllQueuesScreen.kt`) has
+the held messages, unban requests and suspicious users of all of them in one list, newest first; it listens to up to 35
+channels while it is open, your own and the live ones first.
 
 Twitch has no API for a user's chat history, so the app keeps the messages it sees in channels you moderate on the
 phone (14 days, at most 200,000 messages) for the user card; notes stay on the phone too. The mod log and AutoMod
@@ -193,6 +220,11 @@ of its usual 2,000 lines (up to 8,000 more).
   their channel, block/unblock (Helix, scope `user:manage:blocked_users`), report (opens twitch.tv: Twitch has no
   report API). How long someone has followed comes from Twitch's website API (`publicapi/ViewerGql.kt`): Helix
   only tells moderators. Moderators keep their own card with these actions added.
+- **In step with the video** (Settings › Chat, on; `chat/ChatInStep.kt`, core `playback/ChatDelay.kt`): when the stream
+  runs 3 s or more further behind than usual (about 20 s while an ad break is filled from the recording), chat waits by as
+  much, with a note over it and *Show now*. Never where you moderate, and your own messages and notes aren't held.
+- **Slow mode and sent messages** (`ui/channel/SendButton.kt`): the send button counts down until you can write again;
+  with nothing typed it brings back one of your last 20 messages (in memory only; up and down on a keyboard).
 - **Shared Chat:** messages from the other channels carry their source channel, message ID and badges
   (EventSub `source_*`, IRC `source-room-id`/`source-id`/`source-badges`); they are marked with that channel and
   use its badges; deletions naming the source message apply. The banner's channel list comes from Helix
@@ -235,13 +267,24 @@ of its usual 2,000 lines (up to 8,000 more).
   topic, that banner just doesn't appear (Settings › Debug, tag `live`, says why). With the twitch.tv login the
   socket also signs in, which the user's own points topic (`community-points-user-v1`: points earned, bonus ready)
   requires; the channel points row uses it (`LiveChannelEvents.userPointsFeed()`, see Channel points).
+- **Taking part** (`ui/part/`, core `publicapi/TakePart.kt`; twitch.tv login, in the single stream's and the multi-view's
+  chat, not on your own channel): a tap on a **prediction**'s outcome asks how many channel points to put on it (with the
+  estimated payout) and a tap on a **poll**'s choice asks before voting: the first vote is free, more cost points where the
+  streamer allows them. The banner shows your own points and votes and, once decided, what you won. **Community goals** have
+  a tab in the rewards sheet while the channel runs some: progress, and giving points. When Twitch has a **resub** of yours
+  to announce, a banner offers to share it, with a message and (your choice) your streak. Points only ever go after you
+  entered or saw the amount and pressed its button. The website's own requests; where Twitch wants its integrity check or
+  its terms for predictions accepted, the dialog opens Twitch's page. A try after a lost answer reuses its ID, so Twitch
+  doesn't charge it twice.
 - **Raids, viewers, stream up/down** (`ui/live/ChannelLiveViewModel.kt`, `StreamLiveUi.kt`, `live/LiveStreamEvents.kt`;
   Hermes `raid.<id>` and `video-playback-by-id.<id>`, both anonymous): a banner "Raiding X in 0:42 · N viewers going
   along", then "Raided X" with Go now (only raids *out of* the channel; incoming raids stay chat cards); Settings ›
   Live events › **Follow raids automatically** (off) opens the target when the raid goes, through the normal
   channel navigation (mini player or stop, as for any channel; not on your own channel, not more than a minute late;
   not over a twitch.tv purchase or login page, until it's closed). A lurking or audio-only stream goes on that way in
-  the raided channel. In the multi-view the raided channel takes the raider's tile. The stream manager shows a raid
+  the raided channel. In the multi-view the raided channel takes the raider's tile. With the twitch.tv login, going along
+  (Go now before the raid went, or Follow raids while the countdown runs) also tells Twitch, so it counts you among the
+  raiders (`live/RaidJoiner.kt`); dismissing the banner takes that back. The stream manager shows a raid
   out of your own channel however it was started. The viewer count (`viewcount`, ~every 30 s) updates the stream info
   and the LIVE pill.
   `stream-down`: the player plays out its buffer (until it stalls, at most 30 s), then stops instead of retrying,

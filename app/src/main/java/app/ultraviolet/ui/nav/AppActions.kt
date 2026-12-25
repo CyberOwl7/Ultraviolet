@@ -9,7 +9,10 @@ import app.ultraviolet.websession.WebSessionPurpose
  */
 data class AppActions(
     val openChannel: (login: String) -> Unit = {},
-    /** The channel a raid went to, in place of the raiding channel's screen [from]: back skips the raider (offline now). */
+    /**
+     * Another channel in place of the screen of [from]: the one a raid went to (back skips the raider, offline now), or one
+     * picked in the player's stream switcher.
+     */
     val followRaid: (login: String, from: String) -> Unit = { _, _ -> },
     /**
      * The channel's page in the app (ChannelProfileScreen): for an offline channel, or a channel's name or picture.
@@ -18,6 +21,8 @@ data class AppActions(
     val openProfile: (login: String) -> Unit = {},
     /** A channel video or clip in the app's video player. */
     val openVideo: (route: app.ultraviolet.ui.video.VideoRoute) -> Unit = {},
+    /** The best clips of the user's channels since they last watched them (CatchUpScreen). */
+    val openCatchUp: () -> Unit = {},
     /** Ends the live stream (and its mini player): a video player opening. */
     val stopStream: () -> Unit = {},
     /** The channel's stream screen from its page: back to it if it's in the back stack, else a new one. */
@@ -30,6 +35,9 @@ data class AppActions(
     /** A guest logs in: back to the login screen (the stream playing ends). */
     val logIn: () -> Unit = {},
     val openDebug: () -> Unit = {},
+    val openTwitchCheck: () -> Unit = {},
+    /** The queues of all channels the user moderates, in one list. */
+    val openModQueues: () -> Unit = {},
     val openWebLogin: () -> Unit = {},
     /** The start screen's Browse page searching live streams with this tag (from a tag on any stream). */
     val openTagSearch: (tag: String) -> Unit = {},

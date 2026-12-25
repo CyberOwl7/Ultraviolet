@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tab
 import androidx.compose.material.icons.filled.ViewStream
@@ -65,19 +64,26 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.chat.SlowMode
 import app.ultraviolet.emotes.EmotePickerSheet
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatList
 import app.ultraviolet.ui.channel.ChatStatus
 import app.ultraviolet.ui.channel.EmoteSuggestionRow
+import app.ultraviolet.ui.channel.SendButton
+import app.ultraviolet.ui.channel.inBox
 import app.ultraviolet.ui.channel.insertText
+import app.ultraviolet.ui.channel.rememberSlowWait
 import app.ultraviolet.ui.channel.roomId
+import app.ultraviolet.ui.channel.sentMessageKeys
 import app.ultraviolet.ui.channel.typed
+import app.ultraviolet.ui.channel.waitsForSlowMode
 import app.ultraviolet.ui.channel.withWord
 import app.ultraviolet.ui.channel.withoutSent
 import app.ultraviolet.ui.chat.ChatInsertsEffect
 import app.ultraviolet.ui.common.Motion
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.AppMenuItem
@@ -166,6 +172,8 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
                 modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
+        val waits by vm.chatWaits.collectAsStateWithLifecycle()
+        app.ultraviolet.ui.chat.ChatWaitPill(waits.filterKeys { it in visibleIds }.values.maxOrNull() ?: 0L, onShowNow = vm::showChatNow)
         // Live banners of the channels shown (polls, predictions, hype trains, pins), each under its channel's name
         // when several are shown; scrolled when they get tall, so the chat keeps most of the room (landscape is short).
         val banners by vm.banners.collectAsStateWithLifecycle()
@@ -184,7 +192,7 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
                                     modifier = Modifier.padding(start = 12.dp, top = 4.dp),
                                 )
                             }
-                            app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner)
+                            app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner, app.ultraviolet.ui.part.PartChannel(tag.id, tag.login))
                         }
                     }
                 }
@@ -241,9 +249,13 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
             onDismiss = { picker = false },
         )
     }
+    val channelId = room?.tag?.id
+    val slow by remember(channelId) { channelId?.let(vm::slowMode) ?: flowOf(SlowMode()) }.collectAsStateWithLifecycle(SlowMode())
+    val slowWait = rememberSlowWait(slow)
+    val sent by vm.sent.collectAsStateWithLifecycle()
     val send = {
         val to = target
-        if (to != null && !sending && value.text.isNotBlank()) {
+        if (to != null && !sending && value.text.isNotBlank() && !(slowWait > 0 && waitsForSlowMode(value.text))) {
             sending = true
             scope.launch {
                 val text = value.text
@@ -320,12 +332,10 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent, focusedBorderColor = Color.Transparent),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().sentMessageKeys(value.text, sent) { value = inBox(it) },
             )
         }
-        IconButton(onClick = { send() }, enabled = !sending && value.text.isNotBlank() && target != null) {
-            Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send))
-        }
+        SendButton(value.text, sending, slowWait, slow.applies, sent, onSend = { send() }, onPick = { value = inBox(it) }, enabled = target != null)
     }
 }
 }

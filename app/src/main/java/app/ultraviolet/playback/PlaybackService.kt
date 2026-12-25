@@ -32,6 +32,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import app.ultraviolet.R
+import app.ultraviolet.channels.ChannelChoices
 import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.settings.NotificationArtwork
 import androidx.media3.session.MediaSessionService
@@ -102,10 +103,14 @@ class PlaybackService : MediaSessionService() {
     @Inject lateinit var webLogin: WebLoginStore
     @Inject lateinit var latencySettings: LatencySettings
     @Inject lateinit var dataSaver: app.ultraviolet.settings.DataSaver
+    @Inject lateinit var channelPlayback: app.ultraviolet.channels.ChannelPlayback
+    @Inject lateinit var chatDelays: app.ultraviolet.chat.ChatDelays
 
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var speedControl: LiveSpeedControl
+    /** So the chat can wait while the video is further behind than usual. */
+    private val lateness by lazy { VideoLateness(chatDelays, adBlocker, speedControl) }
     /** Reconnects, fresh tokens, getting back to live after breaks (see the class). */
     private lateinit var resilience: PlaybackResilience
     /** What the media session sees; [engine]'s player behind it. */
@@ -134,12 +139,10 @@ class PlaybackService : MediaSessionService() {
     private val frameDrops = FrameDrops()
     private var stallsSeen = 0
     private var bytesLoaded = 0L
-    /** The level lurking muted (restored when it ends); null once the notification's Unmute brought sound back. */
-    private var volumeBeforeLurk: Float? = null
+    /** Lurking took the sound away, so its end brings it back; not once Unmute did, nor if it was muted already. */
+    private var lurkOwesSound = false
     /** Whether lurk's muting has been applied for the stream's current choice (lurking with sound doesn't mute). */
     private var lurkApplied = false
-    /** The level the notification's Mute took down from. */
-    private var volumeBeforeMute: Float? = null
     /** The next STATE_READY is the start of a stream (or a reload): line playback up with the target once. */
     private var skipOnReady = true
     /** The seek being reported is that skip itself (it mustn't arm another one). */
@@ -200,6 +203,7 @@ class PlaybackService : MediaSessionService() {
             clock = android.os.SystemClock::elapsedRealtime,
         )
         scope.launch { followSettings() }
+        scope.launch { followLevel() }
         scope.launch { followLatencySettings() }
         // Wi-Fi ⇄ mobile data: the latency governor starts from / moves to what that network held before.
         scope.launch {
@@ -353,7 +357,7 @@ class PlaybackService : MediaSessionService() {
         val loadControl = GovernedLoadControl(buffers) { afterRebuffer -> speedControl.startThresholdMs(buffers, afterRebuffer) }
         val exo = ExoPlayer.Builder(this)
             // Sound kept on the picture's clock across splices (ad slots, ad pods): see SyncedAudioSink.
-            .setRenderersFactory(SyncedRenderersFactory(this))
+            .setRenderersFactory(SyncedRenderersFactory(this, level = nowPlaying.level))
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSources).setLoadErrorHandlingPolicy(errorPolicy))
             .setLivePlaybackSpeedControl(gate)
             .setBandwidthMeter(bandwidth)
@@ -418,6 +422,7 @@ class PlaybackService : MediaSessionService() {
         // Any seek (jump to live, play after pause, a restart, the stall fix) lands on a segment start again.
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
             if (!current || reason != Player.DISCONTINUITY_REASON_SEEK) return
+            lateness.onSeek(oldPosition, newPosition)
             speedControl.onSeek()
             if (skipping) skipping = false else skipOnReady = true
         }
@@ -440,6 +445,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (!current || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
+            lateness.onJump()
             if (adSwitch) {
                 // Same stream, other copy: keep the catch-up state and statistics, just line up with the target.
                 adSwitch = false
@@ -452,6 +458,7 @@ class PlaybackService : MediaSessionService() {
                 // A reload of the same channel keeps what the latency governor learned about the connection.
                 val id = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
                 resetStats(newSession = id == null || id != lastMediaId, channel = id)
+                if (id != lastMediaId) player.clearQualityPick() // it was one of the other channel's qualities
                 lastMediaId = id
             }
             followProxy(mediaItem)
@@ -465,6 +472,7 @@ class PlaybackService : MediaSessionService() {
      */
     private fun onHandedOver(next: PlayerEngine, jumpMs: Long, inStep: Boolean) {
         engine = next
+        lateness.onJump()
         skipping = false
         skipOnReady = false
         speedControl.forgetOffset() // the new player's timeline: measured afresh, as after a switch in place
@@ -644,14 +652,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     private suspend fun followSettings() {
-        var first = true
         playbackSettings.prefs.collect { new ->
             val old = prefs
             prefs = new
-            // The slider's level from last time; later changes come from the slider itself (already applied).
-            // Muted for lurk already (a "lurk" link at a cold start): it is the level to come back to.
-            if (first) { if (volumeBeforeLurk == null) player.volume = new.volume else volumeBeforeLurk = new.volume }
-            first = false
             speedControl.configure(new.latencyMode, new.catchUpSpeed)
             // Audio focus off: other apps' sound no longer pauses the stream (and the stream no longer pauses them).
             if (old.pauseForOtherAudio != new.pauseForOtherAudio) player.setAudioAttributes(AUDIO_ATTRIBUTES, new.pauseForOtherAudio)
@@ -661,6 +664,20 @@ class PlaybackService : MediaSessionService() {
             // A stream stopped on purpose loads its playlists anew when it is started again.
             if (old.lowLatency != new.lowLatency && player.mediaItemCount > 0 && !player.stoppedOnPurpose) resilience.reload(fresh = false, seamless = false)
         }
+    }
+
+    /**
+     * The volume remembered for the channel that plays, or the one for all others. A stream that is muted (by hand, for
+     * lurking) stays so: it is the level to come back to. The slider's own changes are applied already when they arrive.
+     */
+    private suspend fun followLevel() {
+        combine(
+            nowPlaying.channel.map { it?.login },
+            channelPlayback.saved,
+            playbackSettings.prefs.map { it.volume },
+        ) { login, memory, others -> login to (memory.volume(login) ?: others) }
+            .distinctUntilChanged()
+            .collect { (_, level) -> nowPlaying.level.follow(player, level) }
     }
 
     /** Settings › Playback: adapt the latency target to the connection, and the lowest latency allowed. */
@@ -675,14 +692,26 @@ class PlaybackService : MediaSessionService() {
     private var capToldAbout = false
 
     /**
-     * Lurk / audio only (the stream's choices) and the default quality for the network in use (Wi-Fi or mobile
-     * data, see PlayerUiSettings). Height caps apply without a reload; audio only needs one (master playlist).
+     * Lurk / audio only (the stream's choices) and the quality for the network in use (Wi-Fi or mobile data): the one
+     * picked on this channel before (ChannelPlayback), else the default (PlayerUiSettings). Height caps apply without a
+     * reload; audio only needs one (master playlist).
      * A moment without a network doesn't count as a change of network.
      */
     private suspend fun followChoices() {
-        combine(nowPlaying.choices, network.onlineStates(), uiSettings.prefs, dataSaver.decisions) { choices, net, ui, saver ->
-            Triple(choices, QualityPreference.forNetwork(net.metered, ui.wifiQuality, ui.mobileQuality), saver)
-        }.collect { (choices, quality, saver) ->
+        val picked = combine(nowPlaying.channel.map { it?.login }, channelPlayback.saved) { login, memory ->
+            // (A quality of its own for each kind of network, so a pick on Wi-Fi never costs mobile data.)
+            memory.on to listOf(false, true).associateWith { memory.quality(login, metered = it) }
+        }.distinctUntilChanged()
+        var lastMetered: Boolean? = null
+        combine(nowPlaying.choices, network.onlineStates(), uiSettings.prefs, dataSaver.decisions, picked) { choices, net, ui, saver, (remember, own) ->
+            val default = QualityPreference.forNetwork(net.metered, ui.wifiQuality, ui.mobileQuality)
+            // Audio only for a network is there to save its data: a channel's quality doesn't undo it.
+            val pick = own[net.metered].takeIf { default != QualityPreference.AudioOnly }
+            WantedQuality(choices, saver, pick?.let(ChannelChoices::limits) ?: default.limits, if (pick != null) "$pick, picked on this channel" else "$default", net.metered, remember)
+        }.collect { (choices, saver, base, quality, metered, remember) ->
+            // The quality picked by hand was for the other network: this one has its own.
+            if (remember && lastMetered != null && lastMetered != metered) player.clearQualityPick()
+            lastMetered = metered
             val maxBitrate = saver.maxVideoBitrate
             if (saver.capReached != capToldAbout) {
                 capToldAbout = saver.capReached
@@ -692,7 +721,7 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             // The day's mobile data limit can ask for sound only (Settings › Data saver).
-            val limits = quality.limits.copy(maxBitrate = maxBitrate).let { if (saver.audioOnly) it.copy(audioOnly = true) else it }
+            val limits = base.copy(maxBitrate = maxBitrate).let { if (saver.audioOnly) it.copy(audioOnly = true) else it }
             val wanted = when {
                 choices.restriction != VariantRestriction.None -> choices.restriction
                 limits.audioOnly -> VariantRestriction.AudioOnly
@@ -711,11 +740,11 @@ class PlaybackService : MediaSessionService() {
             if (muteForLurk != lurkApplied) {
                 lurkApplied = muteForLurk
                 if (muteForLurk) {
-                    volumeBeforeLurk = player.volume
+                    lurkOwesSound = player.volume > 0f
                     player.volume = 0f
                 } else {
-                    volumeBeforeLurk?.let { player.volume = it }
-                    volumeBeforeLurk = null
+                    if (lurkOwesSound) nowPlaying.level.hear(player)
+                    lurkOwesSound = false
                 }
             }
             showMediaButtons()
@@ -771,11 +800,16 @@ class PlaybackService : MediaSessionService() {
         while (scope.isActive) {
             delay(STATS_MS)
             val player = player
+            // A muted lurk isn't watched: its chat needn't wait.
+            val watched = nowPlaying.channel.value?.login?.takeIf { nowPlaying.choices.value.run { !lurking || lurkSound } }
             if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) {
                 nowPlaying.publish(null)
+                // Loading again after an error: chat goes on waiting a while, as for any picture that stands still.
+                lateness.look(watched, player.takeIf { it.mediaItemCount > 0 }, streamHasPrefetch)
                 awaitStream()
                 continue
             }
+            lateness.look(watched, player, streamHasPrefetch)
             // Not while the stream's recording fills an ad break: its segments sit at the times of the live ones.
             val timed = adBlocker.adBreak.value?.recording != true
             val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET && timed }
@@ -858,19 +892,24 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * The notification's Mute: down to 0, or back up to the level before (the one lurking or the in-app mute left,
-     * else the slider's saved level). Muting by any other way (the player screen, lurk) shows here too.
+     * The notification's Mute: down to 0, or back up to the channel's level. Muting by any other way (the player
+     * screen, lurk) shows here too.
      */
     private fun toggleMute() {
-        if (player.volume > 0f) {
-            volumeBeforeMute = player.volume
-            player.volume = 0f
-        } else {
-            player.volume = (volumeBeforeLurk ?: volumeBeforeMute ?: prefs.volume).coerceAtLeast(MIN_UNMUTED)
-            volumeBeforeLurk = null
-            volumeBeforeMute = null
-        }
+        nowPlaying.level.toggleMute(player)
+        lurkOwesSound = false
     }
+
+    /** What [followChoices] works with. */
+    private data class WantedQuality(
+        val choices: StreamChoices,
+        val saver: app.ultraviolet.settings.DataSaverDecision,
+        val limits: QualityLimits,
+        /** For the debug log. */
+        val name: String,
+        val metered: Boolean,
+        val remember: Boolean,
+    )
 
     /** The notification's buttons as last set: lurking, muted. */
     private var buttonsShown: Pair<Boolean, Boolean>? = null
@@ -951,6 +990,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        lateness.look(null, null)
         callPause?.release()
         scope.cancel()
         nowPlaying.publish(null) // nobody updates it any more: a last "playing" would go on counting minutes
@@ -991,6 +1031,5 @@ class PlaybackService : MediaSessionService() {
             )
             .build()
         /** The least an unmute brings back (as the player screen's mute button). */
-        const val MIN_UNMUTED = 0.1f
     }
 }

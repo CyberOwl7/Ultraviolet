@@ -49,6 +49,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
 
     @Inject lateinit var watchTime: app.ultraviolet.stats.WatchTime
     /** Started here: notes the streams watched in the app for the streak check (streaks/WatchedStreams). */
+    @Inject lateinit var lastWatched: app.ultraviolet.clips.LastWatchedLog
     @Inject lateinit var watchedStreams: app.ultraviolet.streaks.WatchedStreams
 
     /** Started here: keeps copies of the app's data on the phone (backup/CopyKeeper). */
@@ -111,6 +112,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         mentionAlerts.start()
         watchTime.start()
         watchedStreams.start()
+        lastWatched.start()
     }
 
     /** A restore the app crashes with is undone at a later start (PhoneBackup.atStart). */

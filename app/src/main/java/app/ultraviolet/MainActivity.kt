@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
             whispers.handle(intent) // a whisper notification tapped
             drops.handle(intent) // a drops notification tapped
             shouts.handle(intent) // a Shout notification tapped
+            app.ultraviolet.notify.OpenMultiView.handle(intent) // a channel put there from its notification
             showUpdate(intent)
         }
         // The navigation reads the activity's intent when it starts, also after Android recreated the activity.
@@ -141,6 +142,7 @@ class MainActivity : ComponentActivity() {
         whispers.handle(clean)
         drops.handle(clean)
         shouts.handle(clean)
+        app.ultraviolet.notify.OpenMultiView.handle(clean)
         showUpdate(clean)
     }
 

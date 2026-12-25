@@ -60,6 +60,8 @@ enum class GestureAction {
     PictureInPicture,
     /** A clip of the last 30 seconds (needs the Twitch login). */
     Clip,
+    /** Who else is live, to switch to (StreamSwitcher.kt). */
+    SwitchStream,
 }
 
 /** Back on the player screen while the stream plays. */

@@ -8,6 +8,7 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.live.LiveExtrasPrefs
 import app.ultraviolet.live.LiveStreamEvents
+import app.ultraviolet.live.RaidJoiner
 import app.ultraviolet.playback.AdBlocker
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.live.PlaybackEvent
@@ -124,6 +125,7 @@ class ChannelLiveViewModel @Inject constructor(
     private val session: SessionStore,
     private val adBlocker: AdBlocker,
     private val dismissed: DismissedBanners,
+    private val raidJoiner: RaidJoiner,
 ) : ViewModel() {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val _state = MutableStateFlow(StreamLiveUi())
@@ -209,8 +211,26 @@ class ChannelLiveViewModel @Inject constructor(
         _follow.value = null
     }
 
+    /** "Go now": Twitch counts the user in (while the raid is still to go), and the banner is done with. */
+    fun goAlong() {
+        val r = raid.value ?: return
+        if (!r.gone) raidJoiner.goAlong(r.raid)
+        dismissed.add(r.key)
+    }
+
+    /**
+     * Follow raids is on and the screen is there to follow this one when it goes: Twitch counts the user in now, as it
+     * only does before the raid went.
+     */
+    fun countInAhead() {
+        val r = raid.value ?: return
+        if (!r.gone && followRaids.value) raidJoiner.goAlong(r.raid)
+    }
+
     fun dismissRaid() {
-        raid.value?.let { dismissed.add(it.key) }
+        val r = raid.value ?: return
+        if (!r.gone) raidJoiner.stayBehind(r.raid)
+        dismissed.add(r.key)
     }
 
     fun dismissEnded() {

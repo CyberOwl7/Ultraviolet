@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Twitch check -->
+    <string name="check_title">Twitch check</string>
+    <string name="check_summary">Tests follows, chat, points, drops and the rest with your login, and shows what works.</string>
+    <string name="check_explained">Twitch changes things without notice, and features then stop working. This tries what Ultraviolet needs from Twitch, one by one. It changes nothing on your account: it doesn\'t spend points, write in chat, follow or moderate anyone.</string>
+    <string name="check_start">Check now</string>
+    <string name="check_again">Check again</string>
+    <string name="check_running">Checking: %1$d of %2$d</string>
+    <string name="check_all_good">Everything works</string>
+    <string name="check_all_good_skipped">Everything that could be checked works</string>
+    <string name="check_found">Not working: %1$d</string>
+    <string name="check_found_partly">Working with limits: %1$d</string>
+    <string name="check_counts">Works: %1$d, with limits: %2$d, not working: %3$d, not checked: %4$d</string>
+    <string name="check_problems">What to look at</string>
+    <string name="check_share">Share</string>
+    <string name="check_copy">Copy</string>
+    <string name="check_copied">Results copied</string>
+    <string name="check_share_note">What you share has no account or channel names.</string>
+    <string name="check_used_for">Used for: %1$s</string>
+    <string name="check_twitch_said">Details: %1$s</string>
+
+    <string name="check_state_waiting">Waiting</string>
+    <string name="check_state_running">Checking</string>
+    <string name="check_state_works">Works</string>
+    <string name="check_state_partly">Works with limits</string>
+    <string name="check_state_fails">Doesn\'t work</string>
+    <string name="check_state_skipped">Not checked</string>
+
+    <string name="check_group_login">Connection and login</string>
+    <string name="check_group_browse">Finding streams</string>
+    <string name="check_group_watch">Watching</string>
+    <string name="check_group_chat">Chat</string>
+    <string name="check_group_points">Points and drops</string>
+    <string name="check_group_changes">Things you do on Twitch</string>
+    <string name="check_group_changes_note">Only rehearsed: Twitch looks at each request and says whether it would still take it, but can\'t carry it out.</string>
+    <string name="check_group_own">Your channel and moderating</string>
+
+    <!-- What went wrong -->
+    <string name="check_trouble_login">Twitch doesn\'t accept the login.</string>
+    <string name="check_trouble_integrity">Twitch wants its security check for this.</string>
+    <string name="check_trouble_changed">Twitch has changed this. Ultraviolet needs an update.</string>
+    <string name="check_trouble_not_allowed">Twitch doesn\'t allow this for your login.</string>
+    <string name="check_trouble_too_many">Too many requests. Check again in a few minutes.</string>
+    <string name="check_trouble_down">Twitch has a problem right now. Check again later.</string>
+    <string name="check_trouble_unreachable">No connection. A blocked address (ad-blocking DNS, VPN) can cause this too.</string>
+    <string name="check_trouble_timeout">No answer in time.</string>
+    <string name="check_trouble_unknown">It didn\'t work.</string>
+    <string name="check_part_fails">Doesn\'t work: %1$s</string>
+
+    <!-- Why something wasn't checked -->
+    <string name="check_skip_offline">No connection to Twitch.</string>
+    <string name="check_skip_login">Needs you to log in.</string>
+    <string name="check_skip_login_rejected">Needs a login Twitch accepts.</string>
+    <string name="check_skip_web_login">Needs the twitch.tv login.</string>
+    <string name="check_skip_setting_off">Turned off in Settings.</string>
+    <string name="check_skip_no_channel">No live channel to test with.</string>
+    <string name="check_skip_nothing_to_test">Nothing found to test with.</string>
+
+    <!-- What is checked, and what doesn't work without it -->
+    <string name="check_connection">Connection to Twitch</string>
+    <string name="check_connection_needed">Everything.</string>
+    <string name="check_app_login">Your login</string>
+    <string name="check_app_login_needed">Following, chat and moderation.</string>
+    <string name="check_app_login_missing">Some permissions are missing: %1$d. Log in again to give them.</string>
+    <string name="check_app_login_extra_missing">An older login. Logging in again adds the permissions for a few extras in chat (missing: %1$d).</string>
+    <string name="check_web_login">twitch.tv login</string>
+    <string name="check_web_login_needed">Points, drops, Bits, redeeming and ad-free viewing.</string>
+    <string name="check_web_login_none">Not connected.</string>
+    <string name="check_web_login_other">It belongs to another account than your login.</string>
+    <string name="check_integrity">Twitch\'s security check</string>
+    <string name="check_integrity_needed">Follows, claims, redeems and cheers, which Twitch may refuse otherwise.</string>
+    <string name="check_integrity_tv">Passed with the TV login.</string>
+    <string name="check_integrity_page">Passed with the help of Twitch\'s page. Connecting the TV login at the top of Settings is more reliable.</string>
+    <string name="check_integrity_tv_rejected">Twitch doesn\'t accept the TV login any more. Connect it again at the top of Settings.</string>
+    <string name="check_integrity_connect">Connect the TV login at the top of Settings to get past it.</string>
+
+    <string name="check_follows">Followed channels</string>
+    <string name="check_follows_needed">The Following page and go-live notifications.</string>
+    <string name="check_follows_detail">Live now: %1$d</string>
+    <string name="check_browse">Browse and search</string>
+    <string name="check_browse_needed">Popular streams, categories and search.</string>
+    <string name="check_tags">Streams by tag</string>
+    <string name="check_tags_needed">Tapping a tag on a stream.</string>
+    <string name="check_channel_page">Channel pages</string>
+    <string name="check_channel_page_needed">A channel\'s page, similar channels and follow dates.</string>
+    <string name="check_channel_videos">Videos, clips and schedule lists</string>
+    <string name="check_channel_videos_needed">The lists on a channel\'s page.</string>
+
+    <string name="check_live">Live streams</string>
+    <string name="check_live_needed">Playing a stream.</string>
+    <string name="check_live_as_you">Plays with your login. Qualities: %1$d</string>
+    <string name="check_live_anonymous">Plays without a login. Qualities: %1$d</string>
+    <string name="check_live_refused">Plays, but without your login: ads can show with a sub or Turbo.</string>
+    <string name="check_video">Past videos</string>
+    <string name="check_video_needed">Playing past broadcasts.</string>
+    <string name="check_video_subscribers">The video tested is for subscribers only.</string>
+    <string name="check_clip">Clips</string>
+    <string name="check_clip_needed">Playing clips.</string>
+    <string name="check_ad_free">Subs and Turbo</string>
+    <string name="check_ad_free_needed">Knowing where you watch without ads.</string>
+    <string name="check_watch_time">Counting watch time</string>
+    <string name="check_watch_time_needed">Watch streaks, drops and points for watching.</string>
+    <string name="check_watch_time_blocked">Twitch\'s watch time address can\'t be reached. Ad-blocking DNS often blocks it.</string>
+
+    <string name="check_chat_events">Chat with your login</string>
+    <string name="check_chat_events_needed">Reading chat, and subs, raids and announcements in it.</string>
+    <string name="check_chat_guest">Chat without a login</string>
+    <string name="check_chat_guest_needed">Chat for guests, and first-time chatter marks.</string>
+    <string name="check_twitch_emotes">Twitch emotes and badges</string>
+    <string name="check_twitch_emotes_needed">Your emotes in the picker, badges and cheers in chat.</string>
+    <string name="check_twitch_emotes_detail">Your emotes: %1$d</string>
+    <string name="check_other_emotes">7TV, BTTV and FFZ emotes</string>
+    <string name="check_other_emotes_needed">Those emotes in chat.</string>
+    <string name="check_live_events">Polls, predictions, pins and raids</string>
+    <string name="check_live_events_needed">What appears above chat, hype trains and goals.</string>
+    <string name="check_history">Earlier messages</string>
+    <string name="check_history_needed">Messages from before you opened the chat.</string>
+    <string name="check_identity">Your badges and name color</string>
+    <string name="check_identity_needed">Showing and choosing your chat badges.</string>
+    <string name="check_whispers">Whispers</string>
+    <string name="check_whispers_needed">Earlier whispers.</string>
+    <string name="check_blocked">Blocked users</string>
+    <string name="check_blocked_needed">Hiding people you blocked.</string>
+
+    <string name="check_points">Channel points and rewards</string>
+    <string name="check_points_needed">Your points and the list of rewards.</string>
+    <string name="check_points_detail">Rewards on the channel tested: %1$d</string>
+    <string name="check_streak">Watch streaks</string>
+    <string name="check_streak_needed">Seeing and keeping your streaks.</string>
+    <string name="check_take_part">Predictions, polls and goals</string>
+    <string name="check_take_part_needed">Your predictions and votes, community goals, and a resub you can share.</string>
+    <string name="check_bits">Bits</string>
+    <string name="check_bits_needed">Your Bits balance.</string>
+    <string name="check_drops">Drops</string>
+    <string name="check_drops_needed">Drop progress and running campaigns.</string>
+    <string name="check_drops_detail">In progress: %1$d, other campaigns: %2$d</string>
+    <string name="check_shouts">Shouts</string>
+    <string name="check_shouts_needed">The Shouts inbox (a Twitch beta).</string>
+    <string name="check_shouts_none">Works. Your account doesn\'t have Shouts yet.</string>
+    <string name="check_own_events">Live updates for you</string>
+    <string name="check_own_events_needed">Bonus chests, points earned and drop progress as they happen.</string>
+
+    <string name="check_change_follow">Follow and unfollow</string>
+    <string name="check_change_bonus">Claim the bonus chest</string>
+    <string name="check_change_redeem">Redeem a reward</string>
+    <string name="check_change_power_ups">Redeem power-ups</string>
+    <string name="check_change_streak">Share a watch streak</string>
+    <string name="check_change_resub">Share a resub</string>
+    <string name="check_change_predict">Predict with points</string>
+    <string name="check_change_vote">Vote in a poll</string>
+    <string name="check_change_goal">Give points to a goal</string>
+    <string name="check_change_raid">Join and leave a raid</string>
+    <string name="check_change_bits">Cheer and gigantify</string>
+    <string name="check_change_drop">Claim a drop</string>
+    <string name="check_change_identity">Change badge and name color</string>
+    <string name="check_change_delete">Delete a message</string>
+    <string name="check_change_read_shouts">Claim and react to Shouts</string>
+    <string name="check_change_send_shouts">Send Shouts</string>
+
+    <string name="check_moderated">Channels you moderate</string>
+    <string name="check_moderated_needed">The Mod page and mod tools in chat.</string>
+    <string name="check_moderated_detail">Moderating: %1$d</string>
+    <string name="check_mod_tools">Mod tools</string>
+    <string name="check_mod_tools_needed">Chat modes, bans, blocked terms, unban requests, VIPs and mods. Tried by reading your own channel.</string>
+    <string name="check_stream_tools">Stream manager</string>
+    <string name="check_stream_tools_needed">Stream info, polls, predictions, rewards and ads. Tried by reading your own channel.</string>
+    <string name="check_channel_events">Channel and mod events</string>
+    <string name="check_channel_events_needed">Follows, subs, AutoMod and mod actions as they happen on your channel.</string>
+    <string name="check_events_refused">Twitch refuses some events: %1$d of %2$d</string>
+</resources>

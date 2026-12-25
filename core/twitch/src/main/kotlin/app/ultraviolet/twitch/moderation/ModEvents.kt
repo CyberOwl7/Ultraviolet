@@ -143,6 +143,13 @@ object ModTypes {
         SHIELD_END to "1",
     )
 
+    /**
+     * Of [all], what fills the queues that wait for a moderator (held messages, unban requests, suspicious users): all that
+     * is listened to where many channels are followed at once.
+     */
+    val queues: Map<String, String> =
+        all.filterKeys { it in setOf(AUTOMOD_HOLD, AUTOMOD_UPDATE, UNBAN_REQUEST_CREATE, UNBAN_REQUEST_RESOLVE, SUSPICIOUS_MESSAGE) }
+
     const val SUSPICIOUS_UPDATE = "channel.suspicious_user.update"
     const val WARNING_ACKNOWLEDGE = "channel.warning.acknowledge"
     const val AUTOMOD_SETTINGS = "automod.settings.update"

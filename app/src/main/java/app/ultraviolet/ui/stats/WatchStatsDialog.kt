@@ -69,9 +69,15 @@ import java.time.format.TextStyle
 import javax.inject.Inject
 
 @HiltViewModel
-class WatchStatsViewModel @Inject constructor(val watchTime: WatchTime) : ViewModel() {
+class WatchStatsViewModel @Inject constructor(
+    val watchTime: WatchTime,
+    private val catchUp: app.ultraviolet.clips.CatchUpStore,
+) : ViewModel() {
     fun setEnabled(on: Boolean) = viewModelScope.launch { watchTime.setEnabled(on) }
-    fun clear() = viewModelScope.launch { watchTime.clear() }
+    fun clear() = viewModelScope.launch {
+        watchTime.clear()
+        catchUp.clearWatched() // when each channel was last watched: the same kind of record
+    }
 }
 
 /** The ranges the stats screen offers. */

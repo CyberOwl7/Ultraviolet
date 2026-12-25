@@ -46,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +109,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Slider
@@ -120,13 +120,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.ultraviolet.ui.theme.LiveRed
 import kotlin.math.roundToInt
+import app.ultraviolet.channels.ChannelChoices
+import app.ultraviolet.playback.StreamLevel
+import app.ultraviolet.playback.VolumeScale
+import androidx.compose.ui.semantics.stateDescription
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.ChoiceMenuItem
 
@@ -140,6 +143,10 @@ data class PlayerMenu(
     val onLowLatency: (Boolean) -> Unit,
     val onShowStats: (Boolean) -> Unit,
     val onLurk: (Boolean) -> Unit,
+    /** The quality picked on this channel before (ChannelChoices: its height, or SOURCE), marked in the menu. */
+    val savedQuality: Int? = null,
+    /** One was picked, or Auto (null). */
+    val onQuality: (Int?) -> Unit = {},
     /** Adds this channel to the multi-view and opens it. */
     val onMultiView: (() -> Unit)? = null,
     /** Rewind into the stream's past broadcast (Rewind.kt). */
@@ -179,6 +186,11 @@ fun PlayerBox(
     infoOverlay: (@Composable BoxScope.(controlsVisible: Boolean) -> Unit)? = null,
     /** Along the bottom edge, under the controls, which move up by its height (drop progress). */
     bottomOverlay: @Composable () -> Unit = {},
+    /** Shows who else is live (StreamSwitcher.kt). */
+    onSwitch: (() -> Unit)? = null,
+    /** Over everything else in the box: the stream switcher in landscape; the controls stay while it is [panelOpen]. */
+    panel: @Composable BoxScope.() -> Unit = {},
+    panelOpen: Boolean = false,
 ) {
     val ps = rememberPlayerUiState(player)
     var controls by remember { mutableStateOf(true) }
@@ -186,8 +198,8 @@ fun PlayerBox(
     fun poke() { tick++ } // restarts the controls' hide timer
     // The player's menu belongs to the controls and would close with them: they stay while it's open.
     var menuOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(controls, tick, menuOpen) {
-        if (controls && !menuOpen) {
+    LaunchedEffect(controls, tick, menuOpen, panelOpen) {
+        if (controls && !menuOpen && !panelOpen) {
             delay(3500)
             controls = false
         }
@@ -196,7 +208,6 @@ fun PlayerBox(
     val playerUi = rememberPlayerUiViewModel()
     val uiPrefs by playerUi.prefs.collectAsStateWithLifecycle()
     val clips: ClipViewModel = hiltViewModel()
-    val volumeBeforeMute = rememberSaveable { mutableFloatStateOf(1f) }
     val haptics = LocalHapticFeedback.current
     val onGesture: (GestureAction) -> Unit = { action ->
         if (uiPrefs.gestureHaptics && action != GestureAction.None) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -208,11 +219,12 @@ fun PlayerBox(
             // Where the app can't turn the screen, hiding the chat is what makes the video larger.
             GestureAction.ToggleFullscreen -> if (onToggleFullscreen != null) onToggleFullscreen() else if (landscape) onToggleChat()
             GestureAction.PlayPause -> player?.pauseOrPlayLive()
-            GestureAction.Mute -> player?.toggleMute(volumeBeforeMute)
+            GestureAction.Mute -> player?.let(playerUi.level::toggleMute)
             GestureAction.ToggleZoom -> { playerUi.toggleZoom() }
             GestureAction.JumpToLive -> playerUi.jumpToLive()
             GestureAction.PictureInPicture -> onPip?.invoke()
             GestureAction.Clip -> if (video is VideoState.Ready) clips.create()
+            GestureAction.SwitchStream -> onSwitch?.invoke()
         }
     }
     // The gesture detector lives across recompositions: it calls whatever the handler is now.
@@ -225,7 +237,7 @@ fun PlayerBox(
 
     Box(
         modifier.background(Color.Black)
-            .then(if (inPip) Modifier else Modifier.playerGestures(uiPrefs, gestureHandler))
+            .then(if (inPip || panelOpen) Modifier else Modifier.playerGestures(uiPrefs, gestureHandler))
             .then(if (avoidCutout) Modifier.windowInsetsPadding(cutout) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -244,8 +256,8 @@ fun PlayerBox(
         AnimatedVisibility(waiting, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) { CircularProgressIndicator(color = Color.White) }
         Leaving(video.takeUnless { it is VideoState.Loading || it is VideoState.Ready }) { stopped ->
             when (stopped) {
-                VideoState.Offline -> Message(stringResource(R.string.offline), onRetry)
-                is VideoState.Failed -> Message(stopped.message, onRetry)
+                VideoState.Offline -> Message(stringResource(R.string.offline), onRetry, onSwitch.takeUnless { inPip })
+                is VideoState.Failed -> Message(stopped.message, onRetry, onSwitch.takeUnless { inPip })
                 is VideoState.NeedsTwitch -> NeedsTwitchMessage(stopped.login, onRetry)
                 VideoState.Loading, is VideoState.Ready -> Unit
             }
@@ -409,7 +421,10 @@ fun PlayerBox(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f)) {
-                        if (player != null) VolumeControl(player = player, ui = ps, onUse = { poke() }, onVolumeChosen = onVolumeChosen, beforeMute = volumeBeforeMute)
+                        if (player != null) VolumeControl(player, ps, playerUi.level, onUse = { poke() }, onVolumeChosen = onVolumeChosen)
+                    }
+                    if (onSwitch != null) {
+                        IconButton(onClick = onSwitch) { Icon(Icons.Default.LiveTv, stringResource(R.string.switch_stream), tint = Color.White) }
                     }
                     // Lurk at hand (the same incognito icon as the media notification's, struck through when off).
                     if (video is VideoState.Ready) {
@@ -434,6 +449,7 @@ fun PlayerBox(
             }
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(noteInsets).onSizeChanged { overlayHeight = it.height }) { bottomOverlay() }
+        panel()
     }
     // A dialog is a window of its own: it would sit over the picture-in-picture window.
     if (!inPip) ClipDialog(clips)
@@ -466,38 +482,31 @@ private fun LivePill(viewers: String?, modifier: Modifier = Modifier) {
     }
 }
 
-/** Mutes, noting the level in [before], or goes back to that level. */
-private fun Player.toggleMute(before: MutableFloatState) {
-    if (volume > 0f) {
-        before.floatValue = volume
-        volume = 0f
-    } else {
-        volume = before.floatValue.coerceAtLeast(MIN_UNMUTED)
-    }
-}
-
 /**
- * Mute button plus a volume slider. Tapping the speaker mutes and unmutes (back to the level before); the slider
- * sets the stream's own volume (on top of the phone's media volume), saved for next time when let go. The video
- * player uses it too, so both look and work the same.
+ * Mute button plus a volume slider. Tapping the speaker mutes and unmutes (back to the [level] before); the slider
+ * sets the stream's own volume (on top of the phone's media volume), over 100% too for a quiet stream (VolumeScale),
+ * saved for next time when let go. The video player uses it too, so both look and work the same.
  */
 @kotlin.OptIn(ExperimentalMaterial3Api::class) // SliderState, SliderDefaults.Track's gap and stop-indicator parameters
 @Composable
 internal fun VolumeControl(
     player: Player,
     ui: PlayerUiState,
+    level: StreamLevel,
     onUse: () -> Unit,
     onVolumeChosen: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
-    /** The level unmuting goes back to; shared with whatever else mutes the player (the mute gesture). */
-    beforeMute: MutableFloatState = rememberSaveable { mutableFloatStateOf(1f) },
 ) {
+    val set by level.level.collectAsStateWithLifecycle()
+    /** The level under the finger (0: muted), and the one it was before: what a drag down to nothing leaves. */
     var dragging by remember { mutableStateOf<Float?>(null) }
-    val shown = dragging ?: ui.volume
+    var before by remember { mutableFloatStateOf(1f) }
+    val now = if (ui.muted) 0f else set
+    val shown = dragging ?: now
     val volumeLabel = stringResource(R.string.volume)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = {
-            player.toggleMute(beforeMute)
+            level.toggleMute(player)
             onUse()
         }) {
             Icon(
@@ -514,19 +523,25 @@ internal fun VolumeControl(
         // default 16 dp track dominated the bar).
         val sliderColors = SliderDefaults.colors(
             thumbColor = Color.White,
-            activeTrackColor = Color.White,
+            // Louder than it came: the bar says so.
+            activeTrackColor = if (shown > 1f) BOOSTED else Color.White,
             inactiveTrackColor = Color.White.copy(alpha = 0.3f),
         )
         val sliderInteraction = remember { MutableInteractionSource() }
         // The custom thumb/track need the state-based Slider (the value-based one has no thumb/track parameters).
-        val volumeState = remember { SliderState(value = ui.volume) }
-        LaunchedEffect(ui.volume) { if (dragging == null) volumeState.value = ui.volume }
+        val volumeState = remember { SliderState(value = VolumeScale.position(now)) }
+        LaunchedEffect(now, dragging == null) { if (dragging == null) volumeState.value = VolumeScale.position(now) }
         Slider(
             state = volumeState,
             onValueChange = {
-                volumeState.value = it
-                dragging = it
-                player.volume = it
+                if (dragging == null) before = set
+                val to = VolumeScale.level(it)
+                volumeState.value = VolumeScale.position(to)
+                dragging = to
+                if (to > 0f) level.hear(player, to) else {
+                    player.volume = 0f
+                    level.set(before)
+                }
                 onUse()
             },
             onValueChangeFinished = {
@@ -548,11 +563,14 @@ internal fun VolumeControl(
                 )
             },
             // After the button and the number have their room: a narrow player shortens the slider, not the number.
-            modifier = Modifier.weight(1f, fill = false).widthIn(max = 120.dp).semantics { contentDescription = volumeLabel },
+            modifier = Modifier.weight(1f, fill = false).widthIn(max = 140.dp).semantics {
+                contentDescription = volumeLabel
+                stateDescription = "${(shown * 100).roundToInt()}%"
+            },
         )
         Text(
             "${(shown * 100).roundToInt()}%",
-            color = Color.White.copy(alpha = 0.85f),
+            color = if (shown > 1f) BOOSTED else Color.White.copy(alpha = 0.85f),
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             softWrap = false,
@@ -563,6 +581,8 @@ internal fun VolumeControl(
 
 /** The volume slider's track height. */
 private val VOLUME_TRACK = 4.dp
+/** The slider over 100%. */
+private val BOOSTED = Color(0xFFFFC46B)
 
 /** While ads are cut out and nothing fills them: how long until the stream is back, and a way to watch them instead. */
 @Composable
@@ -604,10 +624,13 @@ private val CONTROLS_ROW = 50.dp
 private val NOTE_GAP = 6.dp
 
 @Composable
-private fun Message(text: String, onRetry: () -> Unit) {
+private fun Message(text: String, onRetry: () -> Unit, onSwitch: (() -> Unit)? = null) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
         Text(text, color = Color.White, textAlign = TextAlign.Center)
-        OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.try_again), color = Color.White) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.try_again), color = Color.White) }
+            if (onSwitch != null) OutlinedButton(onClick = onSwitch) { Text(stringResource(R.string.switch_stream), color = Color.White) }
+        }
     }
 }
 
@@ -638,10 +661,12 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
         IconButton(onClick = { open = true }) { Icon(Icons.Default.Settings, stringResource(R.string.player_menu), tint = Color.White) }
         AppDropdownMenu(open, onDismissRequest = { open = false }, fromEdge = 4.dp) {
             val params = player.trackSelectionParameters
-            val auto = !menu.audioOnly && params.overrides.isEmpty()
+            val picked = params.overrides.values.any { it.type == C.TRACK_TYPE_VIDEO }
+            val auto = !menu.audioOnly && !picked && menu.savedQuality == null
             ChoiceMenuItem(stringResource(R.string.quality_auto), auto, indent = true, onClick = {
                 player.trackSelectionParameters = params.buildUpon().clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
                 menu.onAudioOnly(false)
+                menu.onQuality(null)
                 open = false
             })
             // Only what the phone can decode; a quality offered in two codecs (H.264 and H.265) is told apart.
@@ -651,16 +676,22 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
                     Triple(group, i, f.label?.substringBefore(" (")?.takeIf { it.isNotBlank() } ?: LiveInfoText.resolution(f.height, f.frameRate))
                 }
             }.sortedByDescending { (group, i, _) -> group.getTrackFormat(i).height }
+            // Remembered from last time: that quality, or the best under it when the stream doesn't have it now.
+            val saved = menu.savedQuality?.takeIf { !picked }?.let { q ->
+                tracks.firstOrNull { (group, i, _) -> q == ChannelChoices.SOURCE || group.getTrackFormat(i).height <= q }
+            }
             val repeated = tracks.groupingBy { it.third }.eachCount().filterValues { it > 1 }.keys
-            tracks.forEach { (group, i, name) ->
+            tracks.forEach { track ->
+                val (group, i, name) = track
                 val codec = VideoCodec.of(group.getTrackFormat(i).codecs)
                 val label = if (name in repeated && codec != VideoCodec.Unknown) "$name · ${codec.label}" else name
-                val selected = !menu.audioOnly && params.overrides[group.mediaTrackGroup]?.trackIndices?.contains(i) == true
+                val selected = !menu.audioOnly && (track === saved || params.overrides[group.mediaTrackGroup]?.trackIndices?.contains(i) == true)
                 ChoiceMenuItem(label, selected, indent = true, onClick = {
                     player.trackSelectionParameters = params.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
                         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
                         .build()
+                    menu.onQuality(if (track === tracks.first()) ChannelChoices.SOURCE else group.getTrackFormat(i).height)
                     open = false
                 })
             }
@@ -702,7 +733,6 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
     }
 }
 
-private const val MIN_UNMUTED = 0.1f
 /** Behind the controls over a video, so they read on any picture. */
 internal val TOP_SCRIM = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))
 internal val BOTTOM_SCRIM = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))

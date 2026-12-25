@@ -14,6 +14,7 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
+import app.ultraviolet.twitch.helix.Suspicion
 import app.ultraviolet.twitch.helix.UnbanRequest
 import app.ultraviolet.twitch.moderation.ModEvent
 import app.ultraviolet.twitch.orElse
@@ -126,6 +127,12 @@ class ModQueueViewModel @Inject constructor(
                 R.string.mod_ban_failed,
                 undo = { unban(userId, name) },
             )
+        }
+    }
+
+    fun setSuspicion(userId: String, name: String, suspicion: Suspicion?) {
+        viewModelScope.launch {
+            snacks.report(feeds.setSuspicion(route.channelId, userId, suspicion), suspicionText(name, suspicion), R.string.mod_suspicion_failed)
         }
     }
 

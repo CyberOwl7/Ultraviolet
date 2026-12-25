@@ -63,6 +63,8 @@ much more.
 - **Native player** (Media3 / ExoPlayer) with quality choice, audio-only mode, picture-in-picture in the video's own
   aspect ratio, background audio with lock-screen controls, a volume slider, and fit / fill / stretch with
   pinch-to-zoom.
+- **Switch streams inside the player:** a list of who's live, also in fullscreen and when a stream ends.
+- **Volume and quality remembered for each channel**, with a volume of up to 300% for quiet streamers.
 - **Low latency and catching up:** follows Twitch's low-latency mode, adapts to your connection, and speeds up
   slightly when it falls behind instead of reloading. Info boxes show latency, buffer, speed and quality, and say
   where stutter most likely comes from.
@@ -83,9 +85,10 @@ much more.
 
 - Up to **four streams** at once: grid, one large with the others beside it, or stacked. Hold a tile to rearrange.
 - Hear one stream, several, or put a stream in **one ear**.
+- **Save groups** of streams and open them again, and **line up** streams that show the same event.
 - A combined chat (each message tinted with its stream's colour) or one chat at a time, with a box that writes to
   any of them, the **emote picker and suggestions** of the channel you write to, and viewer cards.
-- Each channel's polls, predictions, hype trains and pinned message show above the chat.
+- Each channel's polls, predictions, hype trains and pinned message show above the chat, and you can vote and predict there.
 - Watched minutes count for up to two tiles, so drops, streaks and points keep moving while you watch in multi-view.
 - Ads are blocked per tile, and multi-view keeps playing in the background with the screen off.
 
@@ -102,6 +105,8 @@ much more.
 
 - Live chat with badges, animated Twitch emotes, cheers, replies, mentions highlighted, and subs, gifts, raids,
   shoutouts, announcements and watch streaks as cards.
+- **Take part:** put channel points on predictions, vote in polls, give to community goals and share your resub. The app
+  always asks before it spends points.
 - **7TV, BetterTTV and FrankerFaceZ** emotes (animated, wide and zero-width), live 7TV updates, **personal emotes**
   (7TV and BTTV Pro), and **7TV name paints and badges**.
 - **Emote picker** with Favorites, Recently used, Most used and per-channel groups, search, and suggestions while
@@ -150,11 +155,14 @@ With your login (logging in inside the app covers these too):
 
 - **Following**, **Browse** and **Moderation** pages: live channels first, recommendations, top categories and
   streams, search, and tag search.
+- **Following in your order:** sort and filter it, and put channels into **groups** of your own.
+- **Catch up:** the best clips of your channels since you last watched them, played one after another.
 - **Saved channels** on the phone, with or without a Twitch login, and **mute** to hide a streamer everywhere.
 - **Channel pages** in the app: banner, bio, schedule, videos and clips, follow and the go-live bell.
 - **Go-live notifications** without a push server or Play Services, plus **category and title alerts** (e.g.
   "drops", "subathon"), quiet hours and per-channel mute. Get them for **favorites only** (with their own sound),
-  hold them back for categories you don't care about, and don't repeat a channel that restarts its stream.
+  hold them back for categories you don't care about, and don't repeat a channel that restarts its stream. **Lurk**,
+  **Listen** and **Multi-view** buttons work right from the notification.
 - A **"Live now" home-screen widget** and **launcher shortcuts** for the channels you watched last.
 - Twitch links open in the app.
 

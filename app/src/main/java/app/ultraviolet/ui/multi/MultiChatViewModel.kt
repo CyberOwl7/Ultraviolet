@@ -8,6 +8,8 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
 import app.ultraviolet.chat.ChatSource
+import app.ultraviolet.chat.HeldChat
+import app.ultraviolet.chat.waitsForVideo
 import app.ultraviolet.emotes.ChatEmotes
 import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.multi.MultiViewSetup
@@ -90,6 +92,10 @@ class MultiChatViewModel @Inject constructor(
     // Polls, predictions, hype trains and pins per room, as over a single stream's chat (LiveBannersViewModel).
     private val liveEvents: app.ultraviolet.live.LiveChannelEvents,
     private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
+    private val chatDelays: app.ultraviolet.chat.ChatDelays,
+    private val modRoles: app.ultraviolet.mod.ModRoles,
+    private val slowModes: app.ultraviolet.chat.SlowModes,
+    private val sentMessages: app.ultraviolet.chat.SentMessages,
 ) : ViewModel() {
     /** All channels' lines, oldest first; changed on the main thread only. */
     val lines = mutableStateListOf<ChatLine>()
@@ -134,7 +140,18 @@ class MultiChatViewModel @Inject constructor(
     val inputEmotes: StateFlow<Map<String, ChatEmotes>> = _inputEmotes.asStateFlow()
 
     /** One channel's connection; [scope] ends when it leaves the multi-view or chat is closed. */
-    private class Room(val login: String, val scope: CoroutineScope, var user: User? = null)
+    private class Room(val login: String, val scope: CoroutineScope, var user: User? = null) {
+        /** Chat that waits for the room's tile, which is further behind live than usual (see ChatDelays). */
+        val held = HeldChat<ChatEvent>()
+    }
+    private var heldJob: Job? = null
+
+    private val _chatWaits = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** Channel ID -> how long (ms) its chat waits for the video right now, of those that do. */
+    val chatWaits: StateFlow<Map<String, Long>> = _chatWaits.asStateFlow()
+
+    /** "Show now" on the note that chat waits. */
+    fun showChatNow() = connected.keys.forEach(chatDelays::showNow)
     private val connected = LinkedHashMap<String, Room>()
     private var active = false
 
@@ -216,10 +233,20 @@ class MultiChatViewModel @Inject constructor(
             _inputEmotes.update { it + (room.login to input) }
         }
         room.scope.launch(Dispatchers.Default) { loadHistory(user) }
+        // Never where the user moderates, as in a single stream's chat.
+        room.scope.launch {
+            if (catching { modRoles.canModerate(user.id) }.orElse { false }) return@launch
+            try {
+                chatDelays.waitFor(room.login).collect { ms -> _chatWaits.update { if (ms > 0) it + (user.id to ms) else it - user.id } }
+            } finally {
+                _chatWaits.update { it - user.id }
+            }
+        }
         incoming.add(null to ChatLine.System("s:j" + counter++, "Joining ${user.displayName}'s chat…", false))
         room.scope.launch(Dispatchers.Default) {
             source.events(user.id, user.login).collect { e ->
                 incoming.add(user.id to e.resolveEach { one -> roomEmotes.resolve(one, user.id).also { _inputEmotes.value[room.login]?.seen(it) } })
+                if (e == ChatEvent.Connected) launch { slowModes.observe(user.id, e) } else slowModes.observe(user.id, e)
             }
         }
         // Live banners (polls, predictions, hype trains, pins), as LiveBannersViewModel reads them.
@@ -268,13 +295,29 @@ class MultiChatViewModel @Inject constructor(
     }
 
     private fun flush() {
-        if (incoming.isEmpty()) return
+        if (incoming.isEmpty() && connected.values.all { it.held.isEmpty }) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val me = session.account?.userId
+        val waits = _chatWaits.value
+        val byId = connected.values.mapNotNull { room -> room.user?.let { it.id to room } }.toMap()
+        for ((id, room) in byId) while (true) feed.apply(room.held.due(now, waits[id] ?: 0L) ?: break, id)
         while (true) {
             val (roomId, event) = incoming.poll() ?: break
             when (event) {
                 is History -> insertHistory(event)
                 is ChatLine.System -> lines += event
-                is ChatEvent -> feed.apply(event, roomId)
+                is ChatEvent -> {
+                    val held = byId[roomId]?.held
+                    if (held == null || !event.waitsForVideo(me) || !held.hold(event, now, waits[roomId] ?: 0L)) feed.apply(event, roomId)
+                }
+            }
+        }
+        if (heldJob?.isActive != true && connected.values.any { !it.held.isEmpty }) {
+            heldJob = viewModelScope.launch {
+                while (connected.values.any { !it.held.isEmpty }) {
+                    delay(HELD_MS)
+                    flush()
+                }
             }
         }
         if (lines.size > MAX_LINES + TRIM_STEP) lines.removeRange(0, lines.size - MAX_LINES)
@@ -305,26 +348,45 @@ class MultiChatViewModel @Inject constructor(
         val parent = _replyTo.value?.takeIf { it.channelId == user.id }?.id
         app.ultraviolet.chat.MeCommand.body(trimmed)?.let { body ->
             val problem = if (body.isEmpty()) "Usage: /me <message>" else meCommand.send(user.login, body, parent)
-            if (problem != null) note("Not sent to ${user.displayName}: $problem", important = true)
-            else if (parent != null) _replyTo.value = null
+            if (problem != null) {
+                slowModes.refused(user.id, problem)
+                note("Not sent to ${user.displayName}: $problem", important = true)
+            } else {
+                slowModes.sent(user.id)
+                sentMessages.add(trimmed)
+                if (parent != null) _replyTo.value = null
+            }
             return problem == null
         }
         if (app.ultraviolet.twitch.moderation.ChatCommands.isCommand(trimmed)) {
             // Moderator commands are API calls, not chat messages, as in a single stream's chat (ChannelViewModel.send).
             val reply = commands.run(user.id, trimmed)
             note("${user.displayName}: ${reply.text}", important = !reply.ok)
+            if (reply.ok) sentMessages.add(trimmed)
             return reply.ok
         }
         return catching {
             val result = withContext(Dispatchers.IO) { repository.send(user.id, me.userId, trimmed, parent) }
-            if (!result.isSent) note("Not sent to ${user.displayName}: ${result.dropText}", important = true)
-            if (result.isSent && parent != null) _replyTo.value = null
+            if (result.isSent) {
+                slowModes.sent(user.id)
+                sentMessages.add(trimmed)
+                if (parent != null) _replyTo.value = null
+            } else {
+                slowModes.refused(user.id, "${result.dropReason?.code} ${result.dropText}")
+                note("Not sent to ${user.displayName}: ${result.dropText}", important = true)
+            }
             result.isSent
         }.orElse { e ->
             note("Not sent to ${user.displayName}: ${e.message}", important = true)
             false
         }
     }
+
+    /** The slow mode of [channelId]'s chat, for the countdown on the send button. */
+    fun slowMode(channelId: String) = slowModes.room(channelId)
+
+    /** What the user sent lately, newest first. */
+    val sent: StateFlow<List<String>> = sentMessages.texts
 
     val canSend: Boolean get() = session.account != null
 
@@ -346,6 +408,8 @@ class MultiChatViewModel @Inject constructor(
 
     private companion object {
         const val FLUSH_MS = 150L
+        /** How often chat that waits for its tile is looked at. */
+        const val HELD_MS = 250L
         const val RERESOLVE_DELAY_MS = 300L
         const val MAX_LINES = 1_000
         const val TRIM_STEP = 100
