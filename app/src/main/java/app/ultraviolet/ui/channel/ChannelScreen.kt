@@ -94,6 +94,7 @@ import app.ultraviolet.ui.common.uptime
 import app.ultraviolet.ui.mod.ChannelModBar
 import app.ultraviolet.ui.mod.ChannelModDialogs
 import app.ultraviolet.ui.mod.ChannelModViewModel
+import app.ultraviolet.ui.mod.CommandQuestionDialog
 import app.ultraviolet.ui.mod.ModSnackbarHost
 import app.ultraviolet.ui.mod.PinnedMessageBanner
 import app.ultraviolet.ui.mod.rememberChatModHooks
@@ -447,6 +448,7 @@ fun ChannelScreen(
             cardExtras = { card -> ModCardViewerActions(card, chatVm, vm, onDone = modVm::closeUserCard) },
             cardMessage = { m -> ModCardHistoryText(m, vm.lines, vm.emotes.rooms, badges, decor) },
         )
+        CommandQuestionDialog(vm.commandQuestions)
         // Everyone: user card, badge info, rewards (see ui/chat).
         ChannelChatDialogs(chatVm, vm, vm.lines)
         // Tap an emote in chat: its details (see emotes/EmoteInfoSheet.kt).

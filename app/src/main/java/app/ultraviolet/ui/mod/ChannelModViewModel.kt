@@ -4,8 +4,18 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import app.ultraviolet.R
+import app.ultraviolet.chat.ChatHistory
+import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.mod.RemovedMessage
+import app.ultraviolet.mod.UserFlag
+import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.helix.UnbanRequest
+import app.ultraviolet.twitch.moderation.ModLogEntry
+import app.ultraviolet.twitch.publicapi.ModUserLogs
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOn
 import app.ultraviolet.mod.ChannelModFeed
 import app.ultraviolet.mod.ModActions
 import app.ultraviolet.mod.ModFeeds
@@ -35,7 +45,6 @@ import app.ultraviolet.twitch.moderation.SpikeDetector
 import app.ultraviolet.twitch.moderation.SpikeLevel
 import app.ultraviolet.twitch.moderation.SpikeStats
 import app.ultraviolet.twitch.moderation.after
-import app.ultraviolet.ui.ChannelRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,6 +68,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import app.ultraviolet.ui.chat.storedAsMessage
 import app.ultraviolet.ui.common.epochMillis
 
 /** A snackbar line, optionally with an Undo. */
@@ -100,7 +110,13 @@ data class UserCardState(
     val lastLive: app.ultraviolet.twitch.publicapi.ViewerGql.LastLive? = null,
     /** Their ban or timeout right now (own channel only: Twitch tells only the broadcaster); null: none or unknown. */
     val ban: app.ultraviolet.twitch.helix.BannedUser? = null,
+    /** Twitch's own record of them here (messages, what moderators did, comments), as far as it was read; null: not yet, or not to be had. */
+    val logs: ModUserLogs? = null,
+    val logsState: LogsState = LogsState.Loading,
 )
+
+/** Reading [UserCardState.logs]. [NoLogin]: it takes the login on twitch.tv, which is missing. */
+enum class LogsState { Loading, Idle, Failed, NoLogin }
 
 sealed interface FollowInfo {
     data object Loading : FollowInfo
@@ -118,11 +134,15 @@ data class BotWaveState(
     val result: BulkBan.Result? = null,
 )
 
+/** A list of the moderation view, as far as it is read; [more]: there are older ones. */
+data class ModList<T>(val items: List<T>, val more: Boolean)
+
 /** The mod bar above the chat input. */
 data class ModBarState(
     val settings: ChatSettings? = null,
     val shield: Boolean? = null,
     val autoModCount: Int = 0,
+    val unbanCount: Int = 0,
     val spike: SpikeStats? = null,
     /** The chat modes before the lockdown, while one is on (so it can be lifted exactly). */
     val lockdownBefore: ChatSettings? = null,
@@ -132,8 +152,12 @@ data class ModBarState(
 /**
  * The channel screen's moderation side, kept apart from ChannelViewModel: whether the user moderates this
  * channel, the user card, message actions with undo, the bot-wave ban, the mod bar (chat modes, shield mode,
- * raid detector, lockdown) and the local history of chat. Reads the same [ChannelRoute] and listens to the same
- * chat; EventSubClient ref-counts the subscriptions, so Twitch sees them once.
+ * raid detector, lockdown), the lists of the moderation view (ModView) and the local history of chat. Also the whole of
+ * a channel's page under Moderation, which has no chat of its own. Reads the channel's login from the same route and
+ * listens to the same chat; EventSubClient ref-counts the subscriptions, so Twitch sees them once.
+ *
+ * What acts on people, messages or the channel is reached through the ask functions, which put a question into [asked]
+ * first. The public ones without a question come from a dialog of their own (a reason or a length to choose).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -151,8 +175,20 @@ class ChannelModViewModel @Inject constructor(
     private val directory: app.ultraviolet.channels.ChannelDirectory,
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
     private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
+    private val chatHistory: ChatHistory,
 ) : ViewModel() {
-    private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
+    /** From [app.ultraviolet.ui.ChannelRoute] or [ModChannelRoute]: both name it so. */
+    val login = savedState.get<String>("login").orEmpty().lowercase()
+    /** The channel's ID on the moderation page, which shows no chat: what was said before isn't loaded by anyone else there. */
+    private val pageChannel = savedState.get<String>("channelId")
+
+    private val _name = MutableStateFlow(savedState.get<String>("name")?.ifBlank { null } ?: login)
+    /** The channel's name, for its questions and the page's title. */
+    val name: StateFlow<String> = _name.asStateFlow()
+
+    private val _asked = MutableStateFlow<ModAsk?>(null)
+    /** What waits for the user's yes ([ModAskDialog]). */
+    val asked: StateFlow<ModAsk?> = _asked.asStateFlow()
 
     private val _channelId = MutableStateFlow<String?>(null)
     /** The channel's ID once it's known that the user is the broadcaster or a moderator here; all mod UI depends on it. */
@@ -168,6 +204,8 @@ class ChannelModViewModel @Inject constructor(
     val cardMessages: StateFlow<List<StoredMessage>> = cardFlow { ch, u -> history.recentMessages(ch, u, CARD_MESSAGES) }
     val cardMessageCount: StateFlow<Int> = cardFlow(0) { ch, u -> history.messageCount(ch, u) }
     val cardNotes: StateFlow<List<ModNote>> = cardFlow { ch, u -> history.notes(ch, u) }
+    /** What of the mod log is about the card user. */
+    val cardLog: StateFlow<List<ModLogEntry>> = cardFlow { ch, u -> history.logOf(ch, u, CARD_LOG) }
 
     private val _pinned = MutableStateFlow<PinnedChatMessage?>(null)
     /** The message pinned in this chat (Helix; refreshed on Hermes pin events, polled when those are off: [followPins]). */
@@ -198,11 +236,62 @@ class ChannelModViewModel @Inject constructor(
         .map { f -> f.autoMod.mapTo(HashSet()) { it.messageId } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    /** What is said about suspicious users over their messages in chat, by user ID. */
+    val flags: StateFlow<Map<String, UserFlag>> = feed
+        .map { it.flags }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     /** The user's own timeouts and bans here that can still be undone, newest first. */
     val punished: StateFlow<List<Punishment>> = combine(_channelId, actions.punished) { ch, all ->
         val me = session.account?.userId
         all.filter { it.channelId == ch && it.moderatorId == me }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // ---- The moderation view's lists (null: still being read) ------------------------------------------------------
+
+    private val logLimit = MutableStateFlow(LIST_PAGE)
+    /** The channel's mod log, newest first. */
+    val log: StateFlow<ModList<ModLogEntry>?> = listFlow(logLimit) { ch, limit -> history.log(ch, limit).map { ModList(it, it.size >= limit) } }
+
+    private val removedLimit = MutableStateFlow(LIST_PAGE)
+    /** Messages that were removed from chat, the latest removal first. */
+    val removed: StateFlow<ModList<RemovedMessage>?> = listFlow(removedLimit) { ch, limit ->
+        combine(history.deletedMessages(ch, limit), history.log(ch, REMOVAL_LOG)) { messages, log ->
+            ModList(RemovedMessage.join(messages, log), messages.size >= limit)
+        }.flowOn(Dispatchers.Default)
+    }
+
+    private val chatLogLimit = MutableStateFlow(LIST_PAGE)
+    private val chatSearch = MutableStateFlow("")
+    /** The channel's chat as kept on this phone, newest first; with [chatSearch], what has it. */
+    @OptIn(FlowPreview::class)
+    val chatLog: StateFlow<ModList<StoredMessage>?> = listFlow(combine(chatLogLimit, chatSearch.debounce { if (it.isEmpty()) 0L else SEARCH_WAIT_MS }, ::Pair)) { ch, (limit, text) ->
+        history.messages(ch, text, limit).map { ModList(it, it.size >= limit) }
+    }
+
+    fun searchChat(text: String) {
+        chatSearch.value = text
+        chatLogLimit.value = LIST_PAGE
+    }
+
+    fun moreLog() = logLimit.update { it + LIST_PAGE }
+    fun moreRemoved() = removedLimit.update { it + LIST_PAGE }
+    fun moreChatLog() = chatLogLimit.update { it + LIST_PAGE }
+
+    private fun <P, T> listFlow(params: Flow<P>, source: (channelId: String, P) -> Flow<ModList<T>>): StateFlow<ModList<T>?> =
+        combine(_channelId, params, ::Pair)
+            .flatMapLatest { (ch, p) -> if (ch == null) flowOf(null) else source(ch, p) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _answeredRequests = MutableStateFlow<Map<String, ModResult<List<UnbanRequest>>>>(emptyMap())
+    /** Unban requests that were answered, by their status (approved, denied); without a key: not read yet. */
+    val answeredRequests: StateFlow<Map<String, ModResult<List<UnbanRequest>>>> = _answeredRequests.asStateFlow()
+
+    fun loadAnsweredRequests(status: String) = act { ch ->
+        _answeredRequests.update { it - status }
+        val r = actions.unbanRequests(ch, status)
+        _answeredRequests.update { it + (status to r) }
+    }
 
     // ---- Chat traffic (bot wave, spike detector, history) --------------------------------------------------------
     private val lock = Any()
@@ -222,36 +311,42 @@ class ChannelModViewModel @Inject constructor(
 
     private suspend fun start() {
         val me = session.account ?: return
-        val channel = directory.userOnceReachable(login) ?: return // shared with the rest of the channel screen
-        if (!roles.canModerate(channel.id)) return
-        _channelId.value = channel.id
-        historyUsable = history.coverageMillis(channel.id) >= HISTORY_NEEDED_MS
+        // The moderation page is opened for a channel from the list of those the user moderates.
+        val id = pageChannel ?: run {
+            val channel = directory.userOnceReachable(login) ?: return // shared with the rest of the channel screen
+            if (!roles.canModerate(channel.id)) return
+            _name.value = channel.displayName.ifBlank { channel.login }
+            channel.id
+        }
+        _channelId.value = id
+        historyUsable = history.coverageMillis(id) >= HISTORY_NEEDED_MS
 
-        viewModelScope.launch { feeds.follow(channel.id) }
+        viewModelScope.launch { feeds.follow(id) }
         viewModelScope.launch {
-            feeds.state(channel.id).collect { f ->
-                _bar.update { b -> b.copy(autoModCount = f.autoMod.size, shield = f.shieldActive ?: b.shield) }
+            feeds.state(id).collect { f ->
+                _bar.update { b -> b.copy(autoModCount = f.autoMod.size, unbanCount = f.unbanRequests.size, shield = f.shieldActive ?: b.shield) }
             }
         }
         viewModelScope.launch {
-            feeds.events(channel.id).collect { e ->
+            feeds.events(id).collect { e ->
                 if (e is ModEvent.Action) _bar.update { b -> b.copy(settings = b.settings?.after(e)) }
             }
         }
         viewModelScope.launch {
-            (actions.chatSettings(channel.id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(settings = r.value) } }
+            (actions.chatSettings(id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(settings = r.value) } }
         }
         viewModelScope.launch {
-            (actions.shieldMode(channel.id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(shield = r.value.isActive) } }
+            (actions.shieldMode(id) as? ModResult.Ok)?.let { r -> _bar.update { it.copy(shield = r.value.isActive) } }
         }
         viewModelScope.launch(Dispatchers.Default) {
-            chat.events(channel.id, me.userId).collect { onChat(it, me.userId) }
+            chat.events(id, me.userId).collect { onChat(it, me.userId) }
         }
-        viewModelScope.launch { followPins(channel.id) }
+        if (pageChannel != null) viewModelScope.launch(Dispatchers.Default) { catching { history.recordPast(chatHistory.load(id, login, PAST_MESSAGES).messages) } }
+        else viewModelScope.launch { followPins(id) }
         viewModelScope.launch(Dispatchers.Default) {
             while (true) {
                 delay(HISTORY_FLUSH_MS)
-                flushHistory(channel.id)
+                flushHistory(id)
             }
         }
         viewModelScope.launch(Dispatchers.Default) {
@@ -284,6 +379,11 @@ class ChannelModViewModel @Inject constructor(
             }
             // By category: a raid on another channel of a Shared Chat session (a kind of its own) fills this chat too.
             is ChatEvent.Notice -> if (event.info.category == NoticeCategory.RAID) synchronized(lock) { detector.onRaid(now, event.text) }
+            // What was missed while the connection was down: no traffic now, but part of the chat log.
+            is ChatEvent.Backfill -> synchronized(lock) {
+                val past = ChatHistory.merge(emptyList(), event.events)
+                pendingRemovals.add { history.recordPast(past) }
+            }
             is ChatEvent.MessageDeleted -> synchronized(lock) { pendingRemovals.add { history.markDeleted(event.messageId) } }
             is ChatEvent.UserCleared -> _channelId.value?.let { ch ->
                 synchronized(lock) { pendingRemovals.add { history.markUserCleared(ch, event.userId) } }
@@ -332,8 +432,24 @@ class ChannelModViewModel @Inject constructor(
         viewModelScope.launch { block(ch) }
     }
 
-    /** Deletes one message right away (Twitch can't restore it, so there is no undo). */
-    fun delete(m: ChatMessage) {
+    private fun ask(question: ModQuestion, withReason: Boolean = false, run: (reason: String?) -> Unit) {
+        _asked.value = ModAsk(question, withReason, run)
+    }
+
+    /** The question was answered, either way. */
+    fun closeAsked() {
+        _asked.value = null
+    }
+
+    /** Twitch can't restore a deleted message. */
+    fun askDelete(m: ChatMessage) = ask(ModQuestions.delete(m)) { delete(m) }
+
+    fun askTimeout(userId: String, name: String, seconds: Int) =
+        ask(ModQuestions.timeout(name, seconds), withReason = true) { reason -> timeout(userId, name, seconds, reason) }
+
+    fun askUnban(userId: String, name: String) = ask(ModQuestions.unban(name)) { unban(userId, name) }
+
+    private fun delete(m: ChatMessage) {
         act { ch ->
             if (isMine(m)) {
                 snacks.report(actions.deleteOwnMessage(ch, m.id), ModText.Res(R.string.mod_deleted_own), R.string.mod_delete_failed)
@@ -370,7 +486,7 @@ class ChannelModViewModel @Inject constructor(
         }
     }
 
-    fun unban(userId: String, name: String, done: Int = R.string.mod_unbanned) {
+    private fun unban(userId: String, name: String, done: Int = R.string.mod_unbanned) {
         act { ch ->
             val result = actions.unban(ch, userId)
             readBan(ch, userId)
@@ -378,8 +494,10 @@ class ChannelModViewModel @Inject constructor(
         }
     }
 
-    /** Takes [p] back; [onFailed] when Twitch refused (the snackbar says why). */
-    fun undo(p: Punishment, onFailed: () -> Unit) {
+    /** Takes [p] back once confirmed; [onFailed] when Twitch refused (the snackbar says why). */
+    fun askUndo(p: Punishment, onFailed: () -> Unit) = ask(ModQuestions.unban(p.name)) { undo(p, onFailed) }
+
+    private fun undo(p: Punishment, onFailed: () -> Unit) {
         act { ch ->
             val result = actions.unban(ch, p.userId)
             readBan(ch, p.userId)
@@ -392,7 +510,7 @@ class ChannelModViewModel @Inject constructor(
         act { ch -> snacks.report(actions.warn(ch, userId, reason), ModText.Res(R.string.mod_warned, listOf(name)), R.string.mod_warn_failed) }
     }
 
-    /** Marks [userId] as suspicious, or takes the mark off ([suspicion] null). */
+    /** Marks [userId] as suspicious, or takes the mark off ([suspicion] null). [SuspicionButton] asks first. */
     fun setSuspicion(userId: String, name: String, suspicion: Suspicion?) {
         act { ch -> snacks.report(feeds.setSuspicion(ch, userId, suspicion), suspicionText(name, suspicion), R.string.mod_suspicion_failed) }
     }
@@ -445,8 +563,12 @@ class ChannelModViewModel @Inject constructor(
         }
     }
 
-    fun unpin() {
+    fun askUnpin() {
         val current = _pinned.value ?: return
+        ask(ModQuestions.unpin()) { unpin(current) }
+    }
+
+    private fun unpin(current: PinnedChatMessage) {
         act { ch ->
             val result = actions.unpin(ch, current.messageId)
             snacks.report(result, ModText.Res(R.string.mod_unpinned), R.string.mod_unpin_failed)
@@ -481,7 +603,7 @@ class ChannelModViewModel @Inject constructor(
 
     fun openUserCard(userId: String, login: String, displayName: String, message: ChatMessage? = null, protected: Boolean = false) {
         val ch = channel() ?: return
-        _card.value = UserCardState(userId, login, displayName, message, protected)
+        _card.value = UserCardState(userId, login, displayName, message, protected || userId == ch)
         viewModelScope.launch {
             val user = runCatching { helix.getUsers(ids = listOf(userId)).firstOrNull() }.getOrNull()
             updateCard(userId) { it.copy(user = user, userRead = true) }
@@ -496,7 +618,37 @@ class ChannelModViewModel @Inject constructor(
             val lastLive = runCatching { gql.lastLive(userId) }.getOrNull()
             updateCard(userId) { it.copy(lastLive = lastLive) }
         }
+        loadLogs(ch, userId, after = null)
     }
+
+    /** The next page of [UserCardState.logs], or the first one again after a failure. */
+    fun moreLogs() {
+        val c = _card.value ?: return
+        if (c.logsState == LogsState.Loading) return
+        loadLogs(channel() ?: return, c.userId, c.logs?.next)
+    }
+
+    private fun loadLogs(ch: String, userId: String, after: String?) {
+        updateCard(userId) { it.copy(logsState = LogsState.Loading) }
+        viewModelScope.launch {
+            val read = catching { gql.modUserLogs(ch, userId, after) }
+            read.onFailure { DebugLog.warn("mod", "Twitch's user logs not read: ${it.javaClass.simpleName} ${DebugLog.reason(it.message.orEmpty())}") }
+            val page = read.getOrNull()
+            updateCard(userId) { c ->
+                when {
+                    read.isFailure -> c.copy(logsState = LogsState.Failed)
+                    page == null -> c.copy(logsState = LogsState.NoLogin)
+                    else -> c.copy(logs = c.logs.takeIf { after != null }?.plus(page) ?: page, logsState = LogsState.Idle)
+                }
+            }
+        }
+    }
+
+    /** From the chat log: the message can still be deleted from the card, unless it is too old for Twitch. */
+    fun openUserCard(m: StoredMessage) = openUserCard(
+        m.userId, m.login, m.displayName,
+        storedAsMessage(m, null).takeIf { !m.deleted && System.currentTimeMillis() - m.sentAt < DELETE_WITHIN_MS },
+    )
 
     /** Puts [userId]'s ban or timeout as it is now on their card (Twitch tells only the broadcaster). */
     private fun readBan(ch: String, userId: String) {
@@ -578,7 +730,29 @@ class ChannelModViewModel @Inject constructor(
 
     // ---- Mod bar -------------------------------------------------------------------------------------------------
 
-    fun setChatModes(update: ChatSettingsUpdate) {
+    fun askMode(mode: ToggleMode, on: Boolean) = ask(ModQuestions.mode(mode, on, _name.value)) {
+        setChatModes(
+            when (mode) {
+                ToggleMode.Subscribers -> ChatSettingsUpdate(subscriberMode = on)
+                ToggleMode.Emotes -> ChatSettingsUpdate(emoteMode = on)
+                ToggleMode.Unique -> ChatSettingsUpdate(uniqueChatMode = on)
+            },
+        )
+    }
+
+    /** From the dialog where the length is chosen; null: off. */
+    fun setSlow(seconds: Int?) =
+        setChatModes(if (seconds == null) ChatSettingsUpdate(slowMode = false) else ChatSettingsUpdate(slowMode = true, slowModeSeconds = seconds))
+
+    /** From the dialog where the length is chosen; null: off, 0: any follower. */
+    fun setFollowers(minutes: Int?) =
+        setChatModes(if (minutes == null) ChatSettingsUpdate(followerMode = false) else ChatSettingsUpdate(followerMode = true, followerModeMinutes = minutes))
+
+    fun askClearChat() = ask(ModQuestions.clear(_name.value)) {
+        act { ch -> snacks.report(actions.clearChat(ch), ModText.Res(R.string.mod_chat_cleared), R.string.mod_clear_failed) }
+    }
+
+    private fun setChatModes(update: ChatSettingsUpdate) {
         act { ch ->
             _bar.update { it.copy(busy = true) }
             when (val r = actions.updateChatSettings(ch, update)) {
@@ -591,10 +765,15 @@ class ChannelModViewModel @Inject constructor(
         }
     }
 
-    fun setShield(on: Boolean) {
+    fun askShield(on: Boolean) = ask(ModQuestions.shield(on, _name.value)) { setShield(on) }
+
+    private fun setShield(on: Boolean) {
         act { ch ->
             when (val r = actions.setShieldMode(ch, on)) {
-                is ModResult.Ok -> _bar.update { it.copy(shield = r.value.isActive) }
+                is ModResult.Ok -> {
+                    _bar.update { it.copy(shield = r.value.isActive) }
+                    snacks.say(ModText.Res(if (r.value.isActive) R.string.mod_shield_on else R.string.mod_shield_off))
+                }
                 is ModResult.Failed -> snacks.failed(r.error, R.string.mod_shield_failed)
             }
         }
@@ -602,8 +781,12 @@ class ChannelModViewModel @Inject constructor(
 
     private var lockdownJob: Job? = null
 
-    /** Followers-only (10 min) plus emote-only in one tap; [liftLockdown] restores exactly what was there. */
-    fun lockdown() {
+    /** Followers-only (10 min) plus emote-only together; [askLiftLockdown] restores exactly what was there. */
+    fun askLockdown() = ask(ModQuestions.lockdown(true, _name.value)) { lockdown() }
+
+    fun askLiftLockdown() = ask(ModQuestions.lockdown(false, _name.value)) { liftLockdown() }
+
+    private fun lockdown() {
         val ch = channel() ?: return
         // A second tap mustn't take the locked modes for the ones to go back to.
         if (lockdownJob?.isActive == true || _bar.value.lockdownBefore != null) return
@@ -623,7 +806,7 @@ class ChannelModViewModel @Inject constructor(
         }
     }
 
-    fun liftLockdown() {
+    private fun liftLockdown() {
         val before = _bar.value.lockdownBefore ?: return
         act { ch ->
             when (val r = actions.updateChatSettings(ch, Lockdown.restore(before))) {
@@ -636,7 +819,7 @@ class ChannelModViewModel @Inject constructor(
         }
     }
 
-    // ---- AutoMod (in-chat queue sheet) -----------------------------------------------------------------------------
+    // ---- AutoMod and unban requests --------------------------------------------------------------------------------
 
     /** Those being answered: a second tap before Twitch's answer would only bring an error. */
     private val resolving = HashSet<String>()
@@ -656,6 +839,25 @@ class ChannelModViewModel @Inject constructor(
         feeds.state(ch).value.autoMod.firstOrNull { it.messageId == messageId }?.let { resolveAutoMod(it, allow) }
     }
 
+    fun reloadUnbanRequests() {
+        channel()?.let(feeds::reloadUnbanRequests)
+        _answeredRequests.value.keys.forEach(::loadAnsweredRequests)
+    }
+
+    fun resolveUnbanRequest(request: UnbanRequest, approve: Boolean, note: String) {
+        if (!resolving.add(request.id)) return
+        act { ch ->
+            val r = feeds.resolveUnbanRequest(ch, request, approve, note)
+            resolving -= request.id
+            if (r is ModResult.Ok) _answeredRequests.value = emptyMap() // one more in there: read again when looked at
+            snacks.report(
+                r,
+                ModText.Res(if (approve) R.string.mod_unban_request_approved else R.string.mod_unban_request_denied, listOf(request.userName.ifBlank { request.userLogin })),
+                R.string.mod_unban_request_failed,
+            )
+        }
+    }
+
     /** Broadcaster and mods can't be acted on (Twitch refuses); swipes and menu entries are hidden for them. */
     fun canActOn(m: ChatMessage): Boolean = _channelId.value != null && !isProtected(m) && !isMine(m)
 
@@ -673,6 +875,15 @@ class ChannelModViewModel @Inject constructor(
         private fun exemptFromWave(m: ChatMessage): Boolean = isProtected(m) || m.badges.any { it.setId == "vip" }
 
         private const val CARD_MESSAGES = 50
+        private const val CARD_LOG = 50
+        /** Twitch deletes no message older than this. */
+        private const val DELETE_WITHIN_MS = 6 * 3600 * 1000L
+        private const val LIST_PAGE = 200
+        /** How much of the mod log is looked through for who removed a message. */
+        private const val REMOVAL_LOG = 1_000
+        /** What of the chat before the moderation page was opened is read into the chat log. */
+        private const val PAST_MESSAGES = 800
+        private const val SEARCH_WAIT_MS = 300L
         private const val RECENT_MS = 3 * 60_000L
         private const val BOT_WAVE_WINDOW_MS = 60_000L
         private const val SPIKE_WINDOW_MS = 10_000L

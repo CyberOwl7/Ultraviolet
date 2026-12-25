@@ -464,6 +464,19 @@ class ViewerGql(
         return LastLive(liveNow = user.obj("stream") != null, startedAt = user.obj("lastBroadcast")?.str("startedAt"))
     }
 
+    /**
+     * [userId]'s messages and moderation record in [channelId], which the viewer moderates, a page from [after]; null
+     * without a web login. Throws when Twitch refuses.
+     */
+    suspend fun modUserLogs(channelId: String, userId: String, after: String? = null): ModUserLogs? {
+        val token = webToken() ?: return null
+        return ModUserLogs.parse(query(ModUserLogs.QUERY, token) {
+            put("channelID", channelId)
+            put("targetID", userId)
+            after?.let { put("after", it) }
+        })
+    }
+
     /** A channel's running or last stream: its [id] (as Helix has it) and when it started (ISO-8601). */
     data class LastStream(val id: String, val startedAt: String)
 

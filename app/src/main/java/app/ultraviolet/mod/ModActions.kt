@@ -187,8 +187,11 @@ class ModActions @Inject constructor(
     suspend fun updatePin(channelId: String, messageId: String, seconds: Int?) =
         call { helix.updatePinnedChatMessage(channelId, it, messageId, seconds) }
 
-    suspend fun pendingUnbanRequests(channelId: String): ModResult<List<UnbanRequest>> =
-        call { helix.getUnbanRequests(channelId, it, "pending").data }
+    suspend fun pendingUnbanRequests(channelId: String): ModResult<List<UnbanRequest>> = unbanRequests(channelId, "pending")
+
+    /** The first page of the unban requests that are [status] (pending, approved, denied, ...), as Twitch orders them. */
+    suspend fun unbanRequests(channelId: String, status: String): ModResult<List<UnbanRequest>> =
+        call { helix.getUnbanRequests(channelId, it, status).data }
 
     suspend fun resolveUnbanRequest(channelId: String, requestId: String, approve: Boolean, note: String?) =
         call { helix.resolveUnbanRequest(channelId, it, requestId, approve, note) }

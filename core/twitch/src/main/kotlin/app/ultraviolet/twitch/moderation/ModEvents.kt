@@ -4,17 +4,24 @@ import app.ultraviolet.twitch.arr
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.str
 import app.ultraviolet.twitch.obj
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /** A Twitch user as EventSub names them (id, login, display name). */
+@Serializable
 data class UserRef(val id: String, val login: String, val name: String) {
     /** The display name, or the login when Twitch sent no display name. */
     val display: String get() = name.ifBlank { login }
 }
 
-/** What a moderator's channel sends over EventSub, parsed from the subscription types in [ModTypes]. */
+/**
+ * What a moderator's channel sends over EventSub, parsed from the subscription types in [ModTypes]. The phone's mod log
+ * keeps them as JSON ([ModLog]): a field added later needs a default, and the names in [SerialName] stay as they are.
+ */
+@Serializable
 sealed interface ModEvent {
     val channelId: String
 
@@ -22,6 +29,7 @@ sealed interface ModEvent {
      * One entry of the mod log (`channel.moderate` v2). [action] is Twitch's action name (ban, timeout, delete,
      * slow, ...); the fields that apply to it are set, the others are null.
      */
+    @Serializable @SerialName("action")
     data class Action(
         override val channelId: String,
         val action: String,
@@ -48,6 +56,7 @@ sealed interface ModEvent {
     ) : ModEvent
 
     /** AutoMod held a message for review (`automod.message.hold` v2). */
+    @Serializable @SerialName("held")
     data class AutoModHeld(
         override val channelId: String,
         val messageId: String,
@@ -63,15 +72,21 @@ sealed interface ModEvent {
     ) : ModEvent
 
     /** A held message was approved, denied or expired (`automod.message.update` v2). */
+    @Serializable @SerialName("resolved")
     data class AutoModResolved(
         override val channelId: String,
         val messageId: String,
         /** Lower case: approved, denied or expired. */
         val status: String,
         val moderator: UserRef?,
+        /** Who wrote the message, and what. */
+        val user: UserRef? = null,
+        val text: String = "",
+        val timestamp: String = "",
     ) : ModEvent
 
     /** `channel.unban_request.create`. */
+    @Serializable @SerialName("unban_asked")
     data class UnbanRequested(
         override val channelId: String,
         val requestId: String,
@@ -81,6 +96,7 @@ sealed interface ModEvent {
     ) : ModEvent
 
     /** `channel.unban_request.resolve`: approved, denied or canceled. */
+    @Serializable @SerialName("unban_resolved")
     data class UnbanResolved(
         override val channelId: String,
         val requestId: String,
@@ -88,9 +104,11 @@ sealed interface ModEvent {
         val moderator: UserRef?,
         val status: String,
         val resolutionText: String?,
+        val timestamp: String = "",
     ) : ModEvent
 
     /** A message from a user Twitch flags as suspicious (`channel.suspicious_user.message`). */
+    @Serializable @SerialName("suspicious")
     data class SuspiciousMessage(
         override val channelId: String,
         val user: UserRef,
@@ -107,17 +125,21 @@ sealed interface ModEvent {
     ) : ModEvent
 
     /** A moderator changed how a suspicious user is treated (`channel.suspicious_user.update`). */
+    @Serializable @SerialName("suspicion")
     data class SuspicionChanged(override val channelId: String, val user: UserRef, val moderator: UserRef?, val lowTrustStatus: String, val timestamp: String) :
         ModEvent
 
     /** A warned user has read the warning and may chat again (`channel.warning.acknowledge`). */
+    @Serializable @SerialName("warning_read")
     data class WarningAcknowledged(override val channelId: String, val user: UserRef, val timestamp: String) : ModEvent
 
     /** `automod.settings.update`; [level] is null when the categories are set one by one. */
+    @Serializable @SerialName("automod_settings")
     data class AutoModSettingsChanged(override val channelId: String, val moderator: UserRef?, val level: Int?, val timestamp: String) : ModEvent
 
     /** `channel.shield_mode.begin` / `.end`. */
-    data class ShieldMode(override val channelId: String, val active: Boolean, val moderator: UserRef?) : ModEvent
+    @Serializable @SerialName("shield")
+    data class ShieldMode(override val channelId: String, val active: Boolean, val moderator: UserRef?, val timestamp: String = "") : ModEvent
 }
 
 /** The EventSub types the mod toolkit subscribes to, with their versions. */
@@ -154,7 +176,7 @@ object ModTypes {
     const val WARNING_ACKNOWLEDGE = "channel.warning.acknowledge"
     const val AUTOMOD_SETTINGS = "automod.settings.update"
 
-    /** More of them, only for the lines in chat (stream.ChannelChanges asks for these); the toolkit has no use for them. */
+    /** More of them, for the lines in chat (stream.ChannelChanges asks for these) and the mod log. */
     val chatOnly: Map<String, String> = linkedMapOf(SUSPICIOUS_UPDATE to "1", WARNING_ACKNOWLEDGE to "1", AUTOMOD_SETTINGS to "1")
 }
 
@@ -180,6 +202,9 @@ object ModEventParser {
                 // The docs list "Approved"/"Denied"/"Expired" but their example sends "approved".
                 status = (e.str("status") ?: "").lowercase(),
                 moderator = e.userOrNull("moderator_user"),
+                user = e.userOrNull("user"),
+                text = e.obj("message")?.str("text").orEmpty(),
+                timestamp = timestamp,
             )
             ModTypes.UNBAN_REQUEST_CREATE -> ModEvent.UnbanRequested(
                 channelId = channel,
@@ -195,6 +220,7 @@ object ModEventParser {
                 moderator = e.userOrNull("moderator_user"),
                 status = e.str("status").orEmpty(),
                 resolutionText = e.str("resolution_text"),
+                timestamp = timestamp,
             )
             ModTypes.SUSPICIOUS_MESSAGE -> {
                 val message = e.obj("message")
@@ -214,8 +240,8 @@ object ModEventParser {
                 ModEvent.SuspicionChanged(channel, e.user("user"), e.userOrNull("moderator_user"), e.str("low_trust_status") ?: "none", timestamp)
             ModTypes.WARNING_ACKNOWLEDGE -> ModEvent.WarningAcknowledged(channel, e.user("user"), timestamp)
             ModTypes.AUTOMOD_SETTINGS -> ModEvent.AutoModSettingsChanged(channel, e.userOrNull("moderator_user"), e.int("overall_level"), timestamp)
-            ModTypes.SHIELD_BEGIN -> ModEvent.ShieldMode(channel, true, e.userOrNull("moderator_user"))
-            ModTypes.SHIELD_END -> ModEvent.ShieldMode(channel, false, e.userOrNull("moderator_user"))
+            ModTypes.SHIELD_BEGIN -> ModEvent.ShieldMode(channel, true, e.userOrNull("moderator_user"), timestamp)
+            ModTypes.SHIELD_END -> ModEvent.ShieldMode(channel, false, e.userOrNull("moderator_user"), timestamp)
             else -> null
         }
     }

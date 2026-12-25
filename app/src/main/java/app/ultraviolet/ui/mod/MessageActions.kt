@@ -47,8 +47,9 @@ import app.ultraviolet.ui.common.relativeTime
 // list to take timeouts and bans back from.
 
 /**
- * Delete, warn and ban, and timeouts by length, as buttons. On top of a message's menu and in [MessageActionsSheet].
- * On the user's own message only Delete: they can't warn or ban themselves. [onDone] runs first with each, to close what they are in. Warn, ban and a custom timeout ask for more before they act.
+ * Delete, warn and ban, and timeouts by length, as buttons. On top of a message's menu and in [MessageActionsSheet]. On the
+ * user's own message only Delete: they can't warn or ban themselves. [onDone] runs first with each, to close what
+ * they are in. All of them ask before they act.
  */
 @Composable
 fun MessageActions(m: ChatMessage, mod: ChatModHooks, onDone: () -> Unit, modifier: Modifier = Modifier) {

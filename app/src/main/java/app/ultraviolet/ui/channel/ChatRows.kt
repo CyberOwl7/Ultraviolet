@@ -41,11 +41,9 @@ import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VolunteerActivism
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -77,6 +75,8 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import app.ultraviolet.chat.DeletedStyle
+import app.ultraviolet.ui.mod.HeldButtons
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -236,7 +236,10 @@ fun EventRow(line: ChatEventLine, fontSize: TextUnit, decor: ChatDecor, mod: Cha
                 )
             }
             line.userMessage?.let { m ->
-                if (line.deleted) {
+                if (line.deleted && mod != null) {
+                    // Moderators still read what it was, as with any deleted message.
+                    ChatLabel(m.text + "  " + stringResource(R.string.chat_deleted_note), fontSize, MaterialTheme.colorScheme.outline, maxLines = 6)
+                } else if (line.deleted) {
                     Text(
                         stringResource(R.string.chat_deleted_placeholder),
                         fontSize = fontSize,
@@ -276,10 +279,7 @@ private fun QuietEventRow(line: ChatEventLine, accent: Color, channel: String?, 
             // Only while AutoMod still holds it: not once anyone decided, or it expired.
             val held = line.info.params[ModEventCards.HELD_MESSAGE]
             if (mod != null && held != null && held in mod.held.value) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { mod.onHeld(held, true) }) { Text(stringResource(R.string.mod_allow)) }
-                    OutlinedButton(onClick = { mod.onHeld(held, false) }) { Text(stringResource(R.string.mod_deny)) }
-                }
+                HeldButtons { allow -> mod.onHeld(held, allow) }
             }
         }
     }
@@ -474,6 +474,7 @@ fun chatLineText(
     muted: Color,
     decor: ChatDecor,
     revealed: Boolean,
+    deletedStyle: DeletedStyle = decor.prefs.deleted,
 ): Pair<AnnotatedString, Map<String, InlineTextContent>> {
     val m = line.message
     val context = LocalContext.current
@@ -482,7 +483,7 @@ fun chatLineText(
     val look = ChatTextLook(
         badgeScale = decor.prefs.badgeScale,
         showBadge = decor::showBadge,
-        deleted = decor.prefs.deleted,
+        deleted = deletedStyle,
         revealed = revealed,
         deletedPlaceholder = placeholder,
         deletedNote = note,

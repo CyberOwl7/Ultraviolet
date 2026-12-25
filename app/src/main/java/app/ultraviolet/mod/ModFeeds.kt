@@ -23,13 +23,23 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** What Twitch pointed out about a user: how moderators have them treated ([mark]), and whether they may be evading a ban. */
+data class UserFlag(val mark: Suspicion?, /** likely, possible or null. */ val evasion: String?, /** Banned in this many channels that share their bans. */ val sharedBans: Int) {
+    companion object {
+        /** Null for a message that says nothing against its writer. */
+        fun of(e: ModEvent.SuspiciousMessage): UserFlag? =
+            UserFlag(Suspicion.ofEvent(e.lowTrustStatus), e.banEvasion.takeIf { it == "likely" || it == "possible" }, e.sharedBanChannelIds.size)
+                .takeIf { it != NONE }
+
+        val NONE = UserFlag(null, null, 0)
+    }
+}
+
 /** What the mod toolkit knows about one channel from EventSub (since it started listening) and the unban list. */
 data class ChannelModFeed(
     val connected: Boolean = false,
     /** Messages AutoMod is holding, newest first. Twitch has no API to list them: only those held while listening. */
     val autoMod: List<ModEvent.AutoModHeld> = emptyList(),
-    /** The mod log, newest first (only actions while listening: Twitch has no API for older ones). */
-    val log: List<ModEvent.Action> = emptyList(),
     /** Pending unban requests, oldest first (loaded from Twitch, then kept current by events). */
     val unbanRequests: List<UnbanRequest> = emptyList(),
     val unbanRequestsLoaded: Boolean = false,
@@ -37,6 +47,8 @@ data class ChannelModFeed(
     val suspicious: List<ModEvent.SuspiciousMessage> = emptyList(),
     /** User ID -> how Twitch treats them (null: like anyone), of those it is known for: Twitch only tells it with an event. */
     val suspicions: Map<String, Suspicion?> = emptyMap(),
+    /** User ID -> what is said about them next to their messages in chat. */
+    val flags: Map<String, UserFlag> = emptyMap(),
     val shieldActive: Boolean? = null,
     /** EventSub types Twitch refused, with its reason (missing scope, not a mod any more...). */
     val problems: Map<String, String> = emptyMap(),
@@ -52,6 +64,7 @@ class ModFeeds @Inject constructor(
     private val events: ModerationEvents,
     private val actions: ModActions,
     private val session: SessionStore,
+    private val history: ModHistory,
     @AppScope private val scope: CoroutineScope,
 ) {
     /** Event types that are listened to together, for as long as someone needs them. */
@@ -65,7 +78,7 @@ class ModFeeds @Inject constructor(
         val state = MutableStateFlow(ChannelModFeed())
         val events = MutableSharedFlow<ModEvent>(extraBufferCapacity = 64)
         val queues = Part(ModTypes.queues)
-        val rest = Part(ModTypes.all - ModTypes.queues.keys + (ModTypes.SUSPICIOUS_UPDATE to ModTypes.chatOnly.getValue(ModTypes.SUSPICIOUS_UPDATE)))
+        val rest = Part(ModTypes.all - ModTypes.queues.keys + ModTypes.chatOnly)
     }
 
     private val feeds = HashMap<String, Feed>()
@@ -180,11 +193,12 @@ class ModFeeds @Inject constructor(
                     // Requests made while nobody listened don't arrive as events.
                     if (part === feed.queues) scope.launch { loadUnbanRequests(channelId, feed) }
                 }
-                is ModFeedEvent.Failed -> {
+                is ModFeedEvent.Failed -> if (e.type != ModTypes.AUTOMOD_SETTINGS) { // Logins from before its scope lack it (Scopes.chatEvents).
                     refused[e.type] = e.reason
                     feed.state.update { it.copy(problems = it.problems + (e.type to e.reason)) }
                 }
                 is ModFeedEvent.Event -> {
+                    history.recordEvent(e.event)
                     feed.state.update { apply(it, e.event) }
                     (e.event as? ModEvent.Action)?.takeIf { it.action in LIFTS && it.moderator.id != me.userId }?.target?.let { actions.lifted(channelId, it.id) }
                     feed.events.tryEmit(e.event)
@@ -203,7 +217,6 @@ class ModFeeds @Inject constructor(
     }
 
     private fun apply(s: ChannelModFeed, e: ModEvent): ChannelModFeed = when (e) {
-        is ModEvent.Action -> s.copy(log = (listOf(e) + s.log).take(MAX_LOG))
         is ModEvent.AutoModHeld ->
             if (s.autoMod.any { it.messageId == e.messageId }) s else s.copy(autoMod = (listOf(e) + s.autoMod).take(MAX_QUEUE))
         is ModEvent.AutoModResolved -> s.copy(autoMod = s.autoMod.filterNot { it.messageId == e.messageId })
@@ -222,23 +235,27 @@ class ModFeeds @Inject constructor(
             )
         is ModEvent.UnbanResolved -> s.copy(unbanRequests = s.unbanRequests.filterNot { it.id == e.requestId })
         is ModEvent.SuspiciousMessage ->
-            s.copy(suspicious = (listOf(e) + s.suspicious).take(MAX_LOG), suspicions = s.suspicions + (e.user.id to suspicionOf(e.lowTrustStatus)))
-        is ModEvent.SuspicionChanged -> s.withSuspicion(e.user.id, suspicionOf(e.lowTrustStatus))
+            // Twitch may deliver an event twice.
+            if (s.suspicious.any { it.messageId == e.messageId }) s else s.copy(
+                suspicious = (listOf(e) + s.suspicious).take(MAX_SUSPICIOUS),
+                suspicions = s.suspicions + (e.user.id to Suspicion.ofEvent(e.lowTrustStatus)),
+                flags = UserFlag.of(e)?.let { s.flags + (e.user.id to it) } ?: (s.flags - e.user.id),
+            )
+        is ModEvent.SuspicionChanged -> s.withSuspicion(e.user.id, Suspicion.ofEvent(e.lowTrustStatus))
         is ModEvent.ShieldMode -> s.copy(shieldActive = e.active)
-        // Only for chat (live/ChannelActivity asks for them); not among this feed's subscriptions.
-        is ModEvent.WarningAcknowledged, is ModEvent.AutoModSettingsChanged -> s
+        // Only for the mod log (ModHistory).
+        is ModEvent.Action, is ModEvent.WarningAcknowledged, is ModEvent.AutoModSettingsChanged -> s
     }
 
     /** [userId] is treated so from now on, their messages in the list included. */
     private fun ChannelModFeed.withSuspicion(userId: String, suspicion: Suspicion?) = copy(
         suspicions = suspicions + (userId to suspicion),
+        flags = (flags[userId] ?: UserFlag.NONE).copy(mark = suspicion).let { if (it == UserFlag.NONE) flags - userId else flags + (userId to it) },
         suspicious = suspicious.map { if (it.user.id == userId) it.copy(lowTrustStatus = suspicion?.event ?: "none") else it },
     )
 
-    private fun suspicionOf(lowTrustStatus: String): Suspicion? = Suspicion.entries.firstOrNull { it.event == lowTrustStatus }
-
     private companion object {
-        const val MAX_LOG = 300
+        const val MAX_SUSPICIOUS = 300
         /** Mod log actions after which someone may chat again. (The user's own: ModActions notes them, and this could come after a new timeout.) */
         val LIFTS = setOf("unban", "untimeout")
         /** The key in [ChannelModFeed.problems] for the list of unban requests. */

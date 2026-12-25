@@ -252,7 +252,8 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 - Untested: all UI, authenticated Hermes and points topic, poll/pin messages, reconnect frames, 7TV set switches.
 
 ## Moderation, stream manager, OBS
-- Mod UI only after `ModRoles.canModerate`. Deletes without undo; timeouts/bans undo = unban; bans ask first. Bot
+- Mod UI only after `ModRoles.canModerate`. Deletes without undo; timeouts/bans undo = unban; everything asks
+  first (`ModQuestions.kt`). Bot
   wave: 60 s window, 300 ms spacing, 10 s on 429. Spike detector uses "first-time chatter" only with ≥ 24 h of local
   history; lockdown = followers-only 10 min + emote-only, restored exactly. Mod log/AutoMod/suspicious users only
   cover what arrived while followed (no API for older). `ModError` matches Twitch's English texts loosely. Pins poll

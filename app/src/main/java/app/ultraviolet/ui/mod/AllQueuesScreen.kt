@@ -266,11 +266,11 @@ fun AllQueuesScreen(
                                 if (channel != null) ChannelLine(channel, avatars[channel.id], item.kind, onClick = { openChat(channel.login) })
                                 when (item) {
                                     is QueueItem.Held -> HeldMessage(item.item, vm::resolveAutoMod)
-                                    is QueueItem.Unban -> UnbanRequestItem(item.request) { _, approve -> unbanDecision = item to approve }
+                                    is QueueItem.Unban -> UnbanRequestItem(item.request, onResolve = { _, approve -> unbanDecision = item to approve })
                                     is QueueItem.Suspect -> {
-                                        SuspiciousItem(item.message, onBan = { banTarget = item.message }, onMark = { vm.setSuspicion(item.message, it) }) {
+                                        SuspiciousItem(item.message, onBan = { banTarget = item.message }, onMark = { vm.setSuspicion(item.message, it) }, more = {
                                             TextButton(onClick = { vm.putAway(item.message) }) { Text(stringResource(R.string.mod_all_queues_done)) }
-                                        }
+                                        })
                                         if (item.count > 1) Text(
                                             pluralStringResource(R.plurals.mod_all_queues_messages, item.count, item.count),
                                             style = MaterialTheme.typography.labelSmall,
@@ -287,15 +287,7 @@ fun AllQueuesScreen(
     }
 
     unbanDecision?.let { (item, approve) ->
-        val name = item.request.userName.ifBlank { item.request.userLogin }
-        ReasonDialog(
-            title = stringResource(if (approve) R.string.mod_unban_request_approve_title else R.string.mod_unban_request_deny_title, name),
-            text = stringResource(R.string.mod_unban_request_note_text),
-            confirm = stringResource(if (approve) R.string.mod_unban else R.string.mod_deny),
-            reasonRequired = false,
-            onDismiss = { unbanDecision = null },
-            onConfirm = { note -> vm.resolveUnbanRequest(item.channelId, item.request, approve, note) },
-        )
+        UnbanDecisionDialog(item.request, approve, onDismiss = { unbanDecision = null }) { note -> vm.resolveUnbanRequest(item.channelId, item.request, approve, note) }
     }
     banTarget?.let { s -> BanDialog(s.user.display, onDismiss = { banTarget = null }) { reason -> vm.ban(s, reason) } }
 }

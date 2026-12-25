@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -30,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -41,6 +43,7 @@ import app.ultraviolet.mod.db.StoredMessage
 import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.twitch.helix.BannedUser
 import app.ultraviolet.twitch.moderation.ChatCommands
+import app.ultraviolet.twitch.publicapi.ModUserLogs
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.ConfirmDialog
@@ -48,9 +51,9 @@ import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.common.relativeTime
 
 /**
- * The user card a moderator gets by tapping a name: who this is (account and follow age), what they said here
- * before (from the phone's own history), private notes, and the actions. Timeouts are one tap (with Undo in the
- * snackbar); a ban asks first.
+ * The user card a moderator gets by tapping a name: who this is (account and follow age), the actions (each asks before
+ * it acts), private notes, what moderators did about them, and what they said here: Twitch's own record where it can be
+ * read, else the phone's.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -65,6 +68,7 @@ fun UserCardSheet(
     val messages by vm.cardMessages.collectAsStateWithLifecycle()
     val count by vm.cardMessageCount.collectAsStateWithLifecycle()
     val notes by vm.cardNotes.collectAsStateWithLifecycle()
+    val log by vm.cardLog.collectAsStateWithLifecycle()
     val feed by vm.feed.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     var note by rememberSaveable(card.userId) { mutableStateOf("") }
@@ -110,6 +114,7 @@ fun UserCardSheet(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 lastLiveText(context, card.lastLive)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                feed.flags[card.userId]?.let { Text(flagText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 card.ban?.let { Text(banText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 Text(pluralStringResource(R.plurals.mod_card_message_count, count, count), style = MaterialTheme.typography.bodyMedium)
                 if (card.protected) {
@@ -121,7 +126,7 @@ fun UserCardSheet(
                 ChipRow {
                     TIMEOUT_PRESETS.forEach { seconds ->
                         AssistChip(
-                            onClick = { vm.timeout(card.userId, name, seconds) },
+                            onClick = { vm.askTimeout(card.userId, name, seconds) },
                             label = { Text(formatDuration(context, seconds)) },
                         )
                     }
@@ -129,11 +134,11 @@ fun UserCardSheet(
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { dialog = BAN }) { Text(stringResource(R.string.mod_ban)) }
-                    OutlinedButton(onClick = { vm.unban(card.userId, name) }) { Text(stringResource(R.string.mod_unban)) }
+                    OutlinedButton(onClick = { vm.askUnban(card.userId, name) }) { Text(stringResource(R.string.mod_unban)) }
                     OutlinedButton(onClick = { dialog = WARN }) { Text(stringResource(R.string.mod_warn)) }
-                    SuspicionButton(feed.suspicions[card.userId], known = card.userId in feed.suspicions) { vm.setSuspicion(card.userId, name, it) }
+                    SuspicionButton(name, feed.suspicions[card.userId], known = card.userId in feed.suspicions) { vm.setSuspicion(card.userId, name, it) }
                     card.message?.takeIf { it.userId == card.userId }?.let { m ->
-                        OutlinedButton(onClick = { vm.delete(m) }) { Text(stringResource(R.string.delete)) }
+                        OutlinedButton(onClick = { vm.askDelete(m) }) { Text(stringResource(R.string.delete)) }
                     }
                 }
             }
@@ -162,16 +167,30 @@ fun UserCardSheet(
                         Text(stringResource(R.string.mod_card_add_note))
                     }
                 }
-                HorizontalDivider(Modifier.padding(top = 6.dp))
-                Text(stringResource(R.string.mod_card_recent), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
-                if (messages.isEmpty()) {
-                    Text(stringResource(R.string.mod_card_no_history), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-                }
             }
-            items(messages, key = { "m" + it.id }) { m ->
-                Column {
-                    Text(relativeTime(m.sentAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                    messageText(m)
+            if (log.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.mod_card_log)) }
+                items(log, key = { "l" + it.id }) { LogLine(context, it, side = 0.dp) }
+            }
+            val twitch = card.logs
+            if (twitch != null) twitchLogs(twitch, card.logsState, onMore = vm::moreLogs)
+            else {
+                item {
+                    SectionTitle(stringResource(R.string.mod_card_recent))
+                    when (card.logsState) {
+                        LogsState.Failed -> Text(stringResource(R.string.mod_card_logs_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                        LogsState.NoLogin -> Text(stringResource(R.string.mod_card_logs_login), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                        LogsState.Loading, LogsState.Idle -> Unit
+                    }
+                    if (messages.isEmpty()) {
+                        Text(stringResource(R.string.mod_card_no_history), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    }
+                }
+                items(messages, key = { "m" + it.id }) { m ->
+                    Column {
+                        Text(relativeTime(m.sentAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                        messageText(m)
+                    }
                 }
             }
             item { Text("", Modifier.padding(bottom = 24.dp)) }
@@ -188,6 +207,62 @@ fun UserCardSheet(
         )
     }
 }
+
+@Composable
+private fun SectionTitle(text: String) {
+    HorizontalDivider(Modifier.padding(top = 6.dp))
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+}
+
+/** Twitch's own record of the user in this channel: moderators' comments, then messages, held ones and what was done, newest first. */
+private fun LazyListScope.twitchLogs(logs: ModUserLogs, state: LogsState, onMore: () -> Unit) {
+    if (logs.comments.isNotEmpty()) {
+        item { SectionTitle(stringResource(R.string.mod_card_comments)) }
+        items(logs.comments, key = { "c" + it.id }) { c ->
+            Column {
+                Text(c.text, style = MaterialTheme.typography.bodyMedium)
+                Text("${c.author} · ${whenText(c.at)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            }
+        }
+    }
+    item {
+        SectionTitle(stringResource(R.string.mod_card_twitch_logs))
+        if (logs.entries.isEmpty()) Text(stringResource(R.string.mod_card_twitch_logs_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+    }
+    items(logs.entries, key = { "t" + it.id }) { TwitchLogLine(it) }
+    if (logs.next != null || state == LogsState.Failed) item {
+        when (state) {
+            LogsState.Loading -> Text(stringResource(R.string.mod_card_loading), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+            else -> TextButton(onClick = onMore) { Text(stringResource(if (state == LogsState.Failed) R.string.try_again else R.string.load_more)) }
+        }
+    }
+}
+
+@Composable
+private fun TwitchLogLine(entry: ModUserLogs.Entry) = Column {
+    val note = when (entry) {
+        is ModUserLogs.Message -> if (entry.deleted) stringResource(R.string.mod_removed) else null
+        is ModUserLogs.Held -> when (entry.status) {
+            "ALLOWED" -> entry.by?.let { stringResource(R.string.mod_held_allowed_by, it) } ?: stringResource(R.string.mod_held_allowed)
+            "DENIED" -> entry.by?.let { stringResource(R.string.mod_held_denied_by, it) } ?: stringResource(R.string.mod_held_denied)
+            "EXPIRED" -> stringResource(R.string.mod_held_expired)
+            else -> stringResource(R.string.mod_held_waiting)
+        }
+        is ModUserLogs.Action -> null
+    }
+    val text = when (entry) {
+        is ModUserLogs.Message -> entry.text
+        is ModUserLogs.Held -> entry.text
+        is ModUserLogs.Action -> entry.text
+    }
+    val action = entry is ModUserLogs.Action
+    Text(whenText(entry.at), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+    Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = if (action) FontWeight.SemiBold else null, color = if (action) MaterialTheme.colorScheme.primary else Color.Unspecified)
+    note?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+}
+
+@Composable
+private fun whenText(rfc3339: String): String = epochMillis(rfc3339)?.let { timeText(LocalContext.current, it) }.orEmpty()
 
 /** Asks before a ban, with an optional reason. */
 @Composable

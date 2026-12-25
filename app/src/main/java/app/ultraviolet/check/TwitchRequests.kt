@@ -284,6 +284,11 @@ class TwitchRequests @Inject constructor(
                 part(R.string.check_name_mods) { helix.getAllModerators(me, max = 100) }
                 part(R.string.check_name_pinned_message) { helix.getPinnedChatMessage(me, me) ?: "" }
             }
+            // On the user's own channel, about themselves: the one record everyone may read.
+            CheckItem.UserLogs -> web!!.userId.let { mine ->
+                ask { viewer.modUserLogs(mine, mine) }
+                CheckResult.works()
+            }
             CheckItem.StreamTools -> {
                 val earns = earns()
                 parts {

@@ -184,20 +184,39 @@ See `docs/HANDOFF.md` and `docs/handoff/` for the current state.
 ### Moderating
 
 In channels where you are a moderator (or your own), the channel screen grows mod tools: tap a name for the user
-card (account and follow age, the person's recent messages and your private notes, timeouts, ban, unban, warn, and
-marking them as suspicious: monitored or restricted, also `/monitor` and `/restrict`),
-swipe a message right to delete it or left for a 10-minute timeout (with Undo), long-press for more (warn, ban,
-pin to chat, and "Ban everyone who sent this" for bot waves). A pinned message shows over the top of chat with
-Unpin and Keep pinned longer; EventSub has no event for pins, so the app reads the pin (Helix) when the channel opens and again whenever Hermes' `pinned-chat-updates-v1` says it changed, and every 20 s only while that topic isn't delivering (viewers get theirs from Hermes, see Chat). A mod bar above the chat box switches chat modes and shield mode, and
-warns about raids and bot floods with a one-tap lockdown. Moderator commands (`/ban`, `/timeout`, `/slow`, ...)
-work in the chat box. *Menu › Moderation* lists the channels you moderate, with the AutoMod queue, unban requests,
-mod log and suspicious users for each. *All queues* on top of it (`mod/AllQueues.kt`, `ui/mod/AllQueuesScreen.kt`) has
+card, swipe a message right to reply or left for what you can do about it (delete, warn, ban, timeouts), long-press for more
+(pin to chat, and "Ban everyone who sent this" for bot waves). A pinned message shows over the top of chat with
+Unpin and Keep pinned longer; EventSub has no event for pins, so the app reads the pin (Helix) when the channel opens and again whenever Hermes' `pinned-chat-updates-v1` says it changed, and every 20 s only while that topic isn't delivering (viewers get theirs from Hermes, see Chat). A mod bar above the chat box switches chat modes and shield mode, clears chat,
+opens the moderation view, and warns about raids and bot floods with a lockdown button. Moderator commands (`/ban`, `/timeout`,
+`/slow`, ...) work in the chat box.
+
+- **Nothing happens by accident** (`ui/mod/ModQuestions.kt`): everything that acts on a person, a message or the whole channel
+  asks first, with what it will do and for which channel. That goes for shield mode, every chat mode, lockdown, clearing
+  chat, deleting, timeouts, bans, unbans, warnings, marking as suspicious, unpinning, blocked terms, VIPs and moderators, from buttons
+  and from chat commands. Two taps on the same button (*Tap again*) decide a held message. Without a question: the Undo right
+  after an action, announcements, and stopping a raid.
+- **The moderation view** (`ui/mod/ModView.kt`): *Menu › Moderation* lists the channels you moderate, and each has a page with the mod
+  bar and six tabs; the same tabs open over a channel's chat from the mod bar.
+  - *AutoMod queue*, *Unban requests* (waiting, approved, denied, with who decided and their note) and *Suspicious users*
+    (monitored, restricted, possible and likely ban evaders, banned in channels that share bans).
+  - *Mod log*: who did what to whom and for how long, chat modes, shield mode, blocked and permitted terms, AutoMod's holds and
+    decisions, its settings, warnings read, suspicious users. Kept 60 days (at most 20,000 entries), with chips for people, messages, AutoMod and the channel.
+  - *Deleted messages*, with who removed them (`mod/RemovedMessage.kt`), and the *Chat log* with a search over words and names.
+  - A tap on an entry opens the user card, on the page too.
+- **The user card:** account and follow age, what is suspicious about them, their ban (own channel), timeouts, ban, unban, warn, mark as
+  suspicious (also `/monitor` and `/restrict`), your private notes, what the mod log says about them, and Twitch's own record of them in
+  the channel: every message with those deleted, AutoMod's holds, actions and moderators' comments (`viewerCardModLogs`, with
+  the twitch.tv login). Without it: the messages kept on the phone.
+- **In chat**, deleted messages stay readable for moderators whatever *Deleted messages* is set to (the blurred style still takes a tap), and a red line over
+  the messages of suspicious users says why.
+
+*All queues* on top of the channel list (`mod/AllQueues.kt`, `ui/mod/AllQueuesScreen.kt`) has
 the held messages, unban requests and suspicious users of all of them in one list, newest first; it listens to up to 35
 channels while it is open, your own and the live ones first.
 
-Twitch has no API for a user's chat history, so the app keeps the messages it sees in channels you moderate on the
-phone (14 days, at most 200,000 messages) for the user card; notes stay on the phone too. The mod log and AutoMod
-queue only contain what happened while the app had the channel open.
+Twitch gives apps no list of a channel's past mod actions, held messages or deleted messages, so the app keeps what it hears while
+the channel (or its moderation page) is open: messages for 14 days (at most 200,000), the mod log for 60. Opening the page also reads the last
+chat messages from the recent-messages service, if that is on. Notes stay on the phone.
 
 ### Chat history
 
@@ -256,8 +275,8 @@ of its usual 2,000 lines (up to 8,000 more).
     moderator; subs at once, subs that ended, redemptions done or refunded and charity campaigns on the own channel
     (EventSub, `live/ChannelActivity.kt`, core `stream/ChannelChanges.kt`).
   - **Moderation in chat:** who was timed out (how long) or banned, from IRC's CLEARCHAT. Where the user moderates, the mod
-    log's words instead, held messages and their decision, unban requests, suspicious users, warnings read, Shield Mode
-    and AutoMod settings (core `moderation/ModEventCards.kt`).
+    log's words instead (also who changed a chat mode, cleared chat or started a raid), held messages and their decision, unban
+    requests, suspicious users, warnings read, Shield Mode and AutoMod settings (core `moderation/ModEventCards.kt`).
   - **Channel points you earn in chat:** from the user's own points topic (twitch.tv login).
 
   Follows and timeouts in a row share one row (`NoticeStacks`). A sub known from EventSub gives way to chat's own notice

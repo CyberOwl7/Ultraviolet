@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Asked before anything is moderated (ui/mod/ModQuestions.kt), and the moderation view of one channel (ui/mod/ModView.kt). -->
+<resources>
+    <string name="mod_turn_on">Turn on</string>
+    <string name="mod_turn_off">Turn off</string>
+    <string name="mod_change">Change</string>
+    <!-- On a held message's Allow or Deny after the first tap -->
+    <string name="mod_tap_again">Tap again</string>
+
+    <!-- %1$s: the channel -->
+    <string name="mod_ask_shield_on">Turn on shield mode for %1$s?</string>
+    <string name="mod_ask_shield_on_text">The channel\'s strictest chat settings apply to everyone right away, until someone turns shield mode off.</string>
+    <string name="mod_ask_shield_off">Turn off shield mode for %1$s?</string>
+    <string name="mod_ask_shield_off_text">Chat goes back to its usual settings. If this is an attack, make sure it\'s over.</string>
+    <string name="mod_ask_subs_on">Let only subscribers chat in %1$s?</string>
+    <string name="mod_ask_subs_on_text">Everyone else can only read until someone turns it off.</string>
+    <string name="mod_ask_subs_off">Turn off subscribers-only for %1$s?</string>
+    <string name="mod_ask_subs_off_text">Everyone can chat again, unless another mode stops them.</string>
+    <string name="mod_ask_emotes_on">Allow only emotes in %1$s\'s chat?</string>
+    <string name="mod_ask_emotes_on_text">Twitch refuses messages with words until someone turns it off.</string>
+    <string name="mod_ask_emotes_off">Turn off emotes-only for %1$s?</string>
+    <string name="mod_ask_emotes_off_text">Messages with words are allowed again.</string>
+    <string name="mod_ask_unique_on">Turn on unique chat for %1$s?</string>
+    <string name="mod_ask_unique_on_text">Twitch refuses messages that repeat what was just written.</string>
+    <string name="mod_ask_unique_off">Turn off unique chat for %1$s?</string>
+    <string name="mod_ask_unique_off_text">Repeated messages are allowed again.</string>
+    <string name="mod_ask_slow_on">Turn on slow mode for %1$s?</string>
+    <string name="mod_ask_slow_on_text">Everyone has to wait between two messages: %1$s.</string>
+    <string name="mod_ask_slow_off">Turn off slow mode for %1$s?</string>
+    <string name="mod_ask_slow_off_text">Everyone can write as often as they like again.</string>
+    <string name="mod_ask_followers_on">Let only followers chat in %1$s?</string>
+    <string name="mod_ask_followers_on_text">They must have followed for at least %1$s.</string>
+    <string name="mod_ask_followers_any_text">Anyone who follows can chat, no matter since when.</string>
+    <string name="mod_ask_followers_off">Turn off followers-only for %1$s?</string>
+    <string name="mod_ask_followers_off_text">People who don\'t follow can chat again.</string>
+    <string name="mod_ask_lockdown">Lock down %1$s\'s chat?</string>
+    <string name="mod_ask_lockdown_text">Only emotes, and only from people who have followed for at least %1$s. You can lift it at any time.</string>
+    <string name="mod_ask_lift">Lift the lockdown of %1$s\'s chat?</string>
+    <string name="mod_ask_lift_text">The chat modes go back to how they were before it.</string>
+    <string name="mod_ask_clear">Clear all of %1$s\'s chat?</string>
+    <string name="mod_ask_clear_text">Every message disappears for all viewers. This can\'t be undone.</string>
+    <string name="mod_clear_chat">Clear chat</string>
+
+    <!-- %1$s: the user -->
+    <string name="mod_ask_delete">Delete this message?</string>
+    <string name="mod_ask_delete_text">%1$s: “%2$s”</string>
+    <string name="mod_ask_timeout">Time out %1$s for %2$s?</string>
+    <string name="mod_ask_timeout_text">They can\'t chat until it\'s over, and their latest messages disappear.</string>
+    <string name="mod_ask_unban_text">They can chat again right away. This ends a timeout too.</string>
+    <string name="mod_ask_unpin">Unpin the message?</string>
+    <string name="mod_ask_unpin_text">It goes away for everyone in chat.</string>
+    <string name="mod_ask_warn">Warn %1$s?</string>
+    <string name="mod_ask_monitor">Monitor %1$s?</string>
+    <string name="mod_ask_restrict">Restrict %1$s?</string>
+    <string name="mod_ask_unmark">Stop treating %1$s as suspicious?</string>
+    <string name="mod_ask_vip_add">Make %1$s a VIP?</string>
+    <string name="mod_ask_vip_add_text">VIPs can write in slow, subscribers-only and followers-only mode.</string>
+    <string name="mod_ask_vip_remove">Take VIP away from %1$s?</string>
+    <string name="mod_ask_vip_remove_text">They lose the badge and what comes with it.</string>
+    <string name="mod_ask_mod_add">Make %1$s a moderator?</string>
+    <string name="mod_ask_mod_add_text">Moderators can ban people, delete messages and change how your chat works.</string>
+    <string name="mod_ask_mod_remove">Remove %1$s as moderator?</string>
+    <string name="mod_ask_mod_remove_text">They lose all moderator tools in your channel.</string>
+    <string name="mod_make_vip">Make VIP</string>
+    <string name="mod_make_mod">Make moderator</string>
+    <string name="mod_raid">Raid</string>
+    <!-- %1$s: the word -->
+    <string name="mod_ask_term_add">Block “%1$s”?</string>
+    <string name="mod_ask_term_add_text">Messages that contain it don\'t get into chat.</string>
+    <string name="mod_ask_term_remove">Unblock “%1$s”?</string>
+    <string name="mod_ask_term_remove_text">Messages that contain it get into chat again.</string>
+    <string name="mod_block_term">Block</string>
+    <string name="mod_unblock_term">Unblock</string>
+    <!-- The dialogs behind the mod bar's Slow and Followers; %1$s: the channel -->
+    <string name="mod_slow_title">Slow mode for %1$s</string>
+    <string name="mod_slow_text">How long everyone has to wait between two messages:</string>
+    <string name="mod_followers_title">Followers-only for %1$s</string>
+    <string name="mod_followers_text">How long someone must have followed to chat:</string>
+    <string name="mod_clear_failed">Couldn\'t clear the chat</string>
+
+    <!-- The moderation view -->
+    <string name="mod_unban_chip">Unban requests %1$d</string>
+    <string name="mod_tab_removed">Deleted messages</string>
+    <string name="mod_tab_chat">Chat log</string>
+    <string name="mod_requests_pending">Waiting</string>
+    <string name="mod_requests_approved">Approved</string>
+    <string name="mod_requests_denied">Denied</string>
+    <!-- %1$s: "Approved" or "Denied"; %2$s: the moderator -->
+    <string name="mod_requests_by">%1$s by %2$s</string>
+    <string name="mod_requests_none">None yet.</string>
+    <string name="mod_log_all">All</string>
+    <string name="mod_log_users">People</string>
+    <string name="mod_log_messages">Messages</string>
+    <string name="mod_log_automod">AutoMod</string>
+    <string name="mod_log_channel">Channel</string>
+    <string name="mod_log_none">Nothing yet. What moderators, AutoMod and Twitch do while this channel is open in the app is kept here for 60 days. Twitch gives apps no list of what happened before.</string>
+    <string name="mod_removed_none">No deleted messages. Those removed while this channel is open in the app are kept here for 14 days.</string>
+    <string name="mod_removed">Deleted</string>
+    <!-- %1$s: the moderator -->
+    <string name="mod_removed_by">Deleted by %1$s</string>
+    <string name="mod_chat_search">Search messages and names</string>
+    <string name="mod_chat_search_clear">Clear the search</string>
+    <string name="mod_chat_none">No messages yet. Chat is kept here for 14 days while this channel is open in the app.</string>
+    <string name="mod_chat_not_found">No message or name with that.</string>
+
+    <!-- The user card -->
+    <string name="mod_card_log">In the mod log</string>
+    <string name="mod_card_comments">Moderators\' comments on Twitch</string>
+    <string name="mod_card_twitch_logs">Messages and actions here, from Twitch</string>
+    <string name="mod_card_twitch_logs_none">Twitch has nothing about them in this channel.</string>
+    <string name="mod_card_logs_failed">Twitch didn\'t give out its own log, so these are the messages kept on this device.</string>
+    <string name="mod_card_logs_login">Log in to twitch.tv in Settings to see all their messages here. These are the ones kept on this device.</string>
+    <string name="mod_held_waiting">Held by AutoMod</string>
+    <string name="mod_held_allowed">Held by AutoMod, then allowed</string>
+    <string name="mod_held_allowed_by">Held by AutoMod, allowed by %1$s</string>
+    <string name="mod_held_denied">Held by AutoMod, then denied</string>
+    <string name="mod_held_denied_by">Held by AutoMod, denied by %1$s</string>
+    <string name="mod_held_expired">Held by AutoMod until it expired</string>
+</resources>
