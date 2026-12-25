@@ -102,10 +102,13 @@ class PlaybackService : MediaSessionService() {
     @Inject lateinit var latencySettings: LatencySettings
     @Inject lateinit var dataSaver: app.ultraviolet.settings.DataSaver
     @Inject lateinit var channelPlayback: app.ultraviolet.channels.ChannelPlayback
+    @Inject lateinit var chatDelays: app.ultraviolet.chat.ChatDelays
 
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var speedControl: LiveSpeedControl
+    /** So the chat can wait while the video is further behind than usual. */
+    private val lateness by lazy { VideoLateness(chatDelays, adBlocker, speedControl) }
     /** Reconnects, fresh tokens, getting back to live after breaks (see the class). */
     private lateinit var resilience: PlaybackResilience
     /** What the media session sees; [engine]'s player behind it. */
@@ -415,6 +418,7 @@ class PlaybackService : MediaSessionService() {
         // Any seek (jump to live, play after pause, a restart, the stall fix) lands on a segment start again.
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
             if (!current || reason != Player.DISCONTINUITY_REASON_SEEK) return
+            lateness.onSeek(oldPosition, newPosition)
             speedControl.onSeek()
             if (skipping) skipping = false else skipOnReady = true
         }
@@ -437,6 +441,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (!current || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
+            lateness.onJump()
             if (adSwitch) {
                 // Same stream, other copy: keep the catch-up state and statistics, just line up with the target.
                 adSwitch = false
@@ -463,6 +468,7 @@ class PlaybackService : MediaSessionService() {
      */
     private fun onHandedOver(next: PlayerEngine, jumpMs: Long, inStep: Boolean) {
         engine = next
+        lateness.onJump()
         skipping = false
         skipOnReady = false
         speedControl.forgetOffset() // the new player's timeline: measured afresh, as after a switch in place
@@ -790,11 +796,16 @@ class PlaybackService : MediaSessionService() {
         while (scope.isActive) {
             delay(STATS_MS)
             val player = player
+            // A muted lurk isn't watched: its chat needn't wait.
+            val watched = nowPlaying.channel.value?.login?.takeIf { nowPlaying.choices.value.run { !lurking || lurkSound } }
             if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) {
                 nowPlaying.publish(null)
+                // Loading again after an error: chat goes on waiting a while, as for any picture that stands still.
+                lateness.look(watched, player.takeIf { it.mediaItemCount > 0 }, streamHasPrefetch)
                 awaitStream()
                 continue
             }
+            lateness.look(watched, player, streamHasPrefetch)
             // Not while the stream's recording fills an ad break: its segments sit at the times of the live ones.
             val timed = adBlocker.adBreak.value?.recording != true
             val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET && timed }
@@ -975,6 +986,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        lateness.look(null, null)
         callPause?.release()
         scope.cancel()
         nowPlaying.publish(null) // nobody updates it any more: a last "playing" would go on counting minutes

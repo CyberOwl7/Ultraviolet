@@ -12,6 +12,8 @@ sealed interface ModError {
 
     /** Not a moderator here (any more), or the token lacks the scope: logging in again may help. */
     data class NoPermission(override val detail: String) : ModError
+    /** The login is from before the app asked for what this needs: logging in again helps. */
+    data class NeedsLogin(override val detail: String) : ModError
     /** The target can't be banned/timed out/warned/deleted: a moderator, the broadcaster, staff, or yourself. */
     data class Protected(override val detail: String) : ModError
     data class AlreadyBanned(override val detail: String) : ModError

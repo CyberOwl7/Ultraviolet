@@ -33,6 +33,7 @@ class ChannelChangesTest {
         // Asked for at login, but no reason to ask for a new one.
         assertTrue(Scopes.requested.containsAll(Scopes.chatEvents))
         assertTrue(Scopes.chatEvents.none { it in Scopes.all })
+        assertTrue(Scopes.requested.containsAll(Scopes.suspicion) && Scopes.suspicion.none { it in Scopes.all })
     }
 
     @Test fun `the stream's title and category, and a sub that ended`() {

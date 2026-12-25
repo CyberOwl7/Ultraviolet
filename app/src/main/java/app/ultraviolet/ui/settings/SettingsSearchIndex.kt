@@ -125,6 +125,7 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.settings_points_events, R.string.settings_points_events_summary),
             SearchEntry(R.string.settings_stack, R.string.settings_stack_summary),
             SearchEntry(R.string.settings_keep_keyboard, R.string.settings_keep_keyboard_summary),
+            SearchEntry(R.string.settings_chat_in_step, R.string.settings_chat_in_step_summary),
             SearchEntry(R.string.settings_floating_buttons, R.string.settings_floating_buttons_summary),
             SearchEntry(R.string.settings_badges, R.string.settings_badges_summary),
             SearchEntry(R.string.settings_hidden_badges),
