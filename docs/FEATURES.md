@@ -101,6 +101,11 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
   triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied and shared from the player. A **default
   quality for Wi-Fi and for mobile data** applies when a stream starts and when the network changes.
+  **Volume and quality stay with each channel** (`channels/ChannelPlayback.kt`; Settings › Playback switches it off), and the volume goes
+  up to 300%: above 100% the app makes the sound louder itself and holds loud moments back (`playback/BoostLimiter.kt`).
+- **Switching streams** (`ui/channel/StreamSwitcher.kt`): a list in the player with the channel watched before, the followed (or
+  saved) channels that are live and more in the same category. A panel over the video in fullscreen, which opens by itself
+  when a stream ends there; fullscreen stays on. Also a gesture ("Switch stream").
 - **Bad connections:** losing the network doesn't stop the stream: it plays on from its buffer, says "No
   connection" / "Reconnecting…", and continues when the network is back; an expired stream link is renewed by
   itself. After an ad break or a reconnect it skips or jumps back to live instead of catching up for minutes (see
@@ -109,6 +114,9 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   hear it, hold it to rearrange. Each has its own player (ads cut, low latency, catch-up); the others play in at
   most 720p. The chat button adds the chats of all of them, together (each message in its stream's frame colour)
   or one at a time, with a box that writes to the stream you're hearing or any other.
+  **Groups** (⋮) keep streams, layout, sound and delays under a name. **Line up streams** (⋮) plays all of them equally far
+  behind live, as far as the slowest needs; − and + on a stream move it by half a second, up to 12 s, for streamers whose own delay
+  differs (`twitch/playback/StreamLineUp.kt`).
 - **Low latency and catching up:** 1-1.5 s behind the broadcaster in Twitch's low-latency mode when the connection
   holds it, further out (and with more buffer) as soon as it stalls or the video arrives late, so it doesn't stall
   again; back closer only after minutes without trouble ("Adapt to connection" and "Lowest latency" in Settings ›

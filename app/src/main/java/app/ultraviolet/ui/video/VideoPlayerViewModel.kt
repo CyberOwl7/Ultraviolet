@@ -108,6 +108,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val downloads: app.ultraviolet.downloads.VideoDownloads,
     private val restoredSound: app.ultraviolet.playback.RestoredSound,
     private val settings: app.ultraviolet.settings.SettingsStore,
+    private val channelPlayback: app.ultraviolet.channels.ChannelPlayback,
     private val clipQueue: ClipQueue,
 ) : ViewModel() {
     /** What plays: what the screen was opened with, or with a [queue] the clip that is on. */
@@ -129,7 +130,11 @@ class VideoPlayerViewModel @Inject constructor(
     /** The parts Twitch muted, by when they are on, as the playlist that was read last has them. */
     @Volatile private var mutedParts: List<Pair<LongRange, MutedPart>> = emptyList()
 
+    /** How loud it plays when not muted, over 100% too. */
+    val level = app.ultraviolet.playback.StreamLevel()
+
     val player: ExoPlayer = ExoPlayer.Builder(context)
+        .setRenderersFactory(app.ultraviolet.playback.SyncedRenderersFactory(context, level = level, live = false))
         // Downloaded segments come from the phone (downloads/VideoDownloads), the rest from the network.
         .setMediaSourceFactory(DefaultMediaSourceFactory(PlaylistFilteringDataSource.Factory(downloads.playbackDataSource(), ::onPlaylist)))
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -137,15 +142,6 @@ class VideoPlayerViewModel @Inject constructor(
         .setSeekBackIncrementMs(SKIP_MS)
         .setSeekForwardIncrementMs(SKIP_MS)
         .build()
-
-    // The same volume as live streams, saved when the slider is let go (VolumeControl).
-    init {
-        viewModelScope.launch { player.volume = playbackSettings.prefs.first().volume }
-    }
-
-    fun saveVolume(volume: Float) {
-        viewModelScope.launch { playbackSettings.setVolume(volume) }
-    }
 
     private val _state = MutableStateFlow(VideoUiState())
     val state: StateFlow<VideoUiState> = _state.asStateFlow()
@@ -162,6 +158,30 @@ class VideoPlayerViewModel @Inject constructor(
     private val _info = MutableStateFlow(route)
     val info: StateFlow<VideoRoute> = _info.asStateFlow()
     private val details: Deferred<VideoRoute> = viewModelScope.async { if (route.title.isNotBlank()) route else lookUp() }
+
+    init { followVolume() }
+
+    /** The channel's volume as on its live streams; with a [queue] the next clip's channel may have another. */
+    private fun followVolume() {
+        val playing = route
+        viewModelScope.launch {
+            val others = playbackSettings.prefs.first().volume
+            val memory = channelPlayback.saved.first()
+            if (route.id != playing.id) return@launch // the clip after it has asked for its own
+            level.follow(player, memory.volume(playing.login) ?: others)
+            // Opened from a link: whose video it is comes later. By then the slider may have been moved.
+            if (playing.login.isBlank()) {
+                val found = memory.volume(details.await().login) ?: return@launch
+                if (route.id == playing.id && level.level.value == others) level.follow(player, found)
+            }
+        }
+    }
+
+    /** Saved for the channel when the slider is let go (VolumeControl). */
+    fun saveVolume(volume: Float) {
+        val login = route.login
+        viewModelScope.launch { channelPlayback.chooseVolume(login.ifBlank { details.await().login }, volume, playbackSettings) }
+    }
 
     /** A video's chat replay (clips have none here); started once the video plays. */
     val replay: ChatReplayController? = if (route.isClip) null else ChatReplayController(
@@ -261,6 +281,7 @@ class VideoPlayerViewModel @Inject constructor(
         route = clip.route
         _info.value = clip.route
         _queue.value = queue.copy(index = index)
+        followVolume()
         load()
     }
 

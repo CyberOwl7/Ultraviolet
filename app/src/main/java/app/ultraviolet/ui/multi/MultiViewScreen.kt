@@ -9,6 +9,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -112,6 +115,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import app.ultraviolet.R
+import app.ultraviolet.multi.MultiGroup
 import app.ultraviolet.multi.MultiLayout
 import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.playback.ConnectionStatus
@@ -144,11 +148,16 @@ import kotlin.math.roundToInt
 fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: MultiViewModel = hiltViewModel()) {
     val setup by vm.setup.collectAsStateWithLifecycle()
     val tiles by vm.tiles.collectAsStateWithLifecycle()
-    val undoReset by vm.undoReset.collectAsStateWithLifecycle()
+    val undo by vm.undo.collectAsStateWithLifecycle()
+    val groups by vm.groups.collectAsStateWithLifecycle()
     // Typing in the chat: the bar goes and the streams shrink so the chat and its box stay above the keyboard.
     val typing = WindowInsets.isImeVisible
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var adding by rememberSaveable { mutableStateOf(false) }
+    /** The tile that gets another stream. */
+    var switching by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingGroup by rememberSaveable { mutableStateOf(false) }
+    var showGroups by rememberSaveable { mutableStateOf(false) }
     var chrome by rememberSaveable { mutableStateOf(true) }
     // Off by default: four streams are enough work for the phone; the chat button opens it.
     var chat by rememberSaveable { mutableStateOf(false) }
@@ -181,8 +190,11 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
             enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
             exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
         ) {
+            // A narrow phone has no room for the reset button: it goes into the menu there.
+            val narrow = LocalConfiguration.current.screenWidthDp < NARROW_BAR_DP
+            val button = Modifier.size(width = 40.dp, height = 48.dp)
             Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(end = 8.dp),
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
@@ -210,36 +222,56 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                         )
                     }
                 }
-                IconButton(onClick = { chat = !chat }, enabled = tiles.isNotEmpty()) {
+                IconButton(onClick = { chat = !chat }, enabled = tiles.isNotEmpty(), modifier = button) {
                     Icon(
                         if (chat) Icons.AutoMirrored.Filled.Chat else Icons.AutoMirrored.Outlined.Chat,
                         stringResource(if (chat) R.string.hide_chat else R.string.show_chat),
                     )
                 }
-                IconButton(onClick = { adding = true }, enabled = tiles.size < MultiStreams.MAX) {
+                IconButton(onClick = { adding = true }, enabled = tiles.size < MultiStreams.MAX, modifier = button) {
                     Icon(Icons.Default.Add, stringResource(R.string.multi_add))
                 }
-                IconButton(onClick = { chat = false; vm.reset() }, enabled = tiles.isNotEmpty()) {
-                    Icon(Icons.Default.RestartAlt, stringResource(R.string.multi_reset))
+                val reset = { chat = false; vm.reset() }
+                if (!narrow) {
+                    IconButton(onClick = reset, enabled = tiles.isNotEmpty(), modifier = button) {
+                        Icon(Icons.Default.RestartAlt, stringResource(R.string.multi_reset))
+                    }
                 }
+                MultiMenuButton(
+                    streams = tiles.size,
+                    linedUp = setup.linedUp,
+                    hasGroups = !groups.isNullOrEmpty(),
+                    onSaveGroup = { savingGroup = true },
+                    onGroups = { showGroups = true },
+                    onLineUp = { vm.setLinedUp(!setup.linedUp) },
+                    onReset = reset.takeIf { narrow },
+                    modifier = button,
+                )
             }
         }
-        Leaving(
-            undoReset,
+        AnimatedVisibility(
+            setup.linedUp && tiles.size > 1 && chrome && !typing,
             enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
             exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
-        ) {
+        ) { LinedUpBar(onOff = { vm.setLinedUp(false) }) }
+        Leaving(
+            undo,
+            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+            exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+        ) { done ->
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.inverseSurface).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.multi_reset_done),
+                    if (done.name == null) stringResource(done.text) else stringResource(done.text, done.name),
                     color = MaterialTheme.colorScheme.inverseOnSurface,
                     style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = vm::undoResetNow) { Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary) }
+                TextButton(onClick = vm::undoNow) { Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary) }
             }
         }
         MultiChatSplit(
@@ -249,7 +281,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             if (tiles.isEmpty()) {
-                EmptyMulti(onAdd = { adding = true }, modifier = Modifier.align(Alignment.Center))
+                EmptyMulti(onAdd = { adding = true }, vm, groups.orEmpty(), modifier = Modifier.align(Alignment.Center))
             } else {
                 val heard = setup.heard
                 val tile: @Composable (TileUi) -> Unit = { t ->
@@ -263,7 +295,9 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                         count = tiles.size,
                         chrome = chrome,
                         onToggleChrome = { chrome = !chrome },
+                        delayMs = if (setup.linedUp && tiles.size > 1) setup.delays[t.login] ?: 0 else null,
                         openChannel = openChannel,
+                        onSwitch = { switching = t.login },
                     )
                 }
                 // A shrunk layout leaves black margins: a tap there shows or hides the bar, as a tap on a tile does.
@@ -273,8 +307,15 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
         }
     }
     if (adding) {
-        AddStreamDialog(vm, existing = setup.logins, onDismiss = { adding = false })
+        AddStreamDialog(R.string.multi_add, R.string.add, vm, existing = setup.logins, onPick = { vm.add(it) }, onDismiss = { adding = false })
     }
+    switching?.let { login ->
+        AddStreamDialog(R.string.multi_switch, R.string.multi_switch_confirm, vm, existing = setup.logins, onPick = { vm.replace(login, it) }, onDismiss = { switching = null })
+    }
+    if (savingGroup) {
+        SaveGroupDialog(setup, tiles.map { it.displayName }, groups.orEmpty(), onSave = { vm.saveGroup(it) }, onDismiss = { savingGroup = false })
+    }
+    if (showGroups) GroupsDialog(vm, groups.orEmpty(), onDismiss = { showGroups = false })
 }
 
 private val MultiLayout.icon
@@ -333,11 +374,14 @@ private fun MultiLayoutBox(
 }
 
 private val TILE_GAP = 2.dp
+/** Under this the multi-view's bar can't hold all its buttons. */
+private const val NARROW_BAR_DP = 396
 
 /** Why a tile doesn't play ([text]), with a [button] to go on. */
 @Composable
-private fun TileStopped(text: String, @StringRes button: Int, onClick: () -> Unit, modifier: Modifier) {
-    Column(modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun TileStopped(text: String, @StringRes button: Int, onClick: () -> Unit, modifier: Modifier, onSwitch: (() -> Unit)? = null) {
+    // (Clear of the tile's name along the top, also on a small tile.)
+    Column(modifier.padding(start = 12.dp, end = 12.dp, top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text,
             color = Color.White,
@@ -346,7 +390,10 @@ private fun TileStopped(text: String, @StringRes button: Int, onClick: () -> Uni
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        TextButton(onClick = onClick) { Text(stringResource(button), color = Color.White, maxLines = 1) }
+        Row {
+            TextButton(onClick = onClick) { Text(stringResource(button), color = Color.White, maxLines = 1) }
+            if (onSwitch != null) TextButton(onClick = onSwitch) { Text(stringResource(R.string.multi_switch), color = Color.White, maxLines = 1) }
+        }
     }
 }
 
@@ -363,7 +410,10 @@ private fun StreamTile(
     count: Int,
     chrome: Boolean,
     onToggleChrome: () -> Unit,
+    /** Lined up with the others: how much later than them it plays; null: not lined up. */
+    delayMs: Long?,
     openChannel: (String) -> Unit,
+    onSwitch: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val player = vm.player(tile.login)
@@ -390,6 +440,7 @@ private fun StreamTile(
             TileStatus.Offline, TileStatus.Failed -> TileStopped(
                 stringResource(if (tile.status == TileStatus.Offline) R.string.multi_offline else R.string.multi_failed, tile.displayName),
                 R.string.try_again, onClick = { vm.retry(tile.login) }, Modifier.align(Alignment.Center),
+                onSwitch = onSwitch,
             )
             TileStatus.Playing -> if (tile.connection == ConnectionStatus.DataSaver) {
                 TileStopped(stringResource(R.string.data_saver_paused), R.string.data_saver_play_anyway, onClick = vm::playAnyway, Modifier.align(Alignment.Center))
@@ -414,12 +465,15 @@ private fun StreamTile(
         }
         val latency = tile.latencyMs?.takeIf { tile.status == TileStatus.Playing && !tile.onBackup }
         val statusNote = note ?: latency?.let { stringResource(R.string.multi_latency, it / 1000.0) }
-        if (adNote != null || statusNote != null) {
+        val delay = delayMs?.takeIf { chrome && adNote == null && tile.status == TileStatus.Playing }
+        if (adNote != null || statusNote != null || delay != null) {
             Row(
                 Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 val small = MaterialTheme.typography.labelSmall
+                if (delay != null) DelayPill(tile.displayName, delay) { vm.nudge(tile.login, it) }
                 if (adNote != null) VideoNote(adNote, Modifier.weight(1f, fill = false), small)
                 if (statusNote != null) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { VideoNote(statusNote, style = small) }
             }
@@ -468,7 +522,7 @@ private fun StreamTile(
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Default.MoreVert, stringResource(R.string.multi_tile_menu), tint = Color.White)
                 }
-                TileMenu(menu, onDismiss = { menu = false }, tile, heard, heardCount, ear, index, count, vm, openChannel)
+                TileMenu(menu, onDismiss = { menu = false }, tile, heard, heardCount, ear, index, count, vm, openChannel, onSwitch)
             }
         }
     }
@@ -486,8 +540,10 @@ private fun TileMenu(
     count: Int,
     vm: MultiViewModel,
     openChannel: (String) -> Unit,
+    onSwitch: () -> Unit,
 ) {
     AppDropdownMenu(expanded, onDismissRequest = onDismiss, fromEdge = 8.dp) {
+        if (heard) TileVolume(vm, tile.login)
         if (!heard || heardCount > 1) {
             MenuEntry(R.string.multi_listen, Icons.AutoMirrored.Filled.VolumeUp) { onDismiss(); vm.listenTo(tile.login) }
         }
@@ -512,6 +568,7 @@ private fun TileMenu(
         if (index < count - 1) {
             MenuEntry(R.string.multi_move_later, Icons.Default.ArrowDownward) { onDismiss(); vm.move(tile.login, index + 1) }
         }
+        MenuEntry(R.string.multi_switch, Icons.Default.SwapHoriz) { onDismiss(); onSwitch() }
         MenuEntry(R.string.multi_open_channel, Icons.AutoMirrored.Filled.OpenInNew) { onDismiss(); openChannel(tile.login) }
         app.ultraviolet.ui.player.NightModeMenuItem(onPicked = onDismiss)
         app.ultraviolet.ui.player.SleepTimerMenuItem(onPicked = onDismiss)
@@ -520,8 +577,8 @@ private fun TileMenu(
 }
 
 @Composable
-private fun EmptyMulti(onAdd: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun EmptyMulti(onAdd: () -> Unit, vm: MultiViewModel, groups: List<MultiGroup>, modifier: Modifier = Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Default.GridView, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(48.dp))
         Text(
             stringResource(R.string.multi_empty),
@@ -534,22 +591,30 @@ private fun EmptyMulti(onAdd: () -> Unit, modifier: Modifier = Modifier) {
             Icon(Icons.Default.Add, null, Modifier.padding(end = 6.dp))
             Text(stringResource(R.string.multi_add))
         }
+        if (groups.isNotEmpty()) GroupList(vm, groups, Modifier.widthIn(max = 420.dp).padding(top = 24.dp), title = true)
     }
 }
 
 /** A channel name, or one of the live channels the user follows (saved ones as a guest). */
 @Composable
-private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismiss: () -> Unit) {
+private fun AddStreamDialog(
+    @StringRes title: Int,
+    @StringRes confirm: Int,
+    vm: MultiViewModel,
+    existing: List<String>,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf("") }
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadSuggestions() }
     val add = { login: String ->
-        vm.add(login)
+        onPick(login)
         onDismiss()
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.multi_add)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column {
                 OutlinedTextField(
@@ -589,7 +654,7 @@ private fun AddStreamDialog(vm: MultiViewModel, existing: List<String>, onDismis
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { add(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.add)) } },
+        confirmButton = { TextButton(onClick = { add(name) }, enabled = name.isNotBlank()) { Text(stringResource(confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
