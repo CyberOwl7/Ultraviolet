@@ -68,5 +68,5 @@ class TranslationsTest {
     private fun plain(text: String) = text.replace("\\'", "'").replace("\\\"", "\"")
 
     /** How often each is used doesn't matter; "%%" is no placeholder but has to stay one sign. */
-    private fun placeholders(text: String): Set<String> = Regex("""%(\d+\$)?[sd%]|%""").findAll(text).map { it.value }.toSet()
+    private fun placeholders(text: String): Set<String> = Regex("""%(\d+\$)?([sd%]|\+?\.\df)|%""").findAll(text).map { it.value }.toSet()
 }
