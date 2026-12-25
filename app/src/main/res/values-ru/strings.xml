@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Russian. Every text of res/values/strings*.xml, in the order of those files; one that is missing here shows in English.
      How translations work: docs/DEVELOPMENT.md, "Texts and languages". -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- strings.xml -->
     <string name="login_tagline">Смотрите, общайтесь и модерируйте на Twitch.</string>
@@ -218,7 +218,7 @@
     <string name="appearance_hemisphere_south">Южное</string>
     <string name="colour_dynamic">Цвета обоев</string>
     <string name="colour_ultraviolet">Ultraviolet</string>
-    <string name="colour_seasonal">Менять по временам года</string>
+    <string name="colour_seasonal">По временам года</string>
     <string name="colour_winter">Зима</string>
     <string name="colour_spring">Весна</string>
     <string name="colour_summer">Лето</string>
@@ -2857,13 +2857,13 @@
     <string name="stats_range_year">Этот год</string>
     <string name="stats_range_all">За всё время</string>
     <string name="stats_watched">просмотра</string>
-    <plurals name="stats_days">
+    <plurals name="stats_days" tools:ignore="ImpliedQuantity">
         <item quantity="one">день</item>
         <item quantity="few">дня</item>
         <item quantity="many">дней</item>
         <item quantity="other">дней</item>
     </plurals>
-    <plurals name="stats_run">
+    <plurals name="stats_run" tools:ignore="ImpliedQuantity">
         <item quantity="one">день подряд</item>
         <item quantity="few">дня подряд</item>
         <item quantity="many">дней подряд</item>
@@ -3358,9 +3358,9 @@
     <string name="channel_memory">Запоминать громкость и качество для каждого канала</string>
     <string name="channel_memory_summary">Выбранное в плеере остаётся за этим каналом: его громкость и качество по Wi-Fi и в мобильной сети. Если выключено, громкость общая для всех каналов, а качество действует, только пока вы не закроете стрим.</string>
     <string name="channel_memory_others">Громкость для остальных каналов</string>
-    <string name="channel_memory_others_summary">Для каналов, у которых вы не настроили громкость. Больше 100 % делает тихие стримы громче; громкие моменты сдерживаются, чтобы не было искажений.</string>
+    <string name="channel_memory_others_summary" formatted="false">Для каналов, у которых вы не настроили громкость. Больше 100 % делает тихие стримы громче; громкие моменты сдерживаются, чтобы не было искажений.</string>
     <string name="channel_memory_all">Громкость</string>
-    <string name="channel_memory_all_summary">Для всех каналов, как задано в плеере. Больше 100 % делает тихие стримы громче; громкие моменты сдерживаются, чтобы не было искажений.</string>
+    <string name="channel_memory_all_summary" formatted="false">Для всех каналов, как задано в плеере. Больше 100 % делает тихие стримы громче; громкие моменты сдерживаются, чтобы не было искажений.</string>
     <string name="channel_memory_forget">Забыть сохранённые громкость и качество</string>
     <plurals name="channel_memory_count">
         <item quantity="one">Сохранено для %1$d канала</item>

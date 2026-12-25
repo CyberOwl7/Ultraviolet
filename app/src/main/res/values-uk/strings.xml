@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ukrainian. Every text of res/values/strings*.xml, in the order of those files; one that is missing here shows in English.
      How translations work: docs/DEVELOPMENT.md, "Texts and languages". -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- strings.xml -->
     <string name="login_tagline">Дивіться, спілкуйтеся та модеруйте на Twitch.</string>
@@ -218,7 +218,7 @@
     <string name="appearance_hemisphere_south">Південна</string>
     <string name="colour_dynamic">Кольори шпалер</string>
     <string name="colour_ultraviolet">Ultraviolet</string>
-    <string name="colour_seasonal">Змінювати за порами року</string>
+    <string name="colour_seasonal">За порами року</string>
     <string name="colour_winter">Зима</string>
     <string name="colour_spring">Весна</string>
     <string name="colour_summer">Літо</string>
@@ -229,7 +229,7 @@
     <string name="colour_berry">Ягоди</string>
     <string name="colour_midnight">Північ</string>
     <string name="colour_red">Червоний</string>
-    <string name="colour_orange">Помаранчевий</string>
+    <string name="colour_orange">Оранжевий</string>
     <string name="colour_yellow">Жовтий</string>
     <string name="colour_green">Зелений</string>
     <string name="colour_blue">Синій</string>
@@ -2857,13 +2857,13 @@
     <string name="stats_range_year">Цей рік</string>
     <string name="stats_range_all">За весь час</string>
     <string name="stats_watched">перегляду</string>
-    <plurals name="stats_days">
+    <plurals name="stats_days" tools:ignore="ImpliedQuantity">
         <item quantity="one">день</item>
         <item quantity="few">дні</item>
         <item quantity="many">днів</item>
         <item quantity="other">днів</item>
     </plurals>
-    <plurals name="stats_run">
+    <plurals name="stats_run" tools:ignore="ImpliedQuantity">
         <item quantity="one">день поспіль</item>
         <item quantity="few">дні поспіль</item>
         <item quantity="many">днів поспіль</item>
@@ -3358,9 +3358,9 @@
     <string name="channel_memory">Запам’ятовувати гучність і якість для кожного каналу</string>
     <string name="channel_memory_summary">Вибране в плеєрі залишається за цим каналом: його гучність і якість через Wi-Fi та в мобільній мережі. Якщо вимкнено, гучність спільна для всіх каналів, а якість діє, лише поки ви не закриєте стрим.</string>
     <string name="channel_memory_others">Гучність для решти каналів</string>
-    <string name="channel_memory_others_summary">Для каналів, у яких ви не налаштували гучність. Понад 100 % робить тихі стрими гучнішими; гучні моменти стримуються, щоб не було спотворень.</string>
+    <string name="channel_memory_others_summary" formatted="false">Для каналів, у яких ви не налаштували гучність. Понад 100 % робить тихі стрими гучнішими; гучні моменти стримуються, щоб не було спотворень.</string>
     <string name="channel_memory_all">Гучність</string>
-    <string name="channel_memory_all_summary">Для всіх каналів, як задано в плеєрі. Понад 100 % робить тихі стрими гучнішими; гучні моменти стримуються, щоб не було спотворень.</string>
+    <string name="channel_memory_all_summary" formatted="false">Для всіх каналів, як задано в плеєрі. Понад 100 % робить тихі стрими гучнішими; гучні моменти стримуються, щоб не було спотворень.</string>
     <string name="channel_memory_forget">Забути збережені гучність і якість</string>
     <plurals name="channel_memory_count">
         <item quantity="one">Збережено для %1$d каналу</item>

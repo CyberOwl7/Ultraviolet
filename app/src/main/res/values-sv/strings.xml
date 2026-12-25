@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Swedish. Every text of res/values/strings*.xml, in the order of those files; one that is missing here shows in English.
      How translations work: docs/DEVELOPMENT.md, "Texts and languages". -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- strings.xml -->
     <string name="login_tagline">Titta, chatta och moderera på Twitch.</string>
@@ -206,7 +206,7 @@
     <string name="appearance_hemisphere_auto">Känn av från tidszonen</string>
     <string name="appearance_hemisphere_north">Norra</string>
     <string name="appearance_hemisphere_south">Södra</string>
-    <string name="colour_dynamic">Bakgrundsbildens färger</string>
+    <string name="colour_dynamic">Bakgrund</string>
     <string name="colour_ultraviolet">Ultraviolet</string>
     <string name="colour_seasonal">Byt efter årstid</string>
     <string name="colour_winter">Vinter</string>
@@ -3160,9 +3160,9 @@
     <string name="channel_memory">Kom ihåg volym och kvalitet för varje kanal</string>
     <string name="channel_memory_summary">Det du ställer in i spelaren stannar hos den kanalen: volymen, och kvaliteten på Wi-Fi och mobildata. Av: volymen gäller för alla kanaler, och en kvalitet bara tills du lämnar sändningen.</string>
     <string name="channel_memory_others">Volym för andra kanaler</string>
-    <string name="channel_memory_others_summary">För kanaler vars volym du inte har ställt in. Över 100 % gör tysta sändningar högre; höga ljud hålls tillbaka så att de inte förvrängs.</string>
+    <string name="channel_memory_others_summary" formatted="false">För kanaler vars volym du inte har ställt in. Över 100 % gör tysta sändningar högre; höga ljud hålls tillbaka så att de inte förvrängs.</string>
     <string name="channel_memory_all">Volym</string>
-    <string name="channel_memory_all_summary">För alla kanaler, som inställt i spelaren. Över 100 % gör tysta sändningar högre; höga ljud hålls tillbaka så att de inte förvrängs.</string>
+    <string name="channel_memory_all_summary" formatted="false">För alla kanaler, som inställt i spelaren. Över 100 % gör tysta sändningar högre; höga ljud hålls tillbaka så att de inte förvrängs.</string>
     <string name="channel_memory_forget">Glöm sparade volymer och kvaliteter</string>
     <plurals name="channel_memory_count">
         <item quantity="one">Sparat för %1$d kanal</item>

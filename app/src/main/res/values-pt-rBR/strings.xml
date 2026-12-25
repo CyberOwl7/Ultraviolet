@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Brazilian Portuguese. Every text of res/values/strings*.xml, in the order of those files; one that is missing here shows in English.
      How translations work: docs/DEVELOPMENT.md, "Texts and languages". -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- strings.xml -->
     <string name="login_tagline">Assista, converse e modere na Twitch.</string>
@@ -213,7 +213,7 @@
     <string name="appearance_hemisphere_south">Sul</string>
     <string name="colour_dynamic">Cores do papel de parede</string>
     <string name="colour_ultraviolet">Ultraviolet</string>
-    <string name="colour_seasonal">Mudar com as estações</string>
+    <string name="colour_seasonal">Conforme a estação</string>
     <string name="colour_winter">Inverno</string>
     <string name="colour_spring">Primavera</string>
     <string name="colour_summer">Verão</string>
@@ -1873,7 +1873,7 @@
     <string name="motion_own_channel">Seu canal</string>
     <string name="motion_info_show">Mostrar informações da live</string>
     <string name="motion_tag_all">Ao vivo com esta tag, os mais assistidos primeiro.</string>
-    <plurals name="motion_tag_top">
+    <plurals name="motion_tag_top" tools:ignore="ImpliedQuantity">
         <item quantity="one">A live mais assistida com esta tag.</item>
         <item quantity="many">As %1$d lives mais assistidas com esta tag.</item>
         <item quantity="other">As %1$d lives mais assistidas com esta tag.</item>
@@ -2770,12 +2770,12 @@
     <string name="stats_range_year">Este ano</string>
     <string name="stats_range_all">Desde sempre</string>
     <string name="stats_watched">assistidos</string>
-    <plurals name="stats_days">
+    <plurals name="stats_days" tools:ignore="ImpliedQuantity">
         <item quantity="one">dia</item>
         <item quantity="many">dias</item>
         <item quantity="other">dias</item>
     </plurals>
-    <plurals name="stats_run">
+    <plurals name="stats_run" tools:ignore="ImpliedQuantity">
         <item quantity="one">dia seguido</item>
         <item quantity="many">dias seguidos</item>
         <item quantity="other">dias seguidos</item>
@@ -3133,7 +3133,7 @@
     <string name="part_err_voted">você já votou</string>
     <string name="part_err_goal_max">você deu o máximo possível nesta live</string>
     <string name="part_resub_title">Compartilhar sua renovação?</string>
-    <plurals name="part_resub_banner">
+    <plurals name="part_resub_banner" tools:ignore="ImpliedQuantity">
         <item quantity="one">Seu primeiro mês de inscrição está pronto para compartilhar</item>
         <item quantity="many">Seus %1$d meses de inscrição estão prontos para compartilhar</item>
         <item quantity="other">Seus %1$d meses de inscrição estão prontos para compartilhar</item>
@@ -3259,9 +3259,9 @@
     <string name="channel_memory">Lembrar volume e qualidade de cada canal</string>
     <string name="channel_memory_summary">O que você ajusta no player fica com aquele canal: o volume, e a qualidade no Wi-Fi e nos dados móveis. Desligado: o volume vale para todos os canais, e uma qualidade só até você sair da live.</string>
     <string name="channel_memory_others">Volume dos outros canais</string>
-    <string name="channel_memory_others_summary">Para canais cujo volume você não ajustou. Acima de 100% deixa lives baixas mais altas; momentos altos são contidos para não distorcer.</string>
+    <string name="channel_memory_others_summary" formatted="false">Para canais cujo volume você não ajustou. Acima de 100% deixa lives baixas mais altas; momentos altos são contidos para não distorcer.</string>
     <string name="channel_memory_all">Volume</string>
-    <string name="channel_memory_all_summary">Para todos os canais, como ajustado no player. Acima de 100% deixa lives baixas mais altas; momentos altos são contidos para não distorcer.</string>
+    <string name="channel_memory_all_summary" formatted="false">Para todos os canais, como ajustado no player. Acima de 100% deixa lives baixas mais altas; momentos altos são contidos para não distorcer.</string>
     <string name="channel_memory_forget">Esquecer volumes e qualidades salvos</string>
     <plurals name="channel_memory_count">
         <item quantity="one">Salvo para %1$d canal</item>

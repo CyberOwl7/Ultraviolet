@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- German. Every text of res/values/strings*.xml, in the order of those files; one that is missing here shows in English.
      How translations work: docs/DEVELOPMENT.md, "Texts and languages". -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- strings.xml -->
     <string name="login_tagline">Schauen, chatten und moderieren auf Twitch.</string>
@@ -206,9 +206,9 @@
     <string name="appearance_hemisphere_auto">Anhand der Zeitzone erkennen</string>
     <string name="appearance_hemisphere_north">Nord</string>
     <string name="appearance_hemisphere_south">Süd</string>
-    <string name="colour_dynamic">Farben des Hintergrundbilds</string>
+    <string name="colour_dynamic">Farben vom Hintergrund</string>
     <string name="colour_ultraviolet">Ultraviolet</string>
-    <string name="colour_seasonal">Mit den Jahreszeiten wechseln</string>
+    <string name="colour_seasonal">Nach Jahreszeit</string>
     <string name="colour_winter">Winter</string>
     <string name="colour_spring">Frühling</string>
     <string name="colour_summer">Sommer</string>
@@ -2063,7 +2063,7 @@
     <string name="resize_fill">Füllen (Zoom, Ränder abgeschnitten)</string>
     <string name="resize_stretch">Strecken</string>
     <string name="resize_summary">Im Vollbild kannst du auch mit zwei Fingern zoomen und das Bild verschieben.</string>
-    <string name="cutout_mode">Rund um die Kameraaussparung</string>
+    <string name="cutout_mode">Um die Kamera herum</string>
     <string name="cutout_avoid">Video davon freihalten</string>
     <string name="cutout_extend">Den ganzen Bildschirm nutzen</string>
     <string name="cutout_summary">Im Querformat. Die Knöpfe des Players bleiben immer davon frei.</string>
@@ -2269,7 +2269,7 @@
     <string name="presence_enable">Twitch-Präsenz beim Schauen</string>
     <string name="presence_enable_summary">Öffnet Twitchs eigene Kanalseite, stumm und in niedrigster Qualität, in einer kleinen Kachel neben dem Player der App, mit deiner twitch.tv-Webanmeldung.</string>
     <string name="presence_explain">So sieht Twitchs eigene Website, dass du schaust. Das kostet zusätzlich Daten und Akku. Ob Twitch es für Watch-Streaks und Kanalpunkte zählt, ist nicht dokumentiert: Prüfe es bei deinem Konto. Es läuft nur, solange die App offen ist (im Kanal, im Miniplayer oder in Bild-in-Bild); im Hintergrund kann Android es pausieren. Die App zeigt die Seite nur: Sie klickt nichts an, liest nichts daraus und sendet nichts für dich.</string>
-    <string name="presence_needs_web_login">Braucht die twitch.tv-Webanmeldung.</string>
+    <string name="presence_needs_web_login">Braucht die Anmeldung bei twitch.tv.</string>
     <string name="presence_set_up_login">Webanmeldung einrichten</string>
     <string name="presence_channels">Kanäle</string>
     <string name="presence_channels_all">Alle Kanäle</string>
@@ -3160,9 +3160,9 @@
     <string name="channel_memory">Lautstärke und Qualität für jeden Kanal merken</string>
     <string name="channel_memory_summary">Was du im Player einstellst, bleibt bei diesem Kanal: seine Lautstärke und seine Qualität im WLAN und mit mobilen Daten. Aus: Die Lautstärke gilt für alle Kanäle und eine Qualität nur, bis du den Stream verlässt.</string>
     <string name="channel_memory_others">Lautstärke für andere Kanäle</string>
-    <string name="channel_memory_others_summary">Für Kanäle, deren Lautstärke du nicht eingestellt hast. Über 100 % macht leise Streams lauter; laute Momente werden gedämpft, damit sie nicht verzerren.</string>
+    <string name="channel_memory_others_summary" formatted="false">Für Kanäle, deren Lautstärke du nicht eingestellt hast. Über 100 % macht leise Streams lauter; laute Momente werden gedämpft, damit sie nicht verzerren.</string>
     <string name="channel_memory_all">Lautstärke</string>
-    <string name="channel_memory_all_summary">Für jeden Kanal, wie im Player eingestellt. Über 100 % macht leise Streams lauter; laute Momente werden gedämpft, damit sie nicht verzerren.</string>
+    <string name="channel_memory_all_summary" formatted="false">Für jeden Kanal, wie im Player eingestellt. Über 100 % macht leise Streams lauter; laute Momente werden gedämpft, damit sie nicht verzerren.</string>
     <string name="channel_memory_forget">Gespeicherte Lautstärken und Qualitäten vergessen</string>
     <plurals name="channel_memory_count">
         <item quantity="one">Gespeichert für %1$d Kanal</item>

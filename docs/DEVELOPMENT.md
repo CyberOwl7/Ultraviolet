@@ -93,8 +93,11 @@ in the debug report and the build output. Test it with `node --test scripts/buil
   differently. Code without a `Context` uses `language/AppTexts.kt`. The log and the debug report stay in English.
 - `core/twitch` has no resources: its sentences are listed in `text/CoreText.kt`, each with a resource of the same name in
   `strings_core.xml` (`CoreTextResources.kt` ties them together, so a new one doesn't compile without it).
-- A language is a `values-<code>` folder with the same file names, and a line in `res/xml/locales_config.xml`: that puts it in
-  *Settings › Appearance › Language* and in Android's own per-app language setting (`language/AppLanguage.kt`).
+- A language is one `values-<code>/strings.xml` with every text, in the order of the English files, and a line in
+  `res/xml/locales_config.xml`: that puts it in *Settings › Appearance › Language* and in Android's own per-app language
+  setting (`language/AppLanguage.kt`). Its `language_tag` is the language's own code, which picks its plural and number rules.
+- Settings that a text names ("Settings › Watch streaks") have to be called what the page is called in that language.
+- Translations are often a third longer than English: a row of buttons is a `FlowRow`, a bar's title a `BarTitle`.
 - A text without a translation is shown in English, so a new feature doesn't have to wait for its translations.
   `TranslationsTest` checks names and placeholders in every language.
 

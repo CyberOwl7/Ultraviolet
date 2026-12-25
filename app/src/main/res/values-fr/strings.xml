@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- French. Every text of res/values/strings*.xml, in the order of those files; one that is missing here shows in English.
      How translations work: docs/DEVELOPMENT.md, "Texts and languages". -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- strings.xml -->
     <string name="login_tagline">Regardez, discutez et modérez sur Twitch.</string>
@@ -213,7 +213,7 @@
     <string name="appearance_hemisphere_south">Sud</string>
     <string name="colour_dynamic">Couleurs du fond d\'écran</string>
     <string name="colour_ultraviolet">Ultraviolet</string>
-    <string name="colour_seasonal">Changer avec les saisons</string>
+    <string name="colour_seasonal">Selon la saison</string>
     <string name="colour_winter">Hiver</string>
     <string name="colour_spring">Printemps</string>
     <string name="colour_summer">Été</string>
@@ -1826,8 +1826,8 @@
     <string name="mod_mods_list">Mods</string>
     <string name="mod_vips_empty">Aucun VIP. Nommez quelqu\'un VIP avec /vip nom.</string>
     <string name="mod_mods_empty">Aucun modérateur. Nommez quelqu\'un modérateur avec /mod nom.</string>
-    <string name="mod_vip_remove">Retirer le statut VIP</string>
-    <string name="mod_mod_remove">Retirer le rôle de modérateur</string>
+    <string name="mod_vip_remove">Retirer VIP</string>
+    <string name="mod_mod_remove">Retirer mod</string>
 
     <!-- strings_mod_queues.xml -->
     <string name="mod_all_queues">Toutes les files d\'attente</string>
@@ -1873,7 +1873,7 @@
     <string name="motion_own_channel">Votre chaîne</string>
     <string name="motion_info_show">Afficher les infos du stream</string>
     <string name="motion_tag_all">En live avec ce tag, les plus regardés d\'abord.</string>
-    <plurals name="motion_tag_top">
+    <plurals name="motion_tag_top" tools:ignore="ImpliedQuantity">
         <item quantity="one">Le live le plus regardé avec ce tag.</item>
         <item quantity="many">Les %1$d lives les plus regardés avec ce tag.</item>
         <item quantity="other">Les %1$d lives les plus regardés avec ce tag.</item>
@@ -2770,12 +2770,12 @@
     <string name="stats_range_year">Cette année</string>
     <string name="stats_range_all">Depuis toujours</string>
     <string name="stats_watched">de visionnage</string>
-    <plurals name="stats_days">
+    <plurals name="stats_days" tools:ignore="ImpliedQuantity">
         <item quantity="one">jour</item>
         <item quantity="many">jours</item>
         <item quantity="other">jours</item>
     </plurals>
-    <plurals name="stats_run">
+    <plurals name="stats_run" tools:ignore="ImpliedQuantity">
         <item quantity="one">jour d\'affilée</item>
         <item quantity="many">jours d\'affilée</item>
         <item quantity="other">jours d\'affilée</item>
@@ -3133,7 +3133,7 @@
     <string name="part_err_voted">vous avez déjà voté</string>
     <string name="part_err_goal_max">vous avez donné le maximum possible pendant ce stream</string>
     <string name="part_resub_title">Partager votre réabonnement ?</string>
-    <plurals name="part_resub_banner">
+    <plurals name="part_resub_banner" tools:ignore="ImpliedQuantity">
         <item quantity="one">Votre premier mois d\'abonnement est prêt à être partagé</item>
         <item quantity="many">Vos %1$d mois d\'abonnement sont prêts à être partagés</item>
         <item quantity="other">Vos %1$d mois d\'abonnement sont prêts à être partagés</item>
@@ -3259,9 +3259,9 @@
     <string name="channel_memory">Retenir le volume et la qualité de chaque chaîne</string>
     <string name="channel_memory_summary">Ce que vous réglez dans le lecteur reste lié à cette chaîne : son volume, et sa qualité en Wi-Fi et en données mobiles. Désactivé : le volume vaut pour toutes les chaînes, et une qualité seulement jusqu\'à ce que vous quittiez le stream.</string>
     <string name="channel_memory_others">Volume des autres chaînes</string>
-    <string name="channel_memory_others_summary">Pour les chaînes dont vous n\'avez pas réglé le volume. Au-delà de 100 %, les streams trop faibles sont plus forts ; les moments bruyants sont contenus pour ne pas saturer.</string>
+    <string name="channel_memory_others_summary" formatted="false">Pour les chaînes dont vous n\'avez pas réglé le volume. Au-delà de 100 %, les streams trop faibles sont plus forts ; les moments bruyants sont contenus pour ne pas saturer.</string>
     <string name="channel_memory_all">Volume</string>
-    <string name="channel_memory_all_summary">Pour toutes les chaînes, tel que réglé dans le lecteur. Au-delà de 100 %, les streams trop faibles sont plus forts ; les moments bruyants sont contenus pour ne pas saturer.</string>
+    <string name="channel_memory_all_summary" formatted="false">Pour toutes les chaînes, tel que réglé dans le lecteur. Au-delà de 100 %, les streams trop faibles sont plus forts ; les moments bruyants sont contenus pour ne pas saturer.</string>
     <string name="channel_memory_forget">Oublier les volumes et qualités enregistrés</string>
     <plurals name="channel_memory_count">
         <item quantity="one">Enregistré pour %1$d chaîne</item>

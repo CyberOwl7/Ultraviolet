@@ -2,11 +2,11 @@ package app.ultraviolet.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -72,6 +72,7 @@ import androidx.compose.material3.OutlinedSecureTextField
 import app.ultraviolet.emotes.emoteSettings
 import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.ui.common.BarTitle
 
 @Composable
 private fun RiskDialog(onAccept: () -> Unit, onDismiss: () -> Unit) {
@@ -168,7 +169,7 @@ fun SettingsScreen(
         contentWindowInsets = if (embedded) androidx.compose.foundation.layout.WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(page?.title ?: R.string.settings), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { BarTitle(stringResource(page?.title ?: R.string.settings)) },
                 navigationIcon = {
                     if (page != null || !embedded) {
                         IconButton(onClick = { if (page != null) page = null else onBack() }) {
@@ -370,9 +371,8 @@ private fun WebLoginSection(login: String?, expired: Boolean, onLogIn: () -> Uni
             color = colors.onPrimaryContainer,
         )
         Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onLogIn) { Text(stringResource(R.string.web_login_button)) }
-            Spacer(Modifier.width(8.dp))
             // Pasting a token is the fallback for when the login page doesn't work in the app.
             if (advanced) OutlinedButton(onClick = onPaste) { Text(stringResource(R.string.web_login_paste)) }
             else TextButton(onClick = { advanced = true }) { Text(stringResource(R.string.nav_advanced)) }
