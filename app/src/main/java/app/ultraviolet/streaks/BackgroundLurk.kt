@@ -1,5 +1,6 @@
 package app.ultraviolet.streaks
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -11,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.text.format.DateFormat
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
@@ -119,18 +121,43 @@ class BackgroundLurk @Inject constructor(
     /** The lurks playing now (none: empty). */
     val sessions: StateFlow<List<Session>> = _sessions.asStateFlow()
 
-    /** Streams whose playback failed, and until when they aren't tried again. */
-    private val failed = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val failed = FailedStreams()
 
     /** Streams not to lurk now: their playback failed a little while ago. */
-    fun failedStreams(now: Long = System.currentTimeMillis()): Set<String> {
-        failed.entries.removeIf { it.value < now }
-        return failed.keys.toSet()
+    fun failedStreams(): Set<String> = failed.paused(System.currentTimeMillis())
+
+    /**
+     * [streamId] isn't tried again for a while ([FailedStreams]). With its streak still to keep, a check is set for the
+     * end of that pause: the regular one can be 15 minutes away, or much longer while the phone sleeps.
+     */
+    private fun pause(streamId: String, streakToKeep: Boolean = false) {
+        val pause = failed.failed(streamId, streakToKeep, System.currentTimeMillis())
+        if (!streakToKeep) return
+        DebugLog.log(TAG, "Auto-lurk: trying that stream again in ${pause / 60_000} min")
+        val retry = PendingIntent.getBroadcast(
+            context, streamId.hashCode(),
+            Intent(context, LurkRetryReceiver::class.java)
+                .putExtra(LurkRetryReceiver.STREAM_ID, streamId)
+                .putExtra(LurkRetryReceiver.TRIES, failed.tries(streamId)),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        // An alarm, not delayed work: that doesn't wake a sleeping phone.
+        context.getSystemService(AlarmManager::class.java)
+            .setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + pause + RETRY_MARGIN_MS, retry)
     }
 
-    /** [streamId] isn't tried again for [FAILED_PAUSE_MS]. */
-    private fun pause(streamId: String) {
-        failed[streamId] = System.currentTimeMillis() + FAILED_PAUSE_MS
+    /** From [LurkRetryReceiver]: the pause of [streamId] is over, after [tries] failures. */
+    internal fun retryNow(streamId: String, tries: Int) {
+        failed.restore(streamId, tries, System.currentTimeMillis())
+        StreakWorker.runSoon(context)
+    }
+
+    /** Whether the streak of [s]'s stream is still to keep when its lurk fails; [counted]: it was watched in this lurk. */
+    private suspend fun streakToKeep(s: Session, counted: Boolean): Boolean = !counted && when (s.purpose) {
+        LurkPurpose.Streak -> true
+        // The user's own lurk: the check goes on with it if it is on a list and not watched yet.
+        LurkPurpose.User -> streaks.prefs.first().allChannels.any { it.id == s.channelId } && streaks.watched(s.channelId)?.streamId != s.streamId
+        LurkPurpose.Balance, LurkPurpose.Drops -> false
     }
 
     /** Streams of the watch streak list whose lurk the user stopped, and until when they are left alone. */
@@ -166,7 +193,7 @@ class BackgroundLurk @Inject constructor(
             val block = player.blocked(prefs.enabled)
             if (block != null && block != LurkBlock.AlreadyLurking && block != LurkBlock.AppInUse) return false
             // Found first: a stream that can't be played doesn't cut the running lurk short.
-            resolved = resolve(stream) ?: return false
+            resolved = resolve(stream, pauseFor = purpose) ?: return false
             val why = when (purpose) {
                 LurkPurpose.Streak -> "a stream whose streak is still to keep"
                 LurkPurpose.Drops -> "a stream that earns drops"
@@ -195,7 +222,7 @@ class BackgroundLurk @Inject constructor(
         if (player.userHas(stream.userLogin)) return UserLurk.Watching
         val slot = LurkPlan.slotForUser(stream.userId, running(), player.free()) ?: return UserLurk.Full
         // Found first: a stream that can't be played doesn't cut a running lurk short.
-        val resolved = resolve(stream, pauseOnFailure = false) ?: return UserLurk.Failed
+        val resolved = resolve(stream) ?: return UserLurk.Failed
         if (slot is LurkSlot.Replace && !end(slot.channelIds)) return UserLurk.Failed
         val key = BackgroundPlayer.lurkKey(stream.userId)
         if (!player.claim(key, BackgroundPlayer.Owner.Lurk)) return UserLurk.Full
@@ -235,7 +262,7 @@ class BackgroundLurk @Inject constructor(
         }
         var started = false
         try {
-            val r = resolved ?: resolve(stream) ?: return false
+            val r = resolved ?: resolve(stream, pauseFor = purpose) ?: return false
             started = withContext(Dispatchers.Main) { play(stream, prefs, purpose, r, tag, recheck) }
         } finally {
             // Not playing (failed, or cancelled before it started): the lane is free again.
@@ -244,15 +271,15 @@ class BackgroundLurk @Inject constructor(
         return started
     }
 
-    /** [stream]'s playback, or null (logged) when it can't be had; [pauseOnFailure]: it then isn't tried again for a while. */
-    private suspend fun resolve(stream: Stream, pauseOnFailure: Boolean = true): ResolvedStream? = catching {
+    /** [stream]'s playback, or null (logged) when it can't be had; [pauseFor]: a lurk for that then leaves the stream alone for a while. */
+    private suspend fun resolve(stream: Stream, pauseFor: LurkPurpose? = null): ResolvedStream? = catching {
         webLogin.awaitLoaded()
         StreamSource.resolve(stream.userLogin.lowercase(), resolver, settings.proxy.first(), webLogin.login.value, webLogin.benefits)
     }.orElse { e ->
         DebugLog.warn(TAG, "Auto-lurk: no stream (${e.javaClass.simpleName})")
         // The connection's fault, not the stream's: the next check may try it again. A lurk already playing retries by itself.
         val connection = !network.current().online || ResilientLoadErrorPolicy.isNetworkError(e)
-        if (pauseOnFailure && !connection) pause(stream.id)
+        if (pauseFor != null && !connection) pause(stream.id, streakToKeep = pauseFor == LurkPurpose.Streak)
         null
     }
 
@@ -385,7 +412,7 @@ class BackgroundLurk @Inject constructor(
                     DebugLog.warn(TAG, "Auto-lurk: playback error (${exo.playerError?.errorCodeName}), retrying")
                     if (step == LurkRetry.Step.Reload) {
                         // Not to be had now: the error stands, and the next try comes after its pause.
-                        val fresh = withTimeoutOrNull(FRESH_STREAM_WAIT_MS) { resolve(lane.stream, pauseOnFailure = false) } ?: continue
+                        val fresh = withTimeoutOrNull(FRESH_STREAM_WAIT_MS) { resolve(lane.stream) } ?: continue
                         exo.setMediaItem(mediaItem(fresh))
                     }
                     exo.seekToDefaultPosition() // the live edge: the old position may be gone from the playlist
@@ -404,6 +431,7 @@ class BackgroundLurk @Inject constructor(
                 retry.onPlayed(TICK_MS)
                 if (!counted && played >= WatchStreaks.WATCHED_AFTER_MS) {
                     counted = true
+                    failed.forget(s.streamId)
                     scope.launch {
                         streaks.recordWatched(s.channelId, s.streamId)
                         // Only now: a lurk that ends before it counts leaves the stream to the next lurk or the reminder.
@@ -415,7 +443,9 @@ class BackgroundLurk @Inject constructor(
             }
             DebugLog.log(TAG, "Auto-lurk ended: ${end.name.lowercase()} after ${played / 60_000} min played")
             // A stream that is over isn't tried again either: Twitch can list it as live for a few minutes more.
-            if (end == End.Failed || end == End.StreamOver ||
+            if (end == End.Failed) {
+                pause(s.streamId, streakToKeep(s, counted))
+            } else if (end == End.StreamOver ||
                 (end == End.TimeUp && s.purpose == LurkPurpose.Streak && !counted && !retry.wasOffline)
             ) {
                 pause(s.streamId)
@@ -508,8 +538,8 @@ class BackgroundLurk @Inject constructor(
         const val TICK_MS = 1_000L
         /** How long a lurk waits for a fresh stream link after an error before it counts as not to be had. */
         const val FRESH_STREAM_WAIT_MS = 20_000L
-        /** A stream that couldn't be played (or never counted) isn't tried again for this long. */
-        const val FAILED_PAUSE_MS = 30 * 60_000L
+        /** A little after the pause, so the check finds it over. */
+        const val RETRY_MARGIN_MS = 1_000L
         /** A lurk for a streak that the user stopped may start again after this. */
         const val STOPPED_REST_MS = 60 * 60_000L
         /** The longest the phone is kept awake for the tries after an error (they take about two minutes while online). */
@@ -562,6 +592,21 @@ class LurkStopReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         lurk.stopAll()
         NotificationManagerCompat.from(context).cancel(LURK_NOTIFICATION_ID)
+    }
+}
+
+/** The alarm at the end of a failed stream's pause, while its streak is still to keep ([BackgroundLurk.pause]). */
+@AndroidEntryPoint
+class LurkRetryReceiver : BroadcastReceiver() {
+    @Inject lateinit var lurk: BackgroundLurk
+
+    override fun onReceive(context: Context, intent: Intent) {
+        lurk.retryNow(intent.getStringExtra(STREAM_ID) ?: return, intent.getIntExtra(TRIES, 0))
+    }
+
+    internal companion object {
+        const val STREAM_ID = "stream_id"
+        const val TRIES = "tries"
     }
 }
 
