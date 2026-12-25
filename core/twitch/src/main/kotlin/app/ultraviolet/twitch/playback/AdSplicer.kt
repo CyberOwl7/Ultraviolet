@@ -14,6 +14,8 @@ data class Splice(
     val onCopy: Boolean = false,
     /** It comes from the stream's recording: what plays is some way behind live, whatever its times say. */
     val onRecording: Boolean = false,
+    /** How much older (ms) what the recording shows is than its times say; null: not on it, or nothing tells. */
+    val recordingBehindMs: Long? = null,
     /** Ads are in the way and nothing gets past them: no copy, or it lacks the next moment. The player waits. */
     val starved: Boolean = false,
     /** What comes next has to come from the copy: the sooner its newest segments are known, the better. */
@@ -78,6 +80,8 @@ class AdSplicer {
         var grewAt = 0L
         /** The last segment given is the recording's. */
         var recording = false
+        /** See [Splice.recordingBehindMs]; set when it goes over to the recording. */
+        var recordingBehindMs: Long? = null
         /** How long the broadcast had run where the stream itself left off (the end of the last playlist without ads). */
         var endSeconds: Double? = null
         /** The last playlist given was put together here, not Twitch's own. */
@@ -163,6 +167,7 @@ class AdSplicer {
             write(parsed, track.given, making?.segments.orEmpty(), making?.source, if (track.recording) RECORDING_TARGET_SECONDS else null),
             onCopy = last.source != MAIN,
             onRecording = track.recording,
+            recordingBehindMs = track.recordingBehindMs.takeIf { track.recording },
             starved = starved,
             needsCopy = last.source != MAIN || parsed.live.lastOrNull() == null || (parsed.adAhead && parsed.livePrefetch.isEmpty()),
             misaligned = copy != null && usable == null && copy.segments.isNotEmpty() && !copy.recording,
@@ -255,6 +260,7 @@ class AdSplicer {
             else -> copy.segments
         }
         track.recording = copy?.recording == true && first !== own
+        track.recordingBehindMs = null
         val source = if (first === own) MAIN else copy!!.source
         val number = if (source == MAIN) parsed.mediaSequence + from else parsed.mediaSequence + parsed.segments.size
         val shift = clockDifference(first)
@@ -346,6 +352,12 @@ class AdSplicer {
             played >= 0 -> segments.drop(played + 1)
             // The newest 10 s if the next are due before they have played, else 20 s.
             else -> segments.takeLast(if (behindSeconds(track, copy) in RECORDING_DUE_SOON) 1 else RECORDING_START)
+        }
+        // Listed from where the stream left off, though it was broadcast before that.
+        if (!track.recording && more.isNotEmpty()) {
+            track.recordingBehindMs = track.endSeconds?.let { end ->
+                copy?.endSeconds?.let { ((end - it + more.sumOf(LiveSegment::durationSeconds)) * 1_000).toLong().coerceAtLeast(0) }
+            }
         }
         for (s in more) {
             val last = track.given.last()

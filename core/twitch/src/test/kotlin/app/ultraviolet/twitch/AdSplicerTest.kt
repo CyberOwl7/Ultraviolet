@@ -252,6 +252,9 @@ class AdSplicerTest {
             val during = splices.filter { it.second.onRecording }
             assertTrue(during.none { it.second.starved })
             assertTrue(player.recordingInTime(from = left))
+            // What its times are off by: from the moment it shows first to where the stream left off. Chat waits that long.
+            val behind = left - recorded.first() * FakeBroadcast.RECORDED_MS
+            assertEquals("$recorded", setOf(behind), during.map { it.second.recordingBehindMs }.toSet())
             assertEquals(1, player.startedOver)
             assertInOrder(player.live.filterIndexed { i, _ -> "/720p30/" !in player.played[i] }.let { it.drop(it.indexOf(first - 1) + 1) })
             assertTrue("nothing new for ${player.longestUnchanged} ms", player.longestUnchanged < 17_500)

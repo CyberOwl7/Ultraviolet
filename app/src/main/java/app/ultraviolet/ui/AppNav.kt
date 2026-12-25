@@ -254,6 +254,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             watchChannel = { host.warm(it); openChannel(nav, it) },
             openSignedInPage = { login, id, purpose -> nav.navigate(ChannelPageRoute(login, false, purpose.name, id)) { launchSingleTop = true } },
             openCategory = { id, name -> nav.navigate(CategoryRoute(id, name)) { launchSingleTop = true } },
+            openModQueues = { nav.navigate(app.ultraviolet.ui.mod.AllQueuesRoute) { launchSingleTop = true } },
             openRelogin = { nav.navigate(ReloginRoute) { launchSingleTop = true } },
             logIn = logIn,
             openDebug = { nav.navigate(DebugRoute) { launchSingleTop = true } },
