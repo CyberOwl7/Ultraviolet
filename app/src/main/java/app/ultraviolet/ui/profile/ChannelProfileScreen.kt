@@ -287,7 +287,7 @@ private fun Schedule(schedule: ChannelSchedule?) {
             }
             // "Remind me" (ScheduleReminders), for streams still to come.
             if (schedule != null && s.canceledUntil == null && start > System.currentTimeMillis()) {
-                ScheduleReminderBell(schedule.broadcasterId, schedule.broadcasterLogin, schedule.broadcasterName, start, s.title)
+                ScheduleReminderBell(schedule.broadcasterId, schedule.broadcasterLogin, schedule.broadcasterName, start, s.title, s.id)
             }
             }
         }

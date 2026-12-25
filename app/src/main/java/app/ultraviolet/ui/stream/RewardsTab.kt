@@ -92,7 +92,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
 
         item {
             ListTitle(stringResource(R.string.rewards_list)) {
-                Button(onClick = { editor = EditorTarget(null, RewardDraft(title = "", cost = 100)) }) {
+                Button(onClick = { editor = EditorTarget(null, RewardDraft(title = "", cost = 100)) }, enabled = RewardsState.NEW_REWARD !in state.busy) {
                     Text(stringResource(R.string.rewards_new))
                 }
             }
@@ -101,6 +101,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
             RewardCard(
                 reward,
                 manageable = reward.id in state.manageable,
+                busy = (if (reward.id in state.manageable) reward.id else RewardsState.NEW_REWARD) in state.busy,
                 onEdit = { editor = EditorTarget(reward.id, reward.toDraft()) },
                 onPause = { vm.setRewardPaused(reward, !reward.isPaused) },
                 onDelete = { deleteReward = reward },
@@ -168,6 +169,7 @@ private fun RedemptionCard(
 private fun RewardCard(
     reward: CustomReward,
     manageable: Boolean,
+    busy: Boolean,
     onEdit: () -> Unit,
     onPause: () -> Unit,
     onDelete: () -> Unit,
@@ -188,13 +190,13 @@ private fun RewardCard(
             Hint(flags.joinToString(" · "))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (manageable) {
-                    TextButton(onClick = onEdit) { Text(stringResource(R.string.rewards_edit)) }
-                    TextButton(onClick = onPause) {
+                    TextButton(onClick = onEdit, enabled = !busy) { Text(stringResource(R.string.rewards_edit)) }
+                    TextButton(onClick = onPause, enabled = !busy) {
                         Text(stringResource(if (reward.isPaused) R.string.rewards_resume else R.string.rewards_pause))
                     }
-                    TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
+                    TextButton(onClick = onDelete, enabled = !busy) { Text(stringResource(R.string.delete)) }
                 } else {
-                    TextButton(onClick = onCopy) { Text(stringResource(R.string.rewards_copy)) }
+                    TextButton(onClick = onCopy, enabled = !busy) { Text(stringResource(R.string.rewards_copy)) }
                 }
             }
         }

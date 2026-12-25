@@ -11,4 +11,5 @@
     <string name="followed_categories_unfollow">Unfollow category</string>
     <string name="followed_categories_alert_on">Alert me when followed channels play this</string>
     <string name="followed_categories_alert_off">Stop the alerts for this category</string>
+    <string name="schedule_reminder_not_allowed">Notifications are not allowed, so a reminder can\'t reach you. Allow them in Android\'s settings for Ultraviolet.</string>
 </resources>

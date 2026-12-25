@@ -92,7 +92,7 @@ class DropFarm @Inject constructor(
     private suspend fun start(targets: List<DropCampaign>) {
         val now = System.currentTimeMillis()
         bad.entries.removeIf { it.value < now }
-        val skip = streaks.lurkStopped() + lurk.failedStreams()
+        val skip = streaks.lurkStopped() + lurk.failedStreams() + lurk.restingStreams()
         val lurked = lurk.running().map { it.channelId }.toSet()
         for (campaign in targets) {
             val gameId = campaign.gameId ?: continue

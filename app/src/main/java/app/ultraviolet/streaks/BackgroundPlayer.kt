@@ -68,6 +68,9 @@ class BackgroundPlayer @Inject constructor(
         )
     }
 
+    /** Android doesn't let the app start playing by itself now: it isn't excluded from battery optimisation (and not on screen). */
+    suspend fun needsExemption(): Boolean = blocked() == LurkBlock.NoExemption
+
     /** A background lurk or save is playing now. */
     val busy: Boolean get() = held.size > 0
 

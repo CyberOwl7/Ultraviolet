@@ -20,6 +20,7 @@ object PointsLive {
                 // Claimed (here, on Twitch's page or on another device): nothing waits any more.
                 claimId = if (event.reason.equals(CLAIM, ignoreCase = true)) null else base.claimId,
             )
+            event is LiveEvent.PointsSpent && event.channelId == channelId -> base.copy(balance = event.balance)
             else -> points
         }
     }

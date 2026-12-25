@@ -59,6 +59,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.widget.Toast
+import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.ui.settings.rememberNotificationSwitch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -369,7 +372,7 @@ private fun ActivityRow(item: ActivityItem, onOpen: () -> Unit, modifier: Modifi
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (item is ActivityItem.Scheduled && item.at > now) ScheduleReminderBell(item.channelId, item.login, item.name, item.at, item.title)
+        if (item is ActivityItem.Scheduled && item.at > now) ScheduleReminderBell(item.channelId, item.login, item.name, item.at, item.title, item.segmentId)
     }
 }
 
@@ -378,14 +381,19 @@ private const val STARTING_SOON_MS = 60 * 60_000L
 
 /** "Remind me" for a scheduled stream: a notification when it's due to start (ScheduleReminders). */
 @Composable
-internal fun ScheduleReminderBell(channelId: String, login: String, name: String, at: Long, title: String) {
+internal fun ScheduleReminderBell(channelId: String, login: String, name: String, at: Long, title: String, segmentId: String) {
     val reminders = rememberScheduleReminders()
     val keys by reminders.keys.collectAsStateWithLifecycle(emptySet())
     val on = ScheduleReminders.key(channelId, at) in keys
     val scope = rememberCoroutineScope()
-    IconButton(onClick = {
-        scope.launch { reminders.set(channelId, login, name, at, title, !on) }
-    }) {
+    val context = LocalContext.current
+    // Asked for on Android 13+: without notifications a reminder would show as set and never come.
+    val toggle = rememberNotificationSwitch { set ->
+        val possible = canPostNotifications(context)
+        if (!on && !possible) Toast.makeText(context, R.string.schedule_reminder_not_allowed, Toast.LENGTH_LONG).show()
+        scope.launch { reminders.set(channelId, login, name, at, title, set && possible, segmentId) }
+    }
+    IconButton(onClick = { toggle(!on) }) {
         Icon(
             if (on) Icons.Default.NotificationsActive else Icons.Outlined.NotificationAdd,
             stringResource(if (on) R.string.schedule_reminder_off else R.string.schedule_reminder_on),

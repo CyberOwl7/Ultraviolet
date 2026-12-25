@@ -569,6 +569,7 @@
     <string name="streak_sheet_list_summary">Erinnerung oder Lurk, wenn der Kanal live ist und du nicht geschaut hast; verpasste Streams werden gerettet</string>
     <string name="streak_sheet_lurk">Auto-Lurk-Liste</string>
     <string name="streak_sheet_lurk_summary">Wird abwechselnd im Hintergrund gelurkt, solange der Kanal live ist</string>
+    <string name="streak_missed_needs_exemption">Damit die App ihn nächstes Mal selbst schauen kann, nimm sie von der Akku-Optimierung aus (Einstellungen › Watch-Streak).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">Frühere Nachrichten laden</string>
@@ -1210,6 +1211,7 @@
     <string name="drops_farm_summary">Solange Auto-Lurk an und ein Platz frei ist, wird ein Live-Kanal gelurkt, der für eine von dir begonnene Kampagne zählt; zählt einer nicht, kommt ein anderer dran</string>
     <string name="drops_farm_needs_autolurk">Schalte dafür Auto-Lurk ein (Menü der Startseite).</string>
     <string name="autolurk_notify_text_drops">Sammelt Drops, stumm in niedrigster Qualität, bis %1$s.</string>
+    <string name="drops_claim_failed">Dieser Drop konnte nicht abgeholt werden. Versuch es noch einmal oder hol ihn auf twitch.tv ab.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">%1$s-Emotes konnten nicht geladen werden. Neuer Versuch später.</string>
@@ -1867,7 +1869,7 @@
     <string name="nav_minutes">%1$d min</string>
     <string name="nav_hours">%1$d Std.</string>
     <string name="nav_quiet_hours">Ruhezeiten</string>
-    <string name="nav_quiet_hours_summary">„Keine Benachrichtigungen“ prüft weiter, sodass nichts zu spät gemeldet wird. „Keine Prüfungen“ spart am meisten Akku; Kanäle, die danach noch live sind, werden dann gemeldet.</string>
+    <string name="nav_quiet_hours_summary">„Keine Benachrichtigungen“ prüft weiter, sodass nichts zu spät gemeldet wird. „Keine Prüfungen“ spart am meisten Akku: Auch Auto-Lurk wartet, und Kanäle, die danach noch live sind, werden dann gemeldet.</string>
     <string name="nav_quiet_off">Aus</string>
     <string name="nav_quiet_silent">Keine Benachrichtigungen</string>
     <string name="nav_quiet_no_checks">Keine Prüfungen</string>
@@ -2187,7 +2189,7 @@
     <string name="minutes_watched_summary">Meldet Twitch einmal pro Minute, dass dein twitch.tv-Konto den Stream schaut, wie Twitchs eigener Player, damit Watch-Streaks und Zuschauzeit zählen können. Nur solange ein Stream wirklich läuft, auch beim Lurken im Hintergrund und in der Multi-View. Braucht die twitch.tv-Anmeldung.</string>
     <string name="minutes_watched_no_login">Melde dich bei twitch.tv an (oben in den Einstellungen), damit dies etwas sendet.</string>
     <string name="settings_page_scripts_summary">Für Fachleute: Regeln, die Twitchs eigene Seiten in der App ändern (wie bei uBlock Origin)</string>
-    <string name="scripts_explain">Eine Regel pro Zeile, wie bei uBlock Origin: domain##+js(name, argumente). Sie laufen beim Start der Twitch-Seiten, die die App selbst zeigt (Twitch-Präsenz, eine Kanalseite, die Bonusseite), nie auf Anmelde- oder Bezahlseiten. Eingebaut: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; alles andere kommt aus einer Ressourcenliste unten.</string>
+    <string name="scripts_explain">Eine Regel pro Zeile, wie bei uBlock Origin: domain##+js(name, argumente). Eine Regel ohne Domain läuft nur auf twitch.tv. Sie laufen beim Start der Twitch-Seiten, die die App selbst zeigt (Twitch-Präsenz, eine Kanalseite, die Bonusseite), nie auf Anmelde- oder Bezahlseiten. Eingebaut: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; alles andere kommt aus einer Ressourcenliste unten.</string>
     <string name="scripts_warning">Skripte laufen auf Twitchs Seiten, während du dort angemeldet bist: Füge nur Listen hinzu, denen du vertraust.</string>
     <string name="scripts_rules">Regeln</string>
     <string name="scripts_sources">Ressourcenlisten (eine URL pro Zeile)</string>
@@ -2246,10 +2248,10 @@
     <string name="away_stop">Stoppen (keine Daten)</string>
     <string name="away_same">Wie beim Verlassen der App</string>
     <string name="data_saver_action">Bei mobilen Daten</string>
-    <string name="data_saver_action_summary">Mobile Daten und jede andere getaktete Verbindung (Hotspot, als getaktet markiertes WLAN).</string>
+    <string name="data_saver_action_summary">Mobile Daten und jede andere getaktete Verbindung (Hotspot, als getaktet markiertes WLAN). Bei allem außer „Nichts weiter“ warten Video-Downloads auf WLAN.</string>
     <string name="data_saver_off">Nichts weiter</string>
     <string name="data_saver_limit_action">Bandbreite begrenzen</string>
-    <string name="data_saver_stop">Streams stoppen</string>
+    <string name="data_saver_stop">Streams und Videos stoppen</string>
     <string name="data_saver_cut">Verbindung kappen</string>
     <string name="data_saver_limit">Video-Limit</string>
     <string name="data_saver_limit_summary">Der Player bleibt bei oder unter dieser Bitrate (die Multi-View teilt sie zwischen ihren Streams auf). Die Qualität für mobile Daten gilt zusätzlich.</string>
@@ -2263,6 +2265,7 @@
     <string name="data_saver_paused_short">Gestoppt: mobile Daten</string>
     <string name="data_saver_play_anyway">Trotzdem abspielen</string>
     <string name="data_saver_stopped">Bei mobilen Daten gestoppt</string>
+    <string name="playback_offline_stopped">Seit 10 Minuten keine Verbindung: Der Stream wurde gestoppt, um Akku zu sparen.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Twitch-Präsenz</string>
@@ -2459,6 +2462,7 @@
     <string name="relogin_note_action">Neu anmelden</string>
     <string name="relogin_web_expired_banner">Deine twitch.tv-Anmeldung ist abgelaufen, Turbo, Abos, Bits und Folgen funktionieren daher nicht. Tippe, um dich neu anzumelden.</string>
     <string name="streak_chip_kept_now">Streak gehalten! %1$s</string>
+    <string name="relogin_other_account">Das ist ein anderes Konto. Zum Wechseln melde dich zuerst von %1$s ab (Menü › Abmelden) und dann mit dem anderen an.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Belohnungen</string>
@@ -2546,6 +2550,7 @@
     <string name="followed_categories_unfollow">Kategorie nicht mehr folgen</string>
     <string name="followed_categories_alert_on">Melden, wenn gefolgte Kanäle das spielen</string>
     <string name="followed_categories_alert_off">Meldungen für diese Kategorie beenden</string>
+    <string name="schedule_reminder_not_allowed">Benachrichtigungen sind nicht erlaubt, deshalb kann dich keine Erinnerung erreichen. Erlaube sie in Androids Einstellungen für Ultraviolet.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">Abstand zu live</string>
@@ -2667,7 +2672,7 @@
     <string name="start_search_none">Nichts gefunden für „%1$s“. Prüfe die Schreibweise oder versuche es mit einem Teil des Namens.</string>
     <string name="tip_stats">Neugierig, wie weit du hinter live liegst? Über das Zahnrad im Player blendest du unter dem Video Felder für Latenz und Statistik ein.</string>
     <string name="log_out_title">Abmelden?</string>
-    <string name="log_out_text">Live-Benachrichtigungen werden ausgeschaltet, und deine Watch-Streaks und die Auto-Lurk-Liste werden von diesem Gerät entfernt. Deine übrigen Einstellungen und gespeicherten Kanäle bleiben.</string>
+    <string name="log_out_text">Live-Benachrichtigungen und Stream-Erinnerungen werden ausgeschaltet. Deine Watch-Streaks, die Zuschaustatistik, die Auto-Lurk-Liste, die Vorlagen für Stream-Infos und die Liste „Netzwerk“ unter Entdecken werden von diesem Gerät entfernt; eine Kopie bleibt unter Einstellungen › Sichern &amp; Wiederherstellen. Deine übrigen Einstellungen und gespeicherten Kanäle bleiben.</string>
     <string name="nav_bar_labels">Namen in der Tableiste</string>
     <string name="nav_bar_labels_summary">Zeigt den Namen jedes Tabs neben seinem Symbol. Wenn nicht alle passen, zeigt nur der geöffnete Tab seinen Namen.</string>
     <string name="settings_group_watching">Schauen</string>
@@ -3215,10 +3220,10 @@
     <string name="autolurk_title">Auto-Lurk</string>
     <string name="autolurk_summary">Spielt von selbst Live-Kanäle im Hintergrund ab, stumm und in der niedrigsten Qualität, mit einer Benachrichtigung zum Beenden: bis zu zwei zugleich (mehr zählt Twitch nicht), einen, während du einen Stream schaust. Zuerst kommen Streams, die deine Streaks noch brauchen, dann die Auto-Lurk-Liste reihum, jeweils für die Zeit unten. Twitch sagt nicht, ob Schauen in anderen Apps für einen Streak zählt.</string>
     <string name="autolurk_explain_title">Die App im Hintergrund lurken lassen?</string>
-    <string name="autolurk_explain_text">Android lässt eine App nur dann von selbst, ohne deinen Tipp, mit dem Abspielen beginnen, wenn du sie von der Akku-Optimierung ausnimmst. Genau danach fragt der nächste Bildschirm.\n\nWas es kostet: Jedes Lurken spielt einen ganzen Stream in der niedrigsten Qualität (mit Video etwa 100–250 MB pro Stunde, je nach Kanal) und hält so lange das Netz des Geräts wach, für jeden ausgewählten Kanal, der live geht, ohne dass du zugeschaut hast. Das Lurken endet nach der Zeit, die du wählst, und läuft nicht in den Ruhezeiten, nicht bei schwachem Akku und nicht mit mobilen Daten, solange Hintergrund-Downloads auf WLAN beschränkt sind.\n\nOb es deinen Streak erhält, liegt bei Twitch: Es sagt nicht, wie es Streaks zählt und ob Schauen in einer anderen App zählt. Die Ausnahme kannst du jederzeit in Androids Akku-Einstellungen zurücknehmen.</string>
+    <string name="autolurk_explain_text">Android lässt eine App nur dann von selbst, ohne deinen Tipp, mit dem Abspielen beginnen, wenn du sie von der Akku-Optimierung ausnimmst. Genau danach fragt der nächste Bildschirm.\n\nWas es kostet: Jedes Lurken spielt einen ganzen Stream in der niedrigsten Qualität (mit Video etwa 100–250 MB pro Stunde, je nach Kanal) und hält so lange das Netz des Geräts wach, für jeden ausgewählten Kanal, der live geht, ohne dass du zugeschaut hast. Das Lurken endet nach der Zeit, die du wählst, und beginnt nicht bei schwachem Akku, nicht in Ruhezeiten mit „Keine Prüfungen“ und nicht mit mobilen Daten, solange Hintergrund-Downloads auf WLAN beschränkt sind.\n\nOb es deinen Streak erhält, liegt bei Twitch: Es sagt nicht, wie es Streaks zählt und ob Schauen in einer anderen App zählt. Die Ausnahme kannst du jederzeit in Androids Akku-Einstellungen zurücknehmen.</string>
     <string name="autolurk_explain_continue">Weiter</string>
     <string name="autolurk_exempt_missing">Nicht von der Akku-Optimierung ausgenommen: Lurken beginnt nur, während die App offen ist. Für Kanäle auf der Watch-Streak-Liste bekommst du stattdessen die Erinnerung.</string>
-    <string name="autolurk_notifications_missing">Benachrichtigungen sind nicht erlaubt: Lurken zeigt immer eine, deshalb startet keines.</string>
+    <string name="autolurk_notifications_missing">Benachrichtigungen sind nicht erlaubt: Gelurkt wird trotzdem, aber nichts zeigt es an, und außerhalb der App gibt es keinen Stopp-Knopf.</string>
     <string name="autolurk_exempt_fix">Zulassen</string>
     <string name="autolurk_exempt_ok">Von der Akku-Optimierung ausgenommen: Die App darf von selbst lurken.</string>
     <string name="autolurk_duration">Dauer pro Lurk</string>

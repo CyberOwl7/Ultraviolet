@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -139,6 +140,8 @@ class WatchReporter @Inject constructor(
             // Count the seconds the picture moved; report once a full minute of them is together.
             delay(1_000)
             val credited = withContext(Dispatchers.Main.immediate) { credited() }
+            // Paused or stopped: a look now and then, at once again when the main player plays.
+            if (credited.isEmpty()) withTimeoutOrNull(IDLE_LOOK_MS) { nowPlaying.stats.first { it?.playing == true } }
             for (w in credited) {
                 if (++w.seconds < perMinute) continue
                 w.seconds = 0
@@ -171,7 +174,7 @@ class WatchReporter @Inject constructor(
                 val n = failed.incrementAndGet()
                 // The first failure explains itself; then every 10th, so a blocked host doesn't fill the log.
                 if (n == 1 || n % 10 == 0) {
-                    DebugLog.warn("streaks", "Minute-watched report failed ($n so far): ${result.reason}")
+                    DebugLog.warn("streaks", "Minute-watched report failed ($n so far): ${DebugLog.reason(result.reason)}")
                     result.host?.let { host -> dnsBlocked(host)?.let { DebugLog.warn("streaks", it) } }
                 }
                 return false
@@ -198,7 +201,7 @@ class WatchReporter @Inject constructor(
         if (addresses.isEmpty() || !addresses.all { it.isAnyLocalAddress || it.isLoopbackAddress }) return@withContext null
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val privateDns = if (Build.VERSION.SDK_INT >= 28) {
-            cm?.activeNetwork?.let { cm.getLinkProperties(it) }?.takeIf { it.isPrivateDnsActive }?.let { it.privateDnsServerName ?: "automatic" }
+            cm?.activeNetwork?.let { cm.getLinkProperties(it) }?.takeIf { it.isPrivateDnsActive }?.let { if (it.privateDnsServerName != null) "a server of its own" else "automatic" }
         } else {
             null
         }
@@ -220,6 +223,8 @@ class WatchReporter @Inject constructor(
     }
 
     companion object {
+        private const val IDLE_LOOK_MS = 5_000L
+
         /** Channels credited at once (Twitch credits two). */
         const val CREDITED = 2
         /** The main player (or mini player): what the user watches. */

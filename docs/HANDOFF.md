@@ -25,7 +25,7 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 - **Mini player / multi-view:** raids are followed there, but without a banner; the mini player has no ad-break overlay.
 - **Background:** chat, chat history and mod feeds run only while their screen is open; OBS connection and stream
   activity feed are not kept in the background. `BackgroundLurk` doesn't notice Media3 refusing the foreground start
-  (`MediaSessionService.Listener` → fall back to the reminder); logout doesn't stop a running background lurk.
+  (`MediaSessionService.Listener` → fall back to the reminder).
 - **Moderation gaps:** shield mode settings, blocked terms, banned list, VIP/mod management, a `/pin`
   command; user card doesn't show current ban/timeout (`GET /moderation/banned`, scope already granted);
   unknown commands like `/me` get the command list (Helix send-chat runs no commands); no "clear chat history" setting.
@@ -78,7 +78,10 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   one was read back; its state is in no backup, as the folder's access isn't either.
   Text a server sends is read with `ResponseBody.text()`, which has a limit, not `string()`.
 - Logout (`AccountCleanup`): a copy for Backup & restore first (`backup/CopyKeeper`), then notifications off, web login + WebView cookies/storage, pending login, follows and mod
-  caches, watch-streak data, dismissed banners, presence; keeps saved channels, mod history/notes and Settings.
+  caches, watch-streak data, watch stats, used rewards, Network list, schedule reminders, stream info presets, dismissed banners,
+  presence; keeps saved channels, mod history/notes and Settings. New stores about the account's viewing or streaming belong in
+  `clearAccountData`. "Continue without login" drops the twitch.tv and TV logins but keeps the records (`beforeGuest`);
+  "Log in again" refuses another account.
 
 ## Playback
 - Native playback via the web player's GQL `PlaybackAccessToken` + usher HLS (`PlaybackResolver`, the one file
@@ -168,12 +171,12 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   if Settings › Chat history allows), `ChatNetworkWatcher` drops sockets on network change. `NetworkMonitor`
   (playback) is separate on purpose; merging needs the network identity in `NetworkMonitor`.
 - `ChatReducer` (pure): stacking (same viewer + reward + text + room within 90 s), gift grouping, dedupe, room-scoped
-  clears, backfill. Room v2 chat log is a cache (destructive migrations; 3,000/channel, 60,000 total).
+  clears, backfill. Room v2 chat log is a cache (destructive migrations; 10,000/channel, 150,000 total).
 - Shared Chat: `channelId` = room it arrived in, `sourceChannelId` = room it was written in; emotes resolve per room.
 - Polls/predictions/redemptions via EventSub need the broadcaster's token → own channel only; viewers get them from
   Hermes. Pinned messages via Helix need a moderator scope. Watch streaks: "watched" after 10 min (a guess); the
   reminder offers one-tap Lurk, never automatic (Android 12+ blocks background playback starts) unless the
-  background lurk (on by default, needs the battery-optimisation exemption) can start; respects quiet hours.
+  background lurk (on by default, needs the battery-optimisation exemption) can start; reminders respect quiet hours, lurks only "No checks".
 - Channel points: balance/claims via website GQL with the web login (claims may need Client-Integrity →
   "Claim on Twitch's page"; opt-in accessibility auto-click `BonusClaimer` in an unattached WebView — may need a 1 px
   attached view; `.claimable-bonus__icon` not re-checked). Redeem via raw `RedeemCustomReward` (error codes other
@@ -197,10 +200,10 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   shows both answers.
 - Count history: `streak_prev_` = "millis:count" (`streak_prevcount_` from older builds still read).
 - `StreakWorker` (~15 min, plus `runSoon` = unique one-time work appended after a running one, when a background
-  lurk or save ends): missed streams first (unseen streams adopted from their VOD, saves confirmed/retried, then save
-  or notify), then `LurkPlan.order` (streak-needed streams, streak list first, longest running first, 11 min played
+  lurk or save ends): live streams whose streak is still to keep first, then missed streams (unseen streams adopted by
+  `ViewerGql.lastStreams` and their VOD, saves confirmed/retried, then save or notify), then the lurks by turns; `LurkPlan.order` (streak-needed streams, streak list first, longest running first, 11 min played
   each; then the auto-lurk list by least `lurked_` time) into up to 2 lanes (`LurkPlan.slotFor`); a Streak pick
-  replaces a Balance lurk when no lane is free. No lurks in quiet hours (the consent dialog says so); saves go
+  replaces a Balance lurk when no lane is free. No lurks in quiet hours set to "No checks" (the consent dialog says so); saves go
   on. Reminders are posted before they are marked; held while auto-lurk is on and a background player is busy.
 - `BackgroundPlayer`: up to `LurkPlan.MAX_CONCURRENT` = 2 lanes (Twitch credits 2 channels at once), minus one while
   the app's own player has a stream; lurks (`lurk:<id>`) and the save (`save`) share them, same start rules

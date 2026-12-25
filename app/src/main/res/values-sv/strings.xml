@@ -569,6 +569,7 @@
     <string name="streak_sheet_list_summary">Påminnelse eller lurk när kanalen sänder och du inte har tittat; missade sändningar räddas</string>
     <string name="streak_sheet_lurk">Auto-lurklista</string>
     <string name="streak_sheet_lurk_summary">Lurkas i bakgrunden i tur och ordning medan kanalen sänder</string>
+    <string name="streak_missed_needs_exemption">Undanta appen från batterioptimeringen så att den kan titta på egen hand nästa gång (Inställningar › Tittarsvit).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">Läs in tidigare meddelanden</string>
@@ -1210,6 +1211,7 @@
     <string name="drops_farm_summary">Medan auto-lurk är på och det finns en ledig plats lurkas en kanal som sänder och räknas till en kampanj du har börjat på; en som inte räknas byts mot en annan</string>
     <string name="drops_farm_needs_autolurk">Slå på auto-lurk (hemmenyn) för att det här ska fungera.</string>
     <string name="autolurk_notify_text_drops">Samlar drops, utan ljud i lägsta kvalitet, till %1$s.</string>
+    <string name="drops_claim_failed">Det gick inte att hämta den droppen. Försök igen eller hämta den på twitch.tv.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">Det gick inte att läsa in emotes från %1$s. Försöker igen senare.</string>
@@ -1867,7 +1869,7 @@
     <string name="nav_minutes">%1$d min</string>
     <string name="nav_hours">%1$d tim</string>
     <string name="nav_quiet_hours">Tysta timmar</string>
-    <string name="nav_quiet_hours_summary">”Inga aviseringar” fortsätter att kontrollera, så ingen meddelas sent. ”Inga kontroller” sparar mest batteri; kanaler som fortfarande sänder efteråt meddelas då.</string>
+    <string name="nav_quiet_hours_summary">”Inga aviseringar” fortsätter att kontrollera, så ingen meddelas sent. ”Inga kontroller” sparar mest batteri: auto-lurk väntar också, och kanaler som fortfarande sänder efteråt meddelas då.</string>
     <string name="nav_quiet_off">Av</string>
     <string name="nav_quiet_silent">Inga aviseringar</string>
     <string name="nav_quiet_no_checks">Inga kontroller</string>
@@ -2187,7 +2189,7 @@
     <string name="minutes_watched_summary">Talar om för Twitch en gång i minuten att ditt twitch.tv-konto tittar på sändningen, precis som Twitchs egen spelare, så att tittarsviter och tittartid kan räknas. Bara medan en sändning verkligen spelas, även vid lurk i bakgrunden och i multivyn. Kräver inloggning på twitch.tv.</string>
     <string name="minutes_watched_no_login">Logga in på twitch.tv (högst upp i Inställningar) för att det här ska skicka något.</string>
     <string name="settings_page_scripts_summary">För experter: regler som ändrar Twitchs egna sidor i appen (som i uBlock Origin)</string>
-    <string name="scripts_explain">En regel per rad, som i uBlock Origin: domän##+js(namn, argument). De körs när Twitchs sidor som appen själv visar öppnas (Twitch-närvaro, en kanals sida, bonussidan), aldrig på inloggnings- eller betalsidor. Inbyggda: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; allt annat kommer från en resurslista nedan.</string>
+    <string name="scripts_explain">En regel per rad, som i uBlock Origin: domän##+js(namn, argument). En regel utan domän körs bara på twitch.tv. De körs när Twitchs sidor som appen själv visar öppnas (Twitch-närvaro, en kanals sida, bonussidan), aldrig på inloggnings- eller betalsidor. Inbyggda: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; allt annat kommer från en resurslista nedan.</string>
     <string name="scripts_warning">Skript körs på Twitchs sidor medan du är inloggad där: lägg bara till listor du litar på.</string>
     <string name="scripts_rules">Regler</string>
     <string name="scripts_sources">Resurslistor (en URL per rad)</string>
@@ -2246,10 +2248,10 @@
     <string name="away_stop">Stoppa (inga data)</string>
     <string name="away_same">Som när appen lämnas</string>
     <string name="data_saver_action">På mobildata</string>
-    <string name="data_saver_action_summary">Mobildata och alla andra anslutningar med datapriser (en surfzon, wifi som markerats med datapris).</string>
+    <string name="data_saver_action_summary">Mobildata och alla andra anslutningar med datapriser (en surfzon, wifi som markerats med datapris). Med allt utom ”Inget mer” väntar videonedladdningar på wifi.</string>
     <string name="data_saver_off">Inget mer</string>
     <string name="data_saver_limit_action">Begränsa bandbredden</string>
-    <string name="data_saver_stop">Stoppa sändningar</string>
+    <string name="data_saver_stop">Stoppa sändningar och videor</string>
     <string name="data_saver_cut">Bryt anslutningen</string>
     <string name="data_saver_limit">Videogräns</string>
     <string name="data_saver_limit_summary">Spelaren håller sig på eller under den här bithastigheten (multivyn delar den mellan sina sändningar). Kvaliteten för mobildata gäller dessutom.</string>
@@ -2263,6 +2265,7 @@
     <string name="data_saver_paused_short">Stoppad: mobildata</string>
     <string name="data_saver_play_anyway">Spela ändå</string>
     <string name="data_saver_stopped">Stoppad på mobildata</string>
+    <string name="playback_offline_stopped">Ingen anslutning på 10 minuter, så sändningen stoppades för att spara batteri.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Twitch-närvaro</string>
@@ -2459,6 +2462,7 @@
     <string name="relogin_note_action">Logga in igen</string>
     <string name="relogin_web_expired_banner">Din inloggning på twitch.tv har gått ut, så Turbo, prenumerationer, Bits och följningar fungerar inte. Tryck för att logga in igen.</string>
     <string name="streak_chip_kept_now">Sviten är behållen! %1$s</string>
+    <string name="relogin_other_account">Det är ett annat konto. Logga först ut från %1$s (Meny › Logga ut) och logga sedan in med det andra för att byta.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Belöningar</string>
@@ -2546,6 +2550,7 @@
     <string name="followed_categories_unfollow">Sluta följa kategorin</string>
     <string name="followed_categories_alert_on">Meddela när kanaler jag följer spelar detta</string>
     <string name="followed_categories_alert_off">Stoppa aviseringar för den här kategorin</string>
+    <string name="schedule_reminder_not_allowed">Aviseringar är inte tillåtna, så en påminnelse kan inte nå dig. Tillåt dem i Androids inställningar för Ultraviolet.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">Avstånd till live</string>
@@ -2667,7 +2672,7 @@
     <string name="start_search_none">Inget hittades för ”%1$s”. Kontrollera stavningen eller prova en del av namnet.</string>
     <string name="tip_stats">Undrar du hur långt efter live du är? Kugghjulet i spelaren visar rutor för fördröjning och statistik under videon.</string>
     <string name="log_out_title">Logga ut?</string>
-    <string name="log_out_text">Liveaviseringar stängs av, och dina tittarsviter och listan för auto-lurk tas bort från den här enheten. Dina andra inställningar och sparade kanaler finns kvar.</string>
+    <string name="log_out_text">Liveaviseringar och påminnelser om sändningar stängs av. Dina tittarsviter, din tittarstatistik, listan för auto-lurk, förvalen för sändningsinfo och listan ”Nätverk” i Utforska tas bort från den här enheten; en kopia finns kvar under Inställningar › Säkerhetskopiera och återställ. Dina andra inställningar och sparade kanaler finns kvar.</string>
     <string name="nav_bar_labels">Namn i flikfältet</string>
     <string name="nav_bar_labels_summary">Visar varje fliks namn bredvid ikonen. Om inte alla får plats visar bara den öppna fliken sitt namn.</string>
     <string name="settings_group_watching">Titta</string>
@@ -3215,10 +3220,10 @@
     <string name="autolurk_title">Auto-lurk</string>
     <string name="autolurk_summary">Spelar själv livekanaler i bakgrunden, tyst och i lägsta kvalitet, med en avisering för att stoppa det: upp till två samtidigt (Twitch räknar inte fler), en medan du tittar på en sändning. Sändningar som dina sviter fortfarande behöver går först, sedan listan för auto-lurk i tur och ordning, under tiden nedan var. Twitch säger inte om tittande i andra appar räknas för en svit.</string>
     <string name="autolurk_explain_title">Låta appen lurka i bakgrunden?</string>
-    <string name="autolurk_explain_text">Android låter bara en app börja spela på egen hand, utan ditt tryck, om du undantar den från batterioptimeringen. Nästa skärm frågar just det.\n\nVad det kostar: varje lurk spelar en hel sändning i lägsta kvalitet (ungefär 100–250 MB i timmen med video, beroende på kanalen) och håller enhetens nätverk vaket så länge den pågår, för varje vald kanal som går live utan att du har tittat. Lurk slutar efter den tid du väljer och körs inte under tysta timmar, inte vid låg batterinivå och inte på mobildata medan bakgrundsnedladdningar är begränsade till Wi-Fi.\n\nOm det behåller din svit är upp till Twitch: det säger inte hur sviter räknas eller om tittande i en annan app räknas. Du kan ta bort undantaget när som helst i Androids batteriinställningar.</string>
+    <string name="autolurk_explain_text">Android låter bara en app börja spela på egen hand, utan ditt tryck, om du undantar den från batterioptimeringen. Nästa skärm frågar just det.\n\nVad det kostar: varje lurk spelar en hel sändning i lägsta kvalitet (ungefär 100–250 MB i timmen med video, beroende på kanalen) och håller enhetens nätverk vaket så länge den pågår, för varje vald kanal som går live utan att du har tittat. Lurk slutar efter den tid du väljer och startar inte vid låg batterinivå, inte under tysta timmar med ”Inga kontroller” och inte på mobildata medan bakgrundsnedladdningar är begränsade till Wi-Fi.\n\nOm det behåller din svit är upp till Twitch: det säger inte hur sviter räknas eller om tittande i en annan app räknas. Du kan ta bort undantaget när som helst i Androids batteriinställningar.</string>
     <string name="autolurk_explain_continue">Fortsätt</string>
     <string name="autolurk_exempt_missing">Inte undantagen från batterioptimeringen: lurk startar bara medan appen är öppen. För kanaler på listan för tittarsviter får du påminnelsen i stället.</string>
-    <string name="autolurk_notifications_missing">Aviseringar är inte tillåtna: en lurk visar alltid en, så ingen startar.</string>
+    <string name="autolurk_notifications_missing">Aviseringar är inte tillåtna: lurk körs ändå, men inget visar det och det finns ingen stoppknapp utanför appen.</string>
     <string name="autolurk_exempt_fix">Tillåt</string>
     <string name="autolurk_exempt_ok">Undantagen från batterioptimeringen: appen får börja lurka på egen hand.</string>
     <string name="autolurk_duration">Lurka i</string>

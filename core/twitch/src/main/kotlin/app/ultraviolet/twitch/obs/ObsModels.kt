@@ -15,6 +15,19 @@ data class ObsConfig(val host: String, val port: Int = DEFAULT_PORT, val passwor
 
     companion object {
         const val DEFAULT_PORT = 4455
+
+        /**
+         * The host, and the port when it has one, of what was typed or pasted: "ws://192.168.1.5:4455", "[fe80::1]:4455",
+         * a bare IPv6 address (which can't carry a port).
+         */
+        fun parseAddress(text: String): Pair<String, Int?> {
+            val address = text.trim().removePrefix("ws://").removePrefix("wss://").trimEnd('/')
+            return when {
+                address.startsWith("[") -> address.substringAfter('[').substringBefore(']') to address.substringAfter("]:", "").toIntOrNull()
+                address.count { it == ':' } == 1 -> address.substringBefore(':') to address.substringAfter(':').toIntOrNull()
+                else -> address to null
+            }
+        }
     }
 }
 

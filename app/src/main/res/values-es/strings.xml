@@ -587,6 +587,7 @@
     <string name="streak_sheet_list_summary">Recordatorio o lurk cuando está en directo y no lo has visto; se rescatan los directos perdidos</string>
     <string name="streak_sheet_lurk">Lista de auto-lurk</string>
     <string name="streak_sheet_lurk_summary">Lurk en segundo plano, por turnos, mientras está en directo</string>
+    <string name="streak_missed_needs_exemption">Para que la app pueda verlo por sí sola la próxima vez, exclúyela de la optimización de batería (Ajustes › Racha de visualización).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">Cargar mensajes anteriores</string>
@@ -1263,6 +1264,7 @@
     <string name="drops_farm_summary">Mientras el auto-lurk esté activado y haya un hueco libre, hace lurk en un canal en directo que sume en una campaña que hayas empezado; si uno no suma, se cambia por otro</string>
     <string name="drops_farm_needs_autolurk">Activa el auto-lurk (menú de inicio) para que esto funcione.</string>
     <string name="autolurk_notify_text_drops">Consiguiendo drops, sin sonido y en la calidad más baja, hasta las %1$s.</string>
+    <string name="drops_claim_failed">No se pudo reclamar ese drop. Inténtalo de nuevo o reclámalo en twitch.tv.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">No se han podido cargar los emotes de %1$s. Se volverá a intentar más tarde.</string>
@@ -1940,7 +1942,7 @@
     <string name="nav_minutes">%1$d min</string>
     <string name="nav_hours">%1$d h</string>
     <string name="nav_quiet_hours">Horas de silencio</string>
-    <string name="nav_quiet_hours_summary">«Sin notificaciones» sigue comprobando, así que nadie se anuncia tarde. «Sin comprobaciones» ahorra más batería; los canales que sigan en directo después se anuncian entonces.</string>
+    <string name="nav_quiet_hours_summary">«Sin notificaciones» sigue comprobando, así que nadie se anuncia tarde. «Sin comprobaciones» ahorra más batería: el auto-lurk también espera, y los canales que sigan en directo después se anuncian entonces.</string>
     <string name="nav_quiet_off">Desactivado</string>
     <string name="nav_quiet_silent">Sin notificaciones</string>
     <string name="nav_quiet_no_checks">Sin comprobaciones</string>
@@ -2263,7 +2265,7 @@
     <string name="minutes_watched_summary">Informa a Twitch una vez por minuto de que tu cuenta de twitch.tv ve el directo, como hace el reproductor de Twitch, para que cuenten las rachas y el tiempo visto. Solo mientras un directo se reproduce de verdad, incluidos el lurk en segundo plano y la multivista. Necesita el inicio de sesión en twitch.tv.</string>
     <string name="minutes_watched_no_login">Inicia sesión en twitch.tv (arriba en Ajustes) para que esto envíe algo.</string>
     <string name="settings_page_scripts_summary">Para expertos: reglas que cambian las páginas de Twitch dentro de la app (al estilo de uBlock Origin)</string>
-    <string name="scripts_explain">Una regla por línea, como en uBlock Origin: dominio##+js(nombre, argumentos). Se ejecutan al iniciar las páginas de Twitch que muestra la propia app (presencia en Twitch, la página de un canal, la del bonus), nunca en páginas de inicio de sesión o de pago. Integrados: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; todo lo demás viene de una lista de recursos de abajo.</string>
+    <string name="scripts_explain">Una regla por línea, como en uBlock Origin: dominio##+js(nombre, argumentos). Una regla sin dominio solo funciona en twitch.tv. Se ejecutan al iniciar las páginas de Twitch que muestra la propia app (presencia en Twitch, la página de un canal, la del bonus), nunca en páginas de inicio de sesión o de pago. Integrados: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; todo lo demás viene de una lista de recursos de abajo.</string>
     <string name="scripts_warning">Los scripts se ejecutan en las páginas de Twitch con tu sesión iniciada: añade solo listas de confianza.</string>
     <string name="scripts_rules">Reglas</string>
     <string name="scripts_sources">Listas de recursos (una URL por línea)</string>
@@ -2325,10 +2327,10 @@
     <string name="away_stop">Parar (sin datos)</string>
     <string name="away_same">Como al salir de la app</string>
     <string name="data_saver_action">Con datos móviles</string>
-    <string name="data_saver_action_summary">Datos móviles y cualquier otra conexión de uso medido (un punto de acceso, una wifi marcada como de uso medido).</string>
+    <string name="data_saver_action_summary">Datos móviles y cualquier otra conexión de uso medido (un punto de acceso, una wifi marcada como de uso medido). Con cualquier opción que no sea «Nada más», las descargas de vídeos esperan a la wifi.</string>
     <string name="data_saver_off">Nada más</string>
     <string name="data_saver_limit_action">Limitar el ancho de banda</string>
-    <string name="data_saver_stop">Parar los directos</string>
+    <string name="data_saver_stop">Parar directos y vídeos</string>
     <string name="data_saver_cut">Cortar la conexión</string>
     <string name="data_saver_limit">Límite de vídeo</string>
     <string name="data_saver_limit_summary">El reproductor no supera esta tasa de bits (la multivista la reparte entre sus directos). La calidad para datos móviles se aplica además.</string>
@@ -2342,6 +2344,7 @@
     <string name="data_saver_paused_short">Parado: datos móviles</string>
     <string name="data_saver_play_anyway">Reproducir igualmente</string>
     <string name="data_saver_stopped">Parado con datos móviles</string>
+    <string name="playback_offline_stopped">10 minutos sin conexión: el directo se paró para ahorrar batería.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Presencia en Twitch</string>
@@ -2542,6 +2545,7 @@
     <string name="relogin_note_action">Volver a iniciar sesión</string>
     <string name="relogin_web_expired_banner">Tu inicio de sesión en twitch.tv ha caducado, así que Turbo, las subs, los Bits y los seguimientos no funcionan. Toca para volver a entrar.</string>
     <string name="streak_chip_kept_now">¡Racha mantenida! %1$s</string>
+    <string name="relogin_other_account">Esa es otra cuenta. Para cambiar, cierra primero la sesión de %1$s (Menú › Cerrar sesión) y luego inicia sesión con la otra.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Recompensas</string>
@@ -2629,6 +2633,7 @@
     <string name="followed_categories_unfollow">Dejar de seguir la categoría</string>
     <string name="followed_categories_alert_on">Avisarme cuando los canales que sigo jueguen a esto</string>
     <string name="followed_categories_alert_off">Quitar los avisos de esta categoría</string>
+    <string name="schedule_reminder_not_allowed">Las notificaciones no están permitidas, así que un recordatorio no puede llegarte. Permítelas en los ajustes de Android para Ultraviolet.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">Retraso respecto al directo</string>
@@ -2754,7 +2759,7 @@
     <string name="start_search_none">No se ha encontrado nada para «%1$s». Revisa la ortografía o prueba con parte del nombre.</string>
     <string name="tip_stats">¿Quieres saber cuánto retraso llevas respecto al directo? El engranaje del reproductor muestra cuadros de latencia y datos bajo el vídeo.</string>
     <string name="log_out_title">¿Cerrar sesión?</string>
-    <string name="log_out_text">Se desactivan los avisos de directo y se borran de este dispositivo tus rachas y tu lista de auto-lurk. El resto de ajustes y los canales guardados se mantienen.</string>
+    <string name="log_out_text">Se desactivan los avisos de directo y los recordatorios de directos. Tus rachas, tus estadísticas, tu lista de auto-lurk, los preajustes de información del directo y la lista «Red» de Explorar se borran de este dispositivo; queda una copia en Ajustes › Copia de seguridad y restauración. El resto de ajustes y los canales guardados se mantienen.</string>
     <string name="nav_bar_labels">Nombres en la barra de pestañas</string>
     <string name="nav_bar_labels_summary">Muestra el nombre de cada pestaña junto a su icono. Si no caben todos, solo lo muestra la pestaña abierta.</string>
     <string name="settings_group_watching">Ver</string>
@@ -3315,10 +3320,10 @@
     <string name="autolurk_title">Auto-lurk</string>
     <string name="autolurk_summary">Reproduce solo canales en directo en segundo plano, silenciados y en la calidad más baja, con una notificación para pararlo: hasta dos a la vez (Twitch no cuenta más), uno mientras ves un directo. Primero van los directos que tus rachas aún necesitan y luego la lista de auto-lurk por turnos, durante el tiempo de abajo cada uno. Twitch no dice si ver en otras apps cuenta para una racha.</string>
     <string name="autolurk_explain_title">¿Dejar que la app haga lurk en segundo plano?</string>
-    <string name="autolurk_explain_text">Android solo deja que una app empiece a reproducir por su cuenta, sin que toques nada, si la excluyes de la optimización de batería. La pantalla siguiente pide justo eso.\n\nLo que cuesta: cada lurk reproduce un directo entero en la calidad más baja (unos 100–250 MB por hora con vídeo, según el canal) y mantiene activa la red del dispositivo mientras dura, por cada canal elegido que empiece un directo sin que lo hayas visto. Los lurks paran tras el tiempo que elijas, no funcionan en las horas de silencio, ni con poca batería, ni con datos móviles si las descargas en segundo plano son solo por wifi.\n\nQue mantenga tu racha depende de Twitch: no dice cómo cuenta las rachas ni si cuenta ver en otra app. Puedes deshacer la exención cuando quieras en los ajustes de batería de Android.</string>
+    <string name="autolurk_explain_text">Android solo deja que una app empiece a reproducir por su cuenta, sin que toques nada, si la excluyes de la optimización de batería. La pantalla siguiente pide justo eso.\n\nLo que cuesta: cada lurk reproduce un directo entero en la calidad más baja (unos 100–250 MB por hora con vídeo, según el canal) y mantiene activa la red del dispositivo mientras dura, por cada canal elegido que empiece un directo sin que lo hayas visto. Los lurks paran tras el tiempo que elijas, no empiezan con poca batería, ni en horas de silencio con «Sin comprobaciones», ni con datos móviles si las descargas en segundo plano son solo por wifi.\n\nQue mantenga tu racha depende de Twitch: no dice cómo cuenta las rachas ni si cuenta ver en otra app. Puedes deshacer la exención cuando quieras en los ajustes de batería de Android.</string>
     <string name="autolurk_explain_continue">Continuar</string>
     <string name="autolurk_exempt_missing">No excluida de la optimización de batería: los lurks solo empiezan con la app abierta. Para los canales de la lista de rachas recibes el recordatorio en su lugar.</string>
-    <string name="autolurk_notifications_missing">Las notificaciones no están permitidas: un lurk siempre muestra una, así que no empieza ninguno.</string>
+    <string name="autolurk_notifications_missing">Las notificaciones no están permitidas: los lurks funcionan igual, pero nada los muestra y no hay botón Parar fuera de la app.</string>
     <string name="autolurk_exempt_fix">Permitir</string>
     <string name="autolurk_exempt_ok">Excluida de la optimización de batería: la app puede empezar a hacer lurk por su cuenta.</string>
     <string name="autolurk_duration">Hacer lurk durante</string>

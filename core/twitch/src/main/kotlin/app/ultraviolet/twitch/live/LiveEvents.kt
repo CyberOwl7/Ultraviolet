@@ -129,6 +129,9 @@ sealed interface LiveEvent {
     /** The viewer earned points in [channelId] ([reason] e.g. WATCH, CLAIM, WATCH_STREAK, RAID). */
     data class PointsEarned(val userId: String, val channelId: String, val amount: Long, val reason: String, val balance: Long?) : LiveEvent
 
+    /** The viewer spent points in [channelId], in this app or anywhere else (a reward, a prediction, a goal): [balance] is left. */
+    data class PointsSpent(val userId: String, val channelId: String, val balance: Long) : LiveEvent
+
     /** The viewer's bonus chest is ready in [channelId]: claim it with [claimId] (GQL ClaimCommunityPoints). */
     data class ClaimAvailable(val userId: String, val channelId: String, val claimId: String) : LiveEvent
 }
@@ -458,7 +461,10 @@ object LiveEventParser {
 
     // ---- The viewer's own points -------------------------------------------------------------------------------
 
-    /** `points-earned` {channel_id, point_gain{total_points, reason_code}, balance{balance}}, `claim-available` {claim{id, channel_id}}. */
+    /**
+     * `points-earned` {channel_id, point_gain{total_points, reason_code}, balance{balance}}, `points-spent`
+     * {balance{channel_id, balance}} (as TwitchChannelPointsMiner reads it), `claim-available` {claim{id, channel_id}}.
+     */
     private fun userPoints(type: String, userId: String, d: JsonObject): LiveEvent? = when (type) {
         "points-earned" -> {
             val gain = d.obj("point_gain")
@@ -466,6 +472,12 @@ object LiveEventParser {
             val amount = gain?.long("total_points")
             if (channel == null || amount == null) null
             else LiveEvent.PointsEarned(userId, channel, amount, gain.str("reason_code") ?: "UNKNOWN", d.obj("balance")?.long("balance"))
+        }
+        "points-spent" -> {
+            val left = d.obj("balance")
+            val channel = left?.str("channel_id") ?: d.str("channel_id")
+            val balance = left?.long("balance")
+            if (channel == null || balance == null) null else LiveEvent.PointsSpent(userId, channel, balance)
         }
         // The viewer's own redemptions in any channel (here, on Twitch's page, on another device).
         "reward-redeemed" -> d.obj("redemption")?.let { redemption(it.str("channel_id").orEmpty(), it, automatic = false) }

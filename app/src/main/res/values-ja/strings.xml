@@ -551,6 +551,7 @@
     <string name="streak_sheet_list_summary">配信中で未視聴ならお知らせかLurk、見逃した配信は救済</string>
     <string name="streak_sheet_lurk">自動Lurkのリスト</string>
     <string name="streak_sheet_lurk_summary">配信中は交代でバックグラウンドでLurk</string>
+    <string name="streak_missed_needs_exemption">次回からアプリが自動で視聴できるようにするには、電池の最適化から除外してください（設定 › 視聴ストリーク）。</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">以前のメッセージを読み込む</string>
@@ -1157,6 +1158,7 @@
     <string name="drops_farm_summary">自動Lurkがオンで枠が空いているとき、始めたキャンペーンが進むライブ中のチャンネルをLurkします。進まないチャンネルは別のものに替えます</string>
     <string name="drops_farm_needs_autolurk">使うには自動Lurk（ホームのメニュー）をオンにしてください。</string>
     <string name="autolurk_notify_text_drops">%1$sまで、消音・最低画質でドロップを集めています。</string>
+    <string name="drops_claim_failed">このドロップを受け取れませんでした。もう一度試すか、twitch.tvで受け取ってください。</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">%1$sのエモートを読み込めませんでした。あとでもう一度試します。</string>
@@ -1794,7 +1796,7 @@
     <string name="nav_minutes">%1$d分</string>
     <string name="nav_hours">%1$d時間</string>
     <string name="nav_quiet_hours">おやすみ時間</string>
-    <string name="nav_quiet_hours_summary">「通知しない」でも確認は続けるので、遅れて通知されることはありません。「確認しない」は最もバッテリーを節約します。終了後もまだライブのチャンネルは、そのとき通知されます。</string>
+    <string name="nav_quiet_hours_summary">「通知しない」でも確認は続けるので、遅れて通知されることはありません。「確認しない」は最もバッテリーを節約します。自動Lurkも待機し、終了後もまだライブのチャンネルは、そのとき通知されます。</string>
     <string name="nav_quiet_off">オフ</string>
     <string name="nav_quiet_silent">通知しない</string>
     <string name="nav_quiet_no_checks">確認しない</string>
@@ -2111,7 +2113,7 @@
     <string name="minutes_watched_summary">Twitch公式のプレーヤーと同じように、あなたのtwitch.tvアカウントが配信を視聴していることを1分に1回Twitchに伝えます。これにより視聴ストリークと視聴時間が数えられます。実際に再生されている間だけで、バックグラウンドのLurkとマルチビューも含みます。twitch.tvログインが必要です。</string>
     <string name="minutes_watched_no_login">送信するには、twitch.tvにログインしてください（設定の一番上）。</string>
     <string name="settings_page_scripts_summary">上級者向け：アプリ内のTwitchのページを変更するルール（uBlock Origin形式）</string>
-    <string name="scripts_explain">uBlock Originと同じく1行に1ルール：domain##+js(name, arguments)。アプリが表示するTwitchのページ（Twitchプレゼンス、チャンネルのページ、ボーナス受け取りのページ）の最初に実行され、ログインや支払いのページでは実行されません。内蔵：no-fetch-if、no-xhr-if、set-constant、abort-on-property-read。それ以外は下のリソースリストから読み込みます。</string>
+    <string name="scripts_explain">uBlock Originと同じく1行に1ルール：domain##+js(name, arguments)。ドメインのないルールはtwitch.tvでのみ実行されます。アプリが表示するTwitchのページ（Twitchプレゼンス、チャンネルのページ、ボーナス受け取りのページ）の最初に実行され、ログインや支払いのページでは実行されません。内蔵：no-fetch-if、no-xhr-if、set-constant、abort-on-property-read。それ以外は下のリソースリストから読み込みます。</string>
     <string name="scripts_warning">スクリプトは、ログイン中のTwitchのページで実行されます。信頼できるリストだけを追加してください。</string>
     <string name="scripts_rules">ルール</string>
     <string name="scripts_sources">リソースリスト（1行に1つのURL）</string>
@@ -2167,10 +2169,10 @@
     <string name="away_stop">停止（データなし）</string>
     <string name="away_same">アプリを離れるときと同じ</string>
     <string name="data_saver_action">モバイルデータ通信時</string>
-    <string name="data_saver_action_summary">モバイルデータと、そのほかの従量制の接続（テザリング、従量制に設定したWi-Fi）が対象です。</string>
+    <string name="data_saver_action_summary">モバイルデータと、そのほかの従量制の接続（テザリング、従量制に設定したWi-Fi）が対象です。「追加の制限なし」以外では、動画のダウンロードはWi-Fiを待ちます。</string>
     <string name="data_saver_off">追加の制限なし</string>
     <string name="data_saver_limit_action">帯域を制限</string>
-    <string name="data_saver_stop">配信を止める</string>
+    <string name="data_saver_stop">配信と動画を止める</string>
     <string name="data_saver_cut">接続を遮断</string>
     <string name="data_saver_limit">動画の上限</string>
     <string name="data_saver_limit_summary">プレーヤーはこのビットレート以下で再生します（マルチビューでは配信の間で分け合います）。モバイルデータでの画質の設定も、あわせて適用されます。</string>
@@ -2184,6 +2186,7 @@
     <string name="data_saver_paused_short">停止：モバイルデータ</string>
     <string name="data_saver_play_anyway">それでも再生</string>
     <string name="data_saver_stopped">モバイルデータのため停止しました</string>
+    <string name="playback_offline_stopped">10分間接続がないため、バッテリー節約のため配信を停止しました。</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Twitchプレゼンス</string>
@@ -2376,6 +2379,7 @@
     <string name="relogin_note_action">もう一度ログイン</string>
     <string name="relogin_web_expired_banner">twitch.tvログインの期限が切れたため、Turbo、サブスク、ビッツ、フォローが使えません。タップしてもう一度ログインしてください。</string>
     <string name="streak_chip_kept_now">ストリーク継続！%1$s</string>
+    <string name="relogin_other_account">別のアカウントです。切り替えるには、先に%1$sからログアウトし（メニュー › ログアウト）、もう一方のアカウントでログインしてください。</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">報酬</string>
@@ -2463,6 +2467,7 @@
     <string name="followed_categories_unfollow">カテゴリーのフォローを解除</string>
     <string name="followed_categories_alert_on">フォロー中のチャンネルがこれをプレイしたら通知</string>
     <string name="followed_categories_alert_off">このカテゴリーの通知を停止</string>
+    <string name="schedule_reminder_not_allowed">通知が許可されていないため、リマインダーが届きません。Androidの設定でUltravioletの通知を許可してください。</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">ライブからの遅れ</string>
@@ -2580,7 +2585,7 @@
     <string name="start_search_none">「%1$s」は見つかりませんでした。つづりを確認するか、名前の一部で検索してください。</string>
     <string name="tip_stats">ライブからどれくらい遅れているか気になりますか？プレーヤーの歯車から、遅延と統計を動画の下に表示できます。</string>
     <string name="log_out_title">ログアウトしますか？</string>
-    <string name="log_out_text">配信開始の通知がオフになり、視聴ストリークの記録と自動Lurkリストがこのデバイスから削除されます。ほかの設定と保存したチャンネルは残ります。</string>
+    <string name="log_out_text">配信開始の通知と配信のリマインダーがオフになります。視聴ストリークの記録、視聴統計、自動Lurkリスト、配信情報のプリセット、「探す」の「つながり」リストがこのデバイスから削除されます。コピーは設定 › バックアップと復元に残ります。ほかの設定と保存したチャンネルは残ります。</string>
     <string name="nav_bar_labels">タブバーの名前</string>
     <string name="nav_bar_labels_summary">各タブのアイコンの横に名前を表示します。全部が収まらないときは、開いているタブの名前だけを表示します。</string>
     <string name="settings_group_watching">視聴</string>
@@ -3115,10 +3120,10 @@
     <string name="autolurk_title">自動Lurk</string>
     <string name="autolurk_summary">ライブチャンネルをバックグラウンドで自動再生します。ミュート・最低画質で、停止できる通知が出ます。同時に2つまで（Twitchがそれ以上数えないため）、配信を見ている間は1つです。ストリークに必要な配信が先で、次に自動Lurkリストを順番に、それぞれ下の時間だけ再生します。ほかのアプリでの視聴がストリークに数えられるかは、Twitchは明らかにしていません。</string>
     <string name="autolurk_explain_title">アプリにバックグラウンドでのLurkを許可しますか？</string>
-    <string name="autolurk_explain_text">Androidでは、電池の最適化から除外したアプリだけが、タップなしで自動的に再生を始められます。次の画面でその許可を求めます。\n\n消費するもの：Lurkのたびに配信を最低画質で再生し（動画ありで1時間あたり約100～250 MB、チャンネルによる）、その間はデバイスの通信が続きます。選んだチャンネルが、まだ見ていないときに配信を始めるたびに行われます。Lurkは選んだ時間が過ぎると止まり、おやすみ時間中、電池残量が少ないとき、バックグラウンドのダウンロードがWi-Fiのみの場合のモバイルデータ通信中は行われません。\n\nストリークが続くかどうかはTwitch次第です。数え方も、ほかのアプリでの視聴が数えられるかも明らかにされていません。除外はAndroidのバッテリー設定でいつでも取り消せます。</string>
+    <string name="autolurk_explain_text">Androidでは、電池の最適化から除外したアプリだけが、タップなしで自動的に再生を始められます。次の画面でその許可を求めます。\n\n消費するもの：Lurkのたびに配信を最低画質で再生し（動画ありで1時間あたり約100～250 MB、チャンネルによる）、その間はデバイスの通信が続きます。選んだチャンネルが、まだ見ていないときに配信を始めるたびに行われます。Lurkは選んだ時間が過ぎると止まり、電池残量が少ないとき、「確認しない」に設定したおやすみ時間中、バックグラウンドのダウンロードがWi-Fiのみの場合のモバイルデータ通信中は始まりません。\n\nストリークが続くかどうかはTwitch次第です。数え方も、ほかのアプリでの視聴が数えられるかも明らかにされていません。除外はAndroidのバッテリー設定でいつでも取り消せます。</string>
     <string name="autolurk_explain_continue">続ける</string>
     <string name="autolurk_exempt_missing">電池の最適化から除外されていません。Lurkはアプリを開いている間だけ始まります。視聴ストリークのリストにあるチャンネルは、代わりにリマインダーが届きます。</string>
-    <string name="autolurk_notifications_missing">通知が許可されていません。Lurkは必ず通知を表示するため、始まりません。</string>
+    <string name="autolurk_notifications_missing">通知が許可されていません。Lurkは行われますが、表示はされず、アプリの外に停止ボタンもありません。</string>
     <string name="autolurk_exempt_fix">許可</string>
     <string name="autolurk_exempt_ok">電池の最適化から除外されています。アプリが自動でLurkを始められます。</string>
     <string name="autolurk_duration">Lurkする時間</string>

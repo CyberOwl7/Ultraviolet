@@ -3,6 +3,8 @@ package app.ultraviolet.downloads
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.StreamKey
 import androidx.media3.common.util.UnstableApi
@@ -19,9 +21,11 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.RestoredSound
+import app.ultraviolet.settings.DataSaver
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import app.ultraviolet.twitch.text
 import app.ultraviolet.ui.video.VideoRoute
@@ -31,6 +35,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -45,7 +51,7 @@ import javax.inject.Singleton
 /**
  * Past broadcasts and videos saved on the phone to watch offline (Media3's DownloadManager): one HLS quality of the
  * video, its segments in an app-private cache that nothing evicts, run by [VideoDownloadService] (a foreground
- * service with a progress notification; resumes after a restart through Android's job scheduler). The video
+ * service with a progress notification; [DownloadResumeWorker] goes on with them once a lost network is back). The video
  * player reads the same cache, so a finished download plays without a network and a partial one plays what it has.
  * Clips aren't offered (they are short MP4s, and Twitch keeps them).
  */
@@ -56,6 +62,7 @@ class VideoDownloads @Inject constructor(
     private val http: OkHttpClient,
     private val resolver: VideoPlaybackResolver,
     private val restoredSound: RestoredSound,
+    private val dataSaver: DataSaver,
     @AppScope private val scope: CoroutineScope,
 ) {
     /** A download and what the list shows about it. */
@@ -101,6 +108,7 @@ class VideoDownloads @Inject constructor(
     val manager: DownloadManager by lazy {
         DownloadManager(context, database, cache, downloadUpstream, Executors.newFixedThreadPool(2)).apply {
             maxParallelDownloads = 1
+            scope.launch(Dispatchers.Main) { followDataSaver(this@apply) }
             addListener(object : DownloadManager.Listener {
                 override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
                     if (finalException != null) DebugLog.warn("downloads", "Download stopped (${finalException.javaClass.simpleName})")
@@ -117,6 +125,40 @@ class VideoDownloads @Inject constructor(
                 }
             })
         }
+    }
+
+    /** Settings › Data saver, with anything set for mobile data: downloads wait for an unmetered network. */
+    private suspend fun followDataSaver(manager: DownloadManager) {
+        dataSaver.holdsDownloads.collect { hold ->
+            manager.requirements = Requirements(if (hold) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
+        }
+    }
+
+    /** Whenever the app comes on screen, downloads that were cut off (the app was ended, the phone restarted) go on. */
+    fun start() {
+        scope.launch(Dispatchers.Main) {
+            ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged().collect { shown ->
+                // (Without the folder nothing was ever downloaded.)
+                if (!shown || VideoDownloadService.running || !File(context.filesDir, "downloads").exists() || !unfinished()) return@collect
+                runCatching { DownloadService.start(context, VideoDownloadService::class.java) }
+            }
+        }
+    }
+
+    /** Whether there are downloads still to be loaded. Main thread. */
+    suspend fun unfinished(): Boolean {
+        val index = manager.downloadIndex
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                index.getDownloads(Download.STATE_QUEUED, Download.STATE_DOWNLOADING, Download.STATE_RESTARTING).use { it.count > 0 }
+            }.getOrDefault(false)
+        }
+    }
+
+    /** Whether all of video [id] is on the phone. Main thread. */
+    suspend fun isComplete(id: String): Boolean {
+        val index = manager.downloadIndex
+        return withContext(Dispatchers.IO) { runCatching { index.getDownload(id)?.state == Download.STATE_COMPLETED }.getOrDefault(false) }
     }
 
     private val _items = MutableStateFlow<List<Item>>(emptyList())

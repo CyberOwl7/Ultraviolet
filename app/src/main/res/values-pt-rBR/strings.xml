@@ -587,6 +587,7 @@
     <string name="streak_sheet_list_summary">Lembrete ou lurk quando estiver ao vivo e você não tiver assistido; lives perdidas são salvas</string>
     <string name="streak_sheet_lurk">Lista de auto-lurk</string>
     <string name="streak_sheet_lurk_summary">Lurk em segundo plano, por turnos, enquanto estiver ao vivo</string>
+    <string name="streak_missed_needs_exemption">Para o app assistir sozinho da próxima vez, exclua-o da otimização de bateria (Configurações › Sequência de lives).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">Carregar mensagens anteriores</string>
@@ -1263,6 +1264,7 @@
     <string name="drops_farm_summary">Enquanto o auto-lurk estiver ativado e houver uma vaga, faz lurk em um canal ao vivo que conta para uma campanha que você começou; se um não contar, é trocado por outro</string>
     <string name="drops_farm_needs_autolurk">Ative o auto-lurk (menu inicial) para isto funcionar.</string>
     <string name="autolurk_notify_text_drops">Ganhando drops, sem som na qualidade mais baixa, até %1$s.</string>
+    <string name="drops_claim_failed">Não foi possível coletar esse drop. Tente de novo ou colete em twitch.tv.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">Não foi possível carregar os emotes do %1$s. Nova tentativa mais tarde.</string>
@@ -1940,7 +1942,7 @@
     <string name="nav_minutes">%1$d min</string>
     <string name="nav_hours">%1$d h</string>
     <string name="nav_quiet_hours">Horário silencioso</string>
-    <string name="nav_quiet_hours_summary">“Sem notificações” continua verificando, então ninguém é avisado tarde. “Sem verificações” economiza mais bateria; os canais que ainda estiverem ao vivo depois são avisados então.</string>
+    <string name="nav_quiet_hours_summary">“Sem notificações” continua verificando, então ninguém é avisado tarde. “Sem verificações” economiza mais bateria: o auto-lurk também espera, e os canais que ainda estiverem ao vivo depois são avisados então.</string>
     <string name="nav_quiet_off">Desativado</string>
     <string name="nav_quiet_silent">Sem notificações</string>
     <string name="nav_quiet_no_checks">Sem verificações</string>
@@ -2263,7 +2265,7 @@
     <string name="minutes_watched_summary">Informa à Twitch uma vez por minuto que sua conta da twitch.tv assiste à live, como faz o player da Twitch, para que sequências e tempo assistido possam contar. Só enquanto uma live está mesmo tocando, incluindo lurks em segundo plano e multi-view. Precisa do login na twitch.tv.</string>
     <string name="minutes_watched_no_login">Entre na twitch.tv (no topo das Configurações) para isto enviar algo.</string>
     <string name="settings_page_scripts_summary">Para especialistas: regras que mudam as páginas da Twitch no app (no estilo do uBlock Origin)</string>
-    <string name="scripts_explain">Uma regra por linha, como no uBlock Origin: domínio##+js(nome, argumentos). Elas rodam no início das páginas da Twitch que o próprio app mostra (presença na Twitch, a página de um canal, a página do bônus), nunca em páginas de login ou pagamento. Embutidos: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; todo o resto vem de uma lista de recursos abaixo.</string>
+    <string name="scripts_explain">Uma regra por linha, como no uBlock Origin: domínio##+js(nome, argumentos). Uma regra sem domínio só roda em twitch.tv. Elas rodam no início das páginas da Twitch que o próprio app mostra (presença na Twitch, a página de um canal, a página do bônus), nunca em páginas de login ou pagamento. Embutidos: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; todo o resto vem de uma lista de recursos abaixo.</string>
     <string name="scripts_warning">Os scripts rodam nas páginas da Twitch com você conectado: adicione só listas em que confia.</string>
     <string name="scripts_rules">Regras</string>
     <string name="scripts_sources">Listas de recursos (uma URL por linha)</string>
@@ -2325,10 +2327,10 @@
     <string name="away_stop">Parar (sem dados)</string>
     <string name="away_same">Como ao sair do app</string>
     <string name="data_saver_action">Nos dados móveis</string>
-    <string name="data_saver_action_summary">Dados móveis e qualquer outra conexão limitada (um ponto de acesso, um Wi-Fi marcado como limitado).</string>
+    <string name="data_saver_action_summary">Dados móveis e qualquer outra conexão limitada (um ponto de acesso, um Wi-Fi marcado como limitado). Com qualquer opção além de “Nada mais”, os downloads de vídeos esperam o Wi-Fi.</string>
     <string name="data_saver_off">Nada mais</string>
     <string name="data_saver_limit_action">Limitar a banda</string>
-    <string name="data_saver_stop">Parar as lives</string>
+    <string name="data_saver_stop">Parar lives e vídeos</string>
     <string name="data_saver_cut">Cortar a conexão</string>
     <string name="data_saver_limit">Limite do vídeo</string>
     <string name="data_saver_limit_summary">O player não passa desta taxa de bits (o multi-view a divide entre suas lives). A qualidade para dados móveis vale além disso.</string>
@@ -2342,6 +2344,7 @@
     <string name="data_saver_paused_short">Parado: dados móveis</string>
     <string name="data_saver_play_anyway">Reproduzir mesmo assim</string>
     <string name="data_saver_stopped">Parado nos dados móveis</string>
+    <string name="playback_offline_stopped">Sem conexão há 10 minutos: a live foi parada para economizar bateria.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Presença na Twitch</string>
@@ -2542,6 +2545,7 @@
     <string name="relogin_note_action">Entrar de novo</string>
     <string name="relogin_web_expired_banner">Seu login na twitch.tv expirou, então Turbo, subs, Bits e follows não funcionam. Toque para entrar de novo.</string>
     <string name="streak_chip_kept_now">Sequência mantida! %1$s</string>
+    <string name="relogin_other_account">Essa é outra conta. Para trocar, saia primeiro de %1$s (Menu › Sair da conta) e depois entre com a outra.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Recompensas</string>
@@ -2629,6 +2633,7 @@
     <string name="followed_categories_unfollow">Deixar de seguir a categoria</string>
     <string name="followed_categories_alert_on">Avisar quando canais que sigo jogarem isto</string>
     <string name="followed_categories_alert_off">Parar os avisos desta categoria</string>
+    <string name="schedule_reminder_not_allowed">As notificações não são permitidas, então um lembrete não chega até você. Permita nas configurações do Android para o Ultraviolet.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">Atraso em relação ao vivo</string>
@@ -2754,7 +2759,7 @@
     <string name="start_search_none">Nada encontrado para “%1$s”. Confira a grafia ou tente parte do nome.</string>
     <string name="tip_stats">Quer saber o quanto você está atrás do ao vivo? A engrenagem no player mostra caixas de latência e estatísticas sob o vídeo.</string>
     <string name="log_out_title">Sair da conta?</string>
-    <string name="log_out_text">Os avisos de live são desligados, e suas sequências e a lista de auto-lurk são removidas deste aparelho. Suas outras configurações e canais salvos ficam.</string>
+    <string name="log_out_text">Os avisos de live e os lembretes de lives são desligados. Suas sequências, suas estatísticas, a lista de auto-lurk, as predefinições de informações da live e a lista “Rede” do Explorar são removidas deste aparelho; uma cópia fica em Configurações › Backup e restauração. Suas outras configurações e canais salvos ficam.</string>
     <string name="nav_bar_labels">Nomes na barra de abas</string>
     <string name="nav_bar_labels_summary">Mostra o nome de cada aba ao lado do ícone. Se não couberem todos, só a aba aberta mostra o nome.</string>
     <string name="settings_group_watching">Assistir</string>
@@ -3315,10 +3320,10 @@
     <string name="autolurk_title">Auto-lurk</string>
     <string name="autolurk_summary">Reproduz sozinho canais ao vivo em segundo plano, sem som e na menor qualidade, com uma notificação para parar: até dois de uma vez (a Twitch não conta mais que isso), um enquanto você assiste a uma live. Primeiro vêm as lives de que suas sequências ainda precisam, depois a lista de auto-lurk em rodízio, pelo tempo abaixo cada uma. A Twitch não diz se assistir em outros apps conta para uma sequência.</string>
     <string name="autolurk_explain_title">Deixar o app fazer lurk em segundo plano?</string>
-    <string name="autolurk_explain_text">O Android só deixa um app começar a reproduzir por conta própria, sem o seu toque, quando você o exclui da otimização de bateria. A próxima tela pede exatamente isso.\n\nO que custa: cada lurk reproduz uma live inteira na menor qualidade (cerca de 100–250 MB por hora com vídeo, conforme o canal) e mantém a rede do aparelho ativa enquanto dura, para cada canal escolhido que entra ao vivo sem você ter assistido. Os lurks param depois do tempo que você escolher e não rodam no horário silencioso, nem com pouca bateria, nem nos dados móveis enquanto os downloads em segundo plano são só no Wi-Fi.\n\nSe isso mantém sua sequência depende da Twitch: ela não diz como conta as sequências, nem se assistir em outro app conta. Você pode desfazer a exceção quando quiser nas configurações de bateria do Android.</string>
+    <string name="autolurk_explain_text">O Android só deixa um app começar a reproduzir por conta própria, sem o seu toque, quando você o exclui da otimização de bateria. A próxima tela pede exatamente isso.\n\nO que custa: cada lurk reproduz uma live inteira na menor qualidade (cerca de 100–250 MB por hora com vídeo, conforme o canal) e mantém a rede do aparelho ativa enquanto dura, para cada canal escolhido que entra ao vivo sem você ter assistido. Os lurks param depois do tempo que você escolher e não começam com pouca bateria, nem no horário silencioso com “Sem verificações”, nem nos dados móveis enquanto os downloads em segundo plano são só no Wi-Fi.\n\nSe isso mantém sua sequência depende da Twitch: ela não diz como conta as sequências, nem se assistir em outro app conta. Você pode desfazer a exceção quando quiser nas configurações de bateria do Android.</string>
     <string name="autolurk_explain_continue">Continuar</string>
     <string name="autolurk_exempt_missing">Não excluído da otimização de bateria: os lurks só começam com o app aberto. Para os canais da lista de sequências, você recebe o lembrete no lugar.</string>
-    <string name="autolurk_notifications_missing">As notificações não são permitidas: um lurk sempre mostra uma, então nenhum começa.</string>
+    <string name="autolurk_notifications_missing">As notificações não são permitidas: os lurks rodam mesmo assim, mas nada mostra isso e não há botão Parar fora do app.</string>
     <string name="autolurk_exempt_fix">Permitir</string>
     <string name="autolurk_exempt_ok">Excluído da otimização de bateria: o app pode começar lurks por conta própria.</string>
     <string name="autolurk_duration">Tempo de cada lurk</string>

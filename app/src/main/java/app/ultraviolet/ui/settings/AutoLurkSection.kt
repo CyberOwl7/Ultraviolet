@@ -36,6 +36,7 @@ import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.AutoLurkPrefs
 import app.ultraviolet.streaks.BackgroundLurk
 import app.ultraviolet.streaks.StreakWorker
+import app.ultraviolet.streaks.WatchStreaks
 import app.ultraviolet.ui.common.ChipChoices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -49,13 +50,19 @@ class AutoLurkViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val autoLurk: AutoLurk,
     private val lurk: BackgroundLurk,
+    private val streaks: WatchStreaks,
 ) : ViewModel() {
     val prefs = autoLurk.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, AutoLurkPrefs())
     fun exempt() = autoLurk.exempt()
-    /** Off also ends the lurks playing now, as the home screen menu's Stop does. */
+    /** On checks the channels right away, off also ends the lurks playing now: as the home screen menu does. */
     fun setEnabled(on: Boolean) = viewModelScope.launch {
         autoLurk.setEnabled(on)
-        if (!on) lurk.stopAll(remember = false)
+        if (on) {
+            streaks.scheduleWorker()
+            checkNow()
+        } else {
+            lurk.stopAll(remember = false)
+        }
     }
     fun setMinutes(m: Int) = viewModelScope.launch { autoLurk.setMinutes(m) }
 
@@ -68,7 +75,7 @@ class AutoLurkViewModel @Inject constructor(
 /**
  * Settings › Watch streak: the background lurk, on until turned off. Turning it back on asks for what Android wants
  * first ([LurkSetup]). Without the exemption from battery optimisation nothing starts while the app is closed (streak
- * channels get the reminder instead), without notifications nothing starts at all; a row says so.
+ * channels get the reminder instead), without notifications a lurk runs unseen; a row says so.
  */
 @Composable
 fun AutoLurkSettings(vm: AutoLurkViewModel = hiltViewModel()) {

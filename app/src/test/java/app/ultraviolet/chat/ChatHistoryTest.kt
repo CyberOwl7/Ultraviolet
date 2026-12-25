@@ -28,6 +28,12 @@ class ChatHistoryTest {
         assertEquals(listOf(true, true, false), merged.map { it.second })
     }
 
+    @Test fun `a timeout leaves what was said after it`() {
+        val timeout = ChatEvent.UserCleared("1", seconds = 60, atMillis = java.time.Instant.parse("2026-11-25T10:00:05Z").toEpochMilli())
+        val local = listOf(msg("a", "1", "2026-11-25T10:00:00Z") to false, msg("b", "1", "2026-11-25T10:02:00Z") to false)
+        assertEquals(listOf(true, false), ChatHistory.merge(local, listOf(timeout)).map { it.second })
+    }
+
     @Test fun `notices come along from the time of the messages shown`() {
         fun notice(id: String, at: String) = ChatEvent.Notice(
             id, "sub", "text", null, app.ultraviolet.twitch.chat.NoticeInfo(app.ultraviolet.twitch.chat.NoticeCategory.SUB, timestamp = at),

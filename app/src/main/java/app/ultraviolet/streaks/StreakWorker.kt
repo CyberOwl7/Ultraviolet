@@ -17,6 +17,7 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.notify.NotificationPrefs
+import app.ultraviolet.notify.QuietMode
 import app.ultraviolet.notify.canPostNotifications
 import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.notify.inQuietHours
@@ -24,6 +25,7 @@ import app.ultraviolet.notify.openInApp
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.getVideos
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.common.epochMillis
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -48,7 +50,7 @@ class StreakWorker @AssistedInject constructor(
     private val notificationPrefs: NotificationPrefs,
     private val lurk: BackgroundLurk,
     private val mutedChannels: app.ultraviolet.channels.MutedChannels,
-    private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
+    private val gql: ViewerGql,
     private val helix: app.ultraviolet.twitch.helix.HelixClient,
     private val saver: StreakSaver,
     private val autoLurk: AutoLurk,
@@ -78,11 +80,12 @@ class StreakWorker @AssistedInject constructor(
         // Only creator support may start a lurk while auto-lurk is off.
         val lurkable = if (lurkOn) null else setOfNotNull(creator?.id)
         val priorityIds = if (creator != null && support.priority) setOf(creator.id) else emptySet()
-        // The go-live notifications' quiet hours apply to reminders and to the background lurk (as the auto-lurk
-        // dialog says). A reminder held back now comes at the first check after them (the stream isn't marked as
-        // reminded), if it's still live and unwatched. Saves are muted: they go on.
+        // The go-live notifications' quiet hours hold back reminders: one comes at the first check after them (the
+        // stream isn't marked as reminded), if it's still live and unwatched. Lurks and saves are muted and go on, so a
+        // stream at night isn't lost; only "No checks" (least battery) holds back lurks too, as the auto-lurk dialog says.
         val notify = notificationPrefs.current()
         val quiet = notify.inQuietHours()
+        val mayLurk = !quiet || notify.quietMode != QuietMode.NoChecks
         val live = catching {
             directory.liveStreams(channels.map { it.id })
         }.orElse { e ->
@@ -94,19 +97,8 @@ class StreakWorker @AssistedInject constructor(
             // long outage could be hours away and a stream in between would not be seen live.
             return if (NEXT_WORK_NAME in tags || runAttemptCount >= MAX_RETRIES) Result.success() else Result.retry()
         }
-        // Missed streams first: saving one in the background is muted, so quiet hours don't hold that back. With
-        // auto-lurk on, missed streams are saved by themselves too (the auto-lurk list's as well as the streak list's);
-        // "Save missed streaks by themselves" is for the streak list.
         val liveIds = live.map { it.userId }.toSet()
         live.firstOrNull { it.userId == creator?.id }?.let { creatorSupport.sawLogin(it.userId, it.userLogin) }
-        // Creator support only lurks live streams: its missed ones aren't saved (unless the channel is on a list too).
-        listed.filter { it.id !in liveIds }.forEach {
-            // Past broadcasts are read once per channel and check (finding unseen streams, then picking what to save).
-            val archives = Archives(it.id)
-            unseen(it, archives)
-            confirmSave(it)
-            missed(it, (prefs.autoSave && it.id in streakIds) || lurkOn, quiet, told = it.id in streakIds, archives)
-        }
 
         // What each live stream needs for its streak (its restarts within 30 minutes are one stream, see StreakSession).
         val plans = live.map { stream ->
@@ -128,10 +120,30 @@ class StreakWorker @AssistedInject constructor(
             StreamPlan(stream, started, need, action)
         }
 
-        if (!quiet) lurkStep(plans, streakIds, lurkIds, priorityIds, lurkable)
+        // The live streams whose streak is still to keep come first: they can end any minute, and Android may stop the
+        // check while it still goes through a long list of offline channels.
+        val (atRisk, others) = plans.partition { it.need != StreakReminder.None }
+        if (mayLurk) lurkStep(atRisk, streakIds, lurkIds, priorityIds, lurkable)
+
+        // Then the missed streams, ahead of the lurks by turns, which would take the lane their saves need. Saving one in
+        // the background is muted, so quiet hours don't hold that back. With auto-lurk on, missed streams are saved by
+        // themselves too (the auto-lurk list's as well as the streak list's); "Save missed streaks by themselves" is for
+        // the streak list. Creator support only lurks live streams: its missed ones aren't saved (unless the channel is
+        // on a list too).
+        val offline = listed.filter { it.id !in liveIds }
+        val lastStreams = lastStreams(offline)
+        offline.forEach {
+            // Past broadcasts are read once per channel and check (finding unseen streams, then picking what to save).
+            val archives = Archives(it.id)
+            unseen(it, archives, lastStreams)
+            confirmSave(it)
+            missed(it, (prefs.autoSave && it.id in streakIds) || lurkOn, quiet, told = it.id in streakIds, archives)
+        }
+
+        if (mayLurk) lurkStep(others, streakIds, lurkIds, priorityIds, lurkable)
         // After the streaks and the auto-lurk list: a free lane (or a lurk by turns) can earn drops. Turned off, a
         // running drops lurk ends here too.
-        if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops } || (farm && !quiet && canNotify())) farmDrops(farm)
+        if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops } || (farm && mayLurk)) farmDrops(farm)
         val lurks = lurk.sessions.value
         val lurking = lurks.map { it.channelId }.toSet()
         // Background players busy with auto-lurk on: the streams still to keep are lurked in turn, not reminded.
@@ -142,7 +154,7 @@ class StreakWorker @AssistedInject constructor(
         var reminded = 0
         var rechecked = 0
         val muted = mutedChannels.current()
-        val stopped = streaks.lurkStopped()
+        val stopped = streaks.lurkStopped() + lurk.restingStreams()
         if (!quiet && canNotify()) {
             for (plan in plans) {
                 val stream = plan.stream
@@ -198,7 +210,7 @@ class StreakWorker @AssistedInject constructor(
     ) {
         // The user's own stream in the app isn't lurked as well: that lurk would end at once and the check run again, over and over.
         val plans = livePlans.filter { (lurkable == null || it.stream.userId in lurkable) && !player.userHas(it.stream.userLogin) }
-        if (!canNotify() || plans.isEmpty()) return
+        if (plans.isEmpty()) return
         val lurkedMs = streaks.lurked(plans.associate { it.stream.userId to it.stream.id })
         val candidates = plans.map { p ->
             LurkCandidate(
@@ -213,7 +225,7 @@ class StreakWorker @AssistedInject constructor(
             )
         }
         // In LurkPlan's order: a stream that can't be played (sub-only, an error…) doesn't hold up the others.
-        for (pick in LurkPlan.order(candidates, streaks.lurkStopped() + lurk.failedStreams())) {
+        for (pick in LurkPlan.order(candidates, streaks.lurkStopped() + lurk.failedStreams() + lurk.restingStreams())) {
             val slot = LurkPlan.slotFor(pick, lurk.running(), player.free(), priorityIds) ?: continue
             val plan = plans.first { it.stream.userId == pick.candidate.channelId }
             val replace = (slot as? LurkSlot.Replace)?.channelIds.orEmpty()
@@ -242,20 +254,42 @@ class StreakWorker @AssistedInject constructor(
     }
 
     /**
-     * [channel] is offline: a stream it had since the last check that the check never saw live (Android holds
-     * WorkManager back for a long while in Doze, so a short stream can fall between two checks) is found from its past
-     * broadcast and becomes its latest session, so [missed] can still save it (or Twitch's answer says it's kept).
+     * The last stream of each of [offline] (one request for all of them), so that only a channel that streamed since the
+     * last check costs more requests. Null: Twitch's website didn't say; then every channel's past broadcasts are read.
      */
-    private suspend fun unseen(channel: StreakChannel, archives: Archives) {
+    private suspend fun lastStreams(offline: List<StreakChannel>): Map<String, ViewerGql.LastStream>? {
+        if (offline.isEmpty()) return emptyMap()
+        return catching { gql.lastStreams(offline.map { it.id }) }.orElse { e ->
+            DebugLog.warn("streaks", "Last streams not available (${e.javaClass.simpleName})")
+            null
+        }
+    }
+
+    /**
+     * [channel] is offline: a stream it had since the last check that the check never saw live (Android holds
+     * WorkManager back for a long while in Doze, so a short stream can fall between two checks) is found from Twitch's
+     * [lastStreams] and its past broadcast, and becomes its latest session, so [missed] can still save it (or Twitch's
+     * answer says it's kept). A channel that keeps no past broadcasts is found too, only without its stream's end.
+     */
+    private suspend fun unseen(channel: StreakChannel, archives: Archives, lastStreams: Map<String, ViewerGql.LastStream>?) {
         val seen = streaks.session(channel.id)
         // A channel never seen live (just picked): only with Twitch's answer to go by, not to save (or tell about) a
         // stream the user may well have watched elsewhere.
         if (seen == null && !gql.hasLogin) return
-        val newest = archives.get()?.firstOrNull() ?: return
-        val created = epochMillis(newest.createdAt) ?: return
-        val found = StreakSession.fromVod(seen, newest.streamId, created, StreakSession.parseDuration(newest.duration), System.currentTimeMillis()) ?: return
+        val now = System.currentTimeMillis()
+        val last = lastStreams?.let { it[channel.id] ?: return }
+        val started = last?.let { epochMillis(it.startedAt) ?: return }
+        if (last != null && started != null && !StreakSession.unseen(seen, last.id, started, now)) return
+        val videos = archives.get() ?: return
+        val video = if (last == null) videos.firstOrNull() else videos.firstOrNull { it.streamId == last.id }
+        val found = when {
+            video != null -> StreakSession.fromVod(seen, video.streamId, epochMillis(video.createdAt) ?: return, StreakSession.parseDuration(video.duration), now)
+            last != null && started != null -> StreakSession.fromVod(seen, last.id, started, durationMs = 0, now)
+            else -> null
+        } ?: return
         if (streaks.adoptUnseen(channel.id, seen, found)) {
-            DebugLog.log("streaks", "Found a stream the check never saw live (from its past broadcast): checking it for the streak")
+            val from = if (video != null) "from its past broadcast" else "it has no past broadcast"
+            DebugLog.log("streaks", "Found a stream the check never saw live ($from): checking it for the streak")
         }
     }
 
@@ -316,6 +350,8 @@ class StreakWorker @AssistedInject constructor(
         }
         // Picked on an earlier check (held back by quiet hours or the notification permission), or found now.
         val target = missed.videoId?.let(SaveTarget::decode) ?: missedTarget(channel, missed.session, status.streamId, archives) ?: return
+        val toldEarly = streaks.missedToldEarly(channel.id, status.streamId)
+        var needsExemption = false
         // A background save that failed its last try isn't started again: the user is told instead.
         if (autoSave && !missed.saveFailed) {
             if (saver.tryStart(channel.id, { displayName(channel) }, status.streamId, target)) {
@@ -323,15 +359,21 @@ class StreakWorker @AssistedInject constructor(
                 return
             }
             // Not now (the lanes are busy lurking, low battery…): tried again on the next check, and only told once
-            // the window is closing. Telling marks it done, so it mustn't come before the save had its chances.
-            if (status.deadlineMillis - System.currentTimeMillis() > TELL_BEFORE_DEADLINE_MS) return
+            // the window is closing. Telling marks it done, so it mustn't come before the save had its chances. Without
+            // the battery exemption every check would be refused: the user is told right away, and the save still
+            // starts should Android allow it later.
+            if (status.deadlineMillis - System.currentTimeMillis() > TELL_BEFORE_DEADLINE_MS) {
+                needsExemption = player.needsExemption()
+                if (!needsExemption || toldEarly) return
+            }
         }
         if (!told) {
             // Only on the auto-lurk list: no notification; tried again on the next check while it can be saved.
             return
         }
         if (quiet || !canNotify()) return // told after quiet hours, if still in time
-        streaks.setMissedTold(channel.id, status.streamId)
+        if (needsExemption) streaks.setMissedToldEarly(channel.id, status.streamId) else streaks.setMissedTold(channel.id, status.streamId)
+        if (toldEarly && !needsExemption && !missed.saveFailed) return // said before
         if (channel.id in mutedChannels.current()) return
         val context = applicationContext
         ensureNotificationChannel(context, CHANNEL_ID, R.string.streak_channel_name)
@@ -339,11 +381,12 @@ class StreakWorker @AssistedInject constructor(
         val time = app.ultraviolet.settings.AppDateTime.time(context, d)
         val until = if (android.text.format.DateUtils.isToday(d)) time else app.ultraviolet.settings.AppDateTime.dayAndDate(context, d) + " " + time
         val clips = target is SaveTarget.Clips // no past broadcast: one of its clips, watched to its end
-        val text = if (status.count != null) {
+        val howTo = if (status.count != null) {
             context.resources.getQuantityString(if (clips) R.plurals.streak_missed_text_clip else R.plurals.streak_missed_text, status.count, status.count, until)
         } else {
             context.getString(if (clips) R.string.streak_missed_text_clip_unknown else R.string.streak_missed_text_unknown, until)
         }
+        val text = if (needsExemption) howTo + "\n" + context.getString(R.string.streak_missed_needs_exemption) else howTo
         val open = openInApp(context, target.url(channel.login), ("missed:" + channel.login).hashCode())
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)

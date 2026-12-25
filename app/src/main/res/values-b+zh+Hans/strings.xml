@@ -551,6 +551,7 @@
     <string name="streak_sheet_list_summary">开播而你未观看时提醒或挂机；错过的直播会补救</string>
     <string name="streak_sheet_lurk">自动挂机列表</string>
     <string name="streak_sheet_lurk_summary">直播期间轮流在后台挂机</string>
+    <string name="streak_missed_needs_exemption">若要让应用下次自行观看，请将其排除在电池优化之外（设置 › 连续观看）。</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">加载更早的消息</string>
@@ -1157,6 +1158,7 @@
     <string name="drops_farm_summary">自动挂机开启且有空位时，为能推进你已开始活动的直播频道挂机；无法推进的频道会换成另一个</string>
     <string name="drops_farm_needs_autolurk">需要开启自动挂机（主页菜单）才能运行。</string>
     <string name="autolurk_notify_text_drops">正在以最低画质静音获取掉宝，直到 %1$s。</string>
+    <string name="drops_claim_failed">无法领取该掉宝。请重试，或在 twitch.tv 上领取。</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">无法加载 %1$s 表情。稍后会重试。</string>
@@ -1794,7 +1796,7 @@
     <string name="nav_minutes">%1$d 分钟</string>
     <string name="nav_hours">%1$d 小时</string>
     <string name="nav_quiet_hours">静默时段</string>
-    <string name="nav_quiet_hours_summary">“不通知”仍会检查，因此不会有迟来的通知。“不检查”最省电；时段结束后仍在直播的频道会在那时通知。</string>
+    <string name="nav_quiet_hours_summary">“不通知”仍会检查，因此不会有迟来的通知。“不检查”最省电：自动挂机也会等待，时段结束后仍在直播的频道会在那时通知。</string>
     <string name="nav_quiet_off">关闭</string>
     <string name="nav_quiet_silent">不通知</string>
     <string name="nav_quiet_no_checks">不检查</string>
@@ -2111,7 +2113,7 @@
     <string name="minutes_watched_summary">像 Twitch 自己的播放器一样，每分钟告诉 Twitch 一次你的 twitch.tv 账号正在观看直播，让连续观看和观看时长可以计入。仅在直播真正播放时发送，包括后台挂机和多画面。需要 twitch.tv 登录。</string>
     <string name="minutes_watched_no_login">登录 twitch.tv（在设置顶部）后才会发送内容。</string>
     <string name="settings_page_scripts_summary">供专业用户使用：更改应用内 Twitch 页面的规则（uBlock Origin 风格）</string>
-    <string name="scripts_explain">与 uBlock Origin 相同，每行一条规则：domain##+js(name, arguments)。规则在应用自己显示的 Twitch 页面（Twitch 在线状态、频道页面、奖励领取页面）开始时运行，绝不在登录或付款页面运行。内置：no-fetch-if、no-xhr-if、set-constant、abort-on-property-read；其他则来自下方的资源列表。</string>
+    <string name="scripts_explain">与 uBlock Origin 相同，每行一条规则：domain##+js(name, arguments)。没有域名的规则只在 twitch.tv 上运行。规则在应用自己显示的 Twitch 页面（Twitch 在线状态、频道页面、奖励领取页面）开始时运行，绝不在登录或付款页面运行。内置：no-fetch-if、no-xhr-if、set-constant、abort-on-property-read；其他则来自下方的资源列表。</string>
     <string name="scripts_warning">脚本会在你已登录的 Twitch 页面上运行：只添加你信任的列表。</string>
     <string name="scripts_rules">规则</string>
     <string name="scripts_sources">资源列表（每行一个网址）</string>
@@ -2167,10 +2169,10 @@
     <string name="away_stop">停止（不用流量）</string>
     <string name="away_same">与离开应用时相同</string>
     <string name="data_saver_action">使用移动数据时</string>
-    <string name="data_saver_action_summary">移动数据和其他任何按流量计费的连接（热点、标为按流量计费的 Wi-Fi）。</string>
+    <string name="data_saver_action_summary">移动数据和其他任何按流量计费的连接（热点、标为按流量计费的 Wi-Fi）。只要选择的不是“不作额外限制”，视频下载就会等待 Wi-Fi。</string>
     <string name="data_saver_off">不作额外限制</string>
     <string name="data_saver_limit_action">限制带宽</string>
-    <string name="data_saver_stop">停止直播</string>
+    <string name="data_saver_stop">停止直播和视频</string>
     <string name="data_saver_cut">切断连接</string>
     <string name="data_saver_limit">视频上限</string>
     <string name="data_saver_limit_summary">播放器会保持在此码率或以下（多画面由各场直播分摊）。移动数据画质设置仍会同时生效。</string>
@@ -2184,6 +2186,7 @@
     <string name="data_saver_paused_short">已停止：移动数据</string>
     <string name="data_saver_play_anyway">仍要播放</string>
     <string name="data_saver_stopped">因使用移动数据而停止</string>
+    <string name="playback_offline_stopped">已有 10 分钟没有网络连接，为节省电量已停止直播。</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Twitch 在线状态</string>
@@ -2376,6 +2379,7 @@
     <string name="relogin_note_action">重新登录</string>
     <string name="relogin_web_expired_banner">你的 twitch.tv 登录已过期，因此 Turbo、订阅、Bits 和关注无法使用。点按以重新登录。</string>
     <string name="streak_chip_kept_now">连续观看已保持！%1$s</string>
+    <string name="relogin_other_account">这是另一个账号。要切换，请先退出 %1$s（菜单 › 退出登录），再用另一个账号登录。</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">奖励</string>
@@ -2463,6 +2467,7 @@
     <string name="followed_categories_unfollow">取消关注分类</string>
     <string name="followed_categories_alert_on">关注的频道玩这个时提醒我</string>
     <string name="followed_categories_alert_off">停止此分类的提醒</string>
+    <string name="schedule_reminder_not_allowed">未允许通知，因此提醒无法送达。请在 Android 设置中为 Ultraviolet 允许通知。</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">直播延迟</string>
@@ -2580,7 +2585,7 @@
     <string name="start_search_none">未找到“%1$s”。请检查拼写，或尝试输入部分名称。</string>
     <string name="tip_stats">想知道你比直播落后多少吗？播放器上的齿轮可在视频下方显示延迟和统计框。</string>
     <string name="log_out_title">要退出登录吗？</string>
-    <string name="log_out_text">开播通知将关闭，你的连续观看记录和自动挂机列表将从此设备中移除。其他设置和已保存的频道会保留。</string>
+    <string name="log_out_text">开播通知和直播提醒将关闭。你的连续观看记录、观看统计、自动挂机列表、直播信息预设以及“浏览”中的“人脉”列表将从此设备中移除；副本会保留在设置 › 备份与恢复中。其他设置和已保存的频道会保留。</string>
     <string name="nav_bar_labels">标签栏上显示名称</string>
     <string name="nav_bar_labels_summary">在每个标签的图标旁显示名称。放不下时，只有当前标签显示名称。</string>
     <string name="settings_group_watching">观看</string>
@@ -3115,10 +3120,10 @@
     <string name="autolurk_title">自动挂机</string>
     <string name="autolurk_summary">自动在后台播放直播频道，静音并使用最低画质，并显示可停止它的通知：最多同时两场（Twitch 不会计入更多），你观看直播时为一场。先播放你的连续观看所需的直播，再轮流播放自动挂机列表，每场播放下方设定的时间。Twitch 没有说明在其他应用中观看是否计入连续观看。</string>
     <string name="autolurk_explain_title">要让应用在后台挂机吗？</string>
-    <string name="autolurk_explain_text">只有将应用排除在电池优化之外，Android 才允许它在你未点按的情况下自行开始播放。下一个页面请求的正是这一点。\n\n代价：每次挂机都会以最低画质播放整场直播（带视频时每小时约 100–250 MB，视频道而定），并在运行期间保持设备联网；每个选定的频道在你未观看时开播，都会如此。挂机会在你设定的时间后停止，在静默时段、电量不足，以及后台下载仅限 Wi-Fi 而使用移动数据时不会运行。\n\n能否保持连续观看由 Twitch 决定：它没有说明如何计算，也没有说明在其他应用中观看是否计入。你可以随时在 Android 的电池设置中撤销此例外。</string>
+    <string name="autolurk_explain_text">只有将应用排除在电池优化之外，Android 才允许它在你未点按的情况下自行开始播放。下一个页面请求的正是这一点。\n\n代价：每次挂机都会以最低画质播放整场直播（带视频时每小时约 100–250 MB，视频道而定），并在运行期间保持设备联网；每个选定的频道在你未观看时开播，都会如此。挂机会在你设定的时间后停止，在电量不足、设为“不检查”的静默时段，以及后台下载仅限 Wi-Fi 而使用移动数据时不会开始。\n\n能否保持连续观看由 Twitch 决定：它没有说明如何计算，也没有说明在其他应用中观看是否计入。你可以随时在 Android 的电池设置中撤销此例外。</string>
     <string name="autolurk_explain_continue">继续</string>
     <string name="autolurk_exempt_missing">未排除在电池优化之外：只有在应用打开时才会开始挂机。对于连续观看列表中的频道，你会改为收到提醒。</string>
-    <string name="autolurk_notifications_missing">未允许通知：挂机必须显示通知，因此不会开始。</string>
+    <string name="autolurk_notifications_missing">未允许通知：挂机仍会运行，但不会有任何显示，应用之外也没有停止按钮。</string>
     <string name="autolurk_exempt_fix">允许</string>
     <string name="autolurk_exempt_ok">已排除在电池优化之外：应用可以自行开始挂机。</string>
     <string name="autolurk_duration">挂机时长</string>

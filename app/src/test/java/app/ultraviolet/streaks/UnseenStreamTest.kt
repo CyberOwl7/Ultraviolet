@@ -1,7 +1,9 @@
 package app.ultraviolet.streaks
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UnseenStreamTest {
@@ -25,6 +27,14 @@ class UnseenStreamTest {
     @Test fun `a restart within the gap is the same stream for the streak`() {
         val start = 50 * hour + 10 * 60_000L
         assertEquals(StreakSession(10 * hour, start + hour, listOf("s1", "s2")), StreakSession.fromVod(seen, "s2", start, hour, now))
+    }
+
+    @Test fun `only a stream the check hasn't seen and may still save is worth reading about`() {
+        assertTrue(StreakSession.unseen(seen, "s2", 60 * hour, now))
+        assertTrue(StreakSession.unseen(null, "s2", 60 * hour, now))
+        assertFalse(StreakSession.unseen(seen, "s1", 60 * hour, now))
+        assertFalse(StreakSession.unseen(seen, "s0", 40 * hour, now))
+        assertFalse(StreakSession.unseen(null, "s2", 60 * hour, 60 * hour + 48 * hour + StreakStatus.RECOVERY_MS + 1))
     }
 
     @Test fun `nothing new - known, older than the last sighting, past saving, or no stream`() {

@@ -172,6 +172,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             if (activity?.isChangingConfigurations != true) {
                 host.close()
                 host.channelScreens.clear()
+                host.screens.viewModelStore.clear() // or the old account's screens go on loading, a stream manager's sockets stay up
             }
         }
     }
@@ -343,106 +344,109 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
         LocalPlayer provides player, LocalAppActions provides actions, LocalMiniDock provides dock, LocalUriHandler provides links,
     ) {
         Box(Modifier.fillMaxSize()) {
-            NavHost(
-                nav,
-                startDestination = FollowingRoute,
-                // Opaque, in the Surface's own colour: the presence page sits behind the NavHost (PresenceLayer), and
-                // screens with see-through parts (the channel screen's chat) showed it through them.
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-                enterTransition = motion.enter,
-                exitTransition = motion.exit,
-                popEnterTransition = motion.popEnter,
-                popExitTransition = motion.popExit,
-            ) {
-                // The start screen: Following / Browse / Moderation pages (ui/home).
-                cardScreen<FollowingRoute> {
-                    HomeScreen(
-                        guest = guest,
-                        openChannel = actions.openChannel,
-                        openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
-                        openModeration = { nav.navigate(ModerationRoute) { launchSingleTop = true } },
-                        openModChannel = { nav.navigate(ModChannelRoute(it.id, it.login, it.name)) { launchSingleTop = true } },
-                        openStreamManager = { nav.navigate(StreamManagerRoute) { launchSingleTop = true } },
-                        openCategory = { actions.openCategory(it.id, it.name) },
-                        openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
-                    )
-                }
-                cardScreen<MultiViewRoute> {
-                    MultiViewScreen(
-                        onBack = { nav.popBackStack() },
-                        openChannel = { navigateToChannel(nav, it) },
-                    )
-                }
-                cardScreen<CategoryRoute> { CategoryScreen(onBack = { nav.popBackStack() }, openChannel = actions.openChannel) }
-                cardScreen<ChannelPageRoute> { ChannelPageScreen(it.toRoute(), onBack = { nav.popBackStack() }) }
-                cardScreen<ChannelProfileRoute> { ChannelProfileScreen(onBack = { nav.popBackStack() }) }
-                cardScreen<VideoRoute> { VideoPlayerScreen(onBack = { nav.popBackStack() }) }
-                cardScreen<CatchUpRoute> { app.ultraviolet.ui.catchup.CatchUpScreen(onBack = { nav.popBackStack() }) }
-                cardScreen<ReloginRoute> { ReloginScreen(onDone = { nav.popBackStack() }) }
-                cardScreen<DebugRoute> { DebugScreen(onBack = { nav.popBackStack() }) }
-                cardScreen<TwitchCheckRoute> { TwitchCheckScreen(onBack = { nav.popBackStack() }) }
-                moderationGraph(nav)
-                streamManagerGraph(nav)
-                cardScreen<SettingsRoute> {
-                    SettingsScreen(
-                        onBack = { nav.popBackStack() },
-                        openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
-                    )
-                }
-                cardScreen<WebLoginRoute> { WebLoginScreen(onDone = { nav.popBackStack() }) }
-                cardScreen<ChannelRoute>(
-                    // twitch.tv/<channel> links (from notifications, or shared links when enabled in Android's
-                    // "Open by default" settings) open the channel here.
-                    deepLinks = TWITCH_HOSTS.map { host -> navDeepLink<ChannelRoute>(basePath = "https://$host") },
-                    fromBottom = true,
-                ) { screen ->
-                    // Its view models outlive the screen while its stream plays on in the mini player or PiP, so
-                    // chat stays connected and picks up where it was when the screen opens again (ChannelScreenStores).
-                    val owner = remember(screen) { host.channelScreens.owner(screen, screen.toRoute<ChannelRoute>().login, host.channel.value?.login) }
-                    val channelScreen = @Composable {
-                        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                            ChannelScreen(
-                                guest = guest,
-                                onBack = { if (!nav.popBackStack()) nav.navigate(FollowingRoute) },
-                                openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
-                            )
-                        }
+            // Remembered by the navigation for all of its screens; each screen then has its own owner.
+            CompositionLocalProvider(LocalViewModelStoreOwner provides host.screens) {
+                NavHost(
+                    nav,
+                    startDestination = FollowingRoute,
+                    // Opaque, in the Surface's own colour: the presence page sits behind the NavHost (PresenceLayer), and
+                    // screens with see-through parts (the channel screen's chat) showed it through them.
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+                    enterTransition = motion.enter,
+                    exitTransition = motion.exit,
+                    popEnterTransition = motion.popEnter,
+                    popExitTransition = motion.popExit,
+                ) {
+                    // The start screen: Following / Browse / Moderation pages (ui/home).
+                    cardScreen<FollowingRoute> {
+                        HomeScreen(
+                            guest = guest,
+                            openChannel = actions.openChannel,
+                            openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
+                            openModeration = { nav.navigate(ModerationRoute) { launchSingleTop = true } },
+                            openModChannel = { nav.navigate(ModChannelRoute(it.id, it.login, it.name)) { launchSingleTop = true } },
+                            openStreamManager = { nav.navigate(StreamManagerRoute) { launchSingleTop = true } },
+                            openCategory = { actions.openCategory(it.id, it.name) },
+                            openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
+                        )
                     }
-                    // Wide windows (tablets, unfolded foldables on their side): the start screen stays beside the
-                    // channel, with its own view models (the start screen's back stack entry); a channel opened from
-                    // it takes the current channel's place.
-                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val homeEntry = remember(nav, screen) { runCatching { nav.getBackStackEntry<FollowingRoute>() }.getOrNull() }
-                        if (!inPip && homeEntry != null && maxWidth >= SIDE_PANE_MIN_WIDTH && maxHeight >= SIDE_PANE_MIN_HEIGHT) {
-                            val sideOpen = remember(nav, actions) {
-                                { login: String ->
-                                    host.warm(login)
-                                    val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
-                                    if (!top.equals(login, ignoreCase = true)) nav.navigate(ChannelRoute(login)) { popUpTo<ChannelRoute> { inclusive = true } }
-                                }
+                    cardScreen<MultiViewRoute> {
+                        MultiViewScreen(
+                            onBack = { nav.popBackStack() },
+                            openChannel = { navigateToChannel(nav, it) },
+                        )
+                    }
+                    cardScreen<CategoryRoute> { CategoryScreen(onBack = { nav.popBackStack() }, openChannel = actions.openChannel) }
+                    cardScreen<ChannelPageRoute> { ChannelPageScreen(it.toRoute(), onBack = { nav.popBackStack() }) }
+                    cardScreen<ChannelProfileRoute> { ChannelProfileScreen(onBack = { nav.popBackStack() }) }
+                    cardScreen<VideoRoute> { VideoPlayerScreen(onBack = { nav.popBackStack() }) }
+                    cardScreen<CatchUpRoute> { app.ultraviolet.ui.catchup.CatchUpScreen(onBack = { nav.popBackStack() }) }
+                    cardScreen<ReloginRoute> { ReloginScreen(onDone = { nav.popBackStack() }) }
+                    cardScreen<DebugRoute> { DebugScreen(onBack = { nav.popBackStack() }) }
+                    cardScreen<TwitchCheckRoute> { TwitchCheckScreen(onBack = { nav.popBackStack() }) }
+                    moderationGraph(nav)
+                    streamManagerGraph(nav)
+                    cardScreen<SettingsRoute> {
+                        SettingsScreen(
+                            onBack = { nav.popBackStack() },
+                            openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
+                        )
+                    }
+                    cardScreen<WebLoginRoute> { WebLoginScreen(onDone = { nav.popBackStack() }) }
+                    cardScreen<ChannelRoute>(
+                        // twitch.tv/<channel> links (from notifications, or shared links when enabled in Android's
+                        // "Open by default" settings) open the channel here.
+                        deepLinks = TWITCH_HOSTS.map { host -> navDeepLink<ChannelRoute>(basePath = "https://$host") },
+                        fromBottom = true,
+                    ) { screen ->
+                        // Its view models outlive the screen while its stream plays on in the mini player or PiP, so
+                        // chat stays connected and picks up where it was when the screen opens again (ChannelScreenStores).
+                        val owner = remember(screen) { host.channelScreens.owner(screen, screen.toRoute<ChannelRoute>().login, host.channel.value?.login) }
+                        val channelScreen = @Composable {
+                            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                                ChannelScreen(
+                                    guest = guest,
+                                    onBack = { if (!nav.popBackStack()) nav.navigate(FollowingRoute) },
+                                    openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
+                                )
                             }
-                            val sideActions = remember(actions, sideOpen) { actions.copy(openChannel = sideOpen) }
-                            androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-                                CompositionLocalProvider(LocalViewModelStoreOwner provides homeEntry, LocalAppActions provides sideActions) {
-                                    Box(Modifier.width(SIDE_PANE_WIDTH).fillMaxHeight()) {
-                                        HomeScreen(
-                                            guest = guest,
-                                            openChannel = sideOpen,
-                                            openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
-                                            openModeration = { nav.navigate(ModerationRoute) { launchSingleTop = true } },
-                                            openModChannel = { nav.navigate(ModChannelRoute(it.id, it.login, it.name)) { launchSingleTop = true } },
-                                            openStreamManager = { nav.navigate(StreamManagerRoute) { launchSingleTop = true } },
-                                            openCategory = { actions.openCategory(it.id, it.name) },
-                                            openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
-                                            sidePane = true,
-                                        )
+                        }
+                        // Wide windows (tablets, unfolded foldables on their side): the start screen stays beside the
+                        // channel, with its own view models (the start screen's back stack entry); a channel opened from
+                        // it takes the current channel's place.
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val homeEntry = remember(nav, screen) { runCatching { nav.getBackStackEntry<FollowingRoute>() }.getOrNull() }
+                            if (!inPip && homeEntry != null && maxWidth >= SIDE_PANE_MIN_WIDTH && maxHeight >= SIDE_PANE_MIN_HEIGHT) {
+                                val sideOpen = remember(nav, actions) {
+                                    { login: String ->
+                                        host.warm(login)
+                                        val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+                                        if (!top.equals(login, ignoreCase = true)) nav.navigate(ChannelRoute(login)) { popUpTo<ChannelRoute> { inclusive = true } }
                                     }
                                 }
-                                androidx.compose.material3.VerticalDivider()
-                                Box(Modifier.weight(1f).fillMaxHeight()) { channelScreen() }
+                                val sideActions = remember(actions, sideOpen) { actions.copy(openChannel = sideOpen) }
+                                androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+                                    CompositionLocalProvider(LocalViewModelStoreOwner provides homeEntry, LocalAppActions provides sideActions) {
+                                        Box(Modifier.width(SIDE_PANE_WIDTH).fillMaxHeight()) {
+                                            HomeScreen(
+                                                guest = guest,
+                                                openChannel = sideOpen,
+                                                openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
+                                                openModeration = { nav.navigate(ModerationRoute) { launchSingleTop = true } },
+                                                openModChannel = { nav.navigate(ModChannelRoute(it.id, it.login, it.name)) { launchSingleTop = true } },
+                                                openStreamManager = { nav.navigate(StreamManagerRoute) { launchSingleTop = true } },
+                                                openCategory = { actions.openCategory(it.id, it.name) },
+                                                openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
+                                                sidePane = true,
+                                            )
+                                        }
+                                    }
+                                    androidx.compose.material3.VerticalDivider()
+                                    Box(Modifier.weight(1f).fillMaxHeight()) { channelScreen() }
+                                }
+                            } else {
+                                channelScreen()
                             }
-                        } else {
-                            channelScreen()
                         }
                     }
                 }

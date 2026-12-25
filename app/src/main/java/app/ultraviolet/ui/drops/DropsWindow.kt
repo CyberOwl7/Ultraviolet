@@ -88,6 +88,7 @@ class DropsViewModel @Inject constructor(
     val drops: Drops,
     private val playback: PlaybackSettings,
     autoLurk: app.ultraviolet.streaks.AutoLurk,
+    private val lurk: app.ultraviolet.streaks.BackgroundLurk,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
     val settings: StateFlow<DropsSettings> = drops.prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, DropsSettings())
@@ -113,6 +114,8 @@ class DropsViewModel @Inject constructor(
         if (on) {
             app.ultraviolet.streaks.StreakWorker.schedule(context, true)
             app.ultraviolet.streaks.StreakWorker.runSoon(context)
+        } else {
+            lurk.stopDrops()
         }
     }
 }

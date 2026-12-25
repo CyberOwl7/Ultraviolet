@@ -146,6 +146,44 @@ class EventSubClientTest {
     }
 
     @Test
+    fun `a subscription still being created when Twitch moves the socket is asked for on the new session`() = runBlocking {
+        val moved = CountDownLatch(1)
+        val onNew = CompletableDeferred<String>()
+        fun socket(onOpen: (WebSocket) -> Unit) = MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) = onOpen(webSocket)
+        }).build()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.url.encodedPath == "/ws" -> socket { serverSocket = it; it.send(Fixtures.welcome("s-1")) }
+                request.url.encodedPath == "/moved" -> socket { it.send(Fixtures.welcome("s-2")); moved.countDown() }
+                request.method == "DELETE" -> MockResponse.Builder().code(204).build()
+                request.method == "GET" -> MockResponse.Builder().code(200).body("""{"data":[],"pagination":{}}""").build()
+                else -> {
+                    val body = request.body!!.utf8()
+                    val type = Regex("\"type\":\"([^\"]+)\"").find(body)!!.groupValues[1]
+                    if ("s-2" in body) onNew.complete(type) else {
+                        val url = server.url("/moved").toString().replace("http", "ws")
+                        serverSocket!!.send(
+                            """{"metadata":{"message_id":"r","message_type":"session_reconnect","message_timestamp":"2026-11-23T10:00:05Z"},
+                               "payload":{"session":{"id":"s-1","status":"reconnecting","reconnect_url":"$url"}}}""",
+                        )
+                        moved.await(5, TimeUnit.SECONDS)
+                        Thread.sleep(300) // the new session's welcome is read meanwhile
+                    }
+                    MockResponse.Builder().code(202).body(Fixtures.subscriptionCreated(type)).build()
+                }
+            }
+        }
+        server.start()
+        val http = OkHttpClient()
+        val helix = HelixClient(http, "client", Fixtures.FakeTokens(), server.url("/helix").toString())
+        val eventSub = EventSubClient(http, helix, scope, server.url("/ws").toString().replace("http", "ws"))
+        val job = scope.launch { eventSub.subscribe(listOf(SubscriptionSpec("late", "1", mapOf("broadcaster_user_id" to "1")))).collect {} }
+        assertEquals("late", withTimeout(15_000) { onNew.await() })
+        job.cancel()
+    }
+
+    @Test
     fun `a subscription Twitch's server failed on is asked for again`() = runBlocking {
         val asked = java.util.concurrent.atomic.AtomicInteger()
         server.dispatcher = object : Dispatcher() {
