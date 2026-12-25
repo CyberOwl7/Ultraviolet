@@ -480,7 +480,7 @@ class PlaybackResolver(
         }
 
         /** Twitch web player's persisted PlaybackAccessToken query (as used by TwitchAdSolutions, 2026-03). */
-        private const val PERSISTED_QUERY_HASH = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9"
+        internal const val PERSISTED_QUERY_HASH = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9"
 
         /** Twitch's "failed integrity check" / `IntegrityCheckFailed` refusal, in a response body. */
         fun isIntegrity(text: String): Boolean = text.contains("integrity", ignoreCase = true)

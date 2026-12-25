@@ -13,10 +13,10 @@ class SettingsSearchIndexTest {
     private val sources = File("src/main/java/app/ultraviolet")
 
     /** Files that use Settings' rows outside its pages. */
-    private val elsewhere = setOf("DropsWindow.kt", "WatchStatsDialog.kt")
+    private val elsewhere = setOf("DropsWindow.kt", "WatchStatsDialog.kt", "TwitchCheckScreen.kt")
 
     /** On the main list itself, in plain sight. */
-    private val onTheMainList = setOf("nav_debug")
+    private val onTheMainList = setOf("nav_debug", "check_title")
 
     private val row = Regex("""\b(?:SwitchRow|PickRow|ChoiceRow|ChoiceMenuRow|Label|LinkRow|Heading)\(\s*(?:title = )?(?:stringResource\()?R\.string\.(\w+)""")
     private val string = Regex("""R\.string\.(\w+)""")

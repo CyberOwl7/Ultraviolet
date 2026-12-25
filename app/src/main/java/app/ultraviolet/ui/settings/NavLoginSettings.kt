@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -221,3 +222,8 @@ internal fun LazyListScope.startScreenSettings() {
 @Composable
 internal fun DebugRow() =
     LinkRow(stringResource(R.string.nav_debug), stringResource(R.string.nav_debug_summary), Icons.Default.BugReport, LocalAppActions.current.openDebug)
+
+/** Settings › Twitch check: opens the page that tries what the app needs from Twitch. */
+@Composable
+internal fun TwitchCheckRow() =
+    LinkRow(stringResource(R.string.check_title), stringResource(R.string.check_summary), Icons.Default.TaskAlt, LocalAppActions.current.openTwitchCheck)

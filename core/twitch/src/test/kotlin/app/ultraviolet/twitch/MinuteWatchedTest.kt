@@ -89,4 +89,17 @@ class MinuteWatchedTest {
         val result = MinuteWatched(OkHttpClient(), siteUrl = server.url("/").toString().trimEnd('/')).send(watch)
         assertEquals("127.0.0.1", (result as MinuteWatched.Result.Failed).host)
     }
+
+    @Test
+    fun `asking whether reports get through reports nothing`() = runTest {
+        val spade = server.url("/track").toString()
+        server.enqueue(MockResponse.Builder().body("""{"spade_url":"$spade"}""").build())
+        server.enqueue(MockResponse.Builder().code(405).build())
+        val result = MinuteWatched(OkHttpClient(), server.url("/").toString().trimEnd('/')).reachable("someone")
+        assertEquals(MinuteWatched.Result.Refused(405), result)
+        server.takeRequest()
+        val asked = server.takeRequest()
+        assertEquals("GET", asked.method)
+        assertEquals(0L, asked.bodySize)
+    }
 }

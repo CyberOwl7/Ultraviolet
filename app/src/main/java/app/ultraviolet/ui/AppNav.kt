@@ -78,6 +78,8 @@ import app.ultraviolet.ui.profile.ChannelProfileRoute
 import app.ultraviolet.ui.profile.ChannelProfileScreen
 import app.ultraviolet.ui.video.VideoPlayerScreen
 import app.ultraviolet.ui.video.VideoRoute
+import app.ultraviolet.ui.check.TwitchCheckRoute
+import app.ultraviolet.ui.check.TwitchCheckScreen
 import app.ultraviolet.ui.debug.DebugRoute
 import app.ultraviolet.ui.debug.DebugScreen
 import app.ultraviolet.ui.home.CategoryRoute
@@ -258,6 +260,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             openRelogin = { nav.navigate(ReloginRoute) { launchSingleTop = true } },
             logIn = logIn,
             openDebug = { nav.navigate(DebugRoute) { launchSingleTop = true } },
+            openTwitchCheck = { nav.navigate(TwitchCheckRoute) { launchSingleTop = true } },
             openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
             // Back to the start screen (where it is in the back stack), whose Browse page then searches the tag.
             openTagSearch = { tag ->
@@ -377,6 +380,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                 cardScreen<CatchUpRoute> { app.ultraviolet.ui.catchup.CatchUpScreen(onBack = { nav.popBackStack() }) }
                 cardScreen<ReloginRoute> { ReloginScreen(onDone = { nav.popBackStack() }) }
                 cardScreen<DebugRoute> { DebugScreen(onBack = { nav.popBackStack() }) }
+                cardScreen<TwitchCheckRoute> { TwitchCheckScreen(onBack = { nav.popBackStack() }) }
                 moderationGraph(nav)
                 streamManagerGraph(nav)
                 cardScreen<SettingsRoute> {

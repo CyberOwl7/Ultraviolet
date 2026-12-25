@@ -152,4 +152,6 @@ object AppModule {
 @InstallIn(SingletonComponent::class)
 abstract class BindingsModule {
     @Binds abstract fun tokenProvider(store: SessionStore): TokenProvider
+
+    @Binds abstract fun checkRuns(requests: app.ultraviolet.check.TwitchRequests): app.ultraviolet.check.CheckRuns
 }
