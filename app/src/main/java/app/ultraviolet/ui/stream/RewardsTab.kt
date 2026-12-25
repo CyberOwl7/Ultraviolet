@@ -55,6 +55,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
     val state = vm.rewards.collected()
     var editor by remember { mutableStateOf<EditorTarget?>(null) }
     var deleteReward by remember { mutableStateOf<CustomReward?>(null) }
+    var refund by remember { mutableStateOf<Redemption?>(null) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -85,7 +86,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
                 manageable = r.reward.id in state.manageable,
                 busy = r.id in state.busy,
                 onFulfil = { vm.resolveRedemption(r, refund = false) },
-                onRefund = { vm.resolveRedemption(r, refund = true) },
+                onRefund = { refund = r },
                 onDismiss = { vm.dismissRedemption(r) },
             )
         }
@@ -115,6 +116,15 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
             target,
             onSave = { draft -> vm.saveReward(target.rewardId, draft) },
             onDismiss = { editor = null },
+        )
+    }
+    refund?.let { r ->
+        ConfirmDialog(
+            stringResource(R.string.rewards_refund),
+            stringResource(R.string.rewards_refund_text, r.reward.title, r.userName.ifEmpty { r.userLogin }),
+            stringResource(R.string.rewards_refund),
+            onConfirm = { vm.resolveRedemption(r, refund = true) },
+            onDismiss = { refund = null },
         )
     }
     deleteReward?.let { reward ->

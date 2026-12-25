@@ -130,6 +130,7 @@
     <string name="rewards_redeemed_by">%1$s · %2$d pts</string>
     <string name="rewards_fulfil">Done</string>
     <string name="rewards_refund">Refund</string>
+    <string name="rewards_refund_text">Refund “%1$s” (%2$s)? The points go back to the viewer.</string>
     <string name="rewards_other_app_redemption">Reward from twitch.tv: complete or refund it there.</string>
     <string name="rewards_dismiss">Hide</string>
     <string name="rewards_not_manageable">This reward wasn’t created in Ultraviolet, so Twitch doesn’t let the app change it.</string>
@@ -246,6 +247,7 @@
     <string name="obs_live_timecode">On · %1$s</string>
     <string name="obs_current_scene">Scene</string>
     <string name="obs_start_stream">Start streaming</string>
+    <string name="obs_start_stream_text">Go live from OBS now? Your viewers will see the stream.</string>
     <string name="obs_stop_stream">Stop streaming</string>
     <string name="obs_stop_stream_text">End the stream in OBS? Your viewers will see you go offline.</string>
     <string name="obs_start_record">Start recording</string>

@@ -2839,6 +2839,7 @@
     <string name="rewards_redeemed_by">%1$s · %2$d puan</string>
     <string name="rewards_fulfil">Bitti</string>
     <string name="rewards_refund">İade et</string>
+    <string name="rewards_refund_text">“%1$s” (%2$s) iade edilsin mi? Puanlar izleyiciye geri döner.</string>
     <string name="rewards_other_app_redemption">twitch.tv ödülü: orada tamamla veya iade et.</string>
     <string name="rewards_dismiss">Gizle</string>
     <string name="rewards_not_manageable">Bu ödül Ultraviolet\'te oluşturulmadı, bu yüzden Twitch uygulamanın onu değiştirmesine izin vermez.</string>
@@ -2949,6 +2950,7 @@
     <string name="obs_live_timecode">Açık · %1$s</string>
     <string name="obs_current_scene">Sahne</string>
     <string name="obs_start_stream">Yayını başlat</string>
+    <string name="obs_start_stream_text">OBS\'den şimdi yayına geçilsin mi? İzleyicilerin yayını görür.</string>
     <string name="obs_stop_stream">Yayını durdur</string>
     <string name="obs_stop_stream_text">OBS\'deki yayın bitirilsin mi? İzleyicilerin çevrimdışı olduğunu görür.</string>
     <string name="obs_start_record">Kaydı başlat</string>

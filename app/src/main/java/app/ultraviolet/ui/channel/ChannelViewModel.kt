@@ -547,6 +547,11 @@ class ChannelViewModel @Inject constructor(
                 log()
                 logRemoval(event)
             }
+            // What was removed while the connection was down (a cleared chat has no time there, so it can't be placed).
+            if (keepLog && event is ChatEvent.Backfill) {
+                log()
+                event.events.forEach { if (it is ChatEvent.MessageDeleted || it is ChatEvent.UserCleared) logRemoval(it) }
+            }
         }
         while (true) show(held.due(now, waitMs) ?: break)
         while (true) {
@@ -577,7 +582,7 @@ class ChannelViewModel @Inject constructor(
         val channelId = chatChannelId ?: return
         when (event) {
             is ChatEvent.MessageDeleted -> chatLog.markDeleted(event.messageId)
-            is ChatEvent.UserCleared -> chatLog.markUserCleared(channelId, event.userId)
+            is ChatEvent.UserCleared -> chatLog.markUserCleared(channelId, event.userId, event.atMillis)
             ChatEvent.ChatCleared -> chatLog.markChatCleared(channelId)
             else -> Unit
         }

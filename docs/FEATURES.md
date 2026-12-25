@@ -413,7 +413,7 @@ of its usual 2,000 lines (up to 8,000 more).
   auto-lurk list by turns, the stream lurked least first, for the chosen time each; a channel only on the watch
   streak list isn't lurked once its streak is watched. A lurk for a streak cuts a turn short; when one ends by
   itself the check runs again at once. Stop in its notification leaves that stream alone; a stream of the watch streak list
-  whose streak is still to keep only rests for an hour. Android 12+ only lets an app
+  whose streak is still to keep only rests for an hour. Taking a channel off its list ends a lurk playing there. Android 12+ only lets an app
   start playback (a media foreground service) from the background with a documented exemption; the one that fits is
   the user excluding the app from battery optimisation. The first pick (or starting auto-lurk by hand) asks for
   notifications if they aren't allowed (they show the lurk, with Stop; it runs without them too), explains the cost (a whole stream in the lowest
@@ -740,7 +740,7 @@ rewards made on twitch.tv are shown read-only (they can be copied into the app).
    obs-websocket has no encryption (`ws://`), so the app warns when the address doesn't look local. The password
    itself is never sent (challenge-response) and is stored encrypted on the phone.
 
-The OBS tab then has: start/stop streaming and recording, the replay buffer (start, stop, **Save replay**; shown
+The OBS tab then has: start/stop streaming (both ask first) and recording, the replay buffer (start, stop, **Save replay**; shown
 when it is set up in OBS's output settings), stream health, scenes with **Studio mode** (scene buttons pick the
 preview, **Transition** puts it on air), the transition in use and its duration, the sources of the scene being
 worked on (show/hide each), and every audio input's mute and volume (-60 to 0 dB, set when the slider is let go).
