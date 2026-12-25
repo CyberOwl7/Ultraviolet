@@ -29,7 +29,13 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   tabs' names, others icons only (*Names on the tab bar*). The tab bar's highlight
   slides along with the swipe. Tap your account picture (top bar) to open your own channel; hold it for the menu.
   - *Following:* channels you follow on Twitch (`GET /channels/followed`, all pages, cached 30 min) and channels saved
-    on the phone, merged: live ones first (by viewers, with uptime), then the offline ones by name.
+    on the phone, merged: live ones first (with uptime), then the offline ones. The buttons on top sort (viewers, start time, how
+    much you watch them, name, category), filter (your groups, categories, languages, or a search in names, titles, categories
+    and tags) and put the page under headers (`ui/home/FollowingView.kt`). The order is kept, a filter isn't. **Groups** of
+    channels are your own, stay on the phone and are in backups (`channels/ChannelGroups.kt`).
+  - *Catch up* (on Following, with a login): the best clips of your channels since you last watched each (at most 14 days),
+    played one after another. Three clips a channel, five after more than three days away, each moment once; seen ones don't come back.
+    "Last watched" is noted after 3 minutes, along with the watch stats and only while those are on (`clips/`).
   - *Browse:* search channels and categories, top categories (tap for that category's live streams), top live streams,
     and *For you*: live channels you don't follow in the categories your live follows are streaming in (Helix has
     no recommendations endpoint, so this is what "recommended" means here). Guests get the top streams and open by name.
@@ -141,6 +147,9 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   favorites only (channel ⋮ › Favorite for notifications; favorites get their own heads-up notification type and
   may break through "No notifications" quiet hours), categories that don't notify, and a 1/3/6 h cooldown so a
   restarted stream isn't announced twice (`notify/GoLiveFilter.kt`).
+- **Buttons on live notifications** (go-live, category and title alerts; `notify/LiveActions.kt`): *Lurk* (background, muted, lowest
+  quality, until the stream ends; with a login), *Listen* (sound only, with the media controls) and *Multi-view* (added
+  for later). None opens the app. The streamer's picture is shown beside the text.
 - **Settings › Debug:** a report to share (Android share sheet, as a text file) or copy: app and device, settings that
   aren't secret, playback stats, the last crash and the recent app log. Tokens, URL query strings, e-mail and IP
   addresses are taken out (`debug/Redactor.kt`). Code anywhere can add to the log with
