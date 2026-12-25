@@ -60,6 +60,35 @@ suspend fun HelixClient.warnUser(broadcasterId: String, moderatorId: String, use
     return send<HelixData<Warning>>("POST", "moderation/warnings", body.toBody()) { ids(broadcasterId, moderatorId) }.data.first()
 }
 
+// ---- Suspicious users ------------------------------------------------------------------------------------------
+
+/** How moderators can have Twitch treat a user they find suspicious. [event]: its name in EventSub's `low_trust_status`. */
+enum class Suspicion(val api: String, val event: String) {
+    /** Their messages are pointed out to the moderators. */
+    Monitored("ACTIVE_MONITORING", "active_monitoring"),
+    /** Only moderators see their messages. */
+    Restricted("RESTRICTED", "restricted"),
+}
+
+/**
+ * Marks [userId] as suspicious, or takes the mark off ([suspicion] null). `POST` or `DELETE /moderation/suspicious_users`,
+ * scope `moderator:manage:suspicious_users`. Twitch has no way to ask how a user is marked now.
+ */
+suspend fun HelixClient.setSuspicion(broadcasterId: String, moderatorId: String, userId: String, suspicion: Suspicion?) {
+    if (suspicion == null) {
+        sendRaw("DELETE", "moderation/suspicious_users", null) {
+            ids(broadcasterId, moderatorId)
+            addQueryParameter("user_id", userId)
+        }
+        return
+    }
+    val body = buildJsonObject {
+        put("user_id", userId)
+        put("status", suspicion.api)
+    }
+    sendRaw("POST", "moderation/suspicious_users", body.toBody()) { ids(broadcasterId, moderatorId) }
+}
+
 // ---- AutoMod and unban requests ------------------------------------------------------------------------------
 
 /** Approves ([allow]) or denies a message AutoMod held for review. `POST /moderation/automod/message`. */

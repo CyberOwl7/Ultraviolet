@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -109,6 +111,7 @@ fun BoxScope.VideoHud(
     val state by vm.state.collectAsStateWithLifecycle()
     val ui = rememberPlayerUiState(player)
     val route by vm.info.collectAsStateWithLifecycle()
+    val queue by vm.queue.collectAsStateWithLifecycle()
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     var shown by remember { mutableStateOf(true) }
     var tick by remember { mutableIntStateOf(0) }
@@ -226,7 +229,8 @@ fun BoxScope.VideoHud(
                 Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text(route.title, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        route.channelName,
+                        // One of several clips: which.
+                        queue?.let { route.channelName + " · " + stringResource(R.string.catch_up_position, it.index + 1, it.clips.size) } ?: route.channelName,
                         color = Color.White.copy(alpha = 0.8f),
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
@@ -241,7 +245,8 @@ fun BoxScope.VideoHud(
             }
             // Middle: back 10 s, play/pause (or again from the start), forward 10 s.
             if (state.problem == null && !state.loading) {
-                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (queue == null) 32.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    queue?.let { q -> ClipStep(Icons.Default.SkipPrevious, R.string.catch_up_previous, enabled = q.index > 0) { vm.playClip(q.index - 1); poke() } }
                     IconButton(onClick = { player.seekBack(); poke() }) { Icon(Icons.Default.Replay10, stringResource(R.string.video_back_10), tint = Color.White, modifier = Modifier.size(36.dp)) }
                     IconButton(
                         onClick = {
@@ -266,6 +271,7 @@ fun BoxScope.VideoHud(
                         )
                     }
                     IconButton(onClick = { player.seekForward(); poke() }) { Icon(Icons.Default.Forward10, stringResource(R.string.video_forward_10), tint = Color.White, modifier = Modifier.size(36.dp)) }
+                    queue?.let { q -> ClipStep(Icons.Default.SkipNext, R.string.catch_up_next, enabled = q.hasNext) { vm.playClip(q.index + 1); poke() } }
                 }
             }
             // Bottom: time, seek bar, length, volume, full screen.
@@ -287,6 +293,13 @@ fun BoxScope.VideoHud(
         }
     }
 }
+
+/** To the clip before or after this one. */
+@Composable
+private fun ClipStep(icon: androidx.compose.ui.graphics.vector.ImageVector, @androidx.annotation.StringRes name: Int, enabled: Boolean, onClick: () -> Unit) =
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(icon, stringResource(name), tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(32.dp))
+    }
 
 /** The seek bar: dragging shows where it will go, letting go seeks there. */
 @Composable

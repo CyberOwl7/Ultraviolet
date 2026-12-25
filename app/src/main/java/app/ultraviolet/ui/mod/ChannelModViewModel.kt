@@ -22,6 +22,7 @@ import app.ultraviolet.twitch.chat.ChatRepository
 import app.ultraviolet.twitch.helix.ChatSettings
 import app.ultraviolet.twitch.helix.ChatSettingsUpdate
 import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.Suspicion
 import app.ultraviolet.twitch.helix.User
 import app.ultraviolet.twitch.helix.getFollow
 import app.ultraviolet.twitch.moderation.BotWave
@@ -61,7 +62,10 @@ import javax.inject.Inject
 import app.ultraviolet.ui.common.epochMillis
 
 /** A snackbar line, optionally with an Undo. */
-data class ModSnack(val text: ModText, val undo: (() -> Unit)? = null)
+data class ModSnack(val text: ModText, val undo: (() -> Unit)? = null) {
+    /** Logging in again is what helps: offered in place of Undo. */
+    val relogin: Boolean get() = text is ModText.Error && text.error is ModError.NeedsLogin
+}
 
 /** The snackbar lines of a screen with mod actions. */
 class ModSnacks {
@@ -386,6 +390,11 @@ class ChannelModViewModel @Inject constructor(
 
     fun warn(userId: String, name: String, reason: String) {
         act { ch -> snacks.report(actions.warn(ch, userId, reason), ModText.Res(R.string.mod_warned, listOf(name)), R.string.mod_warn_failed) }
+    }
+
+    /** Marks [userId] as suspicious, or takes the mark off ([suspicion] null). */
+    fun setSuspicion(userId: String, name: String, suspicion: Suspicion?) {
+        act { ch -> snacks.report(feeds.setSuspicion(ch, userId, suspicion), suspicionText(name, suspicion), R.string.mod_suspicion_failed) }
     }
 
     // ---- Pinned messages ------------------------------------------------------------------------------------------

@@ -204,6 +204,7 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
     val hasGoals = parts[partChannel?.id]?.goals?.isNotEmpty() == true
     Column(modifier.fillMaxWidth()) {
         ConnectionPill(status)
+        ChatWaitPill(vm.chatWait.collectAsStateWithLifecycle().value, onShowNow = vm::showChatNow)
         Leaving(shared) { SharedChatBanner(it, onDismiss = { chatVm.dismiss(it.key) }) }
         // At most one of each (Twitch runs one poll and one prediction at a time).
         Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PollBanner }) { b -> PollBanner(b.poll, onDismiss = { chatVm.dismiss(b.key) }) }

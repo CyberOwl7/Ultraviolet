@@ -69,6 +69,7 @@ class ChatDisplayViewModel @Inject constructor(
     fun setChannelEvents(on: Boolean) = viewModelScope.launch { settings.setChannelEvents(on) }
     fun setModEvents(on: Boolean) = viewModelScope.launch { settings.setModEvents(on) }
     fun setPointsEvents(on: Boolean) = viewModelScope.launch { settings.setPointsEvents(on) }
+    fun setKeepInStep(on: Boolean) = viewModelScope.launch { settings.setKeepInStep(on) }
     fun setKeepKeyboard(on: Boolean) = viewModelScope.launch { settings.setKeepKeyboardAfterSend(on) }
     fun setBackgroundMinutes(minutes: Int) = viewModelScope.launch { settings.setBackgroundMinutes(minutes) }
     fun setAutoClaim(on: Boolean) = viewModelScope.launch { settings.setAutoClaim(on) }
@@ -145,6 +146,7 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         SwitchRow(stringResource(R.string.settings_points_events), stringResource(R.string.settings_points_events_summary), prefs.pointsEvents, vm::setPointsEvents)
         SwitchRow(stringResource(R.string.settings_stack), stringResource(R.string.settings_stack_summary), prefs.stackRedemptions, vm::setStack)
         SwitchRow(stringResource(R.string.settings_keep_keyboard), stringResource(R.string.settings_keep_keyboard_summary), prefs.keepKeyboardAfterSend, vm::setKeepKeyboard)
+        SwitchRow(stringResource(R.string.settings_chat_in_step), stringResource(R.string.settings_chat_in_step_summary), prefs.keepInStep, vm::setKeepInStep)
         app.ultraviolet.ui.live.ClipPreviewSetting()
         app.ultraviolet.ui.chat.PronounsSetting()
 

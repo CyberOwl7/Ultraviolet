@@ -9,7 +9,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import androidx.navigation.toRoute
 import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.chat.ChatDelays
 import app.ultraviolet.chat.ChatHistory
+import app.ultraviolet.chat.HeldChat
+import app.ultraviolet.chat.waitsForVideo
 import app.ultraviolet.chat.ChatLog
 import app.ultraviolet.chat.EarlierChat
 import app.ultraviolet.chat.EarlierCursor
@@ -62,6 +65,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -146,6 +151,10 @@ class ChannelViewModel @Inject constructor(
     /** 7TV/BTTV/FFZ emotes for chat, the picker and autocomplete. */
     val emotes: ChatEmotes,
     private val avatars: app.ultraviolet.channels.ChannelAvatars,
+    private val chatDelays: ChatDelays,
+    private val modRoles: app.ultraviolet.mod.ModRoles,
+    private val slowModes: app.ultraviolet.chat.SlowModes,
+    private val sentMessages: app.ultraviolet.chat.SentMessages,
 ) : ViewModel() {
     /** Settings › Chat: the keyboard stays open after sending (off: the chat box lets go of it). */
     val keepKeyboardAfterSend: StateFlow<Boolean> =
@@ -172,10 +181,26 @@ class ChannelViewModel @Inject constructor(
     private val chatters = ChatterList(keep = login).apply { seen(login, login, 0L) }
     /** ChatEvents from Twitch and ChatLine.System lines of our own, waiting for the next [flush]. */
     private val incoming = BatchQueue<Any>()
+    /** Chat that waits for the video, which is further behind live than usual (see ChatDelays). Main thread only. */
+    private val held = HeldChat<ChatEvent>()
+    private var heldJob: Job? = null
+    /** The user moderates here: chat never waits for them. */
+    private val moderates = MutableStateFlow(false)
+    /** How long (ms) chat waits for the video right now; 0: it doesn't. */
+    val chatWait: StateFlow<Long> = combine(chatDelays.waitFor(login), moderates) { wait, mod -> if (mod) 0L else wait }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     private val _badges = MutableStateFlow<Map<String, String>>(emptyMap())
     /** "setId/versionId" -> image URL. */
     val badges: StateFlow<Map<String, String>> = _badges.asStateFlow()
+
+    /** The channel's slow mode, for the countdown on the send button. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val slowMode: StateFlow<app.ultraviolet.chat.SlowMode> = _state.map { it.user?.id }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(app.ultraviolet.chat.SlowMode()) else slowModes.room(id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, app.ultraviolet.chat.SlowMode())
+    /** What the user sent lately, newest first. */
+    val sent: StateFlow<List<String>> = sentMessages.texts
 
     private var chatJob: Job? = null
     /** The channel whose chat is joined, for reconnecting after the app was in the background too long. */
@@ -284,6 +309,7 @@ class ChannelViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { incoming.batches(FLUSH_MS, ::flush) }
+        addCloseable { flush(waitMs = 0) } // what still waits belongs in the phone's log
     }
 
     private suspend fun load() {
@@ -469,6 +495,7 @@ class ChannelViewModel @Inject constructor(
         loadHistory(channelId)
         system("Joining chat…")
         chatChannelId = channelId
+        viewModelScope.launch { moderates.value = catching { modRoles.canModerate(channelId) }.orElse { false } }
         // Out of sight for longer than the setting already: joined when the app is back (see init).
         chatLetGo = !backgroundChat.policy.connected.value
         if (!chatLetGo) collectChat(channelId)
@@ -479,12 +506,22 @@ class ChannelViewModel @Inject constructor(
         // Logged in: EventSub as the user. Guest: Twitch's chat server as an anonymous reader. See ChatSource.
         val events = chatSource.events(channelId, login, resumed)
         chatJob = viewModelScope.launch(Dispatchers.Default) {
-            events.collect { incoming.add(it.resolveEach(emotes::resolve)) }
+            events.collect {
+                incoming.add(it.resolveEach(emotes::resolve))
+                if (it == ChatEvent.Connected) launch { slowModes.observe(channelId, it) } else slowModes.observe(channelId, it)
+            }
         }
     }
 
-    private fun flush() {
-        if (incoming.isEmpty()) return
+    /** "Show now" on the note that chat waits. */
+    fun showChatNow() = chatDelays.showNow(login)
+
+    private fun flush() = flush(chatWait.value)
+
+    private fun flush(waitMs: Long) {
+        if (incoming.isEmpty() && held.isEmpty) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val me = session.account?.userId
         val toLog = ArrayList<ChatMessage>()
         var logged = 0
         // In the order they came: a message is in the log before the deletion that is for it.
@@ -492,20 +529,29 @@ class ChannelViewModel @Inject constructor(
             if (keepLog) chatLog.record(toLog.subList(logged, toLog.size).toList())
             logged = toLog.size
         }
+        fun show(event: ChatEvent) {
+            toLog += feed.apply(event)
+            if (event is ChatEvent.Notice) noteRaid(event)
+            if (keepLog && (event is ChatEvent.MessageDeleted || event is ChatEvent.UserCleared || event == ChatEvent.ChatCleared)) {
+                log()
+                logRemoval(event)
+            }
+        }
+        while (true) show(held.due(now, waitMs) ?: break)
         while (true) {
-            val event = incoming.poll() ?: break
-            when (event) {
+            when (val event = incoming.poll() ?: break) {
                 is History -> insertHistory(event)
                 is Earlier -> insertEarlier(event)
                 is ChatLine.System -> lines += event
                 LetGo -> feed.letGo()
-                is ChatEvent -> {
-                    toLog += feed.apply(event)
-                    if (event is ChatEvent.Notice) noteRaid(event)
-                    if (keepLog && (event is ChatEvent.MessageDeleted || event is ChatEvent.UserCleared || event == ChatEvent.ChatCleared)) {
-                        log()
-                        logRemoval(event)
-                    }
+                is ChatEvent -> if (!event.waitsForVideo(me) || !held.hold(event, now, waitMs)) show(event)
+            }
+        }
+        if (!held.isEmpty && heldJob?.isActive != true) {
+            heldJob = viewModelScope.launch {
+                while (!held.isEmpty) {
+                    delay(HELD_MS)
+                    flush()
                 }
             }
         }
@@ -634,13 +680,21 @@ class ChannelViewModel @Inject constructor(
         if (ChatCommands.isCommand(trimmed)) {
             // Moderator commands (/ban, /timeout, /slow, ...) are API calls, not chat messages: see mod/ChatCommandRouter.
             val reply = commands.run(channel.id, trimmed)
-            system(reply.text, important = !reply.ok)
+            system(reply.text, important = !reply.ok, action = reply.action)
+            if (reply.ok) sentMessages.add(trimmed)
             return reply.ok
         }
         val parent = _state.value.replyTo
         return catching {
             val result = withContext(Dispatchers.IO) { chat.send(channel.id, me.userId, trimmed, parent?.id) }
-            if (result.isSent) sentReply(parent, me.userId) else system("Not sent: ${result.dropText}", important = true)
+            if (result.isSent) {
+                slowModes.sent(channel.id)
+                sentMessages.add(trimmed)
+                sentReply(parent, me.userId)
+            } else {
+                slowModes.refused(channel.id, "${result.dropReason?.code} ${result.dropText}")
+                system("Not sent: ${result.dropText}", important = true)
+            }
             result.isSent
         }.orElse { e ->
             system("Not sent: ${e.message}", important = true)
@@ -656,10 +710,14 @@ class ChannelViewModel @Inject constructor(
         }
         val parent = _state.value.replyTo
         val problem = meCommand.send(channelLogin, body, parent?.id)
+        val channelId = _state.value.user?.id
         if (problem != null) {
+            if (channelId != null) slowModes.refused(channelId, problem)
             system("Not sent: $problem", important = true)
             return false
         }
+        if (channelId != null) slowModes.sent(channelId)
+        sentMessages.add("/me $body")
         sentReply(parent, myId)
         return true
     }
@@ -672,6 +730,8 @@ class ChannelViewModel @Inject constructor(
 
     private companion object {
         const val FLUSH_MS = 120L
+        /** How often chat that waits for the video is looked at. */
+        const val HELD_MS = 250L
         const val EMOTE_WAIT_MS = 2_500L
         /** Lines the chat keeps (a channel opens with up to 800 earlier ones), plus what was loaded on request. */
         const val MAX_LINES = 2_000

@@ -152,11 +152,14 @@ With your login (logging in inside the app covers these too):
 
 - **Following**, **Browse** and **Moderation** pages: live channels first, recommendations, top categories and
   streams, search, and tag search.
+- **Following in your order:** sort and filter it, and put channels into **groups** of your own.
+- **Catch up:** the best clips of your channels since you last watched them, played one after another.
 - **Saved channels** on the phone, with or without a Twitch login, and **mute** to hide a streamer everywhere.
 - **Channel pages** in the app: banner, bio, schedule, videos and clips, follow and the go-live bell.
 - **Go-live notifications** without a push server or Play Services, plus **category and title alerts** (e.g.
   "drops", "subathon"), quiet hours and per-channel mute. Get them for **favorites only** (with their own sound),
-  hold them back for categories you don't care about, and don't repeat a channel that restarts its stream.
+  hold them back for categories you don't care about, and don't repeat a channel that restarts its stream. **Lurk**,
+  **Listen** and **Multi-view** buttons work right from the notification.
 - A **"Live now" home-screen widget** and **launcher shortcuts** for the channels you watched last.
 - Twitch links open in the app.
 

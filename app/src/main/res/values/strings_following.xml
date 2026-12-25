@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Following page: sorting, filtering and the user's own groups of channels. -->
+<resources>
+    <!-- The row of buttons on top -->
+    <string name="following_find">Find</string>
+    <string name="following_find_hint">Name, title, category or tag</string>
+    <string name="following_find_hint_offline">Channel name</string>
+    <string name="following_find_clear">Clear</string>
+    <string name="following_new_group">New group</string>
+    <string name="following_edit_groups">Edit groups</string>
+    <string name="following_sort_button">Sort and filter: %1$s</string>
+    <!-- %1$d channels shown of %2$d -->
+    <string name="following_showing">Showing %1$d of %2$d</string>
+    <string name="following_show_all">Show all</string>
+    <string name="following_none_match_title">No channels match</string>
+    <string name="following_none_match_live">None of the channels that are live now fit what you picked.</string>
+    <string name="following_none_match_offline">None of the offline channels fit what you picked.</string>
+    <string name="following_none_match_activity">Nothing is scheduled in this group.</string>
+    <string name="following_rest">Other channels</string>
+
+    <!-- The sheet -->
+    <string name="following_sheet_title">Sort and filter</string>
+    <string name="following_sort_live">Sort live channels by</string>
+    <string name="following_sort_offline">Sort offline channels by</string>
+    <string name="following_sort_most_viewers">Most viewers</string>
+    <string name="following_sort_fewest_viewers">Fewest viewers</string>
+    <string name="following_sort_just_started">Just started</string>
+    <string name="following_sort_live_longest">Live the longest</string>
+    <string name="following_sort_most_watched">Watched most by you</string>
+    <string name="following_sort_name">Name</string>
+    <string name="following_sort_category">Category</string>
+    <string name="following_sort_last_live">Last live</string>
+    <string name="following_group_by">Put under headers</string>
+    <string name="following_group_none">Off</string>
+    <string name="following_group_groups">My groups</string>
+    <string name="following_group_category">Category</string>
+    <string name="following_group_note">A channel in several groups shows up under the first of them.</string>
+    <string name="following_group_note_none">You have no groups yet.</string>
+    <string name="following_categories">Only these categories</string>
+    <string name="following_languages">Only these languages</string>
+    <string name="following_language_other">Other</string>
+    <string name="following_choices_more">%1$d more</string>
+    <!-- %1$s: a category or language, %2$d live channels -->
+    <string name="following_choice_count">%1$s (%2$d)</string>
+
+    <!-- Groups of channels -->
+    <string name="channel_groups">Groups…</string>
+    <string name="channel_groups_title">Channel groups</string>
+    <string name="channel_groups_for">Groups for %1$s</string>
+    <string name="channel_groups_note">Sort your channels into groups, for example friends, speedruns or music. Groups show up as buttons on the Following page. They stay on this device.</string>
+    <string name="channel_groups_name">Name of a new group</string>
+    <string name="channel_groups_rename">Name</string>
+    <string name="channel_groups_add">Add group</string>
+    <string name="channel_groups_taken">There is a group with this name already.</string>
+    <string name="channel_groups_full">That is as many groups as there can be.</string>
+    <plurals name="channel_groups_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <string name="channel_groups_up">Move %1$s up</string>
+    <string name="channel_groups_down">Move %1$s down</string>
+    <string name="channel_groups_delete">Delete group</string>
+    <string name="channel_groups_delete_title">Delete %1$s?</string>
+    <string name="channel_groups_delete_text">The group goes away. Its channels stay followed and saved as they are.</string>
+    <string name="channel_groups_find">Find a channel</string>
+    <string name="channel_groups_done">Done</string>
+
+    <!-- Catching up -->
+    <string name="catch_up">Catch up</string>
+    <string name="catch_up_play">Play all</string>
+    <!-- %1$d clips, %2$d minutes in all -->
+    <plurals name="catch_up_summary">
+        <item quantity="one">%1$d clip, about %2$d min</item>
+        <item quantity="other">%1$d clips, about %2$d min</item>
+    </plurals>
+    <!-- %1$s: "2 days ago", "yesterday", "Dec 3" -->
+    <string name="catch_up_since_watched">Best clips since you last watched, %1$s</string>
+    <string name="catch_up_since">Best clips since %1$s</string>
+    <string name="catch_up_seen">Seen</string>
+    <string name="catch_up_done">I\'m caught up</string>
+    <string name="catch_up_undo">Undo</string>
+    <string name="catch_up_done_text">The clips up to now are put away. New ones show up here as they are made.</string>
+    <string name="catch_up_empty_title">You\'re caught up</string>
+    <string name="catch_up_empty_text">There are no new clips of your channels since you last watched them.</string>
+    <string name="catch_up_incomplete">Some channels couldn\'t be read. Pull down to try again.</string>
+    <plurals name="catch_up_more">
+        <item quantity="one">Look in %1$d more channel</item>
+        <item quantity="other">Look in %1$d more channels</item>
+    </plurals>
+    <!-- In the player: which of the clips plays -->
+    <string name="catch_up_position">Clip %1$d of %2$d</string>
+    <string name="catch_up_previous">Previous clip</string>
+    <string name="catch_up_next">Next clip</string>
+</resources>

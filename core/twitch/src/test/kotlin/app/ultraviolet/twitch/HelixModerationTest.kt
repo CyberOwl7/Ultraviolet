@@ -19,6 +19,8 @@ import app.ultraviolet.twitch.helix.manageHeldAutoModMessage
 import app.ultraviolet.twitch.helix.resolveUnbanRequest
 import app.ultraviolet.twitch.helix.sendAnnouncement
 import app.ultraviolet.twitch.helix.setShieldMode
+import app.ultraviolet.twitch.helix.setSuspicion
+import app.ultraviolet.twitch.helix.Suspicion
 import app.ultraviolet.twitch.helix.unbanUser
 import app.ultraviolet.twitch.helix.updateChatSettings
 import app.ultraviolet.twitch.helix.warnUser
@@ -117,6 +119,23 @@ class HelixModerationTest {
         assertEquals("/helix/moderation/chat", one.url.encodedPath)
         assertEquals("abc-123", one.query("message_id"))
         assertNull(server.takeRequest().query("message_id"))
+    }
+
+    @Test
+    fun `suspicious users are marked in the body and unmarked in the query`() = runTest {
+        reply("""{"data":[{"user_id":"9876","broadcaster_id":"1","moderator_id":"2","updated_at":"2026-02-05T00:00:00Z","status":"RESTRICTED","types":["MANUALLY_ADDED"]}]}""")
+        helix.setSuspicion("1", "2", "9876", Suspicion.Restricted)
+        val mark = server.takeRequest()
+        assertEquals("POST", mark.method)
+        assertEquals("/helix/moderation/suspicious_users", mark.url.encodedPath)
+        assertEquals("1" to "2", mark.query("broadcaster_id") to mark.query("moderator_id"))
+        assertEquals("""{"user_id":"9876","status":"RESTRICTED"}""", mark.json().toString())
+
+        reply("""{"data":[{"user_id":"9876","status":"NO_TREATMENT","types":[]}]}""")
+        helix.setSuspicion("1", "2", "9876", null)
+        val unmark = server.takeRequest()
+        assertEquals("DELETE", unmark.method)
+        assertEquals("9876", unmark.query("user_id"))
     }
 
     @Test
