@@ -7,6 +7,8 @@ import app.ultraviolet.twitch.long
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreCount
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -23,7 +25,7 @@ object ChatParser {
             chatModes(event),
             slowSeconds = event.int("slow_mode_wait_time_seconds")?.takeIf { event.bool("slow_mode") == true } ?: 0,
         )
-        ChatTypes.OWN_MESSAGE_HOLD -> ChatEvent.Info("Your message is held until a moderator has looked at it")
+        ChatTypes.OWN_MESSAGE_HOLD -> ChatEvent.Info(CoreText.OWN_HELD())
         ChatTypes.OWN_MESSAGE_UPDATE -> ownMessageUpdate(event)?.let { ChatEvent.Info(it) }
         in SharedChatEvents.types -> ChatEvent.SharedChatChanged(SharedChatEvents.parse(subscriptionType, event))
         else -> null
@@ -71,30 +73,33 @@ object ChatParser {
 
     /** The channel's chat modes now, as a line for chat: `channel.chat_settings.update` has them all, on or off. */
     fun chatModes(e: JsonObject): String {
-        fun length(seconds: Int) = if (seconds % 60 == 0) "${seconds / 60} min" else "$seconds s"
+        fun length(seconds: Int) = if (seconds % 60 == 0) CoreText.MINUTES(seconds / 60) else CoreText.SECONDS(seconds)
         fun minutes(m: Int) = when {
-            m % (24 * 60) == 0 -> if (m == 24 * 60) "1 day" else "${m / (24 * 60)} days"
-            m % 60 == 0 -> if (m == 60) "1 hour" else "${m / 60} hours"
-            else -> "$m min"
+            m % (24 * 60) == 0 -> CoreCount.DAYS(m / (24 * 60))
+            m % 60 == 0 -> CoreCount.WHOLE_HOURS(m / 60)
+            else -> CoreText.MINUTES(m)
         }
-        fun limit(text: String?) = text?.let { " ($it)" }.orEmpty()
         val on = buildList {
-            if (e.bool("subscriber_mode") == true) add("subscribers only")
+            if (e.bool("subscriber_mode") == true) add(CoreText.MODE_SUBS())
             if (e.bool("follower_mode") == true) {
-                add("followers only" + limit(e.int("follower_mode_duration_minutes")?.takeIf { it > 0 }?.let(::minutes)))
+                val since = e.int("follower_mode_duration_minutes")?.takeIf { it > 0 }
+                add(if (since == null) CoreText.MODE_FOLLOWERS() else CoreText.MODE_FOLLOWERS_FOR(minutes(since)))
             }
-            if (e.bool("emote_mode") == true) add("emotes only")
-            if (e.bool("slow_mode") == true) add("slow mode" + limit(e.int("slow_mode_wait_time_seconds")?.takeIf { it > 0 }?.let(::length)))
-            if (e.bool("unique_chat_mode") == true) add("unique messages only")
+            if (e.bool("emote_mode") == true) add(CoreText.MODE_EMOTES())
+            if (e.bool("slow_mode") == true) {
+                val wait = e.int("slow_mode_wait_time_seconds")?.takeIf { it > 0 }
+                add(if (wait == null) CoreText.MODE_SLOW() else CoreText.MODE_SLOW_FOR(length(wait)))
+            }
+            if (e.bool("unique_chat_mode") == true) add(CoreText.MODE_UNIQUE())
         }
-        return if (on.isEmpty()) "Chat modes are off: everyone can chat" else "Chat is now: " + on.joinToString(", ")
+        return if (on.isEmpty()) CoreText.MODES_OFF() else CoreText.MODES_NOW(on.joinToString(", "))
     }
 
     /** What became of the user's own message that AutoMod had held. */
     private fun ownMessageUpdate(e: JsonObject): String? = when (e.str("status")) {
-        "approved" -> "Your held message was approved"
-        "denied" -> "Your held message was denied by a moderator"
-        "invalid" -> "Your held message expired before a moderator saw it"
+        "approved" -> CoreText.OWN_APPROVED()
+        "denied" -> CoreText.OWN_DENIED()
+        "invalid" -> CoreText.OWN_EXPIRED()
         else -> null
     }
 

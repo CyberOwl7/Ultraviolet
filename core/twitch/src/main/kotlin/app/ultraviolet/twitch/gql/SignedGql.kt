@@ -8,6 +8,7 @@ import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.parsing
 import app.ultraviolet.twitch.playback.IntegrityGrab
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 import java.io.IOException
@@ -25,14 +26,14 @@ internal sealed interface SignedAnswer {
         /** Any error in the answer counts as one, also next to some data. */
         fun of(status: Int, text: String): SignedAnswer {
             if (status == 401 || status == 403) return LoginRejected
-            val root = runCatching { TwitchJson.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return Failed("Twitch answered $status")
+            val root = runCatching { TwitchJson.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return Failed(CoreText.TWITCH_ANSWERED(status))
             val errors = root.objects("errors").map { e -> e.obj("extensions")?.str("code").orEmpty() + " " + e.str("message").orEmpty() }
             fun mentions(vararg words: String) = errors.any { e -> words.any { e.contains(it, ignoreCase = true) } }
             return when {
                 mentions("integrity") -> NeedsIntegrity
                 mentions("unauthorized", "unauthenticated", "forbidden") -> LoginRejected
                 errors.isNotEmpty() -> Failed(errors.first().trim().ifEmpty { "Twitch refused it" })
-                status !in 200..299 -> Failed("Twitch answered $status")
+                status !in 200..299 -> Failed(CoreText.TWITCH_ANSWERED(status))
                 else -> Data(root.obj("data"))
             }
         }

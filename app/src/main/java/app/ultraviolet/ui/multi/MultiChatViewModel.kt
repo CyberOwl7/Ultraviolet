@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
@@ -11,6 +12,7 @@ import app.ultraviolet.chat.ChatSource
 import app.ultraviolet.chat.HeldChat
 import app.ultraviolet.chat.waitsForVideo
 import app.ultraviolet.emotes.ChatEmotes
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.multi.MultiViewSetup
 import app.ultraviolet.session.SessionStore
@@ -242,7 +244,7 @@ class MultiChatViewModel @Inject constructor(
                 _chatWaits.update { it - user.id }
             }
         }
-        incoming.add(null to ChatLine.System("s:j" + counter++, "Joining ${user.displayName}'s chat…", false))
+        incoming.add(null to ChatLine.System("s:j" + counter++, AppTexts.get(R.string.line_joining_channel, user.displayName), false))
         room.scope.launch(Dispatchers.Default) {
             source.events(user.id, user.login).collect { e ->
                 incoming.add(user.id to e.resolveEach { one -> roomEmotes.resolve(one, user.id).also { _inputEmotes.value[room.login]?.seen(it) } })
@@ -347,10 +349,10 @@ class MultiChatViewModel @Inject constructor(
         if (trimmed.isEmpty()) return false
         val parent = _replyTo.value?.takeIf { it.channelId == user.id }?.id
         app.ultraviolet.chat.MeCommand.body(trimmed)?.let { body ->
-            val problem = if (body.isEmpty()) "Usage: /me <message>" else meCommand.send(user.login, body, parent)
+            val problem = if (body.isEmpty()) AppTexts.get(R.string.line_me_usage) else meCommand.send(user.login, body, parent)
             if (problem != null) {
                 slowModes.refused(user.id, problem)
-                note("Not sent to ${user.displayName}: $problem", important = true)
+                note(AppTexts.get(R.string.line_not_sent_to, user.displayName, problem), important = true)
             } else {
                 slowModes.sent(user.id)
                 sentMessages.add(trimmed)
@@ -373,11 +375,11 @@ class MultiChatViewModel @Inject constructor(
                 if (parent != null) _replyTo.value = null
             } else {
                 slowModes.refused(user.id, "${result.dropReason?.code} ${result.dropText}")
-                note("Not sent to ${user.displayName}: ${result.dropText}", important = true)
+                note(AppTexts.get(R.string.line_not_sent_to, user.displayName, result.dropText), important = true)
             }
             result.isSent
         }.orElse { e ->
-            note("Not sent to ${user.displayName}: ${e.message}", important = true)
+            note(AppTexts.get(R.string.line_not_sent_to, user.displayName, e.message.orEmpty()), important = true)
             false
         }
     }

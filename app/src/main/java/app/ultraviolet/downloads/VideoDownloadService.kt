@@ -2,6 +2,7 @@ package app.ultraviolet.downloads
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -13,6 +14,7 @@ import androidx.media3.exoplayer.scheduler.PlatformScheduler
 import androidx.media3.exoplayer.scheduler.Scheduler
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
+import app.ultraviolet.language.AppLanguage
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -29,6 +31,8 @@ class VideoDownloadService : DownloadService(
     @Inject lateinit var downloads: VideoDownloads
 
     private val notifications by lazy { DownloadNotificationHelper(this, CHANNEL_ID) }
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
     override fun getDownloadManager(): DownloadManager = downloads.manager
 

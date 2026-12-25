@@ -15,6 +15,7 @@ import app.ultraviolet.chat.BadgeKinds
 import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.twitch.live.LiveEvent
 import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.live.BonusClaimer
@@ -277,9 +278,9 @@ class ChannelChatViewModel @Inject constructor(
      * dialog and cancelled that.
      */
     suspend fun shareStreak(message: String): ShareResult {
-        val user = _channel.value ?: return ShareResult.Failed("No channel")
-        val streak = _shareableStreak.value ?: return ShareResult.Failed("Nothing to share")
-        val milestone = streak.milestoneId ?: return ShareResult.Failed("Nothing to share")
+        val user = _channel.value ?: return ShareResult.Failed(AppTexts.get(R.string.reason_no_channel))
+        val streak = _shareableStreak.value ?: return ShareResult.Failed(AppTexts.get(R.string.reason_nothing_to_share))
+        val milestone = streak.milestoneId ?: return ShareResult.Failed(AppTexts.get(R.string.reason_nothing_to_share))
         val result = catching { gql.shareStreak(user.id, milestone, message) }.getOrElse { ShareResult.Failed(it.javaClass.simpleName) }
         DebugLog.log("points", "Watch streak share (${streak.count}): $result")
         return result

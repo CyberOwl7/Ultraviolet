@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppLanguage
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,8 @@ class MultiViewService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var follow: Job? = null
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
     override fun onBind(intent: Intent?): IBinder? = null
 

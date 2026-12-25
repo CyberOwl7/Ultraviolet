@@ -1,5 +1,7 @@
 package app.ultraviolet.ui.multi
 
+import app.ultraviolet.R
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.sentAtMillis
 
@@ -29,6 +31,6 @@ internal object MultiHistory {
         val block = lines.subList(0, note + 1)
         val earlier = block.dropLast(1)
         block.clear()
-        lines.addAll(0, (earlier + past).sortedBy { it.sentAtMillis ?: 0L }.takeLast(max) + ChatLine.System(NOTE, "Earlier messages", false))
+        lines.addAll(0, (earlier + past).sortedBy { it.sentAtMillis ?: 0L }.takeLast(max) + ChatLine.System(NOTE, AppTexts.get(R.string.line_earlier), false))
     }
 }

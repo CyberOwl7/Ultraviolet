@@ -2,7 +2,9 @@ package app.ultraviolet.ui.part
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.publicapi.CommunityGoal
@@ -143,7 +145,7 @@ class TakePartViewModel @Inject constructor(
         act(channelId, "Prediction", { gql.predict(eventId, outcomeId, points, id) }) { PartRules.predicted(it, eventId, outcomeId, points) }
 
     suspend fun vote(channelId: String, pollId: String, choiceId: String, points: Long, id: String): TakePartResult {
-        val me = session.account?.userId ?: return TakePartResult.Failed("Logged out")
+        val me = session.account?.userId ?: return TakePartResult.Failed(AppTexts.get(R.string.line_not_signed_in))
         return act(channelId, "Poll vote", { gql.voteInPoll(pollId, choiceId, me, points, id) }) { PartRules.voted(it, pollId, choiceId, points) }
     }
 

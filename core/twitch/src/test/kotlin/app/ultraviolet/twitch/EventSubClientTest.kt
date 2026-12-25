@@ -32,6 +32,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
@@ -204,7 +205,7 @@ class EventSubClientTest {
     @Test
     fun `chat refused altogether only says that, as IRC takes over`() = runBlocking {
         val events = chatWithout(setOf("channel.chat.notification", "channel.chat.message"), 2)
-        assertTrue((events[0] as ChatEvent.Problem).text.startsWith(ChatRepository.CANT_READ))
+        assertNotNull((events[0] as ChatEvent.Problem).refusal)
         assertEquals(ChatEvent.Connected, events[1])
     }
 

@@ -1,8 +1,10 @@
 package app.ultraviolet.check
 
+import androidx.annotation.StringRes
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
 import app.ultraviolet.chat.ChatHistorySettings
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.playback.IntegrityGrabber
 import app.ultraviolet.session.IntegrityTokenStore
 import app.ultraviolet.session.SessionStore
@@ -161,11 +163,11 @@ class TwitchRequests @Inject constructor(
                 CheckResult.works(uiText(R.string.check_follows_detail, followedLive().size))
             }
             CheckItem.Browse -> parts {
-                part("streams") { public.topStreams().ifEmpty { null } }
+                part(R.string.check_name_streams) { public.topStreams().ifEmpty { null } }
                 if (app != null) {
-                    part("top categories") { helix.getTopGames().data.ifEmpty { null } }
-                    part("search categories") { helix.searchCategories("just").ifEmpty { null } }
-                    part("search channels") { helix.searchChannels("twitch").ifEmpty { null } }
+                    part(R.string.check_name_top_categories) { helix.getTopGames().data.ifEmpty { null } }
+                    part(R.string.check_name_search_categories) { helix.searchCategories("just").ifEmpty { null } }
+                    part(R.string.check_name_search_channels) { helix.searchChannels("twitch").ifEmpty { null } }
                 }
             }
             CheckItem.Tags -> {
@@ -175,18 +177,18 @@ class TwitchRequests @Inject constructor(
             CheckItem.ChannelPage -> {
                 val channel = channel()
                 parts {
-                    part("page") { viewer.channelProfile(channel.userLogin) }
-                    part("similar channels") { viewer.channelSuggestions(channel.userLogin) }
-                    part("last live") { viewer.lastLive(channel.userId) }
-                    app?.let { me -> part("follow date") { viewer.followedAt(me.userId, channel.userId) ?: "" } }
+                    part(R.string.check_name_page) { viewer.channelProfile(channel.userLogin) }
+                    part(R.string.check_name_similar_channels) { viewer.channelSuggestions(channel.userLogin) }
+                    part(R.string.check_name_last_live) { viewer.lastLive(channel.userId) }
+                    app?.let { me -> part(R.string.check_name_follow_date) { viewer.followedAt(me.userId, channel.userId) ?: "" } }
                 }
             }
             CheckItem.ChannelVideos -> {
                 val channel = channel()
                 parts {
-                    part("videos") { helix.getVideos(channel.userId) }
-                    part("clips") { helix.getChannelClips(channel.userId) }
-                    part("schedule") { helix.getSchedule(channel.userId) ?: "" }
+                    part(R.string.check_name_videos) { helix.getVideos(channel.userId) }
+                    part(R.string.check_name_clips) { helix.getChannelClips(channel.userId) }
+                    part(R.string.check_name_schedule) { helix.getSchedule(channel.userId) ?: "" }
                 }
             }
             CheckItem.Live -> live()
@@ -211,9 +213,9 @@ class TwitchRequests @Inject constructor(
             CheckItem.TwitchEmotes -> {
                 var mine = 0
                 val result = parts {
-                    part("emotes") { helix.getUserEmotes(me).also { mine = it.size } }
-                    part("badges") { helix.getGlobalBadges().ifEmpty { null } }
-                    part("cheers") { helix.getCheermotes().ifEmpty { null } }
+                    part(R.string.check_name_emotes) { helix.getUserEmotes(me).also { mine = it.size } }
+                    part(R.string.check_name_badges) { helix.getGlobalBadges().ifEmpty { null } }
+                    part(R.string.check_name_cheers) { helix.getCheermotes().ifEmpty { null } }
                 }
                 if (result.state == CheckResult.State.Works) CheckResult.works(uiText(R.string.check_twitch_emotes_detail, mine)) else result
             }
@@ -273,25 +275,25 @@ class TwitchRequests @Inject constructor(
             CheckItem.OwnEvents -> topics(web!!.userId.let { listOf(LiveTopics.userPoints(it), DropEvents.topic(it), GqlShouts.topic(it)) }, auth = true)
             CheckItem.Moderated -> CheckResult.works(uiText(R.string.check_moderated_detail, ask { helix.getAllModeratedChannels(me) }.size))
             CheckItem.ModTools -> parts {
-                part("chat modes") { helix.getChatSettings(me, me) }
-                part("shield mode") { helix.getShieldMode(me, me) }
-                part("bans") { helix.getBannedUsers(me) }
-                part("blocked terms") { helix.getAllBlockedTerms(me, me, max = 100) }
-                part("unban requests") { helix.getUnbanRequests(me, me) }
-                part("VIPs") { helix.getAllVips(me, max = 100) }
-                part("mods") { helix.getAllModerators(me, max = 100) }
-                part("pinned message") { helix.getPinnedChatMessage(me, me) ?: "" }
+                part(R.string.check_name_chat_modes) { helix.getChatSettings(me, me) }
+                part(R.string.check_name_shield_mode) { helix.getShieldMode(me, me) }
+                part(R.string.check_name_bans) { helix.getBannedUsers(me) }
+                part(R.string.check_name_blocked_terms) { helix.getAllBlockedTerms(me, me, max = 100) }
+                part(R.string.check_name_unban_requests) { helix.getUnbanRequests(me, me) }
+                part(R.string.check_name_vips) { helix.getAllVips(me, max = 100) }
+                part(R.string.check_name_mods) { helix.getAllModerators(me, max = 100) }
+                part(R.string.check_name_pinned_message) { helix.getPinnedChatMessage(me, me) ?: "" }
             }
             CheckItem.StreamTools -> {
                 val earns = earns()
                 parts {
-                    part("stream info") { helix.getChannelInformation(me) }
+                    part(R.string.check_name_stream_info) { helix.getChannelInformation(me) }
                     // Twitch has these for affiliates and partners only.
                     if (earns) {
-                        part("polls") { helix.getPolls(me) }
-                        part("predictions") { helix.getPredictions(me) }
-                        part("rewards") { helix.getCustomRewards(me) }
-                        part("ads") { helix.getAdSchedule(me) ?: "" }
+                        part(R.string.check_name_polls) { helix.getPolls(me) }
+                        part(R.string.check_name_predictions) { helix.getPredictions(me) }
+                        part(R.string.check_name_rewards) { helix.getCustomRewards(me) }
+                        part(R.string.check_name_ads) { helix.getAdSchedule(me) ?: "" }
                     }
                 }
             }
@@ -542,12 +544,12 @@ class TwitchRequests @Inject constructor(
             val failed = LinkedHashMap<String, Trouble>()
             var asked = 0
 
-            suspend fun part(name: String, question: suspend Asking.() -> Any?) {
+            suspend fun part(@StringRes name: Int, question: suspend Asking.() -> Any?) {
                 asked++
                 try {
                     ask { question() }
                 } catch (e: CheckFailure) {
-                    failed[name] = e.trouble
+                    failed[AppTexts.get(name)] = e.trouble
                 }
             }
         }

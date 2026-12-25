@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.playback.ResilientLoadErrorPolicy
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
@@ -119,6 +120,8 @@ class StreakSaveService : Service() {
     /** The running save's channel and kind, for its notification: a start ignored while it runs doesn't change them. */
     private var shownName = ""
     private var shownClip = false
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
     override fun onBind(intent: Intent?): IBinder? = null
 

@@ -330,7 +330,7 @@ private fun NetworkRow(c: Contact, follow: FollowActionsViewModel, onClick: () -
     val avatars by follow.avatarUrls.collectAsStateWithLifecycle()
     LaunchedEffect(c.id) { follow.wantAvatar(c.id, c.login) }
     val why = listOfNotNull(
-        stringResource(R.string.network_replies, c.replies).takeIf { c.replies > 0 },
+        pluralStringResource(R.plurals.network_replies, c.replies, c.replies).takeIf { c.replies > 0 },
         stringResource(R.string.network_raided_you, c.raidsIn).takeIf { c.raidsIn > 0 },
         stringResource(R.string.network_you_raided, c.raidsOut).takeIf { c.raidsOut > 0 },
     ).joinToString(" · ")

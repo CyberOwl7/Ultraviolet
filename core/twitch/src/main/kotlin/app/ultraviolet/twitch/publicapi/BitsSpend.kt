@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.publicapi
 
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.json.JsonObject
 
 /** How spending Bits went (a cheer, a Bits power-up). */
@@ -32,7 +33,7 @@ object BitsSpend {
 
     /** `sendCheer`'s answer: no validation error is success, with the balance Twitch gives back. */
     fun parseCheer(data: JsonObject): BitsResult {
-        val payload = data.obj("sendCheer") ?: return BitsResult.Failed("No answer from Twitch")
+        val payload = data.obj("sendCheer") ?: return BitsResult.Failed(CoreText.NO_ANSWER())
         val code = payload.obj("validationError")?.str("code")
         return when {
             code != null -> if (ViewerGql.isIntegrity(code)) BitsResult.IntegrityRequired else BitsResult.Refused(code)
@@ -42,7 +43,7 @@ object BitsSpend {
 
     /** `sendGigantifiedChatEmote`'s answer: no error is success (Twitch says no balance here). */
     fun parseGigantify(data: JsonObject): BitsResult {
-        val payload = data.obj("sendGigantifiedChatEmote") ?: return BitsResult.Failed("No answer from Twitch")
+        val payload = data.obj("sendGigantifiedChatEmote") ?: return BitsResult.Failed(CoreText.NO_ANSWER())
         val code = payload.obj("error")?.str("code")
         return when {
             code == null || code == "TRANSACTION_ALREADY_COMMITTED" -> BitsResult.Sent(null)

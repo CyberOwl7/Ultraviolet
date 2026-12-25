@@ -1,6 +1,9 @@
 package app.ultraviolet.emotes
 
+import androidx.annotation.PluralsRes
+import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.LruMap
 import app.ultraviolet.twitch.catching
@@ -105,7 +108,7 @@ class LiveEmotes @Inject constructor(
                         DebugLog.log(TAG, "A channel switched its active 7TV set")
                         sevenTv.switched(roomId, event.newSetId)
                         ref.value = known.copy(emoteSetId = event.newSetId) // re-subscribes to the new set
-                        send(notice(roomId, "The channel switched to another 7TV emote set"))
+                        send(notice(roomId, AppTexts.get(R.string.stv_other_set)))
                         switch?.cancel()
                         // The old set's emotes stay until the new one's are here.
                         switch = launch { untilAnswered { sevenTv.emoteSet(event.newSetId) }?.let { showSet(roomId, it) } }
@@ -172,15 +175,15 @@ class LiveEmotes @Inject constructor(
 
         /** "Someone added the 7TV emote X"; [before]: the set's emotes until now, for the names of removed ones. */
         fun changeText(e: SevenTvEvent.EmoteSetChanged, before: List<Emote>): String? {
-            fun names(list: List<String>) = (if (list.size == 1) "the 7TV emote " else "the 7TV emotes ") +
-                list.take(NAMED).joinToString(", ") + if (list.size > NAMED) " and ${list.size - NAMED} more" else ""
-            val removed = e.removed.mapNotNull { id -> before.firstOrNull { it.id == id }?.name }
-            val what = listOfNotNull(
-                e.added.map { it.name }.takeIf { it.isNotEmpty() }?.let { "added " + names(it) },
-                removed.takeIf { it.isNotEmpty() }?.let { "removed " + names(it) },
-                e.renamed.map { it.name }.takeIf { it.isNotEmpty() }?.let { "renamed " + names(it) },
-            )
-            return if (what.isEmpty()) null else (e.actor?.ifBlank { null } ?: "The channel") + " " + what.joinToString("; ")
+            val who = e.actor?.ifBlank { null } ?: AppTexts.get(R.string.stv_the_channel)
+            fun line(@PluralsRes text: Int, names: List<String>): String? =
+                if (names.isEmpty()) null
+                else AppTexts.count(text, names.size, names.size, names.take(NAMED).joinToString(", ") + if (names.size > NAMED) "…" else "", who)
+            return listOfNotNull(
+                line(R.plurals.stv_added, e.added.map { it.name }),
+                line(R.plurals.stv_removed, e.removed.mapNotNull { id -> before.firstOrNull { it.id == id }?.name }),
+                line(R.plurals.stv_renamed, e.renamed.map { it.name }),
+            ).joinToString("; ").ifEmpty { null }
         }
 
         private const val NAMED = 5

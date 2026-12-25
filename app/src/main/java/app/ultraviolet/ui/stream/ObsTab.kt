@@ -402,7 +402,7 @@ private fun ObsSettingsForm(initial: ObsConfig?, onSave: (String, Int, String) -
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Hint(stringResource(R.string.obs_password_hint))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onSave(hostOnly, portValue ?: ObsConfig.DEFAULT_PORT, password.text.toString()) }, enabled = hostOnly.isNotEmpty() && portValue != null) {
                         Text(stringResource(R.string.obs_save_connect))
                     }

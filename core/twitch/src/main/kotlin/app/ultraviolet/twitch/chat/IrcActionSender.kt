@@ -1,6 +1,7 @@
 package app.ultraviolet.twitch.chat
 
 import app.ultraviolet.twitch.live.TextSocket
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,8 +32,8 @@ class IrcActionSender(
      */
     suspend fun send(token: String, login: String, channelLogin: String, text: String, replyParentId: String? = null): Result =
         withContext(Dispatchers.IO) {
-            if (!IrcNames.isChannel(channelLogin) || !IrcNames.isChannel(login)) return@withContext Result.Failed("not a channel name")
-            if (replyParentId != null && !IrcNames.isMessageId(replyParentId)) return@withContext Result.Failed("can't reply to this message")
+            if (!IrcNames.isChannel(channelLogin) || !IrcNames.isChannel(login)) return@withContext Result.Failed(CoreText.NOT_A_CHANNEL_NAME())
+            if (replyParentId != null && !IrcNames.isMessageId(replyParentId)) return@withContext Result.Failed(CoreText.CANT_REPLY())
             val channel = "#" + channelLogin.lowercase()
             val body = text.replace('\r', ' ').replace('\n', ' ').trim()
             val socket = TextSocket.open(http, url)
@@ -42,11 +43,11 @@ class IrcActionSender(
                 socket.send("PASS oauth:$token")
                 socket.send("NICK ${login.lowercase()}")
                 val welcome = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { lines.next { it.command == "001" || it.isLoginFailure() } }
-                    ?: return@withContext Result.Failed(socket.closeReason ?: "Twitch's chat didn't answer")
+                    ?: return@withContext Result.Failed(socket.closeReason ?: CoreText.CHAT_SILENT())
                 if (welcome.isLoginFailure()) return@withContext Result.LoginRefused
                 socket.send("JOIN $channel")
                 withTimeoutOrNull(CONNECT_TIMEOUT_MS) { lines.next { it.command == "ROOMSTATE" && it.target == channel } }
-                    ?: return@withContext Result.Failed("couldn't join the chat")
+                    ?: return@withContext Result.Failed(CoreText.CANT_JOIN_CHAT())
                 val tags = replyParentId?.let { "@reply-parent-msg-id=$it " }.orEmpty()
                 socket.send("${tags}PRIVMSG $channel :\u0001ACTION $body\u0001")
                 // Twitch answers a sent message with USERSTATE and a refused one with a NOTICE; silence counts as sent.

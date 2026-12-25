@@ -13,6 +13,7 @@ import app.ultraviolet.twitch.postGql
 import app.ultraviolet.twitch.publicapi.ViewerGql.Companion.isIntegrity
 import app.ultraviolet.twitch.publicapi.ViewerGql.Companion.parseResponse
 import app.ultraviolet.twitch.str
+import app.ultraviolet.twitch.text.CoreText
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
@@ -223,7 +224,7 @@ class DropsGql(
         }
 
         fun parseClaim(data: JsonObject): DropClaimResult {
-            val payload = data.obj("claimDropRewards") ?: return DropClaimResult.Failed("No answer from Twitch")
+            val payload = data.obj("claimDropRewards") ?: return DropClaimResult.Failed(CoreText.NO_ANSWER())
             val status = payload.str("status").orEmpty()
             return when {
                 status.equals("ELIGIBLE_FOR_ALL", ignoreCase = true) -> DropClaimResult.Claimed

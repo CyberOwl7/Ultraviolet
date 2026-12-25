@@ -3,6 +3,7 @@ package app.ultraviolet.ui.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ultraviolet.R
 import app.ultraviolet.notify.LiveCheckWorker
 import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.session.WebLoginStore
@@ -40,13 +41,13 @@ class SettingsViewModel @Inject constructor(
     fun messageShown() { _message.value = null }
 
     fun saveWebToken(raw: String) = viewModelScope.launch {
-        _message.value = webLogin.save(raw).fold({ "Logged in to twitch.tv as $it" }, { it.message ?: "Didn't work" })
+        _message.value = webLogin.save(raw).fold({ context.getString(R.string.web_token_saved, it) }, { it.message ?: context.getString(R.string.web_token_failed) })
     }
 
     fun logOutWeb() = viewModelScope.launch {
         webLogin.clear()
         WebLoginCleanup.clearWebView()
-        _message.value = "Logged out of twitch.tv in Ultraviolet"
+        _message.value = context.getString(R.string.web_login_removed)
     }
 
     fun setProxyEnabled(on: Boolean, riskAccepted: Boolean = false) =

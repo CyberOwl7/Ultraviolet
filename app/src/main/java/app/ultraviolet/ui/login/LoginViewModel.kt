@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Context
 import app.ultraviolet.BuildConfig
+import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
@@ -150,11 +151,11 @@ class LoginViewModel @Inject constructor(
             when (result) {
                 DeviceCodeResult.Denied -> {
                     DebugLog.log("auth", "Login result: denied")
-                    fail("Login was declined on Twitch.")
+                    fail(context.getString(R.string.login_declined))
                 }
                 DeviceCodeResult.Expired -> {
                     DebugLog.log("auth", "Login result: expired")
-                    fail("The code expired. Try again.")
+                    fail(context.getString(R.string.login_code_expired))
                 }
                 is DeviceCodeResult.Success -> {
                     DebugLog.log("auth", "Login result: approved")

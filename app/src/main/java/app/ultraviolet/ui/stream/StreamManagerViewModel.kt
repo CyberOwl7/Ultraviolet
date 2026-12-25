@@ -3,6 +3,7 @@ package app.ultraviolet.ui.stream
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.live.LiveStreamEvents
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.stream.StreamPresetStore
@@ -321,7 +322,7 @@ class StreamManagerViewModel @Inject constructor(
     fun loadInfo() = viewModelScope.launch {
         _info.update { it.copy(problem = null) }
         catching {
-            val c = helix.getChannelInformation(me) ?: throw IOException("No answer")
+            val c = helix.getChannelInformation(me) ?: throw IOException(AppTexts.get(R.string.reason_no_answer))
             _info.value = InfoState(
                 loaded = true,
                 title = c.title,

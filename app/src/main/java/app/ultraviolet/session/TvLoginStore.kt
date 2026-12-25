@@ -1,9 +1,11 @@
 package app.ultraviolet.session
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.storage.guardedDataStore
@@ -35,7 +37,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class TvLoginStore @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     private val cipher: TokenCipher,
     http: OkHttpClient,
     private val session: dagger.Lazy<SessionStore>,
@@ -81,17 +83,23 @@ class TvLoginStore @Inject constructor(
     /** Waits for [code]'s approval and keeps the token when it's the app login's account. Returns the account or an error. */
     suspend fun await(code: DeviceCode): Result<String> {
         val result = auth.awaitApproval(code, SCOPES)
-        val tokens = (result as? DeviceCodeResult.Success)?.tokens ?: return Result.failure(IllegalStateException(result.toString()))
-        val owner = auth.validate(tokens.accessToken) ?: return Result.failure(IllegalStateException("Twitch didn't accept the TV login"))
+        val tokens = when (result) {
+            is DeviceCodeResult.Success -> result.tokens
+            DeviceCodeResult.Denied -> return failure(R.string.login_declined)
+            DeviceCodeResult.Expired -> return failure(R.string.login_code_expired)
+        }
+        val owner = auth.validate(tokens.accessToken) ?: return failure(R.string.tv_login_refused)
         val account = currentAccountId()
         if (account != null && owner.userId != account) {
             runCatching { auth.revoke(tokens.accessToken) }
-            return Result.failure(IllegalStateException("The TV login belongs to another account"))
+            return failure(R.string.tv_login_other_account)
         }
         changing.withLock { save(tokens.accessToken, tokens.refreshToken, tokens.expiresAtEpochSeconds, owner.userId, owner.login) }
         DebugLog.log(TAG, "TV login kept")
         return Result.success(owner.login)
     }
+
+    private fun failure(@StringRes why: Int) = Result.failure<String>(IllegalStateException(context.getString(why)))
 
     suspend fun clear() {
         val old = changing.withLock { token.also { forget() } }

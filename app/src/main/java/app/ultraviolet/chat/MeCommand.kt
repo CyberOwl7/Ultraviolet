@@ -1,12 +1,15 @@
 package app.ultraviolet.chat
 
+import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.language.AppTexts
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.auth.Scopes
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.IrcActionSender
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.twitch.text.CoreText
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,7 +26,7 @@ class MeCommand @Inject constructor(
 ) {
     /** Null when sent, else why not (for a line in chat). */
     suspend fun send(channelLogin: String, text: String, replyParentId: String?): String? {
-        val me = session.account ?: return "Not signed in"
+        val me = session.account ?: return AppTexts.get(R.string.line_not_signed_in)
         val tokens = buildList {
             if (session.hasScopes(Scopes.ircChat)) session.accessToken()?.let { add(it) }
             webLogin.awaitLoaded()
@@ -44,17 +47,14 @@ class MeCommand @Inject constructor(
             when (result) {
                 IrcActionSender.Result.Sent -> return null
                 IrcActionSender.Result.LoginRefused -> continue
-                is IrcActionSender.Result.Refused -> return result.text.ifBlank { "Twitch refused it" }
+                is IrcActionSender.Result.Refused -> return result.text.ifBlank { CoreText.REFUSED() }
                 is IrcActionSender.Result.Failed -> return result.reason
             }
         }
-        return NEEDS_LOGIN
+        return AppTexts.get(R.string.line_me_needs_login)
     }
 
     companion object {
-        const val NEEDS_LOGIN = "/me needs a chat permission your login doesn't have yet: log out and in again, " +
-            "or log in to twitch.tv in Settings with this account"
-
         /** The words after "/me" when [text] is a /me command ("" when there are none), else null. */
         fun body(text: String): String? {
             val t = text.trim()
