@@ -112,13 +112,17 @@ fun RewardsSheet(
     /** The "Favorites only" switch for this channel. */
     onFavoritesOnly: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    /** The channel's community goals on a tab of their own (ui/part/GoalsList); null when it has none. */
+    goals: (@Composable () -> Unit)? = null,
 ) {
     var asking by remember { mutableStateOf<ChannelPoints.Reward?>(null) }
     var using by remember { mutableStateOf<ChannelPoints.PowerUp?>(null) }
     var gigantifying by remember { mutableStateOf<ChannelPoints.PowerUp?>(null) }
     val quick = ui.quickRedeem
     var editingLimit by remember { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var picked by rememberSaveable { mutableStateOf(0) }
+    // The last goal was reached while its tab was open: back to the rewards.
+    val tab = if (picked == 2 && goals == null) 0 else picked
     // Cooldowns count down while the sheet is open.
     val now = rememberNow()
     val sending = ui.state is RedeemState.Sending
@@ -136,11 +140,14 @@ fun RewardsSheet(
                 }
             }
             SecondaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, modifier = Modifier.padding(bottom = 4.dp)) {
-                TextTab(R.string.rewards_tab_rewards, selected = tab == 0) { tab = 0 }
-                TextTab(R.string.rewards_tab_power_ups, selected = tab == 1) { tab = 1 }
+                TextTab(R.string.rewards_tab_rewards, selected = tab == 0) { picked = 0 }
+                TextTab(R.string.rewards_tab_power_ups, selected = tab == 1) { picked = 1 }
+                if (goals != null) TextTab(R.string.part_goals_tab, selected = tab == 2) { picked = 2 }
             }
             RedeemStatus(ui.state, onPage)
-            if (tab == 1) {
+            if (tab == 2) {
+                goals?.invoke()
+            } else if (tab == 1) {
                 PowerUpsList(ui.powerUps, ui.loading, ui.balance, ui.bits, ui.state, onUse = { using = it }, onGigantify = { gigantifying = it }, onPage)
             } else {
                 // Two switches as chips on one line, so the rewards start right under the tabs.

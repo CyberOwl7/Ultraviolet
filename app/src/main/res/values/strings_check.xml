@@ -128,6 +128,8 @@
     <string name="check_points_detail">Rewards on the channel tested: %1$d</string>
     <string name="check_streak">Watch streaks</string>
     <string name="check_streak_needed">Seeing and keeping your streaks.</string>
+    <string name="check_take_part">Predictions, polls and goals</string>
+    <string name="check_take_part_needed">Your predictions and votes, community goals, and a resub you can share.</string>
     <string name="check_bits">Bits</string>
     <string name="check_bits_needed">Your Bits balance.</string>
     <string name="check_drops">Drops</string>
@@ -144,6 +146,11 @@
     <string name="check_change_redeem">Redeem a reward</string>
     <string name="check_change_power_ups">Redeem power-ups</string>
     <string name="check_change_streak">Share a watch streak</string>
+    <string name="check_change_resub">Share a resub</string>
+    <string name="check_change_predict">Predict with points</string>
+    <string name="check_change_vote">Vote in a poll</string>
+    <string name="check_change_goal">Give points to a goal</string>
+    <string name="check_change_raid">Join and leave a raid</string>
     <string name="check_change_bits">Cheer and gigantify</string>
     <string name="check_change_drop">Claim a drop</string>
     <string name="check_change_identity">Change badge and name color</string>

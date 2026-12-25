@@ -267,13 +267,24 @@ of its usual 2,000 lines (up to 8,000 more).
   topic, that banner just doesn't appear (Settings › Debug, tag `live`, says why). With the twitch.tv login the
   socket also signs in, which the user's own points topic (`community-points-user-v1`: points earned, bonus ready)
   requires; the channel points row uses it (`LiveChannelEvents.userPointsFeed()`, see Channel points).
+- **Taking part** (`ui/part/`, core `publicapi/TakePart.kt`; twitch.tv login, in the single stream's and the multi-view's
+  chat, not on your own channel): a tap on a **prediction**'s outcome asks how many channel points to put on it (with the
+  estimated payout) and a tap on a **poll**'s choice asks before voting: the first vote is free, more cost points where the
+  streamer allows them. The banner shows your own points and votes and, once decided, what you won. **Community goals** have
+  a tab in the rewards sheet while the channel runs some: progress, and giving points. When Twitch has a **resub** of yours
+  to announce, a banner offers to share it, with a message and (your choice) your streak. Points only ever go after you
+  entered or saw the amount and pressed its button. The website's own requests; where Twitch wants its integrity check or
+  its terms for predictions accepted, the dialog opens Twitch's page. A try after a lost answer reuses its ID, so Twitch
+  doesn't charge it twice.
 - **Raids, viewers, stream up/down** (`ui/live/ChannelLiveViewModel.kt`, `StreamLiveUi.kt`, `live/LiveStreamEvents.kt`;
   Hermes `raid.<id>` and `video-playback-by-id.<id>`, both anonymous): a banner "Raiding X in 0:42 · N viewers going
   along", then "Raided X" with Go now (only raids *out of* the channel; incoming raids stay chat cards); Settings ›
   Live events › **Follow raids automatically** (off) opens the target when the raid goes, through the normal
   channel navigation (mini player or stop, as for any channel; not on your own channel, not more than a minute late;
   not over a twitch.tv purchase or login page, until it's closed). A lurking or audio-only stream goes on that way in
-  the raided channel. In the multi-view the raided channel takes the raider's tile. The stream manager shows a raid
+  the raided channel. In the multi-view the raided channel takes the raider's tile. With the twitch.tv login, going along
+  (Go now before the raid went, or Follow raids while the countdown runs) also tells Twitch, so it counts you among the
+  raiders (`live/RaidJoiner.kt`); dismissing the banner takes that back. The stream manager shows a raid
   out of your own channel however it was started. The viewer count (`viewcount`, ~every 30 s) updates the stream info
   and the LIVE pill.
   `stream-down`: the player plays out its buffer (until it stalls, at most 30 s), then stops instead of retrying,

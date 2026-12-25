@@ -892,6 +892,14 @@ class ChannelChatViewModel @Inject constructor(
         catching { gql.channelPoints(login) }.getOrNull()?.let(::showPoints)
     }
 
+    /** Points went another way than a reward (a prediction, a vote, a community goal): the balance as Twitch now has it. */
+    fun pointsSpent() {
+        viewModelScope.launch {
+            delay(REFRESH_AFTER_REDEEM_MS)
+            refreshPoints()
+        }
+    }
+
     /** Reads the points and rewards again; true when Twitch answered. */
     private suspend fun refreshPoints(): Boolean {
         if (!gql.hasLogin) return false

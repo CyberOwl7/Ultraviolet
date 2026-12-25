@@ -160,6 +160,7 @@ class MultiViewModel @Inject constructor(
     private val liveExtras: app.ultraviolet.live.LiveExtrasPrefs,
     /** Minute-watched reports (Settings › Experimental), so drops, watch streaks and points count for tiles too. */
     private val watchReporter: app.ultraviolet.streaks.WatchReporter,
+    private val raidJoiner: app.ultraviolet.live.RaidJoiner,
     private val channelPlayback: app.ultraviolet.channels.ChannelPlayback,
     /** So each channel's chat can wait while its tile is further behind than usual. */
     private val chatDelays: app.ultraviolet.chat.ChatDelays,
@@ -707,9 +708,14 @@ class MultiViewModel @Inject constructor(
             launch {
                 streamEvents.raids(user.id).collect { e ->
                     val raid = e.raid
-                    if (e !is app.ultraviolet.twitch.live.RaidEvent.Go || session.account?.userId == user.id) return@collect
+                    if (e is app.ultraviolet.twitch.live.RaidEvent.Cancelled || session.account?.userId == user.id) return@collect
                     if (raid.sourceId.isNotEmpty() && raid.sourceId != user.id) return@collect
                     if (raid.targetLogin.isBlank() || !liveExtras.followRaids.first()) return@collect
+                    if (e !is app.ultraviolet.twitch.live.RaidEvent.Go) {
+                        // Before it goes, so Twitch counts the viewer in (once per raid); not for tiles out of sight.
+                        if (inSight.value) raidJoiner.goAlong(raid)
+                        return@collect
+                    }
                     DebugLog.log("multi", "Tile followed a raid")
                     store.replace(login, raid.targetLogin)
                 }

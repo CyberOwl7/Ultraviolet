@@ -24,8 +24,7 @@ single channel lookup below.
 - `raid_cancel_v2` was still never seen live.
 
 ## Open (features, not done without being asked)
-- **Viewers aren't counted in raids:** twitch.tv sends a `JoinRaid` request for each viewer going along; the app only opens
-  the raided channel. So the viewer isn't in the raid's count and gets no channel points for it.
+- Viewers are counted in raids since `2026-12-24-predictions-polls-raids.md`.
 - Following a raid needs the app on screen (or PiP): in the background it is held for a minute, then dropped.
 - No raid banner in landscape with the chat hidden, in PiP, in the mini player or in the multi-view.
 - The raid card in chat (incoming) doesn't open the raider's channel; the banner is gone two minutes after the raid went.
