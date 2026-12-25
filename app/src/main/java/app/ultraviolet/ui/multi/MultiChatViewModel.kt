@@ -338,6 +338,9 @@ class MultiChatViewModel @Inject constructor(
     /** The multi-view channel (login) [message] was written in, or null when it isn't one of them any more. */
     fun loginOf(message: ChatMessage): String? = _rooms.value.firstOrNull { it.tag?.id == message.channelId }?.login
 
+    /** Asked before a moderator command typed into the chat box does anything. */
+    val commandQuestions = app.ultraviolet.ui.mod.CommandQuestions()
+
     /**
      * Sends [text] to [login]'s chat, as a reply when [replyTo] is a message of that channel; false (with a line in
      * chat) when it couldn't be sent.
@@ -362,7 +365,7 @@ class MultiChatViewModel @Inject constructor(
         }
         if (app.ultraviolet.twitch.moderation.ChatCommands.isCommand(trimmed)) {
             // Moderator commands are API calls, not chat messages, as in a single stream's chat (ChannelViewModel.send).
-            val reply = commands.run(user.id, trimmed)
+            val reply = commands.run(user.id, user.displayName, trimmed, commandQuestions::ask) ?: return false
             note("${user.displayName}: ${reply.text}", important = !reply.ok)
             if (reply.ok) sentMessages.add(trimmed)
             return reply.ok

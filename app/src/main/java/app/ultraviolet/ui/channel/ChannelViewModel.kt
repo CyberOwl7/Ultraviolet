@@ -21,6 +21,7 @@ import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.emotes.EmoteIndex
 import app.ultraviolet.twitch.orElse
+import app.ultraviolet.ui.mod.CommandQuestions
 import app.ultraviolet.ui.common.pictures
 import kotlinx.coroutines.withTimeoutOrNull
 import app.ultraviolet.channels.SavedChannels
@@ -157,6 +158,7 @@ class ChannelViewModel @Inject constructor(
     private val connection: app.ultraviolet.playback.NetworkMonitor,
     private val chatDelays: ChatDelays,
     private val modRoles: app.ultraviolet.mod.ModRoles,
+    private val modHistory: app.ultraviolet.mod.ModHistory,
     private val slowModes: app.ultraviolet.chat.SlowModes,
     private val sentMessages: app.ultraviolet.chat.SentMessages,
 ) : ViewModel() {
@@ -481,6 +483,8 @@ class ChannelViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.Default) {
             keepLog = chatHistory.keepsLocal()
             val past = chatHistory.load(channelId, login)
+            // A moderator's chat log goes back to before the channel was opened, with what was deleted.
+            if (catching { modRoles.canModerate(channelId) }.orElse { false }) modHistory.recordPast(past.messages)
             if (past.messages.isEmpty() && !past.failed) return@launch
             // Give the channel's 7TV/BTTV/FFZ emotes a moment to load, so old messages show them too.
             withTimeoutOrNull(EMOTE_WAIT_MS) { emotes.index.first { it !== EmoteIndex.Empty } }
@@ -682,6 +686,9 @@ class ChannelViewModel @Inject constructor(
         return suggestMentions(query.prefix, chatters.all.filter { it.login != me }, loose = query.asked)
     }
 
+    /** Asked before a moderator command typed into the chat box does anything. */
+    val commandQuestions = CommandQuestions()
+
     /** Sends [text]; returns false (and explains in chat) when it can't be sent, so the input keeps the text. */
     suspend fun send(text: String): Boolean {
         val trimmed = text.trim()
@@ -691,7 +698,7 @@ class ChannelViewModel @Inject constructor(
         app.ultraviolet.chat.MeCommand.body(trimmed)?.let { body -> return sendMe(channel.login, body, me.userId) }
         if (ChatCommands.isCommand(trimmed)) {
             // Moderator commands (/ban, /timeout, /slow, ...) are API calls, not chat messages: see mod/ChatCommandRouter.
-            val reply = commands.run(channel.id, trimmed)
+            val reply = commands.run(channel.id, channel.displayName, trimmed, commandQuestions::ask) ?: return false
             system(reply.text, important = !reply.ok, action = reply.action)
             if (reply.ok) sentMessages.add(trimmed)
             return reply.ok

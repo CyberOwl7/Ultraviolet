@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -160,6 +161,9 @@ fun ModListsSheet(channelId: String, onDismiss: () -> Unit) {
     LaunchedEffect(channelId) { vm.load(channelId) }
     val state by vm.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var ask by remember { mutableStateOf<ModAsk?>(null) }
+    ModAskDialog(ask) { ask = null }
+    val onAsk = { question: ModQuestion, run: () -> Unit -> ask = ModAsk(question) { run() } }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 560.dp)) {
             val everyones = @Composable {
@@ -181,19 +185,20 @@ fun ModListsSheet(channelId: String, onDismiss: () -> Unit) {
                 else Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp, 8.dp))
             }
             when (tab) {
-                0 -> BlockedTermsTab(state, vm)
-                1 -> BannedTab(state, vm)
-                2 -> RoleTab(state.vips, vip = true, vm)
-                else -> RoleTab(state.mods, vip = false, vm)
+                0 -> BlockedTermsTab(state, vm, onAsk)
+                1 -> BannedTab(state, vm, onAsk)
+                2 -> RoleTab(state.vips, vip = true, vm, onAsk)
+                else -> RoleTab(state.mods, vip = false, vm, onAsk)
             }
         }
     }
 }
 
 @Composable
-private fun BlockedTermsTab(state: ModListsState, vm: ModListsViewModel) {
+private fun BlockedTermsTab(state: ModListsState, vm: ModListsViewModel, onAsk: (ModQuestion, () -> Unit) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    val add = { vm.addTerm(text); text = "" }
+    val term = text.trim()
+    val add = { if (term.length >= 2) onAsk(ModQuestions.blockTerm(term, add = true)) { vm.addTerm(term); text = "" } }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             text, { text = it.take(500) },
@@ -203,7 +208,7 @@ private fun BlockedTermsTab(state: ModListsState, vm: ModListsViewModel) {
             keyboardActions = KeyboardActions(onDone = { add() }),
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = add, enabled = text.trim().length >= 2) { Icon(Icons.Default.Add, stringResource(R.string.mod_blocked_term_add)) }
+        IconButton(onClick = add, enabled = term.length >= 2) { Icon(Icons.Default.Add, stringResource(R.string.mod_blocked_term_add)) }
     }
     val terms = state.terms
     when {
@@ -218,7 +223,7 @@ private fun BlockedTermsTab(state: ModListsState, vm: ModListsViewModel) {
                             Text(stringResource(R.string.mod_timeout_until, untilText(it)), style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    IconButton(onClick = { vm.removeTerm(t) }) { Icon(Icons.Default.Close, null) }
+                    IconButton(onClick = { onAsk(ModQuestions.blockTerm(t.text, add = false)) { vm.removeTerm(t) } }) { Icon(Icons.Default.Close, stringResource(R.string.mod_unblock_term)) }
                 }
             }
         }
@@ -226,7 +231,7 @@ private fun BlockedTermsTab(state: ModListsState, vm: ModListsViewModel) {
 }
 
 @Composable
-private fun BannedTab(state: ModListsState, vm: ModListsViewModel) {
+private fun BannedTab(state: ModListsState, vm: ModListsViewModel, onAsk: (ModQuestion, () -> Unit) -> Unit) {
     if (!state.ownChannel) {
         QuietNote(stringResource(R.string.mod_banned_own_only))
         return
@@ -242,7 +247,7 @@ private fun BannedTab(state: ModListsState, vm: ModListsViewModel) {
                         Text(b.userName.ifBlank { b.userLogin }, style = MaterialTheme.typography.bodyLarge)
                         Text(banText(b), style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = { vm.unban(b) }) { Text(stringResource(R.string.mod_unban)) }
+                    TextButton(onClick = { onAsk(ModQuestions.unban(b.userName.ifBlank { b.userLogin })) { vm.unban(b) } }) { Text(stringResource(R.string.mod_unban)) }
                 }
             }
             if (state.bannedCursor != null) item {
@@ -254,7 +259,7 @@ private fun BannedTab(state: ModListsState, vm: ModListsViewModel) {
 
 /** The broadcaster's VIPs ([vip]) or moderators, each with a button that takes the role away. */
 @Composable
-private fun RoleTab(members: List<ChannelMember>?, vip: Boolean, vm: ModListsViewModel) {
+private fun RoleTab(members: List<ChannelMember>?, vip: Boolean, vm: ModListsViewModel, onAsk: (ModQuestion, () -> Unit) -> Unit) {
     when {
         members == null -> Loading()
         members.isEmpty() -> QuietNote(stringResource(if (vip) R.string.mod_vips_empty else R.string.mod_mods_empty))
@@ -262,7 +267,8 @@ private fun RoleTab(members: List<ChannelMember>?, vip: Boolean, vm: ModListsVie
             items(members, key = { it.userId }) { m ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(m.userName.ifBlank { m.userLogin }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { vm.removeRole(m, vip) }) {
+                    val name = m.userName.ifBlank { m.userLogin }
+                    TextButton(onClick = { onAsk(if (vip) ModQuestions.vip(name, add = false) else ModQuestions.moderator(name, add = false)) { vm.removeRole(m, vip) } }) {
                         Text(stringResource(if (vip) R.string.mod_vip_remove else R.string.mod_mod_remove))
                     }
                 }

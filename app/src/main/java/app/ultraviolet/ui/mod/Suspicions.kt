@@ -32,12 +32,15 @@ fun suspicionText(name: String, suspicion: Suspicion?) = ModText.Res(
 )
 
 /**
- * How Twitch treats a user, [now] ([known]: Twitch said so; it can't be asked), and the other ways to choose from. A
+ * How Twitch treats the user [name], [now] ([known]: Twitch said so; it can't be asked), and the other ways to choose from. A
  * user nothing is known about can have a mark, so taking it off is always offered.
+ * Asks before [onMark].
  */
 @Composable
-fun SuspicionButton(now: Suspicion?, known: Boolean, onMark: (Suspicion?) -> Unit) {
+fun SuspicionButton(name: String, now: Suspicion?, known: Boolean, onMark: (Suspicion?) -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<ModAsk?>(null) }
+    ModAskDialog(ask) { ask = null }
     Box {
         OutlinedButton(onClick = { menu = true }) {
             Text(
@@ -62,7 +65,7 @@ fun SuspicionButton(now: Suspicion?, known: Boolean, onMark: (Suspicion?) -> Uni
                 trailingIcon = if (known && now == to) ({ Icon(Icons.Default.Check, stringResource(R.string.mod_suspicion_current)) }) else null,
                 onClick = {
                     menu = false
-                    if (!known || now != to) onMark(to)
+                    if (!known || now != to) ask = ModAsk(ModQuestions.suspicion(name, to)) { onMark(to) }
                 },
             )
             choice(Suspicion.Monitored, R.string.mod_suspicion_monitor, R.string.mod_suspicion_monitor_summary)

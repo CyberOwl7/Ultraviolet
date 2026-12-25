@@ -68,6 +68,11 @@ enum class Suspicion(val api: String, val event: String) {
     Monitored("ACTIVE_MONITORING", "active_monitoring"),
     /** Only moderators see their messages. */
     Restricted("RESTRICTED", "restricted"),
+    ;
+
+    companion object {
+        fun ofEvent(lowTrustStatus: String): Suspicion? = entries.firstOrNull { it.event == lowTrustStatus }
+    }
 }
 
 /**

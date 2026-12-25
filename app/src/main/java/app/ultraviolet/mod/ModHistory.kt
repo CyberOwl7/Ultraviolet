@@ -1,14 +1,20 @@
 package app.ultraviolet.mod
 
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.mod.db.LoggedModEvent
 import app.ultraviolet.mod.db.ModDao
 import app.ultraviolet.mod.db.ModNote
 import app.ultraviolet.mod.db.StoredMessage
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatMessage
+import app.ultraviolet.twitch.moderation.ModEvent
+import app.ultraviolet.twitch.moderation.ModLog
+import app.ultraviolet.twitch.moderation.ModLogEntry
+import app.ultraviolet.twitch.moderation.ModLogKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -17,7 +23,7 @@ import javax.inject.Singleton
 import kotlin.math.abs
 
 /**
- * Local chat history of moderated channels plus private mod notes. Messages are kept [RETENTION_DAYS] days and
+ * Local chat history of moderated channels, their mod log and private mod notes. Messages are kept [RETENTION_DAYS] days and
  * at most [MAX_MESSAGES] in total (oldest go first), so the database stays around 50 MB at worst.
  */
 @Singleton
@@ -55,6 +61,17 @@ class ModHistory @Inject constructor(
         }
     }
 
+    /**
+     * Stores chat from before it was listened to, each message with whether it was deleted since. Those already here only
+     * learn of their deletion.
+     */
+    fun recordPast(messages: List<Pair<ChatMessage, Boolean>>) {
+        val usable = messages.filter { it.first.id.isNotEmpty() }
+        record(usable.map { it.first })
+        val deleted = usable.filter { it.second }.map { it.first.id }
+        if (deleted.isNotEmpty()) writes.trySend { deleted.chunked(SQL_CHUNK).forEach { dao.markDeleted(it) } }
+    }
+
     fun markDeleted(messageId: String) {
         writes.trySend { dao.markDeleted(messageId) }
     }
@@ -73,6 +90,43 @@ class ModHistory @Inject constructor(
 
     fun recentMessages(channelId: String, userId: String, limit: Int = 100): Flow<List<StoredMessage>> =
         dao.recentMessages(channelId, userId, limit)
+
+    /** The newest messages of [channelId]; with [text], those that have it or whose writer's name does. */
+    fun messages(channelId: String, text: String, limit: Int): Flow<List<StoredMessage>> {
+        val wanted = text.trim()
+        if (wanted.isEmpty()) return dao.latest(channelId, limit)
+        return dao.search(channelId, "%" + wanted.replace(LIKE_SIGNS) { "\\" + it.value } + "%", limit)
+    }
+
+    /** The newest messages of [channelId] that a moderator, a ban or timeout, or their writer removed. */
+    fun deletedMessages(channelId: String, limit: Int): Flow<List<StoredMessage>> = dao.deleted(channelId, limit)
+
+    // ---- The mod log ---------------------------------------------------------------------------------------------
+
+    /** Keeps [e] if it is one for the mod log; the same event again changes nothing. */
+    fun recordEvent(e: ModEvent) {
+        // A restricted user's message never gets to chat, so this is the only place it can be kept from.
+        if (e is ModEvent.SuspiciousMessage && e.messageId.isNotEmpty()) {
+            val at = runCatching { Instant.parse(e.timestamp).toEpochMilli() }.getOrElse { System.currentTimeMillis() }
+            writes.trySend { dao.insertMessages(listOf(StoredMessage(e.messageId, e.channelId, e.user.id, e.user.login, e.user.display, e.text, at))) }
+        }
+        val entry = ModLog.entry(e) ?: return
+        writes.trySend {
+            dao.addLog(LoggedModEvent(entry.id, e.channelId, entry.atMillis, entry.kind.name, entry.targetId, ModLog.encode(e)))
+            pruneNowAndThen(newest = entry.atMillis)
+        }
+    }
+
+    /** [channelId]'s mod log as far as this phone listened, newest first. */
+    fun log(channelId: String, limit: Int): Flow<List<ModLogEntry>> = dao.log(channelId, limit).map(::entries)
+
+    /** What of it is about [userId]. */
+    fun logOf(channelId: String, userId: String, limit: Int): Flow<List<ModLogEntry>> = dao.logOf(channelId, userId, limit).map(::entries)
+
+    private fun entries(rows: List<LoggedModEvent>): List<ModLogEntry> = rows.mapNotNull { r ->
+        val kind = ModLogKind.entries.firstOrNull { it.name == r.kind } ?: ModLogKind.Channel
+        ModLog.decode(r.json)?.let { ModLogEntry(r.id, r.at, kind, r.targetId, it) }
+    }
 
     fun messageCount(channelId: String, userId: String): Flow<Int> = dao.messageCount(channelId, userId)
 
@@ -106,15 +160,22 @@ class ModHistory @Inject constructor(
         runCatching {
             dao.deleteOlderThan(minOf(now, newest) - RETENTION_DAYS * DAY_MS)
             dao.trimTo(MAX_MESSAGES)
+            dao.deleteLogOlderThan(minOf(now, newest) - LOG_DAYS * DAY_MS)
+            dao.trimLogTo(MAX_LOG)
         }
     }
 
     companion object {
         const val RETENTION_DAYS = 14L
         const val MAX_MESSAGES = 200_000
+        /** The mod log is small, and asked about later than a message is. */
+        const val LOG_DAYS = 60L
+        const val MAX_LOG = 20_000
         private const val DAY_MS = 24 * 3600 * 1000L
         private const val PRUNE_EVERY_MS = 30 * 60 * 1000L
         private const val CLEAR_WINDOW_MS = 6 * 3600 * 1000L
+        /** What LIKE reads as more than itself. */
+        private val LIKE_SIGNS = Regex("[\\\\%_]")
         /** SQLite allows 999 bound parameters in older versions. */
         private const val SQL_CHUNK = 500
 

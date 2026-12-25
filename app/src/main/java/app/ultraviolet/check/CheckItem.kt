@@ -85,6 +85,7 @@ enum class CheckItem(
 
     Moderated(CheckGroup.Own, R.string.check_moderated, R.string.check_moderated_needed, CheckNeeds.Login),
     ModTools(CheckGroup.Own, R.string.check_mod_tools, R.string.check_mod_tools_needed, CheckNeeds.Login),
+    UserLogs(CheckGroup.Own, R.string.check_user_logs, R.string.check_user_logs_needed, CheckNeeds.WebLogin),
     StreamTools(CheckGroup.Own, R.string.check_stream_tools, R.string.check_stream_tools_needed, CheckNeeds.Login),
     ChannelEvents(CheckGroup.Own, R.string.check_channel_events, R.string.check_channel_events_needed, CheckNeeds.Login),
     ;
