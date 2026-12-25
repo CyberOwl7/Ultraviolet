@@ -8,6 +8,7 @@ import app.ultraviolet.twitch.emotes.EmoteHabits
 import app.ultraviolet.twitch.emotes.EmoteMeanings
 import app.ultraviolet.twitch.emotes.EmoteProvider
 import app.ultraviolet.twitch.emotes.EmoteUsage
+import app.ultraviolet.twitch.emotes.EmoteUse
 import app.ultraviolet.twitch.emotes.rankEmotes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,18 +79,84 @@ class EmoteHabitsTest {
 
     @Test
     fun `sent messages teach what follows what`() {
-        var usage = EmoteUsage().used(listOf("a", "a", "b", "c"))
+        val (a, b, c) = listOf("a", "b", "c").map(::emote)
+        var usage = EmoteUsage().sent(listOf(a, a, b, c), "1", now)
         assertEquals(mapOf("a" to listOf("b"), "b" to listOf("c")), usage.followers)
-        usage = usage.used(listOf("a", "c"))
+        usage = usage.sent(listOf(a, c), "1", now)
         assertEquals(listOf("c", "b"), usage.followers["a"])
+        assertEquals(mapOf(key("a") to 2, key("b") to 1, key("c") to 2), usage.counts)
         // As stored and read again, and as stored by a version that didn't know of these.
         assertEquals(usage, TwitchJson.decodeFromString(EmoteUsage.serializer(), TwitchJson.encodeToString(EmoteUsage.serializer(), usage)))
         assertEquals(EmoteUsage(favorites = listOf("a")), TwitchJson.decodeFromString(EmoteUsage.serializer(), """{"favorites":["a"]}"""))
     }
 
+    private val day = 24 * 60 * 60_000L
+    private val now = 1_000 * day
+    private fun EmoteUsage.sentTimes(times: Int, name: String, room: String, at: Long = now): EmoteUsage =
+        (1..times).fold(this) { u, _ -> u.sent(listOf(emote(name)), room, at) }
+    private fun first(usage: EmoteUsage, room: String, vararg names: String, often: Map<String, Int> = emptyMap(), own: Set<String> = emptySet()) =
+        rankEmotes("pog", names.map(::emote).asSequence(), habits = EmoteHabits(usage, room = room, often = often, own = own, now = now)).first().name
+
+    @Test
+    fun `each channel has its own favorites`() {
+        val usage = EmoteUsage().sentTimes(20, "pogA", "one").sentTimes(5, "pogB", "two")
+        assertEquals("pogA", first(usage, "one", "pogA", "pogB"))
+        assertEquals("pogB", first(usage, "two", "pogA", "pogB"))
+        assertEquals("pogA", first(usage, "three", "pogA", "pogB")) // new here: the one sent most anywhere
+        val picks = EmoteUsage().picked("pog", "pogA", "one").picked("pog", "pogB", "two")
+        assertEquals("pogA", first(picks, "one", "pogA", "pogB"))
+        assertEquals("pogB", first(picks, "two", "pogA", "pogB"))
+        assertEquals("pogB", first(picks, "three", "pogA", "pogB")) // the last pick
+    }
+
+    @Test
+    fun `an emote is known by its name in every channel`() {
+        val other = Emote("KEKW", "another-id", EmoteProvider.Bttv, false, false, 32, 32, listOf("u"))
+        val habits = EmoteHabits(EmoteUsage().sentTimes(1, "KEKW", "one"), room = "two", now = now)
+        assertTrue(habits.knows(other))
+        assertTrue(habits.score(other) > 0)
+    }
+
+    @Test
+    fun `old use fades`() {
+        val usage = EmoteUsage().sentTimes(30, "pogA", "one", now - 200 * day).sentTimes(4, "pogB", "one")
+        assertEquals("pogB", first(usage, "one", "pogA", "pogB"))
+        assertEquals(1.0, EmoteUse(2.0, now - 30 * day).at(now), 0.001)
+        assertEquals(2.0, EmoteUse(2.0, now + day).at(now), 0.0) // the clock was put back
+    }
+
+    @Test
+    fun `what a channel's chat uses most, and its own emotes, come before strangers`() {
+        assertEquals("pogB", first(EmoteUsage(), "one", "pogA", "pogB", often = mapOf(key("pogA") to 3, key("pogB") to 90)))
+        assertEquals("pogB", first(EmoteUsage(), "one", "pogA", "pogB", own = setOf("pogB")))
+    }
+
+    @Test
+    fun `a new emote gets in among many old ones`() {
+        val full = EmoteUsage(counts = (1..300).associate { "k$it" to 9 }, sent = (1..400).associate { "n$it" to EmoteUse(9.0, now) })
+        val next = full.sentTimes(2, "new", "one")
+        assertEquals(2, next.counts[key("new")])
+        assertEquals(2.0, next.sent.getValue("new").times, 0.0)
+        assertEquals(300, next.counts.size)
+        assertEquals(400, next.sent.size)
+        assertEquals(40, (1..50).fold(EmoteUsage()) { u, i -> u.sentTimes(1, "a", "r$i") }.rooms.size)
+    }
+
+    @Test
+    fun `counts from before go on, and what happened before loading is added`() {
+        val old = EmoteUsage(counts = mapOf(key("KEKW") to 10))
+        assertEquals(11.0, old.sentTimes(1, "KEKW", "one").sent.getValue("KEKW").times, 0.0)
+        val stored = EmoteUsage().sentTimes(3, "KEKW", "one").picked("k", "KEKW", "one")
+        val merged = stored.merge(EmoteUsage().sentTimes(1, "KEKW", "one").sentTimes(1, "LUL", "two"))
+        assertEquals(4.0, merged.sent.getValue("KEKW").times, 0.0)
+        assertEquals(4.0, merged.rooms.getValue("one").sent.getValue("KEKW").times, 0.0)
+        assertEquals("KEKW", merged.rooms.getValue("one").picks["k"])
+        assertEquals(listOf("one", "two"), merged.rooms.keys.toList())
+        assertEquals(4, merged.counts[key("KEKW")])
+    }
+
     @Test
     fun `the chat window counts messages, for ten minutes`() {
-        val now = 100 * 60_000L
         fun message(at: Long?, vararg parts: Fragment) = ChatMessage(
             "m", "1", "u", "u", "U", "", emptyList(), parts.toList(), text = "", messageType = "text", bits = 0, reply = null,
             sourceChannelId = null, timestamp = at?.let { Instant.ofEpochMilli(it).toString() }.orEmpty(),
@@ -105,7 +172,7 @@ class EmoteHabitsTest {
         assertEquals(mapOf(key("KEKW") to 1), window.counts(now + 10 * 60_000L + 1))
         repeat(5) { window.add(message(now, kappa), now) }
         assertEquals(3, window.counts(now).values.sum())
-        assertTrue(EmoteHabits(EmoteUsage()).score("x") == 0.0)
-        assertFalse(EmoteHabits(EmoteUsage(), mapOf("x" to 5)).knows("x"))
+        assertTrue(EmoteHabits(EmoteUsage()).score(emote("x")) == 0.0)
+        assertFalse(EmoteHabits(EmoteUsage(), mapOf(key("x") to 5)).knows(emote("x")))
     }
 }

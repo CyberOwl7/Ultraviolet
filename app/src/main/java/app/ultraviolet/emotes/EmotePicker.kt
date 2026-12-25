@@ -100,7 +100,10 @@ fun EmotePickerSheet(emotes: ChatEmotes, onPick: (Emote) -> Unit, onDismiss: () 
     val results = remember(query, catalog, usage) { if (query.isBlank()) null else catalog?.search(query, emotes.habits()).orEmpty() }
     val actions = EmoteActions(
         usage = usage,
-        onPick = onPick,
+        onPick = {
+            emotes.recordPick(query, it)
+            onPick(it)
+        },
         onToggleFavorite = emotes::toggleFavorite,
         onInfo = { EmoteTaps.tap(EmoteTap(it, emotes.channelId)) },
     )

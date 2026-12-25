@@ -29,13 +29,13 @@ data class EmoteQuery(val start: Int, val end: Int, val prefix: String, val colo
 /**
  * The emote name being typed at [cursor], if suggestions should show: anything after a ":" (the colon is replaced
  * too; nothing yet: an empty prefix, for the usual ones), and with [plainWords] (the default; Settings › Chat ›
- * "Suggest without @ or :") any word of at least two characters. Mentions and commands don't count.
+ * "Suggest without @ or :") any word of at least two characters, or a digit ("4" for 4Head). Mentions and commands don't count.
  */
 fun emoteQueryAt(text: String, cursor: Int, plainWords: Boolean = true): EmoteQuery? {
     val (start, end, typed) = wordAt(text, cursor) ?: return null
     val prefix = when {
         typed.startsWith(':') -> typed.drop(1)
-        plainWords && typed.length >= 2 && typed[0] != '@' && typed[0] != '/' -> typed
+        plainWords && (typed.length >= 2 || typed.all { it.isDigit() } && typed.isNotEmpty()) && typed[0] != '@' && typed[0] != '/' -> typed
         else -> return null
     }
     return EmoteQuery(start, end, prefix, colon = typed.startsWith(':'))
@@ -54,7 +54,9 @@ fun suggestEmotes(
     habits: EmoteHabits = EmoteHabits.None,
     loose: Boolean = false,
 ): List<Emote> {
-    val matches = rankEmotes(prefix, pool.asSequence(), loose = loose, habits = habits).distinctBy { it.name }.take(limit)
+    // A digit alone, more often a vote than an emote: only names starting with it.
+    val names = if (!loose && prefix.length == 1) pool.asSequence().filter { it.name.startsWith(prefix, ignoreCase = true) } else pool.asSequence()
+    val matches = rankEmotes(prefix, names, loose = loose, habits = habits).distinctBy { it.name }.take(limit)
     return if (matches.size == 1 && matches[0].name == prefix) emptyList() else matches
 }
 
@@ -76,9 +78,12 @@ fun offerEmotes(text: String, cursor: Int, catalog: EmoteCatalog, habits: EmoteH
         val letter = wordAt(text, cursor)?.takeIf { it.typed.length == 1 } ?: return emotesAfter(text, cursor, catalog, habits)
         return splitName(text, EmoteQuery(letter.start, letter.end, letter.typed), catalog, habits)
     }
-    if (query.prefix.isEmpty()) return habits.usual(catalog, MAX_OFFERS).map { EmoteOffer(it, query.start, query.end) }
-    val split = splitName(text, query, catalog, habits)
-    val word = suggestEmotes(query.prefix, catalog.usable, habits = habits, loose = query.colon)
+    // After another emote: what usually follows it is likelier.
+    val before = text.substring(0, query.start).trimEnd().takeLastWhile { !it.isWhitespace() }
+    val likely = catalog.named(before)?.let(habits::after) ?: habits
+    if (query.prefix.isEmpty()) return likely.usual(catalog, MAX_OFFERS).map { EmoteOffer(it, query.start, query.end) }
+    val split = splitName(text, query, catalog, likely)
+    val word = suggestEmotes(query.prefix, catalog.usable, habits = likely, loose = query.colon)
         .map { EmoteOffer(it, query.start, query.end, query.prefix) }
     return if (split.isEmpty()) word else (split + word).distinctBy { it.emote.name }.take(MAX_OFFERS)
 }
@@ -94,16 +99,18 @@ private fun splitName(text: String, query: EmoteQuery, catalog: EmoteCatalog, ha
         if (start < 2 || text[start - 1] != ' ') return found
         val before = wordAt(text, start - 1)?.typed.orEmpty()
         val word = before.removePrefix(":")
-        // An emote already, or no part of a name: the words before it don't belong to this one.
-        if (word.length < 2 || word.any { !it.isLetterOrDigit() } || catalog.named(word) != null) return found
+        // An emote already, or no part of a name (a letter alone; a digit may be, "4 head"): it doesn't belong to this one.
+        if (word.isEmpty() || (word.length < 2 && !word[0].isDigit()) || word.any { !it.isLetterOrDigit() } || catalog.named(word) != null) return found
         start -= before.length + 1
         for (i in joints.indices) joints[i] += word.length
         joints += word.length
         joined = word + joined
-        if (joined.length >= MIN_JOINED) {
+        if (joined.length >= if (joined.any { it.isDigit() }) MIN_JOINED_NUMBER else MIN_JOINED) {
+            val spelled = EmoteMatch.spellings(joined) // "five head" for 5Head
             val fits = catalog.usable.asSequence().filter { e ->
-                e.name.startsWith(joined, ignoreCase = true) &&
-                    (joints.all { EmoteMatch.isWordStart(e.name, it) } || !EmoteMatch.typedCapitals(e.name))
+                (e.name.startsWith(joined, ignoreCase = true) &&
+                    (joints.all { EmoteMatch.isWordStart(e.name, it) } || !EmoteMatch.typedCapitals(e.name))) ||
+                    spelled.any { e.name.startsWith(it, ignoreCase = true) }
             }
             // More words are the better match: they go first.
             found = rankEmotes(joined, fits, habits = habits).take(MAX_JOINED).map { EmoteOffer(it, start, query.end, joined) } + found
@@ -118,10 +125,10 @@ private fun emotesAfter(text: String, cursor: Int, catalog: EmoteCatalog, habits
     if (cursor !in 1..text.length || !text[cursor - 1].isWhitespace() || (cursor < text.length && !text[cursor].isWhitespace())) return emptyList()
     val name = text.substring(0, cursor).trimEnd().takeLastWhile { !it.isWhitespace() }
     val emote = catalog.named(name) ?: return emptyList()
-    // Some emotes are called like a word ("hi"): only when it is one the user sends.
-    if (name.all { it.isLowerCase() } && !habits.knows(emote.key)) return emptyList()
-    val next = habits.usage.followers[emote.key].orEmpty().mapNotNull { catalog[it] }
-    val overlays = if (emote.zeroWidth) emptyList() else catalog.overlays.sortedByDescending { habits.score(it.key) }.take(MAX_OVERLAYS)
+    // Some emotes are called like a word or a number ("hi", "2"): only when it is one the user sends.
+    if ((name.all { it.isLowerCase() } || name.all { it.isDigit() }) && !habits.knows(emote)) return emptyList()
+    val next = habits.usage.followers[emote.name].orEmpty().mapNotNull(catalog::named)
+    val overlays = if (emote.zeroWidth) emptyList() else catalog.overlays.sortedByDescending { habits.score(it) }.take(MAX_OVERLAYS)
     return (listOf(emote) + next + overlays).distinctBy { it.name }.map { EmoteOffer(it, cursor, cursor) }
 }
 
@@ -146,8 +153,9 @@ private const val MAX_OFFERS = 30
 /** Words one emote name may have been split into. */
 private const val MAX_SPLIT = 3
 
-/** Letters the split words need together, and how many emotes they suggest. */
+/** Characters the split words need together (fewer with a number in them), and how many emotes they suggest. */
 private const val MIN_JOINED = 5
+private const val MIN_JOINED_NUMBER = 3
 private const val MAX_JOINED = 5
 
 private const val MAX_OVERLAYS = 6
