@@ -804,6 +804,7 @@
     <string name="check_change_bits">Skicka Bits och jätteemotes</string>
     <string name="check_change_drop">Hämta en drop</string>
     <string name="check_change_identity">Ändra märke och namnfärg</string>
+    <string name="check_change_video_viewed">Rädda en tittarsvit med en inspelning</string>
     <string name="check_change_delete">Ta bort ett meddelande</string>
     <string name="check_change_read_shouts">Hämta Shouts och reagera på dem</string>
     <string name="check_change_send_shouts">Skicka Shouts</string>
@@ -2186,7 +2187,7 @@
     <string name="settings_page_experimental_summary">För att testa vad Twitch godtar. Låt helst vara om inget nekas</string>
     <string name="experimental_note">För tester: det här kan sluta fungera när Twitch ändrar något. Vid varje alternativ står vad det skickar.</string>
     <string name="minutes_watched">Rapportera tittade minuter</string>
-    <string name="minutes_watched_summary">Talar om för Twitch en gång i minuten att ditt twitch.tv-konto tittar på sändningen, precis som Twitchs egen spelare, så att tittarsviter och tittartid kan räknas. Bara medan en sändning verkligen spelas, även vid lurk i bakgrunden och i multivyn. Kräver inloggning på twitch.tv.</string>
+    <string name="minutes_watched_summary">Talar om för Twitch en gång i minuten att ditt twitch.tv-konto tittar på sändningen, precis som Twitchs egen spelare, så att tittarsviter och tittartid kan räknas. Bara medan en sändning verkligen spelas, även vid lurk i bakgrunden, i multivyn och när en tittarsvit räddas. Kräver inloggning på twitch.tv.</string>
     <string name="minutes_watched_no_login">Logga in på twitch.tv (högst upp i Inställningar) för att det här ska skicka något.</string>
     <string name="settings_page_scripts_summary">För experter: regler som ändrar Twitchs egna sidor i appen (som i uBlock Origin)</string>
     <string name="scripts_explain">En regel per rad, som i uBlock Origin: domän##+js(namn, argument). En regel utan domän körs bara på twitch.tv. De körs när Twitchs sidor som appen själv visar öppnas (Twitch-närvaro, en kanals sida, bonussidan), aldrig på inloggnings- eller betalsidor. Inbyggda: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; allt annat kommer från en resurslista nedan.</string>

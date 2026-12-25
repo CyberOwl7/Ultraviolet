@@ -804,6 +804,7 @@
     <string name="check_change_bits">Cheeren und Riesen-Emotes</string>
     <string name="check_change_drop">Drop abholen</string>
     <string name="check_change_identity">Abzeichen und Namensfarbe ändern</string>
+    <string name="check_change_video_viewed">Einen Streak mit einer Aufzeichnung retten</string>
     <string name="check_change_delete">Nachricht löschen</string>
     <string name="check_change_read_shouts">Shouts abholen und darauf reagieren</string>
     <string name="check_change_send_shouts">Shouts senden</string>
@@ -2186,7 +2187,7 @@
     <string name="settings_page_experimental_summary">Zum Testen, was Twitch annimmt. Am besten nur ändern, wenn etwas abgelehnt wird</string>
     <string name="experimental_note">Zum Testen: Diese Optionen können jederzeit ausfallen, wenn Twitch etwas ändert. Bei jeder steht, was sie sendet.</string>
     <string name="minutes_watched">Gesehene Minuten melden</string>
-    <string name="minutes_watched_summary">Meldet Twitch einmal pro Minute, dass dein twitch.tv-Konto den Stream schaut, wie Twitchs eigener Player, damit Watch-Streaks und Zuschauzeit zählen können. Nur solange ein Stream wirklich läuft, auch beim Lurken im Hintergrund und in der Multi-View. Braucht die twitch.tv-Anmeldung.</string>
+    <string name="minutes_watched_summary">Meldet Twitch einmal pro Minute, dass dein twitch.tv-Konto den Stream schaut, wie Twitchs eigener Player, damit Watch-Streaks und Zuschauzeit zählen können. Nur solange ein Stream wirklich läuft, auch beim Lurken im Hintergrund, in der Multi-View und beim Retten eines Streaks. Braucht die twitch.tv-Anmeldung.</string>
     <string name="minutes_watched_no_login">Melde dich bei twitch.tv an (oben in den Einstellungen), damit dies etwas sendet.</string>
     <string name="settings_page_scripts_summary">Für Fachleute: Regeln, die Twitchs eigene Seiten in der App ändern (wie bei uBlock Origin)</string>
     <string name="scripts_explain">Eine Regel pro Zeile, wie bei uBlock Origin: domain##+js(name, argumente). Eine Regel ohne Domain läuft nur auf twitch.tv. Sie laufen beim Start der Twitch-Seiten, die die App selbst zeigt (Twitch-Präsenz, eine Kanalseite, die Bonusseite), nie auf Anmelde- oder Bezahlseiten. Eingebaut: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; alles andere kommt aus einer Ressourcenliste unten.</string>

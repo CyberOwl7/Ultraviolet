@@ -405,7 +405,9 @@ of its usual 2,000 lines (up to 8,000 more).
   clip player), else the check notifies once: right away when Android doesn't let the save start (no exemption from battery
   optimisation; it is still tried at every check), otherwise shortly before the 24 hours are over. Each check asks Twitch's
   website for the last stream of all offline channels in one request, so a stream between two checks is found also when the
-  channel keeps no past broadcasts.
+  channel keeps no past broadcasts. When the channel goes live again first, the missed stream stays savable for its 24 hours:
+  its save then goes ahead of the lurks. While a save plays (by itself, or in the video player after Save), Twitch gets the
+  web player's reports for it (`streaks/ReplayReporter.kt`; *Report minutes watched*, needs the twitch.tv login).
 - **Auto-lurk** (Settings › Watch streak, on; it only ever plays channels you picked; `streaks/BackgroundLurk.kt`, order in `streaks/LurkPlan.kt`): the
   **auto-lurk list** is picked with the headphones above a channel's chat, or by holding a channel on
   Following (live or offline; the ⋮ menu and Browse's cards have it too). Order: streams not yet watched for the

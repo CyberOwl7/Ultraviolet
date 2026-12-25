@@ -18,8 +18,7 @@ Logins kept after "Continue without login"; days skipped in the chat log service
 minutes, banners or ad blocking; drops farming; OBS studio mode; most of `HANDOFF.md`'s "Open items".
 
 ## Still open
-- A missed stream waiting for its save is dropped when the channel goes live again (`StreakWorker`; needs a second stored session per channel).
-- A save that plays a past broadcast in the background sends no watched-minute report (the format isn't known).
+Nothing. The two streak problems listed here at first are fixed: `2026-12-25-streak-saves.md`.
 
 ## To check on a phone
 - [ ] While a lurk plays, take its channel off the auto-lurk list: the notification goes, or names the next channel, within seconds.

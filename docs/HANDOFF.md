@@ -215,6 +215,11 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   Failures: `save_failed_<channel>` (only the service writes it; telling the user clears it). Following › Save
   without a VOD opens the first clip; `VideoPlayerViewModel` counts clip time played (speed included) and calls
   `vodWatched(target)` when it ends having played its length. Notifications say clip vs past broadcast.
+- Live again before the save (`WatchStreaks.begin`): the missed session and all its records move to the keys of `<channel>_owed`.
+  The functions for a missed stream take that ID (`WatchStreaks.owed`) in place of the channel's; the count, bonus and
+  watched stream stay the channel's. `StreakWorker.saveOwed` handles it before the lurks, for live channels too.
+- Saves are reported (`ReplayReporter`): spade `video-play`, `n_second_play`, then `minute-watched` (15 s in, every 60 s; a clip's
+  `clips_minute_watched` 9 s in), and for a past broadcast `updateUserViewedVideo` every 20 s.
 - Unknowns: Twitch's recovery rules come from third-party guides (5 min of VOD, 24 h, streaks ≥ 3; one whole clip);
   whether the app's player counts for Twitch; a stream that plays but never counts is re-lurked every ~11 min.
 

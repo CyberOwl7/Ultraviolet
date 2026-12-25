@@ -120,24 +120,31 @@ class StreakWorker @AssistedInject constructor(
             StreamPlan(stream, started, need, action)
         }
 
-        // The live streams whose streak is still to keep come first: they can end any minute, and Android may stop the
+        // With auto-lurk on, missed streams are saved by themselves too (the auto-lurk list's as well as the streak list's);
+        // "Save missed streaks by themselves" is for the streak list.
+        fun savesItself(channel: StreakChannel) = (prefs.autoSave && channel.id in streakIds) || lurkOn
+
+        // Live again with the stream before still to save: that one first, and before the lurks take both lanes. Its time
+        // runs out, and the new stream only adds to a streak that was saved. (Few channels, so this doesn't hold up the rest.)
+        listed.filter { it.id in liveIds }.forEach { saveOwed(it, savesItself(it), quiet, told = it.id in streakIds, Archives(it.id)) }
+
+        // Then the live streams whose streak is still to keep: they can end any minute, and Android may stop the
         // check while it still goes through a long list of offline channels.
         val (atRisk, others) = plans.partition { it.need != StreakReminder.None }
         if (mayLurk) lurkStep(atRisk, streakIds, lurkIds, priorityIds, lurkable)
 
         // Then the missed streams, ahead of the lurks by turns, which would take the lane their saves need. Saving one in
-        // the background is muted, so quiet hours don't hold that back. With auto-lurk on, missed streams are saved by
-        // themselves too (the auto-lurk list's as well as the streak list's); "Save missed streaks by themselves" is for
-        // the streak list. Creator support only lurks live streams: its missed ones aren't saved (unless the channel is
-        // on a list too).
+        // the background is muted, so quiet hours don't hold that back. Creator support only lurks live streams: its
+        // missed ones aren't saved (unless the channel is on a list too).
         val offline = listed.filter { it.id !in liveIds }
         val lastStreams = lastStreams(offline)
         offline.forEach {
             // Past broadcasts are read once per channel and check (finding unseen streams, then picking what to save).
             val archives = Archives(it.id)
             unseen(it, archives, lastStreams)
-            confirmSave(it)
-            missed(it, (prefs.autoSave && it.id in streakIds) || lurkOn, quiet, told = it.id in streakIds, archives)
+            saveOwed(it, savesItself(it), quiet, told = it.id in streakIds, archives)
+            confirmSave(it, it.id)
+            missed(it, it.id, savesItself(it), quiet, told = it.id in streakIds, archives)
         }
 
         if (mayLurk) lurkStep(others, streakIds, lurkIds, priorityIds, lurkable)
@@ -293,69 +300,76 @@ class StreakWorker @AssistedInject constructor(
         }
     }
 
+    /** A missed stream of [channel] from before its latest one ([WatchStreaks.owed]): confirmed or saved like the latest. */
+    private suspend fun saveOwed(channel: StreakChannel, autoSave: Boolean, quiet: Boolean, told: Boolean, archives: Archives) {
+        val record = streaks.owed(channel.id) ?: return
+        confirmSave(channel, record)
+        missed(channel, record, autoSave, quiet, told, archives)
+    }
+
     /**
      * [channel]'s missed stream was saved here (StreakStatus.Saving): asks Twitch again once it had time to count the
      * save. Kept → done. Still suspended → saved again (up to [MAX_SAVE_TRIES]), until Twitch confirms it or the
      * window closes. Without the twitch.tv login Twitch can't be asked; it stays "saving".
      */
-    private suspend fun confirmSave(channel: StreakChannel) {
+    private suspend fun confirmSave(channel: StreakChannel, record: String) {
         if (!gql.hasLogin) return
-        val saving = streaks.status(channel.id, live = false, marked = true) as? StreakStatus.Saving ?: return
-        val session = streaks.session(channel.id) ?: return
+        val saving = streaks.status(record, live = false, marked = true) as? StreakStatus.Saving ?: return
+        val session = streaks.session(record) ?: return
         val streamId = session.streamIds.lastOrNull() ?: return
-        val savedAt = streaks.savedAt(channel.id, streamId) ?: return
+        val savedAt = streaks.savedAt(record, streamId) ?: return
         if (System.currentTimeMillis() - savedAt < SAVE_CONFIRM_AFTER_MS) return
-        val outcome = streaks.readAfterStream(gql, channel.id, session)
+        val outcome = streaks.readAfterStream(gql, record, session)
         if (outcome != AfterStream.Outcome.Suspended) return
         if (System.currentTimeMillis() > saving.deadlineMillis) return
         // Twitch is still asked on later checks (it may count a save late), but saves stop after a few.
-        val tries = streaks.saveTries(channel.id, streamId)
+        val tries = streaks.saveTries(record, streamId)
         if (tries + 1 >= MAX_SAVE_TRIES) return
         DebugLog.log("streaks", "Twitch still has the streak suspended after the save: saving it again (${tries + 2} of $MAX_SAVE_TRIES)")
-        streaks.retrySave(channel.id, streamId)
+        streaks.retrySave(record, streamId)
     }
 
     /**
-     * [channel] is offline: if its last stream was missed and Twitch can still save the streak (StreakStatus.Missed),
-     * its past broadcast is played in the background (Settings › Watch streak, [StreakSaver]) or the user is told
+     * [channel] is offline, or [record] is its missed stream from before the latest one: if that
+     * stream was missed and Twitch can still save the streak (StreakStatus.Missed), its past broadcast is played in the background (Settings › Watch streak, [StreakSaver]) or the user is told
      * once, with the video one tap away (also when the background save failed). Without a past broadcast there is
      * nothing to watch: Twitch can't save it. A stream gone only a little while isn't Missed yet (it may be restarting).
      */
-    private suspend fun missed(channel: StreakChannel, autoSave: Boolean, quiet: Boolean, told: Boolean, archives: Archives) {
+    private suspend fun missed(channel: StreakChannel, record: String, autoSave: Boolean, quiet: Boolean, told: Boolean, archives: Archives) {
         // Noted on every check: the first time it was seen offline bounds when its stream's clips can have been made.
-        streaks.session(channel.id)?.let { streaks.sawOffline(channel.id, it) }
+        streaks.session(record)?.let { streaks.sawOffline(record, it) }
         // Its save is playing right now (it reads as not saved until it played through): left to that save. Looked at
         // before the record is read: a save that ends in between has written its result by then.
         if (saver.savingChannel == channel.id) return
-        var missed = streaks.missedStream(channel.id)
+        var missed = streaks.missedStream(record)
         if (missed?.handled == true) return
         // Watched here: Twitch may still have suspended the streak (that watch didn't count), which its answer tells.
-        val session = missed?.session ?: streaks.session(channel.id)?.takeIf {
-            WatchStreaks.asksAfterStream(streaks.status(channel.id, live = false, marked = true), it)
+        val session = missed?.session ?: streaks.session(record)?.takeIf {
+            WatchStreaks.asksAfterStream(streaks.status(record, live = false, marked = true), it)
         } ?: return
         // Twitch's word first: watched elsewhere (intact) or already gone (lost) needs no save and no notification.
-        if (gql.hasLogin && streaks.readAfterStream(gql, channel.id, session) != null) {
-            missed = streaks.missedStream(channel.id)
+        if (gql.hasLogin && streaks.readAfterStream(gql, record, session) != null) {
+            missed = streaks.missedStream(record)
         }
         if (missed == null || missed.handled) return
         val status = missed.status
         // The background save didn't play through (stalled, stopped by Android…): tried again a few times while
         // there's time, before the user is told.
         if (autoSave && missed.saveFailed && status.deadlineMillis - System.currentTimeMillis() > TELL_BEFORE_DEADLINE_MS &&
-            streaks.saveTries(channel.id, status.streamId) + 1 < MAX_SAVE_TRIES
+            streaks.saveTries(record, status.streamId) + 1 < MAX_SAVE_TRIES
         ) {
             DebugLog.log("streaks", "The background save didn't play through: trying again on the next check")
-            streaks.retrySave(channel.id, status.streamId)
+            streaks.retrySave(record, status.streamId)
             return
         }
         // Picked on an earlier check (held back by quiet hours or the notification permission), or found now.
-        val target = missed.videoId?.let(SaveTarget::decode) ?: missedTarget(channel, missed.session, status.streamId, archives) ?: return
-        val toldEarly = streaks.missedToldEarly(channel.id, status.streamId)
+        val target = missed.videoId?.let(SaveTarget::decode) ?: missedTarget(channel, record, missed.session, status.streamId, archives) ?: return
+        val toldEarly = streaks.missedToldEarly(record, status.streamId)
         var needsExemption = false
         // A background save that failed its last try isn't started again: the user is told instead.
         if (autoSave && !missed.saveFailed) {
-            if (saver.tryStart(channel.id, { displayName(channel) }, status.streamId, target)) {
-                streaks.setMissedHandled(channel.id, status.streamId) // StreakSaveService marks it failed if it can't save it
+            if (saver.tryStart(channel.id, channel.login, { displayName(channel) }, status.streamId, target)) {
+                streaks.setMissedHandled(record, status.streamId) // StreakSaveService marks it failed if it can't save it
                 return
             }
             // Not now (the lanes are busy lurking, low battery…): tried again on the next check, and only told once
@@ -372,7 +386,7 @@ class StreakWorker @AssistedInject constructor(
             return
         }
         if (quiet || !canNotify()) return // told after quiet hours, if still in time
-        if (needsExemption) streaks.setMissedToldEarly(channel.id, status.streamId) else streaks.setMissedTold(channel.id, status.streamId)
+        if (needsExemption) streaks.setMissedToldEarly(record, status.streamId) else streaks.setMissedTold(record, status.streamId)
         if (toldEarly && !needsExemption && !missed.saveFailed) return // said before
         if (channel.id in mutedChannels.current()) return
         val context = applicationContext
@@ -397,8 +411,10 @@ class StreakWorker @AssistedInject constructor(
             .addAction(0, context.getString(R.string.streak_save_action), open)
             .setAutoCancel(true)
             .build()
+        // The channel is live again: apart from the reminder for its new stream.
+        val tag = if (record == channel.id) "streak:" else "streak-owed:"
         @Suppress("MissingPermission")
-        NotificationManagerCompat.from(context).notify(("streak:" + channel.login).hashCode(), notification)
+        NotificationManagerCompat.from(context).notify((tag + channel.login).hashCode(), notification)
     }
 
     /**
@@ -406,27 +422,27 @@ class StreakWorker @AssistedInject constructor(
      * clips. Null: none to watch now (Twitch's lists not available, or neither: then Twitch can't save it and it is
      * marked handled).
      */
-    private suspend fun missedTarget(channel: StreakChannel, session: StreakSession, streamId: String, archives: Archives): SaveTarget? {
+    private suspend fun missedTarget(channel: StreakChannel, record: String, session: StreakSession, streamId: String, archives: Archives): SaveTarget? {
         val videos = archives.get() ?: return null
         val vod = StreakStatus.pickVod(videos, session.streamIds, session.startMillis)
         val target = if (vod != null) {
             SaveTarget.Vod(vod.id)
         } else {
             // No past broadcast: a clip of that stream (Twitch counts watching one; it must be that stream's).
-            val clips = catching { missedStreamClips(helix, channel.id, session, streaks.sawOffline(channel.id, session)) }
+            val clips = catching { missedStreamClips(helix, channel.id, session, streaks.sawOffline(record, session)) }
                 .orElse { e ->
                     DebugLog.warn("streaks", "Missed stream: clips not available (${e.javaClass.simpleName})")
                     return null
                 }
             if (clips.isEmpty()) {
                 DebugLog.log("streaks", "Missed stream without a past broadcast or clips of it: Twitch can't save that streak")
-                streaks.setMissedHandled(channel.id, streamId)
+                streaks.setMissedHandled(record, streamId)
                 return null
             }
             DebugLog.log("streaks", "Missed stream without a past broadcast: saving it with a clip of it (${clips.size} found)")
             SaveTarget.Clips(clips.map { it.id })
         }
-        streaks.startSaving(channel.id, streamId, target.encode())
+        streaks.startSaving(record, streamId, target.encode())
         return target
     }
 

@@ -826,6 +826,7 @@
     <string name="check_change_bits">Envoyer des Bits et des emotes géantes</string>
     <string name="check_change_drop">Récupérer un drop</string>
     <string name="check_change_identity">Changer le badge et la couleur du nom</string>
+    <string name="check_change_video_viewed">Sauver une série avec une rediffusion</string>
     <string name="check_change_delete">Supprimer un message</string>
     <string name="check_change_read_shouts">Récupérer des Shouts et y réagir</string>
     <string name="check_change_send_shouts">Envoyer des Shouts</string>
@@ -2262,7 +2263,7 @@
     <string name="settings_page_experimental_summary">Pour tester ce que Twitch accepte. Mieux vaut ne pas y toucher sauf en cas de refus</string>
     <string name="experimental_note">Pour les tests : ces options peuvent cesser de fonctionner dès que Twitch change quelque chose. Chacune indique ce qu\'elle envoie.</string>
     <string name="minutes_watched">Signaler les minutes vues</string>
-    <string name="minutes_watched_summary">Indique à Twitch une fois par minute que votre compte twitch.tv regarde le stream, comme le fait le lecteur de Twitch, pour que les séries et le temps de visionnage puissent compter. Seulement quand un stream est vraiment lu, y compris en lurk en arrière-plan et en multivue. Nécessite la connexion à twitch.tv.</string>
+    <string name="minutes_watched_summary">Indique à Twitch une fois par minute que votre compte twitch.tv regarde le stream, comme le fait le lecteur de Twitch, pour que les séries et le temps de visionnage puissent compter. Seulement quand un stream est vraiment lu, y compris en lurk en arrière-plan, en multivue et pour sauver une série. Nécessite la connexion à twitch.tv.</string>
     <string name="minutes_watched_no_login">Connectez-vous à twitch.tv (en haut des Paramètres) pour que ceci envoie quelque chose.</string>
     <string name="settings_page_scripts_summary">Pour les experts : des règles qui modifient les pages de Twitch dans l\'app (à la manière d\'uBlock Origin)</string>
     <string name="scripts_explain">Une règle par ligne, comme dans uBlock Origin : domaine##+js(nom, arguments). Une règle sans domaine ne s\'exécute que sur twitch.tv. Elles s\'exécutent au démarrage des pages de Twitch que l\'app affiche elle-même (présence sur Twitch, page d\'une chaîne, page du bonus), jamais sur les pages de connexion ou de paiement. Intégrés : no-fetch-if, no-xhr-if, set-constant, abort-on-property-read ; tout le reste vient d\'une liste de ressources ci-dessous.</string>

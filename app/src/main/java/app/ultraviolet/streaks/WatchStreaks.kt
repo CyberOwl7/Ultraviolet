@@ -1,6 +1,7 @@
 package app.ultraviolet.streaks
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -246,18 +247,73 @@ class WatchStreaks @Inject constructor(
     fun statusFlow(channelId: String, live: Boolean, marked: Boolean): Flow<StreakStatus?> =
         context.watchStreaks.data.map { p -> statusOf(p, channelId, live, marked, System.currentTimeMillis()) }.distinctUntilChanged()
 
-    private fun statusOf(p: Preferences, channelId: String, live: Boolean, marked: Boolean, now: Long): StreakStatus? =
-        StreakStatus.of(
+    /** [recordId]: a channel's, or its [owedId]. */
+    private fun statusOf(p: Preferences, recordId: String, live: Boolean, marked: Boolean, now: Long): StreakStatus? {
+        val channelId = channelOf(recordId)
+        return StreakStatus.of(
             live = live,
-            session = p[sessionKey(channelId)]?.let(StreakSession::decode),
+            session = p[sessionKey(recordId)]?.let(StreakSession::decode),
             watched = p[watchedKey(channelId)]?.let(Watched::parse),
             keptAtMillis = p[keptKey(channelId)]?.toLongOrNull(),
             countState = countStateOf(p, channelId),
             marked = marked,
-            savedStreamId = p[savedKey(channelId)],
+            savedStreamId = p[savedKey(recordId)],
             now = now,
-            after = p[afterKey(channelId)]?.let(AfterStream::decode),
+            after = p[afterKey(recordId)]?.let(AfterStream::decode),
         )
+    }
+
+    /** What is kept of a missed stream and its save, next to its session. */
+    private val missedKeys: List<(String) -> Preferences.Key<String>> = listOf(
+        ::sessionKey, ::offlineKey, ::afterKey, ::missedKey, ::toldKey, ::savingKey, ::saveFailedKey, ::savedKey, ::savedAtKey, ::saveTriesKey,
+    )
+
+    /**
+     * [next] becomes [channelId]'s latest session. When the one before it was missed and can still be saved, its records
+     * move to the channel's [owedId] first: a new stream doesn't take the time away that Twitch gives to save the last
+     * one. Of two missed streams still to save, the earlier one stays there (its time is over first).
+     */
+    private fun begin(p: MutablePreferences, channelId: String, next: StreakSession, now: Long) {
+        val prev = p[sessionKey(channelId)]?.let(StreakSession::decode)
+        if (prev != null && next.streamIds.none { it in prev.streamIds } && toSave(p, channelId, now) && !waiting(p, owedId(channelId), now)) {
+            val owed = owedId(channelId)
+            for (key in missedKeys) {
+                val value = p[key(channelId)]
+                if (value != null) p[key(owed)] = value else p.remove(key(owed))
+                p.remove(key(channelId))
+            }
+            // Never seen offline: its clips were made before the new stream began at the latest.
+            val last = prev.streamIds.last()
+            if (p.valueFor(offlineKey(owed), last) == null) p[offlineKey(owed)] = "$last:${next.startMillis.takeIf { it > 0 } ?: now}"
+        }
+        p[sessionKey(channelId)] = next.encode()
+    }
+
+    private fun toSave(p: Preferences, recordId: String, now: Long): Boolean =
+        statusOf(p, recordId, live = false, marked = true, now).let { it is StreakStatus.Missed || it is StreakStatus.Saving }
+
+    /** A missed stream whose save hasn't started, nor was the user told. */
+    private fun waiting(p: Preferences, recordId: String, now: Long): Boolean {
+        val status = statusOf(p, recordId, live = false, marked = true, now) as? StreakStatus.Missed ?: return false
+        return !missedMarks(status.streamId, p[missedKey(recordId)], p[saveFailedKey(recordId)]).first
+    }
+
+    /**
+     * The [owedId] of [channelId] while a missed stream from before its latest one can still be saved: what the functions
+     * for a missed stream and its save take in place of a channel's ID. Null when there is none (any more).
+     */
+    suspend fun owed(channelId: String, now: Long = System.currentTimeMillis()): String? {
+        val owed = owedId(channelId)
+        val p = context.watchStreaks.data.first()
+        if (p[sessionKey(owed)] == null) return null
+        if (toSave(p, owed, now)) return owed
+        context.watchStreaks.edit { e -> if (!toSave(e, owed, now)) missedKeys.forEach { e.remove(it(owed)) } }
+        return null
+    }
+
+    /** Where the records of [channelId]'s missed [streamId] are now: a new stream may have begun while its save played. */
+    private fun recordOf(p: Preferences, channelId: String, streamId: String): String =
+        owedId(channelId).takeIf { p[sessionKey(it)]?.let(StreakSession::decode)?.streamIds?.contains(streamId) == true } ?: channelId
 
     /** The missed stream in [channelId] for StreakWorker to handle, if there is one now (one read for all of it). */
     suspend fun missedStream(channelId: String, now: Long = System.currentTimeMillis()): MissedStream? {
@@ -343,7 +399,7 @@ class WatchStreaks @Inject constructor(
         context.watchStreaks.edit { p ->
             val now = p[sessionKey(channelId)]?.let(StreakSession::decode)
             if (now == seen) {
-                p[sessionKey(channelId)] = session.encode()
+                begin(p, channelId, session, System.currentTimeMillis())
                 adopted = true
             }
         }
@@ -354,7 +410,7 @@ class WatchStreaks @Inject constructor(
      * StreakWorker is done with the missed [streamId] of [channelId] for now: its save started, or there is nothing to
      * save. A failed save's mark ([setSaveFailed]) stays: that save may fail before this is written.
      */
-    suspend fun setMissedHandled(channelId: String, streamId: String) = context.watchStreaks.edit { it[missedKey(channelId)] = streamId }
+    suspend fun setMissedHandled(channelId: String, streamId: String) = context.watchStreaks.edit { it[missedKey(recordOf(it, channelId, streamId))] = streamId }
 
     /** The user was told about the missed [streamId] early ([setMissedToldEarly]). */
     suspend fun missedToldEarly(channelId: String, streamId: String): Boolean = context.watchStreaks.data.first()[toldKey(channelId)] == streamId
@@ -364,8 +420,9 @@ class WatchStreaks @Inject constructor(
 
     /** The user was told about the missed [streamId] (a failed save included): done with it. */
     suspend fun setMissedTold(channelId: String, streamId: String) = context.watchStreaks.edit {
-        it[missedKey(channelId)] = streamId
-        it.remove(saveFailedKey(channelId))
+        val record = recordOf(it, channelId, streamId)
+        it[missedKey(record)] = streamId
+        it.remove(saveFailedKey(record))
     }
 
     /**
@@ -373,7 +430,7 @@ class WatchStreaks @Inject constructor(
      * Also set when its save starts, until it played through ([vodWatched]): a save cut short with the app's process
      * then reads as failed, not as under way.
      */
-    suspend fun setSaveFailed(channelId: String, streamId: String) = context.watchStreaks.edit { it[saveFailedKey(channelId)] = streamId }
+    suspend fun setSaveFailed(channelId: String, streamId: String) = context.watchStreaks.edit { it[saveFailedKey(recordOf(it, channelId, streamId))] = streamId }
 
     /**
      * Twitch's answer about the streak in [channelId], [read] while it was offline after a stream: kept with the
@@ -388,7 +445,7 @@ class WatchStreaks @Inject constructor(
         }
         // A suspended streak keeps its number (Twitch shows it with the save offer); 0 only when it is surely gone.
         val count = if (read.active > 0) read.active else read.all
-        if (count != null) recordCount(channelId, count, read.readAtMillis)
+        if (count != null) recordCount(channelOf(channelId), count, read.readAtMillis)
         return changed
     }
 
@@ -427,7 +484,7 @@ class WatchStreaks @Inject constructor(
         var session: StreakSession? = null
         context.watchStreaks.edit { p ->
             val prev = p[sessionKey(channelId)]?.let(StreakSession::decode)
-            session = StreakSession.next(prev, streamId, startedAtMillis, now).also { p[sessionKey(channelId)] = it.encode() }
+            session = StreakSession.next(prev, streamId, startedAtMillis, now).also { begin(p, channelId, it, now) }
         }
         return session!!
     }
@@ -456,7 +513,7 @@ class WatchStreaks @Inject constructor(
     }
 
     /** The stored count, read at `at`; [sinceKey] notes since when it has had this value (see [CountState]). */
-    private fun storeCount(p: androidx.datastore.preferences.core.MutablePreferences, channelId: String, count: Int, at: Long) {
+    private fun storeCount(p: MutablePreferences, channelId: String, count: Int, at: Long) {
         val old = p[streakKey(channelId)]
         val oldCount = old?.substringBefore(':')?.toIntOrNull()
         val oldAt = old?.substringAfter(':')?.toLongOrNull() ?: 0L
@@ -517,6 +574,14 @@ class WatchStreaks @Inject constructor(
         const val WATCHED_AFTER_MS = 10 * 60_000L
 
         private const val MAX_STOPPED = 20
+
+        /** Where a missed stream of [channelId] is kept once its next one has begun ([WatchStreaks.owed]). */
+        private fun owedId(channelId: String): String = channelOf(channelId) + OWED
+
+        /** The channel of a record: its ID, or its [owedId]. */
+        fun channelOf(recordId: String): String = recordId.removeSuffix(OWED)
+
+        private const val OWED = "_owed"
 
         /** How the previous build marked a failed save, in `missed_`. */
         private const val OLD_SAVE_FAILED = "save_failed:"
@@ -726,7 +791,7 @@ enum class StreakReminder {
 }
 
 /**
- * Asks Twitch about the streak in [channelId] while it is offline after [session] (the plain answer, then, when that
+ * Asks Twitch about the streak in [channelId] after its [session] was over (the plain answer, then, when that
  * has no streak, the one with suspended streaks) and records it ([WatchStreaks.recordAfter]). Null: no answer (no
  * twitch.tv login, or Twitch didn't answer).
  */
@@ -735,13 +800,13 @@ suspend fun WatchStreaks.readAfterStream(
     channelId: String,
     session: StreakSession,
 ): AfterStream.Outcome? {
-    val active = app.ultraviolet.twitch.catching { gql.watchStreak(channelId) }.getOrNull() ?: return null
-    val all = if (active.count > 0) null else app.ultraviolet.twitch.catching { gql.watchStreak(channelId, includeSuspended = true) }.getOrNull()
+    val active = app.ultraviolet.twitch.catching { gql.watchStreak(WatchStreaks.channelOf(channelId)) }.getOrNull() ?: return null
+    val all = if (active.count > 0) null else app.ultraviolet.twitch.catching { gql.watchStreak(WatchStreaks.channelOf(channelId), includeSuspended = true) }.getOrNull()
     val after = AfterStream.read(session.streamIds.lastOrNull(), System.currentTimeMillis(), active.count, all?.count) ?: return null
     if (recordAfter(channelId, after)) {
         app.ultraviolet.debug.DebugLog.log(
             "streaks",
-            "After the stream in channel $channelId, Twitch says: ${after.outcome ?: "unknown"} (streak ${active.count}, with suspended ${all?.count ?: "-"}, state ${all?.state ?: active.state})",
+            "After the stream in channel ${WatchStreaks.channelOf(channelId)}, Twitch says: ${after.outcome ?: "unknown"} (streak ${active.count}, with suspended ${all?.count ?: "-"}, state ${all?.state ?: active.state})",
         )
     }
     return after.outcome

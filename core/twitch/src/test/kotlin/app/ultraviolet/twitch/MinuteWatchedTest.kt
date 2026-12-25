@@ -47,6 +47,33 @@ class MinuteWatchedTest {
     }
 
     @Test
+    fun `a past broadcast and a clip are reported as the web player does`() {
+        fun event(replay: MinuteWatched.Replay, moment: MinuteWatched.Moment, position: Long, played: Int) =
+            TwitchJson.parseToJsonElement(String(Base64.getDecoder().decode(MinuteWatched.payload(replay, moment, position, played)))).jsonArray.single().jsonObject
+        val vod = MinuteWatched.Replay("111", "222", "SomeOne", "2968786694", clipSlug = null, sessionId = "abc")
+        val minute = event(vod, MinuteWatched.Moment.Minute, position = 75, played = 75)
+        assertEquals("minute-watched", minute["event"]!!.jsonPrimitive.content)
+        assertEquals(
+            """{"channel_id":"222","player":"site","user_id":"111","live":false,"channel":"someone","location":"vod","content_mode":"vod",""" +
+                """"vod_type":"archive","vod_id":"2968786694","vod_timestamp":75,"minutes_logged":1,"play_session_id":"abc","logged_in":true}""",
+            minute["properties"].toString(),
+        )
+        assertEquals("video-play", event(vod, MinuteWatched.Moment.Start, 0, 0)["event"]!!.jsonPrimitive.content)
+
+        val clip = vod.copy(videoId = "435899072", clipSlug = "SomeSlug")
+        val clipMinute = event(clip, MinuteWatched.Moment.Minute, position = 9, played = 9)
+        assertEquals("clips_minute_watched", clipMinute["event"]!!.jsonPrimitive.content)
+        val p = clipMinute["properties"]!!.jsonObject
+        assertEquals("clip", p["content_mode"]!!.jsonPrimitive.content)
+        assertEquals("clip", p["vod_type"]!!.jsonPrimitive.content)
+        assertEquals("435899072", p["vod_id"]!!.jsonPrimitive.content)
+        assertEquals("SomeSlug", p["clip_slug"]!!.jsonPrimitive.content)
+        val seconds = event(clip, MinuteWatched.Moment.Seconds, position = 5, played = 5)
+        assertEquals("n_second_play", seconds["event"]!!.jsonPrimitive.content)
+        assertEquals("5", seconds["properties"]!!.jsonObject["seconds_after_play"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun `finds the spade address in the page or its settings script`() {
         assertEquals("https://video-edge-abc.example/v1/segment/x", MinuteWatched.spadeUrlIn("""{"spade_url":"https:\/\/video-edge-abc.example\/v1\/segment\/x"}"""))
         assertEquals("https://spade.example/track", MinuteWatched.spadeUrlIn("""a={spadeUrl:"x","spadeUrl":"https://spade.example/track"}"""))

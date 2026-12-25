@@ -826,6 +826,7 @@
     <string name="check_change_bits">Enviar Bits y emotes gigantes</string>
     <string name="check_change_drop">Reclamar un drop</string>
     <string name="check_change_identity">Cambiar la insignia y el color del nombre</string>
+    <string name="check_change_video_viewed">Salvar una racha con una grabación</string>
     <string name="check_change_delete">Eliminar un mensaje</string>
     <string name="check_change_read_shouts">Reclamar Shouts y reaccionar a ellos</string>
     <string name="check_change_send_shouts">Enviar Shouts</string>
@@ -2262,7 +2263,7 @@
     <string name="settings_page_experimental_summary">Para probar qué acepta Twitch. Mejor no tocarlo salvo que algo se rechace</string>
     <string name="experimental_note">Para pruebas: pueden dejar de funcionar cuando Twitch cambie algo. Cada opción dice qué envía.</string>
     <string name="minutes_watched">Informar de los minutos vistos</string>
-    <string name="minutes_watched_summary">Informa a Twitch una vez por minuto de que tu cuenta de twitch.tv ve el directo, como hace el reproductor de Twitch, para que cuenten las rachas y el tiempo visto. Solo mientras un directo se reproduce de verdad, incluidos el lurk en segundo plano y la multivista. Necesita el inicio de sesión en twitch.tv.</string>
+    <string name="minutes_watched_summary">Informa a Twitch una vez por minuto de que tu cuenta de twitch.tv ve el directo, como hace el reproductor de Twitch, para que cuenten las rachas y el tiempo visto. Solo mientras un directo se reproduce de verdad, incluidos el lurk en segundo plano, la multivista y el rescate de rachas. Necesita el inicio de sesión en twitch.tv.</string>
     <string name="minutes_watched_no_login">Inicia sesión en twitch.tv (arriba en Ajustes) para que esto envíe algo.</string>
     <string name="settings_page_scripts_summary">Para expertos: reglas que cambian las páginas de Twitch dentro de la app (al estilo de uBlock Origin)</string>
     <string name="scripts_explain">Una regla por línea, como en uBlock Origin: dominio##+js(nombre, argumentos). Una regla sin dominio solo funciona en twitch.tv. Se ejecutan al iniciar las páginas de Twitch que muestra la propia app (presencia en Twitch, la página de un canal, la del bonus), nunca en páginas de inicio de sesión o de pago. Integrados: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; todo lo demás viene de una lista de recursos de abajo.</string>

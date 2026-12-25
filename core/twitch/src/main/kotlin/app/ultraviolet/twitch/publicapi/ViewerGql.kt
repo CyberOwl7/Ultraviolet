@@ -648,6 +648,24 @@ class ViewerGql(
         }
 
     /**
+     * Tells Twitch that [userId] (the web login's own ID) has watched the past broadcast [videoId] up to
+     * [positionSeconds], as its player does while one plays: Twitch goes on there the next time, and it is how it knows
+     * that the account watched it. Null when Twitch took it, else what went wrong.
+     */
+    suspend fun videoViewed(userId: String, videoId: String, positionSeconds: Int): String? =
+        mutate<String?>("integrity check", { it }) { token, integrityToken ->
+            val data = query(VIDEO_VIEWED_MUTATION, token, integrityToken) {
+                putJsonObject("input") {
+                    put("userID", userId)
+                    put("videoID", videoId)
+                    put("position", positionSeconds)
+                    put("videoType", "VOD")
+                }
+            }
+            if (data.obj("updateUserViewedVideo") == null) CoreText.NO_ANSWER() else null
+        }
+
+    /**
      * A mutation ([send]) with the web login, and with the integrity token when Twitch asks for one ([withIntegrity]).
      * What goes wrong comes back as [integrityRequired] or [failed], never thrown.
      */
@@ -701,6 +719,12 @@ class ViewerGql(
         const val CHANNEL_POINTS_HASH = "1530a003a7d374b0380b79db0be0534f30ff46e61cffa2bc0e2468a909fbc024"
         const val CLAIM_HASH = "46aaeebe02c99afdf4fc97c7c0cba964124bf6b0af229395f1f6d1feed05b3d0"
         const val REWARD_LIST_HASH = "0b1471876d7647993731b9e3c6a13bf304c67fb31d07f06a945d42286ee377c4"
+
+        private val VIDEO_VIEWED_MUTATION = """
+            mutation VideoViewed(${'$'}input: UpdateUserViewedVideoInput!) {
+              updateUserViewedVideo(input: ${'$'}input) { video { id } }
+            }
+        """.trimIndent()
 
         private const val BITS_QUERY = "query BitsBalance { currentUser { id bitsBalance } }"
 

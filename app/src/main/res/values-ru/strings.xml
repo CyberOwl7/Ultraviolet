@@ -848,6 +848,7 @@
     <string name="check_change_bits">Отправить Bits и гигантский эмоут</string>
     <string name="check_change_drop">Забрать дроп</string>
     <string name="check_change_identity">Сменить значок и цвет имени</string>
+    <string name="check_change_video_viewed">Спасти серию записью</string>
     <string name="check_change_delete">Удалить сообщение</string>
     <string name="check_change_read_shouts">Забрать Shouts и ответить реакцией</string>
     <string name="check_change_send_shouts">Отправить Shouts</string>
@@ -2338,7 +2339,7 @@
     <string name="settings_page_experimental_summary">Чтобы проверить, что принимает Twitch. Лучше не трогать, если ничего не отклоняется</string>
     <string name="experimental_note">Для проверки: это может перестать работать, как только Twitch что-то изменит. У каждого пункта сказано, что он отправляет.</string>
     <string name="minutes_watched">Сообщать о минутах просмотра</string>
-    <string name="minutes_watched_summary">Раз в минуту сообщает Twitch, что ваш аккаунт twitch.tv смотрит стрим, как это делает плеер Twitch, чтобы засчитывались серии и время просмотра. Только пока стрим действительно идёт, включая lurk в фоне и мультипросмотр. Нужен вход на twitch.tv.</string>
+    <string name="minutes_watched_summary">Раз в минуту сообщает Twitch, что ваш аккаунт twitch.tv смотрит стрим, как это делает плеер Twitch, чтобы засчитывались серии и время просмотра. Только пока стрим действительно идёт, включая lurk в фоне, мультипросмотр и спасение серий. Нужен вход на twitch.tv.</string>
     <string name="minutes_watched_no_login">Войдите на twitch.tv (вверху настроек), чтобы это что-то отправляло.</string>
     <string name="settings_page_scripts_summary">Для опытных: правила, которые меняют страницы Twitch в приложении (в стиле uBlock Origin)</string>
     <string name="scripts_explain">По одному правилу в строке, как в uBlock Origin: домен##+js(имя, аргументы). Правило без домена работает только на twitch.tv. Они выполняются при открытии страниц Twitch, которые показывает само приложение (присутствие на Twitch, страница канала, страница бонуса), и никогда на страницах входа или оплаты. Встроены: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; всё остальное берётся из списка ресурсов ниже.</string>
