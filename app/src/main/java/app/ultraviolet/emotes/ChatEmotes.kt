@@ -84,8 +84,19 @@ class ChatEmotes @Inject constructor(
 
     private val lately = ChatEmoteWindow()
 
-    /** What the user sends and picks, and what this chat is using right now: for ranking suggestions and the picker's search. */
-    fun habits(): EmoteHabits = EmoteHabits(usage.value, lately.counts())
+    /** The catalog's emotes by the image chat loads for them, as this chat's use is counted ([EmoteUsageStore.often]). */
+    @Volatile private var keyOfImage: Map<String, String> = emptyMap()
+
+    /**
+     * What the user sends and picks, here and anywhere, and what this chat uses, right now and over time: for ranking
+     * suggestions and the picker's search.
+     */
+    fun habits(): EmoteHabits {
+        val keys = keyOfImage
+        val often = HashMap<String, Int>()
+        channelId?.let { usageStore.often(it) }?.forEach { (url, n) -> keys[url]?.let { often[it] = n } }
+        return EmoteHabits(usage.value, lately.counts(), channelId, often, _catalog.value?.own.orEmpty())
+    }
 
     /** Channels owning Twitch emotes (picker headers), by user ID. */
     val ownerUsers: StateFlow<Map<String, User>> = owners.known
@@ -127,7 +138,10 @@ class ChatEmotes @Inject constructor(
         }
         scope.launch(Dispatchers.Default) {
             combine(_index, _twitch) { index, twitch -> EmoteCatalog(channelId, twitch.orEmpty(), index) }
-                .collect { _catalog.value = it }
+                .collect { catalog ->
+                    keyOfImage = catalog.usable.associate { EmotePrefetcher.chatUrl(it, chatScale, dark) to it.key }
+                    _catalog.value = catalog
+                }
         }
         // 7TV changed this channel's set live (LiveEmotes): the picker and autocomplete follow.
         scope.launch { rooms.changed.collect { id -> if (id == channelId) rooms.loadedIndex(id)?.let { _index.value = it } } }
@@ -201,14 +215,15 @@ class ChatEmotes @Inject constructor(
      */
     fun resolve(event: ChatEvent): ChatEvent {
         val resolved = rooms.resolve(event, fallbackRoom = channelId)
-        messageOf(resolved)?.let(::count)
         seen(resolved)
         return resolved
     }
 
-    /** A resolved [event] of this channel's chat: its emotes are suggested sooner for a while. [resolve] does this too. */
+    /** A resolved [event] of this channel's chat: counts its emotes, which are then suggested sooner. [resolve] does this too. */
     fun seen(event: ChatEvent) {
-        messageOf(event)?.let(lately::add)
+        val message = messageOf(event) ?: return
+        count(message)
+        lately.add(message)
     }
 
     private fun messageOf(event: ChatEvent): ChatMessage? = when (event) {
@@ -226,11 +241,11 @@ class ChatEmotes @Inject constructor(
     /** The user sent [text]: counts its emotes for Recently / Most used. */
     fun recordSent(text: String) {
         val usable = _catalog.value?.usable ?: return
-        usageStore.recordSent(emotesIn(text, usable))
+        usageStore.recordSent(emotesIn(text, usable), channelId)
     }
 
-    /** [emote] was picked from the suggestions for [typed]: first next time. */
-    fun recordPick(typed: String, emote: Emote) = usageStore.recordPick(typed, emote)
+    /** [emote] was picked from the suggestions (or the picker's search) for [typed]: first next time. */
+    fun recordPick(typed: String, emote: Emote) = usageStore.recordPick(typed, emote, channelId)
 
     fun toggleFavorite(emote: Emote) = usageStore.toggleFavorite(emote)
 

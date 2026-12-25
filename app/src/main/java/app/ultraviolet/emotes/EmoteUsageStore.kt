@@ -32,7 +32,8 @@ private val Context.emoteUsageStore by guardedDataStore("emote_usage")
 
 /**
  * What the user does with emotes, kept on the phone: favorites, recently and most used (the emotes in messages
- * they sent), and per channel which emotes its chat uses most (so they are downloaded first when it opens).
+ * they sent, in each channel and in all), and per channel which emotes its chat uses most (so they are downloaded
+ * first when it opens, and suggested sooner there).
  *
  * Everything changes in memory at once and is written in batches: at most every [WRITE_DELAY_MS] for the user's
  * own usage, every [ROOMS_WRITE_DELAY_MS] for the chat statistics, which change with every message.
@@ -111,17 +112,18 @@ class EmoteUsageStore @Inject constructor(
         }
     }
 
-    /** The emotes in a message the user sent. */
-    fun recordSent(emotes: List<Emote>) {
+    /** The emotes, in order, of a message the user sent in the chat of [roomId]. */
+    fun recordSent(emotes: List<Emote>, roomId: String?) {
         if (emotes.isEmpty()) return
-        _usage.update { it.used(emotes.map { e -> e.key }, maxRecent = EmotePrefs.MAX_RECENT) }
+        val now = System.currentTimeMillis()
+        _usage.update { it.sent(emotes, roomId, now, maxRecent = EmotePrefs.MAX_RECENT) }
         usageDirty.trySend(Unit)
     }
 
-    /** [emote] was picked from the suggestions for [typed] (empty: offered unasked, nothing to remember). */
-    fun recordPick(typed: String, emote: Emote) {
-        if (typed.isEmpty()) return
-        _usage.update { it.picked(typed, emote.key) }
+    /** [emote] was picked for [typed] while writing in [roomId] (empty: offered unasked, nothing to remember). */
+    fun recordPick(typed: String, emote: Emote, roomId: String?) {
+        if (typed.isBlank()) return
+        _usage.update { it.picked(typed, emote.name, roomId) }
         usageDirty.trySend(Unit)
     }
 
@@ -148,6 +150,9 @@ class EmoteUsageStore @Inject constructor(
         }
     }
 
+    /** How often [roomId]'s chat used each emote image lately; empty until loaded. For the main thread too. */
+    fun often(roomId: String): Map<String, Int> = synchronized(rooms) { rooms[roomId]?.let { HashMap(it) }.orEmpty() }
+
     /** The rooms to store, each cut down to its [KEEP_PER_ROOM] most used images. */
     private fun trimmedRooms(): StoredRooms {
         for ((room, counts) in rooms.entries.toList()) {
@@ -162,18 +167,6 @@ class EmoteUsageStore @Inject constructor(
 
     @Serializable
     private data class StoredRooms(val rooms: Map<String, Map<String, Int>> = emptyMap())
-
-    private fun EmoteUsage.merge(newer: EmoteUsage): EmoteUsage {
-        if (newer == EmoteUsage()) return this
-        val counts = HashMap(this.counts).apply { newer.counts.forEach { (k, n) -> merge(k, n, Int::plus) } }
-        return EmoteUsage(
-            favorites = (favorites + newer.favorites).distinct(),
-            recent = (newer.recent + recent).distinct(),
-            counts = counts,
-            picks = picks - newer.picks.keys + newer.picks,
-            followers = followers - newer.followers.keys + newer.followers,
-        )
-    }
 
     private companion object {
         const val WRITE_DELAY_MS = 5_000L

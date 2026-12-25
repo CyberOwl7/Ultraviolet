@@ -28,6 +28,20 @@ class MentionAutocompleteTest {
     }
 
     @Test
+    fun afterAnAtLooserMatchesFollow() {
+        val list = ChatterList()
+        list.seen("dark2sam", "Dark2Sam", 1)
+        list.seen("samwise", "Samwise", 2)
+        list.seen("ibalsam", "ibalsam", 3)
+        fun found(typed: String, loose: Boolean = true) = suggestMentions(typed, list.all, loose = loose).map { it.login }
+        assertEquals(listOf("samwise", "dark2sam", "ibalsam"), found("sam")) // the start, a word inside, anywhere
+        assertEquals(listOf("samwise"), found("sam", loose = false))
+        assertEquals(listOf("dark2sam"), found("darksam")) // without its number
+        assertEquals(listOf("samwise"), found("samwsi")) // a typo, as nobody else fits
+        assertEquals(false, mentionQueryAt("hi sam", 6, plainWords = true)?.asked)
+    }
+
+    @Test
     fun aFinishedNameClosesTheRow() {
         val list = ChatterList()
         list.seen("bob", "Bob", 1)

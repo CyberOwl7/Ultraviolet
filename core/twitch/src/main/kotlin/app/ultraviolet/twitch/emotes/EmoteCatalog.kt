@@ -1,6 +1,8 @@
 package app.ultraviolet.twitch.emotes
 
 import kotlinx.serialization.Serializable
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * How the user has used emotes, for the picker's Favorites, Recently used and Most used and for ranking suggestions
@@ -12,38 +14,85 @@ data class EmoteUsage(
     val favorites: List<String> = emptyList(),
     val recent: List<String> = emptyList(),
     val counts: Map<String, Int> = emptyMap(),
-    /** What was typed (lowercase) -> the emote last picked for it from the suggestions; oldest first. */
+    /** What was typed (lowercase) -> the name of the emote last picked for it from the suggestions; oldest first. */
     val picks: Map<String, String> = emptyMap(),
-    /** Emote -> the ones sent right after it, latest first; oldest first. */
+    /** Emote name -> the names of the ones sent right after it, latest first; oldest first. */
     val followers: Map<String, List<String>> = emptyMap(),
+    /** Emote name -> how much and when it was sent. By name: the same emote has another ID in another channel's set. */
+    val sent: Map<String, EmoteUse> = emptyMap(),
+    /** Channel ID -> what the user did there; the channel written in last at the end. */
+    val rooms: Map<String, RoomUsage> = emptyMap(),
 ) {
-    /** [emote] (a key) was picked from the suggestions for [typed]. */
-    fun picked(typed: String, emote: String, max: Int = 300): EmoteUsage {
-        val word = typed.lowercase()
+    /** [emote] (its name) was picked from the suggestions for [typed], writing in [room]. */
+    fun picked(typed: String, emote: String, room: String? = null, max: Int = 300): EmoteUsage {
+        val word = typed.trim().lowercase()
         if (word.isEmpty() || word.length > MAX_TYPED) return this
-        return copy(picks = (picks - word + (word to emote)).newest(max))
+        val next = copy(picks = picks.with(word, emote, max))
+        return if (room == null) next else next.inRoom(room) { it.copy(picks = it.picks.with(word, emote, MAX_ROOM_PICKS)) }
     }
 
-    /** [keys] (the emotes of one sent message, in order) used now: to the front of [recent], counted (repeats once). */
+    /** [emotes] (those of one sent message, in order) were sent in [room]. */
+    fun sent(emotes: List<Emote>, room: String?, now: Long, maxRecent: Int = 50): EmoteUsage {
+        if (emotes.isEmpty()) return this
+        val once = emotes.distinctBy { it.name }
+        fun Map<String, EmoteUse>.plusSent(max: Int, before: (Emote) -> EmoteUse?): Map<String, EmoteUse> {
+            val next = this + once.associate { it.name to (this[it.name] ?: before(it)).again(now) }
+            if (next.size <= max) return next
+            // The ones just sent stay, or a new emote could never get in among many old ones.
+            val names = once.mapTo(HashSet()) { it.name }
+            return next.entries.sortedByDescending { if (it.key in names) Double.MAX_VALUE else it.value.at(now) }.take(max).associate { it.key to it.value }
+        }
+        var follow = followers
+        emotes.zipWithNext { a, b ->
+            if (a.name != b.name) follow = follow.with(a.name, (listOf(b.name) + follow[a.name].orEmpty()).distinct().take(MAX_FOLLOWERS), MAX_SENT)
+        }
+        val next = used(emotes.map { it.key }, maxRecent).copy(
+            followers = follow,
+            // What was counted before uses had a time counts as sent until now.
+            sent = sent.plusSent(MAX_SENT) { e -> counts[e.key]?.let { EmoteUse(it.toDouble(), now) } },
+        )
+        return if (room == null) next else next.inRoom(room) { it.copy(sent = it.sent.plusSent(MAX_ROOM_SENT) { null }) }
+    }
+
+    /** [keys] (the emotes of one sent message) used now: to the front of [recent], counted (repeats once). */
     fun used(keys: Collection<String>, maxRecent: Int = 50, maxCounted: Int = 300): EmoteUsage {
         val once = keys.distinct()
         if (once.isEmpty()) return this
         val newCounts = HashMap(counts)
         for (k in once) newCounts[k] = (newCounts[k] ?: 0) + 1
-        // Over the limit: forget the least used (recent ones are safe in [recent] anyway).
+        // Over the limit: forget the least used, but not the ones just used, or a new one could never get in.
         val trimmed = if (newCounts.size <= maxCounted) newCounts else
-            newCounts.entries.sortedByDescending { it.value }.take(maxCounted).associate { it.key to it.value }
-        var follow = followers
-        keys.zipWithNext { a, b -> if (a != b) follow = follow - a + (a to (listOf(b) + follow[a].orEmpty()).distinct().take(MAX_FOLLOWERS)) }
-        return copy(
-            recent = (once.reversed() + recent.filterNot { it in once }).take(maxRecent),
-            counts = trimmed,
-            followers = follow.newest(maxCounted),
+            newCounts.entries.sortedByDescending { if (it.key in once) Int.MAX_VALUE else it.value }.take(maxCounted).associate { it.key to it.value }
+        return copy(recent = (once.reversed() + recent.filterNot { it in once }).take(maxRecent), counts = trimmed)
+    }
+
+    private fun inRoom(room: String, change: (RoomUsage) -> RoomUsage): EmoteUsage =
+        copy(rooms = rooms.with(room, change(rooms[room] ?: RoomUsage()), MAX_ROOMS))
+
+    /** This, as stored, with [newer], what happened before it was read, on top. */
+    fun merge(newer: EmoteUsage): EmoteUsage {
+        if (newer == EmoteUsage()) return this
+        return EmoteUsage(
+            favorites = (favorites + newer.favorites).distinct(),
+            recent = (newer.recent + recent).distinct(),
+            counts = HashMap(counts).apply { newer.counts.forEach { (k, n) -> merge(k, n, Int::plus) } },
+            picks = picks - newer.picks.keys + newer.picks,
+            followers = followers - newer.followers.keys + newer.followers,
+            sent = sent.merge(newer.sent),
+            rooms = rooms - newer.rooms.keys + newer.rooms.mapValues { (id, new) ->
+                rooms[id]?.let { RoomUsage(it.sent.merge(new.sent), it.picks - new.picks.keys + new.picks) } ?: new
+            },
         )
     }
 
-    private fun <V> Map<String, V>.newest(max: Int): Map<String, V> =
-        if (size <= max) this else entries.drop(size - max).associate { it.key to it.value }
+    private fun Map<String, EmoteUse>.merge(newer: Map<String, EmoteUse>): Map<String, EmoteUse> =
+        this + newer.mapValues { (name, new) -> this[name]?.let { EmoteUse(it.at(new.last) + new.times, new.last) } ?: new }
+
+    /** With [value] for [key] at the end, and at most [max] entries: the oldest go first. */
+    private fun <V> Map<String, V>.with(key: String, value: V, max: Int): Map<String, V> {
+        val next = this - key + (key to value)
+        return if (next.size <= max) next else next.entries.drop(next.size - max).associate { it.key to it.value }
+    }
 
     fun isFavorite(key: String): Boolean = key in favorites
 
@@ -57,6 +106,37 @@ private const val MAX_TYPED = 30
 
 /** Emotes remembered as following each one. */
 private const val MAX_FOLLOWERS = 3
+
+/** How much is remembered: emotes sent, channels written in, and for each of those the emotes sent and picked. */
+private const val MAX_SENT = 400
+private const val MAX_ROOMS = 40
+private const val MAX_ROOM_SENT = 50
+private const val MAX_ROOM_PICKS = 50
+
+/** What the user did with emotes in one channel: [EmoteUsage.sent] and [EmoteUsage.picks] there. */
+@Serializable
+data class RoomUsage(val sent: Map<String, EmoteUse> = emptyMap(), val picks: Map<String, String> = emptyMap())
+
+/** An emote sent [times] times as of [last] (when it was sent last); a use counts half after [HALF_LIFE]. */
+@Serializable
+data class EmoteUse(val times: Double, val last: Long) {
+    /** How many uses that is by [now]. */
+    fun at(now: Long): Double = times * fade(now, HALF_LIFE)
+
+    /** 1 when just sent, half that two days later. */
+    fun freshness(now: Long): Double = fade(now, FRESH)
+
+    private fun fade(now: Long, half: Double): Double = 0.5.pow((now - last).coerceAtLeast(0) / half)
+
+    companion object {
+        private const val DAY = 24 * 60 * 60_000.0
+        private const val HALF_LIFE = 30 * DAY
+        private const val FRESH = 2 * DAY
+    }
+}
+
+/** This, sent once more. */
+private fun EmoteUse?.again(now: Long) = EmoteUse(((this?.at(now) ?: 0.0) * 100).roundToInt() / 100.0 + 1, now)
 
 /** The emotes of [usable] whose names are words of [text] (what a sent message used), in order of appearance. */
 fun emotesIn(text: String, usable: List<Emote>): List<Emote> {
@@ -101,6 +181,12 @@ class EmoteCatalog(val channelId: String, twitch: List<Emote>, val index: EmoteI
 
     /** The emote [name] (as Twitch and chat apps read it: case counts) turns into here. */
     fun named(name: String): Emote? = byName[name]
+
+    /** The names of this channel's own emotes, Twitch's and 7TV/BTTV/FFZ ones. */
+    val own: Set<String> by lazy {
+        this.twitch.filter { it.ownerId == channelId }.mapTo(HashSet()) { it.name }
+            .apply { index.sets.filter { it.channel }.forEach { set -> set.emotes.mapTo(this) { it.name } } }
+    }
 
     /** 7TV's and BTTV's emotes that are drawn over the one before them. */
     val overlays: List<Emote> = usable.filter { it.zeroWidth }

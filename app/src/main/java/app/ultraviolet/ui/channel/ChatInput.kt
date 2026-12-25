@@ -172,7 +172,7 @@ internal fun ChatInput(
 
     // "@name": people seen chatting here (see ChatterList), latest first; a bare "@" lists the latest.
     val mention = if (value.selection.collapsed) mentionQueryAt(value.text, value.selection.start, plainWords) else null
-    val mentions = remember(mention) { mention?.let { vm.mentionSuggestions(it.prefix) }.orEmpty() }
+    val mentions = remember(mention) { mention?.let { vm.mentionSuggestions(it) }.orEmpty() }
 
     /** Puts [word] (an emote's name, "@name") in place of [start] until [end]. */
     fun insert(word: String, start: Int, end: Int) {

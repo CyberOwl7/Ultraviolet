@@ -26,12 +26,12 @@ class EmoteMatchTest {
         assertEquals(1, tier("PogChamp", "pog"))
         assertEquals(2, tier("PogChamp", "champ"))
         assertEquals(2, tier("KEKWait", "wait"))
-        assertEquals(3, tier("PogChamp", "ogch"))
+        assertEquals(4, tier("PogChamp", "ogch"))
         assertNull(tier("PogChamp", "og")) // two letters in the middle of a word: too common
         assertNull(tier("FeelsGoodMan", "fgm"))
-        assertEquals(4, tier("FeelsGoodMan", "fgm", loose = true))
-        assertEquals(4, tier("FeelsGoodMan", "feelgoo", loose = true))
-        assertEquals(6, tier("KEKW", "kkw", loose = true))
+        assertEquals(5, tier("FeelsGoodMan", "fgm", loose = true))
+        assertEquals(5, tier("FeelsGoodMan", "feelgoo", loose = true))
+        assertEquals(7, tier("KEKW", "kkw", loose = true))
         assertNull(tier("KEKW", "kwk", loose = true))
         assertNull(tier("Kappa", "Kappa123"))
     }
@@ -50,6 +50,23 @@ class EmoteMatchTest {
         assertEquals(true, EmoteMatch.of("kekHeim", "Kek")?.exactCase)
         assertEquals(false, EmoteMatch.of("kekHeim", "KEk")?.exactCase)
         assertEquals(false, EmoteMatch.of("KEKW", "Kek")?.exactCase)
+    }
+
+    @Test
+    fun `numbers are taken lightly`() {
+        assertEquals(EmoteMatch.NUMBERS, tier("moon2S", "moons")) // left out
+        assertEquals(EmoteMatch.NUMBERS, tier("moon2Smug", "moonsm2")) // elsewhere
+        assertEquals(EmoteMatch.NUMBERS, tier("4Head", "head4"))
+        assertEquals(EmoteMatch.NUMBERS, tier("B4SED", "based")) // for a letter
+        assertEquals(EmoteMatch.NUMBERS, tier("PogChamp", "p0gch"))
+        assertEquals(2, tier("4Head", "head"))
+        assertNull(tier("4Head", "head5")) // another number
+        assertNull(tier("4Head", "he5"))
+        assertNull(tier("LUL", "111")) // no letters
+        assertEquals(listOf("5head"), EmoteMatch.spellings("FiveHead"))
+        assertEquals(listOf("fivehead"), EmoteMatch.spellings("5head"))
+        assertEquals(listOf("tenhead"), EmoteMatch.spellings("10head"))
+        assertEquals(emptyList<String>(), EmoteMatch.spellings("kekw"))
     }
 
     @Test
@@ -86,6 +103,6 @@ class EmoteMatchTest {
     fun `names with many one-letter words don't take exponential time`() {
         val name = (0 until 40).joinToString("_") { "a" } // 40 one-letter words
         assertNull(EmoteMatch.of(name, "a".repeat(30) + "b", loose = true))
-        assertEquals(4, tier(name, "aa", loose = true))
+        assertEquals(5, tier(name, "aa", loose = true))
     }
 }
