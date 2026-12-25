@@ -3023,6 +3023,7 @@
     <string name="rewards_redeemed_by">%1$s · бали: %2$d</string>
     <string name="rewards_fulfil">Готово</string>
     <string name="rewards_refund">Повернути бали</string>
+    <string name="rewards_refund_text">Повернути бали за «%1$s» (%2$s)? Вони знову будуть у глядача.</string>
     <string name="rewards_other_app_redemption">Нагорода з twitch.tv: виконайте її або поверніть бали там.</string>
     <string name="rewards_dismiss">Сховати</string>
     <string name="rewards_not_manageable">Цю нагороду створено не в Ultraviolet, тому Twitch не дозволяє застосунку її змінювати.</string>
@@ -3141,6 +3142,7 @@
     <string name="obs_live_timecode">Триває · %1$s</string>
     <string name="obs_current_scene">Сцена</string>
     <string name="obs_start_stream">Почати стрим</string>
+    <string name="obs_start_stream_text">Почати стрим в OBS зараз? Глядачі побачать ефір.</string>
     <string name="obs_stop_stream">Зупинити стрим</string>
     <string name="obs_stop_stream_text">Завершити стрим в OBS? Для глядачів ефір перерветься.</string>
     <string name="obs_start_record">Почати запис</string>

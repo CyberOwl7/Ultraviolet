@@ -2931,6 +2931,7 @@
     <string name="rewards_redeemed_by">%1$s · %2$d punti</string>
     <string name="rewards_fulfil">Fine</string>
     <string name="rewards_refund">Rimborsa</string>
+    <string name="rewards_refund_text">Rimborsare “%1$s” (%2$s)? I punti tornano allo spettatore.</string>
     <string name="rewards_other_app_redemption">Ricompensa di twitch.tv: completala o rimborsala lì.</string>
     <string name="rewards_dismiss">Nascondi</string>
     <string name="rewards_not_manageable">Questa ricompensa non è stata creata in Ultraviolet, quindi Twitch non permette all\'app di modificarla.</string>
@@ -3045,6 +3046,7 @@
     <string name="obs_live_timecode">Attivo · %1$s</string>
     <string name="obs_current_scene">Scena</string>
     <string name="obs_start_stream">Avvia lo stream</string>
+    <string name="obs_start_stream_text">Andare in diretta da OBS adesso? I tuoi spettatori vedranno lo stream.</string>
     <string name="obs_stop_stream">Ferma lo stream</string>
     <string name="obs_stop_stream_text">Terminare lo stream in OBS? I tuoi spettatori ti vedranno andare offline.</string>
     <string name="obs_start_record">Avvia registrazione</string>

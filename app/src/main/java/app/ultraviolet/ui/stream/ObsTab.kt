@@ -54,7 +54,7 @@ import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.theme.LiveRed
 
 /** Something in OBS that needs a "Sure?" first. */
-private enum class ObsConfirm { StopStream, StopRecord, ForgetSettings }
+private enum class ObsConfirm { StartStream, StopStream, StopRecord, ForgetSettings }
 
 /** The OBS remote: connection settings, stream/record controls, health, scenes and audio mutes. */
 @Composable
@@ -128,7 +128,7 @@ internal fun ObsTab(vm: ObsViewModel) {
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     ) { Text(stringResource(R.string.obs_stop_stream)) }
                 } else {
-                    Button(onClick = vm::startStream, enabled = "stream" !in state.busy) { Text(stringResource(R.string.obs_start_stream)) }
+                    Button(onClick = { confirm = ObsConfirm.StartStream }, enabled = "stream" !in state.busy) { Text(stringResource(R.string.obs_start_stream)) }
                 }
 
                 val record = state.record
@@ -275,6 +275,13 @@ internal fun ObsTab(vm: ObsViewModel) {
 
     when (confirm) {
         null -> Unit
+        ObsConfirm.StartStream -> ConfirmDialog(
+            stringResource(R.string.obs_start_stream),
+            stringResource(R.string.obs_start_stream_text),
+            stringResource(R.string.obs_start_stream),
+            onConfirm = vm::startStream,
+            onDismiss = { confirm = null },
+        )
         ObsConfirm.StopStream -> ConfirmDialog(
             stringResource(R.string.obs_stop_stream),
             stringResource(R.string.obs_stop_stream_text),

@@ -2839,6 +2839,7 @@
     <string name="rewards_redeemed_by">%1$s · %2$d p</string>
     <string name="rewards_fulfil">Klar</string>
     <string name="rewards_refund">Återbetala</string>
+    <string name="rewards_refund_text">Återbetala ”%1$s” (%2$s)? Poängen går tillbaka till tittaren.</string>
     <string name="rewards_other_app_redemption">Belöning från twitch.tv: slutför eller återbetala den där.</string>
     <string name="rewards_dismiss">Dölj</string>
     <string name="rewards_not_manageable">Den här belöningen skapades inte i Ultraviolet, så Twitch låter inte appen ändra den.</string>
@@ -2949,6 +2950,7 @@
     <string name="obs_live_timecode">På · %1$s</string>
     <string name="obs_current_scene">Scen</string>
     <string name="obs_start_stream">Starta sändning</string>
+    <string name="obs_start_stream_text">Gå live från OBS nu? Dina tittare ser sändningen.</string>
     <string name="obs_stop_stream">Stoppa sändning</string>
     <string name="obs_stop_stream_text">Avsluta sändningen i OBS? Dina tittare ser att du går offline.</string>
     <string name="obs_start_record">Starta inspelning</string>
