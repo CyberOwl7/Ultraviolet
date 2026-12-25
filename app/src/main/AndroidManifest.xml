@@ -143,6 +143,11 @@
             android:name=".streaks.LurkStopReceiver"
             android:exported="false" />
 
+        <!-- Tries a failed lurk again while its streak is still to keep (streaks/BackgroundLurk.kt). -->
+        <receiver
+            android:name=".streaks.LurkRetryReceiver"
+            android:exported="false" />
+
         <!-- The buttons on go-live notifications (notify/LiveActions.kt). -->
         <receiver
             android:name=".notify.LiveActionReceiver"

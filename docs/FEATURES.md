@@ -398,7 +398,9 @@ of its usual 2,000 lines (up to 8,000 more).
   notifications if they aren't allowed (they show the lurk, with Stop; it runs without them too), explains the cost (a whole stream in the lowest
   quality, ~100-250 MB an hour) and then asks Android for that exemption (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`,
   `ui/settings/LurkSetup.kt`). A lost connection is waited out; other playback errors are retried for about two
-  minutes with a fresh stream link before the stream is left alone for half an hour (`streaks/LurkRetry.kt`). With it, the streak check may start lurk mode by itself (muted, lowest
+  minutes with a fresh stream link before the lurk gives up (`streaks/LurkRetry.kt`). A stream
+  whose streak is still to keep is then tried again after 5 minutes, then 10, then every 30; any other after half an hour
+  (`streaks/FailedStreams.kt`). With it, the streak check may start lurk mode by itself (muted, lowest
   quality, a notification with Stop and Watch) for one channel at a time, turns lasting 15/20/30/60 minutes, and
   marks the stream watched after 10 minutes played, as the player and the multi-view do. Quiet hours set to "No notifications" hold back only the reminders,
   "No checks" the lurks too.
