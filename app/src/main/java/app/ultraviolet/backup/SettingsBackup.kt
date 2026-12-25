@@ -63,6 +63,12 @@ object SettingsBackup {
      */
     private val ASK_AGAIN = mapOf("settings" to setOf("proxy_risk_accepted"), "playback" to setOf("token_proxy"))
 
+    /**
+     * Notes about the moment they were made, by store: who was live at the last check. Put back on another day, everything
+     * live then would be announced as having just started. (Without it the next check only notes who is live.)
+     */
+    private val MOMENTARY = mapOf("settings" to setOf("known_live_ids"))
+
     const val WATCH_TIME = "files/watch_time.json"
     const val MOD_NOTES = "files/mod_notes.json"
 
@@ -99,7 +105,7 @@ object SettingsBackup {
         onPhone: Boolean = false,
     ): List<String> {
         val stores = dataStoreDir.listFiles().orEmpty().filter { it.isFile && included(it.name, onPhone) }.sortedBy { it.name }
-            .map { it.name to it.readBytes() }.filter { (_, bytes) -> readPreferences(bytes) != null }
+            .mapNotNull { f -> readPreferences(f.readBytes())?.let { f.name to f.readBytes().without(it, MOMENTARY[f.name.removeSuffix(SUFFIX)].orEmpty()) } }
         val others = extras.filter { (entry, bytes) -> EXTRAS[entry]?.invoke(bytes) == true }
         val zip = ZipOutputStream(out)
         fun put(entry: String, bytes: ByteArray) {
@@ -207,9 +213,14 @@ object SettingsBackup {
         val mine = now?.takeIf { it.isFile }?.let { readPreferences(it.readBytes()) }?.asMap().orEmpty()
         if (prefs.asMap().any { (key, value) -> mine[key]?.let { kind(it) != kind(value) } == true }) return null
         val askAgain = if (onPhone) emptySet() else ASK_AGAIN[name.removeSuffix(SUFFIX)].orEmpty()
-        val agreed = prefs.asMap().keys.filter { it.name in askAgain }
-        if (agreed.isEmpty()) return bytes
-        return writePreferences(prefs.toMutablePreferences().apply { agreed.forEach { remove(it) } })
+        return bytes.without(prefs, askAgain + MOMENTARY[name.removeSuffix(SUFFIX)].orEmpty())
+    }
+
+    /** This settings file, read as [prefs], without the values called [names]. */
+    private fun ByteArray.without(prefs: Preferences, names: Set<String>): ByteArray {
+        val gone = prefs.asMap().keys.filter { it.name in names }
+        if (gone.isEmpty()) return this
+        return writePreferences(prefs.toMutablePreferences().apply { gone.forEach { remove(it) } })
     }
 
     private fun kind(value: Any): Any = if (value is Set<*>) Set::class else value::class

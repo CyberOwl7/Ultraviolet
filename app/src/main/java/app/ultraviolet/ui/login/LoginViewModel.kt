@@ -172,6 +172,15 @@ class LoginViewModel @Inject constructor(
                         override suspend fun refreshAfterRejection(rejected: String): String? = null
                     })
                     val user = helix.getUsers().first()
+                    // "Log in again" renews the login; switching accounts there left open chats, moderation and
+                    // multi-view with the old one. Logging out first closes them.
+                    val current = (session.state.value as? SessionState.LoggedIn)?.account
+                    if (current != null && current.userId != user.id) {
+                        DebugLog.log("auth", "Logged in again with another account: not kept")
+                        catching { auth.revoke(token) }.orElse { }
+                        fail(context.getString(R.string.relogin_other_account, current.displayName))
+                        return@catching
+                    }
                     // Another account than the one whose login expired: its web login and records go first, so
                     // a browser approval (no cookie) doesn't leave the old twitch.tv login in place.
                     cleanup.beforeLogin(user.id)
@@ -187,6 +196,7 @@ class LoginViewModel @Inject constructor(
                     if (hold) session.setFinishingLogin(true)
                     try {
                         session.signIn(result.tokens, Account(user.id, user.login, user.displayName, user.profileImageUrl))
+                        cleanup.afterLogin()
                         // The login stands: whatever goes wrong in the last step doesn't undo it.
                         catching { finishSetup(user.id, user.login) }
                             .orElse { e -> DebugLog.warn("auth", "Login setup not finished (${DebugLog.kind(e)})") }
@@ -293,6 +303,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             pending.clear()
             WebLoginCleanup.clearWebView()
+            cleanup.beforeGuest()
             session.continueAsGuest()
         }
     }

@@ -60,6 +60,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     @Inject lateinit var settings: app.ultraviolet.settings.SettingsStore
     @Inject lateinit var notificationPrefs: app.ultraviolet.notify.NotificationPrefs
     @Inject lateinit var watchStreaks: app.ultraviolet.streaks.WatchStreaks
+    @Inject lateinit var downloads: app.ultraviolet.downloads.VideoDownloads
     @Inject @AppScope lateinit var scope: CoroutineScope
 
     override fun attachBaseContext(base: Context) {
@@ -112,6 +113,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         mentionAlerts.start()
         watchTime.start()
         watchedStreams.start()
+        downloads.start()
         lastWatched.start()
     }
 

@@ -75,7 +75,9 @@ class TvLoginStore @Inject constructor(
     /** The token, when it belongs to [accountUserId] (the app's login). */
     fun tokenFor(accountUserId: String?): String? = token?.takeIf { accountUserId != null && userId == accountUserId }
 
-    fun currentAccountId(): String? = session.get().account?.userId
+    fun currentAccount(): Account? = session.get().account
+
+    fun currentAccountId(): String? = currentAccount()?.userId
 
     /** Starts the device-code flow for the TV client: the code to approve on twitch.tv/activate. */
     suspend fun start(): DeviceCode = auth.start(SCOPES)

@@ -132,15 +132,11 @@
                 android:value="true" />
         </service>
 
-        <!-- Offline downloads of past broadcasts (downloads/VideoDownloads), and the job that resumes them. -->
+        <!-- Offline downloads of past broadcasts (downloads/VideoDownloads). -->
         <service
             android:name=".downloads.VideoDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <service
-            android:name="androidx.media3.exoplayer.scheduler.PlatformScheduler$PlatformSchedulerService"
-            android:exported="true"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- The background lurk notification's Stop button. -->
         <receiver

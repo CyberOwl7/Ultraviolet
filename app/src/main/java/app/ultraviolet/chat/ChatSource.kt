@@ -74,7 +74,7 @@ class ChatSource @Inject constructor(
         var via = if (me != null) "EventSub" else "anonymous IRC"
         val live = if (me != null) {
             signedIn(channelId, login, me.userId) { reason ->
-                DebugLog.warn(TAG, "Twitch refused EventSub chat ($reason): reading this chat over IRC instead")
+                DebugLog.warn(TAG, "Twitch refused EventSub chat (${DebugLog.reason(reason)}): reading this chat over IRC instead")
                 via = "IRC, EventSub refused"
                 eventSubWorks.value = false // the socket may close: nothing else holds on to it
             }
@@ -97,9 +97,9 @@ class ChatSource @Inject constructor(
                 // Connection states only: no names, no message text.
                 when (e) {
                     ChatEvent.Connected -> DebugLog.log(TAG, "Connected ($via)")
-                    is ChatEvent.Reconnecting -> DebugLog.warn(TAG, "Disconnected ($via): ${e.reason}; reconnecting")
+                    is ChatEvent.Reconnecting -> DebugLog.warn(TAG, "Disconnected ($via): ${DebugLog.reason(e.reason)}; reconnecting")
                     is ChatEvent.Backfill -> DebugLog.log(TAG, "Gap fill: ${e.events.size} events from recent-messages")
-                    is ChatEvent.Problem -> DebugLog.warn(TAG, "Problem ($via): ${e.text}") // Twitch's / IRC's own text
+                    is ChatEvent.Problem -> DebugLog.warn(TAG, "Problem ($via): ${DebugLog.reason(e.text)}")
                     else -> Unit
                 }
             }
@@ -118,7 +118,7 @@ class ChatSource @Inject constructor(
             }
             .map { e ->
                 // Moderators read it in the mod log's words, with who did it.
-                if (e is ChatEvent.UserCleared && e.name.isNotEmpty() && modLogTold.get() && eventSubWorks.value) ChatEvent.UserCleared(e.userId) else e
+                if (e is ChatEvent.UserCleared && e.name.isNotEmpty() && modLogTold.get() && eventSubWorks.value) ChatEvent.UserCleared(e.userId, atMillis = e.atMillis) else e
             }
             .onStart { network.acquire() }
             .onCompletion { network.release() }

@@ -221,7 +221,7 @@ class Whispers @Inject constructor(
         WhisperHistoryResult.NoWebLogin, WhisperHistoryResult.WebLoginRejected -> HistoryStatus.NeedsWebLogin
         WhisperHistoryResult.NeedsIntegrity -> HistoryStatus.Failed(context.getString(R.string.whispers_history_integrity))
         is WhisperHistoryResult.Failed -> {
-            DebugLog.warn("whispers", "Whisper history not read (${result.reason})")
+            DebugLog.warn("whispers", "Whisper history not read (${DebugLog.reason(result.reason)})")
             HistoryStatus.Failed(result.reason)
         }
     }

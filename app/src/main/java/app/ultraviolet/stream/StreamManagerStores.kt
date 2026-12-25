@@ -80,6 +80,11 @@ class StreamPresetStore @Inject constructor(@ApplicationContext private val cont
 
     suspend fun delete(name: String) = update { list -> list.filterNot { it.name == name } }
 
+    /** Logging out: they are for the account's own channel. */
+    suspend fun clear() {
+        context.presetStore.edit { it.clear() }
+    }
+
     private suspend fun update(change: (List<StreamPreset>) -> List<StreamPreset>) {
         context.presetStore.edit { prefs ->
             val stored = StreamPresets.decodeOrNull(prefs[key])

@@ -154,7 +154,7 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
 - **Go-live notifications:** optional. The app checks every 15, 30 (default), 60 or 120 minutes with WorkManager:
   one Twitch request per 100 channels, only with a network and not on low battery, no alarms, wake locks, foreground
   service, Firebase or Play Services. Without a push server they arrive up to one interval late, and later in battery
-  saver or Doze. Quiet hours either keep checking without notifying, or skip the checks (least battery; channels still
+  saver or Doze. Quiet hours either keep checking without notifying, or skip the checks (least battery; auto-lurk waits too, channels still
   live afterwards are announced then). The bell on a channel screen mutes that channel. *Advanced*: all channels or
   favorites only (channel ⋮ › Favorite for notifications; favorites get their own heads-up notification type and
   may break through "No notifications" quiet hours), categories that don't notify, and a 1/3/6 h cooldown so a
@@ -381,22 +381,27 @@ of its usual 2,000 lines (up to 8,000 more).
   instead (`streaks/StreakSaver.kt`, same battery exemption as auto-lurk; always while auto-lurk is on; without a
   past broadcast, one clip of that stream played to its end: Helix clips made between the stream's start and the
   app first seeing the channel offline, without a `video_id`, so never another stream's; Save does the same in the
-  clip player), else the check notifies once.
+  clip player), else the check notifies once: right away when Android doesn't let the save start (no exemption from battery
+  optimisation; it is still tried at every check), otherwise shortly before the 24 hours are over. Each check asks Twitch's
+  website for the last stream of all offline channels in one request, so a stream between two checks is found also when the
+  channel keeps no past broadcasts.
 - **Auto-lurk** (Settings › Watch streak, on; it only ever plays channels you picked; `streaks/BackgroundLurk.kt`, order in `streaks/LurkPlan.kt`): the
   **auto-lurk list** is picked with the headphones above a channel's chat, or by holding a channel on
   Following (live or offline; the ⋮ menu and Browse's cards have it too). Order: streams not yet watched for the
   streak (watch streak list first, then the auto-lurk list; longest running first), each for 11 minutes; then the
   auto-lurk list by turns, the stream lurked least first, for the chosen time each; a channel only on the watch
   streak list isn't lurked once its streak is watched. A lurk for a streak cuts a turn short; when one ends by
-  itself the check runs again at once. Stop in its notification leaves that stream alone. Android 12+ only lets an app
+  itself the check runs again at once. Stop in its notification leaves that stream alone; a stream of the watch streak list
+  whose streak is still to keep only rests for an hour. Android 12+ only lets an app
   start playback (a media foreground service) from the background with a documented exemption; the one that fits is
   the user excluding the app from battery optimisation. The first pick (or starting auto-lurk by hand) asks for
-  notifications if they aren't allowed (a lurk always shows one), explains the cost (a whole stream in the lowest
+  notifications if they aren't allowed (they show the lurk, with Stop; it runs without them too), explains the cost (a whole stream in the lowest
   quality, ~100-250 MB an hour) and then asks Android for that exemption (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`,
   `ui/settings/LurkSetup.kt`). A lost connection is waited out; other playback errors are retried for about two
   minutes with a fresh stream link before the stream is left alone for half an hour (`streaks/LurkRetry.kt`). With it, the streak check may start lurk mode by itself (muted, lowest
   quality, a notification with Stop and Watch) for one channel at a time, turns lasting 15/20/30/60 minutes, and
-  marks the stream watched after 10 minutes played, as the player and the multi-view do. Quiet hours hold back only the reminders.
+  marks the stream watched after 10 minutes played, as the player and the multi-view do. Quiet hours set to "No notifications" hold back only the reminders,
+  "No checks" the lurks too.
   Never on low battery or battery saver, on mobile data while background downloads are Wi-Fi only, or while the
   app is in use or something plays; then the usual reminder comes. Opening the app takes the lurk over (it isn't
   stopped at the end then). **Google Play** only allows that permission for a few kinds of apps, so a Play build
@@ -622,7 +627,13 @@ reloads plainly.
 growing pause (1-5 s) for as long as it takes, while the player plays what it has; the player shows "No
 connection" or "Reconnecting…". Twitch's stream link carries a token that expires: a 403 / 410, or a link past
 the token's `expires`, gets a fresh link by the same rules as at the start (login, proxy). Other errors are
-retried a few times, then the player offers "Try again".
+retried a few times, then the player offers "Try again". Out of sight, a stream without a network for 10 minutes is
+stopped to save battery.
+
+**Data saver** (Settings): on metered networks it caps the video, stops streams and past videos (with "Play anyway"), or cuts
+every connection. With anything set there, or the day's mobile data used up, video downloads wait for Wi-Fi. A fully saved
+video always plays. Downloads that lost their network go on by themselves when it is back, also with the app closed
+(`downloads/DownloadResumeWorker.kt`).
 
 Low-latency segments download only as fast as they're broadcast, which Media3's bandwidth meter takes for a slow
 connection (Auto quality would step down to the lowest). The app's meter (`LiveBandwidth`) counts a segment that

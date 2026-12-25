@@ -193,13 +193,16 @@ class BrowseViewModel @Inject constructor(
             try {
                 coroutineScope {
                     val top = async { directory.topStreams() }
-                    val categories = async { if (loggedIn) helix.getTopGames(first = 20).data else null }
+                    val categories = async { catching { if (loggedIn) helix.getTopGames(first = 20).data else null } }
                     val recommended = async { if (loggedIn) runCatching { recommend() }.getOrNull() else null }
                     if (loggedIn) launch { runCatching { loadNetworkLive() } }
                     // Each stream once: the grid's keys are the stream ids, and a repeated key crashes it.
                     val streams = top.await().distinctBy { it.id }
-                    _state.update { it.copy(topStreams = streams, categories = categories.await()) }
+                    _state.update { it.copy(topStreams = streams) }
+                    val games = categories.await()
+                    games.onSuccess { found -> _state.update { it.copy(categories = found) } }
                     recommended.await()?.let { (from, streams) -> _state.update { it.copy(recommended = streams, recommendedFrom = from) } }
+                    games.getOrThrow() // what loaded is shown; the error says the categories are missing
                 }
                 _state.update { it.copy(loadedAtMs = System.currentTimeMillis()) }
             } catch (e: CancellationException) {

@@ -1,5 +1,7 @@
 package app.ultraviolet.ui.stream
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
@@ -29,6 +31,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -65,7 +70,7 @@ data class ObsUiState(
 
 /**
  * The OBS remote: one [ObsClient] for as long as the stream manager is open (it disconnects when the screen
- * closes, so no socket or reconnect loop outlives it). State comes from an initial load after each (re)connect and
+ * closes, or after [AWAY_MS] with the app out of sight, so no socket or reconnect loop outlives it). State comes from an initial load after each (re)connect and
  * then from OBS's events; stream health is polled every 2 s only while the OBS tab is on screen.
  */
 @HiltViewModel
@@ -106,6 +111,25 @@ class ObsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { obs.events.collect(::onEvent) }
+        viewModelScope.launch { restWhileAway() }
+    }
+
+    /** Out of sight for a while: OBS is let go (the socket kept the phone's network busy), and back on return. */
+    private suspend fun restWhileAway() {
+        var left = false
+        ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged().collectLatest { shown ->
+            if (shown) {
+                if (left) reconnect()
+                left = false
+            } else {
+                delay(AWAY_MS)
+                val s = obs.state.value
+                if (s != ObsClient.State.Disconnected && s !is ObsClient.State.Failed) {
+                    left = true
+                    obs.disconnect()
+                }
+            }
+        }
     }
 
     fun saveAndConnect(host: String, port: Int, password: String) {
@@ -216,7 +240,16 @@ class ObsViewModel @Inject constructor(
     // ---- State from OBS ----------------------------------------------------------------------------------------
 
     private suspend fun loadAll() {
-        catching {
+        // A connection still settling can miss an answer: without another try the tab stayed connected but empty.
+        repeat(LOAD_TRIES - 1) {
+            if (catching { loadOnce() }.getOrNull() != null) return
+            delay(LOAD_AGAIN_MS)
+        }
+        catching { loadOnce() }.orElse { e -> _messages.send(e.toUiText()) }
+    }
+
+    private suspend fun loadOnce() {
+        run {
             // One websocket takes requests side by side: ask everything at once.
             coroutineScope {
                 val scenes = async { obs.getSceneList() }
@@ -237,8 +270,6 @@ class ObsViewModel @Inject constructor(
                 }
             }
             loadItems()
-        }.orElse { e ->
-            _messages.send(e.toUiText())
         }
     }
 
@@ -323,5 +354,11 @@ class ObsViewModel @Inject constructor(
 
     override fun onCleared() {
         obs.disconnect()
+    }
+
+    private companion object {
+        const val AWAY_MS = 5 * 60_000L
+        const val LOAD_TRIES = 3
+        const val LOAD_AGAIN_MS = 1_500L
     }
 }

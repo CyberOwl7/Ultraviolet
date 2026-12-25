@@ -218,6 +218,7 @@ class HermesClient(
                 is Outcome.Reconnect -> {
                     log("Hermes asked to reconnect")
                     nextUrl = outcome.url
+                    reconnect.pause(reconnect.nextMoveMs())
                 }
                 is Outcome.Lost -> {
                     val wait = reconnect.nextWaitSeconds()

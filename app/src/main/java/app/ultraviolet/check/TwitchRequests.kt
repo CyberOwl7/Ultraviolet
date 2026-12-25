@@ -179,7 +179,7 @@ class TwitchRequests @Inject constructor(
                 parts {
                     part(R.string.check_name_page) { viewer.channelProfile(channel.userLogin) }
                     part(R.string.check_name_similar_channels) { viewer.channelSuggestions(channel.userLogin) }
-                    part(R.string.check_name_last_live) { viewer.lastLive(channel.userId) }
+                    part(R.string.check_name_last_live) { viewer.lastLive(channel.userId)?.also { viewer.lastStreams(listOf(channel.userId)) } }
                     app?.let { me -> part(R.string.check_name_follow_date) { viewer.followedAt(me.userId, channel.userId) ?: "" } }
                 }
             }

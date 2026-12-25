@@ -10,10 +10,10 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadService
-import androidx.media3.exoplayer.scheduler.PlatformScheduler
 import androidx.media3.exoplayer.scheduler.Scheduler
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
+import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.language.AppLanguage
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -36,16 +36,37 @@ class VideoDownloadService : DownloadService(
 
     override fun getDownloadManager(): DownloadManager = downloads.manager
 
-    override fun getScheduler(): Scheduler = PlatformScheduler(this, JOB_ID)
+    override fun getScheduler(): Scheduler = DownloadResumeScheduler(applicationContext)
+
+    override fun onCreate() {
+        running = true
+        super.onCreate()
+        downloads.manager.resumeDownloads() // the job may have paused them (DownloadResumeWorker)
+    }
+
+    override fun onDestroy() {
+        running = false
+        super.onDestroy()
+    }
+
+    /** Android 15 ends this kind of service after six hours a day (Media3 stops it then): a job goes on with the rest. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        super.onTimeout(startId, fgsType)
+        DebugLog.log("downloads", "Android's time for background downloads is used up")
+        DownloadResumeWorker.schedule(applicationContext, downloads.manager.requirements)
+    }
 
     override fun getForegroundNotification(downloads: MutableList<Download>, notMetRequirements: Int): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return notifications.buildProgressNotification(this, R.drawable.ic_notification, open, null, downloads, notMetRequirements)
     }
 
-    private companion object {
-        const val NOTIFICATION_ID = 4_201
-        const val JOB_ID = 4_202
-        const val CHANNEL_ID = "downloads"
+    companion object {
+        private const val NOTIFICATION_ID = 4_201
+        private const val CHANNEL_ID = "downloads"
+
+        /** Main thread. */
+        internal var running = false
+            private set
     }
 }

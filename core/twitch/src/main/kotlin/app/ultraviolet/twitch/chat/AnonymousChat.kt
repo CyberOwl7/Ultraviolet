@@ -333,7 +333,7 @@ object IrcChatMapper {
     fun removal(m: IrcMessage): ChatEvent.UserCleared? {
         val id = m.tags["target-user-id"]?.takeIf { it.isNotEmpty() } ?: return null
         val seconds = m.tags["ban-duration"]?.toIntOrNull()
-        return ChatEvent.UserCleared(id, name = m.params.getOrNull(1).orEmpty(), seconds = seconds, banned = seconds == null)
+        return ChatEvent.UserCleared(id, name = m.params.getOrNull(1).orEmpty(), seconds = seconds, banned = seconds == null, atMillis = m.tags["tmi-sent-ts"]?.toLongOrNull())
     }
 
     /**

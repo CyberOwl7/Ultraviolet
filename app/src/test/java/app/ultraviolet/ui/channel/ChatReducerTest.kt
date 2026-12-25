@@ -133,6 +133,15 @@ class ChatReducerTest {
         assertEquals(lines.size, lines.map { it.key }.toSet().size) // the list's keys stay unique
     }
 
+    @Test fun `a missed timeout removes only what came before it`() {
+        reducer.apply(ChatEvent.Message(msg("before", at = "2026-11-25T10:00:00Z")))
+        reducer.apply(ChatEvent.Message(msg("after", at = "2026-11-25T10:05:00Z")))
+        val at = java.time.Instant.parse("2026-11-25T10:01:00Z").toEpochMilli()
+        val user = messages().first().message.userId
+        reducer.apply(ChatEvent.Backfill(listOf(ChatEvent.UserCleared(user, seconds = 60, atMillis = at))))
+        assertEquals(listOf(true, false), messages().map { it.deleted })
+    }
+
     @Test fun `backfill puts missed messages in time order and skips known ones`() {
         reducer.apply(ChatEvent.Message(msg("a", at = "2026-11-25T10:00:00Z")))
         reducer.apply(ChatEvent.Message(msg("d", at = "2026-11-25T10:05:00Z")))

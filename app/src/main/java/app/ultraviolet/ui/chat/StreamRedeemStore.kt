@@ -39,6 +39,12 @@ class StreamRedeemStore @Inject constructor(@ApplicationContext context: Context
         trim()
     }
 
+    /** Logging out: another account has its own limits. */
+    fun clear() {
+        cache.clear()
+        prefs.edit { clear() }
+    }
+
     /** Past [MAX_CHANNELS], the channels saved longest ago go. */
     private fun trim() {
         val all = prefs.all

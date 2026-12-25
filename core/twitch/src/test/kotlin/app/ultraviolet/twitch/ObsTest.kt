@@ -53,6 +53,15 @@ class ObsAuthTest {
     }
 
     @Test
+    fun `reads an address as it is typed or pasted`() {
+        assertEquals("192.168.1.5" to 4455, ObsConfig.parseAddress(" ws://192.168.1.5:4455/ "))
+        assertEquals("gaming.local" to null, ObsConfig.parseAddress("gaming.local"))
+        assertEquals("fe80::1" to 4456, ObsConfig.parseAddress("[fe80::1]:4456"))
+        assertEquals("fe80::1" to null, ObsConfig.parseAddress("[fe80::1]"))
+        assertEquals("fd7a:115c:a1e0::1" to null, ObsConfig.parseAddress("fd7a:115c:a1e0::1"))
+    }
+
+    @Test
     fun `recognises home network and tailscale hosts`() {
         listOf("192.168.1.20", "10.0.0.5", "172.20.1.1", "100.101.102.103", "127.0.0.1", "obs-pc", "gaming.local",
             "desktop.tail1234.ts.net", "fd7a:115c:a1e0::1", "[fe80::1]").forEach { assertTrue(it, ObsAuth.isLocalHost(it)) }

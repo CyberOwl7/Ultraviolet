@@ -16,10 +16,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,7 +37,7 @@ enum class MeteredAction {
     Off,
     /** Video kept under [DataSaverPrefs.maxVideoKbps]. */
     LimitBandwidth,
-    /** Streams stop (the main player, mini player, multi-view); chat, images and the rest keep working. */
+    /** Streams and videos stop (the main player, mini player, multi-view, the video player); chat, images and the rest keep working. */
     StopStreams,
     /** Nothing goes out at all: streams stop and every connection the app makes is refused. */
     CutConnection,
@@ -78,6 +83,13 @@ data class DataSaverDecision(
         const val DEFAULT_KBPS = 1_500
         /** The caps offered in Settings: 160p is about 250, 480p about 1500, 1080p60 about 6000 kbit/s on Twitch. */
         val KBPS_CHOICES = listOf(250, 400, 700, 1_000, 1_500, 2_500, 3_500, 5_000)
+
+        /**
+         * Whether video downloads keep off metered networks: with anything set for them, as a video is gigabytes at the
+         * quality picked for it, or with the day's limit used up. "Play anyway" is for what plays, not for these.
+         */
+        fun holdsDownloads(prefs: DataSaverPrefs, mobileBytesToday: Long): Boolean =
+            prefs.action != MeteredAction.Off || prefs.dailyCapMb > 0 && mobileBytesToday >= prefs.dailyCapMb * 1_000_000L
 
         /**
          * [allowed]: "Play anyway" was tapped on this metered network. [mobileBytesToday]: what the app used on
@@ -132,7 +144,7 @@ class DataSaverSettings @Inject constructor(@ApplicationContext private val cont
 }
 
 /**
- * The data saver at work: the player service and multi-view follow [decisions]; the app's HTTP client asks
+ * The data saver at work: the player service, multi-view and the video player follow [decisions]; the app's HTTP client asks
  * [blocksAll] before every request. "Play anyway" ([allowForNow]) lasts until the next unmetered network.
  */
 @Singleton
@@ -142,25 +154,45 @@ class DataSaver @Inject constructor(
     usage: DataUsage,
     @AppScope scope: CoroutineScope,
 ) {
-    val prefs: StateFlow<DataSaverPrefs> = settings.prefs.stateIn(scope, SharingStarted.Eagerly, DataSaverPrefs())
+    /** Null until it is read, a moment after the app starts. */
+    private val stored: StateFlow<DataSaverPrefs?> =
+        settings.prefs.catch { emit(DataSaverPrefs()) }.stateIn(scope, SharingStarted.Eagerly, null)
+    val prefs: StateFlow<DataSaverPrefs> = stored.filterNotNull().stateIn(scope, SharingStarted.Eagerly, DataSaverPrefs())
     private val allowed = MutableStateFlow(false)
 
-    val decisions: Flow<DataSaverDecision> = combine(prefs, network.onlineStates(), allowed, usage.today) { p, net, ok, today ->
+    val decisions: Flow<DataSaverDecision> = combine(stored.filterNotNull(), network.onlineStates(), allowed, usage.today) { p, net, ok, today ->
         // Back on an unmetered network: "Play anyway" is used up.
         if (!net.metered && ok) allowed.value = false
         DataSaverDecision.of(p, net.metered, ok && net.metered, today.mobileBytes)
     }.distinctUntilChanged()
+
+    /** Downloads wait for an unmetered network ([DataSaverDecision.holdsDownloads]). */
+    val holdsDownloads: Flow<Boolean> = combine(stored.filterNotNull(), usage.today) { p, today ->
+        DataSaverDecision.holdsDownloads(p, today.mobileBytes)
+    }.distinctUntilChanged()
+
+    /** Whether a stream stopped for metered data plays again now that [decisions] lets it: also after "Play anyway". */
+    fun mayResume(): Boolean = prefs.value.resumeUnmetered || network.current().metered
 
     /** "Play anyway": the data saver steps aside on this metered network. */
     fun allowForNow() {
         allowed.value = true
     }
 
-    /** Read on the calling thread (OkHttp's): cheap while the data saver doesn't cut the connection. */
+    /**
+     * Read on the calling thread (OkHttp's): cheap while the data saver doesn't cut the connection. The first requests
+     * after a cold start wait for the setting to be read, or they would go out on mobile data whatever it says.
+     */
     fun blocksAll(): Boolean {
-        if (prefs.value.action != MeteredAction.CutConnection || allowed.value) return false
+        val prefs = stored.value ?: runBlocking { withTimeoutOrNull(READ_WAIT_MS) { stored.filterNotNull().first() } } ?: return false
+        if (prefs.action != MeteredAction.CutConnection || allowed.value) return false
         val net = network.current()
         if (!net.metered) allowed.value = false
         return net.online && net.metered
+    }
+
+    private companion object {
+        /** Reading takes milliseconds; this only bounds a phone whose storage hangs. */
+        const val READ_WAIT_MS = 3_000L
     }
 }

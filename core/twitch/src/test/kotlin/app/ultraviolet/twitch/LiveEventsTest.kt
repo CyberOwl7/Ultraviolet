@@ -199,6 +199,12 @@ class LiveEventsTest {
         assertNull(parse("community-points-user-v1.5", """{"type":"claim-available","data":{"claim":{"id":"","channel_id":"42"}}}"""))
     }
 
+    @Test fun `points the viewer spent (documented shape)`() {
+        val spent = parse("community-points-user-v1.5", """{"type":"points-spent","data":{"balance":{"user_id":"5","channel_id":"42","balance":734}}}""")
+        assertEquals(LiveEvent.PointsSpent("5", "42", 734), spent)
+        assertNull(parse("community-points-user-v1.5", """{"type":"points-spent","data":{"balance":{"channel_id":"42"}}}"""))
+    }
+
     @Test fun `reward states from redemptions and updates`() {
         // As received: no cooldown, no limits, in stock.
         val r = notification("hermes-reward-redeemed.json", "community-points-channel-v1", "38244180") as LiveEvent.Redeemed

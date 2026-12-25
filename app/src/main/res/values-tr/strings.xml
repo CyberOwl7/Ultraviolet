@@ -569,6 +569,7 @@
     <string name="streak_sheet_list_summary">Canlıysa ve izlemediysen hatırlatma veya lurk; kaçırılan yayınlar kurtarılır</string>
     <string name="streak_sheet_lurk">Otomatik lurk listesi</string>
     <string name="streak_sheet_lurk_summary">Canlıyken sırayla arka planda lurk edilir</string>
+    <string name="streak_missed_needs_exemption">Uygulamanın bir dahaki sefere bunu kendiliğinden izleyebilmesi için onu pil optimizasyonundan çıkar (Ayarlar › İzleme serisi).</string>
 
     <!-- strings_chat_history.xml -->
     <string name="chat_earlier_load">Önceki mesajları yükle</string>
@@ -1210,6 +1211,7 @@
     <string name="drops_farm_summary">Otomatik lurk açıkken ve boş yer varken, başlattığın bir kampanyayı ilerleten canlı bir kanalı lurk eder; ilerletmeyeni başkasıyla değiştirir</string>
     <string name="drops_farm_needs_autolurk">Çalışması için otomatik lurk\'ü aç (ana menü).</string>
     <string name="autolurk_notify_text_drops">Drop toplanıyor, sessiz ve en düşük kalitede, bitiş: %1$s.</string>
+    <string name="drops_claim_failed">Bu drop alınamadı. Tekrar dene veya twitch.tv üzerinden al.</string>
 
     <!-- strings_emotes.xml -->
     <string name="emotes_load_failed">%1$s emote\'ları yüklenemedi. Daha sonra yeniden denenecek.</string>
@@ -1867,7 +1869,7 @@
     <string name="nav_minutes">%1$d dk</string>
     <string name="nav_hours">%1$d sa</string>
     <string name="nav_quiet_hours">Sessiz saatler</string>
-    <string name="nav_quiet_hours_summary">“Bildirim yok” yine denetler, böylece kimse geç duyurulmaz. “Denetim yok” en çok pil tasarrufunu sağlar; sonrasında hâlâ canlı olan kanallar o zaman duyurulur.</string>
+    <string name="nav_quiet_hours_summary">“Bildirim yok” yine denetler, böylece kimse geç duyurulmaz. “Denetim yok” en çok pil tasarrufunu sağlar: otomatik lurk da bekler, sonrasında hâlâ canlı olan kanallar o zaman duyurulur.</string>
     <string name="nav_quiet_off">Kapalı</string>
     <string name="nav_quiet_silent">Bildirim yok</string>
     <string name="nav_quiet_no_checks">Denetim yok</string>
@@ -2187,7 +2189,7 @@
     <string name="minutes_watched_summary">Twitch\'in kendi oynatıcısı gibi, twitch.tv hesabının yayını izlediğini dakikada bir Twitch\'e bildirir; böylece izleme serileri ve izleme süresi sayılabilir. Yalnızca yayın gerçekten oynarken; arka plan lurk\'leri ve çoklu görünüm dahil. twitch.tv girişi gerekir.</string>
     <string name="minutes_watched_no_login">Bir şey gönderilmesi için twitch.tv\'ye giriş yap (Ayarlar\'ın en üstü).</string>
     <string name="settings_page_scripts_summary">Uzmanlar için: uygulamadaki Twitch sayfalarını değiştiren kurallar (uBlock Origin tarzı)</string>
-    <string name="scripts_explain">uBlock Origin\'deki gibi her satıra bir kural: domain##+js(name, arguments). Uygulamanın kendi gösterdiği Twitch sayfalarının başında çalışırlar (Twitch varlığı, kanal sayfası, bonus alma sayfası), giriş veya ödeme sayfalarında asla. Yerleşik olanlar: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; diğerleri aşağıdaki kaynak listesinden gelir.</string>
+    <string name="scripts_explain">uBlock Origin\'deki gibi her satıra bir kural: domain##+js(name, arguments). Alan adı olmayan bir kural yalnızca twitch.tv üzerinde çalışır. Uygulamanın kendi gösterdiği Twitch sayfalarının başında çalışırlar (Twitch varlığı, kanal sayfası, bonus alma sayfası), giriş veya ödeme sayfalarında asla. Yerleşik olanlar: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; diğerleri aşağıdaki kaynak listesinden gelir.</string>
     <string name="scripts_warning">Betikler, girişin açıkken Twitch sayfalarında çalışır: yalnızca güvendiğin listeleri ekle.</string>
     <string name="scripts_rules">Kurallar</string>
     <string name="scripts_sources">Kaynak listeleri (her satıra bir URL)</string>
@@ -2246,10 +2248,10 @@
     <string name="away_stop">Durdur (veri yok)</string>
     <string name="away_same">Uygulamadan çıkmadaki gibi</string>
     <string name="data_saver_action">Mobil veride</string>
-    <string name="data_saver_action_summary">Mobil veri ve diğer tüm sınırlı bağlantılar (ortak erişim noktası, sınırlı olarak işaretlenmiş Wi-Fi).</string>
+    <string name="data_saver_action_summary">Mobil veri ve diğer tüm sınırlı bağlantılar (ortak erişim noktası, sınırlı olarak işaretlenmiş Wi-Fi). “Başka bir şey yok” dışındaki her seçimde video indirmeleri Wi-Fi\'yi bekler.</string>
     <string name="data_saver_off">Başka bir şey yok</string>
     <string name="data_saver_limit_action">Bant genişliğini sınırla</string>
-    <string name="data_saver_stop">Yayınları durdur</string>
+    <string name="data_saver_stop">Yayınları ve videoları durdur</string>
     <string name="data_saver_cut">Bağlantıyı kes</string>
     <string name="data_saver_limit">Video sınırı</string>
     <string name="data_saver_limit_summary">Oynatıcı bu bit hızında veya altında kalır (çoklu görünüm bunu yayınları arasında paylaştırır). Mobil veri kalitesi ayrıca geçerli olmayı sürdürür.</string>
@@ -2263,6 +2265,7 @@
     <string name="data_saver_paused_short">Durduruldu: mobil veri</string>
     <string name="data_saver_play_anyway">Yine de oynat</string>
     <string name="data_saver_stopped">Mobil veride durduruldu</string>
+    <string name="playback_offline_stopped">10 dakikadır bağlantı yok: pil tasarrufu için yayın durduruldu.</string>
 
     <!-- strings_presence.xml -->
     <string name="presence_settings_title">Twitch varlığı</string>
@@ -2459,6 +2462,7 @@
     <string name="relogin_note_action">Tekrar giriş yap</string>
     <string name="relogin_web_expired_banner">twitch.tv girişinin süresi doldu; Turbo, abonelikler, Bits ve takipler çalışmıyor. Yeniden giriş yapmak için dokun.</string>
     <string name="streak_chip_kept_now">Seri korundu! %1$s</string>
+    <string name="relogin_other_account">Bu başka bir hesap. Değiştirmek için önce %1$s hesabından çıkış yap (Menü › Çıkış yap), sonra diğeriyle giriş yap.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Ödüller</string>
@@ -2546,6 +2550,7 @@
     <string name="followed_categories_unfollow">Kategori takibini bırak</string>
     <string name="followed_categories_alert_on">Takip edilen kanallar bunu oynayınca bildir</string>
     <string name="followed_categories_alert_off">Bu kategorinin uyarılarını durdur</string>
+    <string name="schedule_reminder_not_allowed">Bildirimlere izin verilmiyor, bu yüzden bir hatırlatıcı sana ulaşamaz. Android\'in Ultraviolet ayarlarından izin ver.</string>
 
     <!-- strings_settings.xml -->
     <string name="settings_heading_latency">Canlıdan gecikme</string>
@@ -2667,7 +2672,7 @@
     <string name="start_search_none">\"%1$s\" için sonuç yok. Yazımı denetle veya adın bir kısmını dene.</string>
     <string name="tip_stats">Canlıdan ne kadar geride olduğunu merak mı ediyorsun? Oynatıcıdaki dişli, videonun altında gecikme ve istatistik kutularını gösterir.</string>
     <string name="log_out_title">Çıkış yapılsın mı?</string>
-    <string name="log_out_text">Yayın bildirimleri kapatılır; izleme serisi kayıtların ve otomatik lurk listen bu cihazdan kaldırılır. Diğer ayarların ve kaydedilen kanalların kalır.</string>
+    <string name="log_out_text">Yayın bildirimleri ve yayın hatırlatıcıları kapatılır. İzleme serisi kayıtların, izleme istatistiklerin, otomatik lurk listen, yayın bilgisi ön ayarların ve Göz at bölümündeki “Çevren” listesi bu cihazdan kaldırılır; bir kopyası Ayarlar › Yedekleme ve geri yükleme bölümünde kalır. Diğer ayarların ve kaydedilen kanalların kalır.</string>
     <string name="nav_bar_labels">Sekme çubuğunda adlar</string>
     <string name="nav_bar_labels_summary">Her sekmenin adını simgesinin yanında göster. Hepsi sığmazsa yalnızca açık sekme adını gösterir.</string>
     <string name="settings_group_watching">İzleme</string>
@@ -3215,10 +3220,10 @@
     <string name="autolurk_title">Otomatik lurk</string>
     <string name="autolurk_summary">Canlı kanalları arka planda kendiliğinden, sessiz ve en düşük kalitede oynatır; durdurmak için bir bildirim gösterir: aynı anda en çok iki (Twitch fazlasını saymaz), sen yayın izlerken bir. Önce serilerinin ihtiyaç duyduğu yayınlar, sonra sırayla otomatik lurk listesi gelir; her biri aşağıdaki süre kadar. Twitch, başka uygulamalarda izlemenin seriye sayılıp sayılmadığını söylemez.</string>
     <string name="autolurk_explain_title">Uygulama arka planda lurk yapsın mı?</string>
-    <string name="autolurk_explain_text">Android, bir uygulamanın sen dokunmadan kendiliğinden oynatmaya başlamasına ancak onu pil optimizasyonundan çıkarırsan izin verir. Sonraki ekran tam olarak bunu ister.\n\nBedeli: her lurk tüm yayını en düşük kalitede oynatır (kanala göre videoyla saatte yaklaşık 100–250 MB) ve sürdüğü sürece cihazın ağını uyanık tutar; bu, sen izlemezken canlıya geçen her seçili kanal için geçerlidir. Lurk\'ler seçtiğin süreden sonra durur; sessiz saatlerde, pil azken ve arka plan indirmeleri yalnızca Wi-Fi iken mobil veride çalışmaz.\n\nSerini koruyup korumadığı Twitch\'e bağlıdır: serileri nasıl saydığını ve başka bir uygulamada izlemenin sayılıp sayılmadığını söylemez. Bu istisnayı istediğin zaman Android\'in pil ayarlarından geri alabilirsin.</string>
+    <string name="autolurk_explain_text">Android, bir uygulamanın sen dokunmadan kendiliğinden oynatmaya başlamasına ancak onu pil optimizasyonundan çıkarırsan izin verir. Sonraki ekran tam olarak bunu ister.\n\nBedeli: her lurk tüm yayını en düşük kalitede oynatır (kanala göre videoyla saatte yaklaşık 100–250 MB) ve sürdüğü sürece cihazın ağını uyanık tutar; bu, sen izlemezken canlıya geçen her seçili kanal için geçerlidir. Lurk\'ler seçtiğin süreden sonra durur; pil azken, “Denetim yok” seçili sessiz saatlerde ve arka plan indirmeleri yalnızca Wi-Fi iken mobil veride başlamaz.\n\nSerini koruyup korumadığı Twitch\'e bağlıdır: serileri nasıl saydığını ve başka bir uygulamada izlemenin sayılıp sayılmadığını söylemez. Bu istisnayı istediğin zaman Android\'in pil ayarlarından geri alabilirsin.</string>
     <string name="autolurk_explain_continue">Devam</string>
     <string name="autolurk_exempt_missing">Pil optimizasyonundan çıkarılmadı: lurk\'ler yalnızca uygulama açıkken başlar. İzleme serisi listesindeki kanallar için bunun yerine hatırlatıcı alırsın.</string>
-    <string name="autolurk_notifications_missing">Bildirimlere izin verilmiyor: lurk her zaman bir bildirim gösterir, bu yüzden hiçbiri başlamaz.</string>
+    <string name="autolurk_notifications_missing">Bildirimlere izin verilmiyor: lurk\'ler yine de çalışır ama hiçbir şey bunu göstermez ve uygulamanın dışında Durdur düğmesi olmaz.</string>
     <string name="autolurk_exempt_fix">İzin ver</string>
     <string name="autolurk_exempt_ok">Pil optimizasyonundan çıkarıldı: uygulama kendiliğinden lurk başlatabilir.</string>
     <string name="autolurk_duration">Lurk süresi</string>

@@ -44,6 +44,9 @@ class LiveSeen @Inject constructor(
     suspend fun markChecked(id: String, now: Long = System.currentTimeMillis()) =
         stored.edit { list -> list.map { if (it.id == id) it.copy(checkedAt = now) else it } }
 
+    /** Logging out: the list is mostly the account's followed channels (saved ones come back as they are seen live). */
+    suspend fun clear() = stored.edit { emptyList() }
+
     suspend fun all(): List<SeenChannel> = stored.items.first()
 
     /** When the global emote sets were last pre-loaded (0 = never). */

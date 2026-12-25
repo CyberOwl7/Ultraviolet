@@ -312,4 +312,5 @@
     <string name="streak_sheet_list_summary">Reminded or lurked when it\'s live and you haven\'t watched; missed streams saved</string>
     <string name="streak_sheet_lurk">Auto-lurk list</string>
     <string name="streak_sheet_lurk_summary">Lurked in the background by turns while it\'s live</string>
+    <string name="streak_missed_needs_exemption">To let the app watch it by itself next time, exclude it from battery optimization (Settings › Watch streak).</string>
 </resources>
