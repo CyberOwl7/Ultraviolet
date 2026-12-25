@@ -3,6 +3,8 @@ package app.ultraviolet.twitch.helix
 import app.ultraviolet.twitch.TwitchApiException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 // Browsing and following: top categories, streams per category, followed channels, archive videos.
 // (Category search and the Category model live in HelixStreamManager.kt.)
@@ -132,14 +134,14 @@ suspend fun HelixClient.getVideos(userId: String, type: String = "all", first: I
 
 /**
  * One page of [broadcasterId]'s clips, most viewed first: made since [startedAt] (RFC 3339; null for all time), and
- * until [endedAt] when given. `GET /clips`.
+ * until [endedAt] (now by default: without an end Twitch stops a week after the start). `GET /clips`.
  */
 suspend fun HelixClient.getChannelClips(
     broadcasterId: String,
     startedAt: String? = null,
     first: Int = 20,
     after: String? = null,
-    endedAt: String? = null,
+    endedAt: String? = startedAt?.let { Instant.now().truncatedTo(ChronoUnit.SECONDS).toString() },
 ): HelixPage<Clip> =
     get("clips") {
         addQueryParameter("broadcaster_id", broadcasterId)

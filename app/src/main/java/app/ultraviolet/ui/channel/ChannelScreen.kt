@@ -72,12 +72,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import app.ultraviolet.R
 import app.ultraviolet.settings.PlayerBackAction
@@ -85,6 +81,7 @@ import app.ultraviolet.settings.pipAllowed
 import app.ultraviolet.ui.player.LocalPlayer
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
 import app.ultraviolet.ui.channelextras.ChannelExtrasRow
+import app.ultraviolet.playback.streamMediaItem
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.Motion
@@ -160,7 +157,7 @@ fun ChannelScreen(
         val video = state.video
         if (player != null && video is VideoState.Ready) {
             if (player.currentMediaItem?.mediaId != state.login || player.playbackState == Player.STATE_IDLE) {
-                player.setMediaItem(mediaItem(state.login, video.url, title, state.stream, state.user?.profileImageUrl))
+                player.setMediaItem(streamMediaItem(state.login, video.url, title, state.stream, state.user?.profileImageUrl))
                 player.prepare()
             }
             player.play()
@@ -570,23 +567,6 @@ private fun GuestChatNotice() {
         Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 12.dp, end = 4.dp),
     )
 }
-
-private fun mediaItem(login: String, url: String, name: String, stream: Stream?, avatar: String?): MediaItem =
-    MediaItem.Builder()
-        .setMediaId(login)
-        .setUri(url)
-        .setMimeType(MimeTypes.APPLICATION_M3U8)
-        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(url.toUri()).build())
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(name)
-                .setArtist(stream?.title)
-                .setArtworkUri(avatar?.toUri())
-                // For the notification's category picture (NotificationPicture).
-                .setExtras(android.os.Bundle().apply { stream?.gameId?.let { putString(app.ultraviolet.playback.NotificationPicture.EXTRA_GAME_ID, it) } })
-                .build(),
-        )
-        .build()
 
 /** The top of the window in landscape where a downward pull is the system's (status bar, notifications): playerSwipes. */
 private val SYSTEM_EDGE = 40.dp

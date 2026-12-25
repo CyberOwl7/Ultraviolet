@@ -123,6 +123,8 @@ data class Clip(
     @SerialName("view_count") val viewCount: Int = 0,
     /** The past broadcast it was clipped from; empty when there is none (none kept, or deleted). */
     @SerialName("video_id") val videoId: String = "",
+    /** Where in that broadcast it starts, in seconds; null when there is none (or not yet). */
+    @SerialName("vod_offset") val vodOffset: Int? = null,
 )
 
 /**

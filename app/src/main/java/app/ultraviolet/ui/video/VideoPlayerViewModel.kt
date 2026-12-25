@@ -109,8 +109,20 @@ class VideoPlayerViewModel @Inject constructor(
     private val restoredSound: app.ultraviolet.playback.RestoredSound,
     private val settings: app.ultraviolet.settings.SettingsStore,
     private val channelPlayback: app.ultraviolet.channels.ChannelPlayback,
+    private val clipQueue: ClipQueue,
 ) : ViewModel() {
-    val route = savedState.toRoute<VideoRoute>()
+    /** What plays: what the screen was opened with, or with a [queue] the clip that is on. */
+    var route = savedState.toRoute<VideoRoute>()
+        private set
+
+    private val _queue = MutableStateFlow(if (route.isClip) clipQueue.take(route.id) else null)
+    /** The clips that play one after another (catching up); null: just this video or clip. */
+    val queue: StateFlow<ClipQueueState?> = _queue.asStateFlow()
+    /** The next clip's files, looked up while the one before it plays. */
+    private var ahead: Pair<String, Deferred<ClipPlayback>>? = null
+    /** The quality picked in the gear (its name), for the clips after it too. */
+    private var clipQualityName: String? = null
+    private var loading: Job? = null
 
     /** The video as its own files, while it plays from those instead of playlists with ads in them ([findVideo]). */
     @Volatile private var ownFiles: VideoPlayback? = null
@@ -131,7 +143,6 @@ class VideoPlayerViewModel @Inject constructor(
         .setSeekForwardIncrementMs(SKIP_MS)
         .build()
 
-
     private val _state = MutableStateFlow(VideoUiState())
     val state: StateFlow<VideoUiState> = _state.asStateFlow()
 
@@ -141,25 +152,35 @@ class VideoPlayerViewModel @Inject constructor(
     /** The missed streak's save this clip is part of (WatchStreaks.saveTargetFor); null: none, or a video. */
     private var clipSave: String? = null
     private var clipWatch: Job? = null
+    private val clipLookups = kotlinx.coroutines.CoroutineScope(viewModelScope.coroutineContext + kotlinx.coroutines.SupervisorJob(viewModelScope.coroutineContext[Job]))
 
     /** What the screen shows about it: the route's, or looked up when it came from a link (only its ID known). */
     private val _info = MutableStateFlow(route)
     val info: StateFlow<VideoRoute> = _info.asStateFlow()
     private val details: Deferred<VideoRoute> = viewModelScope.async { if (route.title.isNotBlank()) route else lookUp() }
 
-    // The channel's volume as on its live streams, saved when the slider is let go (VolumeControl).
-    init {
+    init { followVolume() }
+
+    /** The channel's volume as on its live streams; with a [queue] the next clip's channel may have another. */
+    private fun followVolume() {
+        val playing = route
         viewModelScope.launch {
             val others = playbackSettings.prefs.first().volume
             val memory = channelPlayback.saved.first()
-            level.follow(player, memory.volume(route.login) ?: others)
+            if (route.id != playing.id) return@launch // the clip after it has asked for its own
+            level.follow(player, memory.volume(playing.login) ?: others)
             // Opened from a link: whose video it is comes later. By then the slider may have been moved.
-            if (route.login.isBlank()) memory.volume(details.await().login)?.let { if (level.level.value == others) level.follow(player, it) }
+            if (playing.login.isBlank()) {
+                val found = memory.volume(details.await().login) ?: return@launch
+                if (route.id == playing.id && level.level.value == others) level.follow(player, found)
+            }
         }
     }
 
+    /** Saved for the channel when the slider is let go (VolumeControl). */
     fun saveVolume(volume: Float) {
-        viewModelScope.launch { channelPlayback.chooseVolume(details.await().login, volume, playbackSettings) }
+        val login = route.login
+        viewModelScope.launch { channelPlayback.chooseVolume(login.ifBlank { details.await().login }, volume, playbackSettings) }
     }
 
     /** A video's chat replay (clips have none here); started once the video plays. */
@@ -188,6 +209,10 @@ class VideoPlayerViewModel @Inject constructor(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying) savePosition()
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED && _queue.value != null) clipEnded()
+            }
         })
         load()
     }
@@ -195,14 +220,16 @@ class VideoPlayerViewModel @Inject constructor(
     /** Finds the video's playlist (or the clip's files) and starts playing, where it was left for a video. */
     fun load() {
         _state.update { it.copy(loading = true, problem = null) }
-        viewModelScope.launch {
+        loading?.cancel()
+        loading = viewModelScope.launch {
             val item = catching {
                 if (route.isClip) {
                     // Opened to save a missed streak: watched to its end, that saves it (see watchClipForSave).
                     clipSave = streaks.saveTargetFor(route.id)
-                    val clip = resolver.clip(route.id)
-                    _state.update { it.copy(clipQualities = clip.qualities, clipQuality = 0) }
-                    MediaItem.Builder().setUri(clip.qualities.first().url).setMimeType(MimeTypes.VIDEO_MP4).build()
+                    val clip = clipFiles(route.id)
+                    val quality = clip.qualities.indexOfFirst { it.label == clipQualityName }.coerceAtLeast(0)
+                    _state.update { it.copy(clipQualities = clip.qualities, clipQuality = quality) }
+                    MediaItem.Builder().setUri(clip.qualities[quality].url).setMimeType(MimeTypes.VIDEO_MP4).build()
                 } else {
                     // Saved on the phone: its own playlist and quality, playable without a network.
                     downloads.request(route.id)?.toMediaItem()
@@ -211,6 +238,12 @@ class VideoPlayerViewModel @Inject constructor(
             }.getOrElse { e ->
                 // The class only: the message can carry a URL or the server's own text.
                 DebugLog.warn("video", "Video ${route.id} not playable: ${e.javaClass.simpleName}")
+                // Deleted since the list was read: on to the one after it.
+                if (e is VideoPlaybackException.NotFound && _queue.value?.hasNext == true) {
+                    clipQueue.seen(route.id)
+                    playClip(_queue.value!!.index + 1)
+                    return@launch
+                }
                 val problem = when (e) {
                     is VideoPlaybackException.NotFound -> VideoProblem.NotFound
                     is VideoPlaybackException.SubscribersOnly -> VideoProblem.SubscribersOnly
@@ -233,7 +266,56 @@ class VideoPlayerViewModel @Inject constructor(
             keepSaving()
             watchClipForSave()
             replay?.start()
+            findNextClip()
         }
+    }
+
+    /** Plays the clip at [index] of the [queue], from its start. */
+    fun playClip(index: Int) {
+        val queue = _queue.value ?: return
+        val clip = queue.clips.getOrNull(index) ?: return
+        if (index != queue.index) noteSeen() // skipped when it was mostly over
+        clipWatch?.cancel()
+        player.stop()
+        player.clearMediaItems()
+        route = clip.route
+        _info.value = clip.route
+        _queue.value = queue.copy(index = index)
+        followVolume()
+        load()
+    }
+
+    private suspend fun clipFiles(id: String): ClipPlayback {
+        val early = ahead?.takeIf { it.first == id }?.second
+        // (The early look failed: asked again now.)
+        return early?.let { catching { it.await() }.getOrNull() } ?: resolver.clip(id)
+    }
+
+    private fun findNextClip() {
+        val queue = _queue.value ?: return
+        val next = queue.clips.getOrNull(queue.index + 1)?.route?.id ?: return
+        if (ahead?.first == next) return
+        ahead?.second?.cancel()
+        // (Supervised: one that fails is the next clip's trouble, not this one's.)
+        ahead = next to clipLookups.async { resolver.clip(next) }
+    }
+
+    private fun clipEnded() {
+        clipQueue.seen(route.id)
+        val ended = route.id
+        viewModelScope.launch {
+            // A streak saved with this clip reads the player's end first (watchClipForSave).
+            if (clipSave != null) delay(2 * CLIP_TICK_MS)
+            val queue = _queue.value ?: return@launch
+            if (route.id == ended && queue.hasNext && player.playbackState == Player.STATE_ENDED) playClip(queue.index + 1)
+        }
+    }
+
+    /** Leaving a clip of the [queue]: seen when at least half of it had played. */
+    private fun noteSeen() {
+        if (_queue.value == null) return
+        val length = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
+        if (player.currentPosition >= length / 2) clipQueue.seen(route.id)
     }
 
     /** The video's playlist. With ads blocked, and Twitch having built ads into it, those are left out of it ([ownFiles]). */
@@ -285,6 +367,7 @@ class VideoPlayerViewModel @Inject constructor(
         player.setMediaItem(MediaItem.Builder().setUri(q.url).setMimeType(MimeTypes.VIDEO_MP4).build(), at)
         player.prepare()
         player.playWhenReady = playing
+        clipQualityName = q.label
         _state.update { it.copy(clipQuality = index) }
     }
 
@@ -359,6 +442,7 @@ class VideoPlayerViewModel @Inject constructor(
 
     override fun onCleared() {
         savePosition()
+        noteSeen()
         player.release()
     }
 
