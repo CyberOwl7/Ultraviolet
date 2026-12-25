@@ -110,6 +110,7 @@ fun VideoPlayerScreen(onBack: () -> Unit, vm: VideoPlayerViewModel = hiltViewMod
     // Landscape: the chat replay beside the picture, shown or hidden from the controls.
     var chatShown by rememberSaveable { mutableStateOf(true) }
     val replay = vm.replay
+    val queue by vm.queue.collectAsStateWithLifecycle()
     // One surface for the screen's life (no black flash when rotating or going into PiP).
     val video = remember(player) {
         movableContentOf { modifier: Modifier, hud: Boolean ->
@@ -142,6 +143,7 @@ fun VideoPlayerScreen(onBack: () -> Unit, vm: VideoPlayerViewModel = hiltViewMod
             Box(Modifier.background(Color.Black).statusBarsPadding()) { video(Modifier.fillMaxWidth().aspectRatio(16f / 9f), true) }
             Details(route, openProfile)
             if (replay != null) ReplayPanel(replay, vm, Modifier.weight(1f).fillMaxWidth())
+            queue?.let { UpNext(it, vm::playClip, Modifier.weight(1f).fillMaxWidth()) }
         }
     }
 }

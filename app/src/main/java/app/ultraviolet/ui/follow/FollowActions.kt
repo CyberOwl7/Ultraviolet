@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.HeadsetOff
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -207,6 +208,8 @@ fun ChannelMenuItems(
     /** On the auto-lurk list (offered with an account only, as lurking needs one). */
     lurked: Boolean = false,
     onLurked: (Boolean) -> Unit = {},
+    /** Null: no Groups entry (channels that aren't on the Following page). */
+    onGroups: (() -> Unit)? = null,
 ) {
     val actions = LocalAppActions.current
     if (inMulti != null) {
@@ -226,6 +229,7 @@ fun ChannelMenuItems(
         MenuEntry(if (lurked) R.string.lurk_list_turn_off else R.string.lurk_list_turn_on, if (lurked) Icons.Default.HeadsetOff else Icons.Default.Headphones) { onDismiss(); onLurked(!lurked) }
     }
     MenuEntry(if (saved) R.string.channel_unsave else R.string.channel_save, if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder) { onDismiss(); onSaved(!saved) }
+    if (onGroups != null) MenuEntry(R.string.channel_groups, Icons.Default.Workspaces) { onDismiss(); onGroups() }
     if (muted != null) {
         MenuEntry(if (muted) R.string.channel_unmute else R.string.channel_mute, if (muted) Icons.Default.Visibility else Icons.Default.VisibilityOff) { onDismiss(); onMuted(!muted) }
     }

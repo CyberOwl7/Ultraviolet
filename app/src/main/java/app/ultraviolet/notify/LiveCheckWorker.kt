@@ -50,6 +50,7 @@ class LiveCheckWorker @AssistedInject constructor(
     private val liveSeen: app.ultraviolet.channels.LiveSeen,
     private val mutedChannels: app.ultraviolet.channels.MutedChannels,
     private val streamAlerts: StreamAlerts,
+    private val notifications: StreamNotifications,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -114,11 +115,13 @@ class LiveCheckWorker @AssistedInject constructor(
             runCatching { notificationPrefs.recordNotified(shown.map { it.userId }, nowMillis) }
             val nm = NotificationManagerCompat.from(applicationContext)
             // Favorites first, so they are among the single ones when many go live at once.
-            shown.sortedByDescending { it.userId in pick.favorites }.take(MAX_SINGLE).forEach { s ->
+            val single = shown.sortedByDescending { it.userId in pick.favorites }.take(MAX_SINGLE)
+            val pictures = notifications.pictures(single)
+            single.forEach { s ->
                 val channel = if (s.userId in pick.favorites) FAVORITES_CHANNEL_ID else CHANNEL_ID
                 val title = applicationContext.getString(R.string.notify_is_live, s.userName)
                 @Suppress("MissingPermission")
-                nm.notify(s.userId.hashCode(), streamNotification(applicationContext, channel, title, s).setGroup(GROUP).build())
+                nm.notify(s.userId.hashCode(), notifications.build(channel, title, s, pictures[s.userId]).setGroup(GROUP).build())
             }
             if (shown.size > MAX_SINGLE) {
                 @Suppress("MissingPermission")

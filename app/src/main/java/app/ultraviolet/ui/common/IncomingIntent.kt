@@ -3,6 +3,7 @@ package app.ultraviolet.ui.common
 import android.content.Intent
 import androidx.core.net.toUri
 import app.ultraviolet.channels.twitchChannelUrl
+import app.ultraviolet.notify.OpenMultiView
 import app.ultraviolet.streaks.StreakWorker
 import app.ultraviolet.update.UpdateWorker
 import app.ultraviolet.whispers.Whispers
@@ -24,6 +25,7 @@ object IncomingIntent {
         // Extras another app made up can fail to unpack; nothing of the app's own is lost with them.
         runCatching {
             intent.getStringExtra(Whispers.EXTRA_USER_ID)?.let { out.putExtra(Whispers.EXTRA_USER_ID, it) }
+            if (intent.getBooleanExtra(OpenMultiView.EXTRA, false)) out.putExtra(OpenMultiView.EXTRA, true)
             if (intent.getBooleanExtra(UpdateWorker.EXTRA_SHOW_UPDATE, false)) out.putExtra(UpdateWorker.EXTRA_SHOW_UPDATE, true)
         }
         return out

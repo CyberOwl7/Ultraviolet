@@ -33,6 +33,9 @@ class HomePrefs @Inject constructor(@ApplicationContext private val context: Con
     // A new key: "swipe_swap" flipped the old fixed layout (pages on top); the zones now follow the tab bar instead.
     private val swipeInvertKey = booleanPreferencesKey("swipe_invert")
     private val quickFiltersKey = stringPreferencesKey("quick_filters")
+    private val liveSortKey = stringPreferencesKey("following_live_sort")
+    private val offlineSortKey = stringPreferencesKey("following_offline_sort")
+    private val groupingKey = stringPreferencesKey("following_grouping")
 
     /** The floating tab bar at the top instead of the bottom (default: bottom, in reach of the thumb). */
     val navBarAtTop: Flow<Boolean> = context.homePrefs.data.map { it[barTopKey] ?: false }.distinctUntilChanged()
@@ -53,6 +56,21 @@ class HomePrefs @Inject constructor(@ApplicationContext private val context: Con
     /** Changes the quick filters with [change] (atomically); null brings the defaults back. */
     suspend fun updateQuickFilters(change: ((List<String>) -> List<String>)?) = context.homePrefs.edit { p ->
         if (change == null) p.remove(quickFiltersKey) else p[quickFiltersKey] = QuickFilters.encode(change(QuickFilters.parse(p[quickFiltersKey])))
+    }
+
+    /** How the Following page is sorted and grouped (default: live by viewers, offline by last live, no headers). */
+    val followingOrder: Flow<FollowingOrder> = context.homePrefs.data.map {
+        FollowingOrder(
+            live = enumOr(it[liveSortKey], LiveSort.MostViewers),
+            offline = enumOr(it[offlineSortKey], OfflineSort.LastLive),
+            grouping = enumOr(it[groupingKey], FollowingGrouping.None),
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setFollowingOrder(order: FollowingOrder) = context.homePrefs.edit {
+        it[liveSortKey] = order.live.name
+        it[offlineSortKey] = order.offline.name
+        it[groupingKey] = order.grouping.name
     }
 
     /** Where stream cards show the channel's avatar on the preview (default: bottom left). */

@@ -6,11 +6,15 @@ import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelAvatars
 import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.channels.ChannelGroup
+import app.ultraviolet.channels.ChannelGroups
 import app.ultraviolet.channels.FollowedCategories
 import app.ultraviolet.channels.LiveSeen
 import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.follows.Follows
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.stats.WatchSummary
+import app.ultraviolet.stats.WatchTime
 import app.ultraviolet.streaks.StreakStatus
 import app.ultraviolet.streaks.WatchStreaks
 import app.ultraviolet.streaks.missedStreamClips
@@ -33,12 +37,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class FollowingPageState(
@@ -73,6 +80,9 @@ class FollowingPageViewModel @Inject constructor(
     private val streaks: WatchStreaks,
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
     categories: FollowedCategories,
+    private val homePrefs: HomePrefs,
+    channelGroups: ChannelGroups,
+    private val watchTime: WatchTime,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FollowingPageState())
     /** The page without muted channels (they stay followed on Twitch; MutedChannels). */
@@ -84,6 +94,15 @@ class FollowingPageViewModel @Inject constructor(
     val message: StateFlow<String?> = _message.asStateFlow()
     /** Read ahead: a row that joins the list after it has drawn would sit above the screen's top edge, unseen. */
     val followedCategories = categories.list.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
+    // Read ahead too, so the buttons on top don't change once drawn.
+    val groups: StateFlow<List<ChannelGroup>> = channelGroups.groups.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
+    val order: StateFlow<FollowingOrder> = homePrefs.followingOrder.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, FollowingOrder())
+    private val _filter = MutableStateFlow(FollowingFilter())
+    /** Until the app is closed; the same for all sections. */
+    val filter: StateFlow<FollowingFilter> = _filter.asStateFlow()
+    private val _watched = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** Login -> seconds watched lately, as of the last load: counted on, the order would change while looking at it. */
+    val watched: StateFlow<Map<String, Long>> = _watched.asStateFlow()
     private var job: Job? = null
     private var activityJob: Job? = null
     private var activityAtMs = 0L
@@ -99,6 +118,28 @@ class FollowingPageViewModel @Inject constructor(
         viewModelScope.launch { follows.changes.drop(1).collect { refresh() } }
         // Turning the streak display on or off, or picking channels, shows at once.
         viewModelScope.launch { streaks.prefs.drop(1).collect { _state.value.feed?.let(::loadStreaks) } }
+        // The group being looked at was deleted: all channels again.
+        viewModelScope.launch {
+            groups.collect { list -> _filter.update { f -> if (f.group != null && list.none { it.id == f.group }) f.copy(group = null) else f } }
+        }
+        // Sorting by it was just picked, or the log has been read from its file.
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(order, watchTime.log.map { it != null }.distinctUntilChanged()) { o, _ -> o }.collect(::readWatched)
+        }
+    }
+
+    fun setOrder(order: FollowingOrder) {
+        viewModelScope.launch { homePrefs.setFollowingOrder(order) }
+    }
+
+    fun setFilter(change: (FollowingFilter) -> FollowingFilter) = _filter.update(change)
+
+    /** The time per channel, only while something is sorted by it. */
+    private fun readWatched(order: FollowingOrder) {
+        if (order.live != LiveSort.MostWatched && order.offline != OfflineSort.MostWatched) return
+        val log = watchTime.log.value ?: return
+        val today = LocalDate.now()
+        _watched.value = WatchSummary.of(log, today.minusDays(WATCHED_DAYS - 1), today).channels.associate { it.login.lowercase() to it.seconds }
     }
 
     /** [force]: also reload the followed-channel list (otherwise cached for 30 minutes). */
@@ -123,6 +164,7 @@ class FollowingPageViewModel @Inject constructor(
                 val lastSeen = runCatching { liveSeen.all().associate { it.id to it.lastLive } }.getOrDefault(emptyMap())
                 avatars.remember(followed.associate { it.id to it.avatarUrl })
                 val feed = FollowingFeed.merge(followedLive, savedLive, followed, saved, lastSeen)
+                readWatched(order.value)
                 _state.update { it.copy(feed = feed, loadedAtMs = System.currentTimeMillis()) }
                 loadStreaks(feed)
                 if (loggedIn && (force || System.currentTimeMillis() - activityAtMs >= ACTIVITY_MAX_AGE_MS)) loadActivity(feed)
@@ -297,6 +339,8 @@ class FollowingPageViewModel @Inject constructor(
     fun messageShown() { _message.value = null }
 
     private companion object {
+        /** "Watched most by you": over the last three months, so it follows what is watched now. */
+        const val WATCHED_DAYS = 90L
         const val MAX_SCHEDULES = 40
         const val PARALLEL = 6
         const val ACTIVITY_MAX_AGE_MS = 30 * 60_000L

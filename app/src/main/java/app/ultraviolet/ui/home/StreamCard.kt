@@ -65,6 +65,7 @@ import app.ultraviolet.ui.common.uptime
 import app.ultraviolet.ui.follow.ChannelMenuItems
 import app.ultraviolet.ui.follow.ChannelRef
 import app.ultraviolet.ui.follow.FollowActionsViewModel
+import app.ultraviolet.ui.follow.GroupsOfChannelDialog
 import coil3.compose.AsyncImage
 import app.ultraviolet.ui.common.AppDropdownMenu
 
@@ -231,6 +232,7 @@ fun ChannelMenuButton(
     val lurkIds by follow.lurkIds.collectAsStateWithLifecycle()
     var open by open
     var known by remember(channel.id, followed) { mutableStateOf(followed) }
+    var grouping by remember { mutableStateOf(false) }
     if (open && known == null && follow.loggedIn) {
         LaunchedEffect(channel.id) { known = follow.isFollowing(channel.id) ?: false }
     }
@@ -252,9 +254,12 @@ fun ChannelMenuButton(
                 onMuted = { follow.setMuted(channel, it) },
                 lurked = channel.id in lurkIds,
                 onLurked = { follow.setLurkListed(channel, it) },
+                // Groups are of the channels on the Following page.
+                onGroups = if (known == true || saved) ({ grouping = true }) else null,
             )
         }
     }
+    if (grouping) GroupsOfChannelDialog(channel, onDismiss = { grouping = false })
 }
 
 /** A card at least this wide shows the streak beside its tags; a narrower one shows it under them. */

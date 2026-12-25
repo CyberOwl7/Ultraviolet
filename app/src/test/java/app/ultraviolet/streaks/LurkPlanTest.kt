@@ -100,6 +100,25 @@ class LurkPlanTest {
         val full = listOf(RunningLurk("b", LurkPurpose.Streak), RunningLurk("c", LurkPurpose.Balance))
         assertEquals(LurkSlot.Replace(listOf("c")), LurkPlan.slotFor(creator, full, 0))
     }
+    @Test fun `a stream the user asked for takes a free lane, else that of a lurk the app started, by turns first`() {
+        val streak = RunningLurk("s", LurkPurpose.Streak)
+        val turn = RunningLurk("t", LurkPurpose.Balance)
+        val mine = RunningLurk("m", LurkPurpose.User)
+        assertEquals(LurkSlot.Free, LurkPlan.slotForUser("x", listOf(streak), 1))
+        assertEquals(LurkSlot.Replace(listOf("t")), LurkPlan.slotForUser("x", listOf(streak, turn), 0))
+        assertEquals(LurkSlot.Replace(listOf("s")), LurkPlan.slotForUser("x", listOf(streak, mine), 0))
+        assertNull(LurkPlan.slotForUser("x", listOf(mine, RunningLurk("n", LurkPurpose.User)), 0))
+        // The user's own streams in the app take the lanes, and nothing that could go is lurking.
+        assertNull(LurkPlan.slotForUser("x", emptyList(), 0))
+        // Lurked by the app already: that lurk makes way for the user's, nobody else's does.
+        assertEquals(LurkSlot.Replace(listOf("s")), LurkPlan.slotForUser("s", listOf(streak, turn), 0))
+    }
+
+    @Test fun `no automatic lurk ends one the user started`() {
+        val streak = LurkPick(c("a", 1, true, streak = true), LurkPurpose.Streak)
+        assertFalse(LurkPlan.replaces(streak, "m", LurkPurpose.User))
+        assertNull(LurkPlan.slotFor(streak, listOf(RunningLurk("m", LurkPurpose.User), RunningLurk("n", LurkPurpose.User)), 0))
+    }
 }
 
 class SaveTargetTest {

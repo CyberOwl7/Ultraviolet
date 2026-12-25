@@ -28,7 +28,10 @@ private val Context.streamAlerts by guardedDataStore("stream_alerts")
  * when it starts to match, again only after it stopped matching for a check. Own DataStore ("stream_alerts").
  */
 @Singleton
-class StreamAlerts @Inject constructor(@ApplicationContext private val context: Context) {
+class StreamAlerts @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val notifications: StreamNotifications,
+) {
     /** One category or word per line, as typed. */
     data class Rules(val categories: String = "", val words: String = "") {
         val categoryList: List<String> get() = typedLines(categories)
@@ -72,13 +75,15 @@ class StreamAlerts @Inject constructor(@ApplicationContext private val context: 
         if (fresh.isEmpty() || silent) return
         ensureNotificationChannel(context, CHANNEL_ID, R.string.alerts_channel_name)
         val nm = NotificationManagerCompat.from(context)
-        fresh.take(MAX_SHOWN).forEach { m ->
+        val told = fresh.take(MAX_SHOWN)
+        val pictures = notifications.pictures(told.map { it.stream })
+        told.forEach { m ->
             val s = m.stream
             val title = if (m.category != null) context.getString(R.string.alerts_playing, s.userName, s.gameName)
             else context.getString(R.string.alerts_word, s.userName, m.word)
             // The channel's go-live notification's ID: this one replaces it (it says more).
             @Suppress("MissingPermission")
-            nm.notify(s.userId.hashCode(), streamNotification(context, CHANNEL_ID, title, s).build())
+            nm.notify(s.userId.hashCode(), notifications.build(CHANNEL_ID, title, s, pictures[s.userId]).build())
         }
     }
 

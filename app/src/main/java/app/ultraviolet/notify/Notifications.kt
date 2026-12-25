@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
@@ -26,8 +27,18 @@ fun appLinkIntent(context: Context, url: String): Intent = Intent(Intent.ACTION_
 fun openInApp(context: Context, url: String, requestCode: Int): PendingIntent =
     PendingIntent.getActivity(context, requestCode, appLinkIntent(context, url), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-/** A notification about the live stream [s], in Android's channel [channelId]: what is played and the stream's title; a tap opens it. */
-internal fun streamNotification(context: Context, channelId: String, title: String, s: Stream): NotificationCompat.Builder {
+/**
+ * A notification about the live stream [s], in Android's channel [channelId]: what is played and the stream's title; a tap opens it.
+ * With the streamer's [picture] and the buttons of [LiveAction] ([canLurk]: with Lurk).
+ */
+internal fun streamNotification(
+    context: Context,
+    channelId: String,
+    title: String,
+    s: Stream,
+    picture: Bitmap? = null,
+    canLurk: Boolean = false,
+): NotificationCompat.Builder {
     val text = listOf(s.gameName, s.title).filter { it.isNotBlank() }.joinToString(" · ")
     return NotificationCompat.Builder(context, channelId)
         .setSmallIcon(R.drawable.ic_notification)
@@ -35,5 +46,7 @@ internal fun streamNotification(context: Context, channelId: String, title: Stri
         .setContentText(text)
         .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setContentIntent(openInApp(context, twitchChannelUrl(s.userLogin), s.userLogin.hashCode()))
+        .setLargeIcon(picture)
         .setAutoCancel(true)
+        .apply { liveActions(canLurk).forEach { addAction(0, context.getString(it.label), liveActionIntent(context, it, s)) } }
 }

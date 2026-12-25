@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The buttons on notifications about live streams (go-live, category and title alerts), and what they say. -->
+<resources>
+    <string name="live_action_lurk">Lurk</string>
+    <string name="live_action_lurk_working">Starting the lurk…</string>
+    <string name="live_action_listen">Listen</string>
+    <string name="live_action_listen_working">Starting the sound…</string>
+    <string name="live_action_multi">Multi-view</string>
+    <string name="live_action_multi_working">Adding to your multi-view…</string>
+
+    <string name="live_action_failed">That didn\'t work. Tap to open the stream.</string>
+    <string name="live_action_over">The stream is over.</string>
+    <string name="live_action_lurk_watching">You have this stream open in the app already.</string>
+    <string name="live_action_lurk_full">Two streams are playing already, and Twitch counts no more than two. Tap to open this one.</string>
+    <!-- %1$d channels in the multi-view, %2$d the most there can be -->
+    <string name="live_action_multi_done">In your multi-view (%1$d of %2$d). Tap to open it.</string>
+    <string name="live_action_multi_full">Your multi-view is full (%1$d channels). Tap to open it and make room.</string>
+
+    <!-- The notification of a lurk started with the button -->
+    <string name="autolurk_notify_text_user">You started this one. Muted in the lowest quality, until the stream ends.</string>
+    <string name="autolurk_notify_text_mixed">Muted in the lowest quality.</string>
+</resources>

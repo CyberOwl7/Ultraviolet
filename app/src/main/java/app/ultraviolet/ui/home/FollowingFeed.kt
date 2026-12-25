@@ -5,6 +5,7 @@ import app.ultraviolet.follows.FollowedEntry
 import app.ultraviolet.twitch.helix.ChannelSchedule
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.ui.common.epochMillis
+import app.ultraviolet.ui.follow.ChannelRef
 
 /** A live channel on the Following page: followed on Twitch, saved on the phone, or both. */
 data class LiveEntry(val stream: Stream, val followed: Boolean, val saved: Boolean)
@@ -26,6 +27,12 @@ data class FollowingFeed(val live: List<LiveEntry>, val offline: List<OfflineEnt
     /** Without the muted channels (MutedChannels: still followed, never shown). */
     fun without(muted: Set<String>): FollowingFeed =
         if (muted.isEmpty()) this else FollowingFeed(live.filter { it.stream.userId !in muted }, offline.filter { it.id !in muted })
+
+    /** All of the channels, by name; [avatars] (ID -> picture) for the live ones, whose streams come without. */
+    fun channels(avatars: Map<String, String>): List<ChannelRef> = (
+        live.map { (s, _, _) -> ChannelRef(s.userId, s.userLogin, s.userName, avatars[s.userId].orEmpty()) } +
+            offline.map { ChannelRef(it.id, it.login, it.displayName, it.avatarUrl) }
+        ).sortedBy { it.displayName.lowercase() }
 
     companion object {
         /**
