@@ -8,6 +8,65 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.9.2] – 2026-12-26
+
+### Added
+- Emote suggestions handle numbers: a single digit finds 4Head, and "moons" finds moon2S, "head4" and "4 head" find 4Head,
+  "five head" finds 5Head and "based" finds B4SED.
+- After `@`, people are also found by a word inside their name, without its numbers, and with a typo.
+- **Changelog:** *Settings › Changelog* lists what changed in every version, also offline. The newest is open; tap another version to
+  see its changes.
+- Moderation: each channel's page now has its mod bar, *Deleted messages* with who removed them, a *Chat log* you can search,
+  unban requests that were approved or denied, and the user card with a tap on any name. The same view opens over a channel's
+  chat from the mod bar.
+- The mod log is kept for 60 days, and has more in it: shield mode, AutoMod's holds and decisions, blocked terms, AutoMod settings, warnings
+  read, unban requests, and possible ban evaders. Chips show only people, messages, AutoMod or the channel.
+- User card for moderators: Twitch's own record of someone in the channel (all their messages, what AutoMod held, what moderators did and
+  their comments; needs the twitch.tv login), and what the mod log says about them.
+- Chat says over a message when its writer is monitored, restricted, a possible ban evader or banned in a channel that shares bans.
+- Mod bar: *Clear chat*.
+- *Watch streaks* in the home menu: every streak with where it stands now, the ones to watch or save first, and how close each is
+  to your longest in that channel.
+- Its *History* tells when a streak grew (with the bonus points), was missed, saved or ended, for all channels by day or for
+  one channel. It starts with what the app has already noted, as Twitch tells nothing about earlier streams. The streak's
+  sheet in a channel and Settings › Watch streak open it too.
+
+### Changed
+- Emote suggestions know each channel: the emotes you send and pick in a channel come first there, followed by the ones its
+  chat uses most and the channel's own. An emote you use in one channel is known in the others too.
+- What you use now counts more than what you used months ago, and after an emote, the ones you usually send with it come
+  sooner.
+- The emote picker's search learns from what you pick, and the multi-view's chats count for suggestions too.
+- Everything risky in moderation asks first and says what it will do: shield mode, chat modes, lockdown, clearing chat,
+  deleting, timeouts, unbans, unpinning, blocked terms, VIPs, moderators, suspicious users, and the same as chat commands. Allow and Deny on a held
+  message take two taps.
+- Moderators see in chat who changed a chat mode, cleared chat or started a raid.
+- Moderators can always read deleted messages in chat, also with *Deleted messages* set to hidden.
+- Stream manager: *Start streaming* in OBS and *Refund* on a redemption ask first.
+- While a past broadcast or clip plays to save a missed watch streak, Twitch is told that you watch it, as its own player does (*Report minutes watched*, needs the twitch.tv login). Before, only live streams were reported.
+- Twitch check: tests the request that tells Twitch how far a past broadcast was watched.
+
+### Fixed
+- With hundreds of emotes used, a new one never made it into "Most used".
+- Taking a channel off the auto-lurk or watch streak list ends the lurk playing there, and the next channel gets its place.
+- After *Try again*, an older retry no longer cuts into the wait before the next one.
+- *Translate* offers the share sheet when no app on the phone translates selected text, instead of an empty list.
+- Messages that moderators removed while chat was reconnecting stay removed in the chat history kept on the phone.
+- Chat no longer stays seconds behind after a late stream ended or the data saver stopped it.
+- Stop on the lurk notification: a stream whose watch streak is still to keep rests for an hour and is then lurked again, also when you
+  started the lurk from a live notification. It no longer starts again sooner when Android ended the app in between.
+- *Lurk* on a live notification: when it can't start, the auto-lurk that made room for it goes on right away.
+- *Listen* on a live notification has sound when the stream before was muted.
+- A prediction, paid vote or community goal gift whose answer got lost isn't charged twice when you close the dialog and send the same
+  again, and your points in it are no longer shown doubled.
+- Live notifications and category and title alerts are no longer lost when Android stops the check while their pictures load.
+- A missed stream is no longer forgotten when the channel goes live again before its watch streak was saved: it can be saved for its full 24 hours, and goes ahead of the lurks.
+
+### Developer
+- moderation.db is at version 2: the new table `mod_log` and two indices (an automatic migration; notes stay).
+- Twitch check has a row for the user logs.
+- `:app:lintDebug` passes again (`MultiViewService`'s notification).
+
 ## [1.9.0-beta.2] – 2026-12-25
 
 ### Fixed
