@@ -1,0 +1,454 @@
+{
+ "data": {
+  "channel": {
+   "id": "100",
+   "goals": {
+    "edges": [
+     {
+      "node": {
+       "id": "3JMa6E03TtQxQOt9T5IeBq54BcR",
+       "contributionType": "SUB_POINTS",
+       "state": "ACTIVE",
+       "currentContributions": 39,
+       "targetContributions": 80,
+       "description": "Next emote slot! ",
+       "createdAt": "2026-09-15T11:53:33Z",
+       "customizations": {
+        "progressBarAccentColor": "003FBD",
+        "progressBarBackgroundColor": "000000"
+       }
+      }
+     },
+     {
+      "node": {
+       "id": "3MmURsPRKyjkWSuVvSdZj2maaQU",
+       "contributionType": "NEW_BITS",
+       "state": "ACTIVE",
+       "currentContributions": 3895,
+       "targetContributions": 777,
+       "description": null,
+       "createdAt": "2026-11-29T12:27:11Z",
+       "customizations": {
+        "progressBarAccentColor": "003FBD",
+        "progressBarBackgroundColor": "000000"
+       }
+      }
+     }
+    ]
+   },
+   "hypeTrain": {
+    "promoExecution": {
+     "id": "ed4f062e-9b52-4ce1-a502-f349021433c8",
+     "expiresAt": "2027-01-01T07:59:00Z",
+     "endedAt": null,
+     "progress": {
+      "level": {
+       "value": 3,
+       "goal": 10500
+      },
+      "goal": 6500,
+      "progression": 5500,
+      "total": 9500
+     },
+     "config": {
+      "participationConversionRates": [
+       {
+        "action": "BITS_ON_EXTENSION",
+        "source": "BITS",
+        "value": 1
+       },
+       {
+        "action": "POLLS",
+        "source": "BITS",
+        "value": 1
+       },
+       {
+        "action": "TIER_1_SUB",
+        "source": "SUBS",
+        "value": 500
+       },
+       {
+        "action": "UNKNOWN",
+        "source": "BITS",
+        "value": 1
+       },
+       {
+        "action": "UNKNOWN",
+        "source": "UNKNOWN",
+        "value": 0
+       },
+       {
+        "action": "CHEER",
+        "source": "BITS",
+        "value": 1
+       },
+       {
+        "action": "TIER_2_GIFTED_SUB",
+        "source": "SUBS",
+        "value": 1000
+       },
+       {
+        "action": "TIER_3_GIFTED_SUB",
+        "source": "SUBS",
+        "value": 2500
+       },
+       {
+        "action": "TIER_3_SUB",
+        "source": "SUBS",
+        "value": 2500
+       },
+       {
+        "action": "TIER_1_GIFTED_SUB",
+        "source": "SUBS",
+        "value": 500
+       },
+       {
+        "action": "TIER_2_SUB",
+        "source": "SUBS",
+        "value": 1000
+       }
+      ],
+      "potentialRewards": [
+       {
+        "id": "4:emotesv2_ce12841833d14a8f85bc1cc8ad004ea2",
+        "level": 4,
+        "value": {
+         "id": "emotesv2_ce12841833d14a8f85bc1cc8ad004ea2",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_ce12841833d14a8f85bc1cc8ad004ea2",
+          "token": "EyesOfDoom"
+         }
+        }
+       },
+       {
+        "id": "4:emotesv2_cbdf6e8dbf824c4abbbb16b7eb5bd011",
+        "level": 4,
+        "value": {
+         "id": "emotesv2_cbdf6e8dbf824c4abbbb16b7eb5bd011",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_cbdf6e8dbf824c4abbbb16b7eb5bd011",
+          "token": "ForeverGrateful"
+         }
+        }
+       },
+       {
+        "id": "6:emotesv2_b727966b8ba54039937a19d81b6f93c8",
+        "level": 6,
+        "value": {
+         "id": "emotesv2_b727966b8ba54039937a19d81b6f93c8",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_b727966b8ba54039937a19d81b6f93c8",
+          "token": "NaughtyList"
+         }
+        }
+       },
+       {
+        "id": "6:1",
+        "level": 6,
+        "value": {
+         "id": "ultra-gifter-2026:1",
+         "type": "BADGE",
+         "badge": {
+          "id": "dWx0cmEtZ2lmdGVyLTIwMjY7MTs=",
+          "title": "Ultra Gifter 2026",
+          "imageURL": "https://static-cdn.jtvnw.net/badges/v1/dab312e2-783a-4683-831b-59eb15cfe491/2"
+         }
+        }
+       },
+       {
+        "id": "9:emotesv2_b5b4fba87bac456094485c67b3f52c2a",
+        "level": 9,
+        "value": {
+         "id": "emotesv2_b5b4fba87bac456094485c67b3f52c2a",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_b5b4fba87bac456094485c67b3f52c2a",
+          "token": "StarPower"
+         }
+        }
+       },
+       {
+        "id": "9:1",
+        "level": 9,
+        "value": {
+         "id": "ultimate-gifter-2026:1",
+         "type": "BADGE",
+         "badge": {
+          "id": "dWx0aW1hdGUtZ2lmdGVyLTIwMjY7MTs=",
+          "title": "Ultimate Gifter 2026",
+          "imageURL": "https://static-cdn.jtvnw.net/badges/v1/d56e765a-9c0c-47ef-a8aa-fc375fbc1da0/2"
+         }
+        }
+       },
+       {
+        "id": "1:emotesv2_de66a0df23634b84847ec2f9ab057062",
+        "level": 1,
+        "value": {
+         "id": "emotesv2_de66a0df23634b84847ec2f9ab057062",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_de66a0df23634b84847ec2f9ab057062",
+          "token": "PowerUpDoomL"
+         }
+        }
+       },
+       {
+        "id": "1:emotesv2_cb9f854ea1944a85a6eb538a0f0e842b",
+        "level": 1,
+        "value": {
+         "id": "emotesv2_cb9f854ea1944a85a6eb538a0f0e842b",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_cb9f854ea1944a85a6eb538a0f0e842b",
+          "token": "PowerUpDoomR"
+         }
+        }
+       },
+       {
+        "id": "1:1",
+        "level": 1,
+        "value": {
+         "id": "epic-gifter-2026:1",
+         "type": "BADGE",
+         "badge": {
+          "id": "ZXBpYy1naWZ0ZXItMjAyNjsxOw==",
+          "title": "Epic Gifter 2026",
+          "imageURL": "https://static-cdn.jtvnw.net/badges/v1/de5627e4-3d89-4b46-99c0-3109374027be/2"
+         }
+        }
+       }
+      ]
+     },
+     "variantTrainDetails": {
+      "__typename": "PromoTrainDetails",
+      "topGifters": {
+       "id": "trains-100-loggedout",
+       "items": {
+        "edges": [
+         {
+          "node": {
+           "rank": 1,
+           "score": 7,
+           "user": {
+            "id": "200",
+            "login": "viewer1",
+            "displayName": "Viewer1"
+           }
+          }
+         },
+         {
+          "node": {
+           "rank": 2,
+           "score": 3,
+           "user": {
+            "id": "201",
+            "login": "viewer2",
+            "displayName": "Viewer2"
+           }
+          }
+         },
+         {
+          "node": {
+           "rank": 3,
+           "score": 2,
+           "user": {
+            "id": "202",
+            "login": "viewer3",
+            "displayName": "Viewer3"
+           }
+          }
+         }
+        ]
+       }
+      },
+      "sponsorBannerEligibility": {
+       "shouldShowSponsorLogo": true,
+       "sponsor": "SPONSOR"
+      }
+     }
+    }
+   },
+   "leaderboardTimePeriod": "MONTH",
+   "leaderboardSet": {
+    "bits": {
+     "id": "bits-usage-by-channel-v1-100-MONTH-loggedout",
+     "secondsRemaining": 509602,
+     "items": {
+      "edges": [
+       {
+        "node": {
+         "id": "b-0",
+         "rank": 1,
+         "score": 1500,
+         "user": {
+          "id": "200",
+          "login": "viewer1",
+          "displayName": "Viewer1"
+         }
+        }
+       },
+       {
+        "node": {
+         "id": "b-1",
+         "rank": 2,
+         "score": 500,
+         "user": {
+          "id": "201",
+          "login": "viewer2",
+          "displayName": "Viewer2"
+         }
+        }
+       },
+       {
+        "node": {
+         "id": "b-2",
+         "rank": 3,
+         "score": 401,
+         "user": {
+          "id": "202",
+          "login": "viewer3",
+          "displayName": "Viewer3"
+         }
+        }
+       }
+      ]
+     },
+     "myPosition": null
+    },
+    "subGift": {
+     "id": "sub-gifts-sent-100-MONTH-900",
+     "secondsRemaining": 509602,
+     "items": {
+      "edges": [
+       {
+        "node": {
+         "id": "g-0",
+         "rank": 1,
+         "score": 7,
+         "user": {
+          "id": "200",
+          "login": "viewer1",
+          "displayName": "Viewer1"
+         }
+        }
+       },
+       {
+        "node": {
+         "id": "g-1",
+         "rank": 2,
+         "score": 5,
+         "user": {
+          "id": "201",
+          "login": "viewer2",
+          "displayName": "Viewer2"
+         }
+        }
+       },
+       {
+        "node": {
+         "id": "g-2",
+         "rank": 3,
+         "score": 5,
+         "user": {
+          "id": "202",
+          "login": "viewer3",
+          "displayName": "Viewer3"
+         }
+        }
+       }
+      ]
+     },
+     "myPosition": {
+      "rank": 12,
+      "score": 1
+     }
+    },
+    "clip": {
+     "id": "clips-100",
+     "items": {
+      "edges": [
+       {
+        "node": {
+         "id": "c",
+         "rank": 1,
+         "score": 4189,
+         "clip": {
+          "id": "1",
+          "slug": "Some-Clip",
+          "title": "A clip",
+          "url": "https://www.twitch.tv/x/clip/Some-Clip",
+          "thumbnailURL": "https://static-cdn.jtvnw.net/t.jpg",
+          "curator": {
+           "id": "203",
+           "login": "viewer4",
+           "displayName": "Viewer4"
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "sponsorships": {
+    "channelSkin": {
+     "nextDisableAt": null,
+     "advertiser": {
+      "ctaMessage": "Try it",
+      "ctaURL": "https://a.example/go"
+     },
+     "campaignInstance": {
+      "id": "camp1",
+      "advertiser": {
+       "name": "Some Drink",
+       "colorHexCode": "#00ff88",
+       "imageAsset": {
+        "lightModeURL": "https://a.example/l.png",
+        "darkModeURL": "https://a.example/d.png"
+       }
+      }
+     }
+    },
+    "subsidizedSubscriptions": {
+     "activation": {
+      "endsAt": "2026-12-26T12:00:00Z"
+     },
+     "communityProgress": {
+      "current": 40,
+      "target": 100
+     },
+     "campaignInstance": {
+      "id": "camp1",
+      "advertiser": {
+       "name": "Some Drink",
+       "colorHexCode": "#00ff88",
+       "imageAsset": {
+        "lightModeURL": "https://a.example/l.png",
+        "darkModeURL": "https://a.example/d.png"
+       }
+      }
+     }
+    },
+    "giftSubMatch": null
+   },
+   "activeCharityCampaign": {
+    "id": "ch1",
+    "charities": [
+     {
+      "id": "x",
+      "name": "A Charity",
+      "logoURL": "https://a.example/c.png"
+     }
+    ],
+    "goal": {
+     "currentContributions": 500,
+     "targetContributions": 1000
+    },
+    "donationTotal": 500
+   }
+  }
+ }
+}

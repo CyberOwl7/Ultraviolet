@@ -12,8 +12,10 @@ import app.ultraviolet.mod.db.ModDao
 import app.ultraviolet.notify.LiveCheckWorker
 import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.storage.SafetyCopies
+import app.ultraviolet.ui.extensions.EXTENSIONS_PROFILE
 import app.ultraviolet.ui.home.HomePrefs
 import app.ultraviolet.ui.weblogin.WebLoginCleanup
+import app.ultraviolet.websession.WebSessionCookies
 import app.ultraviolet.widget.LiveWidget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +124,8 @@ class AccountCleanup @Inject constructor(
         withContext(Dispatchers.Main) {
             presence.signOut() // the Twitch presence page and its web session
             WebLoginCleanup.clearWebView()
+            // What extensions stored may belong to the account that told them who it is.
+            WebSessionCookies.wipeProfile(context, EXTENSIONS_PROFILE)
         }
         pending.clear()
         follows.clear()

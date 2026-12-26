@@ -12,6 +12,9 @@ import app.ultraviolet.twitch.live.LiveSnapshot
 import app.ultraviolet.twitch.live.PinnedChat
 import app.ultraviolet.ui.chat.DismissedBanners
 import app.ultraviolet.ui.live.LiveBanner
+import app.ultraviolet.twitch.events.ApproachingTrain
+import app.ultraviolet.twitch.events.TrainDetails
+import app.ultraviolet.twitch.events.TrainKind
 import app.ultraviolet.ui.live.LiveBannerState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -186,5 +189,32 @@ class LiveEventsAppTest {
         assertEquals(listOf("Mine"), personal.index("7")!!.all.map { it.name })
         personal.entitle("7", "set", granted = false)
         assertNull(personal.index("7"))
+    }
+
+    @Test fun trainDetailsStayAndOldAnswersDont() = runTest {
+        val state = LiveBannerState(backgroundScope)
+        fun train(total: Long, details: TrainDetails? = null, end: String? = null) =
+            LiveEvent.HypeTrainChanged(HypeTrain("t", "1", level = 2, progress = total, goal = 1000, total = total, expiresAtMillis = null, endReason = end, details = details))
+        fun shown() = (state.current.value.single() as LiveBanner.HypeTrainBanner).train
+        val golden = TrainDetails(TrainKind.GoldenKappa)
+        val soon = ApproachingTrain("s", "1", TrainKind.Treasure, eventsLeft = 1, expiresAtMillis = null)
+        state.apply(LiveEvent.HypeTrainApproaching("1", soon))
+        assertEquals(LiveBanner.ApproachingBanner(soon), state.current.value.single())
+        state.apply(train(100))
+        state.apply(LiveEvent.HypeTrainApproaching("1", soon)) // it runs already
+        state.apply(train(100, golden))
+        state.apply(train(300))
+        assertEquals(300L to golden, shown().total to shown().details)
+        // Asked before the last message, answered after it.
+        state.apply(train(200, TrainDetails(TrainKind.Treasure)))
+        assertEquals(300L to TrainKind.Treasure, shown().total to shown().details?.kind)
+        state.apply(train(0, end = "COMPLETED"))
+        assertEquals(2, shown().level)
+        state.apply(train(300, golden))
+        assertTrue(shown().ended)
+        advanceTimeBy(LiveBannerState.HYPE_END_MS + 1)
+        assertTrue(state.current.value.isEmpty())
+        state.apply(train(300, golden))
+        assertTrue(state.current.value.isEmpty())
     }
 }

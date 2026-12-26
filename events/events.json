@@ -1,0 +1,67 @@
+{
+  "off": [],
+  "giftEvents": [
+    {
+      "id": "bonus-round-2026",
+      "from": "2026-12-17T00:00:00Z",
+      "until": "2027-01-01T08:00:00Z",
+      "name": "Bonus Round",
+      "about": {
+        "en": "Gift subs are 35% off until December 31. Every gift counts towards the next level.",
+        "de": "Verschenkte Abos sind bis 31. Dezember 35 % günstiger. Jedes Geschenk zählt für das nächste Level.",
+        "es": "Las suscripciones de regalo tienen un 35 % de descuento hasta el 31 de diciembre. Cada regalo cuenta para el siguiente nivel.",
+        "fr": "Les abonnements offerts sont à -35 % jusqu'au 31 décembre. Chaque cadeau compte pour le niveau suivant.",
+        "it": "Gli abbonamenti regalo sono scontati del 35% fino al 31 dicembre. Ogni regalo conta per il livello successivo.",
+        "pt-BR": "Inscrições de presente com 35% de desconto até 31 de dezembro. Cada presente conta para o próximo nível.",
+        "ru": "Подарочные подписки со скидкой 35 % до 31 декабря. Каждый подарок приближает следующий уровень.",
+        "uk": "Подарункові підписки зі знижкою 35 % до 31 грудня. Кожен подарунок наближає наступний рівень.",
+        "sv": "Presentprenumerationer är 35 % billigare till den 31 december. Varje gåva räknas mot nästa nivå.",
+        "pl": "Subskrypcje na prezent są tańsze o 35% do 31 grudnia. Każdy prezent przybliża do następnego poziomu.",
+        "tr": "Hediye abonelikler 31 Aralık'a kadar %35 indirimli. Her hediye bir sonraki seviyeye sayılır.",
+        "ja": "ギフトサブスクは12月31日まで35%オフ。ギフトするたびに次のレベルに近づきます。",
+        "ko": "12월 31일까지 선물 구독 35% 할인. 선물할 때마다 다음 레벨에 가까워집니다.",
+        "zh-Hans": "赠送订阅享 35% 折扣，截至 12 月 31 日。每份赠礼都会计入下一等级。",
+        "zh-Hant": "贈送訂閱享 35% 折扣，至 12 月 31 日止。每份贈禮都會計入下一個等級。"
+      },
+      "style": {
+        "background": "#1E69FF",
+        "deep": "#0014A5",
+        "accent": "#FBDB2B",
+        "text": "#FFFFFF",
+        "image": "https://static-cdn.jtvnw.net/twilight-static-assets/bonus-round-2026-chest-purple.png"
+      },
+      "partner": {
+        "until": "2026-12-28T00:00:00Z",
+        "name": "Marvel Rivals",
+        "style": {
+          "image": "https://static-cdn.jtvnw.net/twilight-static-assets/bonus-round-2026-marvel-rivals-badge.jpg"
+        }
+      },
+      "last": {
+        "from": "2026-12-30T07:59:00Z",
+        "about": {
+          "en": "Last hours: gift subs are 35% off until December 31.",
+          "de": "Letzte Stunden: Verschenkte Abos sind bis 31. Dezember 35 % günstiger.",
+          "es": "Últimas horas: suscripciones de regalo con un 35 % de descuento hasta el 31 de diciembre.",
+          "fr": "Dernières heures : les abonnements offerts sont à -35 % jusqu'au 31 décembre.",
+          "it": "Ultime ore: abbonamenti regalo scontati del 35% fino al 31 dicembre.",
+          "pt-BR": "Últimas horas: inscrições de presente com 35% de desconto até 31 de dezembro.",
+          "ru": "Последние часы: подарочные подписки со скидкой 35 % до 31 декабря.",
+          "uk": "Останні години: подарункові підписки зі знижкою 35 % до 31 грудня.",
+          "sv": "Sista timmarna: presentprenumerationer är 35 % billigare till den 31 december.",
+          "pl": "Ostatnie godziny: subskrypcje na prezent tańsze o 35% do 31 grudnia.",
+          "tr": "Son saatler: hediye abonelikler 31 Aralık'a kadar %35 indirimli.",
+          "ja": "まもなく終了：ギフトサブスクは12月31日まで35%オフ。",
+          "ko": "마감 임박: 12월 31일까지 선물 구독 35% 할인.",
+          "zh-Hans": "最后时刻：赠送订阅享 35% 折扣，截至 12 月 31 日。",
+          "zh-Hant": "最後時刻：贈送訂閱享 35% 折扣，至 12 月 31 日止。"
+        },
+        "style": {
+          "background": "#F7262C",
+          "deep": "#A91A26"
+        }
+      }
+    }
+  ],
+  "bars": []
+}

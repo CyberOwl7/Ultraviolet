@@ -1,6 +1,8 @@
 package app.ultraviolet.twitch.live
 
 import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.events.ApproachingTrain
+import app.ultraviolet.twitch.events.TrainDetails
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.helix.Redemption
@@ -19,6 +21,9 @@ object LiveTopics {
     fun polls(channelId: String) = "polls.$channelId"
     fun predictions(channelId: String) = "predictions-channel-v1.$channelId"
     fun hypeTrain(channelId: String) = "hype-train-events-v1.$channelId"
+
+    /** The same messages under the name Twitch's website listens to since 2026; both were delivered on 2026-12-26. */
+    fun hypeTrainV2(channelId: String) = "hype-train-events-v2.$channelId"
     fun pins(channelId: String) = "pinned-chat-updates-v1.$channelId"
     fun redemptions(channelId: String) = "community-points-channel-v1.$channelId"
 
@@ -32,7 +37,7 @@ object LiveTopics {
     fun userPoints(userId: String) = "community-points-user-v1.$userId"
 
     /** Every channel topic a viewer reads; all of them were accepted anonymously when tried on 2026-11-25. */
-    fun channel(channelId: String) = listOf(polls(channelId), predictions(channelId), hypeTrain(channelId), pins(channelId), redemptions(channelId))
+    fun channel(channelId: String) = listOf(polls(channelId), predictions(channelId), hypeTrain(channelId), hypeTrainV2(channelId), pins(channelId), redemptions(channelId))
 }
 
 /** A hype train as the banner shows it. [level] starts at 1; [progress] of [goal] is within the level. */
@@ -47,6 +52,8 @@ data class HypeTrain(
     val expiresAtMillis: Long?,
     /** Set once it is over: "COMPLETED", "EXPIRED", ... */
     val endReason: String? = null,
+    /** Its kind, conductors and rewards, once asked for (live messages don't have them). */
+    val details: TrainDetails? = null,
 ) {
     val ended: Boolean get() = endReason != null
 }
@@ -73,6 +80,9 @@ sealed interface LiveEvent {
     data class PollChanged(val channelId: String, val poll: Poll) : LiveEvent
     data class PredictionChanged(val channelId: String, val prediction: Prediction) : LiveEvent
     data class HypeTrainChanged(val train: HypeTrain) : LiveEvent
+
+    /** A hype train is about to start in [channelId], or ([train] null) no longer. */
+    data class HypeTrainApproaching(val channelId: String, val train: ApproachingTrain?) : LiveEvent
     data class Pinned(val pin: PinnedChat) : LiveEvent
     data class PinTimingChanged(val channelId: String, val pinId: String, val endsAtMillis: Long?) : LiveEvent
     data class Unpinned(val channelId: String, val pinId: String) : LiveEvent
@@ -167,7 +177,7 @@ object LiveEventParser {
         when {
             topic.startsWith("polls.") -> data?.obj("poll")?.let { poll(it) }?.let { LiveEvent.PollChanged(id, it) }
             topic.startsWith("predictions-channel-v1.") -> data?.obj("event")?.let { prediction(it) }?.let { LiveEvent.PredictionChanged(id, it) }
-            topic.startsWith("hype-train-events-v1.") -> hypeTrainNews(type, id, data ?: JsonObject(emptyMap()))
+            topic.startsWith("hype-train-events-v1.") || topic.startsWith("hype-train-events-v2.") -> hypeTrainNews(type, id, data ?: JsonObject(emptyMap()))
                 ?: data?.let { hypeTrain(type, id, it) }?.let { LiveEvent.HypeTrainChanged(it) }
             topic.startsWith("broadcast-settings-update.") -> streamInfo(id, payload)
             topic.startsWith("creator-goals-events-v1.") -> (data?.obj("goal") ?: data)?.let { goal(id, type, it) }

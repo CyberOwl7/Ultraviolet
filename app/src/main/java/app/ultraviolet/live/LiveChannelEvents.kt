@@ -7,6 +7,7 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatEvent
+import app.ultraviolet.twitch.events.HypeTrainGql
 import app.ultraviolet.twitch.live.ChannelEventCards
 import app.ultraviolet.twitch.live.HermesClient
 import app.ultraviolet.twitch.live.HermesEvent
@@ -21,11 +22,13 @@ import app.ultraviolet.twitch.live.watch
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.stream.StreamEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.dropWhile
@@ -59,6 +62,7 @@ class LiveChannelEvents @Inject constructor(
     private val directory: ChannelDirectory,
     private val liveEmotes: LiveEmotes,
     private val stream: LiveStreamEvents,
+    private val trains: HypeTrainGql,
 ) {
     private val _rewardLabels = MutableStateFlow<Map<String, RewardLabel>>(emptyMap())
     /** Reward ID -> name and cost, learned from redemptions seen (so messages sent with a reward can be labelled). */
@@ -68,7 +72,7 @@ class LiveChannelEvents @Inject constructor(
         val cards = LiveEventCards(channelId)
         emitAll(
             merge(
-                whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.pins(channelId)).mapNotNull(cards::of),
+                whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.hypeTrainV2(channelId), LiveTopics.pins(channelId)).mapNotNull(cards::of),
                 stream.raids(channelId).mapNotNull(cards::of),
                 stream.shoutouts(channelId).map(cards::of),
                 stream.playback(channelId).mapNotNull(own::of),
@@ -80,7 +84,28 @@ class LiveChannelEvents @Inject constructor(
 
     /** Poll, prediction, hype train and pin events of [channelId] while collected (nothing when switched off). */
     fun banners(channelId: String): Flow<LiveEvent> =
-        whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.pins(channelId))
+        whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.hypeTrainV2(channelId), LiveTopics.pins(channelId))
+
+    /**
+     * What [banners]' messages don't have: what kind of hype train it is, who drives it, what there is to win, and one about
+     * to start. Read when collected and after messages on trains, at most every [TRAIN_READ_MS].
+     */
+    fun trainDetails(channelId: String): Flow<LiveEvent> = prefs.enabled.flatMapLatest { on ->
+        if (!on || channelId.isBlank()) return@flatMapLatest emptyFlow()
+        val news = listOf(LiveTopics.hypeTrain(channelId), LiveTopics.hypeTrainV2(channelId)).map { hermes.topic(it) }.merge().filter { it is HermesEvent.Message }
+        flow {
+            merge(flowOf(null), news).conflate().collect {
+                catching { trains.current(channelId) }.orElse { e ->
+                    DebugLog.warn(TAG, "Hype train details not available: ${e.javaClass.simpleName}")
+                    null
+                }?.let { found ->
+                    found.train?.let { emit(LiveEvent.HypeTrainChanged(it)) }
+                    emit(LiveEvent.HypeTrainApproaching(channelId, found.approaching))
+                }
+                delay(TRAIN_READ_MS)
+            }
+        }
+    }
 
     /** Whether live events are switched on (Settings). */
     val enabled: Flow<Boolean> = prefs.enabled
@@ -197,6 +222,7 @@ class LiveChannelEvents @Inject constructor(
     private companion object {
         const val TAG = "live"
         const val MAX_TITLES = 300
+        const val TRAIN_READ_MS = 8_000L
 
         /** Message types known and not used (so they don't fill the debug log). */
         val IGNORED = setOf(

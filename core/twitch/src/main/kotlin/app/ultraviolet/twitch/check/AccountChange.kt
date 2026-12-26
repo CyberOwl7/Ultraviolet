@@ -39,6 +39,11 @@ enum class AccountChange(private vararg val sends: suspend (ViewerGql, OkHttpCli
         { viewer, _, _ -> viewer.sendCheer(NOBODY, bits = 0, message = "-") },
         { viewer, _, _ -> viewer.gigantifyEmote(NOBODY, bitsCost = 0, emoteId = NOBODY, emoteToken = "-", message = "-") },
     ),
+    ExtensionBits(
+        { viewer, _, _ -> viewer.offerInExtension(NOBODY, extensionClientId = "-", sku = "-") },
+        { viewer, _, _ -> viewer.useBitsInExtension(NOTHING) },
+    ),
+    ExtensionIdentity({ viewer, _, _ -> viewer.linkExtension(NOBODY, extensionClientId = "-", extensionToken = "-", show = false) }),
     ClaimDrop({ _, http, token -> DropsGql(http, token).claim(NOTHING) }),
     ChatIdentity(
         { viewer, _, _ -> viewer.selectGlobalBadge(NO_BADGE) },
