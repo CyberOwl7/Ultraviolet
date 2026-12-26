@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clip_save">Save to phone</string>
+    <string name="clip_save_waiting">Waiting for a connection</string>
+    <string name="clip_save_saving">Saving…</string>
+    <string name="clip_save_percent">Saving… %1$d%%</string>
+    <string name="clip_save_done">Clip saved in Movies/Ultraviolet</string>
+    <string name="clip_save_open">Open</string>
+    <string name="clip_save_share">Share video</string>
+    <string name="clip_save_failed">Clip not saved. Check your connection and try again.</string>
+    <string name="clip_save_gone">Clip not saved: Twitch doesn\'t have it (any more).</string>
+    <string name="clip_save_not_written">Clip not saved: the phone couldn\'t write the file. Is there room left?</string>
+    <string name="clip_save_no_permission">Saving clips needs the storage permission.</string>
+    <string name="clip_save_no_player">No app here opens videos.</string>
+</resources>

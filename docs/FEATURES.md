@@ -110,7 +110,7 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   **Focus** (gear menu) leaves only the video, the chat and what they need. A paused stream resumes at live. The video keeps its own aspect
   ratio everywhere (or fills / stretches, Settings › Player), with pinch-to-zoom in fullscreen; in landscape it
   stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
-  triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied and shared from the player. A **default
+  triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied, shared and saved from the player. A **default
   quality for Wi-Fi and for mobile data** applies when a stream starts and when the network changes.
   **Volume and quality stay with each channel** (`channels/ChannelPlayback.kt`; Settings › Playback switches it off), and the volume goes
   up to 300%: above 100% the app makes the sound louder itself and holds loud moments back (`playback/BoostLimiter.kt`).
@@ -687,6 +687,10 @@ stopped to save battery.
 every connection. With anything set there, or the day's mobile data used up, video downloads wait for Wi-Fi. A fully saved
 video always plays. Downloads that lost their network go on by themselves when it is back, also with the app closed
 (`downloads/DownloadResumeWorker.kt`).
+
+**Saving clips** (the button in the clip player, and in the window after making a clip; `downloads/ClipSaves.kt`, `ClipFiles.kt`): the best
+quality goes to Movies/Ultraviolet as an MP4 named after the channel and title. These are ordinary files: they show in the gallery and stay
+when the app is uninstalled. It goes on with the app closed, and waits for Wi-Fi under the same data saver rule as video downloads.
 
 Low-latency segments download only as fast as they're broadcast, which Media3's bandwidth meter takes for a slow
 connection (Auto quality would step down to the lowest). The app's meter (`LiveBandwidth`) counts a segment that

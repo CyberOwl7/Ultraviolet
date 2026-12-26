@@ -73,6 +73,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import app.ultraviolet.R
+import app.ultraviolet.downloads.ClipToSave
 import app.ultraviolet.ui.channel.BOTTOM_SCRIM
 import app.ultraviolet.ui.channel.TOP_SCRIM
 import app.ultraviolet.ui.channel.VolumeControl
@@ -82,6 +83,7 @@ import app.ultraviolet.ui.common.FullscreenButton
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.WhileOpen
 import app.ultraviolet.ui.common.clock
+import app.ultraviolet.ui.downloads.ClipSaveIcon
 import app.ultraviolet.ui.player.VideoNote
 import app.ultraviolet.ui.player.chatSwipe
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
@@ -92,7 +94,7 @@ import app.ultraviolet.ui.common.ChoiceMenuItem
 
 /**
  * The video player's controls over the picture, shown by a tap and hidden after a few seconds while it plays: back,
- * the title and channel, the gear (quality, speed) and PiP at the top; skip back 10 s, play/pause, skip forward
+ * the title and channel, saving (a clip), the gear (quality, speed) and PiP at the top; skip back 10 s, play/pause, skip forward
  * 10 s in the middle; the time, a seek bar to scrub, volume and full screen at the bottom. A double tap on the left
  * or right half skips 10 s, holding plays at 2×, and in landscape a swipe sideways shows or hides the chat. Problems (sub-only, gone, refused) show in place of the controls.
  */
@@ -237,6 +239,9 @@ fun BoxScope.VideoHud(
                         maxLines = 1,
                         modifier = if (onProfile != null) Modifier.clickable(onClick = onProfile) else Modifier,
                     )
+                }
+                if (vm.route.isClip && (state.problem == null || state.problem == VideoProblem.DataSaver)) {
+                    ClipSaveIcon(ClipToSave(route.id, route.channelName, route.title), onOpen = { menuOpen = it })
                 }
                 GearMenu(player, vm, state, onOpen = { menuOpen = it })
                 if (onPip != null) IconButton(onClick = onPip) { Icon(Icons.Default.PictureInPictureAlt, stringResource(R.string.pip), tint = Color.White) }
