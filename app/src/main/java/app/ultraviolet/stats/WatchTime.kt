@@ -7,6 +7,7 @@ import app.ultraviolet.backup.SettingsBackup
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.session.ParkedAccounts
 import app.ultraviolet.storage.SafeFile
 import app.ultraviolet.storage.SafetyCopies
 import app.ultraviolet.storage.guardedDataStore
@@ -110,7 +111,7 @@ class WatchTime @Inject constructor(
     /** The log was damaged: that of the phone's last copy. */
     private fun lastCopy(): WatchLog? {
         DebugLog.warn(TAG, "Watch time log damaged")
-        return SafetyCopies(File(context.filesDir, "copies")).newest(SettingsBackup.WATCH_TIME) { json.decodeFromString<WatchLog>(it.decodeToString()) }
+        return SafetyCopies(File(context.filesDir, "copies")).newest(SettingsBackup.WATCH_TIME, ParkedAccounts.active(context.filesDir)) { json.decodeFromString<WatchLog>(it.decodeToString()) }
     }
 
     private suspend fun count() {
@@ -169,6 +170,9 @@ class WatchTime @Inject constructor(
                 .onFailure { DebugLog.warn(TAG, "Watch time not saved (${it.javaClass.simpleName})") }
         }
     }
+
+    /** Writes what was counted since the last time; the app is about to end. */
+    suspend fun saveNow() = save()
 
     /** The categories watched most over the last [days] days: (ID, name), for recommendations. */
     fun topCategories(days: Long = 30, max: Int = 3): List<Pair<String, String>> {

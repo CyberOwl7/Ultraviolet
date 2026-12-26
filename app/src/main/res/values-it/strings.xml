@@ -2544,7 +2544,6 @@
     <string name="relogin_note_action">Accedi di nuovo</string>
     <string name="relogin_web_expired_banner">Il tuo accesso a twitch.tv è scaduto, quindi Turbo, abbonamenti, Bits e follow non funzionano. Tocca per accedere di nuovo.</string>
     <string name="streak_chip_kept_now">Serie mantenuta! %1$s</string>
-    <string name="relogin_other_account">Quello è un altro account. Per cambiare, esci prima da %1$s (Menu › Esci), poi accedi con l\'altro.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Ricompense</string>

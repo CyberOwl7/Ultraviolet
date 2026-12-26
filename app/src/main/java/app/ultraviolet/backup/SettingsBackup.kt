@@ -2,6 +2,7 @@ package app.ultraviolet.backup
 
 import androidx.datastore.preferences.core.Preferences
 import app.ultraviolet.mod.NoteCopy
+import app.ultraviolet.session.ParkedAccounts
 import app.ultraviolet.stats.WatchLog
 import app.ultraviolet.storage.SafeFile
 import app.ultraviolet.storage.readPreferences
@@ -35,6 +36,7 @@ import java.util.zip.ZipOutputStream
 object SettingsBackup {
     const val MANIFEST = "ultraviolet-backup.txt"
     const val FORMAT = 1
+    private const val ACCOUNT = "account="
     private const val DIR = "datastore/"
     private const val PREFS_DIR = "prefs/"
     private const val SUFFIX = ".preferences_pb"
@@ -75,6 +77,9 @@ object SettingsBackup {
     /** SharedPreferences in a backup: videos to continue and where each was left, night mode, the grids' sizes. */
     val PREFS = listOf("continue_watching", "video_positions", "night_mode", "grid_zoom")
 
+    /** The account a backup says it was made with, by its [manifest]. */
+    fun accountIn(manifest: String): String? = manifest.lineSequence().firstOrNull { it.startsWith(ACCOUNT) }?.removePrefix(ACCOUNT)
+
     fun prefsEntry(name: String) = "$PREFS_DIR$name.json"
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -103,6 +108,8 @@ object SettingsBackup {
         now: Long = System.currentTimeMillis(),
         extras: Map<String, ByteArray> = emptyMap(),
         onPhone: Boolean = false,
+        /** User ID of the account in use, noted in it. */
+        account: String? = null,
     ): List<String> {
         val stores = dataStoreDir.listFiles().orEmpty().filter { it.isFile && included(it.name, onPhone) }.sortedBy { it.name }
             .mapNotNull { f -> readPreferences(f.readBytes())?.let { f.name to f.readBytes().without(it, MOMENTARY[f.name.removeSuffix(SUFFIX)].orEmpty()) } }
@@ -113,7 +120,7 @@ object SettingsBackup {
             zip.write(bytes)
             zip.closeEntry()
         }
-        put(MANIFEST, "format=$FORMAT\napp=$appVersion\ncreated=$now\n".toByteArray())
+        put(MANIFEST, ("format=$FORMAT\napp=$appVersion\ncreated=$now\n" + account?.let { "$ACCOUNT$it\n" }.orEmpty()).toByteArray())
         stores.forEach { (name, bytes) -> put(DIR + name, bytes) }
         others.forEach { (entry, bytes) -> put(entry, bytes) }
         zip.finish()
@@ -122,8 +129,11 @@ object SettingsBackup {
     }
 
     sealed interface StageResult {
-        /** [damaged]: how many parts of it can't be read, or don't fit this app; they are left out. */
-        data class Ok(val parts: List<String>, val damaged: Int = 0) : StageResult
+        /**
+         * [damaged]: how many parts of it can't be read, or don't fit this app; they are left out. [otherAccount]: so were
+         * parts about another account than the one in use.
+         */
+        data class Ok(val parts: List<String>, val damaged: Int = 0, val otherAccount: Boolean = false) : StageResult
         /** Not an Ultraviolet backup, or from a newer format. */
         data object NotABackup : StageResult
         data object Empty : StageResult
@@ -135,15 +145,18 @@ object SettingsBackup {
      * app couldn't read afterwards: a settings file that isn't one, or whose values are of another kind than those
      * [current] (the app's DataStores) has. It would stop the app at every start. A file that
      * can't be read to its end, or holds far more than a backup does, throws and leaves nothing in [stagingDir].
-     * [onPhone]: one of the app's own copies.
+     * [onPhone]: one of the app's own copies. [account]: the one in use; another one's streaks, watch stats and the like
+     * don't take the place of its own.
      */
-    fun stage(input: InputStream, stagingDir: File, current: File? = null, onPhone: Boolean = false): StageResult {
+    fun stage(input: InputStream, stagingDir: File, current: File? = null, onPhone: Boolean = false, account: String? = null): StageResult {
         stagingDir.deleteRecursively()
         stagingDir.mkdirs()
         var manifest = false
         var entries = 0
         var total = 0L
         var damaged = 0
+        var others = false
+        var otherAccount = false
         val parts = mutableListOf<String>()
         try {
             ZipInputStream(input).use { zip ->
@@ -159,7 +172,9 @@ object SettingsBackup {
                             val text = zip.upTo(MAX_MANIFEST_BYTES).decodeToString()
                             val format = Regex("format=(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()
                             manifest = format != null && format <= FORMAT
+                            others = account != null && accountIn(text).let { it != null && it != account }
                         }
+                        others && ParkedAccounts.belongsToAccount(e.name) -> otherAccount = true
                         store || e.name in EXTRAS -> {
                             val raw = zip.upTo(MAX_FILE_BYTES.toInt() + 1)
                             total += raw.size
@@ -189,7 +204,7 @@ object SettingsBackup {
         val result = when {
             !manifest -> StageResult.NotABackup
             parts.isEmpty() -> StageResult.Empty
-            else -> StageResult.Ok(parts.sorted(), damaged)
+            else -> StageResult.Ok(parts.sorted(), damaged, otherAccount)
         }
         if (result !is StageResult.Ok) stagingDir.deleteRecursively()
         return result

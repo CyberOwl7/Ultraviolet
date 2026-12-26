@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.session.ParkedAccounts
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
 import java.io.File
@@ -42,7 +43,9 @@ internal fun repairing(filesDir: File, name: String, file: () -> File) = Replace
  */
 private fun repairedStore(filesDir: File, name: String, file: File): Preferences {
     DamagedFiles.copyAside(file)
-    val copy = SafetyCopies(File(filesDir, "copies")).newest("datastore/${file.name}", ::readPreferences)
+    val entry = "datastore/${file.name}"
+    val account = if (ParkedAccounts.belongsToAccount(entry)) ParkedAccounts.active(filesDir) else null
+    val copy = SafetyCopies(File(filesDir, "copies")).newest(entry, account, ::readPreferences)
     DebugLog.error("storage", "Settings file $name was damaged: " + if (copy != null) "put back from the phone's last copy" else "started over")
     return copy ?: emptyPreferences()
 }

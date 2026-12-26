@@ -2627,7 +2627,6 @@
     <string name="relogin_note_action">Zaloguj się ponownie</string>
     <string name="relogin_web_expired_banner">Logowanie do twitch.tv wygasło, więc Turbo, suby, Bits i obserwowanie nie działają. Dotknij, aby zalogować się ponownie.</string>
     <string name="streak_chip_kept_now">Seria utrzymana! %1$s</string>
-    <string name="relogin_other_account">To inne konto. Aby je zmienić, najpierw wyloguj się z %1$s (Menu › Wyloguj się), a potem zaloguj się na drugie.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Nagrody</string>

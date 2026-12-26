@@ -2544,7 +2544,6 @@
     <string name="relogin_note_action">Volver a iniciar sesión</string>
     <string name="relogin_web_expired_banner">Tu inicio de sesión en twitch.tv ha caducado, así que Turbo, las subs, los Bits y los seguimientos no funcionan. Toca para volver a entrar.</string>
     <string name="streak_chip_kept_now">¡Racha mantenida! %1$s</string>
-    <string name="relogin_other_account">Esa es otra cuenta. Para cambiar, cierra primero la sesión de %1$s (Menú › Cerrar sesión) y luego inicia sesión con la otra.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Recompensas</string>
