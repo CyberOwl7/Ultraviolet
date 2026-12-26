@@ -8,6 +8,50 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.9.3] – 2026-12-26
+
+### Added
+- **Event bars over the chat:** what Twitch runs in a channel, like in its own app: the level and "2 more gift subs to reach
+  Level 3" of a gift sub event, the streamer's goals, the top gifters, cheerers and clips, charity drives, and sponsors with
+  what they add. A tap opens **What's on** with the rewards per level, the full lists and what is left of the time.
+- **New events without an app update:** the names, looks and texts of events, and whole new bars, come from a list the app
+  fetches by itself.
+- **Twitch extensions in the app:** the puzzle button over the chat (or *What's on* in the ⋮ menu) opens a channel's extensions,
+  such as sound alerts, maps and stats. The app asks before an extension uses Bits, follows a channel or learns who you are.
+- **Hype trains tell more:** which kind it is (Golden Kappa, Treasure, Mythic, Community, Treasure Chest, shared), gift subs left to
+  the next level, cheaper gift subs, the channel's record, and on a tap the conductors and what the level unlocks. A bar also
+  says when a train is about to start.
+- *Settings › Live events* has a switch for each of these.
+- The app tells password managers that its login is the one for twitch.tv, and the login screen says how to find it when a manager
+  suggests nothing. Some managers still ask first, as only Twitch could confirm the app to them.
+- The login screen and the end of Settings say that Ultraviolet is a hobby project, not an official Twitch app,
+  and isn't endorsed by or affiliated with Twitch. For transparency they add that its developer is a Twitch Partner. The login pages say in one
+  line that the app isn't official.
+
+### Changed
+- Following, the watch streak window and the streak check store what they saw of many channels in one go instead of one channel
+  at a time: less work each time Following opens.
+
+### Fixed
+- Screen readers read a chat message as one item, and a long press on it opens its menu (reply, copy, user card, moderation).
+- Cheers on the light theme are easy to read: the amount is as dark as names are, no longer light purple on white.
+- With large text, long choices in Settings and color theme names aren't cut off, and the web login hint under Twitch presence
+  isn't squeezed into a narrow column.
+- Logging in inside the app on a small phone or in a language with long words: the row under Twitch's page no longer squeezes
+  its text into one letter per line, which left the page no room. The longer note above the page hides while you type.
+- A missed stream's streak is still saved when you open the channel's next stream before the save ran. The app took the paused streak
+  for a lost one and gave up.
+- A stream you watched that Twitch didn't count is still found and saved when the channel went live again before the app could ask.
+- Extensions work when you open them, reload them or turn the phone after watching for over an hour, and get their live updates back
+  by themselves.
+- What you buy with Bits in an extension arrives when the twitch.tv login is another account than the app's.
+- A short hiccup at Twitch no longer turns leaderboards, goals or the gift sub event off until the app is restarted.
+- Two possible crashes: a mistake in the online event list, and a user card where Twitch lists the same moderator action twice.
+
+### Developer
+- Removed unused code: two texts in every language, two injected parameters, imports, checks that were always true. The quality
+  list of the live and the video player, and the start screen's navigation, are each written once.
+
 ## [1.9.2] – 2026-12-26
 
 ### Added
