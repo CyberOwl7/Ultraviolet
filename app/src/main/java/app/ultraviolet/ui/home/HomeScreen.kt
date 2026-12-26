@@ -201,6 +201,8 @@ fun HomeScreen(
     if (showDownloads) app.ultraviolet.ui.downloads.DownloadsDialog(onDismiss = { showDownloads = false })
     var showStats by remember { mutableStateOf(false) }
     if (showStats) app.ultraviolet.ui.stats.WatchStatsDialog(onDismiss = { showStats = false })
+    var showStreaks by rememberSaveable { mutableStateOf(false) }
+    if (showStreaks) app.ultraviolet.ui.streaks.WatchStreaksDialog(onDismiss = { showStreaks = false })
     var focusSearch by rememberSaveable { mutableIntStateOf(0) }
     // Browse's search box shows only after the search button (or while it holds text).
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -512,6 +514,7 @@ fun HomeScreen(
                                         app.ultraviolet.ui.drops.DropsMenuItem { menu = false }
                                         // Background lurk without opening a channel (streak channels first).
                                         if (!guest) AutoLurkMenuItem(autoLurkMenu) { menu = false }
+                                        if (!guest) app.ultraviolet.ui.streaks.WatchStreaksMenuItem(close = { menu = false }, onOpen = { showStreaks = true })
                                         if (!guest) app.ultraviolet.ui.whispers.WhispersMenuItem { menu = false }
                                         if (!guest) app.ultraviolet.ui.shouts.ShoutsMenuItem { menu = false }
                                         app.ultraviolet.ui.downloads.DownloadsMenuItem(close = { menu = false }, onOpen = { showDownloads = true })

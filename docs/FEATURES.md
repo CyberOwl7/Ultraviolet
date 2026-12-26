@@ -395,6 +395,11 @@ of its usual 2,000 lines (up to 8,000 more).
   (WorkManager) notifies once per stream when it's live and you haven't watched 10 minutes of it here. The Lurk
   button (Settings › Watch streak) opens it in lurk mode. How Twitch counts a streak, and whether it counts this
   app's player, isn't documented.
+- **Watch streaks window** (home menu, a channel's streak sheet, Settings › Watch streak; `ui/streaks/`): *Now* lists every streak
+  the app knows of, those to watch or save first, with the longest one there and how close the streak is to it. *History*
+  tells by day when a streak grew (with Twitch's bonus), was missed, saved or ended (`streaks/StreakHistory.kt`); a tap on a
+  channel shows its own. Twitch has no list of streaks and tells nothing about earlier streams, so both start with what the
+  app saw. The last 100 events per channel stay on the phone, in backups too, and go at logout or with *Clear history*.
 - **Watch streaks on Following** (Settings › Watch streak, on; `streaks/StreakStatus.kt`): live cards show
   "kept" (green: Twitch's bonus came or its streak count rose during this stream), "not confirmed" (amber: watched
   here, Twitch silent) or "at risk" (red). With the twitch.tv login the count is read from Twitch (up to 24

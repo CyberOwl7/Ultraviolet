@@ -178,6 +178,7 @@ fun VideoStreakChip(chatVm: ChannelChatViewModel) {
     if (details) {
         StreakSheet(
             points,
+            chatVm.channelId,
             onReminder = picks::reminder,
             onLurkList = picks::lurkList,
             onShare = null,
@@ -226,6 +227,7 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
     if (streakDetails) {
         StreakSheet(
             points,
+            chatVm.channelId,
             onReminder = picks::reminder,
             onLurkList = picks::lurkList,
             onShare = shareable?.let {

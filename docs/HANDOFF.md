@@ -198,6 +198,9 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   by `StreakWorker.missed` (for Missed and for Unconfirmed, so a watch here that didn't count is still saved).
   Assumption, unverified live: the plain query leaves suspended streaks out; the debug line "After the stream in …"
   shows both answers.
+- History for the user (`history_<channel>`, `StreakHistory`, pure): noted by `WatchStreaks.note` inside the same edit that changes
+  the records (`storeCount`, `recordKept`, `recordAfter`); without the key it is made from the older records. `best_` outlives
+  the 100 kept events, `name_` is the channel as last looked up. `records()` feeds the Watch streaks window.
 - Count history: `streak_prev_` = "millis:count" (`streak_prevcount_` from older builds still read).
 - `StreakWorker` (~15 min, plus `runSoon` = unique one-time work appended after a running one, when a background
   lurk or save ends): live streams whose streak is still to keep first, then missed streams (unseen streams adopted by
