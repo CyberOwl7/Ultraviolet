@@ -24,6 +24,13 @@
     <string name="player_menu">Quality and player options</string>
     <string name="refresh_stream">Refresh stream</string>
     <string name="low_latency">Low latency</string>
+    <string name="focus_mode">Focus</string>
+    <string name="focus_mode_summary">Only the video, the chat and what they need: no event bars, stats, pop-ups or notices in chat. Also in the player\'s menu</string>
+    <string name="settings_info_start">Stream info and stats when a channel opens</string>
+    <string name="settings_info_start_summary">Swipe up on the video to fold them away. Swipe further and the event bars go too</string>
+    <string name="fold_start_as_left">As you left them</string>
+    <string name="fold_start_shown">Shown</string>
+    <string name="fold_start_folded">Folded away</string>
     <string name="playback_stats">Latency and stats boxes</string>
     <string name="lurk_mode">Lurk mode</string>
 

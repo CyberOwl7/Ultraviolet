@@ -32,6 +32,8 @@ data class PlaybackPrefs(
     val catchUpSpeed: Float = CatchUp.DEFAULT_MAX_SPEED,
     /** The latency / buffer / speed boxes next to chat. */
     val showStats: Boolean = true,
+    /** The channel screen at its least: no event bars, stats, pop-ups or notices in chat (the player's menu). */
+    val focus: Boolean = false,
     /** Leaving a stream keeps it playing in a small window over the rest of the app. */
     val miniPlayer: Boolean = true,
     /** Lurk mode folds the video away (chat gets the room); audio stays muted either way. */
@@ -88,6 +90,7 @@ class PlaybackSettings @Inject constructor(
     private val lowLatencyKey = booleanPreferencesKey("low_latency")
     private val speedKey = floatPreferencesKey("catch_up_speed")
     private val statsKey = booleanPreferencesKey("show_stats")
+    private val focusKey = booleanPreferencesKey("focus")
     private val miniKey = booleanPreferencesKey("mini_player")
     private val chatInLandscapeKey = booleanPreferencesKey("chat_in_landscape")
     private val lurkCollapseKey = booleanPreferencesKey("lurk_collapses")
@@ -110,6 +113,7 @@ class PlaybackSettings @Inject constructor(
             lowLatency = it[lowLatencyKey] ?: d.lowLatency,
             catchUpSpeed = (it[speedKey] ?: d.catchUpSpeed).coerceIn(1f, CatchUp.MAX_SPEED_LIMIT),
             showStats = it[statsKey] ?: d.showStats,
+            focus = it[focusKey] ?: d.focus,
             miniPlayer = it[miniKey] ?: d.miniPlayer,
             lurkCollapses = it[lurkCollapseKey] ?: d.lurkCollapses,
             chatInLandscape = it[chatInLandscapeKey] ?: d.chatInLandscape,
@@ -134,6 +138,7 @@ class PlaybackSettings @Inject constructor(
 
     /** A new install: no stats boxes under the video, unless that was already chosen. */
     suspend fun startWithoutStats() = context.playbackSettings.edit { if (statsKey !in it) it[statsKey] = false }
+    suspend fun setFocus(on: Boolean) = context.playbackSettings.edit { it[focusKey] = on }
     suspend fun setChatInLandscape(on: Boolean) = context.playbackSettings.edit { it[chatInLandscapeKey] = on }
     suspend fun setMiniPlayer(on: Boolean) = context.playbackSettings.edit { it[miniKey] = on }
     suspend fun setVolume(volume: Float) = context.playbackSettings.edit { it[volumeKey] = StreamLevel.clamp(volume) }

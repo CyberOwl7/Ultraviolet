@@ -1,5 +1,12 @@
 package app.ultraviolet.ui.channel
 
+import app.ultraviolet.ui.chat.GlidingColumn
+import app.ultraviolet.settings.FoldPart
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.ScrollState
 import androidx.activity.compose.BackHandler
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
@@ -220,14 +227,33 @@ fun ChannelScreen(
     }
     // Stream info: folded/unfolded by swipes on it and on the player, remembered (StreamInfoSwipes). In landscape the
     // title shows and hides with the player controls; the stats above the chat fold the same way as in portrait.
-    val portraitInfo = rememberStreamInfoState(landscape = false)
-    val landscapeInfo = rememberStreamInfoState(landscape = true)
-    val landscapeStats = landscape && prefs.chatInLandscape && prefs.showStats && ready
+    // A swipe that goes on folds the event bars over the chat too, or first where it starts on them (FoldDrag).
+    val focus = prefs.focus
+    val showStats = prefs.showStats && !focus
+    val portraitInfo = rememberFoldState(FoldPart.Info, state.login, vm.folds, focus)
+    val landscapeInfo = rememberFoldState(FoldPart.LandscapeStats, state.login, vm.folds, focus)
+    val bars = rememberFoldState(FoldPart.Bars, state.login, vm.folds, focus)
+    val landscapeStats = landscape && prefs.chatInLandscape && showStats && ready
     // Lurking with the video folded away: a slim bar in its place, chat gets the room (in landscape too).
     val lurkCollapsed = choices.lurking && prefs.lurkCollapses && !inPip
     val videoSwipes = uiPrefs.videoSwipes
+    // Wide windows (below) have the info and the chat side by side: each folds by itself.
+    val window = LocalWindowInfo.current.containerDpSize
+    val sideBySide = !landscape && !lurkCollapsed && isWide(window.width, window.height)
+    val info = when {
+        !landscape || lurkCollapsed -> portraitInfo
+        landscapeStats -> landscapeInfo
+        else -> null
+    }
+    val notch = with(LocalDensity.current) { FOLD_NOTCH.toPx() }
+    // In focus the bars stay away altogether.
+    val barsMove = !focus && (!landscape || prefs.chatInLandscape || lurkCollapsed)
+    val infoDrag = remember(info, bars, barsMove, sideBySide, notch) {
+        if (info != null) FoldDrag(info, bars.takeIf { barsMove && !sideBySide }, notch) else if (barsMove) FoldDrag(bars, null, notch) else null
+    }
+    val barsDrag = remember(info, bars, sideBySide, notch) { FoldDrag(bars, info.takeIf { !sideBySide }, notch) }
     val swipes = rememberPlayerSwipes(
-        info = if (!landscape) portraitInfo else if (landscapeStats) landscapeInfo else null,
+        info = infoDrag,
         minimize = minimize,
         canMinimize = canMinimize,
         onMinimize = onMinimize,
@@ -259,6 +285,8 @@ fun ChannelScreen(
                 onLowLatency = { vm.setLowLatency(it) },
                 onShowStats = { vm.setShowStats(it) },
                 onLurk = vm::setLurking,
+                focus = focus,
+                onFocus = { vm.setFocus(it) },
                 savedQuality = savedQuality,
                 onQuality = { vm.saveQuality(it) },
                 onMultiView = { vm.addToMultiView(openMultiView) },
@@ -277,7 +305,7 @@ fun ChannelScreen(
                         insets = WindowInsets.displayCutout.only(if (prefs.chatInLandscape) WindowInsetsSides.Start else WindowInsetsSides.Horizontal),
                     ) {
                         // Tags, follow, go-live bell and the channel menu, as under the title in portrait.
-                        Column {
+                        if (!focus) Column {
                             ChannelExtrasRow(state.user, state.stream, vm::onFollowChanged, overVideo = true)
                             // The bar under the player (and its streak chip) isn't shown with chat hidden: the chip comes here.
                             if (!prefs.chatInLandscape) {
@@ -291,7 +319,7 @@ fun ChannelScreen(
             } else {
                 null
             },
-            bottomOverlay = { DropPopupBar() }, // the drop this stream earns (twitch.tv login)
+            bottomOverlay = { if (!focus) DropPopupBar() }, // the drop this stream earns (twitch.tv login)
             onSwitch = { switching = true },
             panel = { StreamSwitcherPanel(switching && landscape && !inPip, state.login, state.stream, onDismiss = { switching = false }) },
             panelOpen = switching && landscape,
@@ -302,7 +330,7 @@ fun ChannelScreen(
     val latestPlayerBox by rememberUpdatedState(playerBoxContent)
     val playerBox = remember { movableContentOf { modifier: Modifier -> latestPlayerBox(modifier) } }
     val infoBoxes = @Composable {
-        if (prefs.showStats && ready) LiveInfoBoxes(stats, onJumpToLive = vm::jumpToLive)
+        if (showStats && ready) LiveInfoBoxes(stats, onJumpToLive = vm::jumpToLive)
     }
     val inputBounds = remember { ChatInputBounds() }
     val focusManager = LocalFocusManager.current
@@ -314,8 +342,8 @@ fun ChannelScreen(
     }
     // Title, extras row and info boxes, foldable by a swipe up (portrait and lurk layouts).
     val streamInfo = @Composable {
-        CollapsibleStreamInfo(
-            portraitInfo,
+        Foldable(
+            portraitInfo, infoDrag ?: barsDrag,
             peek = { StreamInfoPeek(state.stream?.title?.ifBlank { null } ?: title, onExpand = { portraitInfo.animateTo(true) }) },
         ) {
             Column(Modifier.fillMaxWidth().animateContentSize(Motion.move())) {
@@ -334,8 +362,18 @@ fun ChannelScreen(
         }
     }
     // Chat banners (Shared Chat, polls, ...) grow and shrink instead of pushing the chat in one jump.
-    val chatBanners = @Composable {
-        Column(Modifier.fillMaxWidth().animateContentSize(Motion.move())) { app.ultraviolet.ui.live.LiveStreamBanners(vm); ChatBanners(chatVm, vm) }
+    val chatBanners = @Composable { scroll: ScrollState ->
+        GlidingColumn { app.ultraviolet.ui.live.LiveStreamBanners(vm) }
+        // More banners than fit scroll (ChatStack): then swipes on them do that, and the others fold them.
+        val swipes by remember(scroll, bars) { derivedStateOf { scroll.maxValue == 0 || bars.fraction < 1f } }
+        ChatBanners(chatVm, vm, focus = focus) { content ->
+            Foldable(
+                bars, barsDrag, peek = { EventBarsPeek(onExpand = { bars.animateTo(true) }) }, swipes = swipes,
+                // Under the folded stream info its strip is there for both.
+                peekShown = { if (focus) 0f else if (sideBySide) 1f else info?.fraction ?: 1f },
+                content = content,
+            )
+        }
     }
     // The chat, its mod bar and input: the same in every layout but for what sits above it and the text size.
     // Typing: the keyboard takes the lower half, so the stream info, chat banners and pinned message fold away (kept,
@@ -347,10 +385,10 @@ fun ChannelScreen(
             top = { Box(Modifier.foldedAway(typing)) { top() } },
             // The moderator's pinned message sits above the chat with the other banners, not over it, so it never
             // hides the top lines or "Load earlier messages".
-            banners = {
+            banners = { scroll ->
                 Column(Modifier.fillMaxWidth().foldedAway(typing)) {
                     PinnedMessageBanner(modVm)
-                    chatBanners()
+                    chatBanners(scroll)
                 }
             },
         ) {
@@ -358,7 +396,7 @@ fun ChannelScreen(
                 vm.lines, badges, if (chatVm.loggedIn) vm::replyTo else null, Modifier.fillMaxSize().nestedScroll(showInput), fontSize = fontSize, mod = modHooks, decor = decor,
                 earlier = earlier, onLoadEarlier = vm::loadEarlier,
                 // Rewards and Bits & subs over the chat, clear of its newest lines (the points bar keeps its own).
-                overlay = { roomBelow -> FloatingChatButtons(chatVm, roomBelow, hidden = typing) },
+                overlay = { roomBelow -> FloatingChatButtons(chatVm, roomBelow, hidden = typing || focus) },
             )
             ModSnackbarHost(modVm.snackbar, Modifier.align(Alignment.BottomCenter))
         }
@@ -385,7 +423,7 @@ fun ChannelScreen(
             lurkCollapsed -> Column(Modifier.fillMaxSize()) {
                 Column(Modifier.splitCard(fromTop = true).fillMaxWidth().background(surface).statusBarsPadding()) {
                     LurkBar(title, onStop = { vm.setLurking(false) })
-                    DropPopupBar()
+                    if (!focus) DropPopupBar()
                 }
                 Column(Modifier.splitCard(fromTop = false).weight(1f).fillMaxWidth().background(surface).navigationBarsPadding().imePadding()) {
                     chatPane(streamInfo, 14.sp)
@@ -398,8 +436,8 @@ fun ChannelScreen(
                         Column(Modifier.navigationBarsPadding().imePadding().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End))) {
                             chatPane({
                                 if (landscapeStats) {
-                                    CollapsibleStreamInfo(
-                                        landscapeInfo,
+                                    Foldable(
+                                        landscapeInfo, infoDrag ?: barsDrag,
                                         peek = { StreamInfoPeek(stringResource(R.string.info_stats_peek), onExpand = { landscapeInfo.animateTo(true) }) },
                                     ) { infoBoxes() }
                                 }
@@ -411,7 +449,7 @@ fun ChannelScreen(
             // Unfolded foldables and other wide windows about as high as wide: video and stream info on the left, chat
             // beside them (as in landscape), instead of a phone's column with a wide, short chat. A tablet held
             // upright is high enough for that column, where the video gets the whole width and no room stays empty.
-            maxWidth >= WIDE_MIN_WIDTH && maxHeight < maxWidth * TALL_RATIO -> Row(Modifier.fillMaxSize()) {
+            isWide(maxWidth, maxHeight) -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.splitCard(fromTop = true).weight(1f).fillMaxHeight().background(surface).statusBarsPadding().navigationBarsPadding()) {
                     Box(Modifier.fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
                         playerBox(Modifier.heightIn(max = wideVideoMax).aspectRatio(16f / 9f))
@@ -511,11 +549,15 @@ private val LANDSCAPE_CHAT_WIDTH = 340.dp
 private val WIDE_MIN_WIDTH = 600.dp
 /** ... unless the window is this much higher than wide (a tablet held upright). */
 private const val TALL_RATIO = 1.4f
+private fun isWide(width: Dp, height: Dp) = width >= WIDE_MIN_WIDTH && height < width * TALL_RATIO
 private val WIDE_CHAT_WIDTH = 400.dp
 /** The most of the height the video takes in that layout (the stream info goes under it). */
 private const val WIDE_VIDEO_MAX_FRACTION = 0.7f
 /** The most of the width the landscape chat panel takes. */
 private const val LANDSCAPE_CHAT_MAX_FRACTION = 0.42f
+
+/** Between folding the stream info and the event bars with one swipe: this much further. */
+private val FOLD_NOTCH = 24.dp
 
 /** Height of the extras row (ui/channelextras), kept while it waits for the channel. */
 private val EXTRAS_ROW = 44.dp
@@ -527,13 +569,14 @@ private val EXTRAS_ROW = 44.dp
  * most [BANNERS_MAX_FRACTION] of the space under the stream info and scroll beyond that; the chat list gets the rest.
  */
 @Composable
-private fun ColumnScope.ChatStack(top: @Composable () -> Unit, banners: @Composable () -> Unit, chat: @Composable BoxScope.() -> Unit) {
+private fun ColumnScope.ChatStack(top: @Composable () -> Unit, banners: @Composable (ScrollState) -> Unit, chat: @Composable BoxScope.() -> Unit) {
     Column(Modifier.weight(1f).fillMaxWidth()) {
         top()
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val bannersMax = maxHeight * BANNERS_MAX_FRACTION
+            val scroll = rememberScrollState()
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().heightIn(max = bannersMax).verticalScroll(rememberScrollState())) { banners() }
+                Box(Modifier.fillMaxWidth().heightIn(max = bannersMax).verticalScroll(scroll)) { banners(scroll) }
                 Box(Modifier.weight(1f).fillMaxWidth(), content = chat)
             }
         }

@@ -1,5 +1,8 @@
 package app.ultraviolet.ui.channel
 
+import app.ultraviolet.playback.notesToTell
+import app.ultraviolet.playback.StreamNote
+import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.language.EnglishTexts
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
@@ -307,7 +310,7 @@ class ChatReducerTest {
 
     @Test fun `connection status and backfill notes`() = EnglishTexts.use {
         val system = mutableListOf<String>()
-        val feed = ChatFeed(lines) { text, _ -> system += text }
+        val feed = ChatFeed(lines) { text, _ -> system += text }.also { it.joinNotes = true }
         feed.apply(ChatEvent.Connected)
         assertEquals(ChatStatus.Connected, feed.status.value)
         feed.apply(ChatEvent.Reconnecting("Network lost"))
@@ -325,7 +328,7 @@ class ChatReducerTest {
 
     @Test fun `back after chat was let go in the background, it says so and that it is connected again`() = EnglishTexts.use {
         val system = mutableListOf<String>()
-        val feed = ChatFeed(lines) { text, _ -> system += text }
+        val feed = ChatFeed(lines) { text, _ -> system += text }.also { it.joinNotes = true }
         feed.apply(ChatEvent.Connected)
         feed.letGo()
         assertTrue(feed.status.value is ChatStatus.Reconnecting)
@@ -336,5 +339,63 @@ class ChatReducerTest {
             listOf("Connected to chat", "Chat disconnected while the app was in the background", "Reconnected to chat", "1 missed message filled in"),
             system,
         )
+    }
+
+    @Test fun `opening a chat says nothing unless asked, a lost connection does`() = EnglishTexts.use {
+        val system = mutableListOf<String>()
+        val feed = ChatFeed(lines) { text, _ -> system += text }
+        feed.show(ChatDisplayPrefs())
+        feed.apply(ChatEvent.Connected)
+        assertEquals(emptyList<String>(), system)
+        feed.apply(ChatEvent.Reconnecting("Network lost"))
+        feed.apply(ChatEvent.Connected)
+        assertEquals(listOf("Chat disconnected (Network lost); reconnecting…", "Reconnected to chat"), system)
+
+        // Each kind by its own switch; problems and what became of the user's own message always show.
+        system.clear()
+        feed.show(ChatDisplayPrefs(connectionNotes = false, roomNotes = false))
+        feed.apply(ChatEvent.Reconnecting("Network lost"))
+        feed.apply(ChatEvent.Connected)
+        feed.apply(ChatEvent.Backfill(listOf(ChatEvent.Message(msg("x")))))
+        feed.letGo()
+        feed.apply(ChatEvent.Info("Slow mode", slowSeconds = 30))
+        feed.apply(ChatEvent.ChatCleared)
+        assertEquals(emptyList<String>(), system)
+        feed.apply(ChatEvent.Info("Your message is held"))
+        feed.apply(ChatEvent.Problem("Refused"))
+        assertEquals(listOf("Your message is held", "Refused"), system)
+    }
+
+    @Test fun `without subs and raids, announcements and what was written with a sub stay`() {
+        val feed = ChatFeed(lines) { _, _ -> }
+        feed.show(ChatDisplayPrefs(chatNotices = false))
+        val resub = msg("r1", text = "still here", at = "2026-11-25T10:00:10Z")
+        feed.apply(notice("n1", NoticeCategory.RAID, "2026-11-25T10:00:00Z"))
+        assertEquals(listOf("r1"), feed.apply(notice("n2", NoticeCategory.RESUB, "2026-11-25T10:00:10Z", resub)).map { it.id })
+        feed.apply(notice("n3", NoticeCategory.ANNOUNCEMENT, "2026-11-25T10:00:20Z", msg("a1")))
+        feed.apply(ChatEvent.Message(resub)) // the same message again: once
+        assertEquals(listOf("m:r1", "n:n3"), lines.map { it.key })
+
+        // Among the earlier messages too, each once (two lines with one key crash the list).
+        lines.clear()
+        val fresh = ChatFeed(lines) { _, _ -> }.also { it.show(ChatDisplayPrefs(chatNotices = false)) }
+        val block = fresh.freshWithNotices(fresh.pastLines(listOf(resub to false)) { it }, listOf(notice("n2", NoticeCategory.RESUB, "2026-11-25T10:00:10Z", resub)))
+        assertEquals(listOf("m:r1"), block.map { it.key })
+    }
+
+    @Test fun `focus leaves the messages, announcements and problems`() {
+        val focused = ChatDisplayPrefs(joinNotes = true).focused()
+        assertEquals(NoticeCategory.Group.entries.toSet(), focused.hiddenEventGroups)
+        assertFalse(focused.joinNotes || focused.connectionNotes || focused.roomNotes || focused.redemptionLines)
+    }
+
+    @Test fun `how the stream plays is told when it changed`() {
+        val adFree = StreamNote("Ad-free")
+        val refused = StreamNote("Log in again", important = true)
+        assertEquals(listOf(refused), notesToTell(listOf(adFree, refused), before = null, onJoin = false, focus = false))
+        assertEquals(listOf(adFree), notesToTell(listOf(adFree), before = null, onJoin = true, focus = false))
+        assertEquals(emptyList<StreamNote>(), notesToTell(listOf(adFree), before = setOf("Ad-free"), onJoin = false, focus = false))
+        assertEquals(listOf(adFree), notesToTell(listOf(adFree), before = emptySet(), onJoin = false, focus = false))
+        assertEquals(listOf(refused), notesToTell(listOf(adFree, refused), before = emptySet(), onJoin = true, focus = true))
     }
 }

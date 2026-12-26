@@ -183,6 +183,16 @@
     <string name="shared_marker_avatar">Channel picture</string>
     <string name="shared_marker_name">Channel name</string>
     <string name="shared_marker_none">Not marked</string>
+    <string name="settings_chat_notices">Subs, gifts and raids in chat</string>
+    <string name="settings_chat_notices_summary">Also watch streaks, badges and shoutouts. Off: only announcements, and what people wrote with their sub</string>
+    <string name="settings_redemption_lines">Redeemed rewards in chat</string>
+    <string name="settings_redemption_lines_summary">Channel point rewards and power-ups redeemed without a message</string>
+    <string name="settings_join_notes">Notes when you open a chat</string>
+    <string name="settings_join_notes_summary">\"Joining chat\", \"Connected to chat\" and whether the stream plays without ads. Off: only what changes later</string>
+    <string name="settings_connection_notes">Connection notes while you\'re in a chat</string>
+    <string name="settings_connection_notes_summary">Chat disconnected, reconnected, and missed messages filled in. The bar over the chat shows a lost connection either way</string>
+    <string name="settings_room_notes">Chat mode notes</string>
+    <string name="settings_room_notes_summary">Slow mode, followers-only and the like, Shared Chat, and chat cleared by a moderator</string>
     <string name="settings_event_cards">Event cards</string>
     <string name="settings_me_style">/me messages</string>
     <string name="settings_me_style_summary">How the text of a /me message looks</string>

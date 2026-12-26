@@ -19,10 +19,16 @@ class EventPrefs @Inject constructor(@ApplicationContext private val context: Co
     enum class Kind(internal val key: String) {
         /** Twitch's own events: the gift sub levels and the bars of the event book. */
         Events("events"),
+        /** Hype trains, also one about to start. */
+        Trains("trains"),
+        /** Polls and predictions. */
+        Polls("polls"),
         Leaderboards("leaderboards"),
         /** The streamer's goals and charity drives. */
         Goals("goals"),
         Sponsors("sponsors"),
+        /** The pinned message, where the viewer isn't a moderator (they have their own). */
+        Pins("pins"),
         Extensions("extensions"),
     }
 

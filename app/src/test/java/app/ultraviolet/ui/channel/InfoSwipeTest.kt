@@ -1,5 +1,8 @@
 package app.ultraviolet.ui.channel
 
+import app.ultraviolet.settings.PanelFolds
+import app.ultraviolet.settings.FoldStart
+import app.ultraviolet.settings.FoldPart
 import app.ultraviolet.ui.channel.InfoSwipe.Target
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,10 +10,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.coroutines.CoroutineScope
-import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Job
 
 class InfoSwipeTest {
     private val fling = 1000f
+
+    /** Already cancelled, so nothing is animated: a test has no frame clock, and only where a part settles counts here. */
+    private val stopped = CoroutineScope(Job().apply { cancel() })
 
     @Test fun `settles at the nearer end without a flick`() {
         assertTrue(InfoSwipe.settle(0.6f, 0f, fling))
@@ -50,18 +56,95 @@ class InfoSwipeTest {
         assertEquals(false, InfoSwipe.vertical(-9f, 2f, slop))
     }
 
+    private fun part(shown: Boolean, height: Float) = FoldState(stopped, shown) {}.also { it.range = height }
+
     @Test fun `the info follows the finger within its range`() {
-        val state = StreamInfoState(CoroutineScope(EmptyCoroutineContext), shown = true) {}
-        state.range = 200f
-        state.dragBy(-50f)
-        assertEquals(0.75f, state.fraction, 0.0001f)
-        state.dragBy(-500f)
-        assertEquals(0f, state.fraction, 0f)
-        state.dragBy(1000f)
-        assertEquals(1f, state.fraction, 0f)
-        // A zero height can't divide by zero.
-        state.range = 0f
-        state.dragBy(-1f)
-        assertEquals(0f, state.fraction, 0f)
+        val info = part(shown = true, height = 200f)
+        val drag = FoldDrag(info, null, notch = 20f)
+        drag.start()
+        drag.dragBy(-50f)
+        assertEquals(0.75f, info.fraction, 0.0001f)
+        drag.dragBy(-500f)
+        assertEquals(0f, info.fraction, 0f)
+        // Back at once, without the way the finger went too far.
+        drag.dragBy(50f)
+        assertEquals(0.25f, info.fraction, 0.0001f)
+        // Nothing in it: it stays as it is.
+        info.range = 0f
+        drag.start()
+        drag.dragBy(-10f)
+        assertEquals(0.25f, info.fraction, 0.0001f)
+        assertNull(drag.most)
+    }
+
+    @Test fun `a swipe that goes on takes the other part as well`() {
+        val info = part(shown = true, height = 100f)
+        val bars = part(shown = true, height = 50f)
+        val drag = FoldDrag(info, bars, notch = 20f)
+        drag.start()
+        drag.dragBy(-110f) // the info is gone, the finger rests in between
+        assertEquals(0f, info.fraction, 0f)
+        assertEquals(1f, bars.fraction, 0f)
+        drag.dragBy(-35f)
+        assertEquals(0.5f, bars.fraction, 0.0001f)
+        drag.dragBy(-100f)
+        assertEquals(0f, bars.fraction, 0f)
+        // The same finger back down: the bars first, then the info.
+        drag.dragBy(50f)
+        assertEquals(1f, bars.fraction, 0.0001f)
+        assertEquals(0f, info.fraction, 0.0001f)
+        drag.dragBy(70f)
+        assertEquals(0.5f, info.fraction, 0.0001f)
+    }
+
+    @Test fun `both come back in two steps, the part at hand first`() {
+        val info = part(shown = false, height = 100f)
+        val bars = part(shown = false, height = 50f)
+        val drag = FoldDrag(info, bars, notch = 20f)
+        assertEquals(0f, drag.most!!, 0f)
+        drag.start()
+        drag.dragBy(100f)
+        assertEquals(1f, info.fraction, 0f)
+        assertEquals(0f, bars.fraction, 0f)
+        drag.dragBy(70f)
+        assertEquals(1f, bars.fraction, 0f)
+    }
+
+    @Test fun `with the first part folded already, the other one moves at once`() {
+        val info = part(shown = false, height = 100f)
+        val bars = part(shown = true, height = 50f)
+        FoldDrag(info, bars, notch = 20f).run { start(); dragBy(-25f) }
+        assertEquals(0f, info.fraction, 0f)
+        assertEquals(0.5f, bars.fraction, 0.0001f)
+        // No bars now: only the info counts.
+        bars.range = 0f
+        assertEquals(0f, FoldDrag(info, bars, notch = 20f).most!!, 0f)
+    }
+
+    @Test fun `a flick folds only the part the finger was on`() {
+        val settled = ArrayList<String>()
+        fun named(name: String, height: Float) = FoldState(stopped, true) { settled += "$name $it" }.also { it.range = height }
+        val drag = FoldDrag(named("info", 100f), named("bars", 50f), notch = 20f)
+        drag.start()
+        drag.dragBy(-30f)
+        drag.settle(-3000f, fling)
+        assertEquals(listOf("info false"), settled)
+        settled.clear()
+        // On to the bars and flicked back down: they come back, the info stays folded.
+        val second = FoldDrag(named("info", 100f), named("bars", 50f), notch = 20f)
+        second.start()
+        second.dragBy(-140f)
+        second.settle(3000f, fling)
+        assertEquals(listOf("bars true", "info false"), settled)
+    }
+
+    @Test fun `how a part is when a channel opens`() {
+        val left = PanelFolds.Stored(folded = setOf(FoldPart.Bars))
+        assertTrue(left.opensShown(FoldPart.Info))
+        assertFalse(left.opensShown(FoldPart.Bars))
+        val set = left.copy(info = FoldStart.Folded, bars = FoldStart.Shown)
+        assertFalse(set.opensShown(FoldPart.Info))
+        assertFalse(set.opensShown(FoldPart.LandscapeStats))
+        assertTrue(set.opensShown(FoldPart.Bars))
     }
 }
