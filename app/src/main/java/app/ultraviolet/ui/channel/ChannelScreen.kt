@@ -319,7 +319,13 @@ fun ChannelScreen(
             } else {
                 null
             },
-            bottomOverlay = { if (!focus) DropPopupBar() }, // the drop this stream earns (twitch.tv login)
+            bottomOverlay = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Over the chat otherwise (LiveStreamBanners).
+                    if (landscape && !prefs.chatInLandscape) app.ultraviolet.ui.live.RaidOverVideo(state.login)
+                    if (!focus) DropPopupBar() // the drop this stream earns (twitch.tv login)
+                }
+            },
             onSwitch = { switching = true },
             panel = { StreamSwitcherPanel(switching && landscape && !inPip, state.login, state.stream, onDismiss = { switching = false }) },
             panelOpen = switching && landscape,
@@ -419,7 +425,10 @@ fun ChannelScreen(
         val wideVideoMax = maxHeight * WIDE_VIDEO_MAX_FRACTION
         val wideChatWidth = minOf(WIDE_CHAT_WIDTH, maxWidth * LANDSCAPE_CHAT_MAX_FRACTION)
         when {
-            inPip -> playerBox(Modifier.fillMaxSize())
+            inPip -> Box(Modifier.fillMaxSize()) {
+                playerBox(Modifier.fillMaxSize())
+                app.ultraviolet.ui.live.RaidInPip(Modifier.align(Alignment.BottomCenter))
+            }
             lurkCollapsed -> Column(Modifier.fillMaxSize()) {
                 Column(Modifier.splitCard(fromTop = true).fillMaxWidth().background(surface).statusBarsPadding()) {
                     LurkBar(title, onStop = { vm.setLurking(false) })
