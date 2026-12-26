@@ -28,7 +28,13 @@ class ChatTextTest {
             messageType = "text", bits = 0, reply = null, sourceChannelId = null, timestamp = "2026-11-27T10:00:00Z", sourceMessageId = null, rewardId = null,
         )
         val (text, inline) = buildMessageText(m, 14.sp, dark = true)
-        assertEquals("look \n[Yes GIF by A]\n nice", text.text)
+        assertEquals("look [Yes GIF by A]nice", text.text)
+        // A paragraph as high as the picture: with chat's line height it would cover the lines above.
+        val line = text.paragraphStyles.single()
+        assertEquals("[Yes GIF by A]", text.text.substring(line.start, line.end))
+        assertEquals(inline.getValue("chatgif:https://g/x.gif").placeholder.height, line.item.lineHeight)
+        // Only a space between two GIFs doesn't make an empty line.
+        assertEquals("[Yes GIF by A][Yes GIF by A]", buildMessageText(m.copy(fragments = listOf(gif, Fragment.Text(" "), gif)), 14.sp, dark = true).first.text)
         assertTrue("chatgif:https://g/x.gif" in inline)
         assertEquals("[Yes GIF by A]", buildMessageText(m.copy(fragments = listOf(gif)), 14.sp, dark = true).first.text)
         app.ultraviolet.emotes.GifPreviews.chatGifs = false

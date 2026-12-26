@@ -21,9 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import app.ultraviolet.twitch.catching
@@ -53,6 +55,15 @@ object GifPreviews {
 }
 
 /**
+ * Appends the inline picture [key] ([alt] in words) on a line of its own, [height] high. Chat's text has a fixed line
+ * height, and a taller picture on such a line covers the lines above it: this makes it a paragraph with its own, which
+ * starts and ends the line by itself (a line break next to it would add an empty line).
+ */
+fun AnnotatedString.Builder.appendOnOwnLine(key: String, alt: String, height: TextUnit) {
+    withStyle(ParagraphStyle(lineHeight = height)) { appendInlineContent(key, alt) }
+}
+
+/**
  * Appends a preview of the first GIF link in [text] (if previews are on and there is one) on a line of its own,
  * [fontSize] × 5 high. Tap it to open the link in the browser.
  */
@@ -60,10 +71,9 @@ fun AnnotatedString.Builder.appendGifPreview(text: String, fontSize: TextUnit, i
     if (!GifPreviews.enabled) return
     val link = GifLinks.find(text).firstOrNull() ?: return
     val key = "gif:${link.link}"
-    append('\n')
-    appendInlineContent(key, link.link)
+    val height = (fontSize.value * PREVIEW_LINES).sp
+    appendOnOwnLine(key, link.link, height)
     inline.getOrPut(key) {
-        val height = (fontSize.value * PREVIEW_LINES).sp
         InlineTextContent(Placeholder((height.value * 1.6f).sp, height, PlaceholderVerticalAlign.TextBottom)) { GifPreview(link) }
     }
 }
@@ -74,10 +84,9 @@ fun AnnotatedString.Builder.appendGifPreview(text: String, fontSize: TextUnit, i
 fun AnnotatedString.Builder.appendChatGif(gif: Fragment.Gif, fontSize: TextUnit, inline: MutableMap<String, InlineTextContent>): Boolean {
     if (!GifPreviews.chatGifs) return false
     val key = "chatgif:${gif.url}"
-    if (length > 0) append('\n')
-    appendInlineContent(key, gif.text.ifEmpty { "GIF" })
+    val height = (fontSize.value * CHAT_GIF_LINES).sp
+    appendOnOwnLine(key, gif.text.ifEmpty { "GIF" }, height)
     inline.getOrPut(key) {
-        val height = (fontSize.value * CHAT_GIF_LINES).sp
         InlineTextContent(Placeholder((height.value * 1.6f).sp, height, PlaceholderVerticalAlign.TextBottom)) { ChatGif(gif) }
     }
     return true
