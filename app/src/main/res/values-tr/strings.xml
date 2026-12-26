@@ -275,6 +275,20 @@
     <string name="websession_page_gift">Yalnızca bu sayfada %1$s olarak giriş yapıldı. Twitch\'in kendi ödeme sayfasıyla abonelik hediye et (birine veya topluluğa); ödeme Twitch\'e gider.</string>
     <string name="websession_page_bits">Yalnızca bu sayfada %1$s olarak giriş yapıldı. Twitch sohbetinin altındaki Bits düğmesine (elmas), sonra Get Bits\'e (Bits al) dokun; ödeme Twitch\'e gider.</string>
 
+    <!-- strings_changelog.xml -->
+    <string name="settings_page_changelog">Değişiklikler</string>
+    <string name="settings_page_changelog_summary">Her sürümdeki yenilikler</string>
+    <string name="changelog_installed">Yüklü</string>
+    <string name="changelog_since">%1$s sürümünden beri</string>
+    <string name="changelog_no_notes">Sendeki sürüm %1$s; kendine ait notları yok.</string>
+    <string name="changelog_show">Değişiklikleri göster</string>
+    <string name="changelog_hide">Değişiklikleri gizle</string>
+    <string name="changelog_added">Eklendi</string>
+    <string name="changelog_changed">Değiştirildi</string>
+    <string name="changelog_removed">Kaldırıldı</string>
+    <string name="changelog_fixed">Düzeltildi</string>
+    <string name="changelog_security">Güvenlik</string>
+
     <!-- strings_chat.xml -->
     <string name="chat_shared_from">Kaynak: %1$s</string>
     <plurals name="chat_gift_recipients">
@@ -441,6 +455,16 @@
     <string name="shared_marker_avatar">Kanal resmi</string>
     <string name="shared_marker_name">Kanal adı</string>
     <string name="shared_marker_none">İşaretsiz</string>
+    <string name="settings_chat_notices">Sohbette abonelikler, hediyeler ve raid\'ler</string>
+    <string name="settings_chat_notices_summary">İzleme serileri, rozetler ve shoutout\'lar da. Kapalı: yalnızca duyurular ve kişilerin abonelikleriyle yazdıkları</string>
+    <string name="settings_redemption_lines">Sohbette kullanılan ödüller</string>
+    <string name="settings_redemption_lines_summary">Mesajsız kullanılan kanal puanı ödülleri ve power-up\'lar</string>
+    <string name="settings_join_notes">Sohbet açılırken çıkan notlar</string>
+    <string name="settings_join_notes_summary">“Sohbete katılınıyor”, “Sohbete bağlandı” ve yayının reklamsız oynayıp oynamadığı. Kapalı: yalnızca sonradan değişenler</string>
+    <string name="settings_connection_notes">Sohbetteyken bağlantı notları</string>
+    <string name="settings_connection_notes_summary">Sohbet bağlantısının kopması, yeniden kurulması ve kaçan mesajların tamamlanması. Sohbetin üstündeki çubuk kopan bağlantıyı her durumda gösterir</string>
+    <string name="settings_room_notes">Sohbet modu notları</string>
+    <string name="settings_room_notes_summary">Yavaş mod, yalnızca takipçiler ve benzerleri, paylaşılan sohbet ve bir moderatörün sohbeti temizlemesi</string>
     <string name="settings_event_cards">Etkinlik kartları</string>
     <string name="settings_me_style">/me mesajları</string>
     <string name="settings_me_style_summary">/me mesajının metni nasıl görünsün</string>
@@ -813,6 +837,8 @@
     <string name="check_moderated_detail">Yönettiğin: %1$d</string>
     <string name="check_mod_tools">Mod araçları</string>
     <string name="check_mod_tools_needed">Sohbet modları, yasaklar, engellenen terimler, yasak kaldırma istekleri, VIP\'ler ve modlar. Kendi kanalın okunarak denendi.</string>
+    <string name="check_user_logs">Moderatörler için kullanıcı kayıtları</string>
+    <string name="check_user_logs_needed">Birinin ne yazdığı ve moderatörlerin ne yaptığı, kullanıcı kartında. Kendi kanalında kendin üzerinde denenir.</string>
     <string name="check_stream_tools">Yayın yöneticisi</string>
     <string name="check_stream_tools_needed">Yayın bilgisi, anketler, tahminler, ödüller ve reklamlar. Kendi kanalın okunarak denendi.</string>
     <string name="check_channel_events">Kanal ve mod olayları</string>
@@ -1271,6 +1297,167 @@
     <string name="suggest_plain_words_summary">Yazdığın her kelimede emote\'lar ve sohbette yazmış kişiler çıkar. Kapalı: yalnızca “:” (emote\'lar) veya “@” (kişiler) sonrasında.</string>
     <string name="suggest_avatars">Kişi önerilerinde avatar</string>
     <string name="suggest_avatars_summary">Kişi önerileri avatarı gösterir; çerçeveleri her zaman renklidir, emote\'larınki değildir.</string>
+
+    <!-- strings_events.xml -->
+    <string name="events_title">Neler oluyor</string>
+    <string name="events_open">Bu kanalda neler oluyor</string>
+    <string name="events_none">Şu anda burada bir şey yok. Twitch\'in etkinlikleri, hedefler, sıralamalar ve sponsorlar burada görünür.</string>
+    <string name="events_page">%1$d / %2$d</string>
+    <string name="events_gift_event">Hediye abonelik etkinliği</string>
+    <string name="events_level">Seviye %1$d</string>
+    <plurals name="events_gifts_left">
+        <item quantity="one">Seviye %2$d için %1$s hediye daha</item>
+        <item quantity="other">Seviye %2$d için %1$s hediye daha</item>
+    </plurals>
+    <string name="events_percent_left">Seviye %2$d yolunun %%%1$d kadarı tamam</string>
+    <string name="events_with_partner">İş birliği: %1$s</string>
+    <string name="events_ends_in">Bitmesine %1$s</string>
+    <string name="events_resets_in">Yeniden başlamasına %1$s</string>
+    <string name="events_next_reward">Sonraki ödül: seviye %1$d</string>
+    <string name="events_all_unlocked">Tüm ödüllerin kilidi açıldı</string>
+    <string name="events_rewards">Hediye verenlere ödüller</string>
+    <string name="events_unlocked">Kilidi açıldı</string>
+    <string name="events_top_gifters">Etkinlikte en çok hediye verenler</string>
+    <string name="events_gift_subs">Abonelik hediye et</string>
+    <string name="events_more">Daha fazla bilgi</string>
+    <string name="events_by_list">Uygulamanın etkinlik listesinden bilgiler</string>
+    <string name="events_board_gifts">En çok hediye verenler</string>
+    <string name="events_board_bits">En çok Bits gönderenler</string>
+    <string name="events_board_clips">En iyi klipler</string>
+    <string name="events_period_day">Bugün</string>
+    <string name="events_period_week">Bu hafta</string>
+    <string name="events_period_month">Bu ay</string>
+    <string name="events_period_all">Tüm zamanlar</string>
+    <plurals name="events_subs">
+        <item quantity="one">%1$s abone</item>
+        <item quantity="other">%1$s abone</item>
+    </plurals>
+    <plurals name="events_bits">
+        <item quantity="one">%1$s Bit</item>
+        <item quantity="other">%1$s Bits</item>
+    </plurals>
+    <plurals name="events_views">
+        <item quantity="one">%1$s görüntüleme</item>
+        <item quantity="other">%1$s görüntüleme</item>
+    </plurals>
+    <string name="events_your_place">Sıran: %1$d (%2$s)</string>
+    <string name="events_cheer">Cheer</string>
+    <string name="events_goals">Hedefler</string>
+    <string name="events_goal_followers">Takipçi hedefi</string>
+    <string name="events_goal_subs">Abonelik hedefi</string>
+    <string name="events_goal_sub_points">Abonelik puanı hedefi</string>
+    <string name="events_goal_new_subs">Yeni abonelik hedefi</string>
+    <string name="events_goal_bits">Bits hedefi</string>
+    <string name="events_goal_other">Hedef</string>
+    <string name="events_goal_progress">%1$s / %2$s</string>
+    <string name="events_goal_reached">Ulaşıldı: %1$s / %2$s</string>
+    <string name="events_sponsor">Sponsor: %1$s</string>
+    <string name="events_sponsor_ad">Reklam. Bu sponsoru kanalda Twitch gösteriyor; Ultraviolet\'in bununla ilgisi yok.</string>
+    <string name="events_sponsor_subs">%1$s burada yeni aboneliklerin bir kısmını ödüyor</string>
+    <string name="events_sponsor_gifts">%1$s burada verilen hediye aboneliklere yenilerini ekliyor</string>
+    <string name="events_sponsor_visit">Sponsorun sayfasını aç</string>
+    <string name="events_charity">Yardım kampanyası: %1$s</string>
+    <string name="events_charity_raised">Toplanan: %1$s / %2$s</string>
+    <string name="train_kappa">Golden Kappa Train · seviye %1$d</string>
+    <string name="train_treasure">Treasure Train · seviye %1$d</string>
+    <string name="train_mythic">Mythic Train · seviye %1$d</string>
+    <string name="train_community">Community Train · seviye %1$d</string>
+    <string name="train_chest">Treasure Chest Train · seviye %1$d</string>
+    <string name="train_shared">Paylaşılan hype train · seviye %1$d</string>
+    <string name="train_soon">Bir hype train başlamak üzere</string>
+    <string name="train_soon_kappa">Bir Golden Kappa Train başlamak üzere</string>
+    <string name="train_soon_treasure">Bir Treasure Train başlamak üzere</string>
+    <string name="train_soon_mythic">Bir Mythic Train başlamak üzere</string>
+    <string name="train_soon_community">Bir Community Train başlamak üzere</string>
+    <string name="train_soon_chest">Bir Treasure Chest Train başlamak üzere</string>
+    <plurals name="train_soon_left">
+        <item quantity="one">%1$d kişinin daha abonelik hediye etmesi veya Cheer göndermesi gerekiyor</item>
+        <item quantity="other">%1$d kişinin daha abonelik hediye etmesi veya Cheer göndermesi gerekiyor</item>
+    </plurals>
+    <plurals name="train_gifts_left">
+        <item quantity="one">Seviye %2$d için %1$s hediye abonelik</item>
+        <item quantity="other">Seviye %2$d için %1$s hediye abonelik</item>
+    </plurals>
+    <string name="train_discount">Seviye %2$d ve sonrası: hediyelerde %%%1$d indirim</string>
+    <string name="train_discount_now">Hediye aboneliklerde şimdi %%%1$d indirim</string>
+    <plurals name="train_community_now">
+        <item quantity="one">%1$d emote sohbetteki birine gidiyor</item>
+        <item quantity="other">%1$d emote sohbettekilere gidiyor</item>
+    </plurals>
+    <string name="train_community_from">Seviye %1$d ve sonrasında sohbettekiler emote alıyor</string>
+    <string name="train_record">Bu kanal için yeni rekor</string>
+    <string name="train_record_near">Bu kanalın rekoruna yakın</string>
+    <string name="train_best">Buradaki rekor: seviye %1$d</string>
+    <string name="train_kappa_note">Katılanlar Golden Kappa emote\'unu alır.</string>
+    <string name="train_mythic_note">Katılanlar 24 saatliğine nadir bir emote kazanabilir.</string>
+    <string name="train_chest_note">Sandık açıldığında herkes bir emote alır.</string>
+    <string name="train_fast">Hızlı mod: daha fazla süre ve ilerleme</string>
+    <string name="train_with">Birlikte: %1$s</string>
+    <string name="train_details">Hype train\'i göster</string>
+    <string name="train_conductors">Kondüktörler</string>
+    <string name="train_conductor_subs">En çok abonelik</string>
+    <string name="train_conductor_bits">En çok Bits</string>
+    <string name="train_rewards">Bu seviye bunlardan birinin kilidini açar</string>
+    <string name="train_total">Şimdiye kadar %1$s puan</string>
+    <string name="settings_events">Twitch etkinlikleri</string>
+    <string name="settings_events_summary">Twitch\'in düzenledikleri için sohbetin üstünde çubuklar, örneğin hediye abonelik seviyeleri. Yeni etkinlikler uygulamaya güncelleme olmadan kendiliğinden gelir</string>
+    <string name="events_unfold">Etkinlik çubuklarını göster</string>
+    <string name="settings_bars_start">Kanal açılırken etkinlik çubukları</string>
+    <string name="settings_bars_start_summary">Katlamak için üzerlerinde veya yayın bilgisinin ötesine yukarı kaydır, geri getirmek için aşağı kaydır</string>
+    <string name="settings_event_trains">Hype train\'ler</string>
+    <string name="settings_event_trains_summary">Sohbetin üstünde hype train\'ler, başlamak üzere olan da</string>
+    <string name="settings_event_polls">Anketler ve tahminler</string>
+    <string name="settings_event_polls_summary">Sohbetin üstünde, onlara katıldığın yerde</string>
+    <string name="settings_event_pins">Sabitlenen mesaj</string>
+    <string name="settings_event_pins_summary">Sohbetin üstünde. Moderatörler onu her zaman görür</string>
+    <string name="settings_event_boards">Sıralamalar</string>
+    <string name="settings_event_boards_summary">Kanalın en çok hediye verenleri, en çok Bits gönderenleri ve en iyi klipleri, sohbetinin üstünde</string>
+    <string name="settings_event_goals">Hedefler ve yardım kampanyaları</string>
+    <string name="settings_event_goals_summary">Yayıncının takipçi, abonelik ve Bits hedefleri ile yardım kampanyaları</string>
+    <string name="settings_event_sponsors">Sponsorlar</string>
+    <string name="settings_event_sponsors_summary">Twitch\'in kanalda gösterdiği sponsorlar</string>
+    <string name="settings_extensions">Uzantılar</string>
+    <string name="settings_extensions_summary">Kanalın Twitch uzantılarını uygulamada açar (sesli uyarılar ve istatistikler gibi, başkalarının yaptığı küçük sayfalar)</string>
+    <string name="check_events">Kanallardaki etkinlikler</string>
+    <string name="check_events_needed">Etkinlik çubukları, sıralamalar, hedefler, sponsorlar</string>
+    <string name="check_events_charity">Yardım kampanyası</string>
+    <string name="check_hype_trains">Hype train ayrıntıları</string>
+    <string name="check_hype_trains_needed">Hype train türleri, kondüktörleri ve ödülleri</string>
+    <string name="check_event_list">Etkinlik listesi</string>
+    <string name="check_event_list_needed">Uygulama güncellemesi olmadan yeni etkinlikler (GitHub\'dan)</string>
+    <string name="check_event_list_detail">Kayıt: %1$d</string>
+    <string name="check_extensions">Uzantılar</string>
+    <string name="check_extensions_needed">Bir kanalın uzantılarını açma</string>
+    <string name="check_change_extension_bits">Bir uzantıda Bits kullanma</string>
+    <string name="check_change_extension_identity">Bir uzantıya kim olduğunu söyleme</string>
+
+    <!-- strings_extensions.xml -->
+    <string name="ext_title">Uzantılar</string>
+    <string name="ext_open">Bu kanalın uzantıları</string>
+    <plurals name="ext_count">
+        <item quantity="one">%1$d uzantı</item>
+        <item quantity="other">%1$d uzantı</item>
+    </plurals>
+    <string name="ext_note">Yayıncının eklediği, başkalarının yaptığı küçük sayfalar. Sen söylemedikçe kim olduğunu bilmezler.</string>
+    <string name="ext_by">Yapan: %1$s</string>
+    <string name="ext_overlay">Bilgisayarda videonun üzerinde durmak için yapıldı, bu yüzden burada tuhaf görünebilir</string>
+    <string name="ext_starting">Başlatılıyor: %1$s…</string>
+    <string name="ext_silent">Bu uzantı yanıt vermiyor. Telefonlarda çalışmıyor olabilir.</string>
+    <string name="ext_unsupported">Telefonundaki Android System WebView uzantılar için çok eski. Onu güncelle veya uzantıyı Twitch\'in web sitesinde aç.</string>
+    <string name="ext_on_twitch">Twitch\'in web sitesinde aç</string>
+    <string name="ext_other">Diğer uzantılar</string>
+    <string name="ext_follow_title">Takip edilsin mi: %1$s?</string>
+    <string name="ext_follow_text">%1$s uzantısı bu kanalı takip etmeni istiyor.</string>
+    <string name="ext_bits_title">%1$s Bits kullanılsın mı?</string>
+    <string name="ext_bits_text">%1$s, “%3$s” için %2$s Bits istiyor. Kullandığın Bits geri verilemez.</string>
+    <string name="ext_bits_balance">%1$s Bits\'in var.</string>
+    <string name="ext_bits_button">%1$s Bits kullan</string>
+    <string name="ext_share_title">Uzantıya kim olduğun söylensin mi?</string>
+    <string name="ext_share_text">%1$s Twitch kullanıcı kimliğini istiyor. Yapan kişi o zaman herkese açık profilini görebilir. Bunu Twitch\'in web sitesinde, ayarlardaki Bağlantılar bölümünden geri alabilirsin.</string>
+    <string name="ext_share_button">Söyle</string>
+    <string name="ext_need_login">Bits için uygulamada twitch.tv\'ye giriş yapmış olman gerekir</string>
+    <string name="ext_failed">Twitch tarafında işe yaramadı</string>
+    <string name="ext_refused">Twitch reddetti: %1$s</string>
 
     <!-- strings_floating.xml -->
     <string name="floating_rewards">Ödüller</string>
@@ -1798,6 +1985,110 @@
     <string name="mod_suspicion_failed">Bu değiştirilemedi</string>
     <string name="mod_error_needs_login">bunun için girişinde henüz olmayan bir izin gerekir; izin vermek için bir kez yeniden giriş yap</string>
 
+    <!-- strings_mod_view.xml -->
+    <string name="mod_turn_on">Aç</string>
+    <string name="mod_turn_off">Kapat</string>
+    <string name="mod_change">Değiştir</string>
+    <string name="mod_tap_again">Tekrar dokun</string>
+    <string name="mod_ask_shield_on">%1$s için kalkan modu açılsın mı?</string>
+    <string name="mod_ask_shield_on_text">Biri kalkan modunu kapatana kadar kanalın en sıkı sohbet ayarları hemen herkes için geçerli olur.</string>
+    <string name="mod_ask_shield_off">%1$s için kalkan modu kapatılsın mı?</string>
+    <string name="mod_ask_shield_off_text">Sohbet her zamanki ayarlarına döner. Bu bir saldırıysa bittiğinden emin ol.</string>
+    <string name="mod_ask_subs_on">%1$s sohbetinde yalnızca aboneler yazabilsin mi?</string>
+    <string name="mod_ask_subs_on_text">Biri kapatana kadar diğer herkes yalnızca okuyabilir.</string>
+    <string name="mod_ask_subs_off">%1$s için yalnızca aboneler modu kapatılsın mı?</string>
+    <string name="mod_ask_subs_off_text">Başka bir mod engellemedikçe herkes yeniden yazabilir.</string>
+    <string name="mod_ask_emotes_on">%1$s sohbetinde yalnızca emote\'lara izin verilsin mi?</string>
+    <string name="mod_ask_emotes_on_text">Biri kapatana kadar Twitch kelime içeren mesajları reddeder.</string>
+    <string name="mod_ask_emotes_off">%1$s için yalnızca emote modu kapatılsın mı?</string>
+    <string name="mod_ask_emotes_off_text">Kelime içeren mesajlara yeniden izin verilir.</string>
+    <string name="mod_ask_unique_on">%1$s için benzersiz sohbet açılsın mı?</string>
+    <string name="mod_ask_unique_on_text">Twitch az önce yazılanı tekrarlayan mesajları reddeder.</string>
+    <string name="mod_ask_unique_off">%1$s için benzersiz sohbet kapatılsın mı?</string>
+    <string name="mod_ask_unique_off_text">Tekrarlanan mesajlara yeniden izin verilir.</string>
+    <string name="mod_ask_slow_on">%1$s için yavaş mod açılsın mı?</string>
+    <string name="mod_ask_slow_on_text">Herkes iki mesaj arasında beklemek zorunda: %1$s.</string>
+    <string name="mod_ask_slow_off">%1$s için yavaş mod kapatılsın mı?</string>
+    <string name="mod_ask_slow_off_text">Herkes yeniden istediği sıklıkta yazabilir.</string>
+    <string name="mod_ask_followers_on">%1$s sohbetinde yalnızca takipçiler yazabilsin mi?</string>
+    <string name="mod_ask_followers_on_text">En az şu kadar süredir takip ediyor olmalılar: %1$s.</string>
+    <string name="mod_ask_followers_any_text">Takip eden herkes, ne zamandan beri olursa olsun, yazabilir.</string>
+    <string name="mod_ask_followers_off">%1$s için yalnızca takipçiler modu kapatılsın mı?</string>
+    <string name="mod_ask_followers_off_text">Takip etmeyenler yeniden yazabilir.</string>
+    <string name="mod_ask_lockdown">%1$s sohbeti kilitlensin mi?</string>
+    <string name="mod_ask_lockdown_text">Yalnızca emote\'lar ve yalnızca bir süredir takip edenlerden (en az %1$s). Bunu istediğin zaman kaldırabilirsin.</string>
+    <string name="mod_ask_lift">%1$s sohbetinin kilidi kaldırılsın mı?</string>
+    <string name="mod_ask_lift_text">Sohbet modları önceki hâline döner.</string>
+    <string name="mod_ask_clear">%1$s sohbetinin tamamı temizlensin mi?</string>
+    <string name="mod_ask_clear_text">Tüm mesajlar bütün izleyiciler için kaybolur. Bu geri alınamaz.</string>
+    <string name="mod_clear_chat">Sohbeti temizle</string>
+    <string name="mod_ask_delete">Bu mesaj silinsin mi?</string>
+    <string name="mod_ask_delete_text">%1$s: “%2$s”</string>
+    <string name="mod_ask_timeout">%1$s için zaman aşımı uygulansın mı (%2$s)?</string>
+    <string name="mod_ask_timeout_text">Süre bitene kadar yazamaz ve son mesajları kaybolur.</string>
+    <string name="mod_ask_unban_text">Hemen yeniden yazabilir. Bu, zaman aşımını da bitirir.</string>
+    <string name="mod_ask_unpin">Mesajın sabitlemesi kaldırılsın mı?</string>
+    <string name="mod_ask_unpin_text">Sohbetteki herkes için kaybolur.</string>
+    <string name="mod_ask_warn">%1$s uyarılsın mı?</string>
+    <string name="mod_ask_monitor">%1$s izlemeye alınsın mı?</string>
+    <string name="mod_ask_restrict">%1$s kısıtlansın mı?</string>
+    <string name="mod_ask_unmark">%1$s artık şüpheli sayılmasın mı?</string>
+    <string name="mod_ask_vip_add">%1$s VIP yapılsın mı?</string>
+    <string name="mod_ask_vip_add_text">VIP\'ler yavaş modda ve yalnızca aboneler ile yalnızca takipçiler modlarında yazabilir.</string>
+    <string name="mod_ask_vip_remove">%1$s: VIP\'liği kaldırılsın mı?</string>
+    <string name="mod_ask_vip_remove_text">Rozetini ve onunla gelenleri kaybeder.</string>
+    <string name="mod_ask_mod_add">%1$s moderatör yapılsın mı?</string>
+    <string name="mod_ask_mod_add_text">Moderatörler kişileri yasaklayabilir, mesajları silebilir ve sohbetinin nasıl çalıştığını değiştirebilir.</string>
+    <string name="mod_ask_mod_remove">%1$s: moderatörlüğü kaldırılsın mı?</string>
+    <string name="mod_ask_mod_remove_text">Kanalındaki tüm moderatör araçlarını kaybeder.</string>
+    <string name="mod_make_vip">VIP yap</string>
+    <string name="mod_make_mod">Moderatör yap</string>
+    <string name="mod_raid">Raid</string>
+    <string name="mod_ask_term_add">“%1$s” engellensin mi?</string>
+    <string name="mod_ask_term_add_text">Bunu içeren mesajlar sohbete girmez.</string>
+    <string name="mod_ask_term_remove">“%1$s” için engel kaldırılsın mı?</string>
+    <string name="mod_ask_term_remove_text">Bunu içeren mesajlar yeniden sohbete girer.</string>
+    <string name="mod_block_term">Engelle</string>
+    <string name="mod_unblock_term">Engeli kaldır</string>
+    <string name="mod_slow_title">Yavaş mod: %1$s</string>
+    <string name="mod_slow_text">Herkesin iki mesaj arasında ne kadar bekleyeceği:</string>
+    <string name="mod_followers_title">Yalnızca takipçiler: %1$s</string>
+    <string name="mod_followers_text">Yazmak için ne kadar süredir takip etmek gerektiği:</string>
+    <string name="mod_clear_failed">Sohbet temizlenemedi</string>
+    <string name="mod_unban_chip">Yasak kaldırma istekleri %1$d</string>
+    <string name="mod_tab_removed">Silinen mesajlar</string>
+    <string name="mod_tab_chat">Sohbet kaydı</string>
+    <string name="mod_requests_pending">Bekliyor</string>
+    <string name="mod_requests_approved">Onaylandı</string>
+    <string name="mod_requests_denied">Reddedildi</string>
+    <string name="mod_requests_by">%1$s · %2$s</string>
+    <string name="mod_requests_none">Henüz yok.</string>
+    <string name="mod_log_all">Tümü</string>
+    <string name="mod_log_users">Kişiler</string>
+    <string name="mod_log_messages">Mesajlar</string>
+    <string name="mod_log_automod">AutoMod</string>
+    <string name="mod_log_channel">Kanal</string>
+    <string name="mod_log_none">Henüz bir şey yok. Bu kanal uygulamada açıkken moderatörlerin, AutoMod\'un ve Twitch\'in yaptıkları burada 60 gün saklanır. Twitch uygulamalara daha önce olanların listesini vermez.</string>
+    <string name="mod_removed_none">Silinen mesaj yok. Bu kanal uygulamada açıkken kaldırılanlar burada 14 gün saklanır.</string>
+    <string name="mod_removed">Silindi</string>
+    <string name="mod_removed_by">Silen: %1$s</string>
+    <string name="mod_chat_search">Mesajlarda ve adlarda ara</string>
+    <string name="mod_chat_search_clear">Aramayı temizle</string>
+    <string name="mod_chat_none">Henüz mesaj yok. Bu kanal uygulamada açıkken sohbet burada 14 gün saklanır.</string>
+    <string name="mod_chat_not_found">Bunu içeren mesaj veya ad yok.</string>
+    <string name="mod_card_log">Mod günlüğünde</string>
+    <string name="mod_card_comments">Twitch\'teki moderatör yorumları</string>
+    <string name="mod_card_twitch_logs">Buradaki mesajlar ve işlemler, Twitch\'ten</string>
+    <string name="mod_card_twitch_logs_none">Twitch\'te bu kanalda bu kişiyle ilgili bir şey yok.</string>
+    <string name="mod_card_logs_failed">Twitch kendi kaydını vermedi, bu yüzden bunlar bu cihazda saklanan mesajlar.</string>
+    <string name="mod_card_logs_login">Buradaki tüm mesajlarını görmek için Ayarlar\'da twitch.tv\'ye giriş yap. Bunlar bu cihazda saklananlar.</string>
+    <string name="mod_held_waiting">AutoMod bekletti</string>
+    <string name="mod_held_allowed">AutoMod bekletti, sonra izin verildi</string>
+    <string name="mod_held_allowed_by">AutoMod bekletti, izin veren: %1$s</string>
+    <string name="mod_held_denied">AutoMod bekletti, sonra reddedildi</string>
+    <string name="mod_held_denied_by">AutoMod bekletti, reddeden: %1$s</string>
+    <string name="mod_held_expired">AutoMod süresi dolana kadar bekletti</string>
+
     <!-- strings_motion.xml -->
     <string name="motion_own_channel">Kanalın</string>
     <string name="motion_info_show">Yayın bilgisini göster</string>
@@ -2118,6 +2409,13 @@
     <string name="player_menu">Kalite ve oynatıcı seçenekleri</string>
     <string name="refresh_stream">Yayını yenile</string>
     <string name="low_latency">Düşük gecikme</string>
+    <string name="focus_mode">Odaklanma</string>
+    <string name="focus_mode_summary">Yalnızca video, sohbet ve onlara gerekenler: etkinlik çubukları, istatistikler, açılır pencereler ve sohbet notları yok. Oynatıcının menüsünde de var</string>
+    <string name="settings_info_start">Kanal açılırken yayın bilgisi ve istatistikler</string>
+    <string name="settings_info_start_summary">Katlamak için videoda yukarı kaydır. Daha da kaydırırsan etkinlik çubukları da gider</string>
+    <string name="fold_start_as_left">Bıraktığın gibi</string>
+    <string name="fold_start_shown">Görünür</string>
+    <string name="fold_start_folded">Katlanmış</string>
     <string name="playback_stats">Gecikme ve istatistik kutuları</string>
     <string name="lurk_mode">Lurk modu</string>
     <string name="info_latency">Gecikme</string>
@@ -2717,6 +3015,68 @@
     <string name="stats_clear_text">Şimdiye kadar tutulan tüm izleme süresi silinsin mi? Buna dayanan öneriler de baştan başlar.</string>
     <string name="stats_clear_confirm">Temizle</string>
 
+    <!-- strings_streaks.xml -->
+    <string name="streaks_title">İzleme serileri</string>
+    <string name="streaks_tab_now">Şimdi</string>
+    <string name="streaks_tab_history">Geçmiş</string>
+    <plurals name="streaks_active" tools:ignore="ImpliedQuantity">
+        <item quantity="one">etkin seri</item>
+        <item quantity="other">etkin seri</item>
+    </plurals>
+    <string name="streaks_longest_now">şu an en uzunu</string>
+    <string name="streaks_longest_ever">şimdiye kadarki en uzunu</string>
+    <string name="streaks_group_to_watch">Korumak için izle</string>
+    <string name="streaks_group_safe">Son yayın izlendi</string>
+    <string name="streaks_group_waiting">Sonraki yayın bekleniyor</string>
+    <string name="streaks_group_none">Şu anda seri yok</string>
+    <plurals name="streaks_best">
+        <item quantity="one">Buradaki en uzun serin: %1$d yayın</item>
+        <item quantity="other">Buradaki en uzun serin: %1$d yayın</item>
+    </plurals>
+    <string name="streaks_best_now">Buradaki şimdiye kadarki en uzun serin</string>
+    <string name="streaks_none_yet">Burada henüz seri görülmedi</string>
+    <string name="streaks_unknown_channel">Bilinmeyen kanal</string>
+    <string name="streaks_save">Seriyi kurtar</string>
+    <string name="streaks_watch">Yayını izle</string>
+    <string name="streaks_open_channel">Kanalı aç</string>
+    <plurals name="streaks_event_reached">
+        <item quantity="one">Seri: %1$d yayın</item>
+        <item quantity="other">Seri: %1$d yayın</item>
+    </plurals>
+    <plurals name="streaks_event_started">
+        <item quantity="one">Yeni seri: %1$d yayın</item>
+        <item quantity="other">Yeni seri: %1$d yayın</item>
+    </plurals>
+    <plurals name="streaks_event_missed">
+        <item quantity="one">Bir yayın kaçırıldı, %1$d yayınlık seri beklemede</item>
+        <item quantity="other">Bir yayın kaçırıldı, %1$d yayınlık seri beklemede</item>
+    </plurals>
+    <string name="streaks_event_missed_unknown">Bir yayın kaçırıldı, seri beklemede</string>
+    <plurals name="streaks_event_saved">
+        <item quantity="one">%1$d yayınlık seri kurtarıldı</item>
+        <item quantity="other">%1$d yayınlık seri kurtarıldı</item>
+    </plurals>
+    <plurals name="streaks_event_ended">
+        <item quantity="one">Seri %1$d yayından sonra bitti</item>
+        <item quantity="other">Seri %1$d yayından sonra bitti</item>
+    </plurals>
+    <plurals name="streaks_points">
+        <item quantity="one">+%1$d puan</item>
+        <item quantity="other">+%1$d puan</item>
+    </plurals>
+    <string name="streaks_empty_title">Henüz izleme serisi yok</string>
+    <string name="streaks_empty">Twitch\'te serilerinin listesi yok; bu yüzden bir kanal, uygulama oradaki serini gördüğünde burada görünür: yayınını izle veya sohbetinin üstündeki alevle izleme serisi listesine ekle.</string>
+    <string name="streaks_source">Sayılar Twitch\'ten gelir. Twitch\'te tüm serilerinin listesi yok; bu yüzden bir kanal, uygulama oradaki serini gördüğünde burada görünür.</string>
+    <string name="streaks_no_login">Twitch serilerini yalnızca twitch.tv girişiyle söyler. Giriş olmadan burada uygulamanın sohbette gördükleri yer alır.</string>
+    <string name="streaks_history_empty">Serilerinde henüz bir şey olmadı. Uygulama bir serinin büyümesini, kaçırılmasını, kurtarılmasını veya bitmesini not eder.</string>
+    <string name="streaks_history_source">Bu telefonda saklanır. Twitch önceki yayınları bildirmez; bu yüzden geçmiş, uygulamanın her seriyi ilk gördüğü anda başlar ve saatler uygulamanın bunu öğrendiği zamanı gösterir.</string>
+    <string name="streaks_channel_empty">Burada henüz bir seriyle ilgili not yok.</string>
+    <string name="streaks_clear">Geçmişi temizle</string>
+    <string name="streaks_clear_text">Serilerinde şimdiye kadar olanlar ve en uzun serilerin silinsin mi? Serilerin kendisi devam eder.</string>
+    <string name="streaks_clear_confirm">Temizle</string>
+    <string name="streaks_open">İlerleme ve geçmiş</string>
+    <string name="streaks_open_summary">Her serinin şu anki durumu, en uzun serilerin ve onlara neler olduğu</string>
+
     <!-- strings_stream.xml -->
     <string name="stream_manager_title">Yayın yöneticisi</string>
     <string name="stream_tab_overview">Genel bakış</string>
@@ -3126,7 +3486,7 @@
     <string name="update_token_summary">İsteğe bağlı. Yalnızca GitHub denetimleri sınırlarsa veya depo özelse gerekir.</string>
     <string name="update_token_set">Kaydedildi, bu telefonda şifreli. Yedeklere asla eklenmez.</string>
     <string name="update_token_add">Ekle</string>
-    <string name="update_token_change">Değişiklik</string>
+    <string name="update_token_change">Değiştir</string>
     <string name="update_token_remove">Kaldır</string>
     <string name="update_token_help">Güncellemeler jetonsuz çalışır. Jeton, ağından yapılan denetimler için GitHub\'ın sınırını yükseltir ve yalnızca depo özelse gerekir. Oluşturmak için: github.com › Settings › Developer settings › Fine-grained tokens, depo CyberOwl7/Ultraviolet, izin \"Contents: Read-only\". Yalnızca api.github.com adresine gönderilir.</string>
     <string name="update_fail_needs_token">GitHub sürümleri bulamadı. Depo özelse aşağıya bir GitHub jetonu ekle.</string>

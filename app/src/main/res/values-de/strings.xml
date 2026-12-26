@@ -275,6 +275,20 @@
     <string name="websession_page_gift">Nur für diese Seite als %1$s angemeldet. Verschenke Abos über Twitchs eigene Kasse (an jemanden oder an die Community); die Zahlung geht an Twitch.</string>
     <string name="websession_page_bits">Nur für diese Seite als %1$s angemeldet. Tippe auf den Bits-Button (den Diamanten) unter Twitchs Chat, dann auf Bits kaufen; die Zahlung geht an Twitch.</string>
 
+    <!-- strings_changelog.xml -->
+    <string name="settings_page_changelog">Änderungsverlauf</string>
+    <string name="settings_page_changelog_summary">Was in jeder Version neu ist</string>
+    <string name="changelog_installed">Installiert</string>
+    <string name="changelog_since">Seit %1$s</string>
+    <string name="changelog_no_notes">Du hast %1$s, dazu gibt es keine eigenen Notizen.</string>
+    <string name="changelog_show">Änderungen anzeigen</string>
+    <string name="changelog_hide">Änderungen ausblenden</string>
+    <string name="changelog_added">Neu</string>
+    <string name="changelog_changed">Geändert</string>
+    <string name="changelog_removed">Entfernt</string>
+    <string name="changelog_fixed">Behoben</string>
+    <string name="changelog_security">Sicherheit</string>
+
     <!-- strings_chat.xml -->
     <string name="chat_shared_from">Aus %1$s</string>
     <plurals name="chat_gift_recipients">
@@ -441,6 +455,16 @@
     <string name="shared_marker_avatar">Kanalbild</string>
     <string name="shared_marker_name">Kanalname</string>
     <string name="shared_marker_none">Nicht markiert</string>
+    <string name="settings_chat_notices">Abos, Geschenke und Raids im Chat</string>
+    <string name="settings_chat_notices_summary">Auch Watch-Streaks, Abzeichen und Shoutouts. Aus: nur Ankündigungen und was jemand zu seinem Abo geschrieben hat</string>
+    <string name="settings_redemption_lines">Eingelöste Belohnungen im Chat</string>
+    <string name="settings_redemption_lines_summary">Kanalpunkte-Belohnungen und Power-ups, die ohne Nachricht eingelöst wurden</string>
+    <string name="settings_join_notes">Hinweise beim Öffnen eines Chats</string>
+    <string name="settings_join_notes_summary">„Chat wird betreten“, „Mit dem Chat verbunden“ und ob der Stream ohne Werbung läuft. Aus: nur, was sich später ändert</string>
+    <string name="settings_connection_notes">Verbindungshinweise, während du im Chat bist</string>
+    <string name="settings_connection_notes_summary">Chat getrennt, wieder verbunden und verpasste Nachrichten nachgeladen. Die Leiste über dem Chat zeigt eine unterbrochene Verbindung in jedem Fall</string>
+    <string name="settings_room_notes">Hinweise zum Chat-Modus</string>
+    <string name="settings_room_notes_summary">Langsam-Modus, nur Follower und Ähnliches, geteilter Chat und von Mods geleerter Chat</string>
     <string name="settings_event_cards">Ereigniskarten</string>
     <string name="settings_me_style">/me-Nachrichten</string>
     <string name="settings_me_style_summary">Wie der Text einer /me-Nachricht aussieht</string>
@@ -813,6 +837,8 @@
     <string name="check_moderated_detail">Du moderierst: %1$d</string>
     <string name="check_mod_tools">Mod-Werkzeuge</string>
     <string name="check_mod_tools_needed">Chatmodi, Banns, gesperrte Begriffe, Entbannungsanträge, VIPs und Mods. Getestet durch Lesen deines eigenen Kanals.</string>
+    <string name="check_user_logs">Nutzerprotokolle für Mods</string>
+    <string name="check_user_logs_needed">Was jemand geschrieben hat und was Mods dagegen getan haben, auf der Nutzerkarte. Wird mit dir selbst in deinem eigenen Kanal ausprobiert.</string>
     <string name="check_stream_tools">Stream-Manager</string>
     <string name="check_stream_tools_needed">Stream-Infos, Umfragen, Vorhersagen, Belohnungen und Werbung. Getestet durch Lesen deines eigenen Kanals.</string>
     <string name="check_channel_events">Kanal- und Mod-Ereignisse</string>
@@ -1271,6 +1297,167 @@
     <string name="suggest_plain_words_summary">Emotes und Leute, die geschrieben haben, erscheinen bei jedem Wort, das du tippst. Aus: nur nach „:“ (Emotes) oder „@“ (Leute).</string>
     <string name="suggest_avatars">Avatare bei Personenvorschlägen</string>
     <string name="suggest_avatars_summary">Personenvorschläge zeigen ihren Avatar; sie haben immer einen farbigen Rahmen, Emotes nicht.</string>
+
+    <!-- strings_events.xml -->
+    <string name="events_title">Was gerade läuft</string>
+    <string name="events_open">Was in diesem Kanal gerade läuft</string>
+    <string name="events_none">Hier läuft im Moment nichts. Twitchs Events, Ziele, Bestenlisten und Sponsoren erscheinen hier.</string>
+    <string name="events_page">%1$d von %2$d</string>
+    <string name="events_gift_event">Event für Geschenkabos</string>
+    <string name="events_level">Stufe %1$d</string>
+    <plurals name="events_gifts_left">
+        <item quantity="one">Noch %1$s Geschenkabo bis Stufe %2$d</item>
+        <item quantity="other">Noch %1$s Geschenkabos bis Stufe %2$d</item>
+    </plurals>
+    <string name="events_percent_left">%1$d %% auf dem Weg zu Stufe %2$d</string>
+    <string name="events_with_partner">Mit %1$s</string>
+    <string name="events_ends_in">Endet in %1$s</string>
+    <string name="events_resets_in">Beginnt neu in %1$s</string>
+    <string name="events_next_reward">Nächste Belohnung auf Stufe %1$d</string>
+    <string name="events_all_unlocked">Alle Belohnungen freigeschaltet</string>
+    <string name="events_rewards">Belohnungen fürs Verschenken</string>
+    <string name="events_unlocked">Freigeschaltet</string>
+    <string name="events_top_gifters">Wer beim Event am meisten verschenkt</string>
+    <string name="events_gift_subs">Abos verschenken</string>
+    <string name="events_more">Mehr dazu</string>
+    <string name="events_by_list">Informationen aus der Event-Liste der App</string>
+    <string name="events_board_gifts">Meiste Geschenke</string>
+    <string name="events_board_bits">Meiste Bits</string>
+    <string name="events_board_clips">Top-Clips</string>
+    <string name="events_period_day">Heute</string>
+    <string name="events_period_week">Diese Woche</string>
+    <string name="events_period_month">Diesen Monat</string>
+    <string name="events_period_all">Gesamte Zeit</string>
+    <plurals name="events_subs">
+        <item quantity="one">%1$s Abo</item>
+        <item quantity="other">%1$s Abos</item>
+    </plurals>
+    <plurals name="events_bits">
+        <item quantity="one">%1$s Bit</item>
+        <item quantity="other">%1$s Bits</item>
+    </plurals>
+    <plurals name="events_views">
+        <item quantity="one">%1$s Aufruf</item>
+        <item quantity="other">%1$s Aufrufe</item>
+    </plurals>
+    <string name="events_your_place">Du bist auf Platz %1$d mit %2$s</string>
+    <string name="events_cheer">Cheeren</string>
+    <string name="events_goals">Ziele</string>
+    <string name="events_goal_followers">Follower-Ziel</string>
+    <string name="events_goal_subs">Abo-Ziel</string>
+    <string name="events_goal_sub_points">Abopunkte-Ziel</string>
+    <string name="events_goal_new_subs">Ziel für neue Abos</string>
+    <string name="events_goal_bits">Bits-Ziel</string>
+    <string name="events_goal_other">Ziel</string>
+    <string name="events_goal_progress">%1$s von %2$s</string>
+    <string name="events_goal_reached">Erreicht: %1$s von %2$s</string>
+    <string name="events_sponsor">Sponsor: %1$s</string>
+    <string name="events_sponsor_ad">Werbung. Twitch zeigt diesen Sponsor im Kanal; Ultraviolet hat damit nichts zu tun.</string>
+    <string name="events_sponsor_subs">%1$s zahlt hier einen Teil neuer Abos</string>
+    <string name="events_sponsor_gifts">%1$s legt auf die hier verschenkten Abos welche drauf</string>
+    <string name="events_sponsor_visit">Seite des Sponsors öffnen</string>
+    <string name="events_charity">Spendenaktion: %1$s</string>
+    <string name="events_charity_raised">%1$s von %2$s gesammelt</string>
+    <string name="train_kappa">Golden Kappa Train · Stufe %1$d</string>
+    <string name="train_treasure">Treasure Train · Stufe %1$d</string>
+    <string name="train_mythic">Mythic Train · Stufe %1$d</string>
+    <string name="train_community">Community Train · Stufe %1$d</string>
+    <string name="train_chest">Treasure Chest Train · Stufe %1$d</string>
+    <string name="train_shared">Geteilter Hype Train · Stufe %1$d</string>
+    <string name="train_soon">Gleich startet ein Hype Train</string>
+    <string name="train_soon_kappa">Gleich startet ein Golden Kappa Train</string>
+    <string name="train_soon_treasure">Gleich startet ein Treasure Train</string>
+    <string name="train_soon_mythic">Gleich startet ein Mythic Train</string>
+    <string name="train_soon_community">Gleich startet ein Community Train</string>
+    <string name="train_soon_chest">Gleich startet ein Treasure Chest Train</string>
+    <plurals name="train_soon_left">
+        <item quantity="one">Noch %1$d Person muss Abos verschenken oder cheeren</item>
+        <item quantity="other">Noch %1$d Personen müssen Abos verschenken oder cheeren</item>
+    </plurals>
+    <plurals name="train_gifts_left">
+        <item quantity="one">%1$s Geschenkabo bis Stufe %2$d</item>
+        <item quantity="other">%1$s Geschenkabos bis Stufe %2$d</item>
+    </plurals>
+    <string name="train_discount">Ab Stufe %2$d gibt es %1$d %% Rabatt auf Geschenkabos</string>
+    <string name="train_discount_now">Jetzt %1$d %% Rabatt auf Geschenkabos</string>
+    <plurals name="train_community_now">
+        <item quantity="one">%1$d Emote geht an jemanden im Chat</item>
+        <item quantity="other">%1$d Emotes gehen an Leute im Chat</item>
+    </plurals>
+    <string name="train_community_from">Ab Stufe %1$d bekommen Leute im Chat Emotes</string>
+    <string name="train_record">Neuer Rekord für diesen Kanal</string>
+    <string name="train_record_near">Nah am Rekord dieses Kanals</string>
+    <string name="train_best">Rekord hier: Stufe %1$d</string>
+    <string name="train_kappa_note">Wer mitmacht, bekommt das Golden-Kappa-Emote.</string>
+    <string name="train_mythic_note">Wer mitmacht, kann ein seltenes Emote für 24 Stunden gewinnen.</string>
+    <string name="train_chest_note">Wenn die Truhe aufbricht, bekommen alle ein Emote.</string>
+    <string name="train_fast">Schnellmodus: mehr Zeit und Fortschritt</string>
+    <string name="train_with">Zusammen mit %1$s</string>
+    <string name="train_details">Hype Train anzeigen</string>
+    <string name="train_conductors">Zugführer</string>
+    <string name="train_conductor_subs">Meiste Abos</string>
+    <string name="train_conductor_bits">Meiste Bits</string>
+    <string name="train_rewards">Diese Stufe schaltet eines davon frei</string>
+    <string name="train_total">Bisher %1$s Punkte</string>
+    <string name="settings_events">Twitch-Events</string>
+    <string name="settings_events_summary">Leisten über dem Chat für das, was Twitch veranstaltet, etwa Stufen für Geschenkabos. Neue Events kommen von selbst in die App, ohne Update</string>
+    <string name="events_unfold">Event-Leisten zeigen</string>
+    <string name="settings_bars_start">Event-Leisten beim Öffnen eines Kanals</string>
+    <string name="settings_bars_start_summary">Wisch auf ihnen nach oben, oder über die Stream-Infos hinaus, um sie einzuklappen, und nach unten, um sie zurückzuholen</string>
+    <string name="settings_event_trains">Hype Trains</string>
+    <string name="settings_event_trains_summary">Hype Trains über dem Chat, auch einer, der gleich startet</string>
+    <string name="settings_event_polls">Umfragen und Vorhersagen</string>
+    <string name="settings_event_polls_summary">Über dem Chat, wo du daran teilnimmst</string>
+    <string name="settings_event_pins">Angeheftete Nachricht</string>
+    <string name="settings_event_pins_summary">Über dem Chat. Mods sehen sie immer</string>
+    <string name="settings_event_boards">Bestenlisten</string>
+    <string name="settings_event_boards_summary">Wer im Kanal am meisten verschenkt und cheert, und die Top-Clips, über dem Chat</string>
+    <string name="settings_event_goals">Ziele und Spendenaktionen</string>
+    <string name="settings_event_goals_summary">Die Follower-, Abo- und Bits-Ziele des Streamers und Spendenaktionen</string>
+    <string name="settings_event_sponsors">Sponsoren</string>
+    <string name="settings_event_sponsors_summary">Sponsoren, die Twitch im Kanal zeigt</string>
+    <string name="settings_extensions">Erweiterungen</string>
+    <string name="settings_extensions_summary">Öffnet die Twitch-Erweiterungen des Kanals in der App (kleine Seiten von anderen, etwa Sound-Alerts und Statistiken)</string>
+    <string name="check_events">Events in Kanälen</string>
+    <string name="check_events_needed">Event-Leisten, Bestenlisten, Ziele, Sponsoren</string>
+    <string name="check_events_charity">Spendenaktion</string>
+    <string name="check_hype_trains">Details zu Hype Trains</string>
+    <string name="check_hype_trains_needed">Arten, Zugführer und Belohnungen von Hype Trains</string>
+    <string name="check_event_list">Event-Liste</string>
+    <string name="check_event_list_needed">Neue Events ohne App-Update (von GitHub)</string>
+    <string name="check_event_list_detail">Einträge: %1$d</string>
+    <string name="check_extensions">Erweiterungen</string>
+    <string name="check_extensions_needed">Öffnen der Erweiterungen eines Kanals</string>
+    <string name="check_change_extension_bits">Bits in einer Erweiterung verwenden</string>
+    <string name="check_change_extension_identity">Einer Erweiterung sagen, wer du bist</string>
+
+    <!-- strings_extensions.xml -->
+    <string name="ext_title">Erweiterungen</string>
+    <string name="ext_open">Erweiterungen dieses Kanals</string>
+    <plurals name="ext_count">
+        <item quantity="one">%1$d Erweiterung</item>
+        <item quantity="other">%1$d Erweiterungen</item>
+    </plurals>
+    <string name="ext_note">Kleine Seiten anderer Entwickler, die der Streamer hinzugefügt hat. Sie erfahren nicht, wer du bist, außer du sagst es ihnen.</string>
+    <string name="ext_by">Von %1$s</string>
+    <string name="ext_overlay">Gemacht, um am Computer über dem Video zu liegen, sieht hier also vielleicht seltsam aus</string>
+    <string name="ext_starting">%1$s wird gestartet…</string>
+    <string name="ext_silent">Diese Erweiterung antwortet nicht. Vielleicht funktioniert sie auf Handys nicht.</string>
+    <string name="ext_unsupported">Das Android System WebView deines Handys ist zu alt für Erweiterungen. Aktualisiere es oder öffne die Erweiterung auf Twitchs Website.</string>
+    <string name="ext_on_twitch">Auf Twitchs Website öffnen</string>
+    <string name="ext_other">Andere Erweiterungen</string>
+    <string name="ext_follow_title">%1$s folgen?</string>
+    <string name="ext_follow_text">Die Erweiterung %1$s bittet dich, diesem Kanal zu folgen.</string>
+    <string name="ext_bits_title">%1$s Bits verwenden?</string>
+    <string name="ext_bits_text">%1$s möchte %2$s Bits für „%3$s“. Verwendete Bits gibt es nicht zurück.</string>
+    <string name="ext_bits_balance">Du hast %1$s Bits.</string>
+    <string name="ext_bits_button">%1$s Bits verwenden</string>
+    <string name="ext_share_title">Der Erweiterung sagen, wer du bist?</string>
+    <string name="ext_share_text">%1$s fragt nach deiner Twitch-Nutzer-ID. Der Entwickler kann dann dein öffentliches Profil sehen. Du kannst es auf Twitchs Website zurücknehmen, in den Einstellungen unter „Verbindungen“.</string>
+    <string name="ext_share_button">Mitteilen</string>
+    <string name="ext_need_login">Für Bits musst du in der App bei twitch.tv angemeldet sein</string>
+    <string name="ext_failed">Das hat bei Twitch nicht geklappt</string>
+    <string name="ext_refused">Twitch hat abgelehnt: %1$s</string>
 
     <!-- strings_floating.xml -->
     <string name="floating_rewards">Belohnungen</string>
@@ -1798,6 +1985,110 @@
     <string name="mod_suspicion_failed">Das konnte nicht geändert werden</string>
     <string name="mod_error_needs_login">dafür ist eine Berechtigung nötig, die deine Anmeldung noch nicht hat; melde dich einmal neu an, um sie zu erteilen</string>
 
+    <!-- strings_mod_view.xml -->
+    <string name="mod_turn_on">Einschalten</string>
+    <string name="mod_turn_off">Ausschalten</string>
+    <string name="mod_change">Ändern</string>
+    <string name="mod_tap_again">Noch mal tippen</string>
+    <string name="mod_ask_shield_on">Schildmodus für %1$s einschalten?</string>
+    <string name="mod_ask_shield_on_text">Die strengsten Chat-Einstellungen des Kanals gelten sofort für alle, bis jemand den Schildmodus ausschaltet.</string>
+    <string name="mod_ask_shield_off">Schildmodus für %1$s ausschalten?</string>
+    <string name="mod_ask_shield_off_text">Der Chat kehrt zu seinen üblichen Einstellungen zurück. Falls das ein Angriff war, vergewissere dich, dass er vorbei ist.</string>
+    <string name="mod_ask_subs_on">In %1$s nur Abonnenten chatten lassen?</string>
+    <string name="mod_ask_subs_on_text">Alle anderen können nur lesen, bis es jemand ausschaltet.</string>
+    <string name="mod_ask_subs_off">„Nur Abonnenten“ für %1$s ausschalten?</string>
+    <string name="mod_ask_subs_off_text">Alle können wieder chatten, sofern kein anderer Modus sie daran hindert.</string>
+    <string name="mod_ask_emotes_on">Im Chat von %1$s nur Emotes erlauben?</string>
+    <string name="mod_ask_emotes_on_text">Twitch lehnt Nachrichten mit Wörtern ab, bis es jemand ausschaltet.</string>
+    <string name="mod_ask_emotes_off">„Nur Emotes“ für %1$s ausschalten?</string>
+    <string name="mod_ask_emotes_off_text">Nachrichten mit Wörtern sind wieder erlaubt.</string>
+    <string name="mod_ask_unique_on">„Nur einmalige Nachrichten“ für %1$s einschalten?</string>
+    <string name="mod_ask_unique_on_text">Twitch lehnt Nachrichten ab, die wiederholen, was gerade geschrieben wurde.</string>
+    <string name="mod_ask_unique_off">„Nur einmalige Nachrichten“ für %1$s ausschalten?</string>
+    <string name="mod_ask_unique_off_text">Wiederholte Nachrichten sind wieder erlaubt.</string>
+    <string name="mod_ask_slow_on">Langsam-Modus für %1$s einschalten?</string>
+    <string name="mod_ask_slow_on_text">Zwischen zwei Nachrichten müssen alle warten: %1$s.</string>
+    <string name="mod_ask_slow_off">Langsam-Modus für %1$s ausschalten?</string>
+    <string name="mod_ask_slow_off_text">Alle können wieder so oft schreiben, wie sie möchten.</string>
+    <string name="mod_ask_followers_on">In %1$s nur Follower chatten lassen?</string>
+    <string name="mod_ask_followers_on_text">So lange müssen sie mindestens folgen: %1$s.</string>
+    <string name="mod_ask_followers_any_text">Wer folgt, kann chatten, egal seit wann.</string>
+    <string name="mod_ask_followers_off">„Nur Follower“ für %1$s ausschalten?</string>
+    <string name="mod_ask_followers_off_text">Wer nicht folgt, kann wieder chatten.</string>
+    <string name="mod_ask_lockdown">Chat von %1$s abriegeln?</string>
+    <string name="mod_ask_lockdown_text">Nur Emotes, und nur von Leuten, die schon länger folgen (mindestens %1$s). Du kannst das jederzeit aufheben.</string>
+    <string name="mod_ask_lift">Abriegelung des Chats von %1$s aufheben?</string>
+    <string name="mod_ask_lift_text">Die Chat-Modi werden wieder so, wie sie vorher waren.</string>
+    <string name="mod_ask_clear">Den ganzen Chat von %1$s leeren?</string>
+    <string name="mod_ask_clear_text">Alle Nachrichten verschwinden für alle Zuschauer. Das lässt sich nicht rückgängig machen.</string>
+    <string name="mod_clear_chat">Chat leeren</string>
+    <string name="mod_ask_delete">Diese Nachricht löschen?</string>
+    <string name="mod_ask_delete_text">%1$s: „%2$s“</string>
+    <string name="mod_ask_timeout">Timeout für %1$s (%2$s)?</string>
+    <string name="mod_ask_timeout_text">Bis das vorbei ist, kann die Person nicht chatten, und ihre letzten Nachrichten verschwinden.</string>
+    <string name="mod_ask_unban_text">Die Person kann sofort wieder chatten. Das beendet auch einen Timeout.</string>
+    <string name="mod_ask_unpin">Nachricht lösen?</string>
+    <string name="mod_ask_unpin_text">Sie verschwindet für alle im Chat.</string>
+    <string name="mod_ask_warn">%1$s verwarnen?</string>
+    <string name="mod_ask_monitor">%1$s beobachten?</string>
+    <string name="mod_ask_restrict">%1$s einschränken?</string>
+    <string name="mod_ask_unmark">%1$s nicht mehr als verdächtig behandeln?</string>
+    <string name="mod_ask_vip_add">%1$s zum VIP machen?</string>
+    <string name="mod_ask_vip_add_text">VIPs können auch im Langsam-Modus und bei „nur Abonnenten“ und „nur Follower“ schreiben.</string>
+    <string name="mod_ask_vip_remove">%1$s den VIP-Status nehmen?</string>
+    <string name="mod_ask_vip_remove_text">Die Person verliert das Abzeichen und alles, was dazugehört.</string>
+    <string name="mod_ask_mod_add">%1$s zum Mod machen?</string>
+    <string name="mod_ask_mod_add_text">Mods können Leute bannen, Nachrichten löschen und ändern, wie dein Chat funktioniert.</string>
+    <string name="mod_ask_mod_remove">%1$s als Mod entfernen?</string>
+    <string name="mod_ask_mod_remove_text">Die Person verliert alle Mod-Werkzeuge in deinem Kanal.</string>
+    <string name="mod_make_vip">Zum VIP machen</string>
+    <string name="mod_make_mod">Zum Mod machen</string>
+    <string name="mod_raid">Raid</string>
+    <string name="mod_ask_term_add">„%1$s“ blockieren?</string>
+    <string name="mod_ask_term_add_text">Nachrichten, die das enthalten, kommen nicht in den Chat.</string>
+    <string name="mod_ask_term_remove">„%1$s“ nicht mehr blockieren?</string>
+    <string name="mod_ask_term_remove_text">Nachrichten, die das enthalten, kommen wieder in den Chat.</string>
+    <string name="mod_block_term">Blockieren</string>
+    <string name="mod_unblock_term">Blockierung aufheben</string>
+    <string name="mod_slow_title">Langsam-Modus für %1$s</string>
+    <string name="mod_slow_text">So lange müssen alle zwischen zwei Nachrichten warten:</string>
+    <string name="mod_followers_title">Nur Follower für %1$s</string>
+    <string name="mod_followers_text">So lange muss jemand folgen, um zu chatten:</string>
+    <string name="mod_clear_failed">Der Chat konnte nicht geleert werden</string>
+    <string name="mod_unban_chip">Entbannungsanträge %1$d</string>
+    <string name="mod_tab_removed">Gelöschte Nachrichten</string>
+    <string name="mod_tab_chat">Chatprotokoll</string>
+    <string name="mod_requests_pending">Wartet</string>
+    <string name="mod_requests_approved">Angenommen</string>
+    <string name="mod_requests_denied">Abgelehnt</string>
+    <string name="mod_requests_by">%1$s von %2$s</string>
+    <string name="mod_requests_none">Noch keine.</string>
+    <string name="mod_log_all">Alle</string>
+    <string name="mod_log_users">Personen</string>
+    <string name="mod_log_messages">Nachrichten</string>
+    <string name="mod_log_automod">AutoMod</string>
+    <string name="mod_log_channel">Kanal</string>
+    <string name="mod_log_none">Noch nichts. Was Mods, AutoMod und Twitch tun, solange dieser Kanal in der App offen ist, wird hier 60 Tage aufgehoben. Twitch gibt Apps keine Liste dessen, was vorher war.</string>
+    <string name="mod_removed_none">Keine gelöschten Nachrichten. Was gelöscht wird, solange dieser Kanal in der App offen ist, wird hier 14 Tage aufgehoben.</string>
+    <string name="mod_removed">Gelöscht</string>
+    <string name="mod_removed_by">Gelöscht von %1$s</string>
+    <string name="mod_chat_search">Nachrichten und Namen suchen</string>
+    <string name="mod_chat_search_clear">Suche leeren</string>
+    <string name="mod_chat_none">Noch keine Nachrichten. Der Chat wird hier 14 Tage aufgehoben, solange dieser Kanal in der App offen ist.</string>
+    <string name="mod_chat_not_found">Keine Nachricht und kein Name damit.</string>
+    <string name="mod_card_log">Im Mod-Protokoll</string>
+    <string name="mod_card_comments">Kommentare von Mods auf Twitch</string>
+    <string name="mod_card_twitch_logs">Nachrichten und Aktionen hier, von Twitch</string>
+    <string name="mod_card_twitch_logs_none">Twitch hat zu dieser Person in diesem Kanal nichts.</string>
+    <string name="mod_card_logs_failed">Twitch hat sein eigenes Protokoll nicht herausgegeben, deshalb sind das die auf diesem Gerät aufgehobenen Nachrichten.</string>
+    <string name="mod_card_logs_login">Melde dich in den Einstellungen bei twitch.tv an, um alle Nachrichten der Person hier zu sehen. Das sind die auf diesem Gerät aufgehobenen.</string>
+    <string name="mod_held_waiting">Von AutoMod zurückgehalten</string>
+    <string name="mod_held_allowed">Von AutoMod zurückgehalten, dann zugelassen</string>
+    <string name="mod_held_allowed_by">Von AutoMod zurückgehalten, von %1$s zugelassen</string>
+    <string name="mod_held_denied">Von AutoMod zurückgehalten, dann abgelehnt</string>
+    <string name="mod_held_denied_by">Von AutoMod zurückgehalten, von %1$s abgelehnt</string>
+    <string name="mod_held_expired">Von AutoMod zurückgehalten, bis sie abgelaufen ist</string>
+
     <!-- strings_motion.xml -->
     <string name="motion_own_channel">Dein Kanal</string>
     <string name="motion_info_show">Stream-Infos zeigen</string>
@@ -2118,6 +2409,13 @@
     <string name="player_menu">Qualität und Player-Optionen</string>
     <string name="refresh_stream">Stream neu laden</string>
     <string name="low_latency">Niedrige Latenz</string>
+    <string name="focus_mode">Fokus</string>
+    <string name="focus_mode_summary">Nur das Video, der Chat und was dafür nötig ist: keine Event-Leisten, Statistiken, Pop-ups oder Hinweise im Chat. Auch im Menü des Players</string>
+    <string name="settings_info_start">Stream-Infos und Statistik beim Öffnen eines Kanals</string>
+    <string name="settings_info_start_summary">Wisch auf dem Video nach oben, um sie einzuklappen. Wisch weiter, und auch die Event-Leisten verschwinden</string>
+    <string name="fold_start_as_left">Wie zuletzt</string>
+    <string name="fold_start_shown">Sichtbar</string>
+    <string name="fold_start_folded">Eingeklappt</string>
     <string name="playback_stats">Felder für Latenz und Statistik</string>
     <string name="lurk_mode">Lurk-Modus</string>
     <string name="info_latency">Latenz</string>
@@ -2717,6 +3015,68 @@
     <string name="stats_clear_text">Die gesamte bisher gezählte Zuschauzeit löschen? Darauf beruhende Empfehlungen fangen ebenfalls neu an.</string>
     <string name="stats_clear_confirm">Leeren</string>
 
+    <!-- strings_streaks.xml -->
+    <string name="streaks_title">Watch-Streaks</string>
+    <string name="streaks_tab_now">Jetzt</string>
+    <string name="streaks_tab_history">Verlauf</string>
+    <plurals name="streaks_active">
+        <item quantity="one">aktiver Streak</item>
+        <item quantity="other">aktive Streaks</item>
+    </plurals>
+    <string name="streaks_longest_now">derzeit längster</string>
+    <string name="streaks_longest_ever">längster überhaupt</string>
+    <string name="streaks_group_to_watch">Schau zu, um sie zu halten</string>
+    <string name="streaks_group_safe">Letzten Stream geschaut</string>
+    <string name="streaks_group_waiting">Warten auf den nächsten Stream</string>
+    <string name="streaks_group_none">Gerade kein Streak</string>
+    <plurals name="streaks_best">
+        <item quantity="one">Dein längster hier: %1$d Stream</item>
+        <item quantity="other">Dein längster hier: %1$d Streams</item>
+    </plurals>
+    <string name="streaks_best_now">Dein bisher längster hier</string>
+    <string name="streaks_none_yet">Hier noch kein Streak gesehen</string>
+    <string name="streaks_unknown_channel">Unbekannter Kanal</string>
+    <string name="streaks_save">Streak retten</string>
+    <string name="streaks_watch">Stream schauen</string>
+    <string name="streaks_open_channel">Kanal öffnen</string>
+    <plurals name="streaks_event_reached">
+        <item quantity="one">Streak bei %1$d Stream</item>
+        <item quantity="other">Streak bei %1$d Streams</item>
+    </plurals>
+    <plurals name="streaks_event_started">
+        <item quantity="one">Neuer Streak, bei %1$d Stream</item>
+        <item quantity="other">Neuer Streak, bei %1$d Streams</item>
+    </plurals>
+    <plurals name="streaks_event_missed">
+        <item quantity="one">Stream verpasst, Streak von %1$d pausiert</item>
+        <item quantity="other">Stream verpasst, Streak von %1$d pausiert</item>
+    </plurals>
+    <string name="streaks_event_missed_unknown">Stream verpasst, Streak pausiert</string>
+    <plurals name="streaks_event_saved">
+        <item quantity="one">Streak von %1$d Stream gerettet</item>
+        <item quantity="other">Streak von %1$d Streams gerettet</item>
+    </plurals>
+    <plurals name="streaks_event_ended">
+        <item quantity="one">Streak nach %1$d Stream beendet</item>
+        <item quantity="other">Streak nach %1$d Streams beendet</item>
+    </plurals>
+    <plurals name="streaks_points">
+        <item quantity="one">+%1$d Punkt</item>
+        <item quantity="other">+%1$d Punkte</item>
+    </plurals>
+    <string name="streaks_empty_title">Noch keine Watch-Streaks</string>
+    <string name="streaks_empty">Twitch hat keine Liste deiner Streaks. Ein Kanal erscheint hier deshalb erst, wenn die App deinen Streak dort gesehen hat: Schau seinen Stream oder setz ihn mit der Flamme über seinem Chat auf die Watch-Streak-Liste.</string>
+    <string name="streaks_source">Die Zahlen kommen von Twitch. Twitch hat keine Liste all deiner Streaks. Ein Kanal erscheint hier deshalb erst, wenn die App deinen Streak dort gesehen hat.</string>
+    <string name="streaks_no_login">Twitch verrät deine Streaks nur mit einer twitch.tv-Anmeldung. Ohne sie steht hier, was die App im Chat gesehen hat.</string>
+    <string name="streaks_history_empty">Bei deinen Streaks ist noch nichts passiert. Die App notiert, wenn einer wächst, verpasst, gerettet oder beendet wird.</string>
+    <string name="streaks_history_source">Wird auf diesem Handy aufgehoben. Twitch verrät nichts über frühere Streams. Der Verlauf beginnt deshalb, als die App den jeweiligen Streak zum ersten Mal gesehen hat, und die Zeiten sagen, wann die App es erfahren hat.</string>
+    <string name="streaks_channel_empty">Hier ist noch nichts über einen Streak notiert.</string>
+    <string name="streaks_clear">Verlauf leeren</string>
+    <string name="streaks_clear_text">Löschen, was bisher bei deinen Streaks passiert ist, und deine längsten? Die Streaks selbst laufen weiter.</string>
+    <string name="streaks_clear_confirm">Leeren</string>
+    <string name="streaks_open">Fortschritt und Verlauf</string>
+    <string name="streaks_open_summary">Jeder Streak mit seinem aktuellen Stand, deine längsten und was mit ihnen passiert ist</string>
+
     <!-- strings_stream.xml -->
     <string name="stream_manager_title">Stream-Manager</string>
     <string name="stream_tab_overview">Übersicht</string>
@@ -3126,7 +3486,7 @@
     <string name="update_token_summary">Freiwillig. Nur nötig, wenn GitHub die Abfragen begrenzt oder das Repository privat ist.</string>
     <string name="update_token_set">Gespeichert, auf diesem Handy verschlüsselt. Nie in Backups enthalten.</string>
     <string name="update_token_add">Hinzufügen</string>
-    <string name="update_token_change">Änderung</string>
+    <string name="update_token_change">Ändern</string>
     <string name="update_token_remove">Entfernen</string>
     <string name="update_token_help">Updates funktionieren ohne Token. Ein Token erhöht GitHubs Limit für Abfragen aus deinem Netz und ist nur nötig, wenn das Repository privat ist. So erstellst du eines: github.com › Settings › Developer settings › Fine-grained tokens, Repository CyberOwl7/Ultraviolet, Berechtigung „Contents: Read-only“. Es wird nur an api.github.com gesendet.</string>
     <string name="update_fail_needs_token">GitHub hat die Versionen nicht gefunden. Wenn das Repository privat ist, füge unten ein GitHub-Token hinzu.</string>

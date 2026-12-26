@@ -270,6 +270,20 @@
     <string name="websession_page_gift">僅在此頁面以 %1$s 的身分登入。請在 Twitch 的結帳頁面贈送訂閱（送給某人或社群）；款項支付給 Twitch。</string>
     <string name="websession_page_bits">僅在此頁面以 %1$s 的身分登入。點按 Twitch 聊天室下方的 Bits 按鈕（鑽石），然後點按 Get Bits（購買 Bits）；款項支付給 Twitch。</string>
 
+    <!-- strings_changelog.xml -->
+    <string name="settings_page_changelog">更新日誌</string>
+    <string name="settings_page_changelog_summary">每個版本的新內容</string>
+    <string name="changelog_installed">已安裝</string>
+    <string name="changelog_since">自 %1$s 以來</string>
+    <string name="changelog_no_notes">你使用的是 %1$s，這個版本沒有單獨的說明。</string>
+    <string name="changelog_show">顯示變更</string>
+    <string name="changelog_hide">隱藏變更</string>
+    <string name="changelog_added">新增</string>
+    <string name="changelog_changed">變更</string>
+    <string name="changelog_removed">移除</string>
+    <string name="changelog_fixed">修復</string>
+    <string name="changelog_security">安全</string>
+
     <!-- strings_chat.xml -->
     <string name="chat_shared_from">來自 %1$s</string>
     <plurals name="chat_gift_recipients">
@@ -425,6 +439,16 @@
     <string name="shared_marker_avatar">頻道頭像</string>
     <string name="shared_marker_name">頻道名稱</string>
     <string name="shared_marker_none">不標記</string>
+    <string name="settings_chat_notices">在聊天室中顯示訂閱、贈禮和揪團</string>
+    <string name="settings_chat_notices_summary">還包括連續觀看、徽章和推薦。關閉後：只顯示公告，以及大家訂閱時寫的話</string>
+    <string name="settings_redemption_lines">在聊天室中顯示已兌換的獎勵</string>
+    <string name="settings_redemption_lines_summary">未附訊息兌換的頻道點數獎勵和強化道具</string>
+    <string name="settings_join_notes">開啟聊天室時的提示</string>
+    <string name="settings_join_notes_summary">「正在加入聊天室」「已連線聊天室」，以及實況是否無廣告播放。關閉後：只顯示之後的變化</string>
+    <string name="settings_connection_notes">在聊天室期間的連線提示</string>
+    <string name="settings_connection_notes_summary">聊天室連線中斷、重新連線，以及補上錯過的訊息。無論開關與否，聊天室上方的橫條都會顯示連線中斷</string>
+    <string name="settings_room_notes">聊天室模式提示</string>
+    <string name="settings_room_notes_summary">慢速模式、僅限追隨者等，共享聊天室，以及管理員清空聊天室</string>
     <string name="settings_event_cards">事件卡片</string>
     <string name="settings_me_style">/me 訊息</string>
     <string name="settings_me_style_summary">/me 訊息文字的樣式</string>
@@ -791,6 +815,8 @@
     <string name="check_moderated_detail">正在管理：%1$d</string>
     <string name="check_mod_tools">管理工具</string>
     <string name="check_mod_tools_needed">聊天室模式、停權、封鎖字詞、解除停權申請、VIP 和管理員。透過讀取你自己的頻道來測試。</string>
+    <string name="check_user_logs">供管理員查看的使用者記錄</string>
+    <string name="check_user_logs_needed">使用者卡片上顯示某人寫過的內容和管理員的處理。會在你自己的頻道中用你自己測試。</string>
     <string name="check_stream_tools">實況管理器</string>
     <string name="check_stream_tools_needed">實況資訊、投票、預測、獎勵和廣告。透過讀取你自己的頻道來測試。</string>
     <string name="check_channel_events">頻道和管理事件</string>
@@ -1218,6 +1244,159 @@
     <string name="suggest_plain_words_summary">你輸入的任何詞都會顯示表情符號和聊天過的人。關閉：僅在「:」（表情符號）或「@」（人）之後顯示。</string>
     <string name="suggest_avatars">在使用者建議中顯示頭像</string>
     <string name="suggest_avatars_summary">使用者建議會顯示頭像；使用者始終帶有彩色邊框，表情符號沒有。</string>
+
+    <!-- strings_events.xml -->
+    <string name="events_title">正在進行</string>
+    <string name="events_open">此頻道正在進行</string>
+    <string name="events_none">這裡目前沒有正在進行的內容。Twitch 的活動、目標、排行榜和贊助商會顯示在這裡。</string>
+    <string name="events_page">%1$d / %2$d</string>
+    <string name="events_gift_event">贈送訂閱活動</string>
+    <string name="events_level">等級 %1$d</string>
+    <plurals name="events_gifts_left">
+        <item quantity="other">還差 %1$s 份贈送訂閱到等級 %2$d</item>
+    </plurals>
+    <string name="events_percent_left">距離等級 %2$d 已完成 %1$d%%</string>
+    <string name="events_with_partner">合作方：%1$s</string>
+    <string name="events_ends_in">%1$s後結束</string>
+    <string name="events_resets_in">%1$s後重新開始</string>
+    <string name="events_next_reward">下一個獎勵在等級 %1$d</string>
+    <string name="events_all_unlocked">已解鎖所有獎勵</string>
+    <string name="events_rewards">給贈送者的獎勵</string>
+    <string name="events_unlocked">已解鎖</string>
+    <string name="events_top_gifters">本次活動贈送最多的人</string>
+    <string name="events_gift_subs">贈送訂閱</string>
+    <string name="events_more">了解更多</string>
+    <string name="events_by_list">資訊來自應用程式的活動清單</string>
+    <string name="events_board_gifts">贈送最多</string>
+    <string name="events_board_bits">Bits 最多</string>
+    <string name="events_board_clips">熱門剪輯</string>
+    <string name="events_period_day">今天</string>
+    <string name="events_period_week">本週</string>
+    <string name="events_period_month">本月</string>
+    <string name="events_period_all">所有時間</string>
+    <plurals name="events_subs">
+        <item quantity="other">%1$s 份訂閱</item>
+    </plurals>
+    <plurals name="events_bits">
+        <item quantity="other">%1$s Bits</item>
+    </plurals>
+    <plurals name="events_views">
+        <item quantity="other">%1$s 次觀看</item>
+    </plurals>
+    <string name="events_your_place">你排在第 %1$d 名（%2$s）</string>
+    <string name="events_cheer">Cheer</string>
+    <string name="events_goals">目標</string>
+    <string name="events_goal_followers">追隨者目標</string>
+    <string name="events_goal_subs">訂閱目標</string>
+    <string name="events_goal_sub_points">訂閱點數目標</string>
+    <string name="events_goal_new_subs">新訂閱目標</string>
+    <string name="events_goal_bits">Bits 目標</string>
+    <string name="events_goal_other">目標</string>
+    <string name="events_goal_progress">%1$s / %2$s</string>
+    <string name="events_goal_reached">已達成：%1$s / %2$s</string>
+    <string name="events_sponsor">贊助商：%1$s</string>
+    <string name="events_sponsor_ad">廣告。此贊助商由 Twitch 在頻道中顯示，與 Ultraviolet 無關。</string>
+    <string name="events_sponsor_subs">%1$s 會承擔這裡新訂閱的部分費用</string>
+    <string name="events_sponsor_gifts">%1$s 會在這裡贈送的訂閱之外再加送訂閱</string>
+    <string name="events_sponsor_visit">開啟贊助商頁面</string>
+    <string name="events_charity">慈善活動：%1$s</string>
+    <string name="events_charity_raised">已籌得 %1$s / %2$s</string>
+    <string name="train_kappa">Golden Kappa Train · 等級 %1$d</string>
+    <string name="train_treasure">Treasure Train · 等級 %1$d</string>
+    <string name="train_mythic">Mythic Train · 等級 %1$d</string>
+    <string name="train_community">Community Train · 等級 %1$d</string>
+    <string name="train_chest">Treasure Chest Train · 等級 %1$d</string>
+    <string name="train_shared">共享 Hype Train · 等級 %1$d</string>
+    <string name="train_soon">Hype Train 即將開始</string>
+    <string name="train_soon_kappa">Golden Kappa Train 即將開始</string>
+    <string name="train_soon_treasure">Treasure Train 即將開始</string>
+    <string name="train_soon_mythic">Mythic Train 即將開始</string>
+    <string name="train_soon_community">Community Train 即將開始</string>
+    <string name="train_soon_chest">Treasure Chest Train 即將開始</string>
+    <plurals name="train_soon_left">
+        <item quantity="other">還需要 %1$d 人贈送訂閱或 Cheer</item>
+    </plurals>
+    <plurals name="train_gifts_left">
+        <item quantity="other">還需 %1$s 份贈送訂閱到等級 %2$d</item>
+    </plurals>
+    <string name="train_discount">從等級 %2$d 起，贈送訂閱優惠 %1$d%%</string>
+    <string name="train_discount_now">贈送訂閱現在優惠 %1$d%%</string>
+    <plurals name="train_community_now">
+        <item quantity="other">%1$d 個表情符號將送給聊天室中的人</item>
+    </plurals>
+    <string name="train_community_from">從等級 %1$d 起，聊天室中的人會獲得表情符號</string>
+    <string name="train_record">此頻道的新紀錄</string>
+    <string name="train_record_near">接近此頻道的紀錄</string>
+    <string name="train_best">這裡的紀錄：等級 %1$d</string>
+    <string name="train_kappa_note">參與者可獲得 Golden Kappa 表情符號。</string>
+    <string name="train_mythic_note">參與者有機會贏得可用 24 小時的稀有表情符號。</string>
+    <string name="train_chest_note">寶箱開啟時，每個人都會獲得一個表情符號。</string>
+    <string name="train_fast">快速模式：更多時間和進度</string>
+    <string name="train_with">共同參與：%1$s</string>
+    <string name="train_details">顯示 Hype Train</string>
+    <string name="train_conductors">列車長</string>
+    <string name="train_conductor_subs">訂閱最多</string>
+    <string name="train_conductor_bits">Bits 最多</string>
+    <string name="train_rewards">此等級會解鎖以下其中一項</string>
+    <string name="train_total">目前 %1$s 分</string>
+    <string name="settings_events">Twitch 活動</string>
+    <string name="settings_events_summary">在聊天室上方用橫條顯示 Twitch 舉辦的活動，例如贈送訂閱等級。新活動會自動出現在應用程式中，無需更新</string>
+    <string name="events_unfold">顯示活動橫條</string>
+    <string name="settings_bars_start">開啟頻道時的活動橫條</string>
+    <string name="settings_bars_start_summary">在橫條上向上滑動，或滑過實況資訊繼續向上，即可收起；向下滑動可恢復</string>
+    <string name="settings_event_trains">Hype Train</string>
+    <string name="settings_event_trains_summary">在聊天室上方顯示 Hype Train，包括即將開始的</string>
+    <string name="settings_event_polls">投票和預測</string>
+    <string name="settings_event_polls_summary">顯示在聊天室上方，你可以在那裡參與</string>
+    <string name="settings_event_pins">置頂訊息</string>
+    <string name="settings_event_pins_summary">顯示在聊天室上方。管理員始終能看到</string>
+    <string name="settings_event_boards">排行榜</string>
+    <string name="settings_event_boards_summary">在聊天室上方顯示頻道中贈送最多、Cheer 最多的人和熱門剪輯</string>
+    <string name="settings_event_goals">目標和慈善</string>
+    <string name="settings_event_goals_summary">實況主的追隨者、訂閱和 Bits 目標，以及慈善活動</string>
+    <string name="settings_event_sponsors">贊助商</string>
+    <string name="settings_event_sponsors_summary">Twitch 在頻道中顯示的贊助商</string>
+    <string name="settings_extensions">擴充功能</string>
+    <string name="settings_extensions_summary">在應用程式中開啟頻道的 Twitch 擴充功能（由他人製作的小頁面，例如聲音提醒和統計）</string>
+    <string name="check_events">頻道中的活動</string>
+    <string name="check_events_needed">活動橫條、排行榜、目標、贊助商</string>
+    <string name="check_events_charity">慈善活動</string>
+    <string name="check_hype_trains">Hype Train 詳情</string>
+    <string name="check_hype_trains_needed">Hype Train 的種類、列車長和獎勵</string>
+    <string name="check_event_list">活動清單</string>
+    <string name="check_event_list_needed">無需更新應用程式即可獲得新活動（來自 GitHub）</string>
+    <string name="check_event_list_detail">項目：%1$d</string>
+    <string name="check_extensions">擴充功能</string>
+    <string name="check_extensions_needed">開啟頻道的擴充功能</string>
+    <string name="check_change_extension_bits">在擴充功能中使用 Bits</string>
+    <string name="check_change_extension_identity">告訴擴充功能你是誰</string>
+
+    <!-- strings_extensions.xml -->
+    <string name="ext_title">擴充功能</string>
+    <string name="ext_open">此頻道的擴充功能</string>
+    <plurals name="ext_count">
+        <item quantity="other">%1$d 個擴充功能</item>
+    </plurals>
+    <string name="ext_note">實況主新增的、由其他作者製作的小頁面。除非你告訴它們，否則它們不會知道你是誰。</string>
+    <string name="ext_by">作者：%1$s</string>
+    <string name="ext_overlay">本來是在電腦上疊加在影片上的，所以在這裡可能顯得奇怪</string>
+    <string name="ext_starting">正在啟動 %1$s…</string>
+    <string name="ext_silent">此擴充功能沒有回應。它可能無法在手機上使用。</string>
+    <string name="ext_unsupported">你手機上的 Android System WebView 版本太舊，無法使用擴充功能。請更新它，或在 Twitch 網站上開啟擴充功能。</string>
+    <string name="ext_on_twitch">在 Twitch 網站上開啟</string>
+    <string name="ext_other">其他擴充功能</string>
+    <string name="ext_follow_title">追隨 %1$s？</string>
+    <string name="ext_follow_text">擴充功能 %1$s 請你追隨此頻道。</string>
+    <string name="ext_bits_title">使用 %1$s Bits？</string>
+    <string name="ext_bits_text">%1$s 想要 %2$s Bits，用於「%3$s」。已使用的 Bits 無法退還。</string>
+    <string name="ext_bits_balance">你有 %1$s Bits。</string>
+    <string name="ext_bits_button">使用 %1$s Bits</string>
+    <string name="ext_share_title">告訴擴充功能你是誰？</string>
+    <string name="ext_share_text">%1$s 請求取得你的 Twitch 使用者 ID。之後其作者可以看到你的公開資料。你可以在 Twitch 網站設定的「連結」中撤回。</string>
+    <string name="ext_share_button">告訴它</string>
+    <string name="ext_need_login">要使用 Bits，你需要在應用程式中登入 twitch.tv</string>
+    <string name="ext_failed">Twitch 那邊沒有成功</string>
+    <string name="ext_refused">Twitch 拒絕了：%1$s</string>
 
     <!-- strings_floating.xml -->
     <string name="floating_rewards">獎勵</string>
@@ -1726,6 +1905,110 @@
     <string name="mod_suspicion_failed">無法變更</string>
     <string name="mod_error_needs_login">需要你的登入尚未擁有的權限，請重新登入一次以授予</string>
 
+    <!-- strings_mod_view.xml -->
+    <string name="mod_turn_on">開啟</string>
+    <string name="mod_turn_off">關閉</string>
+    <string name="mod_change">變更</string>
+    <string name="mod_tap_again">再次點按</string>
+    <string name="mod_ask_shield_on">為 %1$s 開啟防護模式？</string>
+    <string name="mod_ask_shield_on_text">頻道最嚴格的聊天室設定會立即對所有人生效，直到有人關閉防護模式。</string>
+    <string name="mod_ask_shield_off">為 %1$s 關閉防護模式？</string>
+    <string name="mod_ask_shield_off_text">聊天室會恢復平常的設定。如果正在遭受攻擊，請確認攻擊已經結束。</string>
+    <string name="mod_ask_subs_on">只讓訂閱者在 %1$s 的頻道聊天？</string>
+    <string name="mod_ask_subs_on_text">在有人關閉之前，其他人只能閱讀。</string>
+    <string name="mod_ask_subs_off">關閉 %1$s 的僅限訂閱者？</string>
+    <string name="mod_ask_subs_off_text">除非有其他模式限制，否則所有人都可以再次聊天。</string>
+    <string name="mod_ask_emotes_on">在 %1$s 的聊天室中只允許表情符號？</string>
+    <string name="mod_ask_emotes_on_text">在有人關閉之前，Twitch 會拒絕帶文字的訊息。</string>
+    <string name="mod_ask_emotes_off">關閉 %1$s 的僅限表情符號？</string>
+    <string name="mod_ask_emotes_off_text">將再次允許帶文字的訊息。</string>
+    <string name="mod_ask_unique_on">為 %1$s 開啟不重複聊天？</string>
+    <string name="mod_ask_unique_on_text">Twitch 會拒絕重複剛剛寫過內容的訊息。</string>
+    <string name="mod_ask_unique_off">為 %1$s 關閉不重複聊天？</string>
+    <string name="mod_ask_unique_off_text">將再次允許重複的訊息。</string>
+    <string name="mod_ask_slow_on">為 %1$s 開啟慢速模式？</string>
+    <string name="mod_ask_slow_on_text">每個人在兩則訊息之間都必須等待：%1$s。</string>
+    <string name="mod_ask_slow_off">為 %1$s 關閉慢速模式？</string>
+    <string name="mod_ask_slow_off_text">所有人又可以隨意發言，不限頻率。</string>
+    <string name="mod_ask_followers_on">只讓追隨者在 %1$s 的頻道聊天？</string>
+    <string name="mod_ask_followers_on_text">他們必須已追隨至少%1$s。</string>
+    <string name="mod_ask_followers_any_text">只要追隨就能聊天，無論追隨了多久。</string>
+    <string name="mod_ask_followers_off">關閉 %1$s 的僅限追隨者？</string>
+    <string name="mod_ask_followers_off_text">沒有追隨的人可以再次聊天。</string>
+    <string name="mod_ask_lockdown">鎖定 %1$s 的聊天室？</string>
+    <string name="mod_ask_lockdown_text">只允許表情符號，而且只允許已追隨至少%1$s的人傳送。你可以隨時解除。</string>
+    <string name="mod_ask_lift">結束對 %1$s 聊天室的鎖定？</string>
+    <string name="mod_ask_lift_text">聊天室模式會恢復到鎖定之前的狀態。</string>
+    <string name="mod_ask_clear">清空 %1$s 的整個聊天室？</string>
+    <string name="mod_ask_clear_text">所有觀眾看到的所有訊息都會消失。此操作無法復原。</string>
+    <string name="mod_clear_chat">清空聊天室</string>
+    <string name="mod_ask_delete">刪除這則訊息？</string>
+    <string name="mod_ask_delete_text">%1$s：「%2$s」</string>
+    <string name="mod_ask_timeout">禁言 %1$s（%2$s）？</string>
+    <string name="mod_ask_timeout_text">在結束之前對方無法聊天，最近的訊息也會消失。</string>
+    <string name="mod_ask_unban_text">對方可以立即再次聊天。這也會結束禁言。</string>
+    <string name="mod_ask_unpin">取消置頂這則訊息？</string>
+    <string name="mod_ask_unpin_text">聊天室中的所有人都不會再看到它。</string>
+    <string name="mod_ask_warn">警告 %1$s？</string>
+    <string name="mod_ask_monitor">監視 %1$s？</string>
+    <string name="mod_ask_restrict">限制 %1$s？</string>
+    <string name="mod_ask_unmark">不再將 %1$s 視為可疑使用者？</string>
+    <string name="mod_ask_vip_add">將 %1$s 設為 VIP？</string>
+    <string name="mod_ask_vip_add_text">VIP 可以在慢速、僅限訂閱者和僅限追隨者模式下發言。</string>
+    <string name="mod_ask_vip_remove">取消 %1$s 的 VIP？</string>
+    <string name="mod_ask_vip_remove_text">對方會失去徽章及其附帶的權利。</string>
+    <string name="mod_ask_mod_add">將 %1$s 設為管理員？</string>
+    <string name="mod_ask_mod_add_text">管理員可以將使用者停權、刪除訊息，以及變更你的聊天室的運作方式。</string>
+    <string name="mod_ask_mod_remove">取消 %1$s 的管理員身分？</string>
+    <string name="mod_ask_mod_remove_text">對方會失去在你頻道中的所有管理工具。</string>
+    <string name="mod_make_vip">設為 VIP</string>
+    <string name="mod_make_mod">設為管理員</string>
+    <string name="mod_raid">揪團</string>
+    <string name="mod_ask_term_add">封鎖「%1$s」？</string>
+    <string name="mod_ask_term_add_text">包含它的訊息不會出現在聊天室中。</string>
+    <string name="mod_ask_term_remove">取消封鎖「%1$s」？</string>
+    <string name="mod_ask_term_remove_text">包含它的訊息會再次出現在聊天室中。</string>
+    <string name="mod_block_term">封鎖</string>
+    <string name="mod_unblock_term">取消封鎖</string>
+    <string name="mod_slow_title">%1$s 的慢速模式</string>
+    <string name="mod_slow_text">每個人在兩則訊息之間需要等待多久：</string>
+    <string name="mod_followers_title">%1$s 的僅限追隨者</string>
+    <string name="mod_followers_text">需要追隨多久才能聊天：</string>
+    <string name="mod_clear_failed">無法清空聊天室</string>
+    <string name="mod_unban_chip">解除停權申請 %1$d</string>
+    <string name="mod_tab_removed">已刪除的訊息</string>
+    <string name="mod_tab_chat">聊天記錄</string>
+    <string name="mod_requests_pending">等待中</string>
+    <string name="mod_requests_approved">已核准</string>
+    <string name="mod_requests_denied">已拒絕</string>
+    <string name="mod_requests_by">%1$s（%2$s）</string>
+    <string name="mod_requests_none">暫無。</string>
+    <string name="mod_log_all">全部</string>
+    <string name="mod_log_users">使用者</string>
+    <string name="mod_log_messages">訊息</string>
+    <string name="mod_log_automod">AutoMod</string>
+    <string name="mod_log_channel">頻道</string>
+    <string name="mod_log_none">暫無內容。此頻道在應用程式中開啟期間，管理員、AutoMod 和 Twitch 所做的操作會在這裡保留 60 天。Twitch 不會向應用程式提供更早的記錄。</string>
+    <string name="mod_removed_none">沒有已刪除的訊息。此頻道在應用程式中開啟期間被刪除的訊息會在這裡保留 14 天。</string>
+    <string name="mod_removed">已刪除</string>
+    <string name="mod_removed_by">由 %1$s 刪除</string>
+    <string name="mod_chat_search">搜尋訊息和名稱</string>
+    <string name="mod_chat_search_clear">清除搜尋</string>
+    <string name="mod_chat_none">暫無訊息。此頻道在應用程式中開啟期間，聊天室會在這裡保留 14 天。</string>
+    <string name="mod_chat_not_found">沒有包含該內容的訊息或名稱。</string>
+    <string name="mod_card_log">管理日誌中的記錄</string>
+    <string name="mod_card_comments">管理員在 Twitch 上的評論</string>
+    <string name="mod_card_twitch_logs">在這裡的訊息和操作，來自 Twitch</string>
+    <string name="mod_card_twitch_logs_none">Twitch 沒有此人在這個頻道的任何記錄。</string>
+    <string name="mod_card_logs_failed">Twitch 沒有提供自己的記錄，因此這裡顯示的是儲存在此裝置上的訊息。</string>
+    <string name="mod_card_logs_login">在設定中登入 twitch.tv，即可在這裡查看此人的所有訊息。現在顯示的是儲存在此裝置上的訊息。</string>
+    <string name="mod_held_waiting">被 AutoMod 攔下</string>
+    <string name="mod_held_allowed">被 AutoMod 攔下，後來允許</string>
+    <string name="mod_held_allowed_by">被 AutoMod 攔下，由 %1$s 允許</string>
+    <string name="mod_held_denied">被 AutoMod 攔下，後來拒絕</string>
+    <string name="mod_held_denied_by">被 AutoMod 攔下，由 %1$s 拒絕</string>
+    <string name="mod_held_expired">被 AutoMod 攔下，直到過期</string>
+
     <!-- strings_motion.xml -->
     <string name="motion_own_channel">你的頻道</string>
     <string name="motion_info_show">顯示實況資訊</string>
@@ -2042,6 +2325,13 @@
     <string name="player_menu">畫質和播放器選項</string>
     <string name="refresh_stream">重新整理實況</string>
     <string name="low_latency">低延遲</string>
+    <string name="focus_mode">專注</string>
+    <string name="focus_mode_summary">只顯示影片、聊天室和必需的內容：沒有活動橫條、統計、彈窗或聊天室中的提示。也可在播放器選單中切換</string>
+    <string name="settings_info_start">開啟頻道時的實況資訊和統計</string>
+    <string name="settings_info_start_summary">在影片上向上滑動即可收起。繼續滑動，活動橫條也會消失</string>
+    <string name="fold_start_as_left">保持上次的狀態</string>
+    <string name="fold_start_shown">顯示</string>
+    <string name="fold_start_folded">收起</string>
     <string name="playback_stats">延遲和統計框</string>
     <string name="lurk_mode">掛台模式</string>
     <string name="info_latency">延遲</string>
@@ -2626,6 +2916,60 @@
     <string name="stats_clear_text">要刪除目前儲存的所有觀看時間嗎？基於它的推薦也會重新開始。</string>
     <string name="stats_clear_confirm">清除</string>
 
+    <!-- strings_streaks.xml -->
+    <string name="streaks_title">連續觀看</string>
+    <string name="streaks_tab_now">現在</string>
+    <string name="streaks_tab_history">歷史</string>
+    <plurals name="streaks_active">
+        <item quantity="other">進行中的連續觀看</item>
+    </plurals>
+    <string name="streaks_longest_now">目前最長</string>
+    <string name="streaks_longest_ever">歷史最長</string>
+    <string name="streaks_group_to_watch">觀看即可保持</string>
+    <string name="streaks_group_safe">已看最近一次實況</string>
+    <string name="streaks_group_waiting">等待下一次實況</string>
+    <string name="streaks_group_none">目前沒有連續觀看</string>
+    <plurals name="streaks_best">
+        <item quantity="other">你在這裡的最長紀錄：%1$d 次實況</item>
+    </plurals>
+    <string name="streaks_best_now">你在這裡目前的最長紀錄</string>
+    <string name="streaks_none_yet">還沒有在這裡看到連續觀看</string>
+    <string name="streaks_unknown_channel">未知頻道</string>
+    <string name="streaks_save">挽救連續觀看</string>
+    <string name="streaks_watch">觀看實況</string>
+    <string name="streaks_open_channel">開啟頻道</string>
+    <plurals name="streaks_event_reached">
+        <item quantity="other">連續觀看達到 %1$d 次實況</item>
+    </plurals>
+    <plurals name="streaks_event_started">
+        <item quantity="other">新的連續觀看，%1$d 次實況</item>
+    </plurals>
+    <plurals name="streaks_event_missed">
+        <item quantity="other">錯過一次實況，%1$d 次的連續觀看暫停中</item>
+    </plurals>
+    <string name="streaks_event_missed_unknown">錯過一次實況，連續觀看暫停中</string>
+    <plurals name="streaks_event_saved">
+        <item quantity="other">已挽救 %1$d 次實況的連續觀看</item>
+    </plurals>
+    <plurals name="streaks_event_ended">
+        <item quantity="other">連續觀看在 %1$d 次實況後結束</item>
+    </plurals>
+    <plurals name="streaks_points">
+        <item quantity="other">+%1$d 點數</item>
+    </plurals>
+    <string name="streaks_empty_title">還沒有連續觀看</string>
+    <string name="streaks_empty">Twitch 沒有你的連續觀看清單，因此只有應用程式看到過你在某個頻道的連續觀看後，該頻道才會出現在這裡：觀看它的實況，或用聊天室上方的火焰圖示將它加入連續觀看清單。</string>
+    <string name="streaks_source">次數來自 Twitch。它沒有你所有連續觀看的清單，因此只有應用程式看到過你在某個頻道的連續觀看後，該頻道才會出現在這裡。</string>
+    <string name="streaks_no_login">只有登入 twitch.tv 後，Twitch 才會提供你的連續觀看。未登入時，這裡顯示應用程式在聊天室中看到的內容。</string>
+    <string name="streaks_history_empty">你的連續觀看還沒有任何變化。連續觀看增加、錯過、挽救或結束時，應用程式都會記錄下來。</string>
+    <string name="streaks_history_source">儲存在這支手機上。Twitch 不提供以前實況的資訊，因此歷史從應用程式第一次看到每個連續觀看時開始，時間是應用程式得知的時間。</string>
+    <string name="streaks_channel_empty">這裡還沒有關於連續觀看的記錄。</string>
+    <string name="streaks_clear">清除歷史</string>
+    <string name="streaks_clear_text">刪除你的連續觀看至今的記錄和最長紀錄？連續觀看本身會繼續。</string>
+    <string name="streaks_clear_confirm">清除</string>
+    <string name="streaks_open">進度和歷史</string>
+    <string name="streaks_open_summary">每個連續觀看的目前狀態、你的最長紀錄，以及它們的變化</string>
+
     <!-- strings_stream.xml -->
     <string name="stream_manager_title">實況管理器</string>
     <string name="stream_tab_overview">總覽</string>
@@ -3027,7 +3371,7 @@
     <string name="update_token_summary">選填。只有在 GitHub 限制檢查次數或儲存庫為私有時才需要。</string>
     <string name="update_token_set">已儲存，在這支手機上加密。絕不會包含在備份中。</string>
     <string name="update_token_add">新增</string>
-    <string name="update_token_change">改造</string>
+    <string name="update_token_change">變更</string>
     <string name="update_token_remove">移除</string>
     <string name="update_token_help">沒有權杖也能更新。權杖可提高 GitHub 對你所在網路的檢查次數限制，只有在儲存庫為私有時才必需。建立方法：github.com › Settings › Developer settings › Fine-grained tokens，儲存庫 CyberOwl7/Ultraviolet，權限 \"Contents: Read-only\"。它只會傳送到 api.github.com。</string>
     <string name="update_fail_needs_token">GitHub 找不到發布版本。如果儲存庫為私有，請在下方新增 GitHub 權杖。</string>

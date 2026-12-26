@@ -270,6 +270,20 @@
     <string name="websession_page_gift">仅在此页面以 %1$s 的身份登录。请在 Twitch 的结账页面赠送订阅（送给某人或社区）；款项支付给 Twitch。</string>
     <string name="websession_page_bits">仅在此页面以 %1$s 的身份登录。点按 Twitch 聊天下方的 Bits 按钮（钻石），然后点按 Get Bits（购买 Bits）；款项支付给 Twitch。</string>
 
+    <!-- strings_changelog.xml -->
+    <string name="settings_page_changelog">更新日志</string>
+    <string name="settings_page_changelog_summary">每个版本的新内容</string>
+    <string name="changelog_installed">已安装</string>
+    <string name="changelog_since">自 %1$s 以来</string>
+    <string name="changelog_no_notes">你使用的是 %1$s，这个版本没有单独的说明。</string>
+    <string name="changelog_show">显示更改</string>
+    <string name="changelog_hide">隐藏更改</string>
+    <string name="changelog_added">新增</string>
+    <string name="changelog_changed">更改</string>
+    <string name="changelog_removed">移除</string>
+    <string name="changelog_fixed">修复</string>
+    <string name="changelog_security">安全</string>
+
     <!-- strings_chat.xml -->
     <string name="chat_shared_from">来自 %1$s</string>
     <plurals name="chat_gift_recipients">
@@ -425,6 +439,16 @@
     <string name="shared_marker_avatar">频道头像</string>
     <string name="shared_marker_name">频道名称</string>
     <string name="shared_marker_none">不标记</string>
+    <string name="settings_chat_notices">在聊天中显示订阅、赠礼和突袭</string>
+    <string name="settings_chat_notices_summary">还包括连续观看、徽章和推荐。关闭后：只显示公告，以及大家订阅时写的话</string>
+    <string name="settings_redemption_lines">在聊天中显示已兑换的奖励</string>
+    <string name="settings_redemption_lines_summary">未附消息兑换的频道积分奖励和强化道具</string>
+    <string name="settings_join_notes">打开聊天时的提示</string>
+    <string name="settings_join_notes_summary">“正在加入聊天”“已连接聊天”，以及直播是否无广告播放。关闭后：只显示之后的变化</string>
+    <string name="settings_connection_notes">聊天期间的连接提示</string>
+    <string name="settings_connection_notes_summary">聊天断开、重新连接，以及补上错过的消息。无论开关与否，聊天上方的横条都会显示连接中断</string>
+    <string name="settings_room_notes">聊天模式提示</string>
+    <string name="settings_room_notes_summary">慢速模式、仅限关注者等，共享聊天，以及管理员清空聊天</string>
     <string name="settings_event_cards">事件卡片</string>
     <string name="settings_me_style">/me 消息</string>
     <string name="settings_me_style_summary">/me 消息文字的样式</string>
@@ -791,6 +815,8 @@
     <string name="check_moderated_detail">正在管理：%1$d</string>
     <string name="check_mod_tools">管理工具</string>
     <string name="check_mod_tools_needed">聊天模式、封禁、屏蔽词、解封申请、VIP 和管理员。通过读取你自己的频道来测试。</string>
+    <string name="check_user_logs">供管理员查看的用户记录</string>
+    <string name="check_user_logs_needed">用户卡片上显示某人写过的内容和管理员的处理。会在你自己的频道中用你自己测试。</string>
     <string name="check_stream_tools">直播管理器</string>
     <string name="check_stream_tools_needed">直播信息、投票、竞猜、奖励和广告。通过读取你自己的频道来测试。</string>
     <string name="check_channel_events">频道和管理事件</string>
@@ -1218,6 +1244,159 @@
     <string name="suggest_plain_words_summary">你输入的任何词都会显示表情和聊天过的人。关闭：仅在“:”（表情）或“@”（人）之后显示。</string>
     <string name="suggest_avatars">在用户建议中显示头像</string>
     <string name="suggest_avatars_summary">用户建议会显示头像；用户始终带有彩色边框，表情没有。</string>
+
+    <!-- strings_events.xml -->
+    <string name="events_title">正在进行</string>
+    <string name="events_open">此频道正在进行</string>
+    <string name="events_none">这里目前没有正在进行的内容。Twitch 的活动、目标、排行榜和赞助商会显示在这里。</string>
+    <string name="events_page">%1$d / %2$d</string>
+    <string name="events_gift_event">赠送订阅活动</string>
+    <string name="events_level">等级 %1$d</string>
+    <plurals name="events_gifts_left">
+        <item quantity="other">还差 %1$s 份赠送订阅到等级 %2$d</item>
+    </plurals>
+    <string name="events_percent_left">距离等级 %2$d 已完成 %1$d%%</string>
+    <string name="events_with_partner">合作方：%1$s</string>
+    <string name="events_ends_in">%1$s后结束</string>
+    <string name="events_resets_in">%1$s后重新开始</string>
+    <string name="events_next_reward">下一个奖励在等级 %1$d</string>
+    <string name="events_all_unlocked">已解锁所有奖励</string>
+    <string name="events_rewards">给赠送者的奖励</string>
+    <string name="events_unlocked">已解锁</string>
+    <string name="events_top_gifters">本次活动赠送最多的人</string>
+    <string name="events_gift_subs">赠送订阅</string>
+    <string name="events_more">了解更多</string>
+    <string name="events_by_list">信息来自应用的活动列表</string>
+    <string name="events_board_gifts">赠送最多</string>
+    <string name="events_board_bits">Bits 最多</string>
+    <string name="events_board_clips">热门剪辑</string>
+    <string name="events_period_day">今天</string>
+    <string name="events_period_week">本周</string>
+    <string name="events_period_month">本月</string>
+    <string name="events_period_all">所有时间</string>
+    <plurals name="events_subs">
+        <item quantity="other">%1$s 份订阅</item>
+    </plurals>
+    <plurals name="events_bits">
+        <item quantity="other">%1$s Bits</item>
+    </plurals>
+    <plurals name="events_views">
+        <item quantity="other">%1$s 次观看</item>
+    </plurals>
+    <string name="events_your_place">你排在第 %1$d 名（%2$s）</string>
+    <string name="events_cheer">Cheer</string>
+    <string name="events_goals">目标</string>
+    <string name="events_goal_followers">关注者目标</string>
+    <string name="events_goal_subs">订阅目标</string>
+    <string name="events_goal_sub_points">订阅点数目标</string>
+    <string name="events_goal_new_subs">新订阅目标</string>
+    <string name="events_goal_bits">Bits 目标</string>
+    <string name="events_goal_other">目标</string>
+    <string name="events_goal_progress">%1$s / %2$s</string>
+    <string name="events_goal_reached">已达成：%1$s / %2$s</string>
+    <string name="events_sponsor">赞助商：%1$s</string>
+    <string name="events_sponsor_ad">广告。此赞助商由 Twitch 在频道中显示，与 Ultraviolet 无关。</string>
+    <string name="events_sponsor_subs">%1$s 会承担这里新订阅的部分费用</string>
+    <string name="events_sponsor_gifts">%1$s 会在这里赠送的订阅之外再加送订阅</string>
+    <string name="events_sponsor_visit">打开赞助商页面</string>
+    <string name="events_charity">慈善活动：%1$s</string>
+    <string name="events_charity_raised">已筹得 %1$s / %2$s</string>
+    <string name="train_kappa">Golden Kappa Train · 等级 %1$d</string>
+    <string name="train_treasure">Treasure Train · 等级 %1$d</string>
+    <string name="train_mythic">Mythic Train · 等级 %1$d</string>
+    <string name="train_community">Community Train · 等级 %1$d</string>
+    <string name="train_chest">Treasure Chest Train · 等级 %1$d</string>
+    <string name="train_shared">共享 Hype Train · 等级 %1$d</string>
+    <string name="train_soon">Hype Train 即将开始</string>
+    <string name="train_soon_kappa">Golden Kappa Train 即将开始</string>
+    <string name="train_soon_treasure">Treasure Train 即将开始</string>
+    <string name="train_soon_mythic">Mythic Train 即将开始</string>
+    <string name="train_soon_community">Community Train 即将开始</string>
+    <string name="train_soon_chest">Treasure Chest Train 即将开始</string>
+    <plurals name="train_soon_left">
+        <item quantity="other">还需要 %1$d 人赠送订阅或 Cheer</item>
+    </plurals>
+    <plurals name="train_gifts_left">
+        <item quantity="other">还需 %1$s 份赠送订阅到等级 %2$d</item>
+    </plurals>
+    <string name="train_discount">从等级 %2$d 起，赠送订阅优惠 %1$d%%</string>
+    <string name="train_discount_now">赠送订阅现在优惠 %1$d%%</string>
+    <plurals name="train_community_now">
+        <item quantity="other">%1$d 个表情将送给聊天中的人</item>
+    </plurals>
+    <string name="train_community_from">从等级 %1$d 起，聊天中的人会获得表情</string>
+    <string name="train_record">此频道的新纪录</string>
+    <string name="train_record_near">接近此频道的纪录</string>
+    <string name="train_best">这里的纪录：等级 %1$d</string>
+    <string name="train_kappa_note">参与者可获得 Golden Kappa 表情。</string>
+    <string name="train_mythic_note">参与者有机会赢得可用 24 小时的稀有表情。</string>
+    <string name="train_chest_note">宝箱打开时，每个人都会获得一个表情。</string>
+    <string name="train_fast">快速模式：更多时间和进度</string>
+    <string name="train_with">共同参与：%1$s</string>
+    <string name="train_details">显示 Hype Train</string>
+    <string name="train_conductors">列车长</string>
+    <string name="train_conductor_subs">订阅最多</string>
+    <string name="train_conductor_bits">Bits 最多</string>
+    <string name="train_rewards">此等级会解锁以下其中一项</string>
+    <string name="train_total">目前 %1$s 分</string>
+    <string name="settings_events">Twitch 活动</string>
+    <string name="settings_events_summary">在聊天上方用横条显示 Twitch 举办的活动，例如赠送订阅等级。新活动会自动出现在应用中，无需更新</string>
+    <string name="events_unfold">显示活动横条</string>
+    <string name="settings_bars_start">打开频道时的活动横条</string>
+    <string name="settings_bars_start_summary">在横条上向上滑动，或滑过直播信息继续向上，即可收起；向下滑动可恢复</string>
+    <string name="settings_event_trains">Hype Train</string>
+    <string name="settings_event_trains_summary">在聊天上方显示 Hype Train，包括即将开始的</string>
+    <string name="settings_event_polls">投票和竞猜</string>
+    <string name="settings_event_polls_summary">显示在聊天上方，你可以在那里参与</string>
+    <string name="settings_event_pins">置顶消息</string>
+    <string name="settings_event_pins_summary">显示在聊天上方。管理员始终能看到</string>
+    <string name="settings_event_boards">排行榜</string>
+    <string name="settings_event_boards_summary">在聊天上方显示频道中赠送最多、Cheer 最多的人和热门剪辑</string>
+    <string name="settings_event_goals">目标和慈善</string>
+    <string name="settings_event_goals_summary">主播的关注者、订阅和 Bits 目标，以及慈善活动</string>
+    <string name="settings_event_sponsors">赞助商</string>
+    <string name="settings_event_sponsors_summary">Twitch 在频道中显示的赞助商</string>
+    <string name="settings_extensions">扩展程序</string>
+    <string name="settings_extensions_summary">在应用中打开频道的 Twitch 扩展程序（由他人制作的小页面，例如声音提醒和统计）</string>
+    <string name="check_events">频道中的活动</string>
+    <string name="check_events_needed">活动横条、排行榜、目标、赞助商</string>
+    <string name="check_events_charity">慈善活动</string>
+    <string name="check_hype_trains">Hype Train 详情</string>
+    <string name="check_hype_trains_needed">Hype Train 的种类、列车长和奖励</string>
+    <string name="check_event_list">活动列表</string>
+    <string name="check_event_list_needed">无需更新应用即可获得新活动（来自 GitHub）</string>
+    <string name="check_event_list_detail">条目：%1$d</string>
+    <string name="check_extensions">扩展程序</string>
+    <string name="check_extensions_needed">打开频道的扩展程序</string>
+    <string name="check_change_extension_bits">在扩展程序中使用 Bits</string>
+    <string name="check_change_extension_identity">告诉扩展程序你是谁</string>
+
+    <!-- strings_extensions.xml -->
+    <string name="ext_title">扩展程序</string>
+    <string name="ext_open">此频道的扩展程序</string>
+    <plurals name="ext_count">
+        <item quantity="other">%1$d 个扩展程序</item>
+    </plurals>
+    <string name="ext_note">主播添加的、由其他作者制作的小页面。除非你告诉它们，否则它们不会知道你是谁。</string>
+    <string name="ext_by">作者：%1$s</string>
+    <string name="ext_overlay">本来是在电脑上叠加在视频上的，所以在这里可能显得奇怪</string>
+    <string name="ext_starting">正在启动 %1$s…</string>
+    <string name="ext_silent">此扩展程序没有响应。它可能无法在手机上使用。</string>
+    <string name="ext_unsupported">你手机上的 Android System WebView 版本太旧，无法使用扩展程序。请更新它，或在 Twitch 网站上打开扩展程序。</string>
+    <string name="ext_on_twitch">在 Twitch 网站上打开</string>
+    <string name="ext_other">其他扩展程序</string>
+    <string name="ext_follow_title">关注 %1$s？</string>
+    <string name="ext_follow_text">扩展程序 %1$s 请你关注此频道。</string>
+    <string name="ext_bits_title">使用 %1$s Bits？</string>
+    <string name="ext_bits_text">%1$s 想要 %2$s Bits，用于“%3$s”。已使用的 Bits 无法退还。</string>
+    <string name="ext_bits_balance">你有 %1$s Bits。</string>
+    <string name="ext_bits_button">使用 %1$s Bits</string>
+    <string name="ext_share_title">告诉扩展程序你是谁？</string>
+    <string name="ext_share_text">%1$s 请求获取你的 Twitch 用户 ID。之后其作者可以看到你的公开资料。你可以在 Twitch 网站设置的“关联”中撤回。</string>
+    <string name="ext_share_button">告诉它</string>
+    <string name="ext_need_login">要使用 Bits，你需要在应用中登录 twitch.tv</string>
+    <string name="ext_failed">Twitch 那边没有成功</string>
+    <string name="ext_refused">Twitch 拒绝了：%1$s</string>
 
     <!-- strings_floating.xml -->
     <string name="floating_rewards">奖励</string>
@@ -1726,6 +1905,110 @@
     <string name="mod_suspicion_failed">无法更改</string>
     <string name="mod_error_needs_login">需要你的登录尚未拥有的权限，请重新登录一次以授予</string>
 
+    <!-- strings_mod_view.xml -->
+    <string name="mod_turn_on">开启</string>
+    <string name="mod_turn_off">关闭</string>
+    <string name="mod_change">更改</string>
+    <string name="mod_tap_again">再次点按</string>
+    <string name="mod_ask_shield_on">为 %1$s 开启防护模式？</string>
+    <string name="mod_ask_shield_on_text">频道最严格的聊天设置会立即对所有人生效，直到有人关闭防护模式。</string>
+    <string name="mod_ask_shield_off">为 %1$s 关闭防护模式？</string>
+    <string name="mod_ask_shield_off_text">聊天会恢复平常的设置。如果正在遭受攻击，请确认攻击已经结束。</string>
+    <string name="mod_ask_subs_on">只让订阅者在 %1$s 的频道聊天？</string>
+    <string name="mod_ask_subs_on_text">在有人关闭之前，其他人只能阅读。</string>
+    <string name="mod_ask_subs_off">关闭 %1$s 的仅限订阅者？</string>
+    <string name="mod_ask_subs_off_text">除非有其他模式限制，否则所有人都可以再次聊天。</string>
+    <string name="mod_ask_emotes_on">在 %1$s 的聊天中只允许表情？</string>
+    <string name="mod_ask_emotes_on_text">在有人关闭之前，Twitch 会拒绝带文字的消息。</string>
+    <string name="mod_ask_emotes_off">关闭 %1$s 的仅限表情？</string>
+    <string name="mod_ask_emotes_off_text">将再次允许带文字的消息。</string>
+    <string name="mod_ask_unique_on">为 %1$s 开启不重复聊天？</string>
+    <string name="mod_ask_unique_on_text">Twitch 会拒绝重复刚刚写过内容的消息。</string>
+    <string name="mod_ask_unique_off">为 %1$s 关闭不重复聊天？</string>
+    <string name="mod_ask_unique_off_text">将再次允许重复的消息。</string>
+    <string name="mod_ask_slow_on">为 %1$s 开启慢速模式？</string>
+    <string name="mod_ask_slow_on_text">每个人在两条消息之间都必须等待：%1$s。</string>
+    <string name="mod_ask_slow_off">为 %1$s 关闭慢速模式？</string>
+    <string name="mod_ask_slow_off_text">所有人又可以随意发言，不限频率。</string>
+    <string name="mod_ask_followers_on">只让关注者在 %1$s 的频道聊天？</string>
+    <string name="mod_ask_followers_on_text">他们必须已关注至少%1$s。</string>
+    <string name="mod_ask_followers_any_text">只要关注就能聊天，无论关注了多久。</string>
+    <string name="mod_ask_followers_off">关闭 %1$s 的仅限关注者？</string>
+    <string name="mod_ask_followers_off_text">没有关注的人可以再次聊天。</string>
+    <string name="mod_ask_lockdown">锁定 %1$s 的聊天？</string>
+    <string name="mod_ask_lockdown_text">只允许表情，而且只允许已关注至少%1$s的人发送。你可以随时解除。</string>
+    <string name="mod_ask_lift">结束对 %1$s 聊天的锁定？</string>
+    <string name="mod_ask_lift_text">聊天模式会恢复到锁定之前的状态。</string>
+    <string name="mod_ask_clear">清空 %1$s 的全部聊天？</string>
+    <string name="mod_ask_clear_text">所有观众看到的所有消息都会消失。此操作无法撤销。</string>
+    <string name="mod_clear_chat">清空聊天</string>
+    <string name="mod_ask_delete">删除这条消息？</string>
+    <string name="mod_ask_delete_text">%1$s：“%2$s”</string>
+    <string name="mod_ask_timeout">禁言 %1$s（%2$s）？</string>
+    <string name="mod_ask_timeout_text">在结束之前对方无法聊天，最近的消息也会消失。</string>
+    <string name="mod_ask_unban_text">对方可以立即再次聊天。这也会结束禁言。</string>
+    <string name="mod_ask_unpin">取消置顶这条消息？</string>
+    <string name="mod_ask_unpin_text">聊天中的所有人都不会再看到它。</string>
+    <string name="mod_ask_warn">警告 %1$s？</string>
+    <string name="mod_ask_monitor">监视 %1$s？</string>
+    <string name="mod_ask_restrict">限制 %1$s？</string>
+    <string name="mod_ask_unmark">不再将 %1$s 视为可疑用户？</string>
+    <string name="mod_ask_vip_add">将 %1$s 设为 VIP？</string>
+    <string name="mod_ask_vip_add_text">VIP 可以在慢速、仅限订阅者和仅限关注者模式下发言。</string>
+    <string name="mod_ask_vip_remove">取消 %1$s 的 VIP？</string>
+    <string name="mod_ask_vip_remove_text">对方会失去徽章及其附带的权利。</string>
+    <string name="mod_ask_mod_add">将 %1$s 设为管理员？</string>
+    <string name="mod_ask_mod_add_text">管理员可以封禁用户、删除消息，以及更改你的聊天的运作方式。</string>
+    <string name="mod_ask_mod_remove">取消 %1$s 的管理员身份？</string>
+    <string name="mod_ask_mod_remove_text">对方会失去在你频道中的所有管理工具。</string>
+    <string name="mod_make_vip">设为 VIP</string>
+    <string name="mod_make_mod">设为管理员</string>
+    <string name="mod_raid">突袭</string>
+    <string name="mod_ask_term_add">屏蔽“%1$s”？</string>
+    <string name="mod_ask_term_add_text">包含它的消息不会出现在聊天中。</string>
+    <string name="mod_ask_term_remove">取消屏蔽“%1$s”？</string>
+    <string name="mod_ask_term_remove_text">包含它的消息会再次出现在聊天中。</string>
+    <string name="mod_block_term">屏蔽</string>
+    <string name="mod_unblock_term">取消屏蔽</string>
+    <string name="mod_slow_title">%1$s 的慢速模式</string>
+    <string name="mod_slow_text">每个人在两条消息之间需要等待多久：</string>
+    <string name="mod_followers_title">%1$s 的仅限关注者</string>
+    <string name="mod_followers_text">需要关注多久才能聊天：</string>
+    <string name="mod_clear_failed">无法清空聊天</string>
+    <string name="mod_unban_chip">解封申请 %1$d</string>
+    <string name="mod_tab_removed">已删除的消息</string>
+    <string name="mod_tab_chat">聊天记录</string>
+    <string name="mod_requests_pending">等待中</string>
+    <string name="mod_requests_approved">已批准</string>
+    <string name="mod_requests_denied">已拒绝</string>
+    <string name="mod_requests_by">%1$s（%2$s）</string>
+    <string name="mod_requests_none">暂无。</string>
+    <string name="mod_log_all">全部</string>
+    <string name="mod_log_users">用户</string>
+    <string name="mod_log_messages">消息</string>
+    <string name="mod_log_automod">AutoMod</string>
+    <string name="mod_log_channel">频道</string>
+    <string name="mod_log_none">暂无内容。此频道在应用中打开期间，管理员、AutoMod 和 Twitch 所做的操作会在这里保留 60 天。Twitch 不会向应用提供更早的记录。</string>
+    <string name="mod_removed_none">没有已删除的消息。此频道在应用中打开期间被删除的消息会在这里保留 14 天。</string>
+    <string name="mod_removed">已删除</string>
+    <string name="mod_removed_by">由 %1$s 删除</string>
+    <string name="mod_chat_search">搜索消息和名称</string>
+    <string name="mod_chat_search_clear">清除搜索</string>
+    <string name="mod_chat_none">暂无消息。此频道在应用中打开期间，聊天会在这里保留 14 天。</string>
+    <string name="mod_chat_not_found">没有包含该内容的消息或名称。</string>
+    <string name="mod_card_log">管理日志中的记录</string>
+    <string name="mod_card_comments">管理员在 Twitch 上的评论</string>
+    <string name="mod_card_twitch_logs">在这里的消息和操作，来自 Twitch</string>
+    <string name="mod_card_twitch_logs_none">Twitch 没有此人在这个频道的任何记录。</string>
+    <string name="mod_card_logs_failed">Twitch 没有提供自己的记录，因此这里显示的是保存在此设备上的消息。</string>
+    <string name="mod_card_logs_login">在设置中登录 twitch.tv，即可在这里查看此人的所有消息。现在显示的是保存在此设备上的消息。</string>
+    <string name="mod_held_waiting">被 AutoMod 拦下</string>
+    <string name="mod_held_allowed">被 AutoMod 拦下，后来允许</string>
+    <string name="mod_held_allowed_by">被 AutoMod 拦下，由 %1$s 允许</string>
+    <string name="mod_held_denied">被 AutoMod 拦下，后来拒绝</string>
+    <string name="mod_held_denied_by">被 AutoMod 拦下，由 %1$s 拒绝</string>
+    <string name="mod_held_expired">被 AutoMod 拦下，直到过期</string>
+
     <!-- strings_motion.xml -->
     <string name="motion_own_channel">你的频道</string>
     <string name="motion_info_show">显示直播信息</string>
@@ -2042,6 +2325,13 @@
     <string name="player_menu">画质和播放器选项</string>
     <string name="refresh_stream">刷新直播</string>
     <string name="low_latency">低延迟</string>
+    <string name="focus_mode">专注</string>
+    <string name="focus_mode_summary">只显示视频、聊天和必需的内容：没有活动横条、统计、弹窗或聊天中的提示。也可在播放器菜单中切换</string>
+    <string name="settings_info_start">打开频道时的直播信息和统计</string>
+    <string name="settings_info_start_summary">在视频上向上滑动即可收起。继续滑动，活动横条也会消失</string>
+    <string name="fold_start_as_left">保持上次的状态</string>
+    <string name="fold_start_shown">显示</string>
+    <string name="fold_start_folded">收起</string>
     <string name="playback_stats">延迟和统计框</string>
     <string name="lurk_mode">挂机模式</string>
     <string name="info_latency">延迟</string>
@@ -2626,6 +2916,60 @@
     <string name="stats_clear_text">要删除目前保存的所有观看时间吗？基于它的推荐也会重新开始。</string>
     <string name="stats_clear_confirm">清除</string>
 
+    <!-- strings_streaks.xml -->
+    <string name="streaks_title">连续观看</string>
+    <string name="streaks_tab_now">现在</string>
+    <string name="streaks_tab_history">历史</string>
+    <plurals name="streaks_active">
+        <item quantity="other">进行中的连续观看</item>
+    </plurals>
+    <string name="streaks_longest_now">目前最长</string>
+    <string name="streaks_longest_ever">历史最长</string>
+    <string name="streaks_group_to_watch">观看即可保持</string>
+    <string name="streaks_group_safe">已看最近一次直播</string>
+    <string name="streaks_group_waiting">等待下一次直播</string>
+    <string name="streaks_group_none">目前没有连续观看</string>
+    <plurals name="streaks_best">
+        <item quantity="other">你在这里的最长纪录：%1$d 次直播</item>
+    </plurals>
+    <string name="streaks_best_now">你在这里目前的最长纪录</string>
+    <string name="streaks_none_yet">还没有在这里看到连续观看</string>
+    <string name="streaks_unknown_channel">未知频道</string>
+    <string name="streaks_save">挽救连续观看</string>
+    <string name="streaks_watch">观看直播</string>
+    <string name="streaks_open_channel">打开频道</string>
+    <plurals name="streaks_event_reached">
+        <item quantity="other">连续观看达到 %1$d 次直播</item>
+    </plurals>
+    <plurals name="streaks_event_started">
+        <item quantity="other">新的连续观看，%1$d 次直播</item>
+    </plurals>
+    <plurals name="streaks_event_missed">
+        <item quantity="other">错过一次直播，%1$d 次的连续观看暂停中</item>
+    </plurals>
+    <string name="streaks_event_missed_unknown">错过一次直播，连续观看暂停中</string>
+    <plurals name="streaks_event_saved">
+        <item quantity="other">已挽救 %1$d 次直播的连续观看</item>
+    </plurals>
+    <plurals name="streaks_event_ended">
+        <item quantity="other">连续观看在 %1$d 次直播后结束</item>
+    </plurals>
+    <plurals name="streaks_points">
+        <item quantity="other">+%1$d 积分</item>
+    </plurals>
+    <string name="streaks_empty_title">还没有连续观看</string>
+    <string name="streaks_empty">Twitch 没有你的连续观看列表，因此只有应用看到过你在某个频道的连续观看后，该频道才会出现在这里：观看它的直播，或用聊天上方的火焰图标将它加入连续观看列表。</string>
+    <string name="streaks_source">次数来自 Twitch。它没有你所有连续观看的列表，因此只有应用看到过你在某个频道的连续观看后，该频道才会出现在这里。</string>
+    <string name="streaks_no_login">只有登录 twitch.tv 后，Twitch 才会提供你的连续观看。未登录时，这里显示应用在聊天中看到的内容。</string>
+    <string name="streaks_history_empty">你的连续观看还没有任何变化。连续观看增加、错过、挽救或结束时，应用都会记录下来。</string>
+    <string name="streaks_history_source">保存在这部手机上。Twitch 不提供以前直播的信息，因此历史从应用第一次看到每个连续观看时开始，时间是应用得知的时间。</string>
+    <string name="streaks_channel_empty">这里还没有关于连续观看的记录。</string>
+    <string name="streaks_clear">清除历史</string>
+    <string name="streaks_clear_text">删除你的连续观看至今的记录和最长纪录？连续观看本身会继续。</string>
+    <string name="streaks_clear_confirm">清除</string>
+    <string name="streaks_open">进度和历史</string>
+    <string name="streaks_open_summary">每个连续观看的当前状态、你的最长纪录，以及它们的变化</string>
+
     <!-- strings_stream.xml -->
     <string name="stream_manager_title">直播管理器</string>
     <string name="stream_tab_overview">概览</string>
@@ -3027,7 +3371,7 @@
     <string name="update_token_summary">可选。只有在 GitHub 限制检查次数或代码库为私有时才需要。</string>
     <string name="update_token_set">已保存，在这部手机上加密。绝不会包含在备份中。</string>
     <string name="update_token_add">添加</string>
-    <string name="update_token_change">改造</string>
+    <string name="update_token_change">更改</string>
     <string name="update_token_remove">移除</string>
     <string name="update_token_help">没有令牌也能更新。令牌可提高 GitHub 对你所在网络的检查次数限制，只有在代码库为私有时才必需。创建方法：github.com › Settings › Developer settings › Fine-grained tokens，代码库 CyberOwl7/Ultraviolet，权限 \"Contents: Read-only\"。它只会发送到 api.github.com。</string>
     <string name="update_fail_needs_token">GitHub 未找到发布版本。如果代码库为私有，请在下方添加 GitHub 令牌。</string>
