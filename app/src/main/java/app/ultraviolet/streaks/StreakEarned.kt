@@ -76,7 +76,7 @@ class StreakEarned @Inject constructor(
         if (!activeStreak(e)) return
         val now = System.currentTimeMillis()
         DebugLog.log(TAG, "Watch streak bonus: +${e.amount} in channel ${e.channelId} (balance ${e.balance ?: "?"})")
-        streaks.recordKept(e.channelId, now)
+        streaks.recordKept(e.channelId, now, e.amount)
         notices.tryEmit(e.channelId to notice(e, session.account, now, context.resources.getQuantityString(R.plurals.streak_kept_chat, e.amount.toInt(), e.amount)))
         if (streaks.prefs.first().notifyKept) notify(e, playingIn(e.channelId))
     }

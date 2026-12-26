@@ -11,11 +11,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.scale
 import app.ultraviolet.streaks.WatchStreaks
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.SwitchLine
+import app.ultraviolet.ui.streaks.WatchStreaksDialog
 import app.ultraviolet.ui.theme.Flame
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -40,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -178,6 +182,22 @@ internal fun LiveStreakChip(
 
 private const val CELEBRATE_MS = 4_000L
 
+/** What a [status] means, in a sentence or two; [keptAtMillis]: when Twitch last paid the streak bonus there. */
+@Composable
+internal fun streakExplanation(status: StreakStatus?, keptAtMillis: Long?): String {
+    val context = LocalContext.current
+    return when (status) {
+        is StreakStatus.Kept -> keptAtMillis
+            ?.let { stringResource(R.string.streak_sheet_kept_at, AppDateTime.time(context, it)) }
+            ?: stringResource(R.string.streak_sheet_kept)
+        is StreakStatus.Unconfirmed -> stringResource(R.string.streak_sheet_unconfirmed)
+        is StreakStatus.AtRisk -> stringResource(R.string.streak_sheet_at_risk)
+        is StreakStatus.Missed -> stringResource(R.string.streak_sheet_missed, AppDateTime.time(context, status.deadlineMillis))
+        is StreakStatus.Saving -> stringResource(R.string.streak_sheet_saving, AppDateTime.time(context, status.deadlineMillis))
+        null -> stringResource(R.string.streak_sheet_unknown)
+    }
+}
+
 /**
  * The watch streak in detail: count, this stream's status and why, the two lists (switches, labelled), and Share
  * when Twitch offers it.
@@ -186,13 +206,15 @@ private const val CELEBRATE_MS = 4_000L
 @Composable
 internal fun StreakSheet(
     points: PointsUi,
+    /** For its history; null while the channel isn't looked up yet. */
+    channelId: String?,
     onReminder: (Boolean) -> Unit,
     onLurkList: (Boolean) -> Unit,
     onShare: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
     val status = points.status
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     val count = status?.count ?: points.streak?.count
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -207,22 +229,18 @@ internal fun StreakSheet(
                 }
             }
             if (status != null) StreakChip(status, onClick = null)
-            val explain = when {
-                points.streaksOff -> stringResource(R.string.streak_off)
-                status is StreakStatus.Kept -> points.streak?.keptAtMillis
-                    ?.let { stringResource(R.string.streak_sheet_kept_at, AppDateTime.time(context, it)) }
-                    ?: stringResource(R.string.streak_sheet_kept)
-                status is StreakStatus.Unconfirmed -> stringResource(R.string.streak_sheet_unconfirmed)
-                status is StreakStatus.AtRisk -> stringResource(R.string.streak_sheet_at_risk)
-                status is StreakStatus.Missed -> stringResource(R.string.streak_sheet_missed, AppDateTime.time(context, status.deadlineMillis))
-                status is StreakStatus.Saving -> stringResource(R.string.streak_sheet_saving, AppDateTime.time(context, status.deadlineMillis))
-                else -> stringResource(R.string.streak_sheet_unknown)
-            }
+            val explain = if (points.streaksOff) stringResource(R.string.streak_off) else streakExplanation(status, points.streak?.keptAtMillis)
             Text(explain, style = MaterialTheme.typography.bodyMedium)
             if (onShare != null) {
                 FilledTonalButton(onClick = onShare) {
                     Icon(Icons.Default.LocalFireDepartment, null, Modifier.size(16.dp), tint = Flame)
                     Text(" " + stringResource(R.string.streak_share_button))
+                }
+            }
+            if (channelId != null) {
+                TextButton(onClick = { showHistory = true }) {
+                    Icon(Icons.Default.History, null, Modifier.size(18.dp))
+                    Text(" " + stringResource(R.string.streaks_open))
                 }
             }
             SwitchLine(stringResource(R.string.streak_sheet_list), points.streakReminder, onReminder, summary = stringResource(R.string.streak_sheet_list_summary))
@@ -231,4 +249,6 @@ internal fun StreakSheet(
             Spacer(Modifier.height(16.dp))
         }
     }
+    // After the sheet, to open over it.
+    if (showHistory) WatchStreaksDialog(onDismiss = { showHistory = false }, channelId = channelId, onLeave = { showHistory = false; onDismiss() })
 }

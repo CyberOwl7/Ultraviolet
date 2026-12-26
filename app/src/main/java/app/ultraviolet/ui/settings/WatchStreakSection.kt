@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -20,6 +23,7 @@ import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.StreakChannel
 import app.ultraviolet.streaks.StreakPrefs
 import app.ultraviolet.streaks.WatchStreaks
+import app.ultraviolet.ui.streaks.WatchStreaksDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -61,7 +65,10 @@ private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
     val streaks by vm.prefs.collectAsStateWithLifecycle()
     val exempt = rememberOnResume(vm::exempt)
     val setNotifyKept = rememberNotificationSwitch(vm::setNotifyKept)
+    var showStreaks by rememberSaveable { mutableStateOf(false) }
+    if (showStreaks) WatchStreaksDialog(onDismiss = { showStreaks = false })
     Column {
+        LinkRow(stringResource(R.string.streaks_open), stringResource(R.string.streaks_open_summary)) { showStreaks = true }
         SwitchRow(stringResource(R.string.settings_streak_feed), stringResource(R.string.settings_streak_feed_summary), streaks.showOnFeed, vm::setShowOnFeed)
 
         Label(stringResource(R.string.settings_streaks), stringResource(R.string.settings_streaks_summary))

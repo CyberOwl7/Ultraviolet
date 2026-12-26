@@ -201,7 +201,7 @@ private fun recapText(res: Resources, title: String, s: WatchSummary): String = 
 }
 
 @Composable
-private fun RowScope.Big(value: String, label: String) {
+internal fun RowScope.Big(value: String, label: String) {
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.headlineSmall)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

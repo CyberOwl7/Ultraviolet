@@ -13,7 +13,7 @@ class SettingsSearchIndexTest {
     private val sources = File("src/main/java/app/ultraviolet")
 
     /** Files that use Settings' rows outside its pages. */
-    private val elsewhere = setOf("DropsWindow.kt", "WatchStatsDialog.kt", "TwitchCheckScreen.kt")
+    private val elsewhere = setOf("DropsWindow.kt", "WatchStatsDialog.kt", "WatchStreaksDialog.kt", "TwitchCheckScreen.kt")
 
     /** On the main list itself, in plain sight. */
     private val onTheMainList = setOf("nav_debug", "check_title")

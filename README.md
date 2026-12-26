@@ -129,6 +129,7 @@ much more.
   rewards and power-ups from the app. Star your favorite rewards per channel and show only those.
 - **Watch streaks:** your streak count, "kept / not confirmed / at risk" on the Following page, reminders, and help
   saving a **missed streak** by watching the past broadcast (or a clip) in time.
+- **Progress and history:** one window with every streak, your longest ones, and when each grew, was missed, saved or ended.
 - **Auto-lurk:** hold a channel on the Following page to let the app watch it in the background (muted, lowest quality) so streaks and points
   keep counting, with a Quick Settings tile and home-screen controls.
 - **Twitch presence (opt-in):** let Twitch's own page run hidden alongside the app's player, so Twitch sees you

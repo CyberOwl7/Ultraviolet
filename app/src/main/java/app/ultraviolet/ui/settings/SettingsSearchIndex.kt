@@ -175,6 +175,7 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.emotes_ffz),
         ),
         SettingsPage.WatchStreak to listOf(
+            SearchEntry(R.string.streaks_open, R.string.streaks_open_summary),
             SearchEntry(R.string.settings_streak_feed, R.string.settings_streak_feed_summary),
             SearchEntry(R.string.settings_streaks, R.string.settings_streaks_summary),
             SearchEntry(R.string.settings_streaks_none),

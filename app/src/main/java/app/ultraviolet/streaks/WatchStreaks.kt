@@ -127,6 +127,11 @@ class WatchStreaks @Inject constructor(
     private fun saveTriesKey(channelId: String) = stringPreferencesKey("save_tries_$channelId")
     /** Twitch's answer read while the channel was offline after its last stream ([AfterStream.encode]). */
     private fun afterKey(channelId: String) = stringPreferencesKey("after_$channelId")
+    /** What happened to the streak ([StreakHistory.encode]); empty once cleared, missing before the first event. */
+    private fun historyKey(channelId: String) = stringPreferencesKey(HISTORY + channelId)
+    private fun bestKey(channelId: String) = stringPreferencesKey("best_$channelId") // the longest count
+    /** The channel as last looked up, "login:name": its history stays readable offline and after unfollowing it. */
+    private fun nameKey(channelId: String) = stringPreferencesKey("name_$channelId")
 
     val prefs: Flow<StreakPrefs> = context.watchStreaks.data.map { p ->
         StreakPrefs(
@@ -216,6 +221,62 @@ class WatchStreaks @Inject constructor(
 
     suspend fun setLurkStopped(streamId: String) = context.watchStreaks.edit { p ->
         p[lurkStoppedKey] = (p[lurkStoppedKey].orEmpty().toList().takeLast(MAX_STOPPED - 1) + streamId).toSet()
+    }
+
+    private fun historyOf(p: Preferences, channelId: String): List<StreakEvent> =
+        p[historyKey(channelId)]?.let(StreakHistory::decode)
+            ?: StreakHistory.fromRecords(countStateOf(p, channelId), p[keptKey(channelId)]?.toLongOrNull())
+
+    /** Call it before the records [change] is about are written: the first event starts from them. */
+    private fun note(p: MutablePreferences, channelId: String, change: (List<StreakEvent>) -> List<StreakEvent>) {
+        val before = historyOf(p, channelId)
+        val after = change(before)
+        if (after == before) return
+        p[historyKey(channelId)] = StreakHistory.encode(after)
+        StreakHistory.best(before + after)?.let { best -> if (best > (p[bestKey(channelId)]?.toIntOrNull() ?: 0)) p[bestKey(channelId)] = best.toString() }
+    }
+
+    /**
+     * Every channel with a streak, a streak history or a place on one of the lists, as it changes. [live]: the ones live
+     * now (null: not known yet, so no status is told).
+     */
+    fun records(live: Set<String>?): Flow<List<StreakRecord>> = context.watchStreaks.data.map { p ->
+        val now = System.currentTimeMillis()
+        val marked = p[channelsKey].channelLogins()
+        val listed = marked + p[lurkChannelsKey].channelLogins()
+        val known = p.asMap().keys.mapNotNull { key -> RECORD_KEY.matchEntire(key.name)?.groupValues?.get(1) }
+        (listed.keys + known).distinct().mapNotNull { id ->
+            val state = countStateOf(p, id)
+            val count = state?.count?.takeIf { it > 0 }
+            val events = historyOf(p, id)
+            if (count == null && events.isEmpty() && id !in listed) return@mapNotNull null
+            val name = p[nameKey(id)]
+            StreakRecord(
+                channelId = id,
+                login = name?.substringBefore(':') ?: listed[id],
+                name = name?.substringAfter(':') ?: listed[id],
+                count = count,
+                best = listOfNotNull(count, p[bestKey(id)]?.toIntOrNull(), StreakHistory.best(events)).maxOrNull(),
+                readAtMillis = state?.readAtMillis?.takeIf { it > 0 },
+                keptAtMillis = p[keptKey(id)]?.toLongOrNull(),
+                status = live?.let { statusOf(p, id, id in it, id in marked, now) },
+                events = events,
+            )
+        }
+    }.distinctUntilChanged()
+
+    /** The channels of [records] as Twitch names them now: ID -> (login, display name). */
+    suspend fun rememberNames(names: Map<String, Pair<String, String>>) {
+        if (names.isEmpty()) return
+        context.watchStreaks.edit { p -> names.forEach { (id, name) -> p[nameKey(id)] = "${name.first}:${name.second}" } }
+    }
+
+    /** Deletes what happened to the streaks so far; the streaks themselves, and what keeps them going, stay. */
+    suspend fun clearHistory() = context.watchStreaks.edit { p ->
+        p.asMap().keys.mapNotNull { key -> RECORD_KEY.matchEntire(key.name)?.groupValues?.get(1) }.toSet().forEach { id ->
+            p[historyKey(id)] = ""
+            p.remove(bestKey(id))
+        }
     }
 
     suspend fun setOfferLurk(on: Boolean) = context.watchStreaks.edit { it[offerLurkKey] = on }
@@ -442,6 +503,7 @@ class WatchStreaks @Inject constructor(
             val old = p[afterKey(channelId)]?.let(AfterStream::decode)
             changed = old == null || old.streamId != read.streamId || old.outcome != read.outcome
             p[afterKey(channelId)] = read.encode()
+            p[sessionKey(channelId)]?.let(StreakSession::decode)?.let { session -> note(p, channelOf(channelId)) { StreakHistory.after(it, session, read) } }
         }
         // A suspended streak keeps its number (Twitch shows it with the save offer); 0 only when it is surely gone.
         val count = if (read.active > 0) read.active else read.all
@@ -449,8 +511,11 @@ class WatchStreaks @Inject constructor(
         return changed
     }
 
-    /** Twitch paid the watch streak bonus in [channelId] at [atMillis] (see StreakEarned). */
-    suspend fun recordKept(channelId: String, atMillis: Long) = context.watchStreaks.edit { it[keptKey(channelId)] = atMillis.toString() }
+    /** Twitch paid the watch streak bonus of [points] in [channelId] at [atMillis] (see StreakEarned). */
+    suspend fun recordKept(channelId: String, atMillis: Long, points: Long) = context.watchStreaks.edit { p ->
+        note(p, channelId) { StreakHistory.kept(it, points, atMillis) }
+        p[keptKey(channelId)] = atMillis.toString()
+    }
 
     /**
      * Logging out: the account's streaks, what it watched and was reminded of, and the channels picked for reminders
@@ -517,6 +582,7 @@ class WatchStreaks @Inject constructor(
         val old = p[streakKey(channelId)]
         val oldCount = old?.substringBefore(':')?.toIntOrNull()
         val oldAt = old?.substringAfter(':')?.toLongOrNull() ?: 0L
+        note(p, channelId) { StreakHistory.counted(it, oldCount, count, at) }
         p[streakKey(channelId)] = "$count:$at"
         when {
             oldCount != count -> {
@@ -582,6 +648,11 @@ class WatchStreaks @Inject constructor(
         fun channelOf(recordId: String): String = recordId.removeSuffix(OWED)
 
         private const val OWED = "_owed"
+
+        private const val HISTORY = "history_"
+
+        /** The records that say a channel has, or had, a streak (not the `streak_since_` kind, nor an [owedId]'s). */
+        private val RECORD_KEY = Regex("(?:streak_|kept_|$HISTORY)(\\d+)")
 
         /** How the previous build marked a failed save, in `missed_`. */
         private const val OLD_SAVE_FAILED = "save_failed:"

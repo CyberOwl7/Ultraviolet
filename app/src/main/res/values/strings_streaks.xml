@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Watch streaks window (home menu): every streak now, and what happened to them -->
+    <string name="streaks_title">Watch streaks</string>
+    <string name="streaks_tab_now">Now</string>
+    <string name="streaks_tab_history">History</string>
+    <!-- Under a number: "4 / active streaks". -->
+    <plurals name="streaks_active">
+        <item quantity="one">active streak</item>
+        <item quantity="other">active streaks</item>
+    </plurals>
+    <string name="streaks_longest_now">longest now</string>
+    <string name="streaks_longest_ever">longest ever</string>
+    <string name="streaks_group_to_watch">Watch to keep them</string>
+    <string name="streaks_group_safe">Watched the latest stream</string>
+    <string name="streaks_group_waiting">Waiting for the next stream</string>
+    <string name="streaks_group_none">No streak right now</string>
+    <plurals name="streaks_best">
+        <item quantity="one">Your longest here: %1$d stream</item>
+        <item quantity="other">Your longest here: %1$d streams</item>
+    </plurals>
+    <string name="streaks_best_now">Your longest here so far</string>
+    <string name="streaks_none_yet">No streak seen here yet</string>
+    <string name="streaks_unknown_channel">Unknown channel</string>
+    <string name="streaks_save">Save the streak</string>
+    <string name="streaks_watch">Watch the stream</string>
+    <string name="streaks_open_channel">Open channel</string>
+    <plurals name="streaks_event_reached">
+        <item quantity="one">Streak at %1$d stream</item>
+        <item quantity="other">Streak at %1$d streams</item>
+    </plurals>
+    <plurals name="streaks_event_started">
+        <item quantity="one">New streak, at %1$d stream</item>
+        <item quantity="other">New streak, at %1$d streams</item>
+    </plurals>
+    <plurals name="streaks_event_missed">
+        <item quantity="one">Missed a stream, streak of %1$d on hold</item>
+        <item quantity="other">Missed a stream, streak of %1$d on hold</item>
+    </plurals>
+    <string name="streaks_event_missed_unknown">Missed a stream, streak on hold</string>
+    <plurals name="streaks_event_saved">
+        <item quantity="one">Saved the streak of %1$d stream</item>
+        <item quantity="other">Saved the streak of %1$d streams</item>
+    </plurals>
+    <plurals name="streaks_event_ended">
+        <item quantity="one">Streak ended after %1$d stream</item>
+        <item quantity="other">Streak ended after %1$d streams</item>
+    </plurals>
+    <!-- Twitch's bonus for a kept streak. -->
+    <plurals name="streaks_points">
+        <item quantity="one">+%1$d point</item>
+        <item quantity="other">+%1$d points</item>
+    </plurals>
+    <string name="streaks_empty_title">No watch streaks yet</string>
+    <string name="streaks_empty">Twitch has no list of your streaks, so a channel shows up here once the app has seen your streak there: watch its stream, or put it on the watch streak list with the flame above its chat.</string>
+    <string name="streaks_source">The counts are Twitch\'s. It has no list of all your streaks, so a channel shows up here once the app has seen your streak there.</string>
+    <string name="streaks_no_login">Twitch tells your streaks only to a twitch.tv login. Without one, this shows what the app saw in chat.</string>
+    <string name="streaks_history_empty">Nothing happened to your streaks yet. The app notes when one grows, is missed, saved or ends.</string>
+    <string name="streaks_history_source">Kept on this phone. Twitch doesn\'t tell about earlier streams, so the history starts when the app first saw each streak, and times are when the app found out.</string>
+    <string name="streaks_channel_empty">Nothing noted about a streak here yet.</string>
+    <string name="streaks_clear">Clear history</string>
+    <string name="streaks_clear_text">Delete what happened to your streaks so far, and your longest ones? The streaks themselves go on.</string>
+    <string name="streaks_clear_confirm">Clear</string>
+    <!-- Settings › Watch streak, and the streak's sheet in a channel -->
+    <string name="streaks_open">Progress and history</string>
+    <string name="streaks_open_summary">Every streak with where it stands now, your longest ones, and what happened to them</string>
+</resources>
