@@ -340,6 +340,20 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             openChannel = { login -> channelLinks.open(login) { l, live -> if (live) actions.openChannel(l) else actions.openProfile(l) } },
         )
     }
+    // On a screen of its own, and beside the stream on a wide window.
+    val homeScreen: @Composable (openChannel: (String) -> Unit, sidePane: Boolean) -> Unit = { openChannel, sidePane ->
+        HomeScreen(
+            guest = guest,
+            openChannel = openChannel,
+            openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
+            openModeration = { nav.navigate(ModerationRoute) { launchSingleTop = true } },
+            openModChannel = { nav.navigate(ModChannelRoute(it.id, it.login, it.name)) { launchSingleTop = true } },
+            openStreamManager = { nav.navigate(StreamManagerRoute) { launchSingleTop = true } },
+            openCategory = { actions.openCategory(it.id, it.name) },
+            openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
+            sidePane = sidePane,
+        )
+    }
     CompositionLocalProvider(
         LocalPlayer provides player, LocalAppActions provides actions, LocalMiniDock provides dock, LocalUriHandler provides links,
     ) {
@@ -362,16 +376,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                 ) {
                     // The start screen: Following / Browse / Moderation pages (ui/home).
                     cardScreen<FollowingRoute> {
-                        HomeScreen(
-                            guest = guest,
-                            openChannel = actions.openChannel,
-                            openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
-                            openModeration = { nav.navigate(ModerationRoute) { launchSingleTop = true } },
-                            openModChannel = { nav.navigate(ModChannelRoute(it.id, it.login, it.name)) { launchSingleTop = true } },
-                            openStreamManager = { nav.navigate(StreamManagerRoute) { launchSingleTop = true } },
-                            openCategory = { actions.openCategory(it.id, it.name) },
-                            openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
-                        )
+                        homeScreen(actions.openChannel, false)
                     }
                     cardScreen<MultiViewRoute> {
                         MultiViewScreen(
@@ -431,17 +436,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                                 androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
                                     CompositionLocalProvider(LocalViewModelStoreOwner provides homeEntry, LocalAppActions provides sideActions) {
                                         Box(Modifier.width(SIDE_PANE_WIDTH).fillMaxHeight()) {
-                                            HomeScreen(
-                                                guest = guest,
-                                                openChannel = sideOpen,
-                                                openWebLogin = { nav.navigate(WebLoginRoute) { launchSingleTop = true } },
-                                                openModeration = { nav.navigate(ModerationRoute) { launchSingleTop = true } },
-                                                openModChannel = { nav.navigate(ModChannelRoute(it.id, it.login, it.name)) { launchSingleTop = true } },
-                                                openStreamManager = { nav.navigate(StreamManagerRoute) { launchSingleTop = true } },
-                                                openCategory = { actions.openCategory(it.id, it.name) },
-                                                openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
-                                                sidePane = true,
-                                            )
+                                            homeScreen(sideOpen, true)
                                         }
                                     }
                                     androidx.compose.material3.VerticalDivider()

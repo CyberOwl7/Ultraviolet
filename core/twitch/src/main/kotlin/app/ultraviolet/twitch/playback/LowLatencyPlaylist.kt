@@ -103,7 +103,7 @@ object VariantFilter {
                 }
                 line.isNotEmpty() && !line.startsWith("#") && pendingStreamInf != null -> {
                     if (index != keepIndex) {
-                        drop += pendingStreamInf!!
+                        drop += pendingStreamInf
                         drop += i
                     }
                     pendingStreamInf = null

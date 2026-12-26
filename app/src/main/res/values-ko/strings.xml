@@ -1571,7 +1571,6 @@
     <string name="mod_queue_chip">AutoMod %1$d</string>
     <string name="mod_mode_slow">슬로우</string>
     <string name="mod_mode_slow_on">슬로우 %1$d초</string>
-    <string name="mod_seconds_short">%1$d초</string>
     <string name="mod_mode_followers">팔로워</string>
     <string name="mod_mode_followers_on">팔로워 %1$s</string>
     <string name="mod_followers_any">모든 팔로워</string>
@@ -1622,7 +1621,6 @@
     <string name="mod_unban_request_approve_title">%1$s 님의 차단을 해제할까요?</string>
     <string name="mod_unban_request_deny_title">%1$s 님의 요청을 거부할까요?</string>
     <string name="mod_unban_request_note_text">메모를 추가할 수 있습니다. 상대방은 결정과 함께 메모를 봅니다.</string>
-    <string name="mod_log_empty">앱이 열려 있는 동안 매니저가 한 작업이 여기에 표시됩니다(Twitch에는 이전 기록이 없습니다).</string>
     <string name="mod_suspicious_empty">Twitch가 의심스럽다고 표시한 사용자(차단 회피 가능성이 있거나 제한된 사용자)의 메시지가 여기에 표시됩니다.</string>
     <string name="mod_suspicious_restricted">제한됨</string>
     <string name="mod_suspicious_monitored">모니터링 중</string>

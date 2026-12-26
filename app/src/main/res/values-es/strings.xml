@@ -1689,7 +1689,6 @@
     <string name="mod_queue_chip">AutoMod %1$d</string>
     <string name="mod_mode_slow">Lento</string>
     <string name="mod_mode_slow_on">Lento %1$d s</string>
-    <string name="mod_seconds_short">%1$d s</string>
     <string name="mod_mode_followers">Seguidores</string>
     <string name="mod_mode_followers_on">Seguidores %1$s</string>
     <string name="mod_followers_any">Cualquier seguidor</string>
@@ -1746,7 +1745,6 @@
     <string name="mod_unban_request_approve_title">¿Quitar el ban a %1$s?</string>
     <string name="mod_unban_request_deny_title">¿Rechazar la solicitud de %1$s?</string>
     <string name="mod_unban_request_note_text">Puedes añadir una nota; la verá junto con la decisión.</string>
-    <string name="mod_log_empty">Las acciones de los moderadores mientras esta app esté abierta aparecen aquí (Twitch no tiene un historial de las anteriores).</string>
     <string name="mod_suspicious_empty">Aquí aparecen los mensajes de usuarios que Twitch marca como sospechosos (posible evasión de ban, usuarios restringidos).</string>
     <string name="mod_suspicious_restricted">restringido</string>
     <string name="mod_suspicious_monitored">bajo vigilancia</string>

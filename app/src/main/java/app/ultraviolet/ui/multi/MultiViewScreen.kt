@@ -62,7 +62,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.ViewQuilt
+import androidx.compose.material.icons.automirrored.filled.ViewQuilt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -321,7 +321,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
 private val MultiLayout.icon
     get() = when (this) {
         MultiLayout.Grid -> Icons.Default.GridView
-        MultiLayout.Focus -> Icons.Default.ViewQuilt
+        MultiLayout.Focus -> Icons.AutoMirrored.Filled.ViewQuilt
         MultiLayout.Stack -> Icons.Default.ViewAgenda
     }
 

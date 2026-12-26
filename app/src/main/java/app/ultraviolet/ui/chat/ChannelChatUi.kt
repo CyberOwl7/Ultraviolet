@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.twitch.publicapi.RedeemResult
-import app.ultraviolet.twitch.publicapi.TakePartResult
 import app.ultraviolet.twitch.publicapi.ViewerBet
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Avatar
@@ -554,7 +553,7 @@ private fun PointsRow(
         val claim = points.problem == R.string.points_integrity && onClaimOnPage != null && !points.bonusReady
         if (claim || onShareStreak != null) {
             FlowRow(Modifier.fillMaxWidth().padding(end = 4.dp), horizontalArrangement = Arrangement.Start) {
-                if (claim && onClaimOnPage != null) {
+                if (claim) {
                     TextButton(onClick = onClaimOnPage) {
                         Text(stringResource(R.string.websession_claim_on_page), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                     }

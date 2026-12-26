@@ -1630,7 +1630,6 @@
     <string name="mod_queue_chip">AutoMod %1$d</string>
     <string name="mod_mode_slow">Långsamt</string>
     <string name="mod_mode_slow_on">Långsamt %1$d s</string>
-    <string name="mod_seconds_short">%1$d s</string>
     <string name="mod_mode_followers">Följare</string>
     <string name="mod_mode_followers_on">Följare %1$s</string>
     <string name="mod_followers_any">Alla följare</string>
@@ -1684,7 +1683,6 @@
     <string name="mod_unban_request_approve_title">Häva bannlysningen av %1$s?</string>
     <string name="mod_unban_request_deny_title">Neka begäran från %1$s?</string>
     <string name="mod_unban_request_note_text">Du kan lägga till en anteckning; personen ser den tillsammans med beslutet.</string>
-    <string name="mod_log_empty">Åtgärder av moderatorer medan appen är öppen visas här (Twitch har ingen historik över äldre).</string>
     <string name="mod_suspicious_empty">Meddelanden från användare som Twitch flaggar som misstänkta (möjligt kringgående av bannlysning, begränsade användare) visas här.</string>
     <string name="mod_suspicious_restricted">begränsad</string>
     <string name="mod_suspicious_monitored">övervakad</string>
