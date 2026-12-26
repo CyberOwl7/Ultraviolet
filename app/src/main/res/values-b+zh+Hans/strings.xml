@@ -1571,7 +1571,6 @@
     <string name="mod_queue_chip">AutoMod %1$d</string>
     <string name="mod_mode_slow">慢速</string>
     <string name="mod_mode_slow_on">慢速 %1$d 秒</string>
-    <string name="mod_seconds_short">%1$d 秒</string>
     <string name="mod_mode_followers">关注者</string>
     <string name="mod_mode_followers_on">关注者 %1$s</string>
     <string name="mod_followers_any">所有关注者</string>
@@ -1622,7 +1621,6 @@
     <string name="mod_unban_request_approve_title">要解封 %1$s 吗？</string>
     <string name="mod_unban_request_deny_title">要拒绝 %1$s 的申请吗？</string>
     <string name="mod_unban_request_note_text">你可以添加备注，对方会连同处理结果一起看到。</string>
-    <string name="mod_log_empty">应用打开期间管理员的操作会显示在这里（Twitch 没有更早操作的记录）。</string>
     <string name="mod_suspicious_empty">被 Twitch 标为可疑的用户（可能规避封禁者、受限用户）的消息会显示在这里。</string>
     <string name="mod_suspicious_restricted">受限</string>
     <string name="mod_suspicious_monitored">监视中</string>

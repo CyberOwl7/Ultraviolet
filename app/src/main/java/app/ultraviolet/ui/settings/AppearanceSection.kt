@@ -185,7 +185,7 @@ private fun Swatch(colour: ColourTheme, selected: Boolean, prefs: AppearancePref
             stringResource(colour.label),
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
         )

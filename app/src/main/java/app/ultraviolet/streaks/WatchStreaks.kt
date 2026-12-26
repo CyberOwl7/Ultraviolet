@@ -14,6 +14,7 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.NoticeCategory
+import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.getChannelClips
 import app.ultraviolet.ui.common.epochMillis
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -206,6 +207,15 @@ class WatchStreaks @Inject constructor(
         context.watchStreaks.data.first().valueFor(key, last)?.toLongOrNull()?.let { return it }
         context.watchStreaks.edit { it[key] = "$last:$now" }
         return now
+    }
+
+    /** [sawOffline] for many channels ([sessions]: channel ID -> its last one), written at most once for all of them. */
+    suspend fun sawOffline(sessions: Map<String, StreakSession>, now: Long = System.currentTimeMillis()) {
+        val p = context.watchStreaks.data.first()
+        val new = sessions.mapNotNull { (id, session) ->
+            session.streamIds.lastOrNull()?.takeIf { p.valueFor(offlineKey(id), it)?.toLongOrNull() == null }?.let { offlineKey(id) to "$it:$now" }
+        }
+        if (new.isNotEmpty()) context.watchStreaks.edit { it.putAll(*new.toTypedArray()) }
     }
 
     /** Streams the user stopped a background lurk in: not lurked (nor reminded of) again, or not yet ([setLurkResting]). */
@@ -546,12 +556,27 @@ class WatchStreaks @Inject constructor(
 
     /** The reminder check saw [streamId] of [channelId] live: the streak session it belongs to (see [StreakSession]). */
     suspend fun sawLive(channelId: String, streamId: String, startedAtMillis: Long, now: Long = System.currentTimeMillis()): StreakSession {
-        var session: StreakSession? = null
+        lateinit var session: StreakSession
+        context.watchStreaks.edit { p -> session = noteLive(p, channelId, streamId, startedAtMillis, now) }
+        return session
+    }
+
+    /**
+     * [sawLive] for many [streams], as channel ID -> session. Written once: every write stores the whole file again and
+     * wakes everything that shows a streak.
+     */
+    suspend fun sawLive(streams: List<Stream>, now: Long = System.currentTimeMillis()): Map<String, StreakSession> {
+        if (streams.isEmpty()) return emptyMap()
+        val sessions = HashMap<String, StreakSession>()
         context.watchStreaks.edit { p ->
-            val prev = p[sessionKey(channelId)]?.let(StreakSession::decode)
-            session = StreakSession.next(prev, streamId, startedAtMillis, now).also { begin(p, channelId, it, now) }
+            streams.forEach { sessions[it.userId] = noteLive(p, it.userId, it.id, epochMillis(it.startedAt) ?: 0L, now) }
         }
-        return session!!
+        return sessions
+    }
+
+    private fun noteLive(p: MutablePreferences, channelId: String, streamId: String, startedAtMillis: Long, now: Long): StreakSession {
+        val prev = p[sessionKey(channelId)]?.let(StreakSession::decode)
+        return StreakSession.next(prev, streamId, startedAtMillis, now).also { begin(p, channelId, it, now) }
     }
 
     suspend fun notified(channelId: String): String? = context.watchStreaks.data.first()[notifiedKey(channelId)]

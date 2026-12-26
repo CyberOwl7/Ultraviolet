@@ -70,6 +70,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontStyle
@@ -362,8 +364,11 @@ private fun MessageRow(
         // Only opens the actions: a swipe is too easily made by accident to delete or time out by itself.
         onLeft = if (mod != null && canDelete) ({ mod.onActions(m) }) else null,
     ) {
+        val menuLabel = stringResource(R.string.menu)
         Column(
             Modifier.fillMaxWidth()
+                // Read as one item; a long press (screen readers) opens the menu, which has the reply and the user card.
+                .semantics(mergeDescendants = true) { onLongClick(menuLabel) { menu = true; true } }
                 .pointerInput(m.id, mod != null, decor.onUser, line.deleted, text) {
                     detectTapGestures(
                         onTap = { pos ->

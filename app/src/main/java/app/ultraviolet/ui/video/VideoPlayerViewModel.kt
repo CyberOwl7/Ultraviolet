@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import okhttp3.OkHttpClient
 
 /**
  * A channel's video (past broadcast, highlight, upload: [kind] "video") or clip ([kind] "clip", [id] its slug), with
@@ -100,7 +99,6 @@ class VideoPlayerViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val resolver: VideoPlaybackResolver,
     private val positions: VideoPositions,
-    http: OkHttpClient,
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
     roomEmotes: app.ultraviolet.twitch.emotes.RoomEmotes,
     directory: app.ultraviolet.channels.ChannelDirectory,

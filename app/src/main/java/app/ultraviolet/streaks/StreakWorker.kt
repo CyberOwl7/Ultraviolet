@@ -101,9 +101,10 @@ class StreakWorker @AssistedInject constructor(
         live.firstOrNull { it.userId == creator?.id }?.let { creatorSupport.sawLogin(it.userId, it.userLogin) }
 
         // What each live stream needs for its streak (its restarts within 30 minutes are one stream, see StreakSession).
+        val sessions = streaks.sawLive(live)
         val plans = live.map { stream ->
             val started = epochMillis(stream.startedAt) ?: 0L
-            val session = streaks.sawLive(stream.userId, stream.id, started)
+            val session = sessions.getValue(stream.userId)
             val watched = streaks.watched(stream.userId)
             val recheckedStream = streaks.rechecked(stream.userId)
             // Watched here a while ago: ask Twitch for the streak count now rather than trusting the watch.
@@ -143,7 +144,7 @@ class StreakWorker @AssistedInject constructor(
             val archives = Archives(it.id)
             unseen(it, archives, lastStreams)
             saveOwed(it, savesItself(it), quiet, told = it.id in streakIds, archives)
-            confirmSave(it, it.id)
+            confirmSave(it.id)
             missed(it, it.id, savesItself(it), quiet, told = it.id in streakIds, archives)
         }
 
@@ -303,16 +304,16 @@ class StreakWorker @AssistedInject constructor(
     /** A missed stream of [channel] from before its latest one ([WatchStreaks.owed]): confirmed or saved like the latest. */
     private suspend fun saveOwed(channel: StreakChannel, autoSave: Boolean, quiet: Boolean, told: Boolean, archives: Archives) {
         val record = streaks.owed(channel.id) ?: return
-        confirmSave(channel, record)
+        confirmSave(record)
         missed(channel, record, autoSave, quiet, told, archives)
     }
 
     /**
-     * [channel]'s missed stream was saved here (StreakStatus.Saving): asks Twitch again once it had time to count the
+     * [record]'s missed stream was saved here (StreakStatus.Saving): asks Twitch again once it had time to count the
      * save. Kept → done. Still suspended → saved again (up to [MAX_SAVE_TRIES]), until Twitch confirms it or the
      * window closes. Without the twitch.tv login Twitch can't be asked; it stays "saving".
      */
-    private suspend fun confirmSave(channel: StreakChannel, record: String) {
+    private suspend fun confirmSave(record: String) {
         if (!gql.hasLogin) return
         val saving = streaks.status(record, live = false, marked = true) as? StreakStatus.Saving ?: return
         val session = streaks.session(record) ?: return

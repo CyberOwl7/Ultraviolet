@@ -95,6 +95,7 @@ import app.ultraviolet.ui.player.adStall
 import app.ultraviolet.ui.player.beforeStream
 import app.ultraviolet.ui.player.playerGestures
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
+import app.ultraviolet.ui.player.videoQualities
 import app.ultraviolet.ui.common.secondsLeft
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -670,18 +671,13 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
                 menu.onQuality(null)
                 open = false
             })
-            // Only what the phone can decode; a quality offered in two codecs (H.264 and H.265) is told apart.
-            val tracks = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { group ->
-                (0 until group.length).filter { group.isTrackSupported(it) }.map { i ->
-                    val f = group.getTrackFormat(i)
-                    Triple(group, i, f.label?.substringBefore(" (")?.takeIf { it.isNotBlank() } ?: LiveInfoText.resolution(f.height, f.frameRate))
-                }
-            }.sortedByDescending { (group, i, _) -> group.getTrackFormat(i).height }
+            // A quality offered in two codecs (H.264 and H.265) is told apart.
+            val tracks = player.videoQualities()
             // Remembered from last time: that quality, or the best under it when the stream doesn't have it now.
             val saved = menu.savedQuality?.takeIf { !picked }?.let { q ->
-                tracks.firstOrNull { (group, i, _) -> q == ChannelChoices.SOURCE || group.getTrackFormat(i).height <= q }
+                tracks.firstOrNull { q == ChannelChoices.SOURCE || it.height <= q }
             }
-            val repeated = tracks.groupingBy { it.third }.eachCount().filterValues { it > 1 }.keys
+            val repeated = tracks.groupingBy { it.name }.eachCount().filterValues { it > 1 }.keys
             tracks.forEach { track ->
                 val (group, i, name) = track
                 val codec = VideoCodec.of(group.getTrackFormat(i).codecs)
@@ -692,7 +688,7 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
                         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
                         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
                         .build()
-                    menu.onQuality(if (track === tracks.first()) ChannelChoices.SOURCE else group.getTrackFormat(i).height)
+                    menu.onQuality(if (track === tracks.first()) ChannelChoices.SOURCE else track.height)
                     open = false
                 })
             }

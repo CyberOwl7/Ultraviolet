@@ -165,7 +165,7 @@ class ChannelEventCards(channelId: String, now: () -> Long = System::currentTime
     }
 
     private fun goal(e: LiveEvent.GoalChanged): ChatEvent.Notice? {
-        val target = e.target.toLong()
+        val target = e.target
         val what = when (e.type) {
             "FOLLOWERS" -> CoreCount.FOLLOWERS(target)
             "SUBSCRIPTIONS" -> CoreCount.SUBS(target)
@@ -175,7 +175,7 @@ class ChannelEventCards(channelId: String, now: () -> Long = System::currentTime
         val text = when (e.step) {
             "created" -> CoreText.GOAL_NEW(what)
             "achieved" -> CoreText.GOAL_REACHED(what)
-            "finished" -> if (e.current >= e.target) CoreText.GOAL_OVER(what) else CoreText.GOAL_OVER_AT(CoreTexts.source.number(e.current.toLong()), what)
+            "finished" -> if (e.current >= e.target) CoreText.GOAL_OVER(what) else CoreText.GOAL_OVER_AT(CoreTexts.source.number(e.current), what)
             else -> return null // counted up by a follow or a sub
         }
         return card(NoticeCategory.GOAL, "goal-${e.id}-${e.step}", text, e.description)

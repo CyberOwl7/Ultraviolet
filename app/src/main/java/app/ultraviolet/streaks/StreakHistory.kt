@@ -107,7 +107,7 @@ object StreakHistory {
         val prev = count?.prevCount?.takeIf { it > 0 && prevAt != null && prevAt > 0 }
         val keptFirst = keptAtMillis != null && (count == null || keptAtMillis < count.sinceMillis)
         if (prev != null && prevAt != null) events = counted(events, null, prev, prevAt)
-        if (keptFirst && keptAtMillis != null) events = kept(events, null, keptAtMillis)
+        if (keptFirst) events = kept(events, null, keptAtMillis)
         if (count?.count != null && count.sinceMillis > 0) events = counted(events, prev, count.count, count.sinceMillis)
         if (!keptFirst && keptAtMillis != null) events = kept(events, null, keptAtMillis)
         return events.sortedBy { it.atMillis }

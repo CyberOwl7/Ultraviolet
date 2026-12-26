@@ -125,7 +125,6 @@
     <string name="mod_queue_chip">AutoMod %1$d</string>
     <string name="mod_mode_slow">Slow</string>
     <string name="mod_mode_slow_on">Slow %1$d s</string>
-    <string name="mod_seconds_short">%1$d s</string>
     <string name="mod_mode_followers">Followers</string>
     <string name="mod_mode_followers_on">Followers %1$s</string>
     <string name="mod_followers_any">Any follower</string>
@@ -183,7 +182,6 @@
     <string name="mod_unban_request_approve_title">Unban %1$s?</string>
     <string name="mod_unban_request_deny_title">Deny the request of %1$s?</string>
     <string name="mod_unban_request_note_text">You can add a note; they see it with the decision.</string>
-    <string name="mod_log_empty">Moderator actions taken while this app is open show up here (Twitch has no history of older ones).</string>
     <string name="mod_suspicious_empty">Messages from users Twitch flags as suspicious (possible ban evaders, restricted users) show up here.</string>
     <string name="mod_suspicious_restricted">restricted</string>
     <string name="mod_suspicious_monitored">monitored</string>

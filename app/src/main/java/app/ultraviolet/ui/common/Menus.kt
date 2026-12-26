@@ -144,7 +144,7 @@ fun MenuValue(text: String, open: Boolean, modifier: Modifier = Modifier) {
             text,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )

@@ -1571,7 +1571,6 @@
     <string name="mod_queue_chip">AutoMod %1$d</string>
     <string name="mod_mode_slow">低速</string>
     <string name="mod_mode_slow_on">低速 %1$d秒</string>
-    <string name="mod_seconds_short">%1$d秒</string>
     <string name="mod_mode_followers">フォロワー</string>
     <string name="mod_mode_followers_on">フォロワー %1$s</string>
     <string name="mod_followers_any">フォロワー全員</string>
@@ -1622,7 +1621,6 @@
     <string name="mod_unban_request_approve_title">%1$sさんのBANを解除しますか？</string>
     <string name="mod_unban_request_deny_title">%1$sさんのリクエストを却下しますか？</string>
     <string name="mod_unban_request_note_text">メモを追加できます。相手には結果と一緒に表示されます。</string>
-    <string name="mod_log_empty">アプリを開いている間のモデレーターの操作がここに表示されます（Twitchには以前の履歴がありません）。</string>
     <string name="mod_suspicious_empty">Twitchが疑わしいと判定したユーザー（BAN回避の可能性がある人、制限中のユーザー）のメッセージがここに表示されます。</string>
     <string name="mod_suspicious_restricted">制限中</string>
     <string name="mod_suspicious_monitored">監視中</string>

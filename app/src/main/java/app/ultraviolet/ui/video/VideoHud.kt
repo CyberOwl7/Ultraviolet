@@ -85,6 +85,7 @@ import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.player.VideoNote
 import app.ultraviolet.ui.player.chatSwipe
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
+import app.ultraviolet.ui.player.videoQualities
 import kotlinx.coroutines.delay
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.ChoiceMenuItem
@@ -401,14 +402,7 @@ private fun GearMenu(player: Player, vm: VideoPlayerViewModel, state: VideoUiSta
                     player.trackSelectionParameters = params.buildUpon().clearOverrides().build()
                     open = false
                 })
-                val tracks = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { group ->
-                    (0 until group.length).filter { group.isTrackSupported(it) }.map { i ->
-                        val f = group.getTrackFormat(i)
-                        val fps = if (f.frameRate > 50) "60" else ""
-                        Triple(group, i, f.label?.substringBefore(" (")?.takeIf { it.isNotBlank() } ?: "${f.height}p$fps")
-                    }
-                }.sortedByDescending { (group, i, _) -> group.getTrackFormat(i).height }.distinctBy { it.third }
-                tracks.forEach { (group, i, name) ->
+                player.videoQualities().distinctBy { it.name }.forEach { (group, i, name) ->
                     val selected = params.overrides[group.mediaTrackGroup]?.trackIndices?.contains(i) == true
                     ChoiceMenuItem(name, selected, indent = indent, onClick = {
                         player.trackSelectionParameters = params.buildUpon().setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i)).build()

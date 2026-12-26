@@ -1,8 +1,9 @@
 package app.ultraviolet.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -75,12 +76,16 @@ private fun PresenceSettingsSection(vm: PresenceSettingsViewModel = hiltViewMode
         SwitchRow(stringResource(R.string.presence_enable), stringResource(R.string.presence_enable_summary), s.enabled, vm::setEnabled)
         Hint(stringResource(R.string.presence_explain))
         if (webLogin == null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The button goes under the text where the two don't fit side by side (large text).
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     stringResource(R.string.presence_needs_web_login),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
                 )
                 FilledTonalButton(onClick = actions.openWebLogin) { Text(stringResource(R.string.presence_set_up_login)) }
             }

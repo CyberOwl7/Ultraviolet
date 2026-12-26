@@ -161,7 +161,7 @@ internal fun LiveStreakChip(
             delay(15_000)
         }
     }
-    val progress = if (counting && playingSinceMillis != null) {
+    val progress = if (counting) {
         if (status is StreakStatus.Unconfirmed) 1f
         else ((now - playingSinceMillis).toFloat() / WatchStreaks.WATCHED_AFTER_MS).coerceIn(0f, 1f)
     } else null

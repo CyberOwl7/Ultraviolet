@@ -264,7 +264,7 @@ private fun ReceivedCard(s: ReceivedShout, reactions: ShoutReactions?, shouts: S
             }
             if (!reactions?.available.isNullOrEmpty()) {
                 FlowRow(Modifier.padding(end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    reactions?.available?.forEach { r ->
+                    reactions.available.forEach { r ->
                         val name = reactionName(r.type)
                         FilterChip(
                             selected = r.type in reactions.mine,

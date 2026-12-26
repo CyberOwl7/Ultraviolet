@@ -25,7 +25,6 @@ import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.getSchedule
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.NetworkDiagnostics
-import app.ultraviolet.ui.common.epochMillis
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -250,14 +249,14 @@ class FollowingPageViewModel @Inject constructor(
                 }
             }
             val result = mutableMapOf<String, StreakStatus>()
-            for (e in feed.live) {
-                val id = e.stream.userId
-                if (id !in marked && (streaks.streak(id).first()?.count ?: 0) <= 0) continue
-                streaks.sawLive(id, e.stream.id, epochMillis(e.stream.startedAt) ?: 0L)
+            val live = feed.live.map { it.stream }.filter { it.userId in marked || (streaks.streak(it.userId).first()?.count ?: 0) > 0 }
+            streaks.sawLive(live)
+            for (stream in live) {
+                val id = stream.userId
                 streaks.status(id, live = true, marked = id in marked)?.let { result[id] = it }
             }
+            streaks.sawOffline(sessions.filterKeys { id -> offline.any { it.id == id } }) // bounds when those streams' clips were made
             for (c in offline) {
-                sessions[c.id]?.let { streaks.sawOffline(c.id, it) } // bounds when that stream's clips were made
                 streaks.status(c.id, live = false, marked = c.id in marked)?.let { result[c.id] = it }
             }
             _state.update { it.copy(streaks = result) }

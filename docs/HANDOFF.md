@@ -31,8 +31,6 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   unknown commands like `/me` get the command list (Helix send-chat runs no commands); no "clear chat history" setting.
 - **Ad blocking:** whether ads reach a viewer's playlist soon after Hermes `commercial` is unknown (the container gets no
   ads). See `docs/ad-blocking.md`.
-- **Small:** Settings could show "login expired" from `LoginRefusal.Expired`; `WebSessionPages.closed` is unused (could refresh points);
-  `FollowingPage`'s `tag` parameter (always null) and `swipeDownToMinimize` are dead code.
 
 ## Conventions
 - Changelog: never edit `CHANGELOG.md` on a branch; write `changelog.d/<branch>.md` (`node scripts/changelog.js new`).

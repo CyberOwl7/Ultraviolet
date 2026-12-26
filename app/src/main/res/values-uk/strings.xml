@@ -1748,7 +1748,6 @@
     <string name="mod_queue_chip">AutoMod %1$d</string>
     <string name="mod_mode_slow">Повільний</string>
     <string name="mod_mode_slow_on">Повільний %1$d с</string>
-    <string name="mod_seconds_short">%1$d с</string>
     <string name="mod_mode_followers">Фоловери</string>
     <string name="mod_mode_followers_on">Фоловери %1$s</string>
     <string name="mod_followers_any">Будь-який фоловер</string>
@@ -1808,7 +1807,6 @@
     <string name="mod_unban_request_approve_title">Розбанити %1$s?</string>
     <string name="mod_unban_request_deny_title">Відхилити запит від %1$s?</string>
     <string name="mod_unban_request_note_text">Можна додати нотатку; її покажуть разом із рішенням.</string>
-    <string name="mod_log_empty">Тут з\'являються дії модераторів, поки застосунок відкрито (історії попередніх у Twitch немає).</string>
     <string name="mod_suspicious_empty">Тут з\'являються повідомлення користувачів, яких Twitch вважає підозрілими (можливий обхід бану, обмеження).</string>
     <string name="mod_suspicious_restricted">обмеження</string>
     <string name="mod_suspicious_monitored">під наглядом</string>

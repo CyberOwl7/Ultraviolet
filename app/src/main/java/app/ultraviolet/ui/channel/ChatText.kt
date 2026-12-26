@@ -160,7 +160,7 @@ private fun AnnotatedString.Builder.appendFragments(
         when (f) {
             is Fragment.Mention -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(f.text) }
             is Fragment.Cheermote -> if (!appendCheer(f.prefix, f.bits, roomId, emoteSize, dark, inline)) {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = CHEER_TEXT)) { append(f.text) }
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = cheerColor(CHEER_TEXT, dark))) { append(f.text) }
             }
             else -> appendTextWithCheers(f.text, roomId, emoteSize, dark, inline) // text with cheer words
         }
@@ -201,6 +201,10 @@ private const val EMOTE_LINES = 2f
 private const val GIANT_EMOTE = 3f
 
 private val CHEER_TEXT = Color(0xFFB98CFF)
+
+/** Twitch's cheer colours are made for its dark theme: on the light one as dark as names are. */
+private fun cheerColor(color: Color, dark: Boolean): Color = if (dark) color else color.noLighterThan(LIGHT_NAME_LUMINANCE)
+
 /** A cheer word: letters (a prefix) then the amount, a word on its own ("Cheer100", "uni5000"). */
 private val CHEER_WORD = Regex("""(?<!\S)([A-Za-z]+)(\d+)(?!\S)""")
 
@@ -229,7 +233,7 @@ private fun AnnotatedString.Builder.appendCheer(
         }
     }
     val color = runCatching { Color(tier.color.toColorInt()) }.getOrDefault(CHEER_TEXT)
-    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color)) { append(bits.toString()) }
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = cheerColor(color, dark))) { append(bits.toString()) }
     return true
 }
 

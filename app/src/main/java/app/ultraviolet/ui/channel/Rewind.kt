@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.channel
 
-import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +32,6 @@ import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.video.VideoRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,7 +57,6 @@ object Rewind {
 
 @HiltViewModel
 class RewindViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val helix: HelixClient,
     private val nowPlaying: NowPlaying,
 ) : ViewModel() {
