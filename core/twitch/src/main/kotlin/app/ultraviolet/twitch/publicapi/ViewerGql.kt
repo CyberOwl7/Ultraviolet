@@ -395,6 +395,16 @@ class ViewerGql(
     }
 
     /**
+     * The count to keep of the plain answer [active]: where that has no streak, the one Twitch suspended after a missed
+     * stream, since a 0 stands for a streak that is gone. Null: Twitch didn't say.
+     */
+    suspend fun streakCount(channelId: String, active: WatchStreakInfo?): Int? = when {
+        active == null -> null
+        active.count > 0 -> active.count
+        else -> watchStreak(channelId, includeSuspended = true)?.count
+    }
+
+    /**
      * Shares the watch streak milestone [milestoneId] in [channelId]'s chat (a notice under the viewer's name, as
      * the website's share button), with [message] if given, shown in the notice as on the website. The website's
      * `shareViewerMilestone` mutation; its input takes the message as `messageBody` (from another open-source Twitch

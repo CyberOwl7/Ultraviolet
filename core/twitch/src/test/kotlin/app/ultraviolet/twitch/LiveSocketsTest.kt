@@ -139,6 +139,29 @@ class LiveSocketsTest {
         assertEquals(HermesEvent.Refused("pinned-chat-updates-v1.42", "SUB007"), withTimeout(10_000) { pins.await() })
     }
 
+    @Test fun `an extension's refused topic is asked for again with a new token`() = runBlocking {
+        val fake = FakeHermes(fixture("hermes-welcome.json"))
+        server.enqueue(MockResponse.Builder().webSocketUpgrade(fake).build())
+        server.start()
+        val client = hermes()
+        val topic = "channel-ext-v1.42-geo-broadcast"
+
+        val refused = scope.async { client.topic(topic, extensionToken = "old").take(2).toList() }
+        val first = json(fake.next())
+        assertEquals("old", first.s("subscribe", "extension", "token"))
+        fake.socket.send("""{"subscribeResponse":{"subscription":{"id":"${first.s("subscribe", "id")}"},"result":"error","errorCode":"SUB007"},"parentId":"${first.s("id")}","type":"subscribeResponse"}""")
+        // The same token changes nothing.
+        assertEquals(HermesEvent.Refused(topic, "SUB007"), withTimeout(10_000) { client.topic(topic, extensionToken = "old").first() })
+        assertTrue(fake.received.isEmpty())
+        // The new listener comes before the old one goes.
+        val renewed = scope.async { client.topic(topic, extensionToken = "new").first() }
+        val again = json(fake.next())
+        assertEquals("new", again.s("subscribe", "extension", "token"))
+        fake.socket.send("""{"subscribeResponse":{"subscription":{"id":"${again.s("subscribe", "id")}"},"result":"ok"},"parentId":"${again.s("id")}","type":"subscribeResponse"}""")
+        assertEquals(HermesEvent.Subscribed(topic), withTimeout(10_000) { renewed.await() })
+        refused.cancel()
+    }
+
     @Test fun `authenticates first with the web login, then asks for the user's own topic`() = runBlocking {
         val fake = FakeHermes(fixture("hermes-welcome.json"))
         server.enqueue(MockResponse.Builder().webSocketUpgrade(fake).build())

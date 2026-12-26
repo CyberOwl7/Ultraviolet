@@ -76,8 +76,9 @@ class ExtensionHost(
         return extension.url + (if ('?' in extension.url) "&" else "?") + query
     }
 
-    fun bootstrap(): JsonObject = message("twitch-ext-bootstrap") {
-        put("auth", auth(extension))
+    /** The extension's start, with the tokens [current] has: its page may start again long after it was opened. */
+    fun bootstrap(current: ChannelExtension = extension): JsonObject = message("twitch-ext-bootstrap") {
+        put("auth", auth(current))
         putJsonObject("features") {
             put("isBitsEnabled", extension.bits)
             put("isChatEnabled", extension.chat)
