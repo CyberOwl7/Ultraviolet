@@ -14,16 +14,20 @@ import app.ultraviolet.twitch.chat.Fragment
  * art, the Hangul filler), which the website keeps too, and direction marks, whose removal could reorder the text.
  */
 object ChatSpacing {
-    /** [fragments] with their text pieces cleaned; the same list when nothing changes. */
-    fun forDisplay(fragments: List<Fragment>): List<Fragment> {
+    /**
+     * [fragments] with their text pieces cleaned; the same list when nothing changes. [ownLine]: the pieces (with their
+     * index) drawn on a line of their own, so the text after one starts a line.
+     */
+    fun forDisplay(fragments: List<Fragment>, ownLine: (Int, Fragment) -> Boolean = { _, _ -> false }): List<Fragment> {
         // The start counts as after a space: the line has "Name: " (or "Name ") before it, a card nothing.
         var afterSpace = true
         var changed = false
-        val out = fragments.map { f ->
+        val out = fragments.mapIndexed { i, f ->
             if (f !is Fragment.Text) {
                 // Emotes, mentions, cheers and GIFs are kept as they are.
-                if (f.text.isNotEmpty()) afterSpace = isSpace(f.text.last())
-                return@map f
+                if (ownLine(i, f)) afterSpace = true
+                else if (f.text.isNotEmpty()) afterSpace = isSpace(f.text.last())
+                return@mapIndexed f
             }
             // Never dropped, only emptied: an empty piece between two emotes still stacks a zero-width one (ChatText).
             val cleaned = clean(f.text, afterSpace)

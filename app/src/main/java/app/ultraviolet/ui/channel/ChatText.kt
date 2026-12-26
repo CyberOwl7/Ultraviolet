@@ -28,9 +28,11 @@ import androidx.core.graphics.toColorInt
 import app.ultraviolet.emotes.Cheers
 import app.ultraviolet.emotes.EmoteTap
 import app.ultraviolet.emotes.EmoteTaps
+import app.ultraviolet.emotes.GifPreviews
 import app.ultraviolet.emotes.animatesWebp
 import app.ultraviolet.emotes.appendChatGif
 import app.ultraviolet.emotes.appendGifPreview
+import app.ultraviolet.emotes.appendOnOwnLine
 import app.ultraviolet.emotes.emoteScale
 import app.ultraviolet.emotes.onQuickTap
 import app.ultraviolet.twitch.chat.ChatMessage
@@ -114,10 +116,10 @@ private fun AnnotatedString.Builder.appendFragments(
     val roomId = m.originChannelId
     // Anonymous chat doesn't mark cheers: words like "Cheer100" in a message with Bits, matched by name.
     val cheerWords = m.bits > 0 && Cheers.loaded
-    // Spaced as on Twitch's website: no double gaps from repeated spaces or bots' invisible filler (ChatSpacing).
-    val fragments = ChatSpacing.forDisplay(m.fragments)
     // The Gigantify power-up: Twitch draws the last emote big, on a line of its own.
-    val giant = if (m.messageType == "power_ups_gigantified_emote") fragments.indexOfLast { it.emoteImage(dark) != null && !it.isZeroWidth() } else -1
+    val giant = if (m.messageType == "power_ups_gigantified_emote") m.fragments.indexOfLast { it.emoteImage(dark) != null && !it.isZeroWidth() } else -1
+    // Spaced as on Twitch's website: no double gaps from repeated spaces or bots' invisible filler (ChatSpacing).
+    val fragments = ChatSpacing.forDisplay(m.fragments) { i, f -> i == giant || (f is Fragment.Gif && GifPreviews.chatGifs) }
     var i = 0
     while (i < fragments.size) {
         val f = fragments[i]
@@ -131,9 +133,9 @@ private fun AnnotatedString.Builder.appendFragments(
                 next += 2
             }
             val size = if (i == giant) emoteSize * GIANT_EMOTE else emoteSize
-            if (i == giant && i > 0) append('\n')
             val key = layers.joinToString("+", prefix = if (i == giant) "g:" else "e:") { it.key }
-            appendInlineContent(key, fragments.subList(i, next).joinToString("") { it.text })
+            val words = fragments.subList(i, next).joinToString("") { it.text }
+            if (i == giant) appendOnOwnLine(key, words, size) else appendInlineContent(key, words)
             inline.getOrPut(key) {
                 val aspect = layers.maxOf { it.aspectRatio }
                 InlineTextContent(Placeholder(size * aspect, size, PlaceholderVerticalAlign.Center)) {
@@ -145,7 +147,6 @@ private fun AnnotatedString.Builder.appendFragments(
         }
         if (f is Fragment.Gif && appendChatGif(f, fontSize, inline)) {
             i++
-            if (fragments.subList(i, fragments.size).any { it.text.isNotBlank() }) append('\n')
             continue
         }
         if ((f is Fragment.Mention || f is Fragment.Text) && !cheerWords) {
