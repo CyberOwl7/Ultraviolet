@@ -2544,7 +2544,6 @@
     <string name="relogin_note_action">Entrar de novo</string>
     <string name="relogin_web_expired_banner">Seu login na twitch.tv expirou, então Turbo, subs, Bits e follows não funcionam. Toque para entrar de novo.</string>
     <string name="streak_chip_kept_now">Sequência mantida! %1$s</string>
-    <string name="relogin_other_account">Essa é outra conta. Para trocar, saia primeiro de %1$s (Menu › Sair da conta) e depois entre com a outra.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Recompensas</string>

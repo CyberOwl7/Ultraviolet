@@ -41,8 +41,8 @@ class SettingsBackupTest {
         return out.toByteArray()
     }
 
-    private fun stage(bytes: ByteArray, current: File? = null, onPhone: Boolean = false) =
-        SettingsBackup.stage(ByteArrayInputStream(bytes), File(tmp.root, "r"), current, onPhone)
+    private fun stage(bytes: ByteArray, current: File? = null, onPhone: Boolean = false, account: String? = null) =
+        SettingsBackup.stage(ByteArrayInputStream(bytes), File(tmp.root, "r"), current, onPhone, account)
 
     @Test fun `secrets and caches stay out`() {
         assertTrue(SettingsBackup.included("playback.preferences_pb"))
@@ -51,6 +51,18 @@ class SettingsBackupTest {
         assertFalse(SettingsBackup.included("user_scripts.preferences_pb"))
         assertFalse(SettingsBackup.included("../evil.preferences_pb"))
         assertFalse(SettingsBackup.included("playback.preferences_pb.tmp"))
+    }
+
+    @Test fun `another account's records don't take the place of this one's`() {
+        val src = tmp.newFolder("mine")
+        store(src, "playback", "P1")
+        store(src, "watch_streaks", "S1")
+        val out = ByteArrayOutputStream()
+        SettingsBackup.export(src, out, "1.0", account = "1")
+        assertEquals(SettingsBackup.StageResult.Ok(listOf("playback"), otherAccount = true), stage(out.toByteArray(), account = "2"))
+        val all = SettingsBackup.StageResult.Ok(listOf("playback", "watch_streaks"))
+        assertEquals(all, stage(out.toByteArray(), account = "1"))
+        assertEquals(all, stage(out.toByteArray(), account = null)) // nobody logged in: a new phone
     }
 
     @Test fun `export, stage and apply bring the stores back`() {

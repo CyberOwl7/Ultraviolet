@@ -2461,7 +2461,6 @@
     <string name="relogin_note_action">Logga in igen</string>
     <string name="relogin_web_expired_banner">Din inloggning på twitch.tv har gått ut, så Turbo, prenumerationer, Bits och följningar fungerar inte. Tryck för att logga in igen.</string>
     <string name="streak_chip_kept_now">Sviten är behållen! %1$s</string>
-    <string name="relogin_other_account">Det är ett annat konto. Logga först ut från %1$s (Meny › Logga ut) och logga sedan in med det andra för att byta.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Belöningar</string>

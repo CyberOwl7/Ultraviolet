@@ -2,6 +2,8 @@ package app.ultraviolet.session
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -176,6 +178,23 @@ class TvLoginStore @Inject constructor(
             DebugLog.warn(TAG, "TV login no longer accepted by Twitch: dropped")
             forget()
         }
+    }
+
+    /** Renews the TV login in [stored], another account's store as it is parked: what to change there. Null: nothing. */
+    internal suspend fun renewParked(stored: Preferences): ((MutablePreferences) -> Unit)? {
+        val refresh = stored[refreshKey]?.let(cipher::decrypt) ?: return null
+        val t = auth.refresh(refresh)
+        val access = cipher.encrypt(t.accessToken)
+        val next = t.refreshToken?.let(cipher::encrypt)
+        return {
+            it[tokenKey] = access
+            if (next != null) it[refreshKey] = next
+            it[expiresKey] = t.expiresAtEpochSeconds
+        }
+    }
+
+    internal suspend fun revokeParked(stored: Preferences) {
+        stored[tokenKey]?.let(cipher::decrypt)?.let { auth.revoke(it) }
     }
 
     private companion object {

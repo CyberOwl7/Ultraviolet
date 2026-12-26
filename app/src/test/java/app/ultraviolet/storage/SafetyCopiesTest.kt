@@ -1,5 +1,6 @@
 package app.ultraviolet.storage
 
+import app.ultraviolet.backup.SettingsBackup
 import app.ultraviolet.storage.SafetyCopies.Reason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,6 +64,18 @@ class SafetyCopiesTest {
         assertTrue(failure.exceptionOrNull() is IOException)
         assertEquals(1, tmp.root.resolve("copies").listFiles()!!.size)
         assertEquals("one", copies.newest("a/b") { it.decodeToString() })
+    }
+
+    @Test fun `another account's copies are passed over`() {
+        fun add(day: Long, account: String?, text: String) = copies.add(Reason.Daily, day * DAY) { out ->
+            zip(out, SettingsBackup.MANIFEST to "format=1\n" + account?.let { "account=$it\n" }.orEmpty(), "a/b" to text)
+        }
+        add(1, null, "old")
+        assertEquals("old", copies.newest("a/b", account = "1") { it.decodeToString() })
+        add(2, "1", "mine")
+        add(3, "2", "other")
+        assertEquals("mine", copies.newest("a/b", account = "1") { it.decodeToString() })
+        assertEquals("other", copies.newest("a/b") { it.decodeToString() })
     }
 
     @Test fun `the newest readable one is used`() {

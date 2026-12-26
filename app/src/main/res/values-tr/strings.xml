@@ -2461,7 +2461,6 @@
     <string name="relogin_note_action">Tekrar giriş yap</string>
     <string name="relogin_web_expired_banner">twitch.tv girişinin süresi doldu; Turbo, abonelikler, Bits ve takipler çalışmıyor. Yeniden giriş yapmak için dokun.</string>
     <string name="streak_chip_kept_now">Seri korundu! %1$s</string>
-    <string name="relogin_other_account">Bu başka bir hesap. Değiştirmek için önce %1$s hesabından çıkış yap (Menü › Çıkış yap), sonra diğeriyle giriş yap.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Ödüller</string>

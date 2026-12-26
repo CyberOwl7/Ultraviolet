@@ -80,6 +80,8 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   presence; keeps saved channels, mod history/notes and Settings. New stores about the account's viewing or streaming belong in
   `clearAccountData`. "Continue without login" drops the twitch.tv and TV logins but keeps the records (`beforeGuest`);
   "Log in again" refuses another account.
+- Several accounts (`session/ParkedAccounts`, `AccountSwitcher`): the ones not in use are parked in `files/accounts/<user ID>` and swapped
+  in at start. New stores about an account also belong in `ParkedAccounts.STORES` / `FILES`.
 
 ## Playback
 - Native playback via the web player's GQL `PlaybackAccessToken` + usher HLS (`PlaybackResolver`, the one file

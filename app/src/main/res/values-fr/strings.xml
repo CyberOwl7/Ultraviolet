@@ -2544,7 +2544,6 @@
     <string name="relogin_note_action">Se reconnecter</string>
     <string name="relogin_web_expired_banner">Votre connexion à twitch.tv a expiré : Turbo, les subs, les Bits et les suivis ne fonctionnent plus. Touchez pour vous reconnecter.</string>
     <string name="streak_chip_kept_now">Série conservée ! %1$s</string>
-    <string name="relogin_other_account">C\'est un autre compte. Pour changer, déconnectez-vous d\'abord de %1$s (Menu › Se déconnecter), puis connectez-vous avec l\'autre.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Récompenses</string>
