@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Offline downloads (downloads/VideoDownloadService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Clips saved to Movies/Ultraviolet (downloads/ClipFiles): newer Androids let every app add its own files there. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Chat stays connected for a while after leaving the app (Settings › Chat; chat/BackgroundChat.kt) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <!-- Go-live notifications (asked for when the user turns them on) -->

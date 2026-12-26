@@ -81,6 +81,7 @@ much more.
   them and a **Continue watching** row for videos you didn't finish. Parts that Twitch muted play **with their sound** while
   Twitch still has it, usually for about a day.
 - **Offline downloads:** save a past broadcast or video (360p to 1080p) and watch it without a connection.
+- **Save clips to the phone** as video files, to keep or share outside Twitch.
 
 ### Multi-view
 
