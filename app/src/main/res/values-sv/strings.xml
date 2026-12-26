@@ -3096,6 +3096,11 @@
     <string name="login_last_step_skip_note">Du kan också göra det här senare överst i Inställningar.</string>
     <string name="login_last_step_skip">Hoppa över</string>
 
+    <!-- strings_unofficial.xml -->
+    <string name="unofficial_title">Ingen officiell Twitch-app</string>
+    <string name="unofficial_text">Ultraviolet stöds inte av Twitch och är inte på något sätt knuten till Twitch. Den enda kopplingen är att utvecklaren är Twitch-partner och gör appen för allas bästa.</string>
+    <string name="login_password_manager">Din lösenordshanterare kan fylla i din inloggning för twitch.tv på den sidan. Om den inte föreslår något söker du efter Twitch i den: vissa föreslår bara inloggningar i webbplatsens officiella app.</string>
+
     <!-- strings_update.xml -->
     <string name="settings_page_updates">Uppdateringar</string>
     <string name="settings_page_updates_summary">Installera nya versioner från GitHub i appen</string>

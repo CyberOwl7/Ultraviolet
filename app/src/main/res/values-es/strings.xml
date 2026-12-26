@@ -3195,6 +3195,11 @@
     <string name="login_last_step_skip_note">También puedes hacerlo más tarde, arriba del todo en Ajustes.</string>
     <string name="login_last_step_skip">Saltar</string>
 
+    <!-- strings_unofficial.xml -->
+    <string name="unofficial_title">No es una app oficial de Twitch</string>
+    <string name="unofficial_text">Ultraviolet no cuenta con el respaldo de Twitch ni está afiliada a Twitch de ninguna manera. La única relación: quien la desarrolla es partner de Twitch y hace esta app por el bien común.</string>
+    <string name="login_password_manager">Tu gestor de contraseñas puede rellenar tu inicio de sesión de twitch.tv en esa página. Si no sugiere nada, busca Twitch en él: algunos solo sugieren datos en la app oficial de un sitio.</string>
+
     <!-- strings_update.xml -->
     <string name="settings_page_updates">Actualizaciones</string>
     <string name="settings_page_updates_summary">Instalar en la app versiones nuevas de GitHub</string>

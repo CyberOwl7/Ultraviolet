@@ -2997,6 +2997,11 @@
     <string name="login_last_step_skip_note">後で設定の一番上からもできます。</string>
     <string name="login_last_step_skip">スキップ</string>
 
+    <!-- strings_unofficial.xml -->
+    <string name="unofficial_title">Twitchの公式アプリではありません</string>
+    <string name="unofficial_text">UltravioletはTwitchの承認を受けておらず、Twitchとは一切提携していません。唯一のつながりは、開発者がTwitchパートナーであり、みんなのためにこのアプリを作っていることです。</string>
+    <string name="login_password_manager">そのページでは、パスワードマネージャーでtwitch.tvのログイン情報を入力できます。候補が出ない場合は、パスワードマネージャーで「Twitch」を検索してください。サイトの公式アプリでしか候補を出さないものもあります。</string>
+
     <!-- strings_update.xml -->
     <string name="settings_page_updates">アップデート</string>
     <string name="settings_page_updates_summary">GitHubの新しいバージョンをアプリ内でインストール</string>

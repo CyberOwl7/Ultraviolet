@@ -3195,6 +3195,11 @@
     <string name="login_last_step_skip_note">Vous pouvez aussi le faire plus tard, tout en haut des Paramètres.</string>
     <string name="login_last_step_skip">Passer</string>
 
+    <!-- strings_unofficial.xml -->
+    <string name="unofficial_title">Pas une application officielle de Twitch</string>
+    <string name="unofficial_text">Ultraviolet n\'est ni approuvée par Twitch ni affiliée à Twitch de quelque manière que ce soit. Le seul lien : son développement est assuré par un partenaire Twitch, pour le bien de tous.</string>
+    <string name="login_password_manager">Votre gestionnaire de mots de passe peut remplir votre connexion twitch.tv sur cette page. S\'il ne propose rien, cherchez-y Twitch : certains ne proposent les identifiants que dans l\'application officielle d\'un site.</string>
+
     <!-- strings_update.xml -->
     <string name="settings_page_updates">Mises à jour</string>
     <string name="settings_page_updates_summary">Installer dans l\'app les nouvelles versions de GitHub</string>

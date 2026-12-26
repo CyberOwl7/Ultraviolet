@@ -2997,6 +2997,11 @@
     <string name="login_last_step_skip_note">나중에 설정 맨 위에서도 할 수 있습니다.</string>
     <string name="login_last_step_skip">건너뛰기</string>
 
+    <!-- strings_unofficial.xml -->
+    <string name="unofficial_title">Twitch 공식 앱이 아닙니다</string>
+    <string name="unofficial_text">Ultraviolet은 Twitch의 승인을 받지 않았으며 Twitch와 어떤 제휴 관계도 없습니다. 유일한 연결점은 개발자가 모두를 위해 이 앱을 만드는 Twitch 파트너라는 것입니다.</string>
+    <string name="login_password_manager">그 페이지에서 비밀번호 관리자로 twitch.tv 로그인 정보를 채울 수 있습니다. 아무것도 제안하지 않으면 비밀번호 관리자에서 Twitch를 검색하세요. 일부는 사이트의 공식 앱에서만 로그인 정보를 제안합니다.</string>
+
     <!-- strings_update.xml -->
     <string name="settings_page_updates">업데이트</string>
     <string name="settings_page_updates_summary">앱에서 GitHub의 새 버전 설치</string>

@@ -3294,6 +3294,11 @@
     <string name="login_last_step_skip_note">Це можна зробити й пізніше, на самому верху налаштувань.</string>
     <string name="login_last_step_skip">Пропустити</string>
 
+    <!-- strings_unofficial.xml -->
+    <string name="unofficial_title">Це не офіційний застосунок Twitch</string>
+    <string name="unofficial_text">Застосунок Ultraviolet не схвалений Twitch і жодним чином із ним не пов\'язаний. Єдиний зв\'язок: його розробляє партнер Twitch заради спільного блага.</string>
+    <string name="login_password_manager">Менеджер паролів може заповнити на цій сторінці дані для входу на twitch.tv. Якщо він нічого не пропонує, знайдіть у ньому Twitch: деякі пропонують дані лише в офіційному застосунку сайту.</string>
+
     <!-- strings_update.xml -->
     <string name="settings_page_updates">Оновлення</string>
     <string name="settings_page_updates_summary">Встановлення нових версій із GitHub просто в застосунку</string>

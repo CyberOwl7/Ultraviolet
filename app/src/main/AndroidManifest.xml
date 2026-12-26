@@ -57,6 +57,12 @@
         android:theme="@style/Theme.Ultraviolet"
         tools:targetApi="36">
 
+        <!-- Tells password managers that the login used here is the one of twitch.tv. One-sided: a manager that wants the
+             site to confirm it (Google's) can't, as Twitch lists only its own apps, so it asks the user first. -->
+        <meta-data
+            android:name="asset_statements"
+            android:resource="@string/asset_statements" />
+
         <!-- singleTask: a twitch.tv link from another app (a clip on Reddit) goes to the app's one instance, in its own
              task (onNewIntent), instead of a second copy opening inside that app's task. -->
         <activity

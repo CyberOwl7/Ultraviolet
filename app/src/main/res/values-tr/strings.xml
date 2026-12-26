@@ -3096,6 +3096,11 @@
     <string name="login_last_step_skip_note">Bunu daha sonra Ayarlar\'ın en üstünden de yapabilirsin.</string>
     <string name="login_last_step_skip">Atla</string>
 
+    <!-- strings_unofficial.xml -->
+    <string name="unofficial_title">Resmî bir Twitch uygulaması değil</string>
+    <string name="unofficial_text">Ultraviolet, Twitch tarafından desteklenmez ve Twitch ile hiçbir şekilde bağlantılı değildir. Tek bağ: Geliştiricisi, bu uygulamayı herkesin iyiliği için yapan bir Twitch Partneridir.</string>
+    <string name="login_password_manager">Parola yöneticin o sayfada twitch.tv girişini doldurabilir. Hiçbir şey önermezse içinde Twitch\'i ara: Bazıları girişleri yalnızca sitenin resmî uygulamasında önerir.</string>
+
     <!-- strings_update.xml -->
     <string name="settings_page_updates">Güncellemeler</string>
     <string name="settings_page_updates_summary">Yeni sürümleri uygulamada GitHub\'dan yükle</string>
