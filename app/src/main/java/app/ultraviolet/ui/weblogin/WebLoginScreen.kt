@@ -1,6 +1,7 @@
 package app.ultraviolet.ui.weblogin
 
 import app.ultraviolet.ui.common.BackTopBar
+import app.ultraviolet.ui.common.UnofficialLine
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -123,6 +124,7 @@ fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewMo
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            UnofficialLine(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp)) }
             // Page loading: a thin bar under the title, gone once loaded.
             AnimatedVisibility(started && progress < 100, enter = fadeIn(), exit = fadeOut()) {

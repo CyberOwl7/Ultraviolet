@@ -20,6 +20,11 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   from the Android Keystore, refreshed and validated (hourly) automatically; an expired or revoked login brings you
   to the login screen with a note, and when a newer version needs permissions the login doesn't have (checked
   against what Twitch reports for it), the start screen offers to log in again in one tap.
+- **Password managers** fill in the twitch.tv login: it is typed on twitch.tv's own page (`LoginWebView`), which Android's
+  autofill reports under that address, and the manifest's `asset_statements` name twitch.tv as the site the login is for.
+  Managers that want the site to vouch for the app may ask first or suggest nothing: only Twitch could change that.
+- **Not an official Twitch app:** said on the login screen, over the login pages and at the end of Settings
+  (`UnofficialNotice`).
 - **Continue without login:** watch, read chat (read-only) and browse without a Twitch account, with channels saved
   on the phone instead of follows. Uses Twitch's public web API and anonymous chat; see "Without a login" below.
 - **Saved channels** (with or without a login): bookmark a channel to keep it in the **Saved** tab, live ones

@@ -2997,6 +2997,11 @@
     <string name="login_last_step_skip_note">你也可以稍后在设置顶部完成。</string>
     <string name="login_last_step_skip">跳过</string>
 
+    <!-- strings_unofficial.xml -->
+    <string name="unofficial_title">并非 Twitch 官方应用</string>
+    <string name="unofficial_text">Ultraviolet 是一个为了大家的利益而做的业余爱好项目，未获得 Twitch 认可，也与 Twitch 没有任何从属关系。仅出于透明考虑说明：开发者是 Twitch 合作伙伴，但 Twitch 并未参与这款应用。</string>
+    <string name="login_password_manager">密码管理器可以在该页面填写你的 twitch.tv 登录信息。如果没有任何建议，请在其中搜索 Twitch：有些只在网站的官方应用中提供建议。</string>
+
     <!-- strings_update.xml -->
     <string name="settings_page_updates">更新</string>
     <string name="settings_page_updates_summary">在应用内安装 GitHub 上的新版本</string>

@@ -7,12 +7,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -52,6 +56,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Browser
+import app.ultraviolet.ui.common.UnofficialLine
+import app.ultraviolet.ui.common.UnofficialNotice
 import app.ultraviolet.ui.common.rememberCopy
 
 /** The login screen shown while logged out: the login flow plus "Continue without login". */
@@ -92,8 +98,9 @@ fun LoginFlow(vm: LoginViewModel, allowGuest: Boolean, modifier: Modifier = Modi
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 32.dp),
+            modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
         )
+        UnofficialNotice(WIDE.padding(bottom = 24.dp))
         expired?.let { name ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -181,6 +188,8 @@ private fun StartButtons(vm: LoginViewModel, allowGuest: Boolean, retry: Boolean
     }
     Spacer(Modifier.height(6.dp))
     Hint(stringResource(R.string.nav_login_in_app_explained))
+    Spacer(Modifier.height(6.dp))
+    Hint(stringResource(R.string.login_password_manager))
     if (allowGuest) {
         Spacer(Modifier.height(20.dp))
         GuestButton(vm)
@@ -211,10 +220,13 @@ private fun InAppApproval(s: LoginUiState.WaitingForApproval, vm: LoginViewModel
         modifier = modifier,
         note = R.string.nav_login_one_login,
     ) {
-        CircularProgressIndicator(Modifier.padding(8.dp).size(20.dp), strokeWidth = 2.dp)
-        Text(stringResource(R.string.login_waiting), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-        TextButton(onClick = { vm.useBrowser(true) }) { Text(stringResource(R.string.nav_login_use_browser)) }
-        TextButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) }
+        // Onto more lines where they don't fit in one (a small phone, a language with longer words).
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.padding(8.dp).size(20.dp), strokeWidth = 2.dp)
+            Text(stringResource(R.string.login_waiting), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { vm.useBrowser(true) }) { Text(stringResource(R.string.nav_login_use_browser)) }
+            TextButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) }
+        }
     }
 
 /** The login's last step on twitch.tv: one more Authorize, after a browser login with a sign-in before it. */
@@ -239,6 +251,7 @@ private fun LastStep(s: LoginUiState.LastStep, vm: LoginViewModel, modifier: Mod
  * twitch.tv at [url] under a [title] and what to do there: [steps], or [noGoogle] once a sign-in was tapped that refuses
  * web views; [note] below that, [buttons] below the page.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TwitchPage(
     url: String,
@@ -254,12 +267,13 @@ private fun TwitchPage(
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+                UnofficialLine(Modifier.padding(vertical = 4.dp))
                 Text(
                     stringResource(if (blockedSignIn) noGoogle else steps),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (blockedSignIn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (note != null) {
+                if (note != null && !WindowInsets.isImeVisible) { // the page needs the room while typing
                     Text(
                         stringResource(note),
                         style = MaterialTheme.typography.bodySmall,
