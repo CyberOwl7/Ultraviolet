@@ -53,7 +53,7 @@ import javax.inject.Singleton
  * video, its segments in an app-private cache that nothing evicts, run by [VideoDownloadService] (a foreground
  * service with a progress notification; [DownloadResumeWorker] goes on with them once a lost network is back). The video
  * player reads the same cache, so a finished download plays without a network and a partial one plays what it has.
- * Clips aren't offered (they are short MP4s, and Twitch keeps them).
+ * Clips are short MP4s and are saved as files of the user's own instead ([ClipSaves]).
  */
 @OptIn(UnstableApi::class)
 @Singleton
