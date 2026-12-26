@@ -71,6 +71,8 @@ sealed interface HermesStatus {
  * - client → `{"type":"subscribe","id":F,"subscribe":{"id":S,"type":"pubsub","pubsub":{"topic":T}}}` →
  *   `subscribeResponse` (`parentId` F, `result` "ok" or "error" + `errorCode`: SUB001 id too long, SUB002 invalid
  *   topic, SUB007 unauthorized); `{"type":"unsubscribe","id":…,"unsubscribe":{"id":S}}`;
+ * - a Twitch extension's topic goes as `"type":"extension","extension":{"topic":T,"token":<the extension's JWT>}`
+ *   (accepted signed out on 2026-12-26); its messages come like the others;
  * - server → `{"type":"notification","notification":{"subscription":{"id":S},"type":"pubsub","pubsub":"<json>"}}`;
  * - server → `subscriptionRevocation` (lurkloot) and `{"type":"reconnect","reconnect":{"url":…}}` (seen in other
  *   clients' code, not by us): handled by re-subscribing / reconnecting.
@@ -90,7 +92,7 @@ class HermesClient(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val authWaitMs: Long = 8_000,
 ) : LiveConnection {
-    private class Entry(val topic: String, val auth: Boolean) {
+    private class Entry(val topic: String, val auth: Boolean, var extensionToken: String?) {
         var refs = 0
         /** The subscription ID on the current socket, once requested. */
         var subId: String? = null
@@ -120,12 +122,15 @@ class HermesClient(
     private val _status = MutableStateFlow<HermesStatus>(HermesStatus.Idle)
     val status: StateFlow<HermesStatus> = _status.asStateFlow()
 
-    /** Events of [topic] while collected; [auth] = it needs the logged-in socket (e.g. `community-points-user-v1`). */
-    fun topic(topic: String, auth: Boolean = false): Flow<HermesEvent> = channelFlow {
+    /**
+     * Events of [topic] while collected; [auth] = it needs the logged-in socket (e.g. `community-points-user-v1`). A topic of
+     * a Twitch extension (`channel-ext-v1.…`) goes with the [extensionToken] Twitch gave the extension.
+     */
+    fun topic(topic: String, auth: Boolean = false, extensionToken: String? = null): Flow<HermesEvent> = channelFlow {
         launch(start = CoroutineStart.UNDISPATCHED) {
             events.collect { if (it.topic == topic) send(it) }
         }
-        val already = register(topic, auth)
+        val already = register(topic, auth, extensionToken)
         if (already != null) send(already)
         try {
             awaitCancellation()
@@ -145,8 +150,10 @@ class HermesClient(
     }
 
     /** Adds a reference; requests the topic if the socket is ready. Returns the topic's known outcome for a new collector. */
-    private fun register(topic: String, auth: Boolean): HermesEvent? = synchronized(lock) {
-        val entry = entries.getOrPut(topic) { Entry(topic, auth) }
+    private fun register(topic: String, auth: Boolean, extensionToken: String?): HermesEvent? = synchronized(lock) {
+        val entry = entries.getOrPut(topic) { Entry(topic, auth, extensionToken) }
+        // They run out: the newest one is for the next reconnect.
+        if (extensionToken != null) entry.extensionToken = extensionToken
         entry.refs++
         if (connection?.isActive != true) {
             _status.value = HermesStatus.Connecting
@@ -314,8 +321,13 @@ class HermesClient(
             frame("subscribe", frameId) {
                 putJsonObject("subscribe") {
                     put("id", subId)
-                    put("type", "pubsub")
-                    putJsonObject("pubsub") { put("topic", entry.topic) }
+                    val extensionToken = entry.extensionToken
+                    val type = if (extensionToken == null) "pubsub" else "extension"
+                    put("type", type)
+                    putJsonObject(type) {
+                        put("topic", entry.topic)
+                        if (extensionToken != null) put("token", extensionToken)
+                    }
                 }
             },
         )

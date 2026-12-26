@@ -1,0 +1,41 @@
+{
+ "data": {
+  "channel": {
+   "id": "100",
+   "hypeTrain": {
+    "approaching": {
+     "id": "1f8a5c4e-d921-4d9b-be45-4f87d7289926",
+     "goal": 3,
+     "creatorColor": "FFA3EE",
+     "participants": [
+      "1",
+      "2"
+     ],
+     "expiresAt": "2026-12-26T10:26:44.764304532Z",
+     "isGoldenKappaTrain": false,
+     "isTreasureTrain": false,
+     "hypeTrainType": "REGULAR",
+     "treasureTrainDetails": null,
+     "eventsRemaining": [
+      {
+       "events": 1,
+       "secondsRemaining": 101
+      }
+     ],
+     "levelOneRewards": [
+      {
+       "__typename": "HypeTrainEmoteReward",
+       "id": "emotesv2_bbbf6d16d9964fcbba2d965a7eea942f",
+       "type": "EMOTE",
+       "emote": {
+        "id": "emotesv2_bbbf6d16d9964fcbba2d965a7eea942f",
+        "token": "ConfettiHype"
+       }
+      }
+     ]
+    },
+    "execution": null
+   }
+  }
+ }
+}

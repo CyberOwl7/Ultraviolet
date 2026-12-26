@@ -295,6 +295,17 @@ of its usual 2,000 lines (up to 8,000 more).
   topic, that banner just doesn't appear (Settings › Debug, tag `live`, says why). With the twitch.tv login the
   socket also signs in, which the user's own points topic (`community-points-user-v1`: points earned, bonus ready)
   requires; the channel points row uses it (`LiveChannelEvents.userPointsFeed()`, see Channel points).
+- **Event bars** (Settings › Live events, a switch per kind; `events/`, `ui/events/`, core `events/`): one strip over the chat with
+  a page for each thing that is on: Twitch's gift sub event (level, gifts left), sponsors, charity drives, goals, leaderboards.
+  It turns by itself every 12 seconds; × closes a page for two days, a tap opens **What's on** (also in the ⋮ menu) with
+  everything there is. Numbers come from the website's GraphQL and the topic `promo-train-events-v1`. Names, looks and whole new bars
+  come from **`events/events.json`** in this repository, read every 30 minutes at most, so a new event needs no app update
+  ([how to write it](../events/README.md)). It can also switch a built-in part off.
+- **Hype train kinds** (`ui/live/HypeTrainUi.kt`): Golden Kappa, Treasure, Mythic, Community, Treasure Chest and shared trains by
+  name, gift subs left, discount, record; a tap shows conductors and rewards. A train about to start has a bar of its own.
+- **Extensions** (`extensions/`, `ui/extensions/`, core `extensions/`): the channel's panels, components and overlays run in a page
+  of the app that does for them what twitch.tv does (their token, channel, theme, Twitch's PubSub). The page has web storage of its own and no
+  login; following, using Bits and sharing the user ID happen in the app, each after a question.
 - **Taking part** (`ui/part/`, core `publicapi/TakePart.kt`; twitch.tv login, in the single stream's and the multi-view's
   chat, not on your own channel): a tap on a **prediction**'s outcome asks how many channel points to put on it (with the
   estimated payout) and a tap on a **poll**'s choice asks before voting: the first vote is free, more cost points where the

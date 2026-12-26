@@ -206,6 +206,8 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
         ConnectionPill(status)
         ChatWaitPill(vm.chatWait.collectAsStateWithLifecycle().value, onShowNow = vm::showChatNow)
         Leaving(shared) { SharedChatBanner(it, onDismiss = { chatVm.dismiss(it.key) }) }
+        // What Twitch, the streamer or a sponsor runs here, and the channel's extensions (ui/events).
+        app.ultraviolet.ui.events.EventStrip(vm.state.collectAsStateWithLifecycle().value.stream?.gameId)
         // At most one of each (Twitch runs one poll and one prediction at a time).
         Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PollBanner }) { b -> PollBanner(b.poll, onDismiss = { chatVm.dismiss(b.key) }) }
         Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PredictionBanner }) { b ->
@@ -653,6 +655,13 @@ fun ChannelChatDialogs(chatVm: ChannelChatViewModel, vm: ChannelViewModel, lines
         )
     }
     badge?.let { BadgeSheet(it, chatVm) }
+    val stream = vm.state.collectAsStateWithLifecycle().value.stream
+    val hasBalance = chatVm.points.collectAsStateWithLifecycle().value.balance != null
+    app.ultraviolet.ui.events.EventsWindows(
+        game = stream?.gameName, live = stream != null,
+        onPage = openPage.takeIf { chatVm.loggedIn },
+        onBits = chatVm::openBits.takeIf { hasBalance },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

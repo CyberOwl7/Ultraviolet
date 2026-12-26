@@ -35,5 +35,6 @@ private fun LiveEventsSection(vm: LiveEventsSettingsViewModel = hiltViewModel())
         Heading(stringResource(R.string.settings_live_events))
         SwitchRow(stringResource(R.string.settings_live_hermes), stringResource(R.string.settings_live_hermes_summary), enabled) { vm.setEnabled(it) }
         if (enabled) app.ultraviolet.ui.live.FollowRaidsSetting()
+        if (enabled) app.ultraviolet.ui.events.EventSettings()
     }
 }

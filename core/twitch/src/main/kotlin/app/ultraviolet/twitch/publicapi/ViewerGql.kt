@@ -2,6 +2,8 @@ package app.ultraviolet.twitch.publicapi
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.extensions.BitsOffer
+import app.ultraviolet.twitch.extensions.ExtensionBits
 import app.ultraviolet.twitch.gql.IntegrityToken
 import app.ultraviolet.twitch.gql.withIntegrity
 import app.ultraviolet.twitch.gqlPersisted
@@ -338,6 +340,40 @@ class ViewerGql(
             put("transactionID", transactionId)
         }
     }
+
+    /**
+     * What [sku] costs in an extension, before anything is spent: the offer to confirm with [useBitsInExtension], or null when
+     * Twitch makes none (it isn't sold here, not enough Bits, no login).
+     */
+    suspend fun offerInExtension(channelId: String, extensionClientId: String, sku: String): BitsOffer? =
+        ifTaken(ExtensionBits.BEGIN_MUTATION, ExtensionBits::parseOffer) {
+            put("channelID", channelId)
+            put("extensionClientID", extensionClientId)
+            put("sku", sku)
+        }
+
+    /** Spends the Bits of the offer [transactionId]. */
+    suspend fun useBitsInExtension(transactionId: String): BitsResult = spendBits(
+        ExtensionBits.END_MUTATION,
+        { data -> data.obj("endUseBitsInExtension")?.let { BitsResult.Sent(it.long("balance")) } ?: BitsResult.Failed(CoreText.NO_ANSWER()) },
+    ) { putJsonObject("input") { put("transactionID", transactionId) } }
+
+    /** Tells an extension's maker who the viewer is ([show]), or no longer: its new tokens, or null when Twitch refused. */
+    suspend fun linkExtension(channelId: String, extensionClientId: String, extensionToken: String, show: Boolean): Pair<String, String>? =
+        ifTaken(ExtensionBits.LINK_MUTATION, ExtensionBits::parseLink) {
+            put("channelID", channelId)
+            put("extensionID", extensionClientId)
+            put("jwt", extensionToken)
+            put("showUser", show)
+        }
+
+    private data class Answer<T>(val value: T?, val integrityRequired: Boolean = false)
+
+    /** What Twitch answers to [mutation], or null when it refused, whatever the reason. */
+    private suspend fun <T> ifTaken(mutation: String, parse: (JsonObject) -> T?, input: JsonObjectBuilder.() -> Unit): T? =
+        mutate(Answer(null, integrityRequired = true), { Answer(null) }) { token, integrityToken ->
+            Answer(parse(query(mutation, token, integrityToken) { putJsonObject("input", input) }))
+        }.value
 
     private suspend fun spendBits(mutation: String, parse: (JsonObject) -> BitsResult, variables: JsonObjectBuilder.() -> Unit): BitsResult =
         mutate(BitsResult.IntegrityRequired, BitsResult::Failed) { token, integrityToken -> parse(query(mutation, token, integrityToken, variables)) }
