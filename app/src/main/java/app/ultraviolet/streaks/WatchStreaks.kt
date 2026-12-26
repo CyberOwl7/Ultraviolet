@@ -324,7 +324,7 @@ class WatchStreaks @Inject constructor(
         return StreakStatus.of(
             live = live,
             session = p[sessionKey(recordId)]?.let(StreakSession::decode),
-            watched = p[watchedKey(channelId)]?.let(Watched::parse),
+            watched = p[watchedKey(recordId)]?.let(Watched::parse),
             keptAtMillis = p[keptKey(channelId)]?.toLongOrNull(),
             countState = countStateOf(p, channelId),
             marked = marked,
@@ -342,17 +342,26 @@ class WatchStreaks @Inject constructor(
     /**
      * [next] becomes [channelId]'s latest session. When the one before it was missed and can still be saved, its records
      * move to the channel's [owedId] first: a new stream doesn't take the time away that Twitch gives to save the last
-     * one. Of two missed streams still to save, the earlier one stays there (its time is over first).
+     * one. Of two missed streams still to save, the earlier one stays there (its time is over first). One watched here
+     * moves too while Twitch hasn't said whether it counted, unless that would push out a missed one.
      */
     private fun begin(p: MutablePreferences, channelId: String, next: StreakSession, now: Long) {
         val prev = p[sessionKey(channelId)]?.let(StreakSession::decode)
-        if (prev != null && next.streamIds.none { it in prev.streamIds } && toSave(p, channelId, now) && !waiting(p, owedId(channelId), now)) {
-            val owed = owedId(channelId)
+        val owed = owedId(channelId)
+        val moves = prev != null && next.streamIds.none { it in prev.streamIds } && when (statusOf(p, channelId, live = false, marked = true, now)) {
+            is StreakStatus.Missed, is StreakStatus.Saving -> !waiting(p, owed, now)
+            is StreakStatus.Unconfirmed -> statusOf(p, owed, live = false, marked = true, now).let { it == null || !open(it) }
+            else -> false
+        }
+        if (prev != null && moves) {
             for (key in missedKeys) {
                 val value = p[key(channelId)]
                 if (value != null) p[key(owed)] = value else p.remove(key(owed))
                 p.remove(key(channelId))
             }
+            // Copied, not moved: the channel's may be about the new stream already.
+            val watched = p[watchedKey(channelId)]?.takeIf { Watched.parse(it).streamId in prev.streamIds }
+            if (watched != null) p[watchedKey(owed)] = watched else p.remove(watchedKey(owed))
             // Never seen offline: its clips were made before the new stream began at the latest.
             val last = prev.streamIds.last()
             if (p.valueFor(offlineKey(owed), last) == null) p[offlineKey(owed)] = "$last:${next.startMillis.takeIf { it > 0 } ?: now}"
@@ -360,8 +369,9 @@ class WatchStreaks @Inject constructor(
         p[sessionKey(channelId)] = next.encode()
     }
 
-    private fun toSave(p: Preferences, recordId: String, now: Long): Boolean =
-        statusOf(p, recordId, live = false, marked = true, now).let { it is StreakStatus.Missed || it is StreakStatus.Saving }
+    /** A save may still be due: missed, saved without Twitch's word yet, or watched here and Twitch not asked whether it counted. */
+    private fun open(status: StreakStatus): Boolean =
+        status is StreakStatus.Missed || status is StreakStatus.Saving || status is StreakStatus.Unconfirmed
 
     /** A missed stream whose save hasn't started, nor was the user told. */
     private fun waiting(p: Preferences, recordId: String, now: Long): Boolean {
@@ -370,15 +380,21 @@ class WatchStreaks @Inject constructor(
     }
 
     /**
-     * The [owedId] of [channelId] while a missed stream from before its latest one can still be saved: what the functions
+     * The [owedId] of [channelId] while a stream from before its latest one may still need its save ([open]): what the functions
      * for a missed stream and its save take in place of a channel's ID. Null when there is none (any more).
      */
     suspend fun owed(channelId: String, now: Long = System.currentTimeMillis()): String? {
         val owed = owedId(channelId)
         val p = context.watchStreaks.data.first()
         if (p[sessionKey(owed)] == null) return null
-        if (toSave(p, owed, now)) return owed
-        context.watchStreaks.edit { e -> if (!toSave(e, owed, now)) missedKeys.forEach { e.remove(it(owed)) } }
+        fun due(p: Preferences) = statusOf(p, owed, live = false, marked = true, now)?.let(::open) == true
+        if (due(p)) return owed
+        context.watchStreaks.edit { e ->
+            if (!due(e)) {
+                missedKeys.forEach { e.remove(it(owed)) }
+                e.remove(watchedKey(owed))
+            }
+        }
         return null
     }
 

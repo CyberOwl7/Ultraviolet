@@ -238,11 +238,12 @@ class FollowingPageViewModel @Inject constructor(
                                     if (streaks.readAfterStream(gql, id, session) != null) streakReadAt[id] = System.currentTimeMillis()
                                     return@async
                                 }
-                                val count = runCatching { gql.watchStreak(id)?.count }.getOrNull() ?: return@async
+                                val active = runCatching { gql.watchStreak(id) }.getOrNull() ?: return@async
+                                val count = active.count
                                 streakReadAt[id] = System.currentTimeMillis()
                                 // Live, a 0 is kept only where it says something (a picked channel, or one with a known streak to clear).
                                 val zeroMatters = id in marked || streaks.streak(id).first()?.count != null
-                                if (count > 0 || zeroMatters) streaks.recordCount(id, count)
+                                if (count > 0 || zeroMatters) runCatching { gql.streakCount(id, active) }.getOrNull()?.let { streaks.recordCount(id, it) }
                             }
                         }.awaitAll()
                     }

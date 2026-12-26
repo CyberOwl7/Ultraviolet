@@ -137,8 +137,7 @@ class WatchStreaksViewModel @Inject constructor(
             streaks.readAfterStream(gql, id, session)
             return
         }
-        var count = gql.watchStreak(id)?.count ?: return
-        if (count == 0) count = gql.watchStreak(id, includeSuspended = true)?.count ?: return
+        val count = gql.streakCount(id, gql.watchStreak(id)) ?: return
         streaks.recordCount(id, count)
     }
 

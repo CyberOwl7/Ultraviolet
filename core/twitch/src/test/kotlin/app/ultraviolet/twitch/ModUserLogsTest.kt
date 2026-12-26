@@ -43,6 +43,11 @@ class ModUserLogsTest {
         assertNull(both.next)
     }
 
+    @Test fun `the same action twice on a page is there once`() {
+        val action = """{"cursor":"a","node":{"__typename":"ViewerCardModLogsModActionsMessage","timestamp":"t","content":{"fallbackString":"Timed out"}}}"""
+        assertEquals(1, parse(page("$action,$action", next = false)).entries.size)
+    }
+
     @Test fun `refused`() {
         val e = assertThrows(TwitchApiException::class.java) { parse("""{"viewerCardModLogs":{"messages":{"code":"FORBIDDEN"}}}""") }
         assertEquals(true, e.message!!.contains("FORBIDDEN"))

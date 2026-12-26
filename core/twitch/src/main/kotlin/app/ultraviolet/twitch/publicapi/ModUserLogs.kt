@@ -74,7 +74,7 @@ data class ModUserLogs(val entries: List<Entry>, val count: Int?, val next: Stri
             messages.str("code")?.let { throw TwitchApiException(200, it) }
             val edges = messages.objects("edges")
             return ModUserLogs(
-                entries = edges.mapNotNull { entry(it) },
+                entries = edges.mapNotNull { entry(it) }.distinctBy { it.id }, // the IDs are the card's list keys
                 count = messages.int("count"),
                 next = edges.lastOrNull()?.str("cursor")?.takeIf { it.isNotEmpty() && messages.obj("pageInfo")?.bool("hasNextPage") == true },
                 comments = logs.obj("comments")?.objects("edges").orEmpty().mapNotNull { edge ->

@@ -109,8 +109,8 @@ class StreakWorker @AssistedInject constructor(
             val recheckedStream = streaks.rechecked(stream.userId)
             // Watched here a while ago: ask Twitch for the streak count now rather than trusting the watch.
             if (gql.hasLogin && WatchStreaks.recheckDue(session, watched, recheckedStream)) {
-                catching { gql.watchStreak(stream.userId) }
-                    .onSuccess { s -> s?.let { streaks.recordCount(stream.userId, it.count) } }
+                catching { gql.streakCount(stream.userId, gql.watchStreak(stream.userId)) }
+                    .onSuccess { count -> count?.let { streaks.recordCount(stream.userId, it) } }
                     .onFailure { DebugLog.warn("streaks", "Re-check: streak count not available: ${it.javaClass.simpleName}") }
             }
             val keptAt = streaks.keptAt(stream.userId)

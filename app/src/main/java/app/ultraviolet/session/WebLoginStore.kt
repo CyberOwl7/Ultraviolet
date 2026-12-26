@@ -10,6 +10,7 @@ import app.ultraviolet.playback.HelixViewer
 import app.ultraviolet.playback.SubscriptionLookups
 import app.ultraviolet.storage.guardedDataStore
 import app.ultraviolet.twitch.auth.DeviceCodeAuth
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.gql.ViewerBenefitsGql
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -70,6 +71,10 @@ class WebLoginStore @Inject constructor(
     var token: String? = null
         private set
 
+    /** [token] -> its account's user ID, once Twitch said so. */
+    @Volatile
+    private var owner: Pair<String, String>? = null
+
     private val _login = MutableStateFlow<String?>(null)
     /** The twitch.tv account the token belongs to, or null when there is none. */
     val login: StateFlow<String?> = _login.asStateFlow()
@@ -98,6 +103,15 @@ class WebLoginStore @Inject constructor(
 
     suspend fun awaitLoaded() = loaded.await()
 
+    /** The user ID of the token's account, which may be another one than the app's login. Null: none, or Twitch couldn't be asked. */
+    suspend fun userId(): String? {
+        val asked = token ?: return null
+        owner?.takeIf { it.first == asked }?.let { return it.second }
+        val id = catching { auth.validate(asked) }.getOrNull()?.userId ?: return null
+        owner = asked to id
+        return id
+    }
+
     /**
      * Checks [rawToken] with Twitch and keeps it. Returns the account name, or an error message. With
      * [expectedUserId] (the app login's account, when the token comes with it), a token of another account is not kept.
@@ -118,6 +132,7 @@ class WebLoginStore @Inject constructor(
             it[loginKey] = owner.login
         }
         token = value
+        this.owner = value to owner.userId
         benefits.clear()
         WebLoginHealth.report(false)
         _login.value = owner.login
@@ -127,6 +142,7 @@ class WebLoginStore @Inject constructor(
     suspend fun clear() {
         store.edit { it.clear() }
         token = null
+        owner = null
         benefits.clear()
         WebLoginHealth.report(false)
         _login.value = null

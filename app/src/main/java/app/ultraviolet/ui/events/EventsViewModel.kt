@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /** One page of the strip over the chat. [key]: what closing it is remembered by ([DismissedBanners]). */
@@ -156,7 +158,13 @@ class EventsViewModel @Inject constructor(
         closeSheet()
         val scope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))
         openScope = scope
-        _open.value = ExtensionSession(extension, ui.value.channelId, login, language, locale, dark, actions(ui.value.channelId), scope)
+        val channelId = ui.value.channelId
+        scope.launch {
+            // Whose Bits are spent and who is told the extension is the twitch.tv login's account, not always the app's.
+            val account = session.account
+            val viewerId = if (account != null && account.login.equals(webLogin.login.value, ignoreCase = true)) account.userId else withTimeoutOrNull(VIEWER_WAIT_MS) { webLogin.userId() }
+            _open.value = ExtensionSession(extension, channelId, login, language, locale, dark, actions(channelId, viewerId), scope)
+        }
     }
 
     fun closeExtension() {
@@ -175,8 +183,8 @@ class EventsViewModel @Inject constructor(
         )
     }
 
-    private fun actions(channelId: String) = object : ExtensionActions {
-        override val viewerId get() = session.account?.userId?.takeIf { webLogin.token != null }
+    private fun actions(channelId: String, webUserId: String?) = object : ExtensionActions {
+        override val viewerId get() = webUserId?.takeIf { webLogin.token != null }
         override suspend fun renewed(extension: ChannelExtension) = extensionsGql.installed(channelId).firstOrNull { it.clientId == extension.clientId }
         override suspend fun products(extension: ChannelExtension): List<ExtensionProduct> = extensionsGql.products(extension)
         override fun listen(topic: String, extension: ChannelExtension): Flow<HermesEvent> =
@@ -194,6 +202,7 @@ class EventsViewModel @Inject constructor(
 
     companion object {
         private const val KEEP_MS = 20_000L
+        private const val VIEWER_WAIT_MS = 5_000L
 
         /** The strip's pages in their order: what runs out first, then what is always there. */
         internal fun items(events: EventsNow, extensions: List<ChannelExtension>, channelId: String, nowMs: Long): List<EventItem> = buildList {

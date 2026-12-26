@@ -50,8 +50,8 @@ class ExtensionSessionTest {
         override suspend fun shareIdentity(extension: ChannelExtension) = (token(9999, "9") to "h2").also { done += "share" }
     }
 
-    private fun TestScope.session(fake: Fake, sent: MutableList<JsonObject>): ExtensionSession {
-        val s = ExtensionSession(extension, "100", "streamer", "en", "en-US", dark = true, fake, backgroundScope) { currentTime }
+    private fun TestScope.session(fake: Fake, sent: MutableList<JsonObject>, first: ChannelExtension = extension): ExtensionSession {
+        val s = ExtensionSession(first, "100", "streamer", "en", "en-US", dark = true, fake, backgroundScope) { currentTime }
         backgroundScope.launch { s.messages.collect { sent += it } }
         return s
     }
@@ -84,6 +84,29 @@ class ExtensionSessionTest {
         sent.clear()
         fake.events.emit(HermesEvent.Message(topic, "", JsonObject(emptyMap())))
         assertTrue(sent.isEmpty())
+    }
+
+    private fun JsonObject.token() = getValue("auth").jsonObject.text("token")
+
+    @Test fun `an old token is renewed before the start`() = runTest(UnconfinedTestDispatcher()) {
+        val sent = mutableListOf<JsonObject>()
+        val s = session(Fake(), sent, extension.copy(token = token(0)))
+        s.heard("""{"action":"twitch-ext-loaded"}""")
+        assertEquals("twitch-ext-bootstrap", sent.first().text("action"))
+        assertEquals(token(9999), sent.first().token())
+    }
+
+    @Test fun `made anew it starts with the newest token`() = runTest(UnconfinedTestDispatcher()) {
+        val sent = mutableListOf<JsonObject>()
+        val s = session(Fake(), sent)
+        s.heard("""{"action":"twitch-ext-loaded"}""")
+        assertEquals(token(3600), sent.first().token())
+        advanceTimeBy(3600_000 - ExtensionSession.RENEW_BEFORE_MS + 1)
+        sent.clear()
+        s.restart()
+        s.heard("""{"action":"twitch-ext-loaded"}""")
+        assertEquals("twitch-ext-bootstrap", sent.first().text("action"))
+        assertEquals(token(9999), sent.first().token())
     }
 
     @Test fun `Bits only go after a yes, and once`() = runTest(UnconfinedTestDispatcher()) {

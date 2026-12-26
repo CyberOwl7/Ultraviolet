@@ -143,6 +143,21 @@ class ChannelNowTest {
         }
     }
 
+    @Test fun `an error at Twitch isn't taken for a field it no longer knows`() = runBlocking {
+        val server = MockWebServer()
+        repeat(2) { server.enqueue(MockResponse.Builder().body("""{"errors":[{"message":"service timeout"}]}""").build()) }
+        server.enqueue(MockResponse.Builder().body("""{"data":{"channel":{"id":"1","goals":{"edges":[{"node":{"id":"g","contributionType":"SUBS","state":"ACTIVE"}}]}}}}""").build())
+        server.start()
+        try {
+            val gql = ChannelNowGql(OkHttpClient(), gqlUrl = server.url("/gql").toString())
+            val goals = setOf(ChannelNowGql.Part.Goals)
+            repeat(2) { assertTrue(runCatching { gql.read("1", goals) }.exceptionOrNull() is TwitchApiException) }
+            assertEquals(listOf("g"), gql.read("1", goals).goals.map { it.id })
+        } finally {
+            server.close()
+        }
+    }
+
     @Test fun `a community train with its details`() {
         val s = HypeTrainGql.parse("100", data("hype-train-community.json"))
         assertNull(s.approaching)
