@@ -79,6 +79,7 @@ enum class CheckItem(
     Cheer(R.string.check_change_bits, AccountChange.Bits),
     ClaimDrop(R.string.check_change_drop, AccountChange.ClaimDrop),
     ChangeIdentity(R.string.check_change_identity, AccountChange.ChatIdentity),
+    VideoViewed(R.string.check_change_video_viewed, AccountChange.VideoViewed),
     DeleteMessage(R.string.check_change_delete, AccountChange.DeleteMessage),
     ReadShouts(R.string.check_change_read_shouts, AccountChange.ReadShouts),
     SendShouts(R.string.check_change_send_shouts, AccountChange.SendShouts),

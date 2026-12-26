@@ -210,7 +210,8 @@ class WatchReporter @Inject constructor(
             " blocks it. Allow $host there for the reports to reach Twitch."
     }
 
-    private suspend fun userId(login: String): String? {
+    /** The web login [login]'s user ID, checked with Twitch once per account and run; null when that failed. */
+    internal suspend fun userId(login: String): String? {
         account?.takeIf { it.first == login }?.let { return it.second }
         val token = webLogin.token ?: return null
         val owner = runCatching { auth.validate(token) }.getOrNull()

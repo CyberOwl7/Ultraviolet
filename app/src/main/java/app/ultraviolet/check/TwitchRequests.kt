@@ -310,7 +310,7 @@ class TwitchRequests @Inject constructor(
                 events(all.distinct().filter { spec -> earns || EARNERS_ONLY.none { spec.type.startsWith(it) } })
             }
             CheckItem.Follow, CheckItem.ClaimBonus, CheckItem.Redeem, CheckItem.PowerUps, CheckItem.ShareStreak, CheckItem.Cheer, CheckItem.ClaimDrop,
-            CheckItem.ChangeIdentity, CheckItem.DeleteMessage, CheckItem.ReadShouts, CheckItem.SendShouts,
+            CheckItem.ChangeIdentity, CheckItem.VideoViewed, CheckItem.DeleteMessage, CheckItem.ReadShouts, CheckItem.SendShouts,
             CheckItem.ShareResub, CheckItem.Predict, CheckItem.Vote, CheckItem.GiveToGoal, CheckItem.JoinRaid,
             -> error("A change is rehearsed")
         }

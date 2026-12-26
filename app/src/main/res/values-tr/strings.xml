@@ -804,6 +804,7 @@
     <string name="check_change_bits">Cheer ve dev emote</string>
     <string name="check_change_drop">Drop alma</string>
     <string name="check_change_identity">Rozet ve ad rengi değiştirme</string>
+    <string name="check_change_video_viewed">Yayın kaydıyla seri kurtarma</string>
     <string name="check_change_delete">Mesaj silme</string>
     <string name="check_change_read_shouts">Shout alma ve tepki verme</string>
     <string name="check_change_send_shouts">Shout gönderme</string>
@@ -2186,7 +2187,7 @@
     <string name="settings_page_experimental_summary">Twitch\'in neyi kabul ettiğini denemek için. Bir şey reddedilmedikçe dokunmamak en iyisi</string>
     <string name="experimental_note">Deneme amaçlı: Twitch bir şeyi değiştirdiğinde çalışmaz olabilirler. Her biri ne gönderdiğini söyler.</string>
     <string name="minutes_watched">İzlenen dakikaları bildir</string>
-    <string name="minutes_watched_summary">Twitch\'in kendi oynatıcısı gibi, twitch.tv hesabının yayını izlediğini dakikada bir Twitch\'e bildirir; böylece izleme serileri ve izleme süresi sayılabilir. Yalnızca yayın gerçekten oynarken; arka plan lurk\'leri ve çoklu görünüm dahil. twitch.tv girişi gerekir.</string>
+    <string name="minutes_watched_summary">Twitch\'in kendi oynatıcısı gibi, twitch.tv hesabının yayını izlediğini dakikada bir Twitch\'e bildirir; böylece izleme serileri ve izleme süresi sayılabilir. Yalnızca yayın gerçekten oynarken; arka plan lurk\'leri, çoklu görünüm ve seri kurtarma dahil. twitch.tv girişi gerekir.</string>
     <string name="minutes_watched_no_login">Bir şey gönderilmesi için twitch.tv\'ye giriş yap (Ayarlar\'ın en üstü).</string>
     <string name="settings_page_scripts_summary">Uzmanlar için: uygulamadaki Twitch sayfalarını değiştiren kurallar (uBlock Origin tarzı)</string>
     <string name="scripts_explain">uBlock Origin\'deki gibi her satıra bir kural: domain##+js(name, arguments). Alan adı olmayan bir kural yalnızca twitch.tv üzerinde çalışır. Uygulamanın kendi gösterdiği Twitch sayfalarının başında çalışırlar (Twitch varlığı, kanal sayfası, bonus alma sayfası), giriş veya ödeme sayfalarında asla. Yerleşik olanlar: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; diğerleri aşağıdaki kaynak listesinden gelir.</string>

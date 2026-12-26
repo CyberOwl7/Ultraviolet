@@ -848,6 +848,7 @@
     <string name="check_change_bits">Надіслати Bits і гігантський емоут</string>
     <string name="check_change_drop">Забрати дроп</string>
     <string name="check_change_identity">Змінити значок і колір імені</string>
+    <string name="check_change_video_viewed">Врятувати серію записом</string>
     <string name="check_change_delete">Видалити повідомлення</string>
     <string name="check_change_read_shouts">Забрати Shouts і відповісти реакцією</string>
     <string name="check_change_send_shouts">Надіслати Shouts</string>
@@ -2338,7 +2339,7 @@
     <string name="settings_page_experimental_summary">Щоб перевірити, що приймає Twitch. Краще не чіпати, якщо нічого не відхиляється</string>
     <string name="experimental_note">Для перевірки: це може перестати працювати, щойно Twitch щось змінить. У кожного пункту сказано, що він надсилає.</string>
     <string name="minutes_watched">Повідомляти про хвилини перегляду</string>
-    <string name="minutes_watched_summary">Раз на хвилину повідомляє Twitch, що ваш акаунт twitch.tv дивиться стрим, як це робить плеєр Twitch, щоб зараховувалися серії та час перегляду. Лише поки стрим справді йде, зокрема lurk у фоні та мультиперегляд. Потрібен вхід на twitch.tv.</string>
+    <string name="minutes_watched_summary">Раз на хвилину повідомляє Twitch, що ваш акаунт twitch.tv дивиться стрим, як це робить плеєр Twitch, щоб зараховувалися серії та час перегляду. Лише поки стрим справді йде, зокрема lurk у фоні, мультиперегляд і порятунок серій. Потрібен вхід на twitch.tv.</string>
     <string name="minutes_watched_no_login">Увійдіть на twitch.tv (угорі налаштувань), щоб це щось надсилало.</string>
     <string name="settings_page_scripts_summary">Для досвідчених: правила, які змінюють сторінки Twitch у застосунку (у стилі uBlock Origin)</string>
     <string name="scripts_explain">По одному правилу в рядку, як в uBlock Origin: домен##+js(ім\'я, аргументи). Правило без домену працює лише на twitch.tv. Вони виконуються під час відкриття сторінок Twitch, які показує сам застосунок (присутність на Twitch, сторінка каналу, сторінка бонусу), і ніколи на сторінках входу чи оплати. Вбудовані: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; усе інше береться зі списку ресурсів нижче.</string>

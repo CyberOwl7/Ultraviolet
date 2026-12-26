@@ -826,6 +826,7 @@
     <string name="check_change_bits">Enviar Bits e emotes gigantes</string>
     <string name="check_change_drop">Coletar um drop</string>
     <string name="check_change_identity">Mudar o emblema e a cor do nome</string>
+    <string name="check_change_video_viewed">Salvar uma sequência com uma gravação</string>
     <string name="check_change_delete">Excluir uma mensagem</string>
     <string name="check_change_read_shouts">Coletar Shouts e reagir a eles</string>
     <string name="check_change_send_shouts">Enviar Shouts</string>
@@ -2262,7 +2263,7 @@
     <string name="settings_page_experimental_summary">Para testar o que a Twitch aceita. Melhor não mexer, a menos que algo seja recusado</string>
     <string name="experimental_note">Para testes: podem parar de funcionar quando a Twitch mudar algo. Cada opção diz o que envia.</string>
     <string name="minutes_watched">Informar minutos assistidos</string>
-    <string name="minutes_watched_summary">Informa à Twitch uma vez por minuto que sua conta da twitch.tv assiste à live, como faz o player da Twitch, para que sequências e tempo assistido possam contar. Só enquanto uma live está mesmo tocando, incluindo lurks em segundo plano e multi-view. Precisa do login na twitch.tv.</string>
+    <string name="minutes_watched_summary">Informa à Twitch uma vez por minuto que sua conta da twitch.tv assiste à live, como faz o player da Twitch, para que sequências e tempo assistido possam contar. Só enquanto uma live está mesmo tocando, incluindo lurks em segundo plano, multi-view e o salvamento de sequências. Precisa do login na twitch.tv.</string>
     <string name="minutes_watched_no_login">Entre na twitch.tv (no topo das Configurações) para isto enviar algo.</string>
     <string name="settings_page_scripts_summary">Para especialistas: regras que mudam as páginas da Twitch no app (no estilo do uBlock Origin)</string>
     <string name="scripts_explain">Uma regra por linha, como no uBlock Origin: domínio##+js(nome, argumentos). Uma regra sem domínio só roda em twitch.tv. Elas rodam no início das páginas da Twitch que o próprio app mostra (presença na Twitch, a página de um canal, a página do bônus), nunca em páginas de login ou pagamento. Embutidos: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; todo o resto vem de uma lista de recursos abaixo.</string>
