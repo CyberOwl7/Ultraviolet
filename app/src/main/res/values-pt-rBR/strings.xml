@@ -3197,7 +3197,7 @@
 
     <!-- strings_unofficial.xml -->
     <string name="unofficial_title">Não é um app oficial da Twitch</string>
-    <string name="unofficial_text">O Ultraviolet não é endossado pela Twitch nem afiliado a ela de forma alguma. A única ligação: quem o desenvolve é parceiro da Twitch e faz este app para o bem de todos.</string>
+    <string name="unofficial_text">O Ultraviolet é um projeto feito por hobby, para o bem de todos. Não é endossado pela Twitch nem afiliado a ela de forma alguma. Apenas por transparência: quem o desenvolve é parceiro da Twitch, mas a Twitch não participa deste app.</string>
     <string name="login_password_manager">Seu gerenciador de senhas pode preencher seu login da twitch.tv nessa página. Se ele não sugerir nada, procure por Twitch nele: alguns só sugerem logins no app oficial de um site.</string>
 
     <!-- strings_update.xml -->

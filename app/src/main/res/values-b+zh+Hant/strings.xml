@@ -2999,7 +2999,7 @@
 
     <!-- strings_unofficial.xml -->
     <string name="unofficial_title">並非 Twitch 官方應用程式</string>
-    <string name="unofficial_text">Ultraviolet 未獲得 Twitch 認可，也與 Twitch 沒有任何從屬關係。唯一的關聯是：開發者是 Twitch 合作夥伴，為了大家的利益製作這款應用程式。</string>
+    <string name="unofficial_text">Ultraviolet 是一個為了大家的利益而做的業餘愛好專案，未獲得 Twitch 認可，也與 Twitch 沒有任何從屬關係。僅出於透明考量說明：開發者是 Twitch 合作夥伴，但 Twitch 並未參與這款應用程式。</string>
     <string name="login_password_manager">密碼管理員可以在該頁面填寫你的 twitch.tv 登入資訊。如果沒有任何建議，請在其中搜尋 Twitch：有些只在網站的官方應用程式中提供建議。</string>
 
     <!-- strings_update.xml -->

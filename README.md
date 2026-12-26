@@ -14,8 +14,8 @@ much more.
 - Free, no tracking, no Google Play Services needed
 - Installed and kept up to date from GitHub Releases (in-app updates or [Obtainium](https://github.com/ImranR98/Obtainium))
 
-> Ultraviolet is an independent project. It is not an official Twitch app, and it is not endorsed by or
-> affiliated with Twitch in any way. The only connection: its developer is a Twitch Partner, making this app for the greater good.
+> Ultraviolet is a hobby project, made for the greater good. It is not an official Twitch app, and it is not endorsed by or
+> affiliated with Twitch in any way. Purely for transparency: its developer is a Twitch Partner, but Twitch has no part in this app.
 
 ---
 

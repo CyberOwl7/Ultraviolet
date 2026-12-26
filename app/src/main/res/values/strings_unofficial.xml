@@ -2,7 +2,7 @@
 <resources>
     <!-- That the app isn't Twitch's: on the login screen, over the login pages and in Settings (ui/common/UnofficialNotice.kt) -->
     <string name="unofficial_title">Not an official Twitch app</string>
-    <string name="unofficial_text">Ultraviolet isn\'t endorsed by Twitch or affiliated with it in any way. The only connection: its developer is a Twitch Partner, making this app for the greater good.</string>
+    <string name="unofficial_text">Ultraviolet is a hobby project, made for the greater good. It isn\'t endorsed by or affiliated with Twitch in any way. Purely for transparency: its developer is a Twitch Partner, but Twitch has no part in this app.</string>
 
     <!-- Under the login button, after "You sign in on twitch.tv's own page" -->
     <string name="login_password_manager">Your password manager can fill in your twitch.tv login on that page. If it suggests nothing, search it for Twitch: some only suggest logins in a site\'s official app.</string>

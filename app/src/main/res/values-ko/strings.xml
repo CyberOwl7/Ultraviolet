@@ -2999,7 +2999,7 @@
 
     <!-- strings_unofficial.xml -->
     <string name="unofficial_title">Twitch 공식 앱이 아닙니다</string>
-    <string name="unofficial_text">Ultraviolet은 Twitch의 승인을 받지 않았으며 Twitch와 어떤 제휴 관계도 없습니다. 유일한 연결점은 개발자가 모두를 위해 이 앱을 만드는 Twitch 파트너라는 것입니다.</string>
+    <string name="unofficial_text">Ultraviolet은 모두를 위해 만드는 취미 프로젝트입니다. Twitch의 승인을 받지 않았으며 Twitch와 어떤 제휴 관계도 없습니다. 오직 투명성을 위해 밝히자면, 개발자는 Twitch 파트너이지만 Twitch는 이 앱에 전혀 관여하지 않습니다.</string>
     <string name="login_password_manager">그 페이지에서 비밀번호 관리자로 twitch.tv 로그인 정보를 채울 수 있습니다. 아무것도 제안하지 않으면 비밀번호 관리자에서 Twitch를 검색하세요. 일부는 사이트의 공식 앱에서만 로그인 정보를 제안합니다.</string>
 
     <!-- strings_update.xml -->

@@ -3197,7 +3197,7 @@
 
     <!-- strings_unofficial.xml -->
     <string name="unofficial_title">Non è un\'app ufficiale di Twitch</string>
-    <string name="unofficial_text">Ultraviolet non è approvata da Twitch né affiliata a Twitch in alcun modo. L\'unico legame: chi la sviluppa è partner di Twitch e realizza quest\'app per il bene di tutti.</string>
+    <string name="unofficial_text">Ultraviolet è un progetto amatoriale, fatto per il bene di tutti. Non è approvata da Twitch né affiliata a Twitch in alcun modo. Solo per trasparenza: chi la sviluppa è partner di Twitch, ma Twitch non ha alcun ruolo in quest\'app.</string>
     <string name="login_password_manager">Il tuo gestore di password può compilare il tuo accesso a twitch.tv in quella pagina. Se non suggerisce nulla, cerca Twitch al suo interno: alcuni suggeriscono gli accessi solo nell\'app ufficiale di un sito.</string>
 
     <!-- strings_update.xml -->

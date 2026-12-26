@@ -3098,7 +3098,7 @@
 
     <!-- strings_unofficial.xml -->
     <string name="unofficial_title">Resmî bir Twitch uygulaması değil</string>
-    <string name="unofficial_text">Ultraviolet, Twitch tarafından desteklenmez ve Twitch ile hiçbir şekilde bağlantılı değildir. Tek bağ: Geliştiricisi, bu uygulamayı herkesin iyiliği için yapan bir Twitch Partneridir.</string>
+    <string name="unofficial_text">Ultraviolet, herkesin iyiliği için yapılan bir hobi projesidir. Twitch tarafından desteklenmez ve Twitch ile hiçbir şekilde bağlantılı değildir. Yalnızca şeffaflık adına: Geliştiricisi bir Twitch Partneridir, ancak Twitch\'in bu uygulamada hiçbir payı yoktur.</string>
     <string name="login_password_manager">Parola yöneticin o sayfada twitch.tv girişini doldurabilir. Hiçbir şey önermezse içinde Twitch\'i ara: Bazıları girişleri yalnızca sitenin resmî uygulamasında önerir.</string>
 
     <!-- strings_update.xml -->
