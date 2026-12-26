@@ -2627,7 +2627,6 @@
     <string name="relogin_note_action">Увійти знову</string>
     <string name="relogin_web_expired_banner">Термін вашого входу на twitch.tv минув, тож Turbo, підписки, Bits і відстеження не працюють. Торкніться, щоб увійти знову.</string>
     <string name="streak_chip_kept_now">Серію збережено! %1$s</string>
-    <string name="relogin_other_account">Це інший акаунт. Щоб змінити його, спершу вийдіть з %1$s (Меню › Вийти), а потім увійдіть з іншим.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Нагороди</string>

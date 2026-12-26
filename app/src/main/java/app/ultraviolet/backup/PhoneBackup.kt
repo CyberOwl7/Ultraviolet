@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.storage.DamagedFiles
+import app.ultraviolet.session.ParkedAccounts
 import app.ultraviolet.storage.SafeFile
 import app.ultraviolet.storage.SafetyCopies
 import java.io.File
@@ -21,6 +22,8 @@ class PhoneBackup(
 ) {
     val stores = File(filesDir, "datastore")
     val copies = SafetyCopies(File(filesDir, "copies"))
+    /** The account whose streaks, watch stats and the like are in use (session/ParkedAccounts). */
+    val account: String? get() = ParkedAccounts.active(filesDir)
     /** Unpacked from the picked file, waiting for the user's yes. Nothing reads it at start. */
     val staging = File(filesDir, "restore_pending")
     /** What the next start puts in place: only a restore the user confirmed. */
@@ -37,7 +40,7 @@ class PhoneBackup(
                 readPrefs(name).takeIf { it.isNotEmpty() }?.let { put(SettingsBackup.prefsEntry(name), PrefsJson.encode(it)) }
             }
         }
-        return SettingsBackup.export(stores, out, appVersion, now, extras, onPhone)
+        return SettingsBackup.export(stores, out, appVersion, now, extras, onPhone, account)
     }
 
     /** Keeps a copy on the phone. */

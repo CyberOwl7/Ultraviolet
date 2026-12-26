@@ -1,5 +1,6 @@
 package app.ultraviolet.storage
 
+import app.ultraviolet.backup.SettingsBackup
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -55,10 +56,19 @@ class SafetyCopies(private val dir: File) {
         }
     }
 
-    /** What [read] makes of [entry] in the newest copy that has it in a readable state. */
-    fun <T : Any> newest(entry: String, read: (ByteArray) -> T?): T? = list().firstNotNullOfOrNull { copy ->
+    /**
+     * What [read] makes of [entry] in the newest copy that has it in a readable state. With [account] (for an entry about an
+     * account), only copies made with that one in use, or that don't say.
+     */
+    fun <T : Any> newest(entry: String, account: String? = null, read: (ByteArray) -> T?): T? = list().firstNotNullOfOrNull { copy ->
         runCatching {
-            ZipFile(copy.file).use { zip -> zip.getEntry(entry)?.let { e -> read(zip.getInputStream(e).use { it.readBytes() }) } }
+            ZipFile(copy.file).use { zip ->
+                if (account != null) {
+                    val manifest = zip.getEntry(SettingsBackup.MANIFEST)?.let { e -> zip.getInputStream(e).use { it.readBytes() } }?.decodeToString()
+                    if (manifest?.let(SettingsBackup::accountIn).let { it != null && it != account }) return@firstNotNullOfOrNull null
+                }
+                zip.getEntry(entry)?.let { e -> read(zip.getInputStream(e).use { it.readBytes() }) }
+            }
         }.getOrNull()
     }
 

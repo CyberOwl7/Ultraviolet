@@ -20,6 +20,10 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   from the Android Keystore, refreshed and validated (hourly) automatically; an expired or revoked login brings you
   to the login screen with a note, and when a newer version needs permissions the login doesn't have (checked
   against what Twitch reports for it), the start screen offers to log in again in one tap.
+- **Several accounts** (`session/AccountSwitcher`, `ui/accounts/`): *Switch account* in the start screen's menu and on Settings' account
+  card adds an account, switches or logs one out. Each has its own logins, streaks, watch stats, auto-lurk list, whispers, stream
+  info presets and Network list; settings, saved channels, stream reminders and moderation notes belong to the phone. A switch restarts the
+  app. Only the account in use gets notifications and is in backups; the logins of the others are renewed weekly.
 - **Password managers** fill in the twitch.tv login: it is typed on twitch.tv's own page (`LoginWebView`), which Android's
   autofill reports under that address, and the manifest's `asset_statements` name twitch.tv as the site the login is for.
   Managers that want the site to vouch for the app may ask first or suggest nothing: only Twitch could change that.

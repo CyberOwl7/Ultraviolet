@@ -12,6 +12,8 @@ import app.ultraviolet.di.AppScope
 import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.language.AppTexts
 import app.ultraviolet.notify.LiveCheckWorker
+import app.ultraviolet.session.ParkedAccounts
+import app.ultraviolet.widget.LiveWidget
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -54,6 +56,8 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
 
     /** Started here: keeps copies of the app's data on the phone (backup/CopyKeeper). */
     @Inject lateinit var copies: app.ultraviolet.backup.CopyKeeper
+    /** Started here: keeps the logins of the accounts not in use alive (session/AccountSwitcher). */
+    @Inject lateinit var accounts: app.ultraviolet.session.AccountSwitcher
     /** Started here: daily backups to the folder the user picked, if any (backup/FolderBackups). */
     @Inject lateinit var folderBackups: app.ultraviolet.backup.FolderBackups
 
@@ -78,6 +82,8 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         // A restore picked in Settings › Backup & restore: its DataStores go in place before any is opened.
         val backup = PhoneBackup.of(this)
         val restore = runCatching { backup.atStart(System.currentTimeMillis()) }.getOrDefault(PhoneBackup.Outcome.Nothing)
+        // Another account was chosen (session/AccountSwitcher): its files go in place, just as early.
+        val switched = runCatching { ParkedAccounts(filesDir).atStart() }.getOrDefault(ParkedAccounts.Outcome.Failed)
         // Settings › Debug: keep the last crash. Before super.onCreate(), where Hilt builds the singletons injected
         // above: a crash in one of them at start is kept too.
         DebugLog.installCrashSaver(this)
@@ -96,6 +102,13 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
                 watchStreaks.scheduleWorker()
             }
         }
+        if (switched != ParkedAccounts.Outcome.Nothing) {
+            DebugLog.log("accounts", "Switch: $switched")
+            if (switched == ParkedAccounts.Outcome.Failed) Toast.makeText(this, R.string.accounts_not_switched, Toast.LENGTH_LONG).show()
+            // The streak check and the "Live now" widget are the new account's.
+            scope.launch { watchStreaks.scheduleWorker() }
+            LiveWidget.refresh(this)
+        }
         AppLanguage.handOver(this)
         // Settings › Debug: log network changes (see debug/DebugLog).
         DebugLog.watchNetwork(this)
@@ -107,6 +120,7 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
         // A signed-in Twitch page open when the process ended may have left the twitch.tv session cookie behind.
         app.ultraviolet.websession.WebSessionCookies.sweepAfterCrash(this)
         copies.start()
+        accounts.start()
         folderBackups.start()
         whispers.start()
         shouts.start()

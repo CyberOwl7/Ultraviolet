@@ -2378,7 +2378,6 @@
     <string name="relogin_note_action">重新登入</string>
     <string name="relogin_web_expired_banner">你的 twitch.tv 登入已過期，因此 Turbo、訂閱、Bits 和追隨無法使用。點按以重新登入。</string>
     <string name="streak_chip_kept_now">連續觀看已保持！%1$s</string>
-    <string name="relogin_other_account">這是另一個帳號。要切換，請先登出 %1$s（選單 › 登出），再用另一個帳號登入。</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">獎勵</string>

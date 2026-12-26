@@ -1,6 +1,7 @@
 package app.ultraviolet.session
 
 import android.content.Context
+import androidx.core.app.NotificationManagerCompat
 import app.ultraviolet.backup.CopyKeeper
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
@@ -20,10 +21,12 @@ import app.ultraviolet.widget.LiveWidget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 /**
  * Logging out, completely: the Twitch login (revoked at Twitch), the twitch.tv web login and every cookie or bit of
@@ -114,19 +117,10 @@ class AccountCleanup @Inject constructor(
     private suspend fun clearAccountData(userId: String?) {
         // The streak records, auto-lurk's lists, watch stats and presets below exist nowhere else: a logout by mistake can be undone.
         copies.keep(SafetyCopies.Reason.Logout)
-        // Background lurks and a streak save play as this account: they end with it (auto-lurk's lists go below).
-        lurks.stopAll(remember = false)
-        if (backgroundPlayer.saving) {
-            runCatching { context.stopService(android.content.Intent(context, app.ultraviolet.streaks.StreakSaveService::class.java)) }
-        }
+        stopBackgroundPlayback() // (auto-lurk's lists go below)
         webLogin.clear()
         tvLogin.clear() // the optional Android TV login (Settings) is this account's too
-        withContext(Dispatchers.Main) {
-            presence.signOut() // the Twitch presence page and its web session
-            WebLoginCleanup.clearWebView()
-            // What extensions stored may belong to the account that told them who it is.
-            WebSessionCookies.wipeProfile(context, EXTENSIONS_PROFILE)
-        }
+        wipeWebPages()
         pending.clear()
         follows.clear()
         whispers.clearAccountData()
@@ -134,11 +128,8 @@ class AccountCleanup @Inject constructor(
         slowModes.clear()
         homePrefs.clearModTabCache()
         if (userId != null) runCatching { modDao.replaceModeratedChannels(userId, emptyList()) }
-        // A lurk told to stop above notes what it lurked when its player ends, within a second, on the main thread:
-        // that note must not land in the streak records after they are wiped (the next account would find its
-        // stream already lurked). So wait for the lurks to end, then step behind the last one's note.
-        withTimeoutOrNull(LURK_END_WAIT_MS) { lurks.sessions.first { it.isEmpty() } }
-        withContext(Dispatchers.Main) {}
+        // Before the records are wiped: the next account would find its stream already lurked.
+        awaitLurksEnd()
         // Chat extras: watch streaks and reminders, dismissed banners. (Channel points and the block list are only
         // held by open screens and go with them; the chat display settings stay.)
         streaks.clearAccountData()
@@ -153,7 +144,53 @@ class AccountCleanup @Inject constructor(
         modFeeds.clear()
     }
 
+    /**
+     * The app starts anew with another account (AccountSwitcher), and this one stays logged in: what runs or shows as
+     * this account ends, its records are written to the last second. Nothing of it is deleted.
+     */
+    suspend fun beforeSwitch() {
+        // A guest's watch stats belong to no account, so they aren't parked with one: a copy, as at a logout.
+        if (session.lastUserId() == null) copies.keep(SafetyCopies.Reason.Logout)
+        stopBackgroundPlayback()
+        pending.clear()
+        wipeWebPages()
+        awaitLurksEnd()
+        watchTime.saveNow()
+        // Tapped later, a whisper or a go-live note would open in the other account.
+        runCatching { NotificationManagerCompat.from(context).cancelAll() }
+    }
+
+    /** Background lurks and a streak save play as this account: they end with it. */
+    private fun stopBackgroundPlayback() {
+        lurks.stopAll(remember = false)
+        if (backgroundPlayer.saving) {
+            runCatching { context.stopService(android.content.Intent(context, app.ultraviolet.streaks.StreakSaveService::class.java)) }
+        }
+    }
+
+    private suspend fun wipeWebPages() = withContext(Dispatchers.Main) {
+        presence.signOut() // the Twitch presence page and its web session
+        // What extensions stored may belong to the account that told them who it is.
+        WebSessionCookies.wipeProfile(context, EXTENSIONS_PROFILE)
+        // The cookies go in the background; an app that ends right after would keep them.
+        withTimeoutOrNull(COOKIES_WAIT_MS) {
+            suspendCancellableCoroutine { cont -> WebLoginCleanup.clearWebView { if (cont.isActive) cont.resume(Unit) } }
+        }
+        Unit
+    }
+
+    /**
+     * A lurk told to stop notes what it lurked when its player ends, within a second, on the main thread. So this waits
+     * for the lurks to end, then steps behind the last one's note.
+     */
+    private suspend fun awaitLurksEnd() {
+        withTimeoutOrNull(LURK_END_WAIT_MS) { lurks.sessions.first { it.isEmpty() } }
+        withContext(Dispatchers.Main) {}
+    }
+
     private companion object {
+        const val COOKIES_WAIT_MS = 2_000L
+
         /** A lurk looks at its stop flag once a second; this leaves room for a busy main thread. */
         const val LURK_END_WAIT_MS = 3_000L
     }

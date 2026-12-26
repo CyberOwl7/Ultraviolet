@@ -2627,7 +2627,6 @@
     <string name="relogin_note_action">Войти снова</string>
     <string name="relogin_web_expired_banner">Ваш вход на twitch.tv истёк, поэтому Turbo, подписки, Bits и отслеживание не работают. Нажмите, чтобы войти снова.</string>
     <string name="streak_chip_kept_now">Серия сохранена! %1$s</string>
-    <string name="relogin_other_account">Это другой аккаунт. Чтобы сменить его, сначала выйдите из %1$s (Меню › Выйти), затем войдите с другим.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Награды</string>

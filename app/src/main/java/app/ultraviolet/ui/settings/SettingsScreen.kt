@@ -232,6 +232,7 @@ fun SettingsScreen(
                     // First: several features (ad-free playback, redeeming, auto-claim, follows, presence) need it.
                     item(key = "account") {
                         SettingsCard(color = if (webLogin == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+                            app.ultraviolet.ui.accounts.AccountsRow()
                             WebLoginSection(webLogin, webLoginExpired, openWebLogin, onPaste = { pasteDialog = true }, onLogOut = vm::logOutWeb)
                             TvLoginSection() // optional: follows, claims and cheers without Twitch's integrity check
                         }

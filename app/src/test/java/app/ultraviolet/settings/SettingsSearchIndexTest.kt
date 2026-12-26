@@ -16,7 +16,7 @@ class SettingsSearchIndexTest {
     private val elsewhere = setOf("DropsWindow.kt", "WatchStatsDialog.kt", "WatchStreaksDialog.kt", "TwitchCheckScreen.kt")
 
     /** On the main list itself, in plain sight. */
-    private val onTheMainList = setOf("nav_debug", "check_title")
+    private val onTheMainList = setOf("nav_debug", "check_title", "accounts_title")
 
     private val row = Regex("""\b(?:SwitchRow|PickRow|ChoiceRow|ChoiceMenuRow|Label|LinkRow|Heading)\(\s*(?:title = )?(?:stringResource\()?R\.string\.(\w+)""")
     private val string = Regex("""R\.string\.(\w+)""")

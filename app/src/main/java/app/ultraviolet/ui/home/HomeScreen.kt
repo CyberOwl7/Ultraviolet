@@ -201,6 +201,8 @@ fun HomeScreen(
     if (showDownloads) app.ultraviolet.ui.downloads.DownloadsDialog(onDismiss = { showDownloads = false })
     var showStats by remember { mutableStateOf(false) }
     if (showStats) app.ultraviolet.ui.stats.WatchStatsDialog(onDismiss = { showStats = false })
+    var showAccounts by rememberSaveable { mutableStateOf(false) }
+    if (showAccounts) app.ultraviolet.ui.accounts.AccountsDialog(onDismiss = { showAccounts = false })
     var showStreaks by rememberSaveable { mutableStateOf(false) }
     if (showStreaks) app.ultraviolet.ui.streaks.WatchStreaksDialog(onDismiss = { showStreaks = false })
     var focusSearch by rememberSaveable { mutableIntStateOf(0) }
@@ -525,6 +527,7 @@ fun HomeScreen(
                                             MenuEntry(R.string.moderation_title, Icons.Default.Shield) { menu = false; openModeration() }
                                             MenuEntry(R.string.stream_manager_title, Icons.Default.Videocam) { menu = false; openStreamManager() }
                                             MenuDivider()
+                                            app.ultraviolet.ui.accounts.AccountsMenuItem(close = { menu = false }, onOpen = { showAccounts = true })
                                             MenuEntry(R.string.log_out, Icons.AutoMirrored.Filled.Logout) { menu = false; loggingOut = true }
                                         }
                                     }

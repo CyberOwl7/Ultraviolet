@@ -205,6 +205,7 @@ In channels you moderate (or your own):
   on the phone to go back to, and daily backups to a folder you choose), and a debug report you can share (secrets removed).
 - A short **intro** on first start and **tips** at the end of the Following and Browse lists (both can be turned
   off or shown again in Settings › Appearance).
+- **Several accounts:** switch between them without logging out; each keeps its own streaks, stats and whispers.
 - **Continue without login:** watch, read chat and browse without a Twitch account.
 
 The full, detailed description of every feature (and how it works under the hood) is in
