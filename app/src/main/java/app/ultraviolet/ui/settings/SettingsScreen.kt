@@ -47,6 +47,7 @@ import app.ultraviolet.ui.onboarding.onboardingSettings
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.CommunityNote
+import app.ultraviolet.ui.common.UnofficialNotice
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -249,6 +250,7 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    item(key = "unofficial") { UnofficialNotice(Modifier.padding(16.dp)) }
                     item(key = "version") { // version + build ID, as in the debug report (user rule: every build is told apart)
                         Text(
                             stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.BUILD_ID),
