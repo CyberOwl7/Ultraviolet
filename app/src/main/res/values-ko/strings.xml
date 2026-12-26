@@ -270,6 +270,20 @@
     <string name="websession_page_gift">이 페이지에서만 %1$s(으)로 로그인되어 있습니다. Twitch 결제 페이지에서 구독을 선물하세요(특정 사용자 또는 커뮤니티). 결제는 Twitch로 이루어집니다.</string>
     <string name="websession_page_bits">이 페이지에서만 %1$s(으)로 로그인되어 있습니다. Twitch 채팅 아래의 비트 버튼(다이아몬드)을 누른 뒤 Get Bits(비트 구매)를 누르세요. 결제는 Twitch로 이루어집니다.</string>
 
+    <!-- strings_changelog.xml -->
+    <string name="settings_page_changelog">변경 내역</string>
+    <string name="settings_page_changelog_summary">버전별 새로운 점</string>
+    <string name="changelog_installed">설치됨</string>
+    <string name="changelog_since">%1$s 이후</string>
+    <string name="changelog_no_notes">현재 버전은 %1$s이며, 이 버전만의 설명은 없습니다.</string>
+    <string name="changelog_show">변경 사항 표시</string>
+    <string name="changelog_hide">변경 사항 숨기기</string>
+    <string name="changelog_added">추가</string>
+    <string name="changelog_changed">변경</string>
+    <string name="changelog_removed">제거</string>
+    <string name="changelog_fixed">수정</string>
+    <string name="changelog_security">보안</string>
+
     <!-- strings_chat.xml -->
     <string name="chat_shared_from">%1$s에서 보냄</string>
     <plurals name="chat_gift_recipients">
@@ -425,6 +439,16 @@
     <string name="shared_marker_avatar">채널 이미지</string>
     <string name="shared_marker_name">채널 이름</string>
     <string name="shared_marker_none">표시 안 함</string>
+    <string name="settings_chat_notices">채팅에 구독, 선물, 레이드 표시</string>
+    <string name="settings_chat_notices_summary">연속 시청, 배지, 샤우트아웃도 포함됩니다. 끄면 공지와 구독하면서 쓴 메시지만 표시됩니다</string>
+    <string name="settings_redemption_lines">채팅에 사용한 보상 표시</string>
+    <string name="settings_redemption_lines_summary">메시지 없이 사용한 채널 포인트 보상과 파워업</string>
+    <string name="settings_join_notes">채팅을 열 때의 안내</string>
+    <string name="settings_join_notes_summary">“채팅에 참여하는 중”, “채팅에 연결됨”, 방송이 광고 없이 재생되는지 여부. 끄면 이후에 바뀌는 것만 표시됩니다</string>
+    <string name="settings_connection_notes">채팅 중 연결 안내</string>
+    <string name="settings_connection_notes_summary">채팅 연결 끊김, 재연결, 놓친 메시지 채움. 끊긴 연결은 어느 경우든 채팅 위의 막대에 표시됩니다</string>
+    <string name="settings_room_notes">채팅 모드 안내</string>
+    <string name="settings_room_notes_summary">슬로우 모드, 팔로워 전용 등, 공유 채팅, 매니저의 채팅 비우기</string>
     <string name="settings_event_cards">이벤트 카드</string>
     <string name="settings_me_style">/me 메시지</string>
     <string name="settings_me_style_summary">/me 메시지의 글자 모양</string>
@@ -791,6 +815,8 @@
     <string name="check_moderated_detail">관리 중: %1$d</string>
     <string name="check_mod_tools">관리 도구</string>
     <string name="check_mod_tools_needed">채팅 모드, 차단, 금지어, 차단 해제 요청, VIP와 매니저. 내 채널을 읽어서 시험했습니다.</string>
+    <string name="check_user_logs">매니저용 사용자 기록</string>
+    <string name="check_user_logs_needed">사용자 카드에 표시되는, 그 사람이 쓴 글과 매니저의 조치. 내 채널에서 나 자신으로 시험합니다.</string>
     <string name="check_stream_tools">방송 관리자</string>
     <string name="check_stream_tools_needed">방송 정보, 투표, 예측, 보상, 광고. 내 채널을 읽어서 시험했습니다.</string>
     <string name="check_channel_events">채널 및 관리 이벤트</string>
@@ -1218,6 +1244,159 @@
     <string name="suggest_plain_words_summary">입력하는 모든 단어에 이모티콘과 채팅한 사람을 추천합니다. 꺼짐: “:”(이모티콘)나 “@”(사람) 뒤에서만.</string>
     <string name="suggest_avatars">사람 추천에 프로필 사진 표시</string>
     <string name="suggest_avatars_summary">사람 추천에 프로필 사진을 표시합니다. 사람에게는 항상 색 테두리가 있고 이모티콘에는 없습니다.</string>
+
+    <!-- strings_events.xml -->
+    <string name="events_title">진행 중</string>
+    <string name="events_open">이 채널에서 진행 중</string>
+    <string name="events_none">지금 여기서 진행 중인 것이 없습니다. Twitch의 이벤트, 목표, 순위표, 후원사가 여기에 표시됩니다.</string>
+    <string name="events_page">%1$d / %2$d</string>
+    <string name="events_gift_event">구독 선물 이벤트</string>
+    <string name="events_level">레벨 %1$d</string>
+    <plurals name="events_gifts_left">
+        <item quantity="other">레벨 %2$d까지 구독 선물 %1$s개 남음</item>
+    </plurals>
+    <string name="events_percent_left">레벨 %2$d까지 %1$d%% 달성</string>
+    <string name="events_with_partner">함께하는 파트너: %1$s</string>
+    <string name="events_ends_in">%1$s 후 종료</string>
+    <string name="events_resets_in">%1$s 후 초기화</string>
+    <string name="events_next_reward">다음 보상은 레벨 %1$d</string>
+    <string name="events_all_unlocked">모든 보상 해제됨</string>
+    <string name="events_rewards">선물한 사람을 위한 보상</string>
+    <string name="events_unlocked">해제됨</string>
+    <string name="events_top_gifters">이벤트 선물 순위</string>
+    <string name="events_gift_subs">구독 선물</string>
+    <string name="events_more">자세히 알아보기</string>
+    <string name="events_by_list">앱의 이벤트 목록에서 가져온 정보</string>
+    <string name="events_board_gifts">선물 순위</string>
+    <string name="events_board_bits">비트 순위</string>
+    <string name="events_board_clips">인기 클립</string>
+    <string name="events_period_day">오늘</string>
+    <string name="events_period_week">이번 주</string>
+    <string name="events_period_month">이번 달</string>
+    <string name="events_period_all">전체 기간</string>
+    <plurals name="events_subs">
+        <item quantity="other">구독 %1$s개</item>
+    </plurals>
+    <plurals name="events_bits">
+        <item quantity="other">비트 %1$s개</item>
+    </plurals>
+    <plurals name="events_views">
+        <item quantity="other">조회수 %1$s회</item>
+    </plurals>
+    <string name="events_your_place">내 순위: %1$d위(%2$s)</string>
+    <string name="events_cheer">응원하기</string>
+    <string name="events_goals">목표</string>
+    <string name="events_goal_followers">팔로워 목표</string>
+    <string name="events_goal_subs">구독 목표</string>
+    <string name="events_goal_sub_points">구독 포인트 목표</string>
+    <string name="events_goal_new_subs">신규 구독 목표</string>
+    <string name="events_goal_bits">비트 목표</string>
+    <string name="events_goal_other">목표</string>
+    <string name="events_goal_progress">%1$s / %2$s</string>
+    <string name="events_goal_reached">달성: %1$s / %2$s</string>
+    <string name="events_sponsor">후원사: %1$s</string>
+    <string name="events_sponsor_ad">광고입니다. Twitch가 채널에 표시하는 후원사이며 Ultraviolet과는 관련이 없습니다.</string>
+    <string name="events_sponsor_subs">%1$s에서 이 채널의 신규 구독 일부를 부담합니다</string>
+    <string name="events_sponsor_gifts">%1$s에서 여기서 선물한 구독에 구독 선물을 더해 줍니다</string>
+    <string name="events_sponsor_visit">후원사 페이지 열기</string>
+    <string name="events_charity">자선 모금: %1$s</string>
+    <string name="events_charity_raised">%2$s 중 %1$s 모금됨</string>
+    <string name="train_kappa">골든 Kappa 트레인 · 레벨 %1$d</string>
+    <string name="train_treasure">보물 트레인 · 레벨 %1$d</string>
+    <string name="train_mythic">신화 트레인 · 레벨 %1$d</string>
+    <string name="train_community">커뮤니티 트레인 · 레벨 %1$d</string>
+    <string name="train_chest">보물 상자 트레인 · 레벨 %1$d</string>
+    <string name="train_shared">공유 하이프 트레인 · 레벨 %1$d</string>
+    <string name="train_soon">곧 하이프 트레인이 시작됩니다</string>
+    <string name="train_soon_kappa">곧 골든 Kappa 트레인이 시작됩니다</string>
+    <string name="train_soon_treasure">곧 보물 트레인이 시작됩니다</string>
+    <string name="train_soon_mythic">곧 신화 트레인이 시작됩니다</string>
+    <string name="train_soon_community">곧 커뮤니티 트레인이 시작됩니다</string>
+    <string name="train_soon_chest">곧 보물 상자 트레인이 시작됩니다</string>
+    <plurals name="train_soon_left">
+        <item quantity="other">%1$d명이 더 구독을 선물하거나 비트로 응원해야 합니다</item>
+    </plurals>
+    <plurals name="train_gifts_left">
+        <item quantity="other">레벨 %2$d까지 구독 선물 %1$s개</item>
+    </plurals>
+    <string name="train_discount">레벨 %2$d부터 구독 선물 %1$d%% 할인</string>
+    <string name="train_discount_now">지금 구독 선물 %1$d%% 할인</string>
+    <plurals name="train_community_now">
+        <item quantity="other">이모티콘 %1$d개가 채팅 참여자에게 주어집니다</item>
+    </plurals>
+    <string name="train_community_from">레벨 %1$d부터 채팅 참여자가 이모티콘을 받습니다</string>
+    <string name="train_record">이 채널의 새 기록</string>
+    <string name="train_record_near">이 채널의 기록에 근접</string>
+    <string name="train_best">여기 기록: 레벨 %1$d</string>
+    <string name="train_kappa_note">참여하면 골든 Kappa 이모티콘을 받습니다.</string>
+    <string name="train_mythic_note">참여하면 희귀 이모티콘을 24시간 동안 쓸 기회가 있습니다.</string>
+    <string name="train_chest_note">상자가 열리면 모두 이모티콘을 받습니다.</string>
+    <string name="train_fast">빠른 모드: 더 많은 시간과 진행도</string>
+    <string name="train_with">함께하는 채널: %1$s</string>
+    <string name="train_details">하이프 트레인 표시</string>
+    <string name="train_conductors">차장</string>
+    <string name="train_conductor_subs">구독 최다</string>
+    <string name="train_conductor_bits">비트 최다</string>
+    <string name="train_rewards">이 레벨에서는 다음 중 하나가 해제됩니다</string>
+    <string name="train_total">지금까지 %1$s포인트</string>
+    <string name="settings_events">Twitch 이벤트</string>
+    <string name="settings_events_summary">구독 선물 레벨처럼 Twitch가 진행하는 행사를 채팅 위의 막대로 표시합니다. 새 이벤트는 앱을 업데이트하지 않아도 자동으로 추가됩니다</string>
+    <string name="events_unfold">이벤트 막대 표시</string>
+    <string name="settings_bars_start">채널을 열 때의 이벤트 막대</string>
+    <string name="settings_bars_start_summary">막대 위에서, 또는 방송 정보를 지나 위로 밀면 접히고 아래로 밀면 다시 나타납니다</string>
+    <string name="settings_event_trains">하이프 트레인</string>
+    <string name="settings_event_trains_summary">채팅 위에 하이프 트레인 표시, 곧 시작될 것도 포함</string>
+    <string name="settings_event_polls">투표와 예측</string>
+    <string name="settings_event_polls_summary">채팅 위에 표시되며 거기서 참여합니다</string>
+    <string name="settings_event_pins">고정 메시지</string>
+    <string name="settings_event_pins_summary">채팅 위에 표시됩니다. 매니저에게는 항상 보입니다</string>
+    <string name="settings_event_boards">순위표</string>
+    <string name="settings_event_boards_summary">채널의 선물 순위, 응원 순위, 인기 클립을 채팅 위에 표시</string>
+    <string name="settings_event_goals">목표와 자선 모금</string>
+    <string name="settings_event_goals_summary">스트리머의 팔로워, 구독, 비트 목표와 자선 모금</string>
+    <string name="settings_event_sponsors">후원사</string>
+    <string name="settings_event_sponsors_summary">Twitch가 채널에 표시하는 후원사</string>
+    <string name="settings_extensions">확장 프로그램</string>
+    <string name="settings_extensions_summary">채널의 Twitch 확장 프로그램을 앱에서 엽니다(소리 알림, 통계처럼 다른 사람이 만든 작은 페이지)</string>
+    <string name="check_events">채널 이벤트</string>
+    <string name="check_events_needed">이벤트 막대, 순위표, 목표, 후원사</string>
+    <string name="check_events_charity">자선 모금</string>
+    <string name="check_hype_trains">하이프 트레인 세부 정보</string>
+    <string name="check_hype_trains_needed">하이프 트레인의 종류, 차장, 보상</string>
+    <string name="check_event_list">이벤트 목록</string>
+    <string name="check_event_list_needed">앱 업데이트 없이 추가되는 새 이벤트(GitHub에서)</string>
+    <string name="check_event_list_detail">항목: %1$d</string>
+    <string name="check_extensions">확장 프로그램</string>
+    <string name="check_extensions_needed">채널의 확장 프로그램 열기</string>
+    <string name="check_change_extension_bits">확장 프로그램에서 비트 사용</string>
+    <string name="check_change_extension_identity">확장 프로그램에 내가 누구인지 알리기</string>
+
+    <!-- strings_extensions.xml -->
+    <string name="ext_title">확장 프로그램</string>
+    <string name="ext_open">이 채널의 확장 프로그램</string>
+    <plurals name="ext_count">
+        <item quantity="other">확장 프로그램 %1$d개</item>
+    </plurals>
+    <string name="ext_note">스트리머가 추가한, 다른 제작자가 만든 작은 페이지입니다. 직접 알려 주지 않으면 내가 누구인지 알 수 없습니다.</string>
+    <string name="ext_by">제작: %1$s</string>
+    <string name="ext_overlay">컴퓨터에서 영상 위에 겹쳐 보이도록 만들어져 여기서는 이상하게 보일 수 있습니다</string>
+    <string name="ext_starting">%1$s 시작하는 중…</string>
+    <string name="ext_silent">이 확장 프로그램이 응답하지 않습니다. 휴대폰에서는 작동하지 않을 수 있습니다.</string>
+    <string name="ext_unsupported">휴대폰의 Android System WebView가 너무 오래되어 확장 프로그램을 쓸 수 없습니다. 업데이트하거나 Twitch 웹사이트에서 확장 프로그램을 여세요.</string>
+    <string name="ext_on_twitch">Twitch 웹사이트에서 열기</string>
+    <string name="ext_other">다른 확장 프로그램</string>
+    <string name="ext_follow_title">%1$s 채널을 팔로우할까요?</string>
+    <string name="ext_follow_text">%1$s 확장 프로그램이 이 채널의 팔로우를 요청합니다.</string>
+    <string name="ext_bits_title">비트 %1$s개를 사용할까요?</string>
+    <string name="ext_bits_text">%1$s에서 “%3$s”에 비트 %2$s개를 요청합니다. 사용한 비트는 돌려받을 수 없습니다.</string>
+    <string name="ext_bits_balance">보유한 비트: %1$s개</string>
+    <string name="ext_bits_button">비트 %1$s개 사용</string>
+    <string name="ext_share_title">확장 프로그램에 내가 누구인지 알릴까요?</string>
+    <string name="ext_share_text">%1$s에서 Twitch 사용자 ID를 요청합니다. 알려 주면 제작자가 내 공개 프로필을 볼 수 있습니다. Twitch 웹사이트의 설정에 있는 연결에서 취소할 수 있습니다.</string>
+    <string name="ext_share_button">알리기</string>
+    <string name="ext_need_login">비트를 쓰려면 앱에서 twitch.tv에 로그인해야 합니다</string>
+    <string name="ext_failed">Twitch에서 처리되지 않았습니다</string>
+    <string name="ext_refused">Twitch에서 거부함: %1$s</string>
 
     <!-- strings_floating.xml -->
     <string name="floating_rewards">보상</string>
@@ -1726,6 +1905,110 @@
     <string name="mod_suspicion_failed">변경할 수 없습니다</string>
     <string name="mod_error_needs_login">현재 로그인에 아직 없는 권한이 필요합니다. 허용하려면 한 번 다시 로그인하세요</string>
 
+    <!-- strings_mod_view.xml -->
+    <string name="mod_turn_on">켜기</string>
+    <string name="mod_turn_off">끄기</string>
+    <string name="mod_change">변경</string>
+    <string name="mod_tap_again">다시 탭하세요</string>
+    <string name="mod_ask_shield_on">%1$s 채널의 보호 모드를 켤까요?</string>
+    <string name="mod_ask_shield_on_text">누군가 보호 모드를 끌 때까지 채널의 가장 엄격한 채팅 설정이 바로 모두에게 적용됩니다.</string>
+    <string name="mod_ask_shield_off">%1$s 채널의 보호 모드를 끌까요?</string>
+    <string name="mod_ask_shield_off_text">채팅이 평소 설정으로 돌아갑니다. 공격을 받는 중이라면 끝났는지 확인하세요.</string>
+    <string name="mod_ask_subs_on">%1$s 채널에서 구독자만 채팅하게 할까요?</string>
+    <string name="mod_ask_subs_on_text">누군가 끌 때까지 다른 사람은 읽기만 할 수 있습니다.</string>
+    <string name="mod_ask_subs_off">%1$s 채널의 구독자 전용을 끌까요?</string>
+    <string name="mod_ask_subs_off_text">다른 모드가 막지 않으면 모두 다시 채팅할 수 있습니다.</string>
+    <string name="mod_ask_emotes_on">%1$s 채널의 채팅에서 이모티콘만 허용할까요?</string>
+    <string name="mod_ask_emotes_on_text">누군가 끌 때까지 글자가 있는 메시지는 Twitch에서 거부됩니다.</string>
+    <string name="mod_ask_emotes_off">%1$s 채널의 이모티콘 전용을 끌까요?</string>
+    <string name="mod_ask_emotes_off_text">글자가 있는 메시지가 다시 허용됩니다.</string>
+    <string name="mod_ask_unique_on">%1$s 채널의 중복 금지 채팅을 켤까요?</string>
+    <string name="mod_ask_unique_on_text">방금 쓴 내용을 반복하는 메시지는 Twitch에서 거부됩니다.</string>
+    <string name="mod_ask_unique_off">%1$s 채널의 중복 금지 채팅을 끌까요?</string>
+    <string name="mod_ask_unique_off_text">반복되는 메시지가 다시 허용됩니다.</string>
+    <string name="mod_ask_slow_on">%1$s 채널의 슬로우 모드를 켤까요?</string>
+    <string name="mod_ask_slow_on_text">모두 메시지 사이에 기다려야 합니다: %1$s.</string>
+    <string name="mod_ask_slow_off">%1$s 채널의 슬로우 모드를 끌까요?</string>
+    <string name="mod_ask_slow_off_text">모두 다시 원하는 만큼 자주 쓸 수 있습니다.</string>
+    <string name="mod_ask_followers_on">%1$s 채널에서 팔로워만 채팅하게 할까요?</string>
+    <string name="mod_ask_followers_on_text">필요한 최소 팔로우 기간: %1$s.</string>
+    <string name="mod_ask_followers_any_text">팔로우한 기간과 관계없이 팔로워는 채팅할 수 있습니다.</string>
+    <string name="mod_ask_followers_off">%1$s 채널의 팔로워 전용을 끌까요?</string>
+    <string name="mod_ask_followers_off_text">팔로우하지 않는 사람도 다시 채팅할 수 있습니다.</string>
+    <string name="mod_ask_lockdown">%1$s 채널의 채팅을 잠글까요?</string>
+    <string name="mod_ask_lockdown_text">팔로우 기간이 %1$s 이상인 사람의 이모티콘만 허용됩니다. 언제든지 해제할 수 있습니다.</string>
+    <string name="mod_ask_lift">%1$s 채널의 채팅 잠금을 해제할까요?</string>
+    <string name="mod_ask_lift_text">채팅 모드가 잠그기 전 상태로 돌아갑니다.</string>
+    <string name="mod_ask_clear">%1$s 채널의 채팅을 모두 비울까요?</string>
+    <string name="mod_ask_clear_text">모든 시청자에게서 모든 메시지가 사라집니다. 되돌릴 수 없습니다.</string>
+    <string name="mod_clear_chat">채팅 비우기</string>
+    <string name="mod_ask_delete">이 메시지를 삭제할까요?</string>
+    <string name="mod_ask_delete_text">%1$s: “%2$s”</string>
+    <string name="mod_ask_timeout">%1$s 님을 %2$s 타임아웃할까요?</string>
+    <string name="mod_ask_timeout_text">끝날 때까지 채팅할 수 없고 최근 메시지가 사라집니다.</string>
+    <string name="mod_ask_unban_text">바로 다시 채팅할 수 있습니다. 타임아웃도 끝납니다.</string>
+    <string name="mod_ask_unpin">메시지 고정을 해제할까요?</string>
+    <string name="mod_ask_unpin_text">채팅에 있는 모두에게서 사라집니다.</string>
+    <string name="mod_ask_warn">%1$s 님에게 경고할까요?</string>
+    <string name="mod_ask_monitor">%1$s 님을 모니터링할까요?</string>
+    <string name="mod_ask_restrict">%1$s 님을 제한할까요?</string>
+    <string name="mod_ask_unmark">%1$s 님을 더 이상 의심스러운 사용자로 보지 않을까요?</string>
+    <string name="mod_ask_vip_add">%1$s 님을 VIP로 지정할까요?</string>
+    <string name="mod_ask_vip_add_text">VIP는 슬로우 모드, 구독자 전용, 팔로워 전용에서도 쓸 수 있습니다.</string>
+    <string name="mod_ask_vip_remove">%1$s 님의 VIP를 해제할까요?</string>
+    <string name="mod_ask_vip_remove_text">배지와 그에 따른 혜택이 없어집니다.</string>
+    <string name="mod_ask_mod_add">%1$s 님을 매니저로 지정할까요?</string>
+    <string name="mod_ask_mod_add_text">매니저는 사용자를 차단하고, 메시지를 삭제하고, 채팅 설정을 바꿀 수 있습니다.</string>
+    <string name="mod_ask_mod_remove">%1$s 님을 매니저에서 해제할까요?</string>
+    <string name="mod_ask_mod_remove_text">내 채널의 모든 매니저 도구를 쓸 수 없게 됩니다.</string>
+    <string name="mod_make_vip">VIP로 지정</string>
+    <string name="mod_make_mod">매니저로 지정</string>
+    <string name="mod_raid">레이드</string>
+    <string name="mod_ask_term_add">“%1$s”을(를) 금지할까요?</string>
+    <string name="mod_ask_term_add_text">이 말이 들어간 메시지는 채팅에 표시되지 않습니다.</string>
+    <string name="mod_ask_term_remove">“%1$s” 금지를 해제할까요?</string>
+    <string name="mod_ask_term_remove_text">이 말이 들어간 메시지가 다시 채팅에 표시됩니다.</string>
+    <string name="mod_block_term">차단</string>
+    <string name="mod_unblock_term">차단 해제</string>
+    <string name="mod_slow_title">%1$s 채널의 슬로우 모드</string>
+    <string name="mod_slow_text">메시지 사이에 기다려야 하는 시간:</string>
+    <string name="mod_followers_title">%1$s 채널의 팔로워 전용</string>
+    <string name="mod_followers_text">채팅에 필요한 팔로우 기간:</string>
+    <string name="mod_clear_failed">채팅을 비울 수 없습니다</string>
+    <string name="mod_unban_chip">차단 해제 요청 %1$d</string>
+    <string name="mod_tab_removed">삭제된 메시지</string>
+    <string name="mod_tab_chat">채팅 기록</string>
+    <string name="mod_requests_pending">대기 중</string>
+    <string name="mod_requests_approved">승인됨</string>
+    <string name="mod_requests_denied">거부됨</string>
+    <string name="mod_requests_by">%1$s(%2$s 님)</string>
+    <string name="mod_requests_none">아직 없습니다.</string>
+    <string name="mod_log_all">전체</string>
+    <string name="mod_log_users">사용자</string>
+    <string name="mod_log_messages">메시지</string>
+    <string name="mod_log_automod">AutoMod</string>
+    <string name="mod_log_channel">채널</string>
+    <string name="mod_log_none">아직 없습니다. 앱에서 이 채널이 열려 있는 동안 매니저, AutoMod, Twitch가 한 일을 여기에 60일 동안 보관합니다. 그 이전 목록은 Twitch가 앱에 제공하지 않습니다.</string>
+    <string name="mod_removed_none">삭제된 메시지가 없습니다. 앱에서 이 채널이 열려 있는 동안 삭제된 메시지를 여기에 14일 동안 보관합니다.</string>
+    <string name="mod_removed">삭제됨</string>
+    <string name="mod_removed_by">%1$s 님이 삭제함</string>
+    <string name="mod_chat_search">메시지와 이름 검색</string>
+    <string name="mod_chat_search_clear">검색어 지우기</string>
+    <string name="mod_chat_none">아직 메시지가 없습니다. 앱에서 이 채널이 열려 있는 동안의 채팅을 여기에 14일 동안 보관합니다.</string>
+    <string name="mod_chat_not_found">일치하는 메시지나 이름이 없습니다.</string>
+    <string name="mod_card_log">관리 기록에서</string>
+    <string name="mod_card_comments">Twitch의 매니저 코멘트</string>
+    <string name="mod_card_twitch_logs">여기서의 메시지와 조치(Twitch 제공)</string>
+    <string name="mod_card_twitch_logs_none">이 채널에서 이 사용자에 대한 기록이 Twitch에 없습니다.</string>
+    <string name="mod_card_logs_failed">Twitch가 자체 기록을 제공하지 않아 이 기기에 보관된 메시지를 표시합니다.</string>
+    <string name="mod_card_logs_login">이 사용자가 여기에 쓴 메시지를 모두 보려면 설정에서 twitch.tv에 로그인하세요. 지금은 이 기기에 보관된 메시지입니다.</string>
+    <string name="mod_held_waiting">AutoMod가 보류함</string>
+    <string name="mod_held_allowed">AutoMod가 보류한 뒤 허용됨</string>
+    <string name="mod_held_allowed_by">AutoMod가 보류, %1$s 님이 허용함</string>
+    <string name="mod_held_denied">AutoMod가 보류한 뒤 거부됨</string>
+    <string name="mod_held_denied_by">AutoMod가 보류, %1$s 님이 거부함</string>
+    <string name="mod_held_expired">AutoMod가 보류한 채 만료됨</string>
+
     <!-- strings_motion.xml -->
     <string name="motion_own_channel">내 채널</string>
     <string name="motion_info_show">방송 정보 표시</string>
@@ -2042,6 +2325,13 @@
     <string name="player_menu">화질 및 플레이어 옵션</string>
     <string name="refresh_stream">방송 새로고침</string>
     <string name="low_latency">짧은 지연 시간</string>
+    <string name="focus_mode">집중 모드</string>
+    <string name="focus_mode_summary">영상과 채팅, 그리고 꼭 필요한 것만 표시합니다. 이벤트 막대, 통계, 팝업, 채팅 안내는 표시되지 않습니다. 플레이어 메뉴에도 있습니다</string>
+    <string name="settings_info_start">채널을 열 때의 방송 정보와 통계</string>
+    <string name="settings_info_start_summary">영상에서 위로 밀면 접힙니다. 더 밀면 이벤트 막대도 사라집니다</string>
+    <string name="fold_start_as_left">마지막 상태 그대로</string>
+    <string name="fold_start_shown">표시</string>
+    <string name="fold_start_folded">접기</string>
     <string name="playback_stats">지연 시간 및 통계 상자</string>
     <string name="lurk_mode">눈팅 모드</string>
     <string name="info_latency">지연 시간</string>
@@ -2627,6 +2917,60 @@
     <string name="stats_clear_text">지금까지 기록한 시청 시간을 모두 삭제할까요? 이를 바탕으로 한 추천도 처음부터 다시 시작됩니다.</string>
     <string name="stats_clear_confirm">지우기</string>
 
+    <!-- strings_streaks.xml -->
+    <string name="streaks_title">연속 시청</string>
+    <string name="streaks_tab_now">지금</string>
+    <string name="streaks_tab_history">기록</string>
+    <plurals name="streaks_active">
+        <item quantity="other">진행 중인 연속 시청</item>
+    </plurals>
+    <string name="streaks_longest_now">현재 최장</string>
+    <string name="streaks_longest_ever">역대 최장</string>
+    <string name="streaks_group_to_watch">시청하면 유지됩니다</string>
+    <string name="streaks_group_safe">최근 방송 시청함</string>
+    <string name="streaks_group_waiting">다음 방송 대기 중</string>
+    <string name="streaks_group_none">현재 연속 시청 없음</string>
+    <plurals name="streaks_best">
+        <item quantity="other">여기 최장 기록: 방송 %1$d회</item>
+    </plurals>
+    <string name="streaks_best_now">지금까지 여기 최장 기록입니다</string>
+    <string name="streaks_none_yet">여기서는 아직 연속 시청을 확인하지 못했습니다</string>
+    <string name="streaks_unknown_channel">알 수 없는 채널</string>
+    <string name="streaks_save">연속 시청 구하기</string>
+    <string name="streaks_watch">방송 보기</string>
+    <string name="streaks_open_channel">채널 열기</string>
+    <plurals name="streaks_event_reached">
+        <item quantity="other">연속 시청 %1$d회 달성</item>
+    </plurals>
+    <plurals name="streaks_event_started">
+        <item quantity="other">새 연속 시청, %1$d회</item>
+    </plurals>
+    <plurals name="streaks_event_missed">
+        <item quantity="other">방송을 놓침, 연속 시청 %1$d회 보류 중</item>
+    </plurals>
+    <string name="streaks_event_missed_unknown">방송을 놓침, 연속 시청 보류 중</string>
+    <plurals name="streaks_event_saved">
+        <item quantity="other">연속 시청 %1$d회를 구함</item>
+    </plurals>
+    <plurals name="streaks_event_ended">
+        <item quantity="other">연속 시청이 %1$d회로 끝남</item>
+    </plurals>
+    <plurals name="streaks_points">
+        <item quantity="other">+%1$d포인트</item>
+    </plurals>
+    <string name="streaks_empty_title">아직 연속 시청이 없습니다</string>
+    <string name="streaks_empty">Twitch에는 연속 시청 목록이 없어서, 앱이 연속 시청을 확인한 채널만 여기에 표시됩니다. 방송을 보거나 채팅 위의 불꽃으로 연속 시청 목록에 추가하세요.</string>
+    <string name="streaks_source">횟수는 Twitch의 정보입니다. Twitch에는 전체 연속 시청 목록이 없어서, 앱이 연속 시청을 확인한 채널만 여기에 표시됩니다.</string>
+    <string name="streaks_no_login">Twitch는 twitch.tv에 로그인한 경우에만 연속 시청을 알려 줍니다. 로그인하지 않으면 앱이 채팅에서 본 것을 표시합니다.</string>
+    <string name="streaks_history_empty">연속 시청에 아직 아무 변화가 없습니다. 늘어나거나, 놓치거나, 구하거나, 끝나면 앱이 기록합니다.</string>
+    <string name="streaks_history_source">이 휴대폰에 보관됩니다. Twitch는 이전 방송을 알려 주지 않으므로 기록은 앱이 각 연속 시청을 처음 확인한 때부터 시작되며, 시각은 앱이 알게 된 때입니다.</string>
+    <string name="streaks_channel_empty">여기 연속 시청에 대한 기록이 아직 없습니다.</string>
+    <string name="streaks_clear">기록 지우기</string>
+    <string name="streaks_clear_text">지금까지의 연속 시청 기록과 최장 기록을 삭제할까요? 연속 시청 자체는 계속됩니다.</string>
+    <string name="streaks_clear_confirm">지우기</string>
+    <string name="streaks_open">진행 상황과 기록</string>
+    <string name="streaks_open_summary">모든 연속 시청의 현재 상태, 최장 기록, 그동안의 변화</string>
+
     <!-- strings_stream.xml -->
     <string name="stream_manager_title">방송 관리자</string>
     <string name="stream_tab_overview">개요</string>
@@ -3028,7 +3372,7 @@
     <string name="update_token_summary">선택사항입니다. GitHub가 확인 횟수를 제한하거나 저장소가 비공개일 때만 필요합니다.</string>
     <string name="update_token_set">저장됨. 이 휴대전화에 암호화되어 있으며 백업에는 포함되지 않습니다.</string>
     <string name="update_token_add">추가</string>
-    <string name="update_token_change">변형</string>
+    <string name="update_token_change">변경</string>
     <string name="update_token_remove">삭제</string>
     <string name="update_token_help">업데이트는 토큰 없이도 작동합니다. 토큰은 내 네트워크에서 확인할 수 있는 GitHub 한도를 높이며, 저장소가 비공개일 때만 꼭 필요합니다. 만드는 방법: github.com › Settings › Developer settings › Fine-grained tokens, 저장소 CyberOwl7/Ultraviolet, 권한 \"Contents: Read-only\". api.github.com에만 전송됩니다.</string>
     <string name="update_fail_needs_token">GitHub에서 출시 버전을 찾지 못했습니다. 저장소가 비공개라면 아래에 GitHub 토큰을 추가하세요.</string>
