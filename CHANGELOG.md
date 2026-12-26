@@ -8,6 +8,12 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.9.4] – 2026-12-26
+
+### Fixed
+- GIFs in chat no longer cover the messages above them: each gets a line as tall as the picture. The same goes for
+  gigantified emotes and the previews of GIF links.
+
 ## [1.9.3] – 2026-12-26
 
 ### Added
