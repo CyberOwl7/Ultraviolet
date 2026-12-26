@@ -15,11 +15,10 @@ import app.ultraviolet.follows.Follows
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.stats.WatchSummary
 import app.ultraviolet.stats.WatchTime
+import app.ultraviolet.streaks.MissedStreamFinder
 import app.ultraviolet.streaks.StreakStatus
 import app.ultraviolet.streaks.WatchStreaks
-import app.ultraviolet.streaks.missedStreamClips
 import app.ultraviolet.streaks.readAfterStream
-import app.ultraviolet.twitch.helix.getVideos
 import app.ultraviolet.ui.video.VideoRoute
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
@@ -83,6 +82,7 @@ class FollowingPageViewModel @Inject constructor(
     private val homePrefs: HomePrefs,
     channelGroups: ChannelGroups,
     private val watchTime: WatchTime,
+    private val missedStreams: MissedStreamFinder,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FollowingPageState())
     /** The page without muted channels (they stay followed on Twitch; MutedChannels). */
@@ -264,49 +264,18 @@ class FollowingPageViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Saving the missed streak in [channelId]: finds the missed stream's past broadcast and opens it (Twitch asks
-     * for 5 minutes of it; the player notes when it has played that long, see WatchStreaks.vodWatched). Without
-     * one, a clip of that stream, watched to its end (Twitch counts one of its clips too).
-     */
+    /** Saving the missed streak in [channelId]: finds what to watch for it and opens it (MissedStreamFinder). */
     fun saveStreak(channelId: String, login: String, name: String, avatarUrl: String) {
         viewModelScope.launch {
-            val session = streaks.session(channelId) ?: return@launch
-            val marked = streaks.prefs.first().channels.any { it.id == channelId }
-            val status = streaks.status(channelId, live = false, marked = marked)
-            val streamId = (status as? StreakStatus.Missed)?.streamId ?: session.streamIds.lastOrNull() ?: return@launch
-            val archives = catching { helix.getVideos(channelId, type = "archive", first = 5).data }.orElse { e ->
-                _message.value = NetworkDiagnostics.explain(context, e)
-                return@launch
+            when (val found = missedStreams.find(channelId, login, name, avatarUrl)) {
+                is MissedStreamFinder.Result.Watch -> {
+                    if (found.clip) _message.value = context.getString(R.string.streak_save_with_clip)
+                    _state.update { it.copy(openVideo = found.route) }
+                }
+                MissedStreamFinder.Result.Nothing -> _message.value = context.getString(R.string.streak_save_no_vod)
+                is MissedStreamFinder.Result.Failed -> _message.value = NetworkDiagnostics.explain(context, found.error)
+                null -> Unit
             }
-            val vod = StreakStatus.pickVod(archives, session.streamIds, session.startMillis)
-            if (vod == null) {
-                saveWithClips(channelId, streamId, session, login, name, avatarUrl)
-                return@launch
-            }
-            streaks.startSaving(channelId, streamId, vod.id)
-            _state.update {
-                it.copy(openVideo = VideoRoute(VideoRoute.KIND_VIDEO, vod.id, login, name, vod.title.ifBlank { vod.id }, vod.createdAt, vod.viewCount, avatarUrl))
-            }
-        }
-    }
-
-    /** No past broadcast of the missed [session]: its clips, the first opened (watched to its end, see VideoPlayerViewModel). */
-    private suspend fun saveWithClips(channelId: String, streamId: String, session: app.ultraviolet.streaks.StreakSession, login: String, name: String, avatarUrl: String) {
-        // Only a clip of that stream counts (see StreakStatus.pickClips).
-        val clips = catching { missedStreamClips(helix, channelId, session, streaks.sawOffline(channelId, session)) }.orElse { e ->
-            _message.value = NetworkDiagnostics.explain(context, e)
-            return
-        }
-        val first = clips.firstOrNull()
-        if (first == null) {
-            _message.value = context.getString(R.string.streak_save_no_vod)
-            return
-        }
-        streaks.startSaving(channelId, streamId, app.ultraviolet.streaks.SaveTarget.Clips(clips.map { it.id }).encode())
-        _message.value = context.getString(R.string.streak_save_with_clip)
-        _state.update {
-            it.copy(openVideo = VideoRoute(VideoRoute.KIND_CLIP, first.id, login, name, first.title.ifBlank { first.id }, first.createdAt, first.viewCount, avatarUrl))
         }
     }
 

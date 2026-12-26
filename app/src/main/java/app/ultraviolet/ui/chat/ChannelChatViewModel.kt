@@ -238,6 +238,8 @@ class ChannelChatViewModel @Inject constructor(
 
     val prefs: StateFlow<ChatDisplayPrefs> = display.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, ChatDisplayPrefs())
     private val _channel = MutableStateFlow<User?>(null)
+    /** Null until the channel is looked up. */
+    val channelId: String? get() = _channel.value?.id
 
     private val _channels = MutableStateFlow<Map<String, ChatChannelTag>>(emptyMap())
     /** Channel ID -> name and avatar of every channel chat may name (this one, Shared Chat partners). */
