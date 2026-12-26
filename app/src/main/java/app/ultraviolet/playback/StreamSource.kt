@@ -21,6 +21,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** A line for the chat about how the stream is played (e.g. through the proxy, or ad-free). */
 data class StreamNote(val text: String, val important: Boolean = false, val action: NoteAction? = null)
 
+/**
+ * The [notes] worth telling: problems always. How the stream plays otherwise is said on opening a channel only [onJoin];
+ * after that when it isn't what it was [before] (null: this is the first time), unless in [focus].
+ */
+internal fun notesToTell(notes: List<StreamNote>, before: Set<String>?, onJoin: Boolean, focus: Boolean): List<StreamNote> =
+    notes.filter { it.important || (!focus && (onJoin || (before != null && it.text !in before))) }
+
 /** A button a stream note offers under its text in chat. */
 enum class NoteAction {
     /** Log in again in the app, which renews the twitch.tv web login too (single login). */

@@ -59,6 +59,16 @@ data class ChatDisplayPrefs(
     val modEvents: Boolean = true,
     /** The user's own channel points as they are earned, in chat. */
     val pointsEvents: Boolean = true,
+    /** Subs, gifts, raids and the like (announcements stay, and what someone wrote with theirs). */
+    val chatNotices: Boolean = true,
+    /** Channel point rewards and power-ups redeemed without a message. */
+    val redemptionLines: Boolean = true,
+    /** "Joining chat", "Connected to chat" and how the stream plays, each time a channel opens. Off: only what changed since. */
+    val joinNotes: Boolean = false,
+    /** The connection going and coming back while in a chat. */
+    val connectionNotes: Boolean = true,
+    /** The chat's modes, Shared Chat, chat cleared. */
+    val roomNotes: Boolean = true,
     /** The keyboard stays open after sending a message, ready for the next (off: it closes). */
     val keepKeyboardAfterSend: Boolean = true,
     /** Claim the channel points bonus chest automatically while watching (needs the twitch.tv login). Off by default. */
@@ -91,7 +101,14 @@ data class ChatDisplayPrefs(
             NoticeCategory.Group.CHANNEL.takeIf { !channelEvents },
             NoticeCategory.Group.MODERATION.takeIf { !modEvents },
             NoticeCategory.Group.POINTS.takeIf { !pointsEvents },
+            NoticeCategory.Group.CHAT.takeIf { !chatNotices },
         )
+
+    /** Focus (the player's menu): messages and announcements, problems and answers to what the user does. */
+    fun focused() = copy(
+        liveEventCards = false, channelEvents = false, modEvents = false, pointsEvents = false, chatNotices = false,
+        redemptionLines = false, joinNotes = false, connectionNotes = false, roomNotes = false,
+    )
 }
 
 @Singleton
@@ -109,6 +126,11 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     private val channelEventsKey = booleanPreferencesKey("channel_events")
     private val modEventsKey = booleanPreferencesKey("mod_events")
     private val pointsEventsKey = booleanPreferencesKey("points_events")
+    private val chatNoticesKey = booleanPreferencesKey("chat_notices")
+    private val redemptionLinesKey = booleanPreferencesKey("redemption_lines")
+    private val joinNotesKey = booleanPreferencesKey("join_notes")
+    private val connectionNotesKey = booleanPreferencesKey("connection_notes")
+    private val roomNotesKey = booleanPreferencesKey("room_notes")
     private val keepKeyboardKey = booleanPreferencesKey("keep_keyboard_after_send")
     private val meStyleKey = stringPreferencesKey("me_style")
     private val autoClaimKey = booleanPreferencesKey("auto_claim")
@@ -137,6 +159,11 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
             channelEvents = p[channelEventsKey] ?: d.channelEvents,
             modEvents = p[modEventsKey] ?: d.modEvents,
             pointsEvents = p[pointsEventsKey] ?: d.pointsEvents,
+            chatNotices = p[chatNoticesKey] ?: d.chatNotices,
+            redemptionLines = p[redemptionLinesKey] ?: d.redemptionLines,
+            joinNotes = p[joinNotesKey] ?: d.joinNotes,
+            connectionNotes = p[connectionNotesKey] ?: d.connectionNotes,
+            roomNotes = p[roomNotesKey] ?: d.roomNotes,
             keepKeyboardAfterSend = p[keepKeyboardKey] ?: d.keepKeyboardAfterSend,
             autoClaim = p[autoClaimKey] ?: d.autoClaim,
             claimOnPage = p[claimOnPageKey] ?: d.claimOnPage,
@@ -160,6 +187,11 @@ class ChatDisplaySettings @Inject constructor(@ApplicationContext private val co
     suspend fun setChannelEvents(on: Boolean) = context.chatDisplay.edit { it[channelEventsKey] = on }
     suspend fun setModEvents(on: Boolean) = context.chatDisplay.edit { it[modEventsKey] = on }
     suspend fun setPointsEvents(on: Boolean) = context.chatDisplay.edit { it[pointsEventsKey] = on }
+    suspend fun setChatNotices(on: Boolean) = context.chatDisplay.edit { it[chatNoticesKey] = on }
+    suspend fun setRedemptionLines(on: Boolean) = context.chatDisplay.edit { it[redemptionLinesKey] = on }
+    suspend fun setJoinNotes(on: Boolean) = context.chatDisplay.edit { it[joinNotesKey] = on }
+    suspend fun setConnectionNotes(on: Boolean) = context.chatDisplay.edit { it[connectionNotesKey] = on }
+    suspend fun setRoomNotes(on: Boolean) = context.chatDisplay.edit { it[roomNotesKey] = on }
     suspend fun setKeepKeyboardAfterSend(on: Boolean) = context.chatDisplay.edit { it[keepKeyboardKey] = on }
     suspend fun setMeStyle(style: MeStyle) = context.chatDisplay.edit { it[meStyleKey] = style.name }
     suspend fun setAutoClaim(on: Boolean) = context.chatDisplay.edit { it[autoClaimKey] = on }

@@ -1,5 +1,7 @@
 package app.ultraviolet.ui.channel
 
+import androidx.compose.runtime.rememberUpdatedState
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,30 +56,42 @@ import app.ultraviolet.ui.common.uptime
 import coil3.compose.AsyncImage
 
 /**
- * Portrait: the stream info between player and chat ([content]: title, extras row, info boxes), folded away by a
- * swipe up (chat gets the room) and back by a swipe down, following the finger. Folded, a thin [peek] strip stays
- * (the title on one line and a grabber) so it can be found, tapped or pulled down again.
+ * A part between the player and the chat ([content]: the stream info with title, extras row and info boxes; the event bars),
+ * folded away by a swipe up (chat gets the room) and back by a swipe down, following the finger. Folded, a thin [peek]
+ * strip stays (with a grabber) so it can be found, tapped or pulled down again.
  */
 @Composable
-fun CollapsibleStreamInfo(
-    state: StreamInfoState,
+fun Foldable(
+    state: FoldState,
+    /** What a swipe on it moves: this one first. */
+    drag: FoldDrag,
     peek: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Off: swipes on it belong to what is around it (a list that scrolls). */
+    swipes: Boolean = true,
+    /** How much of the peek there is (0..1). */
+    peekShown: () -> Float = { 1f },
     content: @Composable () -> Unit,
 ) {
     val fling = with(LocalDensity.current) { InfoSwipe.FLING_DP_PER_S.dp.toPx() }
-    val drag = rememberDraggableState { state.dragBy(it) }
+    val latest by rememberUpdatedState(drag)
+    val dragged = rememberDraggableState { latest.dragBy(it) }
     Layout(
         contents = listOf(content, peek),
         modifier = modifier
             .clipToBounds()
-            .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> state.settle(velocity, fling) }),
+            .draggable(
+                dragged, Orientation.Vertical, enabled = swipes,
+                onDragStarted = { latest.start() },
+                onDragStopped = { velocity -> latest.settle(velocity, fling) },
+            ),
     ) { (contentParts, peekParts), constraints ->
         val loose = Constraints(minWidth = constraints.minWidth, maxWidth = constraints.maxWidth)
         val shown = contentParts.map { it.measure(loose) }
         val folded = peekParts.map { it.measure(loose) }
         val full = shown.maxOfOrNull { it.height } ?: 0
-        val peekHeight = folded.maxOfOrNull { it.height } ?: 0
+        // Nothing in it now: no peek either.
+        val peekHeight = if (full == 0) 0 else ((folded.maxOfOrNull { it.height } ?: 0) * peekShown()).roundToInt()
         state.range = (full - peekHeight).toFloat()
         // Read here (layout and placement), so following the finger re-lays out without recomposing.
         val f = state.fraction
@@ -86,10 +100,26 @@ fun CollapsibleStreamInfo(
         layout(width, height) {
             // Unplaced parts take no touches and aren't read out: only what can be seen is there.
             if (f > 0f) shown.forEach { it.placeWithLayer(0, height - full) { alpha = f } }
-            if (f < 1f) folded.forEach { it.placeWithLayer(0, 0) { alpha = 1f - f } }
+            if (f < 1f && peekHeight > 0) folded.forEach { it.placeWithLayer(0, 0) { alpha = 1f - f } }
         }
     }
 }
+
+/** The folded event bars: a thin strip with a grabber; a tap unfolds them. */
+@Composable
+fun EventBarsPeek(onExpand: () -> Unit) {
+    val label = stringResource(R.string.events_unfold)
+    Box(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onExpand).semantics { contentDescription = label }.padding(vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) { Grabber() }
+}
+
+@Composable
+private fun Grabber(modifier: Modifier = Modifier) = Box(
+    modifier.width(32.dp).height(3.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+)
 
 /** The folded info: the title on one line with a grabber; a tap unfolds it. */
 @Composable
@@ -100,10 +130,7 @@ fun StreamInfoPeek(title: String, onExpand: () -> Unit) {
             .clickable(onClick = onExpand).semantics { contentDescription = label }
             .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
     ) {
-        Box(
-            Modifier.align(Alignment.CenterHorizontally).width(32.dp).height(3.dp).clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
-        )
+        Grabber(Modifier.align(Alignment.CenterHorizontally))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,

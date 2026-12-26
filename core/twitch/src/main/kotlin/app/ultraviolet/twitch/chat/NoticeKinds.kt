@@ -71,7 +71,7 @@ enum class NoticeCategory {
             else -> Group.CHAT
         }
 
-    /** What Settings › Chat can leave out of the chat, a switch each ([CHAT]: always there, as on Twitch). */
+    /** What Settings › Chat can leave out of the chat, a switch each ([CHAT]: but for announcements). */
     enum class Group {
         CHAT,
         /** Shown as a banner too. */

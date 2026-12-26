@@ -1,5 +1,10 @@
 package app.ultraviolet.ui.channel
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ultraviolet.settings.FoldPart
+import app.ultraviolet.settings.PanelFolds
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -30,6 +35,8 @@ import kotlin.math.sign
 /**
  * The rules of the stream-info swipes, kept pure for tests.
  *
+ * - In two steps ([foldTwoSteps]): what the swipe is on (the stream info, or the event bars over the chat) goes first; the
+ *   same swipe carried on takes the other as well, and the other way round for getting them back.
  * - On the info block (portrait): up hides it, down shows it; it follows the finger and settles at the nearer end,
  *   or in the direction of a flick faster than [FLING_DP_PER_S].
  * - On the player (portrait and landscape): up hides the info; down pulls the screen into the mini player
@@ -55,7 +62,7 @@ object InfoSwipe {
 
     /**
      * What a vertical swipe on the player moves, from its first direction ([dy] < 0 = up). [infoFraction]: how far
-     * the info is shown (0..1), null where there is no info to move.
+     * the info (or the event bars, whichever has further to go) is shown (0..1), null where there is nothing to move.
      */
     fun target(dy: Float, infoFraction: Float?, canMinimize: Boolean): Target = when {
         dy < 0f -> if (infoFraction != null && infoFraction > 0f) Target.Info else Target.None
@@ -75,18 +82,32 @@ object InfoSwipe {
     }
 }
 
+/** Where the finger has moved the two parts of a [FoldDrag] to. [moved]: its way, kept within what there is to move. */
+internal data class FoldedTo(val near: Float, val far: Float, val moved: Float)
+
 /**
- * Whether the stream info is shown for the rest of the app's run, per orientation: the next channel opens the way
- * the last one was left.
+ * The two steps of a fold swipe: the finger moves the part at hand first, and once that is all folded (or shown) and it
+ * goes on, past a little [notch] that makes the first step easy to stop at, the other one. Back the same way.
+ * [nearFrom], [farFrom]: how far each was shown when the finger came down; the ranges are their heights (0: not there).
  */
-object StreamInfoMemory {
-    @Volatile var portraitShown = true
-    @Volatile var landscapeShown = true
+internal fun foldTwoSteps(moved: Float, nearFrom: Float, nearRange: Float, farFrom: Float, farRange: Float, notch: Float): FoldedTo {
+    val way = sign(moved)
+    fun left(from: Float, range: Float) = (if (moved < 0) from else 1f - from) * range
+    val first = left(nearFrom, nearRange)
+    val second = left(farFrom, farRange)
+    val gap = if (first > 0f && second > 0f) notch else 0f
+    val far = (abs(moved) - first - gap).coerceIn(0f, second)
+    val near = abs(moved).coerceAtMost(first)
+    return FoldedTo(
+        near = if (nearRange > 0f) (nearFrom + way * near / nearRange).coerceIn(0f, 1f) else nearFrom,
+        far = if (farRange > 0f) (farFrom + way * far / farRange).coerceIn(0f, 1f) else farFrom,
+        moved = way * abs(moved).coerceAtMost(first + gap + second),
+    )
 }
 
-/** How far the stream info is shown (0 = hidden, 1 = shown), following the finger, then settling with a spring. */
+/** How far one part (the stream info, the event bars) is shown (0 = folded, 1 = shown), following the finger, then settling with a spring. */
 @Stable
-class StreamInfoState internal constructor(
+class FoldState internal constructor(
     private val scope: CoroutineScope,
     shown: Boolean,
     private val onSettle: (Boolean) -> Unit,
@@ -94,20 +115,20 @@ class StreamInfoState internal constructor(
     var fraction by mutableFloatStateOf(if (shown) 1f else 0f)
         private set
 
-    /** Pixels of drag from hidden to fully shown (the layout sets it from the measured height). */
-    var range: Float = 1f
+    /** Pixels from folded to fully shown (the layout sets it from the measured height); 0 with nothing to show. */
+    var range: Float = 0f
         internal set(value) {
-            field = value.coerceAtLeast(1f)
+            field = value.coerceAtLeast(0f)
         }
 
     private var settling: Job? = null
 
-    fun dragBy(dy: Float) {
+    internal fun moveTo(to: Float) {
         settling?.cancel()
-        fraction = (fraction + dy / range).coerceIn(0f, 1f)
+        fraction = to
     }
 
-    fun settle(velocityY: Float, flingThreshold: Float) =
+    internal fun settle(velocityY: Float, flingThreshold: Float) =
         animateTo(InfoSwipe.settle(fraction, velocityY, flingThreshold), velocityY)
 
     fun animateTo(show: Boolean, velocityY: Float = 0f) {
@@ -115,31 +136,78 @@ class StreamInfoState internal constructor(
         settling?.cancel()
         settling = scope.launch {
             // No bounce, about 250 ms; jumps to the end with animations turned off (Compose's duration scale).
-            animate(fraction, if (show) 1f else 0f, initialVelocity = velocityY / range, animationSpec = spring(dampingRatio = 1f, stiffness = 500f)) { v, _ ->
+            animate(fraction, if (show) 1f else 0f, initialVelocity = velocityY / range.coerceAtLeast(1f), animationSpec = spring(dampingRatio = 1f, stiffness = 500f)) { v, _ ->
                 fraction = v
             }
         }
     }
 }
 
-@Composable
-fun rememberStreamInfoState(landscape: Boolean): StreamInfoState {
-    val scope = rememberCoroutineScope()
-    return remember(landscape) {
-        val shown = if (landscape) StreamInfoMemory.landscapeShown else StreamInfoMemory.portraitShown
-        StreamInfoState(scope, shown) { if (landscape) StreamInfoMemory.landscapeShown = it else StreamInfoMemory.portraitShown = it }
+/** One finger folding [near], then [far] ([foldTwoSteps]). */
+@Stable
+class FoldDrag(private val near: FoldState, private val far: FoldState?, private val notch: Float) {
+    private var nearFrom = 0f
+    private var farFrom = 0f
+    private var moved = 0f
+
+    private val parts get() = listOfNotNull(near, far).filter { it.range > 0f }
+    /** How far the part shown most, and the one shown least, is; null with nothing to fold. */
+    internal val most: Float? get() = parts.maxOfOrNull { it.fraction }
+    internal val least: Float? get() = parts.minOfOrNull { it.fraction }
+
+    fun start() {
+        near.moveTo(near.fraction) // held where it is
+        nearFrom = near.fraction
+        farFrom = far?.fraction ?: 0f
+        moved = 0f
     }
+
+    fun dragBy(dy: Float) {
+        val to = foldTwoSteps(moved + dy, nearFrom, near.range, farFrom, far?.range ?: 0f, notch)
+        moved = to.moved
+        near.moveTo(to.near)
+        if (far != null && to.far != far.fraction) far.moveTo(to.far)
+    }
+
+    /** Let go: each goes to its nearer end, the one the finger was on also by a flick. */
+    fun settle(velocityY: Float, flingThreshold: Float) {
+        val onFar = far != null && far.range > 0f && far.fraction != farFrom
+        if (onFar) far.settle(velocityY, flingThreshold)
+        near.settle(if (onFar) 0f else velocityY, flingThreshold)
+    }
+}
+
+/** The fold of [part] in [channel]'s screen. In [focus] it starts folded, and what is done to it then isn't remembered. */
+@Composable
+fun rememberFoldState(part: FoldPart, channel: String, folds: PanelFolds, focus: Boolean): FoldState {
+    val scope = rememberCoroutineScope()
+    val stored by folds.stored.collectAsStateWithLifecycle()
+    val read = stored != null
+    val focused by rememberUpdatedState(focus)
+    val state = remember(part, channel, folds, read) {
+        FoldState(scope, shown = !focus && folds.isShown(part, channel)) { if (!focused) folds.left(part, channel, it) }
+    }
+    var was by remember(state) { mutableStateOf(focus) }
+    LaunchedEffect(state, focus) {
+        if (was == focus) return@LaunchedEffect
+        was = focus
+        state.animateTo(!focus && folds.isShown(part, channel))
+    }
+    return state
 }
 
 /** What a vertical swipe on the player can move; read when each swipe starts. */
 @Stable
 class PlayerSwipes internal constructor(
-    private val info: () -> StreamInfoState?,
+    private val info: () -> FoldDrag?,
     private val minimize: MinimizeState,
     private val canMinimize: () -> Boolean,
     private val onMinimize: () -> Unit,
 ) {
-    internal fun start(dy: Float): InfoSwipe.Target = InfoSwipe.target(dy, info()?.fraction, canMinimize())
+    internal fun start(dy: Float): InfoSwipe.Target {
+        val fold = info()
+        return InfoSwipe.target(dy, if (dy < 0f) fold?.most else fold?.least, canMinimize()).also { if (it == InfoSwipe.Target.Info) fold?.start() }
+    }
 
     /** The player, to place the finger on the channel screen. */
     internal var player: LayoutCoordinates? = null
@@ -168,10 +236,10 @@ class PlayerSwipes internal constructor(
     }
 }
 
-/** [info]: the stream info the player's swipes show and hide (null: none, e.g. while lurking). */
+/** [info]: what the player's swipes fold away, the stream info and then the event bars (null: nothing). */
 @Composable
 fun rememberPlayerSwipes(
-    info: StreamInfoState?,
+    info: FoldDrag?,
     minimize: MinimizeState,
     canMinimize: Boolean,
     onMinimize: () -> Unit,

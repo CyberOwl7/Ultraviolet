@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.live
 
+import app.ultraviolet.events.EventPrefs
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,6 +36,14 @@ import javax.inject.Inject
 /** A live event over a viewer's chat. Keys match the own-channel banners ("poll:<id>", ...) so dismissals carry over. */
 sealed interface LiveBanner {
     val key: String
+
+    /** The switch in Settings › Live events that it goes by. */
+    val kind: EventPrefs.Kind
+        get() = when (this) {
+            is PollBanner, is PredictionBanner -> EventPrefs.Kind.Polls
+            is HypeTrainBanner, is ApproachingBanner -> EventPrefs.Kind.Trains
+            is PinBanner -> EventPrefs.Kind.Pins
+        }
 
     data class PollBanner(val poll: Poll) : LiveBanner {
         override val key get() = "poll:" + poll.id
@@ -72,12 +81,13 @@ class LiveBannersViewModel @Inject constructor(
     private val session: SessionStore,
     private val modRoles: ModRoles,
     private val dismissed: DismissedBanners,
+    eventPrefs: EventPrefs,
 ) : ViewModel() {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val state = LiveBannerState(viewModelScope)
 
-    val banners: StateFlow<List<LiveBanner>> = combine(state.current, dismissed.version) { list, _ ->
-        list.filter { it.key !in dismissed }
+    val banners: StateFlow<List<LiveBanner>> = combine(state.current, dismissed.version, eventPrefs.shown) { list, _, kinds ->
+        list.filter { it.key !in dismissed && it.kind in kinds }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Reward names and costs learned from redemptions (for messages sent with a reward). */

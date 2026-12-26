@@ -1,5 +1,8 @@
 package app.ultraviolet.ui.settings
 
+import app.ultraviolet.settings.FoldStart
+import app.ultraviolet.settings.PanelFolds
+import kotlinx.coroutines.flow.map
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,6 +31,7 @@ class SettingsViewModel @Inject constructor(
     private val webLogin: WebLoginStore,
     private val playbackSettings: PlaybackSettings,
     private val notificationPrefs: NotificationPrefs,
+    private val folds: PanelFolds,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     val webLoginName: StateFlow<String?> = webLogin.login
@@ -58,6 +62,10 @@ class SettingsViewModel @Inject constructor(
     val playback = playbackSettings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackPrefs())
     fun setLowLatency(on: Boolean) = viewModelScope.launch { playbackSettings.setLowLatency(on) }
     fun setCatchUpSpeed(speed: Float) = viewModelScope.launch { playbackSettings.setCatchUpSpeed(speed) }
+    fun setFocus(on: Boolean) = viewModelScope.launch { playbackSettings.setFocus(on) }
+    /** How the stream info and stats are when a channel opens. */
+    val infoStart = folds.stored.map { it?.info ?: FoldStart.AsLeft }.stateIn(viewModelScope, SharingStarted.Eagerly, FoldStart.AsLeft)
+    fun setInfoStart(start: FoldStart) = viewModelScope.launch { folds.setInfo(start) }
     fun setShowStats(on: Boolean) = viewModelScope.launch { playbackSettings.setShowStats(on) }
     fun setMiniPlayer(on: Boolean) = viewModelScope.launch { playbackSettings.setMiniPlayer(on) }
     fun setPauseForOtherAudio(on: Boolean) = viewModelScope.launch { playbackSettings.setPauseForOtherAudio(on) }

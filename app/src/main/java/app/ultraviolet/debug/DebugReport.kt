@@ -79,7 +79,7 @@ class DebugReport @Inject constructor(
                 "restore muted sound: ${settings.restoreMutedSound.first()}, " +
                 "support mode channels: ${settings.supportedChannels.first().size}",
             "Proxy: enabled ${proxy.enabled}, risk accepted ${proxy.riskAccepted}, address set ${proxy.template.isNotBlank()}",
-            "Low latency ${p.lowLatency}, catch-up ${p.catchUpSpeed}x, stats ${p.showStats}, mini player ${p.miniPlayer}, lurk folds ${p.lurkCollapses}",
+            "Low latency ${p.lowLatency}, catch-up ${p.catchUpSpeed}x, stats ${p.showStats}, focus ${p.focus}, mini player ${p.miniPlayer}, lurk folds ${p.lurkCollapses}",
             "Emotes: ${settings.emoteProviders.first().joinToString { it.name }}",
             "Go-live notifications: ${settings.goLiveNotifications.first()}, every ${n.intervalMinutes} min, quiet hours ${n.quietMode}" +
                 (if (n.quietMode != QuietMode.Off) " ${QuietHours.format(n.quietStart)}-${QuietHours.format(n.quietEnd)}" else "") + ", muted channels ${n.muted.size}",
