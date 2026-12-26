@@ -15,7 +15,6 @@ import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.ui.common.NetworkDiagnostics
-import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.video.VideoRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -109,11 +108,10 @@ class WatchStreaksViewModel @Inject constructor(
         val marked = streaks.prefs.first().channels.map { it.id }.toSet()
         val counted = known.filter { it.count != null }.map { it.channelId }.toSet()
         // As the Following page does: the stream a status is about has to be noted first.
-        streams.filter { it.userId in counted || it.userId in marked }
-            .forEach { streaks.sawLive(it.userId, it.id, epochMillis(it.startedAt) ?: 0L) }
+        streaks.sawLive(streams.filter { it.userId in counted || it.userId in marked })
         val liveNow = streams.map { it.userId }.toSet()
         val sessions = streaks.sessions(ids).filter { (id, session) -> id !in liveNow && now - session.lastSeenMillis < StreakStatus.RECOVERY_MS }
-        sessions.forEach { (id, session) -> streaks.sawOffline(id, session) }
+        streaks.sawOffline(sessions)
         live.value = liveNow
         // Only the pictures and newer names are missing without it.
         catching { directory.usersById(ids) }.onSuccess { users ->

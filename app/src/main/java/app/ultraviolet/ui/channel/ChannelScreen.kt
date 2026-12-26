@@ -211,7 +211,7 @@ fun ChannelScreen(
     }
     BackHandler(enabled = canMinimize && (uiPrefs.playerBack == PlayerBackAction.Pip || uiPrefs.playerBack == PlayerBackAction.Background)) {
         // PiP isn't offered while lurking muted (unless Settings says so): out of the app without a window then.
-        if (uiPrefs.playerBack == PlayerBackAction.Pip && pipAllowed) pip?.enter()
+        if (uiPrefs.playerBack == PlayerBackAction.Pip && pipAllowed) pip.enter()
         else if (pip != null) pip.leaveWithoutPip() else activity?.moveTaskToBack(true)
     }
     BackHandler(enabled = canMinimize && uiPrefs.playerBack == PlayerBackAction.Close) {

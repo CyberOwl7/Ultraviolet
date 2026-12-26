@@ -70,7 +70,7 @@ sealed interface StreakStatus {
             // Start unknown: a bonus within KEPT_FOR_MS of the last sighting may be this stream's (as reminderFor).
             val start = if (session.startMillis > 0) session.startMillis else session.lastSeenMillis - KnownStreak.KEPT_FOR_MS
             // The count went up (a drop, e.g. to 0, is no proof of anything); an older build's record has no previous value.
-            val rose = knownCount != null && (countState?.prevCount?.let { knownCount > it } ?: true)
+            val rose = knownCount != null && (countState.prevCount?.let { knownCount > it } ?: true)
             // When the count before a rise during the stream was last read (null: no such rise).
             val riseFromReadAt = countState?.takeIf { rose && it.sinceMillis >= start }?.prevReadAtMillis
             val confirmed = (keptAtMillis != null && keptAtMillis >= start) || (riseFromReadAt != null && riseFromReadAt >= start)
@@ -91,7 +91,7 @@ sealed interface StreakStatus {
             val count = after?.takeIf { outcome == AfterStream.Outcome.Suspended }?.all ?: knownCount
             return when {
                 confirmed -> Kept(knownCount)
-                outcome == AfterStream.Outcome.Intact -> Kept(after?.active)
+                outcome == AfterStream.Outcome.Intact -> Kept(after.active)
                 outcome == AfterStream.Outcome.Lost -> null // nothing left to save
                 watchedHere && outcome == null -> Unconfirmed(knownCount) // suspended: the watch here didn't count
                 count != null && count < MIN_RECOVERABLE -> null // too short for Twitch to save

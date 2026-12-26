@@ -97,7 +97,7 @@ fun BitsSheet(
                 supportingText = if (short || ui.bits == null) {
                     {
                         Text(
-                            if (short) stringResource(R.string.bits_need_more, compactCount(ui.bits ?: 0L))
+                            if (short) stringResource(R.string.bits_need_more, compactCount(ui.bits))
                             else stringResource(R.string.bits_balance_unknown),
                         )
                     }
