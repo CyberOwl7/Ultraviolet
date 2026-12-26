@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_changelog">Changelog</string>
+    <string name="settings_page_changelog_summary">What\'s new in each version</string>
+    <string name="changelog_installed">Installed</string>
+    <!-- Changes in a build made between two releases. %1$s: the last version. -->
+    <string name="changelog_since">Since %1$s</string>
+    <!-- %1$s: the installed version, which went out without a list of its own. -->
+    <string name="changelog_no_notes">You have %1$s, which has no notes of its own.</string>
+    <string name="changelog_show">Show changes</string>
+    <string name="changelog_hide">Hide changes</string>
+    <string name="changelog_added">Added</string>
+    <string name="changelog_changed">Changed</string>
+    <string name="changelog_removed">Removed</string>
+    <string name="changelog_fixed">Fixed</string>
+    <string name="changelog_security">Security</string>
+</resources>

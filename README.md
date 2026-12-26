@@ -200,7 +200,8 @@ In channels you moderate (or your own):
 - **Continue without login:** watch, read chat and browse without a Twitch account.
 
 The full, detailed description of every feature (and how it works under the hood) is in
-[docs/FEATURES.md](docs/FEATURES.md). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+[docs/FEATURES.md](docs/FEATURES.md). What changed in each version is in
+[CHANGELOG.md](CHANGELOG.md), and in the app under *Settings › Changelog*.
 
 ---
 

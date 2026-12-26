@@ -113,6 +113,35 @@ android {
     }
 }
 
+// ---- The changelog in the app (Settings › Changelog, update/Changelog.kt) ----------------------------------
+/** CHANGELOG.md with the fragments of changelog.d/ under [Unreleased], so a build between releases lists its changes too. */
+abstract class PackageChangelog : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val changelog: RegularFileProperty
+
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val fragments: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        val heading = "## [Unreleased]"
+        val (before, after) = changelog.get().asFile.readText().split(heading, limit = 2).also {
+            require(it.size == 2) { "CHANGELOG.md has no \"$heading\" heading" }
+        }
+        val pending = fragments.files.sortedBy { it.name }.joinToString("\n\n") { it.readText() }
+        assets.get().file("changelog.md").asFile.writeText("$before$heading\n\n$pending\n$after")
+    }
+}
+
+val packageChangelog = tasks.register<PackageChangelog>("packageChangelog") {
+    changelog = rootProject.layout.projectDirectory.file("CHANGELOG.md")
+    fragments.from(rootProject.fileTree("changelog.d") { include("*.md"); exclude("README.md") })
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(packageChangelog, PackageChangelog::assets) }
+
 // Room's schema history (app/schemas), committed so database migrations can be checked against it.
 room {
     schemaDirectory("$projectDir/schemas")

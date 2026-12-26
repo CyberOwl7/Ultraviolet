@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.DataSaverOn
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
@@ -43,6 +44,7 @@ enum class SettingsPage(val icon: ImageVector, @StringRes val title: Int, @Strin
     CreatorSupport(Icons.Default.VolunteerActivism, R.string.settings_page_creator, R.string.settings_page_creator_summary, SettingsGroup.Streamers),
     Appearance(Icons.Default.Palette, R.string.settings_page_appearance, R.string.settings_page_appearance_summary, SettingsGroup.App),
     Updates(Icons.Default.SystemUpdate, R.string.settings_page_updates, R.string.settings_page_updates_summary, SettingsGroup.App),
+    Changelog(Icons.Default.NewReleases, R.string.settings_page_changelog, R.string.settings_page_changelog_summary, SettingsGroup.App),
     Backup(Icons.Default.SettingsBackupRestore, R.string.settings_page_backup, R.string.settings_page_backup_summary, SettingsGroup.App),
     Scripts(Icons.Default.Code, R.string.settings_page_scripts, R.string.settings_page_scripts_summary, SettingsGroup.Advanced),
     Experimental(Icons.Default.Science, R.string.settings_page_experimental, R.string.settings_page_experimental_summary, SettingsGroup.Advanced),
