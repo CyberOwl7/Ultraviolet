@@ -2461,7 +2461,6 @@
     <string name="relogin_note_action">Neu anmelden</string>
     <string name="relogin_web_expired_banner">Deine twitch.tv-Anmeldung ist abgelaufen, Turbo, Abos, Bits und Folgen funktionieren daher nicht. Tippe, um dich neu anzumelden.</string>
     <string name="streak_chip_kept_now">Streak gehalten! %1$s</string>
-    <string name="relogin_other_account">Das ist ein anderes Konto. Zum Wechseln melde dich zuerst von %1$s ab (Menü › Abmelden) und dann mit dem anderen an.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Belohnungen</string>

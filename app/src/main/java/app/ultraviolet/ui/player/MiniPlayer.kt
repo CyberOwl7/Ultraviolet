@@ -57,6 +57,21 @@ import androidx.compose.runtime.remember
 import app.ultraviolet.ui.common.Avatar
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.Dp
+import app.ultraviolet.ui.common.clock
+import app.ultraviolet.ui.common.rememberNow
+import app.ultraviolet.ui.live.MiniRaid
+import app.ultraviolet.ui.live.RaidPipNote
+import app.ultraviolet.ui.live.StreamLive
 import app.ultraviolet.R
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.playback.PlayerCommand
@@ -146,6 +161,8 @@ fun MiniPlayer(
     inPip: Boolean = false,
     /** The stream's ad break: while it is cut out (nothing fills it), the mini player says so instead of freezing. */
     adBreak: app.ultraviolet.playback.AdBreak? = null,
+    /** A raid out of the channel: a row on top of the window, a line in the PiP window. */
+    raid: MiniRaid? = null,
 ) {
     val pip = LocalPip.current
     // One surface for the mini window and the PiP window: moved, not recreated, when PiP starts or ends.
@@ -155,7 +172,10 @@ fun MiniPlayer(
         }
     }
     if (inPip) {
-        Box(modifier.fillMaxSize().background(Color.Black)) { video(Modifier.fillMaxSize(), true) }
+        Box(modifier.fillMaxSize().background(Color.Black)) {
+            video(Modifier.fillMaxSize(), true)
+            RaidPipNote(raid?.raid, Modifier.align(Alignment.BottomCenter))
+        }
         return
     }
     val ui = rememberPlayerUiState(player)
@@ -169,7 +189,11 @@ fun MiniPlayer(
         .let { cut -> cut.takeIf { adStall(waiting = cut != null, buffering = ui.buffering) } }
     BoxWithConstraints(modifier.fillMaxSize().navigationBarsPadding().padding(MiniDock.PAD)) {
         val width = if (compact) MiniDock.COMPACT_WIDTH else MiniDock.WIDTH
-        val height = if (compact) MiniDock.COMPACT_HEIGHT else width * 9f / 16f + MiniDock.BAR
+        // Opens once the window is there: until then it has the size the channel screen shrinks to (MiniDock.bounds).
+        var raidOpen by remember { mutableStateOf(false) }
+        LaunchedEffect(raid != null) { raidOpen = raid != null }
+        val raidRoom by animateDpAsState(if (raidOpen) RAID_ROW else 0.dp, Motion.move(), label = "miniRaid")
+        val height = (if (compact) MiniDock.COMPACT_HEIGHT else width * 9f / 16f + MiniDock.BAR) + raidRoom
         val freeX = with(density) { (maxWidth - width).toPx() }.coerceAtLeast(0f)
         val freeY = with(density) { (maxHeight - height).toPx() }.coerceAtLeast(0f)
         val windowWidth = with(density) { width.toPx() }
@@ -177,6 +201,8 @@ fun MiniPlayer(
         val scope = rememberCoroutineScope()
         val back = remember { arrayOfNulls<Job>(1) }
         val latestClose by rememberUpdatedState(onClose)
+        // (Not a key of the gesture: the raid's row coming in would take the window out of the finger's hold.)
+        val latestFreeY by rememberUpdatedState(freeY)
         val haptics = LocalHapticFeedback.current
         // (A new window starts where the last one was, not out over the edge it was closed by.)
         DisposableEffect(dock) { onDispose { dock.over = 0f } }
@@ -190,7 +216,7 @@ fun MiniPlayer(
                 .offset { IntOffset((dock.fx * freeX + dock.over).roundToInt(), (dock.fy * freeY).roundToInt()) }
                 .width(width)
                 .shadow(14.dp, RoundedCornerShape(MiniDock.CORNER))
-                .pointerInput(freeX, freeY, windowWidth) {
+                .pointerInput(freeX, windowWidth) {
                     val fling = MINI_FLING.toPx()
                     val velocity = VelocityTracker()
                     var path = Offset.Zero // the window moves along, so the finger hardly moves on it
@@ -220,55 +246,58 @@ fun MiniPlayer(
                         val before = abs(dock.over) >= windowWidth * MiniDock.OUT_FRACTION
                         dock.dragX(drag.x, freeX)
                         if (before != abs(dock.over) >= windowWidth * MiniDock.OUT_FRACTION) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (freeY > 0) dock.fy = (dock.fy + drag.y / freeY).coerceIn(0f, 1f)
+                        if (latestFreeY > 0) dock.fy = (dock.fy + drag.y / latestFreeY).coerceIn(0f, 1f)
                     }
                 }
                 .clickable(onClick = onExpand),
         ) {
-            if (compact) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(MiniDock.COMPACT_HEIGHT).padding(start = 8.dp)) {
-                    Avatar(channel.avatarUrl, 36.dp)
-                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        Text(channel.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (choices.lurking) Icon(Icons.Default.VisibilityOff, null, Modifier.padding(end = 4.dp).size(14.dp))
+            Column {
+                MiniRaidRow(raid, raidRoom)
+                if (compact) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(MiniDock.COMPACT_HEIGHT).padding(start = 8.dp)) {
+                        Avatar(channel.avatarUrl, 36.dp)
+                        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                            Text(channel.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (choices.lurking) Icon(Icons.Default.VisibilityOff, null, Modifier.padding(end = 4.dp).size(14.dp))
+                                Text(
+                                    if (adCut != null) adBlockedLine(adCut.endsAtMillis, adCut.beforeStream) else stringResource(if (choices.lurking) R.string.lurking else R.string.audio_only),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        NightModeButton(tint = MaterialTheme.colorScheme.onSurface, size = 36)
+                        PlayPause(player, ui.playing, tint = MaterialTheme.colorScheme.onSurface)
+                        IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.mini_player_close)) }
+                    }
+                } else {
+                    Column {
+                        Box(Modifier.aspectRatio(16f / 9f).background(Color.Black)) {
+                            video(Modifier.fillMaxSize(), false)
+                            if (adCut != null) {
+                                VideoNote(
+                                    adBlockedLine(adCut.endsAtMillis, adCut.beforeStream),
+                                    Modifier.align(Alignment.BottomStart).padding(4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(MiniDock.BAR).padding(start = 10.dp)) {
                             Text(
-                                if (adCut != null) adBlockedLine(adCut.endsAtMillis, adCut.beforeStream) else stringResource(if (choices.lurking) R.string.lurking else R.string.audio_only),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                channel.displayName,
+                                style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
-                        }
-                    }
-                    NightModeButton(tint = MaterialTheme.colorScheme.onSurface, size = 36)
-                    PlayPause(player, ui.playing, tint = MaterialTheme.colorScheme.onSurface)
-                    IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.mini_player_close)) }
-                }
-            } else {
-                Column {
-                    Box(Modifier.aspectRatio(16f / 9f).background(Color.Black)) {
-                        video(Modifier.fillMaxSize(), false)
-                        if (adCut != null) {
-                            VideoNote(
-                                adBlockedLine(adCut.endsAtMillis, adCut.beforeStream),
-                                Modifier.align(Alignment.BottomStart).padding(4.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(MiniDock.BAR).padding(start = 10.dp)) {
-                        Text(
-                            channel.displayName,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        NightModeButton(tint = MaterialTheme.colorScheme.onSurface, size = 36)
-                        PlayPause(player, ui.playing, tint = MaterialTheme.colorScheme.onSurface, size = 40)
-                        IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Default.Close, stringResource(R.string.mini_player_close))
+                            NightModeButton(tint = MaterialTheme.colorScheme.onSurface, size = 36)
+                            PlayPause(player, ui.playing, tint = MaterialTheme.colorScheme.onSurface, size = 40)
+                            IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Default.Close, stringResource(R.string.mini_player_close))
+                            }
                         }
                     }
                 }
@@ -276,6 +305,35 @@ fun MiniPlayer(
         }
     }
 }
+
+/** The raid on top of the window, [room] high while it opens and closes. */
+@Composable
+private fun MiniRaidRow(raid: MiniRaid?, room: Dp) {
+    val last = remember { arrayOfNulls<MiniRaid>(1) }
+    if (raid != null) last[0] = raid
+    val shown = last[0]
+    if (shown == null || room <= 0.dp) return
+    Box(Modifier.fillMaxWidth().height(room).clipToBounds()) {
+        Row(Modifier.fillMaxWidth().requiredHeight(RAID_ROW).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The time on a line of its own: a long name would push it out.
+            Column(Modifier.weight(1f)) {
+                val r = shown.raid
+                Text(
+                    stringResource(if (r.gone) R.string.live_extras_raided else R.string.live_extras_raiding, r.raid.targetName),
+                    style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                val left = if (r.gone) null else StreamLive.secondsLeft(r.raid, rememberNow())
+                if (left != null) Text(clock(left.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = shown.onGo, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.live_extras_go_now), maxLines = 1) }
+            IconButton(onClick = shown.onDismiss, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Close, stringResource(R.string.chat_dismiss), Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+private val RAID_ROW = 48.dp
 
 /** At an edge, as far as a finger can tell ([MiniDock.fx], of the free room). */
 private const val EDGE_FX = 0.98f

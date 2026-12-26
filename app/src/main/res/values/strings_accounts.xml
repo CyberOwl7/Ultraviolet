@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Several accounts on one phone (ui/accounts). -->
+<resources>
+    <string name="accounts_title">Switch account</string>
+    <!-- %1$s: the account's name -->
+    <string name="accounts_row_summary">Logged in as %1$s</string>
+    <string name="accounts_in_use">In use</string>
+    <string name="accounts_tap">Tap to switch</string>
+    <string name="accounts_login_over">Login ended, log in again</string>
+    <string name="accounts_add">Add account</string>
+    <string name="accounts_explained">Each account keeps its own logins, watch streaks, watch stats and whispers. Settings and saved channels are shared. Switching restarts the app, so a stream that is playing stops. Only the account in use gets notifications.</string>
+    <!-- Screen readers, on the button beside an account -->
+    <string name="accounts_remove">Log out of %1$s</string>
+    <string name="accounts_remove_title">Log out of %1$s?</string>
+    <string name="accounts_remove_text">Its watch streak records, watch stats, auto-lurk list, stream info presets and Network list are deleted from this device. This can\'t be undone.</string>
+    <!-- On the login screen, above accounts to choose from -->
+    <string name="accounts_go_on_as">Go on as</string>
+    <string name="accounts_not_switched">The account couldn\'t be switched. Check that the device has free storage, then try again.</string>
+    <string name="accounts_relogin_other">That is another account. To use both, choose Switch account in the menu, then Add account. You are still logged in as %1$s.</string>
+    <string name="accounts_backup_other">Watch streaks, watch stats and other records in this backup belong to another account. They are left out.</string>
+</resources>

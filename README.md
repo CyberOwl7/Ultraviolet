@@ -81,6 +81,7 @@ much more.
   them and a **Continue watching** row for videos you didn't finish. Parts that Twitch muted play **with their sound** while
   Twitch still has it, usually for about a day.
 - **Offline downloads:** save a past broadcast or video (360p to 1080p) and watch it without a connection.
+- **Save clips to the phone** as video files, to keep or share outside Twitch.
 
 ### Multi-view
 
@@ -89,7 +90,9 @@ much more.
 - **Save groups** of streams and open them again, and **line up** streams that show the same event.
 - A combined chat (each message tinted with its stream's colour) or one chat at a time, with a box that writes to
   any of them, the **emote picker and suggestions** of the channel you write to, and viewer cards.
-- Each channel's polls, predictions, hype trains and pinned message show above the chat, and you can vote and predict there.
+- Each channel's polls, predictions, hype trains, event bars and pinned message show above the chat, and you can vote and
+  predict there. Swipe them up to fold them away.
+- When one of the channels raids, a banner lets you go along or stay, and **Focus** hides everything but video and chat.
 - Watched minutes count for up to two tiles, so drops, streaks and points keep moving while you watch in multi-view.
 - Ads are blocked per tile, and multi-view keeps playing in the background with the screen off.
 
@@ -203,6 +206,7 @@ In channels you moderate (or your own):
   on the phone to go back to, and daily backups to a folder you choose), and a debug report you can share (secrets removed).
 - A short **intro** on first start and **tips** at the end of the Following and Browse lists (both can be turned
   off or shown again in Settings › Appearance).
+- **Several accounts:** switch between them without logging out; each keeps its own streaks, stats and whispers.
 - **Continue without login:** watch, read chat and browse without a Twitch account.
 
 The full, detailed description of every feature (and how it works under the hood) is in

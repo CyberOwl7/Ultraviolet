@@ -2378,7 +2378,6 @@
     <string name="relogin_note_action">다시 로그인</string>
     <string name="relogin_web_expired_banner">twitch.tv 로그인이 만료되어 Turbo, 구독, 비트, 팔로우가 작동하지 않습니다. 탭하여 다시 로그인하세요.</string>
     <string name="streak_chip_kept_now">연속 시청 유지! %1$s</string>
-    <string name="relogin_other_account">다른 계정입니다. 바꾸려면 먼저 %1$s 계정에서 로그아웃한 다음(메뉴 › 로그아웃) 다른 계정으로 로그인하세요.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">보상</string>

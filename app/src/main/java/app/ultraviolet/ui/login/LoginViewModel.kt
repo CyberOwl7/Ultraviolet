@@ -15,6 +15,7 @@ import app.ultraviolet.session.LoginSetup
 import app.ultraviolet.session.TvLoginStore
 import app.ultraviolet.session.WebLoginHealth
 import app.ultraviolet.session.AccountCleanup
+import app.ultraviolet.session.AccountSwitcher
 import app.ultraviolet.session.PendingLoginStore
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
@@ -83,6 +84,7 @@ class LoginViewModel @Inject constructor(
     private val webLogin: WebLoginStore,
     private val tvLogin: TvLoginStore,
     private val cleanup: AccountCleanup,
+    private val accounts: AccountSwitcher,
     private val http: OkHttpClient,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -173,12 +175,12 @@ class LoginViewModel @Inject constructor(
                     })
                     val user = helix.getUsers().first()
                     // "Log in again" renews the login; switching accounts there left open chats, moderation and
-                    // multi-view with the old one. Logging out first closes them.
+                    // multi-view with the old one. Another account is added with "Switch account" (AccountSwitcher).
                     val current = (session.state.value as? SessionState.LoggedIn)?.account
                     if (current != null && current.userId != user.id) {
                         DebugLog.log("auth", "Logged in again with another account: not kept")
                         catching { auth.revoke(token) }.orElse { }
-                        fail(context.getString(R.string.relogin_other_account, current.displayName))
+                        fail(context.getString(R.string.accounts_relogin_other, current.displayName))
                         return@catching
                     }
                     // Another account than the one whose login expired: its web login and records go first, so
@@ -200,6 +202,11 @@ class LoginViewModel @Inject constructor(
                         // The login stands: whatever goes wrong in the last step doesn't undo it.
                         catching { finishSetup(user.id, user.login) }
                             .orElse { e -> DebugLog.warn("auth", "Login setup not finished (${DebugLog.kind(e)})") }
+                        // "Add an account" with one that is here already: its records come back with a restart.
+                        if (accounts.isParked(user.id)) {
+                            WebSessionCookies.wipe(context)
+                            accounts.rejoin()
+                        }
                     } finally {
                         WebSessionCookies.wipe(context)
                         _state.value = LoginUiState.Done
