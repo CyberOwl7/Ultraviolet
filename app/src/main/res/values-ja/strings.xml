@@ -782,6 +782,7 @@
     <string name="check_change_bits">Cheerとエモートの巨大化</string>
     <string name="check_change_drop">ドロップの受け取り</string>
     <string name="check_change_identity">バッジと名前の色の変更</string>
+    <string name="check_change_video_viewed">録画での視聴ストリークの救済</string>
     <string name="check_change_delete">メッセージの削除</string>
     <string name="check_change_read_shouts">Shoutsの受け取りとリアクション</string>
     <string name="check_change_send_shouts">Shoutsの送信</string>
@@ -2110,7 +2111,7 @@
     <string name="settings_page_experimental_summary">Twitchが何を受け付けるかを試すための項目です。何かが拒否されない限り、変更しないことをおすすめします</string>
     <string name="experimental_note">テスト用：Twitchの変更によって使えなくなることがあります。何を送信するかは各項目に書かれています。</string>
     <string name="minutes_watched">視聴時間を報告</string>
-    <string name="minutes_watched_summary">Twitch公式のプレーヤーと同じように、あなたのtwitch.tvアカウントが配信を視聴していることを1分に1回Twitchに伝えます。これにより視聴ストリークと視聴時間が数えられます。実際に再生されている間だけで、バックグラウンドのLurkとマルチビューも含みます。twitch.tvログインが必要です。</string>
+    <string name="minutes_watched_summary">Twitch公式のプレーヤーと同じように、あなたのtwitch.tvアカウントが配信を視聴していることを1分に1回Twitchに伝えます。これにより視聴ストリークと視聴時間が数えられます。実際に再生されている間だけで、バックグラウンドのLurk、マルチビュー、視聴ストリークの救済も含みます。twitch.tvログインが必要です。</string>
     <string name="minutes_watched_no_login">送信するには、twitch.tvにログインしてください（設定の一番上）。</string>
     <string name="settings_page_scripts_summary">上級者向け：アプリ内のTwitchのページを変更するルール（uBlock Origin形式）</string>
     <string name="scripts_explain">uBlock Originと同じく1行に1ルール：domain##+js(name, arguments)。ドメインのないルールはtwitch.tvでのみ実行されます。アプリが表示するTwitchのページ（Twitchプレゼンス、チャンネルのページ、ボーナス受け取りのページ）の最初に実行され、ログインや支払いのページでは実行されません。内蔵：no-fetch-if、no-xhr-if、set-constant、abort-on-property-read。それ以外は下のリソースリストから読み込みます。</string>

@@ -848,6 +848,7 @@
     <string name="check_change_bits">Cheery i gigantyczne emotki</string>
     <string name="check_change_drop">Odebranie dropa</string>
     <string name="check_change_identity">Zmiana odznaki i koloru nazwy</string>
+    <string name="check_change_video_viewed">Uratowanie serii nagraniem</string>
     <string name="check_change_delete">Usunięcie wiadomości</string>
     <string name="check_change_read_shouts">Odbieranie Shoutów i reagowanie</string>
     <string name="check_change_send_shouts">Wysyłanie Shoutów</string>
@@ -2338,7 +2339,7 @@
     <string name="settings_page_experimental_summary">Do sprawdzania, co Twitch przyjmuje. Najlepiej nie ruszać, chyba że coś jest odrzucane</string>
     <string name="experimental_note">Do testów: mogą przestać działać, gdy Twitch coś zmieni. Przy każdej jest napisane, co wysyła.</string>
     <string name="minutes_watched">Zgłaszanie obejrzanych minut</string>
-    <string name="minutes_watched_summary">Raz na minutę informuje Twitcha, że twoje konto twitch.tv ogląda stream, tak jak robi to odtwarzacz Twitcha, by mogły się liczyć serie i czas oglądania. Tylko gdy stream naprawdę leci, także przy lurkowaniu w tle i w multi-view. Wymaga logowania do twitch.tv.</string>
+    <string name="minutes_watched_summary">Raz na minutę informuje Twitcha, że twoje konto twitch.tv ogląda stream, tak jak robi to odtwarzacz Twitcha, by mogły się liczyć serie i czas oglądania. Tylko gdy stream naprawdę leci, także przy lurkowaniu w tle, w multi-view i przy ratowaniu serii. Wymaga logowania do twitch.tv.</string>
     <string name="minutes_watched_no_login">Zaloguj się do twitch.tv (góra Ustawień), aby cokolwiek było wysyłane.</string>
     <string name="settings_page_scripts_summary">Dla ekspertów: reguły zmieniające strony Twitcha w aplikacji (w stylu uBlock Origin)</string>
     <string name="scripts_explain">Jedna reguła w wierszu, jak w uBlock Origin: domain##+js(name, arguments). Reguła bez domeny działa tylko na twitch.tv. Działają na początku stron Twitcha, które pokazuje sama aplikacja (obecność na Twitchu, strona kanału, strona odbierania bonusów), nigdy na stronach logowania ani płatności. Wbudowane: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; wszystko inne pochodzi z listy zasobów poniżej.</string>

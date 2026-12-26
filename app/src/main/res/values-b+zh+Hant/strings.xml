@@ -782,6 +782,7 @@
     <string name="check_change_bits">Cheer 和放大表情符號</string>
     <string name="check_change_drop">領取掉寶</string>
     <string name="check_change_identity">變更徽章和名稱顏色</string>
+    <string name="check_change_video_viewed">用錄影補救連續觀看</string>
     <string name="check_change_delete">刪除訊息</string>
     <string name="check_change_read_shouts">領取和回應 Shouts</string>
     <string name="check_change_send_shouts">傳送 Shouts</string>
@@ -2110,7 +2111,7 @@
     <string name="settings_page_experimental_summary">用於測試 Twitch 接受什麼。除非有內容被拒絕，否則最好不要改動</string>
     <string name="experimental_note">僅供測試：Twitch 一有改動，這些功能就可能失效。每一項都說明了會傳送什麼。</string>
     <string name="minutes_watched">回報觀看時間</string>
-    <string name="minutes_watched_summary">像 Twitch 自己的播放器一樣，每分鐘告訴 Twitch 一次你的 twitch.tv 帳號正在觀看實況，讓連續觀看和觀看時長可以計入。僅在實況真正播放時傳送，包括背景掛台和多重畫面。需要 twitch.tv 登入。</string>
+    <string name="minutes_watched_summary">像 Twitch 自己的播放器一樣，每分鐘告訴 Twitch 一次你的 twitch.tv 帳號正在觀看實況，讓連續觀看和觀看時長可以計入。僅在實況真正播放時傳送，包括背景掛台、多重畫面和補救連續觀看。需要 twitch.tv 登入。</string>
     <string name="minutes_watched_no_login">登入 twitch.tv（在設定頂部）後才會傳送內容。</string>
     <string name="settings_page_scripts_summary">供專業使用者使用：變更應用程式內 Twitch 頁面的規則（uBlock Origin 風格）</string>
     <string name="scripts_explain">與 uBlock Origin 相同，每行一條規則：domain##+js(name, arguments)。沒有網域的規則只在 twitch.tv 上執行。規則在應用程式自己顯示的 Twitch 頁面（Twitch 線上狀態、頻道頁面、獎勵領取頁面）開始時執行，絕不在登入或付款頁面執行。內建：no-fetch-if、no-xhr-if、set-constant、abort-on-property-read；其他則來自下方的資源清單。</string>

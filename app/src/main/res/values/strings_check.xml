@@ -154,6 +154,7 @@
     <string name="check_change_bits">Cheer and gigantify</string>
     <string name="check_change_drop">Claim a drop</string>
     <string name="check_change_identity">Change badge and name color</string>
+    <string name="check_change_video_viewed">Save a streak with a past broadcast</string>
     <string name="check_change_delete">Delete a message</string>
     <string name="check_change_read_shouts">Claim and react to Shouts</string>
     <string name="check_change_send_shouts">Send Shouts</string>

@@ -826,6 +826,7 @@
     <string name="check_change_bits">Cheer ed emote giganti</string>
     <string name="check_change_drop">Riscuotere un drop</string>
     <string name="check_change_identity">Cambiare badge e colore del nome</string>
+    <string name="check_change_video_viewed">Salvare una serie con una registrazione</string>
     <string name="check_change_delete">Eliminare un messaggio</string>
     <string name="check_change_read_shouts">Riscuotere gli Shout e reagire</string>
     <string name="check_change_send_shouts">Inviare Shout</string>
@@ -2262,7 +2263,7 @@
     <string name="settings_page_experimental_summary">Per provare cosa accetta Twitch. Meglio non toccare, a meno che qualcosa venga rifiutato</string>
     <string name="experimental_note">Per i test: possono smettere di funzionare quando Twitch cambia qualcosa. Ognuna dice cosa invia.</string>
     <string name="minutes_watched">Segnala i minuti guardati</string>
-    <string name="minutes_watched_summary">Comunica a Twitch una volta al minuto che il tuo account twitch.tv guarda lo stream, come fa il player di Twitch, così serie di visione e tempo di visione possono contare. Solo mentre uno stream è davvero in riproduzione, compresi lurk in background e multi-view. Serve l\'accesso a twitch.tv.</string>
+    <string name="minutes_watched_summary">Comunica a Twitch una volta al minuto che il tuo account twitch.tv guarda lo stream, come fa il player di Twitch, così serie di visione e tempo di visione possono contare. Solo mentre uno stream è davvero in riproduzione, compresi lurk in background, multi-view e salvataggio delle serie. Serve l\'accesso a twitch.tv.</string>
     <string name="minutes_watched_no_login">Accedi a twitch.tv (Impostazioni, in alto) perché venga inviato qualcosa.</string>
     <string name="settings_page_scripts_summary">Per esperti: regole che modificano le pagine di Twitch nell\'app (in stile uBlock Origin)</string>
     <string name="scripts_explain">Una regola per riga, come in uBlock Origin: domain##+js(name, arguments). Una regola senza dominio vale solo su twitch.tv. Vengono eseguite all\'inizio delle pagine di Twitch che l\'app stessa mostra (presenza su Twitch, pagina di un canale, pagina di riscossione dei bonus), mai nelle pagine di accesso o pagamento. Integrate: no-fetch-if, no-xhr-if, set-constant, abort-on-property-read; tutto il resto arriva da un elenco di risorse qui sotto.</string>

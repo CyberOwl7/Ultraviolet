@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.spade
 
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.text
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.put
@@ -40,6 +41,31 @@ class MinuteWatched(
         val gameName: String? = null,
     )
 
+    /**
+     * A past broadcast or clip that plays ([sessionId]: one for each time it is opened), for [Moment]s of it. In the
+     * form the web player was seen sending in 2026 (from other open-source Twitch clients).
+     */
+    data class Replay(
+        val userId: String,
+        val channelId: String,
+        val channelLogin: String,
+        /** The video's ID, or the clip's number (not its slug). */
+        val videoId: String,
+        /** Null for a past broadcast. */
+        val clipSlug: String?,
+        val sessionId: String,
+    )
+
+    /** When in a [Replay] the web player reports. */
+    enum class Moment {
+        /** It starts to play. */
+        Start,
+        /** It has played for a few seconds. */
+        Seconds,
+        /** Another minute of it was watched. */
+        Minute,
+    }
+
     /** How a report went. */
     sealed interface Result {
         data class Sent(val status: Int) : Result
@@ -52,6 +78,11 @@ class MinuteWatched(
 
     suspend fun send(watch: Watch): Result = toSpade(watch.channelLogin) { url ->
         url.post(FormBody.Builder().add("data", payload(watch)).build())
+    }
+
+    /** Reports [moment] of [replay]: at [positionSeconds] in it, after [playedSeconds] of playing. */
+    suspend fun send(replay: Replay, moment: Moment, positionSeconds: Long, playedSeconds: Int): Result = toSpade(replay.channelLogin) { url ->
+        url.post(FormBody.Builder().add("data", payload(replay, moment, positionSeconds, playedSeconds)).build())
     }
 
     /**
@@ -123,20 +154,48 @@ class MinuteWatched(
         const val EVERY_MS = 60_000L
 
         /** The form field's value: the event list as compact JSON, Base64. */
-        fun payload(w: Watch): String {
+        fun payload(w: Watch): String = payload("minute-watched") {
+            put("channel_id", w.channelId)
+            put("broadcast_id", w.broadcastId)
+            put("player", "site")
+            put("user_id", w.userId)
+            put("live", true)
+            put("channel", w.channelLogin.lowercase())
+            w.gameName?.takeIf { it.isNotEmpty() }?.let { put("game", it) }
+            w.gameId?.takeIf { it.isNotEmpty() }?.let { put("game_id", it) }
+        }
+
+        /** As the other [payload], for a past broadcast or clip. */
+        fun payload(r: Replay, moment: Moment, positionSeconds: Long, playedSeconds: Int): String {
+            val event = when (moment) {
+                Moment.Start -> "video-play"
+                Moment.Seconds -> "n_second_play"
+                Moment.Minute -> if (r.clipSlug != null) "clips_minute_watched" else "minute-watched"
+            }
+            return payload(event) {
+                put("channel_id", r.channelId)
+                put("player", "site")
+                put("user_id", r.userId)
+                put("live", false)
+                put("channel", r.channelLogin.lowercase())
+                put("location", "vod")
+                put("content_mode", if (r.clipSlug != null) "clip" else "vod")
+                put("vod_type", if (r.clipSlug != null) "clip" else "archive")
+                put("vod_id", r.videoId)
+                put("vod_timestamp", positionSeconds)
+                put("minutes_logged", playedSeconds / 60)
+                put("play_session_id", r.sessionId)
+                put("logged_in", true)
+                r.clipSlug?.let { put("clip_slug", it) }
+                if (moment == Moment.Seconds) put("seconds_after_play", playedSeconds)
+            }
+        }
+
+        private fun payload(event: String, properties: JsonObjectBuilder.() -> Unit): String {
             val json = buildJsonArray {
                 addJsonObject {
-                    put("event", "minute-watched")
-                    putJsonObject("properties") {
-                        put("channel_id", w.channelId)
-                        put("broadcast_id", w.broadcastId)
-                        put("player", "site")
-                        put("user_id", w.userId)
-                        put("live", true)
-                        put("channel", w.channelLogin.lowercase())
-                        w.gameName?.takeIf { it.isNotEmpty() }?.let { put("game", it) }
-                        w.gameId?.takeIf { it.isNotEmpty() }?.let { put("game_id", it) }
-                    }
+                    put("event", event)
+                    putJsonObject("properties", properties)
                 }
             }
             return Base64.getEncoder().encodeToString(json.toString().toByteArray(Charsets.UTF_8))

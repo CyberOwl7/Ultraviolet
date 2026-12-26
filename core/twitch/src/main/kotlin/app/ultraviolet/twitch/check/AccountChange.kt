@@ -46,6 +46,7 @@ enum class AccountChange(private vararg val sends: suspend (ViewerGql, OkHttpCli
         { viewer, _, _ -> viewer.selectChannelBadge(NOBODY, null) },
         { viewer, _, _ -> viewer.updateChatColor("-") },
     ),
+    VideoViewed({ viewer, _, _ -> viewer.videoViewed(NOBODY, NOBODY, positionSeconds = 0) }),
     DeleteMessage({ viewer, _, _ -> viewer.deleteMessage(NOBODY, NOTHING) }),
     ReadShouts(
         { _, http, token -> GqlShouts(http, token).markRead(NOTHING) },

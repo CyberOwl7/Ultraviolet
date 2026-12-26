@@ -44,11 +44,11 @@ import javax.inject.Singleton
  * listed channel's stream was missed, this plays its past broadcast in the background, muted and in the lowest
  * quality, for [StreakStatus.SAVE_WATCH_MS] (Twitch asks for 5 minutes of it within 24 hours), then stops; without a
  * past broadcast, one whole clip of that stream (Twitch counts clips of the missed stream too; one is taken to be
- * enough). When it can't save it, the next check tells the user.
+ * enough). Twitch is told of it as by its own player ([ReplayReporter]). When it can't save it, the next check tells the user.
  *
  * It is a [BackgroundPlayer] like the background lurk: it takes one of Twitch's two lanes, under the same rules (the
  * battery optimisation exemption, not on low battery, in battery saver or on a network the user keeps background
- * data off). It is the app's own player playing the video: whether Twitch counts that isn't documented, so the
+ * data off). Whether Twitch counts a video played this way isn't documented, so the
  * Following page shows it as "saving" until Twitch's count confirms it.
  */
 @Singleton
@@ -61,8 +61,8 @@ class StreakSaver @Inject constructor(
     var savingChannel: String? = null
         private set
 
-    /** From StreakWorker: starts saving [channelId]'s missed [streamId] with [target] if everything allows it ([name]: for its notification). */
-    suspend fun tryStart(channelId: String, name: suspend () -> String, streamId: String, target: SaveTarget): Boolean {
+    /** From StreakWorker: starts saving the missed [streamId] of [channelId] ([login]) with [target] if everything allows it ([name]: for its notification). */
+    suspend fun tryStart(channelId: String, login: String, name: suspend () -> String, streamId: String, target: SaveTarget): Boolean {
         val block = player.blocked()
         if (block != null || !player.claim(BackgroundPlayer.SAVE_KEY, BackgroundPlayer.Owner.StreakSave)) {
             DebugLog.log(TAG, "Streak save not started: ${player.reason(block)}")
@@ -76,7 +76,8 @@ class StreakSaver @Inject constructor(
             throw e
         }
         val intent = Intent(context, StreakSaveService::class.java)
-            .putExtra(EXTRA_CHANNEL, channelId).putExtra(EXTRA_NAME, title).putExtra(EXTRA_STREAM, streamId).putExtra(EXTRA_VIDEO, target.encode())
+            .putExtra(EXTRA_CHANNEL, channelId).putExtra(EXTRA_LOGIN, login).putExtra(EXTRA_NAME, title)
+            .putExtra(EXTRA_STREAM, streamId).putExtra(EXTRA_VIDEO, target.encode())
         // Claimed first: the service may end (ended()) before startForegroundService returns here.
         return runCatching { ContextCompat.startForegroundService(context, intent) }
             .onFailure {
@@ -94,6 +95,7 @@ class StreakSaver @Inject constructor(
     internal companion object {
         const val TAG = "streaks"
         const val EXTRA_CHANNEL = "channel"
+        const val EXTRA_LOGIN = "login"
         const val EXTRA_NAME = "name"
         const val EXTRA_STREAM = "stream"
         const val EXTRA_VIDEO = "video"
@@ -109,6 +111,7 @@ class StreakSaveService : Service() {
     @Inject lateinit var http: OkHttpClient
     @Inject lateinit var streaks: WatchStreaks
     @Inject lateinit var saver: StreakSaver
+    @Inject lateinit var reporter: ReplayReporter
 
     private val scope = MainScope()
     private var player: ExoPlayer? = null
@@ -128,6 +131,7 @@ class StreakSaveService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val encoded = intent?.getStringExtra(StreakSaver.EXTRA_VIDEO)
         val name = intent?.getStringExtra(StreakSaver.EXTRA_NAME).orEmpty()
+        val login = intent?.getStringExtra(StreakSaver.EXTRA_LOGIN).orEmpty()
         val channelId = intent?.getStringExtra(StreakSaver.EXTRA_CHANNEL)
         val streamId = intent?.getStringExtra(StreakSaver.EXTRA_STREAM)
         if (intent?.action == StreakSaver.ACTION_STOP) {
@@ -163,8 +167,8 @@ class StreakSaveService : Service() {
                 val p = mutedPlayer(this@StreakSaveService, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)).setLoadErrorHandlingPolicy(ResilientLoadErrorPolicy()))
                 player = p
                 val watched = when (target) {
-                    is SaveTarget.Vod -> playVod(p, target.videoId)
-                    is SaveTarget.Clips -> playClip(p, target.slugs)
+                    is SaveTarget.Vod -> reporter.during(login, target.videoId, null, p) { playVod(p, target.videoId) }
+                    is SaveTarget.Clips -> playClip(p, login, target.slugs)
                 }
                 saved = watched && streaks.vodWatched(encoded)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -220,22 +224,25 @@ class StreakSaveService : Service() {
      * Plays the missed stream's clips ([slugs]) one at a time, its smallest file, until one has played to its end
      * ([StreakStatus.clipWatched]): one whole clip is taken to be enough. True when one was.
      */
-    private suspend fun playClip(p: ExoPlayer, slugs: List<String>): Boolean {
+    private suspend fun playClip(p: ExoPlayer, login: String, slugs: List<String>): Boolean {
         for (slug in slugs) {
-            val url = app.ultraviolet.twitch.catching { resolver.clip(slug).qualities.minByOrNull { it.height }?.url }.getOrNull() ?: continue
+            val clip = app.ultraviolet.twitch.catching { resolver.clip(slug) }.getOrNull() ?: continue
+            val url = clip.qualities.minByOrNull { it.height }?.url ?: continue
             p.setMediaItem(MediaItem.fromUri(url))
             p.prepare()
             p.playWhenReady = true
             var played = 0L
             var errors = 0
-            withTimeoutOrNull(CLIP_TIMEOUT_MS) {
-                while (p.playbackState != Player.STATE_ENDED) {
-                    delay(TICK_MS)
-                    if (p.isPlaying) played += TICK_MS
-                    if (p.playerError != null) {
-                        if (++errors > MAX_ERRORS) break
-                        delay(RETRY_PAUSE_MS)
-                        p.prepare()
+            reporter.during(login, clip.id, slug, p) {
+                withTimeoutOrNull(CLIP_TIMEOUT_MS) {
+                    while (p.playbackState != Player.STATE_ENDED) {
+                        delay(TICK_MS)
+                        if (p.isPlaying) played += TICK_MS
+                        if (p.playerError != null) {
+                            if (++errors > MAX_ERRORS) break
+                            delay(RETRY_PAUSE_MS)
+                            p.prepare()
+                        }
                     }
                 }
             }

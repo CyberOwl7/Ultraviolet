@@ -42,7 +42,11 @@ data class VideoPlayback(val url: String, /** What [url] answered. */ val master
 }
 
 /** A clip's MP4 files, best first ([Quality.label] e.g. "1080p60"). */
-data class ClipPlayback(val qualities: List<Quality>) {
+data class ClipPlayback(
+    val qualities: List<Quality>,
+    /** The clip's number at Twitch (its slug is only its name); null when Twitch didn't say. */
+    val id: String? = null,
+) {
     data class Quality(val label: String, val height: Int, val url: String)
 }
 
@@ -161,7 +165,7 @@ class VideoPlaybackResolver(
             ClipPlayback.Quality(if (height > 0) "${height}p" + (if (fps > 50) "60" else "") else "?", height, url)
         }.sortedByDescending { it.height }
         if (list.isEmpty()) throw VideoPlaybackException.NotFound(slug)
-        return ClipPlayback(list)
+        return ClipPlayback(list, clip.string("id"))
     }
 
     /**

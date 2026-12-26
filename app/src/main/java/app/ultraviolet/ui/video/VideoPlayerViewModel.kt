@@ -107,6 +107,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val chatDisplay: app.ultraviolet.chat.ChatDisplaySettings,
     private val playbackSettings: app.ultraviolet.settings.PlaybackSettings,
     private val streaks: app.ultraviolet.streaks.WatchStreaks,
+    private val replayReporter: app.ultraviolet.streaks.ReplayReporter,
     private val continueWatching: app.ultraviolet.playback.ContinueWatching,
     private val downloads: app.ultraviolet.downloads.VideoDownloads,
     private val restoredSound: app.ultraviolet.playback.RestoredSound,
@@ -161,6 +162,9 @@ class VideoPlayerViewModel @Inject constructor(
     /** The missed streak's save this clip is part of (WatchStreaks.saveTargetFor); null: none, or a video. */
     private var clipSave: String? = null
     private var clipWatch: Job? = null
+    /** The clip's number at Twitch, for [reportSave]. */
+    private var clipNumber: String? = null
+    private var saveReports: Job? = null
     private val clipLookups = kotlinx.coroutines.CoroutineScope(viewModelScope.coroutineContext + kotlinx.coroutines.SupervisorJob(viewModelScope.coroutineContext[Job]))
 
     /** What the screen shows about it: the route's, or looked up when it came from a link (only its ID known). */
@@ -282,6 +286,7 @@ class VideoPlayerViewModel @Inject constructor(
                     // Opened to save a missed streak: watched to its end, that saves it (see watchClipForSave).
                     clipSave = streaks.saveTargetFor(route.id)
                     val clip = clipFiles(route.id)
+                    clipNumber = clip.id
                     val quality = clip.qualities.indexOfFirst { it.label == clipQualityName }.coerceAtLeast(0)
                     _state.update { it.copy(clipQualities = clip.qualities, clipQuality = quality) }
                     MediaItem.Builder().setUri(clip.qualities[quality].url).setMimeType(MimeTypes.VIDEO_MP4).build()
@@ -322,6 +327,7 @@ class VideoPlayerViewModel @Inject constructor(
             _state.update { it.copy(loading = false, problem = if (held) VideoProblem.DataSaver else null) }
             keepSaving()
             watchClipForSave()
+            reportSave()
             replay?.start()
             findNextClip()
         }
@@ -333,6 +339,7 @@ class VideoPlayerViewModel @Inject constructor(
         val clip = queue.clips.getOrNull(index) ?: return
         if (index != queue.index) noteSeen() // skipped when it was mostly over
         clipWatch?.cancel()
+        saveReports?.cancel()
         player.stop()
         player.clearMediaItems()
         route = clip.route
@@ -485,6 +492,17 @@ class VideoPlayerViewModel @Inject constructor(
                 }
                 played = 0L // ended after a skip: counts again from a replay
             }
+        }
+    }
+
+    /** Opened to save a missed streak: Twitch is told that it is watched, as by its own player. */
+    private fun reportSave() {
+        val playing = route
+        val video = if (playing.isClip) clipNumber else playing.id
+        saveReports?.cancel()
+        saveReports = viewModelScope.launch {
+            if (streaks.saveTargetFor(playing.id) == null) return@launch
+            catching { replayReporter.report(playing.login.ifBlank { details.await().login }, video, playing.id.takeIf { playing.isClip }, player) }
         }
     }
 
