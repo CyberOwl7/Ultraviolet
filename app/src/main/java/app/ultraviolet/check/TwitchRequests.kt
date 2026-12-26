@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
 import app.ultraviolet.chat.ChatHistorySettings
+import app.ultraviolet.events.EventBooks
 import app.ultraviolet.language.AppTexts
 import app.ultraviolet.playback.IntegrityGrabber
 import app.ultraviolet.session.IntegrityTokenStore
@@ -11,9 +12,11 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.TvLoginStore
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.auth.DeviceCodeAuth
 import app.ultraviolet.twitch.auth.Scopes
 import app.ultraviolet.twitch.auth.TokenOwner
+import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.AnonymousChat
 import app.ultraviolet.twitch.chat.ChatEvent
@@ -25,10 +28,14 @@ import app.ultraviolet.twitch.check.TroubleListener
 import app.ultraviolet.twitch.check.readOnly
 import app.ultraviolet.twitch.emotes.EmoteRepository
 import app.ultraviolet.twitch.emotes.getUserEmotes
+import app.ultraviolet.twitch.events.ChannelNowGql
+import app.ultraviolet.twitch.events.EventBook
+import app.ultraviolet.twitch.events.HypeTrainGql
 import app.ultraviolet.twitch.eventsub.ConnectionStatus
 import app.ultraviolet.twitch.eventsub.EventSubClient
 import app.ultraviolet.twitch.eventsub.EventSubEvent
 import app.ultraviolet.twitch.eventsub.SubscriptionSpec
+import app.ultraviolet.twitch.extensions.ExtensionsGql
 import app.ultraviolet.twitch.gql.DropsGql
 import app.ultraviolet.twitch.gql.GqlShouts
 import app.ultraviolet.twitch.gql.GqlTagStreams
@@ -79,6 +86,7 @@ import app.ultraviolet.twitch.publicapi.ViewerGql
 import app.ultraviolet.twitch.spade.MinuteWatched
 import app.ultraviolet.twitch.stream.ChannelChanges
 import app.ultraviolet.twitch.stream.StreamEvents
+import app.ultraviolet.twitch.text
 import app.ultraviolet.ui.stream.uiText
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -92,6 +100,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.util.concurrent.CopyOnWriteArraySet
 import javax.inject.Inject
+import okhttp3.Request
 
 /**
  * What the Twitch check asks, with the app's own code and the user's logins. Nothing of it can change the account:
@@ -221,6 +230,39 @@ class TwitchRequests @Inject constructor(
             }
             CheckItem.OtherEmotes -> otherEmotes()
             CheckItem.LiveEvents -> liveEvents()
+            CheckItem.Events -> {
+                val channel = channel()
+                parts {
+                    fun name(part: ChannelNowGql.Part): Int = when (part) {
+                        ChannelNowGql.Part.Gifts -> R.string.settings_events
+                        ChannelNowGql.Part.Leaderboards -> R.string.settings_event_boards
+                        ChannelNowGql.Part.Goals -> R.string.events_goals
+                        ChannelNowGql.Part.Sponsors -> R.string.settings_event_sponsors
+                        ChannelNowGql.Part.Charity -> R.string.check_events_charity
+                    }
+                    ChannelNowGql.Part.entries.forEach { part(name(it)) { ChannelNowGql(http, webToken).read(channel.userId, setOf(it)).takeIf { listener.heard == null } } }
+                }
+            }
+            CheckItem.EventList -> {
+                val book = ask {
+                    val text = http.newCall(Request.Builder().url(EventBooks.URL).build()).await { r ->
+                        if (!r.isSuccessful) throw TwitchApiException(r.code, "GitHub")
+                        r.body.text(EventBook.MAX_BYTES)
+                    }
+                    EventBook.parse(text)
+                }
+                CheckResult.works(uiText(R.string.check_event_list_detail, book.giftEvents.size + book.bars.size))
+            }
+            CheckItem.HypeTrains -> {
+                val channel = channel()
+                ask { HypeTrainGql(http).current(channel.userId) }
+                CheckResult.works()
+            }
+            CheckItem.Extensions -> {
+                val channel = channel()
+                ask { ExtensionsGql(http, webToken).installed(channel.userId) }
+                CheckResult.works()
+            }
             CheckItem.History -> {
                 if (!history.prefs.first().loadRecent) return CheckResult.skipped(R.string.check_skip_setting_off)
                 val channel = channel()
@@ -309,7 +351,7 @@ class TwitchRequests @Inject constructor(
                 val earns = earns()
                 events(all.distinct().filter { spec -> earns || EARNERS_ONLY.none { spec.type.startsWith(it) } })
             }
-            CheckItem.Follow, CheckItem.ClaimBonus, CheckItem.Redeem, CheckItem.PowerUps, CheckItem.ShareStreak, CheckItem.Cheer, CheckItem.ClaimDrop,
+            CheckItem.Follow, CheckItem.ClaimBonus, CheckItem.Redeem, CheckItem.PowerUps, CheckItem.ShareStreak, CheckItem.Cheer, CheckItem.ExtensionBits, CheckItem.ExtensionIdentity, CheckItem.ClaimDrop,
             CheckItem.ChangeIdentity, CheckItem.VideoViewed, CheckItem.DeleteMessage, CheckItem.ReadShouts, CheckItem.SendShouts,
             CheckItem.ShareResub, CheckItem.Predict, CheckItem.Vote, CheckItem.GiveToGoal, CheckItem.JoinRaid,
             -> error("A change is rehearsed")

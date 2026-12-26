@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Twitch extensions in the app (ui/extensions) -->
+    <string name="ext_title">Extensions</string>
+    <string name="ext_open">Extensions of this channel</string>
+    <plurals name="ext_count">
+        <item quantity="one">%1$d extension</item>
+        <item quantity="other">%1$d extensions</item>
+    </plurals>
+    <string name="ext_note">Small pages by other makers that the streamer added. They don\'t learn who you are unless you tell them.</string>
+    <string name="ext_by">By %1$s</string>
+    <string name="ext_overlay">Made to lie over the video on a computer, so it may look odd here</string>
+    <string name="ext_starting">Starting %1$s…</string>
+    <string name="ext_silent">This extension doesn\'t answer. It may not work on phones.</string>
+    <string name="ext_unsupported">Your phone\'s Android System WebView is too old for extensions. Update it, or open the extension on Twitch\'s website.</string>
+    <string name="ext_on_twitch">Open on Twitch\'s website</string>
+    <string name="ext_other">Other extensions</string>
+    <string name="ext_follow_title">Follow %1$s?</string>
+    <string name="ext_follow_text">The extension %1$s asks you to follow this channel.</string>
+    <string name="ext_bits_title">Use %1$s Bits?</string>
+    <string name="ext_bits_text">%1$s wants %2$s Bits for “%3$s”. Bits you use can\'t be given back.</string>
+    <string name="ext_bits_balance">You have %1$s Bits.</string>
+    <string name="ext_bits_button">Use %1$s Bits</string>
+    <string name="ext_share_title">Tell the extension who you are?</string>
+    <string name="ext_share_text">%1$s asks for your Twitch user ID. Its maker can then see your public profile. You can take it back on Twitch\'s website, in the settings under Connections.</string>
+    <string name="ext_share_button">Tell it</string>
+    <string name="ext_need_login">For Bits you need to be logged in to twitch.tv in the app</string>
+    <string name="ext_failed">That didn\'t work at Twitch</string>
+    <string name="ext_refused">Twitch refused: %1$s</string>
+</resources>

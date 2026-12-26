@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Event bars over the chat (ui/events): Twitch's gift sub event, sponsors, goals, leaderboards -->
+    <string name="events_title">What\'s on</string>
+    <string name="events_open">What\'s on in this channel</string>
+    <string name="events_none">Nothing is running here right now. Twitch\'s events, goals, leaderboards and sponsors show up here.</string>
+    <string name="events_page">%1$d of %2$d</string>
+    <string name="events_gift_event">Gift sub event</string>
+    <string name="events_level">Level %1$d</string>
+    <plurals name="events_gifts_left">
+        <item quantity="one">%1$s more gift sub to reach Level %2$d</item>
+        <item quantity="other">%1$s more gift subs to reach Level %2$d</item>
+    </plurals>
+    <string name="events_percent_left">%1$d%% of the way to Level %2$d</string>
+    <string name="events_with_partner">With %1$s</string>
+    <string name="events_ends_in">Ends in %1$s</string>
+    <string name="events_resets_in">Starts over in %1$s</string>
+    <string name="events_next_reward">Next reward at Level %1$d</string>
+    <string name="events_all_unlocked">All rewards unlocked</string>
+    <string name="events_rewards">Rewards for those who gift</string>
+    <string name="events_unlocked">Unlocked</string>
+    <string name="events_top_gifters">Top gifters of the event</string>
+    <string name="events_gift_subs">Gift subs</string>
+    <string name="events_more">More about it</string>
+    <string name="events_by_list">Information from the app\'s event list</string>
+
+    <string name="events_board_gifts">Top gifters</string>
+    <string name="events_board_bits">Top Bits</string>
+    <string name="events_board_clips">Top clips</string>
+    <string name="events_period_day">Today</string>
+    <string name="events_period_week">This week</string>
+    <string name="events_period_month">This month</string>
+    <string name="events_period_all">All time</string>
+    <plurals name="events_subs">
+        <item quantity="one">%1$s sub</item>
+        <item quantity="other">%1$s subs</item>
+    </plurals>
+    <plurals name="events_bits">
+        <item quantity="one">%1$s Bit</item>
+        <item quantity="other">%1$s Bits</item>
+    </plurals>
+    <plurals name="events_views">
+        <item quantity="one">%1$s view</item>
+        <item quantity="other">%1$s views</item>
+    </plurals>
+    <string name="events_your_place">You are number %1$d with %2$s</string>
+    <string name="events_cheer">Cheer</string>
+
+    <string name="events_goals">Goals</string>
+    <string name="events_goal_followers">Follower goal</string>
+    <string name="events_goal_subs">Sub goal</string>
+    <string name="events_goal_sub_points">Sub point goal</string>
+    <string name="events_goal_new_subs">New sub goal</string>
+    <string name="events_goal_bits">Bits goal</string>
+    <string name="events_goal_other">Goal</string>
+    <string name="events_goal_progress">%1$s of %2$s</string>
+    <string name="events_goal_reached">Reached: %1$s of %2$s</string>
+
+    <string name="events_sponsor">Sponsor: %1$s</string>
+    <string name="events_sponsor_ad">Advertising. Twitch shows this sponsor in the channel; Ultraviolet has nothing to do with it.</string>
+    <string name="events_sponsor_subs">%1$s pays part of new subs here</string>
+    <string name="events_sponsor_gifts">%1$s adds gift subs to those given here</string>
+    <string name="events_sponsor_visit">Open the sponsor\'s page</string>
+
+    <string name="events_charity">Charity: %1$s</string>
+    <string name="events_charity_raised">%1$s of %2$s raised</string>
+
+    <!-- Hype trains: their kinds and what there is to win (ui/live/HypeTrainUi.kt) -->
+    <string name="train_kappa">Golden Kappa Train · level %1$d</string>
+    <string name="train_treasure">Treasure Train · level %1$d</string>
+    <string name="train_mythic">Mythic Train · level %1$d</string>
+    <string name="train_community">Community Train · level %1$d</string>
+    <string name="train_chest">Treasure Chest Train · level %1$d</string>
+    <string name="train_shared">Shared Hype Train · level %1$d</string>
+    <string name="train_soon">A Hype Train is about to start</string>
+    <string name="train_soon_kappa">A Golden Kappa Train is about to start</string>
+    <string name="train_soon_treasure">A Treasure Train is about to start</string>
+    <string name="train_soon_mythic">A Mythic Train is about to start</string>
+    <string name="train_soon_community">A Community Train is about to start</string>
+    <string name="train_soon_chest">A Treasure Chest Train is about to start</string>
+    <plurals name="train_soon_left">
+        <item quantity="one">%1$d more person has to gift subs or cheer</item>
+        <item quantity="other">%1$d more people have to gift subs or cheer</item>
+    </plurals>
+    <plurals name="train_gifts_left">
+        <item quantity="one">%1$s gift sub to level %2$d</item>
+        <item quantity="other">%1$s gift subs to level %2$d</item>
+    </plurals>
+    <string name="train_discount">Gift subs are %1$d%% off from level %2$d on</string>
+    <string name="train_discount_now">Gift subs are %1$d%% off now</string>
+    <plurals name="train_community_now">
+        <item quantity="one">%1$d emote goes to someone in chat</item>
+        <item quantity="other">%1$d emotes go to people in chat</item>
+    </plurals>
+    <string name="train_community_from">From level %1$d on, people in chat get emotes</string>
+    <string name="train_record">New record for this channel</string>
+    <string name="train_record_near">Close to this channel\'s record</string>
+    <string name="train_best">Record here: level %1$d</string>
+    <string name="train_kappa_note">Those who take part get the Golden Kappa emote.</string>
+    <string name="train_mythic_note">Those who take part can win a rare emote for 24 hours.</string>
+    <string name="train_chest_note">When the chest breaks open, everyone gets an emote.</string>
+    <string name="train_fast">Fast mode: more time and progress</string>
+    <string name="train_with">Together with %1$s</string>
+    <string name="train_details">Show the hype train</string>
+    <string name="train_conductors">Conductors</string>
+    <string name="train_conductor_subs">Most subs</string>
+    <string name="train_conductor_bits">Most Bits</string>
+    <string name="train_rewards">This level unlocks one of these</string>
+    <string name="train_total">%1$s points so far</string>
+
+    <!-- Settings › Live events -->
+    <string name="settings_events">Twitch events</string>
+    <string name="settings_events_summary">Bars over the chat for what Twitch runs, such as gift sub levels. New events reach the app by themselves, without an update</string>
+    <string name="settings_event_boards">Leaderboards</string>
+    <string name="settings_event_boards_summary">The top gifters, cheerers and clips of the channel over its chat</string>
+    <string name="settings_event_goals">Goals and charity</string>
+    <string name="settings_event_goals_summary">The streamer\'s follower, sub and Bits goals, and charity drives</string>
+    <string name="settings_event_sponsors">Sponsors</string>
+    <string name="settings_event_sponsors_summary">Sponsors that Twitch shows in the channel</string>
+    <string name="settings_extensions">Extensions</string>
+    <string name="settings_extensions_summary">Open the channel\'s Twitch extensions in the app (small pages by others, such as sound alerts and stats)</string>
+
+    <!-- Twitch check -->
+    <string name="check_events">Events in channels</string>
+    <string name="check_events_needed">Event bars, leaderboards, goals, sponsors</string>
+    <string name="check_events_charity">Charity</string>
+    <string name="check_hype_trains">Hype train details</string>
+    <string name="check_hype_trains_needed">Kinds, conductors and rewards of hype trains</string>
+    <string name="check_event_list">Event list</string>
+    <string name="check_event_list_needed">New events without an app update (from GitHub)</string>
+    <string name="check_event_list_detail">Entries: %1$d</string>
+    <string name="check_extensions">Extensions</string>
+    <string name="check_extensions_needed">Opening a channel\'s extensions</string>
+    <string name="check_change_extension_bits">Use Bits in an extension</string>
+    <string name="check_change_extension_identity">Tell an extension who you are</string>
+</resources>

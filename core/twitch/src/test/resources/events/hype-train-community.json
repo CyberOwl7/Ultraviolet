@@ -1,0 +1,189 @@
+{
+ "data": {
+  "channel": {
+   "id": "100",
+   "hypeTrain": {
+    "approaching": null,
+    "execution": {
+     "id": "b27dc9b0-5803-48dc-a5b4-9f659f65828b",
+     "startedAt": "2026-12-26T10:21:01.588688968Z",
+     "expiresAt": "2026-12-26T10:26:01.588688968Z",
+     "endedAt": null,
+     "endReason": null,
+     "isGoldenKappaTrain": false,
+     "isTreasureTrain": false,
+     "isFastMode": false,
+     "progress": {
+      "level": {
+       "id": "100:EASY:4",
+       "value": 4,
+       "goal": 7800,
+       "rewards": [
+        {
+         "__typename": "HypeTrainEmoteReward",
+         "id": "emotesv2_6f8b5741535344bf947ae6eea28c56c7",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_6f8b5741535344bf947ae6eea28c56c7",
+          "token": "LilTrickster"
+         }
+        },
+        {
+         "__typename": "HypeTrainEmoteReward",
+         "id": "emotesv2_3e61175d445245838665fff146bd2bb0",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_3e61175d445245838665fff146bd2bb0",
+          "token": "KittyLove"
+         }
+        },
+        {
+         "__typename": "HypeTrainEmoteReward",
+         "id": "emotesv2_8b79f878cfff4671ae0fb7522c69ea07",
+         "type": "EMOTE",
+         "emote": {
+          "id": "emotesv2_8b79f878cfff4671ae0fb7522c69ea07",
+          "token": "TurnUp"
+         }
+        }
+       ]
+      },
+      "goal": 2300,
+      "progression": 400,
+      "total": 5900,
+      "allTimeHighState": "NONE"
+     },
+     "conductors": [
+      {
+       "source": "BITS",
+       "participation": [
+        {
+         "source": "SUBS",
+         "action": "TIER_1_GIFTED_SUB",
+         "quantity": 5
+        },
+        {
+         "source": "BITS",
+         "action": "POLLS",
+         "quantity": 400
+        }
+       ],
+       "user": {
+        "id": "201",
+        "login": "viewer1",
+        "displayName": "Viewer1",
+        "profileImageURL": "https://static-cdn.jtvnw.net/p.png"
+       }
+      },
+      {
+       "source": "SUBS",
+       "participation": [
+        {
+         "source": "BITS",
+         "action": "POLLS",
+         "quantity": 400
+        },
+        {
+         "source": "SUBS",
+         "action": "TIER_1_GIFTED_SUB",
+         "quantity": 5
+        }
+       ],
+       "user": {
+        "id": "201",
+        "login": "viewer1",
+        "displayName": "Viewer1",
+        "profileImageURL": "https://static-cdn.jtvnw.net/p.png"
+       }
+      }
+     ],
+     "config": {
+      "difficulty": "EASY",
+      "primaryHexColor": "000000",
+      "willUseCreatorColor": true,
+      "calloutEmote": {
+       "id": "1",
+       "token": "x"
+      },
+      "participationConversionRates": [
+       {
+        "action": "POLLS",
+        "source": "BITS",
+        "value": 1
+       },
+       {
+        "action": "TIER_3_GIFTED_SUB",
+        "source": "SUBS",
+        "value": 2500
+       },
+       {
+        "action": "UNKNOWN",
+        "source": "BITS",
+        "value": 1
+       },
+       {
+        "action": "TIER_1_SUB",
+        "source": "SUBS",
+        "value": 500
+       },
+       {
+        "action": "UNKNOWN",
+        "source": "UNKNOWN",
+        "value": 0
+       },
+       {
+        "action": "BITS_ON_EXTENSION",
+        "source": "BITS",
+        "value": 1
+       },
+       {
+        "action": "TIER_2_GIFTED_SUB",
+        "source": "SUBS",
+        "value": 1000
+       },
+       {
+        "action": "TIER_2_SUB",
+        "source": "SUBS",
+        "value": 1000
+       },
+       {
+        "action": "TIER_3_SUB",
+        "source": "SUBS",
+        "value": 2500
+       },
+       {
+        "action": "CHEER",
+        "source": "BITS",
+        "value": 1
+       },
+       {
+        "action": "TIER_1_GIFTED_SUB",
+        "source": "SUBS",
+        "value": 500
+       }
+      ]
+     },
+     "allTimeHigh": {
+      "level": {
+       "value": 17
+      },
+      "goal": 25400,
+      "progression": 15100,
+      "total": 153300
+     },
+     "sharedHypeTrainDetails": null,
+     "treasureTrainDetails": null,
+     "pinataParentTrainID": null,
+     "variantTrainDetails": {
+      "__typename": "CommunityTrainDetails",
+      "status": "REACHED",
+      "currentRewardAmount": 28,
+      "rewardLevelThreshold": 2,
+      "nextRewardAmount": 31,
+      "maxRewardLevel": 15
+     }
+    }
+   }
+  }
+ }
+}

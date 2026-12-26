@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Around a Twitch extension (ui/extensions/ExtensionPage.kt): Twitch's own frame, which loads the extension, and the
+     messages between it and the app. Everything they say is written and read in ExtensionHost.kt; nothing is decided here. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src https://supervisor.ext-twitch.tv">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+iframe { display: block; border: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var TWITCH = 'https://supervisor.ext-twitch.tv';
+  var frame = document.createElement('iframe');
+  window.addEventListener('message', function (e) {
+    if (e.source !== frame.contentWindow || e.origin !== TWITCH || !e.data) return;
+    uvHost.postMessage(JSON.stringify(e.data));
+  });
+  uvHost.onmessage = function (e) {
+    frame.contentWindow.postMessage(JSON.parse(e.data), TWITCH);
+  };
+  frame.src = TWITCH + '/supervisor/v1/index.html';
+  document.body.appendChild(frame);
+  // The app answers on the way this message opens.
+  uvHost.postMessage('{"action":"host-ready"}');
+})();
+</script>
+</body>
+</html>

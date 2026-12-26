@@ -121,6 +121,8 @@ much more.
   text size, message times and many look-and-feel options.
 - **Live events for every viewer:** polls, predictions, hype trains, pinned messages and raid banners over chat,
   channel point redemptions in chat, and a live viewer count.
+- **Event bars:** Twitch's gift sub levels, goals, leaderboards and sponsors over the chat, with new events arriving without an
+  app update, and the channel's **Twitch extensions** in the app.
 - **Shared Chat**, **clip previews**, **GIFs and previews of links to them**, **whispers** (with your earlier ones from twitch.tv), and **mention alerts** while you're away.
 - **Chat identity:** pick your global badge, channel badge and name colour.
 

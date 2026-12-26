@@ -265,6 +265,7 @@ fun ChannelMenuButton(user: User, showProfile: Boolean, vm: ChannelExtrasViewMod
                 MenuEntry(R.string.profile_open, Icons.Default.AccountBox) { menu = false; actions.openProfile(user.login) }
                 // The chat kept on the phone (ui/chat/ChatSearchSheet.kt).
                 MenuEntry(R.string.chat_search, Icons.Default.Search) { menu = false; search = true }
+                app.ultraviolet.ui.events.EventsMenuItem(onDone = { menu = false }) // events and extensions (ui/events)
             }
             app.ultraviolet.presence.PresenceMenuItem(user.login, onDone = { menu = false }) // only for picked channels
             if (notificationsOn) {

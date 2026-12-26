@@ -8,6 +8,7 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.live.LiveChannelEvents
 import app.ultraviolet.mod.ModRoles
 import app.ultraviolet.session.SessionStore
+import app.ultraviolet.twitch.events.ApproachingTrain
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.twitch.live.HypeTrain
@@ -45,6 +46,10 @@ sealed interface LiveBanner {
 
     data class HypeTrainBanner(val train: HypeTrain) : LiveBanner {
         override val key get() = "hype:" + train.id
+    }
+
+    data class ApproachingBanner(val train: ApproachingTrain) : LiveBanner {
+        override val key get() = "hypesoon:" + train.id
     }
 
     data class PinBanner(val pin: PinnedChat) : LiveBanner {
@@ -104,6 +109,9 @@ class LiveBannerState(private val scope: CoroutineScope) {
     private var poll: Poll? = null
     private var prediction: Prediction? = null
     private var train: HypeTrain? = null
+    /** The train that just ended: an answer from a moment before must not bring it back. */
+    private var endedTrain: String? = null
+    private var approaching: ApproachingTrain? = null
     private var pin: PinnedChat? = null
     private val timers = HashMap<String, Job>()
     /** When an event last said something about the poll, the prediction and the pin (see [fill]). */
@@ -118,6 +126,7 @@ class LiveBannerState(private val scope: CoroutineScope) {
     suspend fun follow(live: LiveChannelEvents, channelId: String): Unit = coroutineScope {
         // Events first, so nothing that happens while the snapshot loads is missed.
         launch { live.banners(channelId).collect(::apply) }
+        launch { live.trainDetails(channelId).collect(::apply) }
         live.enabled.collectLatest { on ->
             if (!on) return@collectLatest fill(LiveSnapshot(), asked = System.currentTimeMillis())
             suspend fun read() {
@@ -150,9 +159,11 @@ class LiveBannerState(private val scope: CoroutineScope) {
             }
             is LiveEvent.HypeTrainChanged -> {
                 val t = event.train
-                val before = train
-                // The end message carries no level: keep the last one known.
-                train = if (t.ended && before != null && before.id == t.id) before.copy(endReason = t.endReason, expiresAtMillis = null) else t
+                if (!t.ended && t.id == endedTrain) return
+                train = merged(train, t)
+                approaching = null
+                timers.remove("approaching")?.cancel()
+                if (t.ended) endedTrain = t.id
                 if (t.ended) {
                     expireWhen("hype", true, HYPE_END_MS) { if (train?.id == t.id) train = null }
                 } else {
@@ -160,6 +171,11 @@ class LiveBannerState(private val scope: CoroutineScope) {
                     val left = t.expiresAtMillis?.let { it - System.currentTimeMillis() } ?: HYPE_FALLBACK_MS
                     expireWhen("hype", true, left.coerceIn(0, HYPE_FALLBACK_MS) + HYPE_GRACE_MS) { if (train?.id == t.id) train = null }
                 }
+            }
+            is LiveEvent.HypeTrainApproaching -> {
+                approaching = event.train.takeIf { train == null }
+                val left = event.train?.expiresAtMillis?.let { it - now } ?: HYPE_FALLBACK_MS
+                expireWhen("approaching", approaching != null, left.coerceIn(0, HYPE_FALLBACK_MS)) { approaching = null }
             }
             is LiveEvent.Pinned -> if (!skipPins) {
                 toldAt["pin"] = now
@@ -221,6 +237,7 @@ class LiveBannerState(private val scope: CoroutineScope) {
         current.value = listOfNotNull(
             pin?.let { LiveBanner.PinBanner(it) },
             train?.let { LiveBanner.HypeTrainBanner(it) },
+            approaching?.let { LiveBanner.ApproachingBanner(it) },
             prediction?.let { LiveBanner.PredictionBanner(it) },
             poll?.let { LiveBanner.PollBanner(it) },
         )
@@ -233,6 +250,16 @@ class LiveBannerState(private val scope: CoroutineScope) {
         const val POLL_GRACE_MS = 30_000L
         private const val HYPE_FALLBACK_MS = 5 * 60_000L
         private const val HYPE_GRACE_MS = 15_000L
+
+        /** The train [t] just heard of, with what was known of it [before]. */
+        internal fun merged(before: HypeTrain?, t: HypeTrain): HypeTrain = when {
+            before?.id != t.id -> t
+            // The end message carries no level: keep the last one known.
+            t.ended -> before.copy(endReason = t.endReason, expiresAtMillis = null)
+            // An answer with the details, overtaken by a live message: only they are news.
+            t.details != null && t.total < before.total -> before.copy(details = t.details)
+            else -> t.copy(details = t.details ?: before.details)
+        }
 
         /** Predictions that are over (RESOLVE_PENDING / CANCEL_PENDING: still deciding, kept up). */
         val FINAL = setOf("RESOLVED", "CANCELED")

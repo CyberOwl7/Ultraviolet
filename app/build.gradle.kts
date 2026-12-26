@@ -142,6 +142,25 @@ val packageChangelog = tasks.register<PackageChangelog>("packageChangelog") {
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(packageChangelog, PackageChangelog::assets) }
 
+// ---- The event book (events/README.md): the app fetches it from GitHub; this copy is for when it can't ----------
+abstract class PackageEvents : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val book: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        book.get().asFile.copyTo(assets.get().file("events.json").asFile, overwrite = true)
+    }
+}
+
+val packageEvents = tasks.register<PackageEvents>("packageEvents") {
+    book = rootProject.layout.projectDirectory.file("events/events.json")
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(packageEvents, PackageEvents::assets) }
+
 // Room's schema history (app/schemas), committed so database migrations can be checked against it.
 room {
     schemaDirectory("$projectDir/schemas")
