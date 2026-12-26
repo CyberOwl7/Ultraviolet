@@ -184,6 +184,7 @@ fun SettingsScreen(
         // A fresh list per page, so each opens at its top.
         key(page) {
         val hits = remember(search, searchTexts) { if (search.isBlank()) emptyList() else SettingsSearch.find(search, searchTexts.value) }
+        val changelog = if (page == SettingsPage.Changelog) changelogReleases() else null
         val list = rememberLazyListState()
         if (embedded) ToTopEffect(HomeSection.Settings, list)
         LazyColumn(Modifier.padding(padding), list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding)) {
@@ -327,6 +328,7 @@ fun SettingsScreen(
                 }
                 SettingsPage.CreatorSupport -> creatorSupportSettings() // CreatorSupportSection.kt
                 SettingsPage.Updates -> updatesSettings() // UpdatesSection.kt
+                SettingsPage.Changelog -> changelogSettings(changelog) // ChangelogSection.kt
                 SettingsPage.Appearance -> {
                     appearanceSettings() // colour themes (AppearanceSection.kt)
                     languageSettings() // the app's language (LanguageSection.kt)

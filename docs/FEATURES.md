@@ -169,6 +169,9 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   addresses are taken out (`debug/Redactor.kt`). Code anywhere can add to the log with
   `DebugLog.log(tag, message)` / `warn` / `error(tag, message, throwable)` (`debug/DebugLog.kt`, 500 entries in
   memory).
+- **Settings › Changelog:** what changed in each version, newest first, readable offline. The build packs `CHANGELOG.md` with the
+  waiting `changelog.d/` fragments into the app (`packageChangelog` in `app/build.gradle.kts`; parsed by `update/Changelog.kt`).
+  "Developer" sections are left out.
 - **Settings › Twitch check:** one tap tries what the app needs from Twitch with the user's logins (follows, playback, chat
   and its events, emotes, points, streaks, drops, Shouts, moderation, the stream manager) and lists what works, what works
   with limits and what doesn't, with Twitch's own words. Results can be shared or copied; they have no account or channel
