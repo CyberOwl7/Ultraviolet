@@ -22,7 +22,7 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   Internet may still hand /activate to it. Next step if so: an in-app WebView for /activate (the in-app login).
 - **Multi-view tiles** lack: `PlaybackResilience`, backup copies / `AdBlocker`, arrival measurement, latency
   settings, `ProgramTimeDrift` correction, banners, history, user card, clip cards, presence.
-- **Mini player / multi-view:** raids are followed there, but without a banner; the mini player has no ad-break overlay.
+- **Mini player:** no ad-break overlay.
 - **Background:** chat, chat history and mod feeds run only while their screen is open; OBS connection and stream
   activity feed are not kept in the background. `BackgroundLurk` doesn't notice Media3 refusing the foreground start
   (`MediaSessionService.Listener` → fall back to the reminder).

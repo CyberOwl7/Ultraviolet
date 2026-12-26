@@ -63,6 +63,7 @@ import app.ultraviolet.twitch.playback.PlaybackException as TwitchPlaybackExcept
 import app.ultraviolet.twitch.playback.ProgramTimeDrift
 import app.ultraviolet.playback.AdBreakMode
 import app.ultraviolet.playback.VideoLateness
+import app.ultraviolet.ui.live.RaidUi
 import app.ultraviolet.twitch.playback.BackupStreams
 import app.ultraviolet.twitch.playback.RecordingStreams
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
@@ -103,6 +104,9 @@ data class TileUi(
     val displayName: String = login,
     val avatarUrl: String? = null,
     val title: String? = null,
+    /** Its category: for the event bars that only belong in one, and the extensions. */
+    val gameId: String? = null,
+    val gameName: String? = null,
     val viewers: Int? = null,
     val status: TileStatus = TileStatus.Loading,
     /**
@@ -120,6 +124,8 @@ data class TileUi(
     val connection: ConnectionStatus = ConnectionStatus.Ok,
     /** How far behind the broadcaster it plays (the latency the single stream's info boxes show), when known. */
     val latencyMs: Long? = null,
+    /** A raid out of this channel, unless waved off. */
+    val raid: RaidUi? = null,
 )
 
 /** Something that replaced or removed what was there, for as long as it can be taken back: [text] says what, about [name]. */
@@ -164,6 +170,7 @@ class MultiViewModel @Inject constructor(
     private val channelPlayback: app.ultraviolet.channels.ChannelPlayback,
     /** So each channel's chat can wait while its tile is further behind than usual. */
     private val chatDelays: app.ultraviolet.chat.ChatDelays,
+    private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
 ) : ViewModel() {
     private val _suggestions = MutableStateFlow<List<app.ultraviolet.twitch.helix.Stream>?>(null)
     /** Live channels to add: followed ones when logged in, saved ones as a guest (null while loading). */
@@ -179,6 +186,10 @@ class MultiViewModel @Inject constructor(
     }
 
     val setup: StateFlow<MultiViewSetup> = store.setup.stateIn(viewModelScope, SharingStarted.Eagerly, MultiViewSetup())
+
+    /** Focus (the ⋮ menu; the same switch as in the player's): only the videos, the chat and what they need. */
+    val focus: StateFlow<Boolean> = playbackSettings.prefs.map { it.focus }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    fun setFocus(on: Boolean) = viewModelScope.launch { playbackSettings.setFocus(on) }
 
     private val _tiles = MutableStateFlow<List<TileUi>>(emptyList())
     val tiles: StateFlow<List<TileUi>> = _tiles.asStateFlow()
@@ -357,6 +368,21 @@ class MultiViewModel @Inject constructor(
 
     /** [login]'s tile shows [new] instead, heard as it was. */
     fun replace(login: String, new: String) = viewModelScope.launch { store.replace(login, new) }
+
+    /** "Go now" on [tile]'s raid: Twitch counts the user in (while it is still to go), and the raided channel takes the tile. */
+    fun goWithRaid(tile: TileUi) {
+        val r = tile.raid ?: return
+        if (!r.gone) raidJoiner.goAlong(r.raid)
+        dismissed.add(r.key)
+        replace(tile.login, r.raid.targetLogin)
+    }
+
+    /** [tile]'s raid waved off: its banner goes, and it isn't followed. */
+    fun dismissRaid(tile: TileUi) {
+        val r = tile.raid ?: return
+        if (!r.gone) raidJoiner.stayBehind(r.raid)
+        dismissed.add(r.key)
+    }
 
     private val _undo = MutableStateFlow<MultiUndo?>(null)
     /** What a reset, or opening or deleting a group, did, while it can still be undone (a few seconds), else null. */
@@ -703,33 +729,29 @@ class MultiViewModel @Inject constructor(
                     }
                 }
             }
-            // A raid out of this channel (Settings › Live events › Follow raids): the raided channel takes its tile.
-            // Never on the user's own channel (they are the one raiding), as the single stream (StreamLive.follow).
-            launch {
-                streamEvents.raids(user.id).collect { e ->
-                    val raid = e.raid
-                    if (e is app.ultraviolet.twitch.live.RaidEvent.Cancelled || session.account?.userId == user.id) return@collect
-                    if (raid.sourceId.isNotEmpty() && raid.sourceId != user.id) return@collect
-                    if (raid.targetLogin.isBlank() || !liveExtras.followRaids.first()) return@collect
-                    if (e !is app.ultraviolet.twitch.live.RaidEvent.Go) {
-                        // Before it goes, so Twitch counts the viewer in (once per raid); not for tiles out of sight.
-                        if (inSight.value) raidJoiner.goAlong(raid)
-                        return@collect
-                    }
-                    DebugLog.log("multi", "Tile followed a raid")
-                    store.replace(login, raid.targetLogin)
-                }
-            }
+            launch { watchRaids(login, user.id) }
             while (true) {
                 // Out of sight nobody reads them: no request until the multi-view is back (then one at once).
                 inSight.first { it }
                 runCatching { directory.stream(user) }.getOrNull()?.let { s ->
-                    setTile(login) { it.copy(title = s.title, viewers = s.viewerCount) }
+                    setTile(login) { it.copy(title = s.title, viewers = s.viewerCount, gameId = s.gameId, gameName = s.gameName) }
                 }
                 delay(STREAM_INFO_MS)
             }
         }
     }
+
+    /** Raids out of [login]'s channel: the banner over the tiles, and with Follow raids on the raided channel takes the tile. */
+    private suspend fun watchRaids(login: String, channelId: String) = followTileRaids(
+        channelId, streamEvents.raids(channelId), liveExtras.followRaids, inSight, dismissed,
+        ownChannel = { session.account?.userId == channelId },
+        onShown = { raid -> setTile(login) { it.copy(raid = raid) } },
+        onGoAlong = raidJoiner::goAlong,
+        onFollow = { to ->
+            DebugLog.log("multi", "Tile followed a raid")
+            store.replace(login, to)
+        },
+    )
 
     /** [login]'s stream went offline: it plays out what it has (at most [StreamEnd.PLAY_OUT_MS]), then stops. */
     private suspend fun endTile(login: String) {

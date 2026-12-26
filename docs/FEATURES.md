@@ -107,7 +107,8 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   down on the video while the info is shown still goes to the mini player. The same swipe carried on folds the **event bars** over the
   chat too; started on those, it takes them first. Remembered per orientation, or always shown or folded when a channel opens
   (Settings › Playback, Live events; `settings/PanelFolds.kt`, `ui/channel/StreamInfoSwipes.kt`, `StreamInfoPanel.kt`).
-  **Focus** (gear menu) leaves only the video, the chat and what they need. A paused stream resumes at live. The video keeps its own aspect
+  **Focus** (gear menu, and the multi-view's ⋮) leaves only the video, the chat and what they need; it is
+  one switch for both. A paused stream resumes at live. The video keeps its own aspect
   ratio everywhere (or fills / stretches, Settings › Player), with pinch-to-zoom in fullscreen; in landscape it
   stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
   triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied and shared from the player. A **default
@@ -307,7 +308,8 @@ of its usual 2,000 lines (up to 8,000 more).
 - **Event bars** (Settings › Live events, a switch per kind; `events/`, `ui/events/`, core `events/`): one strip over the chat with
   a page for each thing that is on: Twitch's gift sub event (level, gifts left), sponsors, charity drives, goals, leaderboards.
   It turns by itself every 12 seconds; × closes a page for two days, a tap opens **What's on** (also in the ⋮ menu) with
-  everything there is. Numbers come from the website's GraphQL and the topic `promo-train-events-v1`. Names, looks and whole new bars
+  everything there is. The multi-view has one strip for all its channels, each page with the channel's name in its colour; the
+  strip and the live banners fold away there with a swipe up too (`ui/events/EventsRoom.kt`, one per channel). Numbers come from the website's GraphQL and the topic `promo-train-events-v1`. Names, looks and whole new bars
   come from **`events/events.json`** in this repository, read every 30 minutes at most, so a new event needs no app update
   ([how to write it](../events/README.md)). It can also switch a built-in part off.
 - **Hype train kinds** (`ui/live/HypeTrainUi.kt`): Golden Kappa, Treasure, Mythic, Community, Treasure Chest and shared trains by
@@ -337,8 +339,11 @@ of its usual 2,000 lines (up to 8,000 more).
   and the LIVE pill.
   `stream-down`: the player plays out its buffer (until it stalls, at most 30 s), then stops instead of retrying,
   and a banner offers the channel page or to stay in chat; `stream-up` on an open channel that isn't playing offers
-  Play. `commercial` (the broadcaster's ad break, with its length) goes to the ad blocker (see playback). The banners
-  need the channel screen; following a raid and the stream's end also work in the mini player.
+  Play. `commercial` (the broadcaster's ad break, with its length) goes to the ad blocker (see playback). The
+  raid banner shows wherever a stream plays: over the video in landscape without chat, as a row on the mini player
+  and the lurk pill (Go now, ×), as a line in picture-in-picture (tap it to open the app and answer), and per raiding
+  channel in the multi-view (`ui/multi/TileRaids.kt`). The other banners need the channel screen; the stream's end also
+  works in the mini player.
 - **Clip previews** (Settings › Chat, on; `chat/ClipCards.kt`, `ui/live/ClipPreviews.kt`, core `gql/ClipCards.kt`):
   links to `clips.twitch.tv/<slug>` or `twitch.tv/<channel>/clip/<slug>` get a card under the message (thumbnail,
   title, length, channel, who clipped it, views; tap opens it in the browser). Details from Helix `GET /clips?id=`

@@ -17,30 +17,30 @@ import app.ultraviolet.websession.WebSessionPurpose
 
 /** The "What's on" window and the open extension, when there is one. [onPage], [onBits]: see [EventsActions]. */
 @Composable
-fun EventsWindows(game: String?, live: Boolean, onPage: ((WebSessionPurpose) -> Unit)?, onBits: (() -> Unit)?, vm: EventsViewModel = hiltViewModel()) {
-    val sheet by vm.sheet.collectAsStateWithLifecycle()
-    val open by vm.open.collectAsStateWithLifecycle()
+fun EventsWindows(game: String?, live: Boolean, onPage: ((WebSessionPurpose) -> Unit)?, onBits: (() -> Unit)?, room: EventsRoom = hiltViewModel<EventsViewModel>().room) {
+    val sheet by room.sheet.collectAsStateWithLifecycle()
+    val open by room.open.collectAsStateWithLifecycle()
     val language = stringResource(R.string.language_tag)
     val locale = LocalConfiguration.current.locales[0].toLanguageTag()
     val dark = MaterialTheme.colorScheme.isDark
     if (sheet == null && open == null) return
-    val ui by vm.ui.collectAsStateWithLifecycle()
+    val ui by room.ui.collectAsStateWithLifecycle()
     sheet?.let {
-        EventsSheet(ui, it.item, EventsActions(onPage, onBits, onExtension = { e -> vm.openExtension(e, language, locale, dark) }, onDismiss = vm::closeSheet))
+        EventsSheet(ui, it.item, EventsActions(onPage, onBits, onExtension = { e -> room.openExtension(e, language, locale, dark) }, onDismiss = room::closeSheet))
     }
     open?.let { session ->
         ExtensionSheet(
             session, ui.extensions, ui.login, game, live,
-            onOther = { e -> vm.openExtension(e, language, locale, dark) },
-            onSubscribe = onPage?.let { { vm.closeExtension(); it(WebSessionPurpose.Subscribe) } },
-            onDismiss = vm::closeExtension,
+            onOther = { e -> room.openExtension(e, language, locale, dark) },
+            onSubscribe = onPage?.let { { room.closeExtension(); it(WebSessionPurpose.Subscribe) } },
+            onDismiss = room::closeExtension,
         )
     }
 }
 
 /** The channel menu's way to the window, for when its strip was closed or has nothing in it. */
 @Composable
-fun EventsMenuItem(onDone: () -> Unit, vm: EventsViewModel = hiltViewModel()) = MenuEntry(R.string.events_title, Icons.Default.Campaign) {
+fun EventsMenuItem(onDone: () -> Unit, room: EventsRoom = hiltViewModel<EventsViewModel>().room) = MenuEntry(R.string.events_title, Icons.Default.Campaign) {
     onDone()
-    vm.openSheet()
+    room.openSheet()
 }
