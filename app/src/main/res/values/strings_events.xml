@@ -111,6 +111,15 @@
     <!-- Settings › Live events -->
     <string name="settings_events">Twitch events</string>
     <string name="settings_events_summary">Bars over the chat for what Twitch runs, such as gift sub levels. New events reach the app by themselves, without an update</string>
+    <string name="events_unfold">Show the event bars</string>
+    <string name="settings_bars_start">Event bars when a channel opens</string>
+    <string name="settings_bars_start_summary">Swipe up on them, or on past the stream info, to fold them away, and down to get them back</string>
+    <string name="settings_event_trains">Hype trains</string>
+    <string name="settings_event_trains_summary">Hype trains over the chat, also one about to start</string>
+    <string name="settings_event_polls">Polls and predictions</string>
+    <string name="settings_event_polls_summary">Over the chat, where you take part in them</string>
+    <string name="settings_event_pins">Pinned message</string>
+    <string name="settings_event_pins_summary">Over the chat. Moderators always see it</string>
     <string name="settings_event_boards">Leaderboards</string>
     <string name="settings_event_boards_summary">The top gifters, cheerers and clips of the channel over its chat</string>
     <string name="settings_event_goals">Goals and charity</string>

@@ -1,5 +1,7 @@
 package app.ultraviolet.ui.chat
 
+import app.ultraviolet.ui.common.Motion
+import androidx.compose.animation.animateContentSize
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -186,9 +188,16 @@ fun VideoStreakChip(chatVm: ChannelChatViewModel) {
     }
 }
 
-/** Above the chat: connection state, Shared Chat, polls/predictions, channel points and streak. */
+/** A column that grows and shrinks to what is in it, instead of pushing the chat in one jump. */
 @Composable
-fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Modifier = Modifier) {
+internal fun GlidingColumn(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().animateContentSize(Motion.move())) { content() }
+
+/**
+ * Above the chat: connection state, Shared Chat, polls/predictions, channel points and streak. [bars] goes around those
+ * that tell what is on in the channel, so they can be folded away together. [focus]: only what is needed.
+ */
+@Composable
+fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Modifier = Modifier, focus: Boolean = false, bars: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
     val picks = rememberChannelPicks(chatVm)
     val status by vm.chatStatus.collectAsStateWithLifecycle()
     val shared by chatVm.shared.collectAsStateWithLifecycle()
@@ -203,27 +212,35 @@ fun ChatBanners(chatVm: ChannelChatViewModel, vm: ChannelViewModel, modifier: Mo
     val parts by partVm.parts.collectAsStateWithLifecycle()
     val hasGoals = parts[partChannel?.id]?.goals?.isNotEmpty() == true
     Column(modifier.fillMaxWidth()) {
-        ConnectionPill(status)
-        ChatWaitPill(vm.chatWait.collectAsStateWithLifecycle().value, onShowNow = vm::showChatNow)
-        Leaving(shared) { SharedChatBanner(it, onDismiss = { chatVm.dismiss(it.key) }) }
-        // What Twitch, the streamer or a sponsor runs here, and the channel's extensions (ui/events).
-        app.ultraviolet.ui.events.EventStrip(vm.state.collectAsStateWithLifecycle().value.stream?.gameId)
-        // At most one of each (Twitch runs one poll and one prediction at a time).
-        Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PollBanner }) { b -> PollBanner(b.poll, onDismiss = { chatVm.dismiss(b.key) }) }
-        Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PredictionBanner }) { b ->
-            PredictionBanner(b.prediction, onDismiss = { chatVm.dismiss(b.key) })
+        GlidingColumn {
+            ConnectionPill(status)
+            ChatWaitPill(vm.chatWait.collectAsStateWithLifecycle().value, onShowNow = vm::showChatNow)
         }
-        app.ultraviolet.ui.live.LiveEventBanners(channel = partChannel, onSpent = chatVm::pointsSpent)
-        partChannel?.let { ResubPart(it, partVm) }
-        PointsRow(
-            // Claiming presses Twitch's button on its page in the background; the page only opens if that fails.
-            points, chatVm.loggedIn, onReminder = picks::reminder, onLurkList = picks::lurkList, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
-            onRewards = if (points.canRedeem || hasGoals) chatVm::openRewards else null,
-            // The balance comes from the twitch.tv login, which Bits and the checkout pages need too.
-            onBits = if (points.balance != null) chatVm::openBits else null,
-            onShareStreak = shareable?.let { { sharing = true } },
-            onStreakDetails = { streakDetails = true },
-        )
+        bars {
+            GlidingColumn {
+                Leaving(shared) { SharedChatBanner(it, onDismiss = { chatVm.dismiss(it.key) }) }
+                // What Twitch, the streamer or a sponsor runs here, and the channel's extensions (ui/events).
+                app.ultraviolet.ui.events.EventStrip(vm.state.collectAsStateWithLifecycle().value.stream?.gameId)
+                // At most one of each (Twitch runs one poll and one prediction at a time).
+                Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PollBanner }) { b -> PollBanner(b.poll, onDismiss = { chatVm.dismiss(b.key) }) }
+                Leaving(banners.firstNotNullOfOrNull { it as? ChatBanner.PredictionBanner }) { b ->
+                    PredictionBanner(b.prediction, onDismiss = { chatVm.dismiss(b.key) })
+                }
+                app.ultraviolet.ui.live.LiveEventBanners(channel = partChannel, onSpent = chatVm::pointsSpent)
+            }
+        }
+        GlidingColumn {
+            if (!focus) partChannel?.let { ResubPart(it, partVm) }
+            PointsRow(
+                // Claiming presses Twitch's button on its page in the background; the page only opens if that fails.
+                points, chatVm.loggedIn, onReminder = picks::reminder, onLurkList = picks::lurkList, onClaimOnPage = rememberClaimOnPage(vm)?.let { page -> { chatVm.claimNow(page) } },
+                onRewards = if (points.canRedeem || hasGoals) chatVm::openRewards else null,
+                // The balance comes from the twitch.tv login, which Bits and the checkout pages need too.
+                onBits = if (points.balance != null) chatVm::openBits else null,
+                onShareStreak = shareable?.let { { sharing = true } },
+                onStreakDetails = { streakDetails = true },
+            )
+        }
     }
     if (streakDetails) {
         StreakSheet(

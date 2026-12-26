@@ -98,6 +98,7 @@ class MultiChatViewModel @Inject constructor(
     private val modRoles: app.ultraviolet.mod.ModRoles,
     private val slowModes: app.ultraviolet.chat.SlowModes,
     private val sentMessages: app.ultraviolet.chat.SentMessages,
+    eventPrefs: app.ultraviolet.events.EventPrefs,
 ) : ViewModel() {
     /** All channels' lines, oldest first; changed on the main thread only. */
     val lines = mutableStateListOf<ChatLine>()
@@ -128,8 +129,8 @@ class MultiChatViewModel @Inject constructor(
 
     /** Channel ID -> its live banners not dismissed (dismissals are shared with the single stream's chat). */
     val banners: StateFlow<Map<String, List<app.ultraviolet.ui.live.LiveBanner>>> =
-        kotlinx.coroutines.flow.combine(roomBanners, dismissed.version) { all, _ ->
-            all.mapValues { (_, list) -> list.filter { it.key !in dismissed } }.filterValues { it.isNotEmpty() }
+        kotlinx.coroutines.flow.combine(roomBanners, dismissed.version, eventPrefs.shown) { all, _, kinds ->
+            all.mapValues { (_, list) -> list.filter { it.key !in dismissed && it.kind in kinds } }.filterValues { it.isNotEmpty() }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     fun dismissBanner(key: String) = dismissed.add(key)
@@ -161,9 +162,7 @@ class MultiChatViewModel @Inject constructor(
         viewModelScope.launch { setup.collect { sync() } }
         viewModelScope.launch {
             display.prefs.collect { p ->
-                feed.reducer.stackRedemptions = p.stackRedemptions
-                feed.reducer.eventCards = p.eventCards
-                feed.reducer.hiddenGroups = p.hiddenEventGroups
+                feed.show(p)
             }
         }
         viewModelScope.launch { chatFilters.rules.collect { feed.reducer.filters = it } }
@@ -244,7 +243,7 @@ class MultiChatViewModel @Inject constructor(
                 _chatWaits.update { it - user.id }
             }
         }
-        incoming.add(null to ChatLine.System("s:j" + counter++, AppTexts.get(R.string.line_joining_channel, user.displayName), false))
+        if (feed.joinNotes) incoming.add(null to ChatLine.System("s:j" + counter++, AppTexts.get(R.string.line_joining_channel, user.displayName), false))
         room.scope.launch(Dispatchers.Default) {
             source.events(user.id, user.login).collect { e ->
                 incoming.add(user.id to e.resolveEach { one -> roomEmotes.resolve(one, user.id).also { _inputEmotes.value[room.login]?.seen(it) } })

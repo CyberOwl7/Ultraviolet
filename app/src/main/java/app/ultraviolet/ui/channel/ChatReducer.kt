@@ -86,8 +86,10 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
     var me: String? = null
     var stackRedemptions: Boolean = true
     var eventCards: Boolean = true
-    /** What Settings › Chat leaves out of the chat (polls, follows, moderation, ...). */
+    /** What Settings › Chat leaves out of the chat (subs, polls, follows, moderation, ...). */
     var hiddenGroups: Set<NoticeCategory.Group> = emptySet()
+    /** Redemptions without a message get a line. */
+    var redemptionLines: Boolean = true
     /** The user's highlights and filters (Settings › Chat): highlighted like a mention, or left out. */
     var filters: app.ultraviolet.chat.ChatFilterRules = app.ultraviolet.chat.ChatFilterRules.NONE
     private var counter = 0L
@@ -200,6 +202,7 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
     }
 
     private fun addRedemption(e: StreamEvent.RedemptionAdded, roomId: String) {
+        if (!redemptionLines) return
         val r = e.redemption
         if (e.kind in ChannelPoints.MESSAGE_POWER_UP_TYPES) return // the message sent with it says so
         if (seen.put("r:" + r.id, Unit) != null) return
@@ -263,7 +266,7 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
 
     /** Adds [n] at [at] in the list (its end by default); returns the message that came with it, if it's new. */
     private fun addNotice(n: ChatEvent.Notice, at: Int = lines.size): List<ChatMessage> {
-        if (n.info.category.group in hiddenGroups) return emptyList()
+        if (isHidden(n)) return messageOf(n, at)
         val key = "n:" + n.id.ifEmpty { "x" + counter++ }
         if (key in dismissed) return emptyList()
         if (n.id.isNotEmpty() && seen.put(key, Unit) != null) return emptyList()
@@ -283,6 +286,17 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
         if (stack != null && joinStack(n, stack, at)) return emptyList()
         lines.add(at, ChatEventLine(key, n.text, n.info, n.userMessage, if (stack != null) listOf(n.info.displayName) else emptyList()))
         return listOfNotNull(n.userMessage)
+    }
+
+    /** Announcements are messages: always there. */
+    private fun isHidden(n: ChatEvent.Notice) = n.info.category.group in hiddenGroups && n.info.category != NoticeCategory.ANNOUNCEMENT
+
+    /** Of a sub, raid, ... that is left out, what the viewer wrote with it stays, as a message like any other. */
+    private fun messageOf(n: ChatEvent.Notice, at: Int): List<ChatMessage> {
+        val m = n.userMessage?.takeIf { n.info.category.group == NoticeCategory.Group.CHAT } ?: return emptyList()
+        if (m.id.isNotEmpty() && seen.put(m.id, Unit) != null) return emptyList()
+        if (!filters.hides(m)) lines.add(at, ChatLine.Message(m, deleted = false, mentionsMe = mentions(m)))
+        return listOf(m)
     }
 
     /**
@@ -329,6 +343,7 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
         val past = ChatReducer(own).also { it.eventCards = eventCards }
         for (n in notices) {
             val key = "n:" + n.id
+            if (isHidden(n)) continue // what was written with it is among the earlier messages
             if (n.id.isEmpty() || epochMillis(n.info.timestamp) == null || key in dismissed || seen.put(key, Unit) != null) continue
             past.addNotice(if (eventCards) n else n.copy(userMessage = null))
         }

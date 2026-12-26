@@ -231,6 +231,7 @@ class ChannelChatViewModel @Inject constructor(
     private val autoLurk: app.ultraviolet.streaks.AutoLurk,
     private val redeemStore: StreamRedeemStore,
     private val favoriteRewards: FavoriteRewards,
+    eventPrefs: app.ultraviolet.events.EventPrefs,
 ) : ViewModel() {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val startLurking = savedState.get<Intent>(NavController.KEY_DEEP_LINK_INTENT)
@@ -666,8 +667,8 @@ class ChannelChatViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val polls = MutableStateFlow<Map<String, ChatBanner>>(emptyMap())
-    val banners: StateFlow<List<ChatBanner>> = combine(polls, dismissed.version) { all, _ ->
-        all.values.filter { it.key !in dismissed && it.isOngoing() }
+    val banners: StateFlow<List<ChatBanner>> = combine(polls, dismissed.version, eventPrefs.shown) { all, _, kinds ->
+        if (app.ultraviolet.events.EventPrefs.Kind.Polls !in kinds) emptyList() else all.values.filter { it.key !in dismissed && it.isOngoing() }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val card: StateFlow<ViewerCardUi?> = cards.card

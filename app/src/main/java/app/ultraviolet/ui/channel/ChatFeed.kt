@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.channel
 
+import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.R
 import app.ultraviolet.language.AppTexts
 import app.ultraviolet.twitch.chat.ChatEvent
@@ -26,6 +27,22 @@ sealed interface ChatStatus {
  */
 class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (String, Boolean) -> Unit) {
     val reducer = ChatReducer(lines)
+    /** Which of the app's own lines there are (Settings › Chat); problems always show. */
+    var joinNotes = false
+    var connectionNotes = true
+    var roomNotes = true
+
+    /** Goes by [prefs] from now on; lines already there stay. */
+    fun show(prefs: ChatDisplayPrefs) {
+        reducer.stackRedemptions = prefs.stackRedemptions
+        reducer.eventCards = prefs.eventCards
+        reducer.hiddenGroups = prefs.hiddenEventGroups
+        reducer.redemptionLines = prefs.redemptionLines
+        joinNotes = prefs.joinNotes
+        connectionNotes = prefs.connectionNotes
+        roomNotes = prefs.roomNotes
+    }
+
     private val rooms = HashMap<String?, ChatStatus>()
     /** The rooms' Shared Chat sessions, as far as they were told. */
     private val shared = HashMap<String?, SharedChatSession?>()
@@ -39,23 +56,24 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
             ChatEvent.Connected -> when (rooms[roomId]) {
                 is ChatStatus.Reconnecting -> {
                     set(roomId, ChatStatus.Reconnected(0))
-                    system(AppTexts.get(R.string.line_reconnected), false)
+                    if (connectionNotes) system(AppTexts.get(R.string.line_reconnected), false)
                 }
                 ChatStatus.Connected, is ChatStatus.Reconnected -> Unit
                 else -> {
                     set(roomId, ChatStatus.Connected)
-                    system(AppTexts.get(R.string.line_connected), false)
+                    if (joinNotes) system(AppTexts.get(R.string.line_connected), false)
                 }
             }
             is ChatEvent.Reconnecting -> if (rooms[roomId] !is ChatStatus.Reconnecting) {
                 set(roomId, ChatStatus.Reconnecting(event.reason))
-                system(AppTexts.get(R.string.line_disconnected, event.reason), true)
+                if (connectionNotes) system(AppTexts.get(R.string.line_disconnected, event.reason), true)
             }
             is ChatEvent.Problem -> system(event.text, true)
-            is ChatEvent.Info -> system(event.text, false)
-            ChatEvent.ChatCleared -> system(AppTexts.get(R.string.line_cleared), false)
+            // The chat's modes; without them it is about a message of the user's own.
+            is ChatEvent.Info -> if (roomNotes || event.slowSeconds == null) system(event.text, false)
+            ChatEvent.ChatCleared -> if (roomNotes) system(AppTexts.get(R.string.line_cleared), false)
             is ChatEvent.SharedChatChanged -> {
-                SharedChatSession.changeText(shared[roomId], event.session)?.let { system(it, false) }
+                SharedChatSession.changeText(shared[roomId], event.session)?.let { if (roomNotes) system(it, false) }
                 shared[roomId] = event.session
             }
             else -> Unit
@@ -63,7 +81,7 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
         val added = reducer.apply(event, roomId)
         if (event is ChatEvent.Backfill) {
             val filled = added.size
-            if (filled > 0) system(AppTexts.count(R.plurals.line_filled_in, filled, filled), false)
+            if (filled > 0 && connectionNotes) system(AppTexts.count(R.plurals.line_filled_in, filled, filled), false)
             if (rooms[roomId] is ChatStatus.Reconnected) set(roomId, ChatStatus.Reconnected(filled))
         }
         return added
@@ -72,7 +90,7 @@ class ChatFeed(private val lines: MutableList<ChatLine>, private val system: (St
     /** The app closed the connection itself (too long out of sight): coming back counts as after a drop. */
     fun letGo(roomId: String? = null) {
         set(roomId, ChatStatus.Reconnecting(AppTexts.get(R.string.line_in_background)))
-        system(AppTexts.get(R.string.line_disconnected_background), false)
+        if (connectionNotes) system(AppTexts.get(R.string.line_disconnected_background), false)
     }
 
     /** [past] chat (message, deleted) as lines: filtered, highlighted and with its emotes ([resolve]), as live chat is. */

@@ -1,5 +1,7 @@
 package app.ultraviolet.ui.settings
 
+import app.ultraviolet.settings.FoldStart
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -51,6 +53,13 @@ internal fun LazyListScope.playbackSettings(prefs: PlaybackPrefs, vm: SettingsVi
         SwitchRow(stringResource(R.string.playback_stats), stringResource(R.string.playback_stats_summary), prefs.showStats, vm::setShowStats)
     }
     item {
+        val start by vm.infoStart.collectAsStateWithLifecycle()
+        ChoiceRow(R.string.settings_info_start, start, FoldStart.entries, ::foldStartName, vm::setInfoStart, summary = R.string.settings_info_start_summary)
+    }
+    item {
+        SwitchRow(stringResource(R.string.focus_mode), stringResource(R.string.focus_mode_summary), prefs.focus, vm::setFocus)
+    }
+    item {
         SwitchRow(stringResource(R.string.mini_player), stringResource(R.string.mini_player_summary), prefs.miniPlayer, vm::setMiniPlayer)
     }
     item {
@@ -59,4 +68,10 @@ internal fun LazyListScope.playbackSettings(prefs: PlaybackPrefs, vm: SettingsVi
     item {
         SwitchRow(stringResource(R.string.lurk_collapses), stringResource(R.string.lurk_collapses_summary), prefs.lurkCollapses, vm::setLurkCollapses)
     }
+}
+
+internal fun foldStartName(start: FoldStart): Int = when (start) {
+    FoldStart.AsLeft -> R.string.fold_start_as_left
+    FoldStart.Shown -> R.string.fold_start_shown
+    FoldStart.Folded -> R.string.fold_start_folded
 }

@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.channel
 
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
@@ -141,10 +142,13 @@ data class PlayerMenu(
     val lowLatency: Boolean,
     val showStats: Boolean,
     val lurking: Boolean,
+    /** Only the controls the player needs show; the others are in this menu, or come back with focus off. */
+    val focus: Boolean,
     val onAudioOnly: (Boolean) -> Unit,
     val onLowLatency: (Boolean) -> Unit,
     val onShowStats: (Boolean) -> Unit,
     val onLurk: (Boolean) -> Unit,
+    val onFocus: (Boolean) -> Unit,
     /** The quality picked on this channel before (ChannelChoices: its height, or SOURCE), marked in the menu. */
     val savedQuality: Int? = null,
     /** One was picked, or Auto (null). */
@@ -380,7 +384,7 @@ fun PlayerBox(
                         )
                         if (video is VideoState.Ready) LivePill(viewers, Modifier.padding(start = 8.dp))
                     }
-                    if (showSupportToggle) {
+                    if (showSupportToggle && (!menu.focus || supportMode)) {
                         IconButton(onClick = { onSupportMode(!supportMode); poke() }) {
                             Icon(
                                 if (supportMode) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -425,11 +429,11 @@ fun PlayerBox(
                     Box(Modifier.weight(1f)) {
                         if (player != null) VolumeControl(player, ps, playerUi.level, onUse = { poke() }, onVolumeChosen = onVolumeChosen)
                     }
-                    if (onSwitch != null) {
+                    if (onSwitch != null && !menu.focus) {
                         IconButton(onClick = onSwitch) { Icon(Icons.Default.LiveTv, stringResource(R.string.switch_stream), tint = Color.White) }
                     }
                     // Lurk at hand (the same incognito icon as the media notification's, struck through when off).
-                    if (video is VideoState.Ready) {
+                    if (video is VideoState.Ready && (!menu.focus || menu.lurking)) {
                         IconButton(onClick = { menu.onLurk(!menu.lurking); poke() }) {
                             Icon(
                                 painterResource(if (menu.lurking) R.drawable.ic_media_lurk_on else R.drawable.ic_media_lurk_off),
@@ -705,6 +709,10 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
             })
             ChoiceMenuItem(stringResource(R.string.playback_stats), menu.showStats, icon = Icons.Default.QueryStats, onClick = {
                 menu.onShowStats(!menu.showStats)
+                open = false
+            })
+            ChoiceMenuItem(stringResource(R.string.focus_mode), menu.focus, icon = Icons.Default.CenterFocusStrong, onClick = {
+                menu.onFocus(!menu.focus)
                 open = false
             })
             ChoiceMenuItem(stringResource(R.string.lurk_mode), menu.lurking, icon = Icons.Default.VisibilityOff, onClick = {

@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.channel
 
+import app.ultraviolet.playback.notesToTell
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -148,7 +149,7 @@ class ChannelViewModel @Inject constructor(
     private val chatSource: app.ultraviolet.chat.ChatSource,
     private val streamPrefetch: app.ultraviolet.playback.StreamPrefetch,
     private val backgroundChat: app.ultraviolet.chat.BackgroundChat,
-    chatDisplay: app.ultraviolet.chat.ChatDisplaySettings,
+    private val chatDisplay: app.ultraviolet.chat.ChatDisplaySettings,
     chatFilters: app.ultraviolet.chat.ChatFilterSettings,
     private val network: app.ultraviolet.channels.NetworkContacts,
     /** 7TV/BTTV/FFZ emotes for chat, the picker and autocomplete. */
@@ -161,6 +162,8 @@ class ChannelViewModel @Inject constructor(
     private val modHistory: app.ultraviolet.mod.ModHistory,
     private val slowModes: app.ultraviolet.chat.SlowModes,
     private val sentMessages: app.ultraviolet.chat.SentMessages,
+    /** Which parts between the video and the chat are folded away. */
+    val folds: app.ultraviolet.settings.PanelFolds,
 ) : ViewModel() {
     /** Settings › Chat: the keyboard stays open after sending (off: the chat box lets go of it). */
     val keepKeyboardAfterSend: StateFlow<Boolean> =
@@ -228,6 +231,7 @@ class ChannelViewModel @Inject constructor(
     val supportMode: StateFlow<Boolean> = _supportMode.asStateFlow()
     /** Latency, catch-up, stats boxes, mini player and lurk settings. */
     val playbackPrefs: StateFlow<PlaybackPrefs> = playbackSettings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackPrefs())
+    private val focus = playbackSettings.prefs.map { it.focus }.distinctUntilChanged()
     /** The quality picked on this channel before, on the kind of network in use (ChannelChoices.quality); null: none. */
     val savedQuality: StateFlow<Int?> = combine(channelPlayback.saved, connection.onlineStates()) { memory, net -> memory.quality(login, net.metered) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -238,6 +242,8 @@ class ChannelViewModel @Inject constructor(
     /** Whether this channel is in the user's saved channels (on the phone). */
     val saved: StateFlow<Boolean> = savedChannels.channels.map { list -> list.any { it.login == login } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** What Settings › Chat says, cut down while focus is on. */
+    private val chatPrefs = combine(chatDisplay.prefs, focus) { p, on -> if (on) p.focused() else p }
     private val policyApplied = CompletableDeferred<Unit>()
     private var videoJob: Job? = null
     private var loadJob: Job? = null
@@ -300,11 +306,7 @@ class ChannelViewModel @Inject constructor(
         }
         loadJob = viewModelScope.launch { load() }
         viewModelScope.launch {
-            chatDisplay.prefs.collect { p ->
-                feed.reducer.stackRedemptions = p.stackRedemptions
-                feed.reducer.eventCards = p.eventCards
-                feed.reducer.hiddenGroups = p.hiddenEventGroups
-            }
+            chatPrefs.collect(feed::show)
         }
         viewModelScope.launch { chatFilters.rules.collect { feed.reducer.filters = it } }
         viewModelScope.launch {
@@ -380,12 +382,15 @@ class ChannelViewModel @Inject constructor(
     /** Whether the stream found last plays without ads (null: it doesn't), once one was found ([adFreeKnown]). */
     private var adFree: AdFreeReason? = null
     private var adFreeKnown = false
+    /** What was said about how the stream found last plays; null: none was found yet. */
+    private var streamNotes: Set<String>? = null
 
     /** Ad-free with the twitch.tv login if Twitch says so, else through the user's proxy, else from Twitch (StreamSource). */
     private suspend fun resolveStream(): LivePlayback {
         webLogin.awaitLoaded()
         val resolved = streamPrefetch.resolve(login)
-        resolved.notes.forEach { system(it.text, it.important, it.action) }
+        notesToTell(resolved.notes, streamNotes, chatPrefs.first().joinNotes, focus.first()).forEach { system(it.text, it.important, it.action) }
+        streamNotes = resolved.notes.mapTo(HashSet()) { it.text }
         adFree = resolved.adFree
         adFreeKnown = true
         adBlocker.setAdFree(login, resolved.adFree)
@@ -497,14 +502,14 @@ class ChannelViewModel @Inject constructor(
         }
     }
 
-    private fun startChat(channelId: String) {
+    private suspend fun startChat(channelId: String) {
         chatJob?.cancel()
         earlierCursor = EarlierCursor()
         extraLines = 0
         _earlier.value = EarlierState.Idle
         feed.reducer.me = session.account?.login // before the history, whose mentions are marked with it
         loadHistory(channelId)
-        system(AppTexts.get(R.string.line_joining))
+        if (chatPrefs.first().joinNotes) system(AppTexts.get(R.string.line_joining))
         chatChannelId = channelId
         viewModelScope.launch { moderates.value = catching { modRoles.canModerate(channelId) }.orElse { false } }
         // Out of sight for longer than the setting already: joined when the app is back (see init).
@@ -649,6 +654,7 @@ class ChannelViewModel @Inject constructor(
     fun setLurking(on: Boolean) = nowPlaying.setLurking(on)
     fun setAudioOnly(on: Boolean) = nowPlaying.setAudioOnly(on)
     fun setLowLatency(on: Boolean) = viewModelScope.launch { playbackSettings.setLowLatency(on) }
+    fun setFocus(on: Boolean) = viewModelScope.launch { playbackSettings.setFocus(on) }
     fun setShowStats(on: Boolean) = viewModelScope.launch { playbackSettings.setShowStats(on) }
     fun setChatInLandscape(on: Boolean) = viewModelScope.launch { playbackSettings.setChatInLandscape(on) }
     fun saveVolume(volume: Float) = viewModelScope.launch { channelPlayback.chooseVolume(login, volume, playbackSettings) }

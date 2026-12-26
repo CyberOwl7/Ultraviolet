@@ -68,6 +68,11 @@ class ChatDisplayViewModel @Inject constructor(
     fun setChannelEvents(on: Boolean) = viewModelScope.launch { settings.setChannelEvents(on) }
     fun setModEvents(on: Boolean) = viewModelScope.launch { settings.setModEvents(on) }
     fun setPointsEvents(on: Boolean) = viewModelScope.launch { settings.setPointsEvents(on) }
+    fun setChatNotices(on: Boolean) = viewModelScope.launch { settings.setChatNotices(on) }
+    fun setRedemptionLines(on: Boolean) = viewModelScope.launch { settings.setRedemptionLines(on) }
+    fun setJoinNotes(on: Boolean) = viewModelScope.launch { settings.setJoinNotes(on) }
+    fun setConnectionNotes(on: Boolean) = viewModelScope.launch { settings.setConnectionNotes(on) }
+    fun setRoomNotes(on: Boolean) = viewModelScope.launch { settings.setRoomNotes(on) }
     fun setKeepInStep(on: Boolean) = viewModelScope.launch { settings.setKeepInStep(on) }
     fun setKeepKeyboard(on: Boolean) = viewModelScope.launch { settings.setKeepKeyboardAfterSend(on) }
     fun setBackgroundMinutes(minutes: Int) = viewModelScope.launch { settings.setBackgroundMinutes(minutes) }
@@ -138,12 +143,17 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
             onChoose = vm::setMeStyle,
             summary = R.string.settings_me_style_summary,
         )
+        SwitchRow(stringResource(R.string.settings_chat_notices), stringResource(R.string.settings_chat_notices_summary), prefs.chatNotices, vm::setChatNotices)
         SwitchRow(stringResource(R.string.settings_event_cards), stringResource(R.string.settings_event_cards_summary), prefs.eventCards, vm::setCards)
         SwitchRow(stringResource(R.string.settings_live_cards), stringResource(R.string.settings_live_cards_summary), prefs.liveEventCards, vm::setLiveCards)
         SwitchRow(stringResource(R.string.settings_channel_events), stringResource(R.string.settings_channel_events_summary), prefs.channelEvents, vm::setChannelEvents)
         SwitchRow(stringResource(R.string.settings_mod_events), stringResource(R.string.settings_mod_events_summary), prefs.modEvents, vm::setModEvents)
         SwitchRow(stringResource(R.string.settings_points_events), stringResource(R.string.settings_points_events_summary), prefs.pointsEvents, vm::setPointsEvents)
+        SwitchRow(stringResource(R.string.settings_redemption_lines), stringResource(R.string.settings_redemption_lines_summary), prefs.redemptionLines, vm::setRedemptionLines)
         SwitchRow(stringResource(R.string.settings_stack), stringResource(R.string.settings_stack_summary), prefs.stackRedemptions, vm::setStack)
+        SwitchRow(stringResource(R.string.settings_join_notes), stringResource(R.string.settings_join_notes_summary), prefs.joinNotes, vm::setJoinNotes)
+        SwitchRow(stringResource(R.string.settings_connection_notes), stringResource(R.string.settings_connection_notes_summary), prefs.connectionNotes, vm::setConnectionNotes)
+        SwitchRow(stringResource(R.string.settings_room_notes), stringResource(R.string.settings_room_notes_summary), prefs.roomNotes, vm::setRoomNotes)
         SwitchRow(stringResource(R.string.settings_keep_keyboard), stringResource(R.string.settings_keep_keyboard_summary), prefs.keepKeyboardAfterSend, vm::setKeepKeyboard)
         SwitchRow(stringResource(R.string.settings_chat_in_step), stringResource(R.string.settings_chat_in_step_summary), prefs.keepInStep, vm::setKeepInStep)
         app.ultraviolet.ui.live.ClipPreviewSetting()

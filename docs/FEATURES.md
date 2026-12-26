@@ -104,8 +104,10 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   channel; pull the video down to send it there, push it off the left or right edge to close it. **Stream info** (title, category, tags, follow, stats) folds away
   with a swipe up, between player and chat or on the video, leaving a one-line strip (portrait) to pull or tap back
   down; in landscape it lies over the top of the video and a swipe down / up on the video shows / hides it. Swiping
-  down on the video while the info is shown still goes to the mini player. Remembered per orientation while the
-  app runs (`ui/channel/StreamInfoSwipes.kt`, `StreamInfoPanel.kt`). A paused stream resumes at live. The video keeps its own aspect
+  down on the video while the info is shown still goes to the mini player. The same swipe carried on folds the **event bars** over the
+  chat too; started on those, it takes them first. Remembered per orientation, or always shown or folded when a channel opens
+  (Settings › Playback, Live events; `settings/PanelFolds.kt`, `ui/channel/StreamInfoSwipes.kt`, `StreamInfoPanel.kt`).
+  **Focus** (gear menu) leaves only the video, the chat and what they need. A paused stream resumes at live. The video keeps its own aspect
   ratio everywhere (or fills / stretches, Settings › Player), with pinch-to-zoom in fullscreen; in landscape it
   stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
   triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied and shared from the player. A **default
@@ -276,6 +278,8 @@ of its usual 2,000 lines (up to 8,000 more).
 - **Polls, predictions, hype trains, raids out and shoutouts** also get a card in chat (core `live/LiveEventCards.kt`):
   a start and a result each, not every vote, plus a hype train's levels and a raid's announcement; so do pinned messages.
   Settings › Chat › **Polls and hype trains in chat** (on) turns the ones that have a banner off; shoutouts stay.
+- **The app's own notes** (Settings › Chat): on opening a chat (off), the connection while in one, chat mode changes. **Subs, gifts and
+  raids** and **redeemed rewards** have switches as well; announcements and what someone wrote with a sub stay.
 - **Everything else that happens** is a small row in chat, with a switch per group in Settings › Chat (all on):
   - **Follows, ads and stream changes in chat:** ad breaks, stream up and down, title and category, goals, reward changes
     (Hermes `video-playback-by-id`, `broadcast-settings-update`, `creator-goals-events-v1`, `community-points-channel-v1`;
