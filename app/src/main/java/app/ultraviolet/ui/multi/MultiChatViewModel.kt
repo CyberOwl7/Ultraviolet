@@ -41,6 +41,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -99,6 +102,10 @@ class MultiChatViewModel @Inject constructor(
     private val slowModes: app.ultraviolet.chat.SlowModes,
     private val sentMessages: app.ultraviolet.chat.SentMessages,
     eventPrefs: app.ultraviolet.events.EventPrefs,
+    playbackSettings: app.ultraviolet.settings.PlaybackSettings,
+    private val eventRooms: app.ultraviolet.ui.events.EventsRooms,
+    /** How the event bars were left folded, as over a single stream's chat. */
+    val folds: app.ultraviolet.settings.PanelFolds,
 ) : ViewModel() {
     /** All channels' lines, oldest first; changed on the main thread only. */
     val lines = mutableStateListOf<ChatLine>()
@@ -108,7 +115,12 @@ class MultiChatViewModel @Inject constructor(
     val status: StateFlow<ChatStatus> = feed.status
     val inserts = ChatInserts()
 
-    val prefs: StateFlow<ChatDisplayPrefs> = display.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, ChatDisplayPrefs())
+    private val focusOn = playbackSettings.prefs.map { it.focus }.distinctUntilChanged()
+    /** Focus (the multi-view's ⋮, the player's menu): no event bars or live banners. */
+    val focus: StateFlow<Boolean> = focusOn.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** What Settings › Chat says, cut down while focus is on. */
+    private val shownPrefs = combine(display.prefs, focusOn) { p, on -> if (on) p.focused() else p }
+    val prefs: StateFlow<ChatDisplayPrefs> = shownPrefs.stateIn(viewModelScope, SharingStarted.Eagerly, ChatDisplayPrefs())
 
     /** The chat's text pinched to another size (Settings › Chat has it too). */
     fun setTextScale(scale: Float) {
@@ -129,11 +141,15 @@ class MultiChatViewModel @Inject constructor(
 
     /** Channel ID -> its live banners not dismissed (dismissals are shared with the single stream's chat). */
     val banners: StateFlow<Map<String, List<app.ultraviolet.ui.live.LiveBanner>>> =
-        kotlinx.coroutines.flow.combine(roomBanners, dismissed.version, eventPrefs.shown) { all, _, kinds ->
+        combine(roomBanners, dismissed.version, eventPrefs.shown) { all, _, kinds ->
             all.mapValues { (_, list) -> list.filter { it.key !in dismissed && it.kind in kinds } }.filterValues { it.isNotEmpty() }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     fun dismissBanner(key: String) = dismissed.add(key)
+
+    private val _events = MutableStateFlow<Map<String, app.ultraviolet.ui.events.EventsRoom>>(emptyMap())
+    /** Login -> what Twitch, the streamer or a sponsor runs there, for the strip over the chat. */
+    val events: StateFlow<Map<String, app.ultraviolet.ui.events.EventsRoom>> = _events.asStateFlow()
 
     private val _inputEmotes = MutableStateFlow<Map<String, ChatEmotes>>(emptyMap())
     /**
@@ -161,7 +177,7 @@ class MultiChatViewModel @Inject constructor(
     init {
         viewModelScope.launch { setup.collect { sync() } }
         viewModelScope.launch {
-            display.prefs.collect { p ->
+            shownPrefs.collect { p ->
                 feed.show(p)
             }
         }
@@ -200,10 +216,12 @@ class MultiChatViewModel @Inject constructor(
         (connected.keys - logins.toSet()).forEach { login ->
             connected.remove(login)?.scope?.cancel()
             _inputEmotes.update { it - login }
+            _events.update { it - login }
         }
         logins.filter { it !in connected }.forEach { login ->
             val room = Room(login, CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job])))
             connected[login] = room
+            _events.update { it + (login to eventRooms.room(login, room.scope)) }
             room.scope.launch { open(room) }
         }
         val all = setup.value.logins

@@ -460,12 +460,13 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                 lastChoices[0] = choices
             }
             // Raids and stream end keep being heard for the channel in the mini player (its screen's view models).
-            if (player != null && channel != null && !channelOnScreen) {
-                val liveOwner = remember(channel.login, backStack) { host.channelScreens.existing(channel.login) }
+            val liveOwner = if (player != null && channel != null && !channelOnScreen) remember(channel.login, backStack) { host.channelScreens.existing(channel.login) } else null
+            if (liveOwner != null) {
                 // A raid doesn't take the user off a purchase or a login half way (the page's state would be lost).
                 val busy = entry?.destination?.let { it.hasRoute<ChannelPageRoute>() || it.hasRoute<WebLoginRoute>() || it.hasRoute<ReloginRoute>() } == true
-                if (liveOwner != null) androidx.compose.runtime.key(liveOwner) { app.ultraviolet.ui.live.MiniPlayerLiveEffects(liveOwner, mayFollow = !busy) }
+                androidx.compose.runtime.key(liveOwner) { app.ultraviolet.ui.live.MiniPlayerLiveEffects(liveOwner, mayFollow = !busy) }
             }
+            val miniRaid = if (liveOwner != null && channel != null) androidx.compose.runtime.key(liveOwner) { app.ultraviolet.ui.live.rememberMiniRaid(liveOwner, channel.login) } else null
             val miniShown = player != null && channel != null && !channelOnScreen
             // Picked as it comes or goes and kept until it has: what they depend on changes on the way.
             val miniEnter = remember(miniShown) {
@@ -514,6 +515,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                         modifier = if (!inPip && entry?.destination?.hasRoute<FollowingRoute>() == true) Modifier.padding(bottom = TAB_BAR_ROOM) else Modifier,
                         inPip = inPip,
                         adBreak = host.adBreak.collectAsStateWithLifecycle().value,
+                        raid = miniRaid,
                     )
                 }
             }

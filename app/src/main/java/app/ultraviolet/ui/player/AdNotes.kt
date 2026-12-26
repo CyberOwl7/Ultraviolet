@@ -59,13 +59,13 @@ internal val AdBreak.beforeStream: Boolean get() = rollType == "PREROLL"
 
 /** A small line of text over the video, along one of its edges. */
 @Composable
-internal fun VideoNote(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.labelMedium) {
+internal fun VideoNote(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.labelMedium, overflow: TextOverflow = TextOverflow.Ellipsis) {
     Text(
         text,
         color = Color.White,
         style = style,
         maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        overflow = overflow,
         modifier = modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }

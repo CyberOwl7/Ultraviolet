@@ -129,6 +129,7 @@ import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.channel.rememberPlayerUiState
+import app.ultraviolet.ui.live.RaidBanner
 import app.ultraviolet.ui.player.VideoNote
 import app.ultraviolet.ui.player.adBlockedLine
 import app.ultraviolet.ui.player.adReplacedLine
@@ -150,6 +151,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
     val tiles by vm.tiles.collectAsStateWithLifecycle()
     val undo by vm.undo.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
+    val focus by vm.focus.collectAsStateWithLifecycle()
     // Typing in the chat: the bar goes and the streams shrink so the chat and its box stay above the keyboard.
     val typing = WindowInsets.isImeVisible
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -240,10 +242,12 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                 MultiMenuButton(
                     streams = tiles.size,
                     linedUp = setup.linedUp,
+                    focus = focus,
                     hasGroups = !groups.isNullOrEmpty(),
                     onSaveGroup = { savingGroup = true },
                     onGroups = { showGroups = true },
                     onLineUp = { vm.setLinedUp(!setup.linedUp) },
+                    onFocus = { vm.setFocus(!focus) },
                     onReset = reset.takeIf { narrow },
                     modifier = button,
                 )
@@ -274,7 +278,23 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                 TextButton(onClick = vm::undoNow) { Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary) }
             }
         }
+        // Raids out of the channels: here rather than on the tiles, which may be too small for one's buttons.
+        if (!(typing && landscape)) tiles.forEachIndexed { i, t ->
+            key(t.login) {
+                Leaving(
+                    t.raid,
+                    enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+                    exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+                ) { r ->
+                    RaidBanner(
+                        r, onGo = { vm.goWithRaid(t) }, onDismiss = { vm.dismissRaid(t) },
+                        from = if (tiles.size > 1) t.displayName to multiColor(i) else null,
+                    )
+                }
+            }
+        }
         MultiChatSplit(
+            tiles,
             showChat = chat && tiles.isNotEmpty(),
             landscape = landscape,
             typing = typing,
@@ -294,6 +314,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                         index = setup.logins.indexOf(t.login),
                         count = tiles.size,
                         chrome = chrome,
+                        focus = focus,
                         onToggleChrome = { chrome = !chrome },
                         delayMs = if (setup.linedUp && tiles.size > 1) setup.delays[t.login] ?: 0 else null,
                         openChannel = openChannel,
@@ -409,6 +430,8 @@ private fun StreamTile(
     index: Int,
     count: Int,
     chrome: Boolean,
+    /** Only the picture while the controls are hidden, and no numbers with them. */
+    focus: Boolean,
     onToggleChrome: () -> Unit,
     /** Lined up with the others: how much later than them it plays; null: not lined up. */
     delayMs: Long?,
@@ -463,7 +486,7 @@ private fun StreamTile(
             connection is app.ultraviolet.playback.ConnectionStatus.Reconnecting -> stringResource(R.string.playback_reconnecting)
             else -> null
         }
-        val latency = tile.latencyMs?.takeIf { tile.status == TileStatus.Playing && !tile.onBackup }
+        val latency = tile.latencyMs?.takeIf { tile.status == TileStatus.Playing && !tile.onBackup && !focus }
         val statusNote = note ?: latency?.let { stringResource(R.string.multi_latency, it / 1000.0) }
         val delay = delayMs?.takeIf { chrome && adNote == null && tile.status == TileStatus.Playing }
         if (adNote != null || statusNote != null || delay != null) {
@@ -479,8 +502,11 @@ private fun StreamTile(
             }
         }
         // Name, live viewers and whether it's the one heard, over a soft gradient.
-        Row(
-            Modifier.fillMaxWidth().align(Alignment.TopStart)
+        AnimatedVisibility(
+            chrome || !focus || menu || tile.status != TileStatus.Playing, Modifier.fillMaxWidth().align(Alignment.TopStart),
+            enter = fadeIn(Motion.enter(Motion.SHORT)), exit = fadeOut(Motion.exit(Motion.MEDIUM)),
+        ) { Row(
+            Modifier.fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent)))
                 .padding(start = 8.dp, top = 4.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -496,7 +522,7 @@ private fun StreamTile(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 6.dp).weight(1f, fill = false),
                 )
-                tile.viewers?.let { LabelBadge(compactCount(it), LiveRed) }
+                tile.viewers?.takeIf { !focus }?.let { LabelBadge(compactCount(it), LiveRed) }
             }
             // Heard in one ear: which one.
             if (heard && ear != Ear.Both) {
@@ -524,7 +550,7 @@ private fun StreamTile(
                 }
                 TileMenu(menu, onDismiss = { menu = false }, tile, heard, heardCount, ear, index, count, vm, openChannel, onSwitch)
             }
-        }
+        } }
     }
 }
 
