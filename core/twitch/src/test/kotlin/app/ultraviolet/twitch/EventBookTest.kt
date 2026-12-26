@@ -109,6 +109,13 @@ class EventBookTest {
         assertEquals(30, book.bars[0].source!!.everySeconds)
     }
 
+    @Test fun `an ID used twice shows one bar`() {
+        val bar = """{"id":"a","title":{"en":"A"}}"""
+        val book = EventBook.parse("""{"bars":[$bar,$bar]}""")
+        assertEquals(2, book.bars.size)
+        assertEquals(1, book.barsFor("1", null, 0).size)
+    }
+
     @Test fun `a bar's values are worked out of the answer`() {
         val source = EventBook.parse(example).bars[0].source!!
         fun read(json: String) = source.read(TwitchJson.parseToJsonElement(json).jsonObject)

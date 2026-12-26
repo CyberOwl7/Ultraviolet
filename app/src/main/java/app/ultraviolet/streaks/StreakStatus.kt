@@ -95,8 +95,9 @@ sealed interface StreakStatus {
                 outcome == AfterStream.Outcome.Lost -> null // nothing left to save
                 watchedHere && outcome == null -> Unconfirmed(knownCount) // suspended: the watch here didn't count
                 count != null && count < MIN_RECOVERABLE -> null // too short for Twitch to save
-                // Twitch said "no streak" during this stream: nothing to save.
-                countState?.count == 0 && countState.readAtMillis >= start -> null
+                // Twitch said "no streak" during this stream: nothing to save. (Not when it was asked after the stream
+                // and still had the streak, suspended: a plain read leaves those out.)
+                outcome == null && countState?.count == 0 && countState.readAtMillis >= start -> null
                 savedStreamId != null && savedStreamId in session.streamIds -> Saving(count, deadline)
                 // Gone only a little while: it may be restarting, the same stream for the streak (see StreakSession).
                 now - session.lastSeenMillis < WatchStreaks.NEW_STREAK_GAP_MS -> null

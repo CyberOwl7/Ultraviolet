@@ -1,6 +1,7 @@
 package app.ultraviolet.extensions
 
 import app.ultraviolet.debug.DebugLog
+import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.extensions.BitsOffer
 import app.ultraviolet.twitch.extensions.ChannelExtension
 import app.ultraviolet.twitch.extensions.ExtensionAsk
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 
 /** What an open extension can have done for it at Twitch. */
@@ -86,6 +88,7 @@ class ExtensionSession(
     private var products = emptyList<ExtensionProduct>()
     private val listening = HashMap<String, Job>()
     private var renewing: Job? = null
+    private var starting: Job? = null
     private var asking: Job? = null
 
     fun surroundings(new: Surroundings) {
@@ -96,6 +99,8 @@ class ExtensionSession(
 
     /** The page is made anew (the phone turned): it starts from the beginning. */
     fun restart() {
+        starting?.cancel()
+        renewing?.cancel()
         listening.values.forEach { it.cancel() }
         listening.clear()
         _phase.value = Phase.Starting
@@ -105,7 +110,7 @@ class ExtensionSession(
         when (val ask = ExtensionHost.read(json)) {
             null -> Unit
             ExtensionAsk.FrameReady -> send(host.start())
-            ExtensionAsk.Loaded -> started()
+            ExtensionAsk.Loaded -> start()
             is ExtensionAsk.Listen -> listen(ask.target)
             is ExtensionAsk.Unlisten -> listening.remove(ask.target)?.cancel()
             is ExtensionAsk.Follow -> if (actions.viewerId == null) send(host.followed(ask.login, false)) else put(ExtensionQuestion.Follow(ask.login))
@@ -115,9 +120,20 @@ class ExtensionSession(
         }
     }
 
+    /** The tokens were read with the channel, maybe hours ago: old ones are renewed before the extension gets them. */
+    private fun start() {
+        starting?.cancel()
+        val left = extension.expiresAtMillis?.let { it - now() }
+        if (left == null || left > RENEW_BEFORE_MS) return started()
+        starting = scope.launch {
+            withTimeoutOrNull(START_WAIT_MS) { catching { actions.renewed(extension) }.getOrNull() }?.let { extension = it }
+            started()
+        }
+    }
+
     private fun started() {
         DebugLog.log(TAG, "Extension ${extension.name} runs")
-        send(host.bootstrap())
+        send(host.bootstrap(extension))
         _phase.value = Phase.Running
         context()
         send(host.visible(true))
@@ -260,5 +276,7 @@ class ExtensionSession(
         private const val OWN_PURCHASES = "own purchases"
         internal const val RENEW_BEFORE_MS = 5 * 60_000L
         internal const val RENEW_AGAIN_MS = 60_000L
+        /** How long a start waits for new tokens. */
+        private const val START_WAIT_MS = 8_000L
     }
 }

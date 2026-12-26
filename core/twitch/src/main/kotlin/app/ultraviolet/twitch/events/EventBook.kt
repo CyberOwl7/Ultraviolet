@@ -34,9 +34,9 @@ data class EventBook(
     /** The look of the gift sub event running at [nowMs], or null when the book has none for it. */
     fun giftEvent(nowMs: Long): EventLook? = giftEvents.firstOrNull { it.window.holds(nowMs) }
 
-    /** The bars for a channel at [nowMs]. */
+    /** The bars for a channel at [nowMs], the first one of each ID. */
     fun barsFor(channelId: String, categoryId: String?, nowMs: Long): List<EventBar> =
-        bars.filter { it.window.holds(nowMs) && it.where.holds(channelId, categoryId) }
+        bars.filter { it.window.holds(nowMs) && it.where.holds(channelId, categoryId) }.distinctBy { it.id }
 
     companion object {
         /** Bars of its own newer than this version: the app is too old for them. */

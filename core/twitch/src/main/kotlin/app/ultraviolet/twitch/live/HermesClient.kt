@@ -152,7 +152,8 @@ class HermesClient(
     /** Adds a reference; requests the topic if the socket is ready. Returns the topic's known outcome for a new collector. */
     private fun register(topic: String, auth: Boolean, extensionToken: String?): HermesEvent? = synchronized(lock) {
         val entry = entries.getOrPut(topic) { Entry(topic, auth, extensionToken) }
-        // They run out: the newest one is for the next reconnect.
+        // They run out: the newest one is for the next reconnect, or for asking again where Twitch refused the one before.
+        val again = extensionToken != null && extensionToken != entry.extensionToken && entry.state == State.Refused
         if (extensionToken != null) entry.extensionToken = extensionToken
         entry.refs++
         if (connection?.isActive != true) {
@@ -160,7 +161,10 @@ class HermesClient(
             connection = scope.launch { connectionLoop() }
         }
         val s = session
-        if (entry.refs == 1 && s != null && s.ready) request(s, entry)
+        if ((entry.refs == 1 || again) && s != null && s.ready) {
+            entry.revoked = false
+            request(s, entry)
+        }
         when (entry.state) {
             State.Active -> HermesEvent.Subscribed(topic)
             State.Refused -> HermesEvent.Refused(topic, entry.refusal ?: "REFUSED")

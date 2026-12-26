@@ -43,6 +43,10 @@ class StreakStatusTest {
         assertEquals(StreakStatus.Missed(9, "s1", deadline), of(live = false, watched = Watched("s1", start + hour), after = AfterStream("s1", read, 0, 9)))
         assertEquals(StreakStatus.Saving(9, deadline), of(live = false, saved = "s1", after = AfterStream("s1", read, 0, 9)))
         assertNull(of(live = false, after = AfterStream("s1", read, 0, 2))) // too short for Twitch to save
+        // A plain "no streak" read leaves out suspended ones: it doesn't take that answer back.
+        val none = CountState(read, read, prevCount = 9)
+        assertEquals(StreakStatus.Missed(9, "s1", deadline), of(live = false, marked = true, count = none, noStreak = true, after = AfterStream("s1", read, 0, 9)))
+        assertNull(of(live = false, marked = true, count = none, noStreak = true))
         // Not Twitch's word on this session: read too soon after it, another session's, or no answer with suspended ones.
         assertEquals(StreakStatus.Missed(5, "s1", deadline), of(live = false, after = AfterStream("s1", read - 1, 6, null)))
         assertEquals(StreakStatus.Missed(5, "s1", deadline), of(live = false, after = AfterStream("s0", read, 0, 0)))
