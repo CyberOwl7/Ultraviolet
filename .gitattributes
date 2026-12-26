@@ -8,6 +8,7 @@ gradlew text eol=lf
 *.jar binary
 *.png binary
 *.webp binary
+*.wasm binary
 
 # Files many branches add to. On a local `git merge`, keep both sides' lines instead of stopping on a
 # conflict (check the result: an edited line can end up twice). Branches normally write to changelog.d/

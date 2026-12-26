@@ -158,6 +158,7 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
         SwitchRow(stringResource(R.string.settings_chat_in_step), stringResource(R.string.settings_chat_in_step_summary), prefs.keepInStep, vm::setKeepInStep)
         app.ultraviolet.ui.live.ClipPreviewSetting()
         app.ultraviolet.ui.chat.PronounsSetting()
+        app.ultraviolet.ui.chat.TranslateSettings()
 
         Label(stringResource(R.string.settings_badges), stringResource(R.string.settings_badges_summary))
         ChipRow(Modifier.padding(horizontal = 16.dp)) {

@@ -124,6 +124,7 @@ much more.
 - **Event bars:** Twitch's gift sub levels, goals, leaderboards and sponsors over the chat, with new events arriving without an
   app update, and the channel's **Twitch extensions** in the app. Swipe them away when you don't want them.
 - **Focus:** one tap in the player's menu leaves only the video, the chat and what they need.
+- **Translate:** hold a message and its translation shows under it, made on the phone. Over 50 languages.
 - **Shared Chat**, **clip previews**, **GIFs and previews of links to them**, **whispers** (with your earlier ones from twitch.tv), and **mention alerts** while you're away.
 - **Chat identity:** pick your global badge, channel badge and name colour.
 
@@ -228,6 +229,7 @@ also add `https://github.com/CyberOwl7/Ultraviolet` to [Obtainium](https://githu
 - Chat logs, notes, favourites and settings stay on the phone. Third-party services (7TV, BTTV, FFZ,
   GIPHY for GIFs in chat, recent-messages, the chat log service) are only asked for what they serve, and each can be
   turned off in Settings.
+- Chat messages are translated on the phone; only the language files are downloaded, from Mozilla.
 
 ## Good to know
 
