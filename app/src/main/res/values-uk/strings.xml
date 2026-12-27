@@ -190,6 +190,22 @@
     <string name="rewind_minutes">%1$d хв тому</string>
     <string name="rewind_from_start">Від початку</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Змінити акаунт</string>
+    <string name="accounts_row_summary">Ви ввійшли як %1$s</string>
+    <string name="accounts_in_use">Використовується</string>
+    <string name="accounts_tap">Торкніться, щоб вибрати</string>
+    <string name="accounts_login_over">Увійдіть знову</string>
+    <string name="accounts_add">Додати акаунт</string>
+    <string name="accounts_explained">Кожен акаунт має власні входи, серії перегляду, статистику перегляду й приватні повідомлення. Налаштування та збережені канали спільні. Під час зміни акаунта застосунок перезапускається, тому стрим, що відтворюється, зупиниться. Сповіщення отримує лише акаунт, який використовується.</string>
+    <string name="accounts_remove">Вийти з акаунта %1$s</string>
+    <string name="accounts_remove_title">Вийти з акаунта %1$s?</string>
+    <string name="accounts_remove_text">Серії перегляду, статистика перегляду, список авто-lurk, шаблони інформації про стрим і список «Зв\'язки» цього акаунта видаляться з цього пристрою. Це не можна скасувати.</string>
+    <string name="accounts_go_on_as">Продовжити як</string>
+    <string name="accounts_not_switched">Не вдалося змінити акаунт. Перевірте, чи є на пристрої вільне місце, і спробуйте ще раз.</string>
+    <string name="accounts_relogin_other">Це інший акаунт. Щоб користуватися обома, виберіть у меню «Змінити акаунт», а потім «Додати акаунт». Ви й далі увійшли як %1$s.</string>
+    <string name="accounts_backup_other">Серії перегляду, статистика перегляду й інші записи в цій резервній копії належать іншому акаунту. Їх буде пропущено.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Сповіщення про категорії та назви</string>
     <string name="alerts_playing">%1$s грає в %2$s</string>
@@ -888,6 +904,20 @@
     <string name="check_channel_events">Події каналу та модерації</string>
     <string name="check_channel_events_needed">Відстеження, підписки, AutoMod і дії модераторів на вашому каналі одразу.</string>
     <string name="check_events_refused">Twitch відхиляє деякі події: %1$d з %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Зберегти на телефон</string>
+    <string name="clip_save_waiting">Очікування з\'єднання</string>
+    <string name="clip_save_saving">Збереження…</string>
+    <string name="clip_save_percent">Збереження… %1$d%%</string>
+    <string name="clip_save_done">Кліп збережено в Movies/Ultraviolet</string>
+    <string name="clip_save_open">Відкрити</string>
+    <string name="clip_save_share">Поділитися відео</string>
+    <string name="clip_save_failed">Кліп не збережено. Перевірте з\'єднання та спробуйте ще раз.</string>
+    <string name="clip_save_gone">Кліп не збережено: на Twitch його немає (або вже немає).</string>
+    <string name="clip_save_not_written">Кліп не збережено: телефон не зміг записати файл. Чи є ще місце?</string>
+    <string name="clip_save_no_permission">Щоб зберігати кліпи, потрібен дозвіл на доступ до сховища.</string>
+    <string name="clip_save_no_player">На цьому пристрої немає застосунку, який відкриває відео.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Продовжити перегляд</string>

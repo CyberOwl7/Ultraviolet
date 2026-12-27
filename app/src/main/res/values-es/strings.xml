@@ -185,6 +185,22 @@
     <string name="rewind_minutes">%1$d min atrás</string>
     <string name="rewind_from_start">Desde el principio</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Cambiar de cuenta</string>
+    <string name="accounts_row_summary">Sesión iniciada como %1$s</string>
+    <string name="accounts_in_use">En uso</string>
+    <string name="accounts_tap">Toca para cambiar</string>
+    <string name="accounts_login_over">Vuelve a iniciar sesión</string>
+    <string name="accounts_add">Añadir cuenta</string>
+    <string name="accounts_explained">Cada cuenta conserva sus propios inicios de sesión, rachas de visualización, estadísticas y susurros. Los ajustes y los canales guardados son comunes. Al cambiar de cuenta la aplicación se reinicia, así que el directo que estés viendo se detiene. Solo la cuenta en uso recibe notificaciones.</string>
+    <string name="accounts_remove">Cerrar sesión de %1$s</string>
+    <string name="accounts_remove_title">¿Cerrar sesión de %1$s?</string>
+    <string name="accounts_remove_text">Sus rachas, sus estadísticas, su lista de auto-lurk, los preajustes de información del directo y la lista «Red» se borran de este dispositivo. Esto no se puede deshacer.</string>
+    <string name="accounts_go_on_as">Continuar como</string>
+    <string name="accounts_not_switched">No se ha podido cambiar de cuenta. Comprueba que el dispositivo tenga espacio libre e inténtalo de nuevo.</string>
+    <string name="accounts_relogin_other">Esa es otra cuenta. Para usar las dos, elige «Cambiar de cuenta» en el menú y luego «Añadir cuenta». Sigues con la sesión iniciada como %1$s.</string>
+    <string name="accounts_backup_other">Las rachas, las estadísticas y otros registros de esta copia de seguridad son de otra cuenta. No se incluyen.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Avisos de categorías y títulos</string>
     <string name="alerts_playing">%1$s está jugando a %2$s</string>
@@ -866,6 +882,20 @@
     <string name="check_channel_events">Eventos del canal y de moderación</string>
     <string name="check_channel_events_needed">Seguidores, subs, AutoMod y acciones de moderación en tu canal, al momento.</string>
     <string name="check_events_refused">Twitch rechaza algunos eventos: %1$d de %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Guardar en el móvil</string>
+    <string name="clip_save_waiting">Esperando conexión</string>
+    <string name="clip_save_saving">Guardando…</string>
+    <string name="clip_save_percent">Guardando… %1$d %%</string>
+    <string name="clip_save_done">Clip guardado en Movies/Ultraviolet</string>
+    <string name="clip_save_open">Abrir</string>
+    <string name="clip_save_share">Compartir vídeo</string>
+    <string name="clip_save_failed">Clip no guardado. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="clip_save_gone">Clip no guardado: Twitch no lo tiene (o ya no).</string>
+    <string name="clip_save_not_written">Clip no guardado: el móvil no ha podido escribir el archivo. ¿Queda espacio?</string>
+    <string name="clip_save_no_permission">Para guardar clips hace falta el permiso de almacenamiento.</string>
+    <string name="clip_save_no_player">Ninguna aplicación de este dispositivo abre vídeos.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Seguir viendo</string>

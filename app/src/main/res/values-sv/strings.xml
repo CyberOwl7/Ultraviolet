@@ -180,6 +180,22 @@
     <string name="rewind_minutes">%1$d min tillbaka</string>
     <string name="rewind_from_start">Från början</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Byt konto</string>
+    <string name="accounts_row_summary">Inloggad som %1$s</string>
+    <string name="accounts_in_use">Används nu</string>
+    <string name="accounts_tap">Tryck för att byta</string>
+    <string name="accounts_login_over">Utloggad, logga in igen</string>
+    <string name="accounts_add">Lägg till konto</string>
+    <string name="accounts_explained">Varje konto behåller sina egna inloggningar, tittarsviter, tittarstatistik och viskningar. Inställningar och sparade kanaler är gemensamma. När du byter startas appen om, så en sändning som spelas stoppas. Bara kontot som används får aviseringar.</string>
+    <string name="accounts_remove">Logga ut %1$s</string>
+    <string name="accounts_remove_title">Logga ut %1$s?</string>
+    <string name="accounts_remove_text">Kontots tittarsviter, tittarstatistik, lista för auto-lurk, förval för sändningsinfo och listan ”Nätverk” raderas från den här enheten. Det går inte att ångra.</string>
+    <string name="accounts_go_on_as">Fortsätt som</string>
+    <string name="accounts_not_switched">Det gick inte att byta konto. Kontrollera att enheten har ledigt utrymme och försök igen.</string>
+    <string name="accounts_relogin_other">Det är ett annat konto. Om du vill använda båda väljer du ”Byt konto” i menyn och sedan ”Lägg till konto”. Du är fortfarande inloggad som %1$s.</string>
+    <string name="accounts_backup_other">Tittarsviter, tittarstatistik och andra uppgifter i den här säkerhetskopian tillhör ett annat konto. De utelämnas.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Aviseringar om kategorier och titlar</string>
     <string name="alerts_playing">%1$s spelar %2$s</string>
@@ -844,6 +860,20 @@
     <string name="check_channel_events">Händelser på kanalen och i modereringen</string>
     <string name="check_channel_events_needed">Följare, prenumerationer, AutoMod och modåtgärder på din kanal direkt när de händer.</string>
     <string name="check_events_refused">Twitch nekar vissa händelser: %1$d av %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Spara i mobilen</string>
+    <string name="clip_save_waiting">Väntar på anslutning</string>
+    <string name="clip_save_saving">Sparar…</string>
+    <string name="clip_save_percent">Sparar… %1$d %%</string>
+    <string name="clip_save_done">Klippet sparat i Movies/Ultraviolet</string>
+    <string name="clip_save_open">Öppna</string>
+    <string name="clip_save_share">Dela video</string>
+    <string name="clip_save_failed">Klippet sparades inte. Kontrollera anslutningen och försök igen.</string>
+    <string name="clip_save_gone">Klippet sparades inte: Twitch har det inte (längre).</string>
+    <string name="clip_save_not_written">Klippet sparades inte: mobilen kunde inte skriva filen. Finns det plats kvar?</string>
+    <string name="clip_save_no_permission">För att spara klipp behövs behörigheten för lagring.</string>
+    <string name="clip_save_no_player">Ingen app här öppnar videor.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Fortsätt titta</string>

@@ -185,6 +185,22 @@
     <string name="rewind_minutes">%1$d min indietro</string>
     <string name="rewind_from_start">Dall\'inizio</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Cambia account</string>
+    <string name="accounts_row_summary">Accesso eseguito come %1$s</string>
+    <string name="accounts_in_use">In uso</string>
+    <string name="accounts_tap">Tocca per cambiare</string>
+    <string name="accounts_login_over">Accedi di nuovo</string>
+    <string name="accounts_add">Aggiungi account</string>
+    <string name="accounts_explained">Ogni account mantiene i propri accessi, le serie di visione, le statistiche di visione e i sussurri. Le impostazioni e i canali salvati sono in comune. Cambiando account l\'app si riavvia, quindi uno stream in riproduzione si interrompe. Solo l\'account in uso riceve notifiche.</string>
+    <string name="accounts_remove">Esci da %1$s</string>
+    <string name="accounts_remove_title">Uscire da %1$s?</string>
+    <string name="accounts_remove_text">I dati delle serie di visione, le statistiche di visione, la lista dell\'auto-lurk, i preset delle informazioni dello stream e l\'elenco “Rete” di questo account vengono eliminati da questo dispositivo. L\'operazione non può essere annullata.</string>
+    <string name="accounts_go_on_as">Continua come</string>
+    <string name="accounts_not_switched">Impossibile cambiare account. Controlla che il dispositivo abbia spazio libero, poi riprova.</string>
+    <string name="accounts_relogin_other">Questo è un altro account. Per usarli entrambi, scegli “Cambia account” nel menu, poi “Aggiungi account”. Hai ancora effettuato l\'accesso come %1$s.</string>
+    <string name="accounts_backup_other">Le serie di visione, le statistiche di visione e altri dati di questo backup appartengono a un altro account. Vengono tralasciati.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Avvisi per categoria e titolo</string>
     <string name="alerts_playing">%1$s sta giocando a %2$s</string>
@@ -866,6 +882,20 @@
     <string name="check_channel_events">Eventi del canale e della moderazione</string>
     <string name="check_channel_events_needed">Follow, abbonamenti, AutoMod e azioni dei mod sul tuo canale, in tempo reale.</string>
     <string name="check_events_refused">Twitch rifiuta alcuni eventi: %1$d di %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Salva sul telefono</string>
+    <string name="clip_save_waiting">In attesa di connessione</string>
+    <string name="clip_save_saving">Salvataggio…</string>
+    <string name="clip_save_percent">Salvataggio… %1$d%%</string>
+    <string name="clip_save_done">Clip salvata in Movies/Ultraviolet</string>
+    <string name="clip_save_open">Apri</string>
+    <string name="clip_save_share">Condividi video</string>
+    <string name="clip_save_failed">Clip non salvata. Controlla la connessione e riprova.</string>
+    <string name="clip_save_gone">Clip non salvata: Twitch non ce l\'ha (o non più).</string>
+    <string name="clip_save_not_written">Clip non salvata: il telefono non è riuscito a scrivere il file. C\'è ancora spazio?</string>
+    <string name="clip_save_no_permission">Per salvare le clip serve l\'autorizzazione di archiviazione.</string>
+    <string name="clip_save_no_player">Nessuna app su questo dispositivo apre i video.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Continua a guardare</string>

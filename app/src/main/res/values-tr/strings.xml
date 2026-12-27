@@ -180,6 +180,22 @@
     <string name="rewind_minutes">%1$d dk geri</string>
     <string name="rewind_from_start">Baştan</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Hesap değiştir</string>
+    <string name="accounts_row_summary">%1$s olarak giriş yapıldı</string>
+    <string name="accounts_in_use">Kullanımda</string>
+    <string name="accounts_tap">Geçmek için dokun</string>
+    <string name="accounts_login_over">Oturum sona erdi, tekrar giriş yap</string>
+    <string name="accounts_add">Hesap ekle</string>
+    <string name="accounts_explained">Her hesabın girişleri, izleme serileri, izleme istatistikleri ve fısıltıları ayrıdır. Ayarlar ve kaydedilen kanallar ortaktır. Hesap değiştirmek uygulamayı yeniden başlatır, bu yüzden oynayan yayın durur. Yalnızca kullanımdaki hesap bildirim alır.</string>
+    <string name="accounts_remove">Çıkış yap: %1$s</string>
+    <string name="accounts_remove_title">Çıkış yapılsın mı: %1$s?</string>
+    <string name="accounts_remove_text">Bu hesabın izleme serisi kayıtları, izleme istatistikleri, otomatik lurk listesi, yayın bilgisi ön ayarları ve “Çevren” listesi bu cihazdan silinir. Bu işlem geri alınamaz.</string>
+    <string name="accounts_go_on_as">Şu hesapla devam et</string>
+    <string name="accounts_not_switched">Hesap değiştirilemedi. Cihazda boş alan olduğunu kontrol edip tekrar dene.</string>
+    <string name="accounts_relogin_other">Bu başka bir hesap. İkisini de kullanmak için menüden “Hesap değiştir”i, ardından “Hesap ekle”yi seç. Hâlâ %1$s olarak giriş yapmış durumdasın.</string>
+    <string name="accounts_backup_other">Bu yedekteki izleme serileri, izleme istatistikleri ve diğer kayıtlar başka bir hesaba ait. Bunlar dışarıda bırakılır.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Kategori ve başlık uyarıları</string>
     <string name="alerts_playing">%1$s oynuyor: %2$s</string>
@@ -844,6 +860,20 @@
     <string name="check_channel_events">Kanal ve mod olayları</string>
     <string name="check_channel_events_needed">Kanalındaki takipler, abonelikler, AutoMod ve mod işlemleri anında.</string>
     <string name="check_events_refused">Twitch bazı olayları reddediyor: %1$d / %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Telefona kaydet</string>
+    <string name="clip_save_waiting">Bağlantı bekleniyor</string>
+    <string name="clip_save_saving">Kaydediliyor…</string>
+    <string name="clip_save_percent">Kaydediliyor… %%%1$d</string>
+    <string name="clip_save_done">Klip Movies/Ultraviolet klasörüne kaydedildi</string>
+    <string name="clip_save_open">Aç</string>
+    <string name="clip_save_share">Videoyu paylaş</string>
+    <string name="clip_save_failed">Klip kaydedilmedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="clip_save_gone">Klip kaydedilmedi: Twitch\'te yok (ya da artık yok).</string>
+    <string name="clip_save_not_written">Klip kaydedilmedi: telefon dosyayı yazamadı. Yer kaldı mı?</string>
+    <string name="clip_save_no_permission">Klipleri kaydetmek için depolama izni gerekiyor.</string>
+    <string name="clip_save_no_player">Bu cihazda video açan bir uygulama yok.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">İzlemeye devam et</string>

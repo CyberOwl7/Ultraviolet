@@ -175,6 +175,22 @@
     <string name="rewind_minutes">%1$d분 전</string>
     <string name="rewind_from_start">처음부터</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">계정 전환</string>
+    <string name="accounts_row_summary">%1$s(으)로 로그인됨</string>
+    <string name="accounts_in_use">사용 중</string>
+    <string name="accounts_tap">탭하여 전환</string>
+    <string name="accounts_login_over">로그인 만료, 다시 로그인하세요</string>
+    <string name="accounts_add">계정 추가</string>
+    <string name="accounts_explained">로그인, 연속 시청, 시청 통계, 귓속말은 계정마다 따로 보관됩니다. 설정과 저장한 채널은 함께 사용합니다. 전환하면 앱이 다시 시작되므로 재생 중인 방송이 멈춥니다. 사용 중인 계정만 알림을 받습니다.</string>
+    <string name="accounts_remove">%1$s 로그아웃</string>
+    <string name="accounts_remove_title">%1$s 계정에서 로그아웃할까요?</string>
+    <string name="accounts_remove_text">이 계정의 연속 시청 기록, 시청 통계, 자동 눈팅 목록, 방송 정보 프리셋, ‘인맥’ 목록이 이 기기에서 삭제됩니다. 이 작업은 되돌릴 수 없습니다.</string>
+    <string name="accounts_go_on_as">계속할 계정</string>
+    <string name="accounts_not_switched">계정을 전환할 수 없습니다. 기기에 여유 공간이 있는지 확인한 후 다시 시도하세요.</string>
+    <string name="accounts_relogin_other">다른 계정입니다. 둘 다 사용하려면 메뉴에서 ‘계정 전환’을 선택한 다음 ‘계정 추가’를 선택하세요. 아직 %1$s 계정으로 로그인되어 있습니다.</string>
+    <string name="accounts_backup_other">이 백업의 연속 시청, 시청 통계 및 기타 기록은 다른 계정의 것이므로 제외됩니다.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">카테고리 및 제목 알림</string>
     <string name="alerts_playing">%1$s 님이 %2$s 플레이 중</string>
@@ -822,6 +838,20 @@
     <string name="check_channel_events">채널 및 관리 이벤트</string>
     <string name="check_channel_events_needed">내 채널의 팔로우, 구독, AutoMod, 관리 작업을 바로 반영.</string>
     <string name="check_events_refused">Twitch가 일부 이벤트를 거부함: %2$d개 중 %1$d개</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">휴대폰에 저장</string>
+    <string name="clip_save_waiting">연결을 기다리는 중</string>
+    <string name="clip_save_saving">저장 중…</string>
+    <string name="clip_save_percent">저장 중… %1$d%%</string>
+    <string name="clip_save_done">클립을 Movies/Ultraviolet에 저장했습니다</string>
+    <string name="clip_save_open">열기</string>
+    <string name="clip_save_share">동영상 공유</string>
+    <string name="clip_save_failed">클립을 저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="clip_save_gone">클립을 저장하지 못했습니다: Twitch에 클립이 없습니다(삭제되었을 수 있음).</string>
+    <string name="clip_save_not_written">클립을 저장하지 못했습니다: 휴대폰에 파일을 쓸 수 없습니다. 공간이 남아 있나요?</string>
+    <string name="clip_save_no_permission">클립을 저장하려면 저장공간 권한이 필요합니다.</string>
+    <string name="clip_save_no_player">이 기기에 동영상을 여는 앱이 없습니다.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">이어 보기</string>

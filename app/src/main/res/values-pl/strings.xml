@@ -190,6 +190,22 @@
     <string name="rewind_minutes">%1$d min wstecz</string>
     <string name="rewind_from_start">Od początku</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Przełącz konto</string>
+    <string name="accounts_row_summary">Zalogowano jako %1$s</string>
+    <string name="accounts_in_use">W użyciu</string>
+    <string name="accounts_tap">Dotknij, aby przełączyć</string>
+    <string name="accounts_login_over">Zaloguj się ponownie</string>
+    <string name="accounts_add">Dodaj konto</string>
+    <string name="accounts_explained">Każde konto zachowuje własne logowania, serie oglądania, statystyki oglądania i szepty. Ustawienia i zapisane kanały są wspólne. Przełączenie uruchamia aplikację ponownie, więc odtwarzany stream się zatrzyma. Powiadomienia dostaje tylko konto w użyciu.</string>
+    <string name="accounts_remove">Wyloguj %1$s</string>
+    <string name="accounts_remove_title">Wylogować %1$s?</string>
+    <string name="accounts_remove_text">Zapisy serii oglądania, statystyki oglądania, lista auto-lurku, szablony informacji o streamie i lista „Sieć” tego konta zostaną usunięte z tego urządzenia. Tego nie można cofnąć.</string>
+    <string name="accounts_go_on_as">Kontynuuj jako</string>
+    <string name="accounts_not_switched">Nie udało się przełączyć konta. Sprawdź, czy na urządzeniu jest wolne miejsce, i spróbuj ponownie.</string>
+    <string name="accounts_relogin_other">To inne konto. Aby korzystać z obu, wybierz w menu „Przełącz konto”, a potem „Dodaj konto”. Nadal korzystasz z konta %1$s.</string>
+    <string name="accounts_backup_other">Serie oglądania, statystyki oglądania i inne zapisy w tej kopii zapasowej należą do innego konta. Zostaną pominięte.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Alerty o kategorii i tytule</string>
     <string name="alerts_playing">%1$s gra w %2$s</string>
@@ -888,6 +904,20 @@
     <string name="check_channel_events">Wydarzenia kanału i moderacji</string>
     <string name="check_channel_events_needed">Obserwujący, suby, AutoMod i działania modów na twoim kanale na bieżąco.</string>
     <string name="check_events_refused">Twitch odrzuca niektóre wydarzenia: %1$d z %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Zapisz w telefonie</string>
+    <string name="clip_save_waiting">Oczekiwanie na połączenie</string>
+    <string name="clip_save_saving">Zapisywanie…</string>
+    <string name="clip_save_percent">Zapisywanie… %1$d%%</string>
+    <string name="clip_save_done">Klip zapisany w Movies/Ultraviolet</string>
+    <string name="clip_save_open">Otwórz</string>
+    <string name="clip_save_share">Udostępnij film</string>
+    <string name="clip_save_failed">Klip niezapisany. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="clip_save_gone">Klip niezapisany: Twitch go nie ma (lub już nie ma).</string>
+    <string name="clip_save_not_written">Klip niezapisany: telefon nie mógł zapisać pliku. Czy jest jeszcze miejsce?</string>
+    <string name="clip_save_no_permission">Zapisywanie klipów wymaga uprawnienia do pamięci.</string>
+    <string name="clip_save_no_player">Żadna aplikacja na tym urządzeniu nie otwiera filmów.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Oglądaj dalej</string>

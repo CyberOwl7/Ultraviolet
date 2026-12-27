@@ -175,6 +175,22 @@
     <string name="rewind_minutes">%1$d分前</string>
     <string name="rewind_from_start">最初から</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">アカウントを切り替える</string>
+    <string name="accounts_row_summary">%1$sとしてログイン中</string>
+    <string name="accounts_in_use">使用中</string>
+    <string name="accounts_tap">タップして切り替え</string>
+    <string name="accounts_login_over">もう一度ログインしてください</string>
+    <string name="accounts_add">アカウントを追加</string>
+    <string name="accounts_explained">ログイン、視聴ストリーク、視聴統計、ささやきはアカウントごとに保存されます。設定と保存したチャンネルは共通です。切り替えるとアプリが再起動するため、再生中の配信は止まります。通知が届くのは使用中のアカウントだけです。</string>
+    <string name="accounts_remove">%1$sからログアウト</string>
+    <string name="accounts_remove_title">%1$sからログアウトしますか？</string>
+    <string name="accounts_remove_text">このアカウントの視聴ストリークの記録、視聴統計、自動Lurkリスト、配信情報のプリセット、「つながり」リストがこのデバイスから削除されます。この操作は元に戻せません。</string>
+    <string name="accounts_go_on_as">続けるアカウント</string>
+    <string name="accounts_not_switched">アカウントを切り替えられませんでした。デバイスに空き容量があるか確認して、もう一度お試しください。</string>
+    <string name="accounts_relogin_other">これは別のアカウントです。両方を使うには、メニューの「アカウントを切り替える」から「アカウントを追加」を選んでください。現在も%1$sとしてログインしています。</string>
+    <string name="accounts_backup_other">このバックアップの視聴ストリーク、視聴統計などの記録は別のアカウントのものです。これらは復元されません。</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">カテゴリーとタイトルの通知</string>
     <string name="alerts_playing">%1$sが%2$sをプレイ中</string>
@@ -822,6 +838,20 @@
     <string name="check_channel_events">チャンネルとモデレーションのイベント</string>
     <string name="check_channel_events_needed">自分のチャンネルでのフォロー、サブスク、AutoMod、モデレーターの操作をその場で反映。</string>
     <string name="check_events_refused">Twitchが一部のイベントを拒否しています: %2$d件中%1$d件</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">スマートフォンに保存</string>
+    <string name="clip_save_waiting">接続を待っています</string>
+    <string name="clip_save_saving">保存中…</string>
+    <string name="clip_save_percent">保存中… %1$d%%</string>
+    <string name="clip_save_done">クリップをMovies/Ultravioletに保存しました</string>
+    <string name="clip_save_open">開く</string>
+    <string name="clip_save_share">動画を共有</string>
+    <string name="clip_save_failed">クリップを保存できませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="clip_save_gone">クリップを保存できませんでした：Twitchにありません（削除された可能性があります）。</string>
+    <string name="clip_save_not_written">クリップを保存できませんでした：ファイルを書き込めませんでした。空き容量はありますか？</string>
+    <string name="clip_save_no_permission">クリップを保存するには、ストレージの権限が必要です。</string>
+    <string name="clip_save_no_player">このデバイスには動画を開けるアプリがありません。</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">続きから見る</string>
