@@ -25,6 +25,7 @@
     <string name="tips_setting">Tips</string>
     <string name="tips_setting_summary">A tip at the end of the Following and Browse lists</string>
     <string name="tip_mini_player">Pull the video down to keep the stream playing in a mini player while you browse.</string>
+    <string name="tip_menu">Swipe right on the video to pull the main menu out over the stream, and pick another channel from there.</string>
     <string name="tip_multi_view">Hold a stream card and pick Add to multi-view to watch up to four streams at once.</string>
     <string name="tip_pinch">Pinch any list to show bigger or smaller cards. The size is remembered.</string>
     <string name="tip_tags">Tap a tag on a stream card to find more live streams with that tag.</string>

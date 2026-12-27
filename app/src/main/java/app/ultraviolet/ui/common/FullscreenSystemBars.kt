@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -35,6 +36,16 @@ var screensOverBlack by mutableIntStateOf(0)
 fun LightStatusBarIcons() = DisposableEffect(Unit) {
     screensOverBlack++
     onDispose { screensOverBlack-- }
+}
+
+/** Whether a panel in the app's colours covers that black (the menu over a channel): the icons follow the theme again. */
+var panelOverBlack by mutableStateOf(false)
+    private set
+
+@Composable
+fun ThemedStatusBarIcons() = DisposableEffect(Unit) {
+    panelOverBlack = true
+    onDispose { panelOverBlack = false }
 }
 
 /** How many screens with [FullscreenSystemBars] are there: from one to the next (another stream picked) both are for a moment. */

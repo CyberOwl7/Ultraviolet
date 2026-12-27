@@ -15,8 +15,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -84,7 +82,10 @@ import app.ultraviolet.ui.debug.DebugRoute
 import app.ultraviolet.ui.debug.DebugScreen
 import app.ultraviolet.ui.home.CategoryRoute
 import app.ultraviolet.ui.home.CategoryScreen
+import app.ultraviolet.ui.home.HomeDrawer
 import app.ultraviolet.ui.home.HomeScreen
+import app.ultraviolet.ui.home.LocalHomeDrawer
+import app.ultraviolet.ui.home.rememberHomeDrawerState
 import app.ultraviolet.ui.login.ReloginRoute
 import app.ultraviolet.ui.login.ReloginScreen
 import app.ultraviolet.ui.mod.ModChannelRoute
@@ -345,8 +346,8 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             openChannel = { login -> channelLinks.open(login) { l, live -> if (live) actions.openChannel(l) else actions.openProfile(l) } },
         )
     }
-    // On a screen of its own, and beside the stream on a wide window.
-    val homeScreen: @Composable (openChannel: (String) -> Unit, sidePane: Boolean) -> Unit = { openChannel, sidePane ->
+    // On a screen of its own, and as the menu over a channel (HomeDrawer).
+    val homeScreen: @Composable (openChannel: (String) -> Unit, inDrawer: Boolean) -> Unit = { openChannel, inDrawer ->
         HomeScreen(
             guest = guest,
             openChannel = openChannel,
@@ -356,11 +357,20 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             openStreamManager = { nav.navigate(StreamManagerRoute) { launchSingleTop = true } },
             openCategory = { actions.openCategory(it.id, it.name) },
             openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
-            sidePane = sidePane,
+            inDrawer = inDrawer,
         )
+    }
+    // The start screen over an open channel, with its own view models (those of the start screen under the channel).
+    val drawer = rememberHomeDrawerState()
+    val homeEntry = remember(nav, entry) { runCatching { nav.getBackStackEntry<FollowingRoute>() }.getOrNull() }
+    val drawerFits = onChannelScreen && !inPip && homeEntry != null
+    SideEffect { if (entry != null) drawer.available = drawerFits } // (not known yet right after a rotation)
+    LaunchedEffect(inPip, entry, drawerFits) {
+        if (inPip) drawer.hide() else if (entry != null && !drawerFits) drawer.close() // another screen was opened from it
     }
     CompositionLocalProvider(
         LocalPlayer provides player, LocalAppActions provides actions, LocalMiniDock provides dock, LocalUriHandler provides links,
+        LocalHomeDrawer provides drawer,
     ) {
         Box(Modifier.fillMaxSize()) {
             // Remembered by the navigation for all of its screens; each screen then has its own owner.
@@ -424,34 +434,25 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                                 )
                             }
                         }
-                        // Wide windows (tablets, unfolded foldables on their side): the start screen stays beside the
-                        // channel, with its own view models (the start screen's back stack entry); a channel opened from
-                        // it takes the current channel's place.
-                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                            val homeEntry = remember(nav, screen) { runCatching { nav.getBackStackEntry<FollowingRoute>() }.getOrNull() }
-                            if (!inPip && homeEntry != null && maxWidth >= SIDE_PANE_MIN_WIDTH && maxHeight >= SIDE_PANE_MIN_HEIGHT) {
-                                val sideOpen = remember(nav, actions) {
-                                    { login: String ->
-                                        host.warm(login)
-                                        val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
-                                        if (!top.equals(login, ignoreCase = true)) nav.navigate(ChannelRoute(login)) { popUpTo<ChannelRoute> { inclusive = true } }
-                                    }
-                                }
-                                val sideActions = remember(actions, sideOpen) { actions.copy(openChannel = sideOpen) }
-                                androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-                                    CompositionLocalProvider(LocalViewModelStoreOwner provides homeEntry, LocalAppActions provides sideActions) {
-                                        Box(Modifier.width(SIDE_PANE_WIDTH).fillMaxHeight()) {
-                                            homeScreen(sideOpen, true)
-                                        }
-                                    }
-                                    androidx.compose.material3.VerticalDivider()
-                                    Box(Modifier.weight(1f).fillMaxHeight()) { channelScreen() }
-                                }
-                            } else {
-                                channelScreen()
-                            }
+                        channelScreen()
+                    }
+                }
+            }
+            if (homeEntry != null) {
+                // A channel picked in it takes the current channel's place.
+                val pick = remember(nav, actions, drawer) {
+                    { login: String ->
+                        drawer.close()
+                        val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+                        if (!top.equals(login, ignoreCase = true)) {
+                            host.warm(login)
+                            nav.navigate(ChannelRoute(login)) { popUpTo<ChannelRoute> { inclusive = true } }
                         }
                     }
+                }
+                val drawerActions = remember(actions, pick) { actions.copy(openChannel = pick) }
+                HomeDrawer(drawer) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides homeEntry, LocalAppActions provides drawerActions) { homeScreen(pick, true) }
                 }
             }
             // The stream keeps going over the other screens after leaving its channel (see ChannelScreen).
@@ -574,10 +575,3 @@ private val TWITCH_HOSTS = listOf("www.twitch.tv", "twitch.tv", "m.twitch.tv")
 
 /** The mini player grows out of (and shrinks into) its corner. */
 private val MINI_ORIGIN = TransformOrigin(0.92f, 0.92f)
-
-/** From this window width up, the start screen stays beside an open channel. */
-private val SIDE_PANE_MIN_WIDTH = 840.dp
-/** And this height: a phone on its side is as wide, but the video would be a small strip there. */
-private val SIDE_PANE_MIN_HEIGHT = 480.dp
-/** The start screen's width beside a channel (a phone's). */
-private val SIDE_PANE_WIDTH = 360.dp

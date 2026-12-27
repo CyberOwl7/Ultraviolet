@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +50,7 @@ import app.ultraviolet.twitch.helix.ChannelMember
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.QuietNote
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.TextTab
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -214,7 +214,7 @@ private fun BlockedTermsTab(state: ModListsState, vm: ModListsViewModel, onAsk: 
     when {
         terms == null -> Loading()
         terms.isEmpty() -> QuietNote(stringResource(R.string.mod_blocked_terms_empty))
-        else -> LazyColumn {
+        else -> ReadingList {
             items(terms, key = { it.id }) { t ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -240,7 +240,7 @@ private fun BannedTab(state: ModListsState, vm: ModListsViewModel, onAsk: (ModQu
     when {
         banned == null -> Loading()
         banned.isEmpty() -> QuietNote(stringResource(R.string.mod_banned_empty))
-        else -> LazyColumn {
+        else -> ReadingList {
             items(banned, key = { it.userId }) { b ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -263,7 +263,7 @@ private fun RoleTab(members: List<ChannelMember>?, vip: Boolean, vm: ModListsVie
     when {
         members == null -> Loading()
         members.isEmpty() -> QuietNote(stringResource(if (vip) R.string.mod_vips_empty else R.string.mod_mods_empty))
-        else -> LazyColumn {
+        else -> ReadingList {
             items(members, key = { it.userId }) { m ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(m.userName.ifBlank { m.userLogin }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

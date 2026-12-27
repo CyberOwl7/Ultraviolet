@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
@@ -45,6 +44,7 @@ import app.ultraviolet.twitch.helix.UnbanRequest
 import app.ultraviolet.twitch.moderation.ModEvent
 import app.ultraviolet.twitch.moderation.UserRef
 import app.ultraviolet.ui.common.EmptyState
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.relativeTime
 import kotlinx.coroutines.delay
 
@@ -188,7 +188,7 @@ private fun <T> QueueList(
         }
         return
     }
-    LazyColumn(
+    ReadingList(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

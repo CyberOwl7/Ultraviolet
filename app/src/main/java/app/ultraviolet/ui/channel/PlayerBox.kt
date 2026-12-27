@@ -113,6 +113,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Slider
@@ -194,6 +195,8 @@ fun PlayerBox(
     bottomOverlay: @Composable () -> Unit = {},
     /** Shows who else is live (StreamSwitcher.kt). */
     onSwitch: (() -> Unit)? = null,
+    /** Pulls out the start screen as a menu (HomeDrawer), for the button where the top row has room for it. */
+    onMenu: (() -> Unit)? = null,
     /** Over everything else in the box: the stream switcher in landscape; the controls stay while it is [panelOpen]. */
     panel: @Composable BoxScope.() -> Unit = {},
     panelOpen: Boolean = false,
@@ -276,6 +279,7 @@ fun PlayerBox(
         // The controls' rows as last laid out (their padding included); the usual height until they have been.
         var topRowHeight by remember { mutableIntStateOf(0) }
         var bottomRowHeight by remember { mutableIntStateOf(0) }
+        var topRowWide by remember { mutableStateOf(false) }
         val topRow = if (topRowHeight > 0) with(density) { topRowHeight.toDp() } else CONTROLS_ROW
         val bottomRow = if (bottomRowHeight > 0) with(density) { bottomRowHeight.toDp() } else CONTROLS_ROW
         val showControls = controls && !inPip
@@ -361,7 +365,10 @@ fun PlayerBox(
             Box(Modifier.fillMaxSize().then(noteInsets)) {
                 Row(
                     // Measured with its padding: the notes keep below it.
-                    Modifier.fillMaxWidth().align(Alignment.TopStart).onSizeChanged { topRowHeight = it.height }.padding(top = 2.dp, end = 4.dp),
+                    Modifier.fillMaxWidth().align(Alignment.TopStart).onSizeChanged {
+                        topRowHeight = it.height
+                        topRowWide = with(density) { it.width.toDp() } >= MENU_BUTTON_MIN_WIDTH
+                    }.padding(top = 2.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onMinimize != null) {
@@ -370,6 +377,10 @@ fun PlayerBox(
                         }
                     } else {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White) }
+                    }
+                    // Narrower (a phone held upright), it would leave the title no room: the swipe is there.
+                    if (onMenu != null && topRowWide && !menu.focus) {
+                        IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, stringResource(R.string.menu), tint = Color.White) }
                     }
                     // Takes all the room there is, so the buttons after it sit at the edge.
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -624,6 +635,8 @@ private fun AdBlockedCard(
     }
 }
 
+/** From this width up, the top row has the menu button. */
+private val MENU_BUTTON_MIN_WIDTH = 440.dp
 /** The controls' rows' height until they have been laid out (then their measured height is used). */
 private val CONTROLS_ROW = 50.dp
 /** Space between a note and the controls it keeps clear of. */
