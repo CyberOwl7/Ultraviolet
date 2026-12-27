@@ -1,6 +1,6 @@
 ### Added
 - **The newer features in your language:** event bars, hype train details, extensions, the changelog, watch streak history, focus,
-  switching accounts, saving clips, the chat notice switches and the moderation view's questions and logs no longer show in English
+  switching accounts, saving clips, translation in chat, the chat notice switches and the moderation view's questions and logs no longer show in English
   in the app's 14 other languages.
 
 ### Fixed

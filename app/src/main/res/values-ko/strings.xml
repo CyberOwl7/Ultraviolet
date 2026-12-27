@@ -3352,6 +3352,29 @@
     <string name="translate_message">번역</string>
     <string name="translate_choose">번역에 사용할 앱</string>
     <string name="translate_none">이 휴대전화에 번역 앱이 없습니다. 메시지를 번역하려면 Google 번역이나 DeepL을 설치하세요.</string>
+    <string name="translate_working">번역 중…</string>
+    <string name="translate_needs">이 언어를 한 번 다운로드해야 합니다: %1$s. 그다음부터 메시지는 이 휴대전화에서 번역됩니다.</string>
+    <string name="translate_download">다운로드(%1$s)</string>
+    <string name="translate_downloading">%1$s 다운로드 중: %2$d%%</string>
+    <string name="translate_from">원문: %1$s</string>
+    <string name="translate_same">이미 %1$s인 것 같습니다.</string>
+    <string name="translate_unknown">언어를 알 수 없습니다.</string>
+    <string name="translate_failed">이 메시지를 번역할 수 없습니다.</string>
+    <string name="translate_download_failed">다운로드하지 못했습니다. 연결과 휴대전화의 여유 공간을 확인하세요.</string>
+    <string name="translate_pick">언어 선택</string>
+    <string name="translate_other">다른 언어입니다</string>
+    <string name="translate_copy">번역 복사</string>
+    <string name="translate_other_app">번역 앱에서 열기</string>
+    <string name="translate_hide">번역 숨기기</string>
+    <string name="translate_in_chat">채팅에서 번역</string>
+    <string name="translate_in_chat_summary">메시지를 길게 누르고 ‘번역’을 탭하면 그 아래에 번역이 표시됩니다. 번역은 이 휴대전화에서 이루어지며 언어 데이터만 Mozilla에서 다운로드합니다. 꺼짐: 번역 앱을 엽니다.</string>
+    <string name="translate_to">번역할 언어</string>
+    <string name="translate_to_summary">채팅 메시지용</string>
+    <string name="translate_to_app">앱 언어(%1$s)</string>
+    <string name="translate_downloaded">다운로드한 언어</string>
+    <string name="translate_downloaded_summary">탭하면 삭제됩니다. 영어가 아닌 두 언어 사이의 번역은 영어를 거치므로 둘 다 다운로드해야 합니다.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">%1$s 제거</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">TV 로그인</string>

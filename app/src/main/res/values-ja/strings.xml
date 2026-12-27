@@ -3352,6 +3352,29 @@
     <string name="translate_message">翻訳</string>
     <string name="translate_choose">翻訳に使うアプリ</string>
     <string name="translate_none">このスマートフォンに翻訳アプリがありません。メッセージを翻訳するには、Google翻訳かDeepLをインストールしてください。</string>
+    <string name="translate_working">翻訳しています…</string>
+    <string name="translate_needs">%1$sを一度ダウンロードする必要があります。その後、メッセージはこのスマートフォンで翻訳されます。</string>
+    <string name="translate_download">ダウンロード（%1$s）</string>
+    <string name="translate_downloading">%1$sをダウンロード中: %2$d%%</string>
+    <string name="translate_from">原文: %1$s</string>
+    <string name="translate_same">すでに%1$sのようです。</string>
+    <string name="translate_unknown">言語を判別できませんでした。</string>
+    <string name="translate_failed">このメッセージを翻訳できませんでした。</string>
+    <string name="translate_download_failed">ダウンロードできませんでした。接続とスマートフォンの空き容量を確認してください。</string>
+    <string name="translate_pick">言語を選ぶ</string>
+    <string name="translate_other">別の言語です</string>
+    <string name="translate_copy">翻訳をコピー</string>
+    <string name="translate_other_app">翻訳アプリで開く</string>
+    <string name="translate_hide">翻訳を非表示</string>
+    <string name="translate_in_chat">チャット内で翻訳</string>
+    <string name="translate_in_chat_summary">メッセージを長押しして「翻訳」をタップすると、その下に翻訳が表示されます。翻訳はこのスマートフォンで行われ、言語データだけをMozillaからダウンロードします。オフ：翻訳アプリを開きます。</string>
+    <string name="translate_to">翻訳先の言語</string>
+    <string name="translate_to_summary">チャットのメッセージ用</string>
+    <string name="translate_to_app">アプリの言語（%1$s）</string>
+    <string name="translate_downloaded">ダウンロードした言語</string>
+    <string name="translate_downloaded_summary">タップすると削除できます。英語以外の2つの言語の間の翻訳は英語を経由するため、両方のダウンロードが必要です。</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">%1$sを外す</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">TVログイン</string>

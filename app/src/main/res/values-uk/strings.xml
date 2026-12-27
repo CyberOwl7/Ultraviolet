@@ -3697,6 +3697,29 @@
     <string name="translate_message">Перекласти</string>
     <string name="translate_choose">Чим перекласти</string>
     <string name="translate_none">На цьому телефоні немає застосунку для перекладу. Щоб перекладати повідомлення, встановіть Google Перекладач або DeepL.</string>
+    <string name="translate_working">Перекладається…</string>
+    <string name="translate_needs">Цю мову потрібно один раз завантажити: %1$s. Після цього повідомлення перекладаються на цьому телефоні.</string>
+    <string name="translate_download">Завантажити (%1$s)</string>
+    <string name="translate_downloading">Завантажується: %1$s, %2$d%%</string>
+    <string name="translate_from">оригінал: %1$s</string>
+    <string name="translate_same">Схоже, це вже потрібна мова: %1$s.</string>
+    <string name="translate_unknown">Не вдалося визначити мову.</string>
+    <string name="translate_failed">Не вдалося перекласти це повідомлення.</string>
+    <string name="translate_download_failed">Завантажити не вдалося. Перевірте з\'єднання та вільне місце на телефоні.</string>
+    <string name="translate_pick">Вибрати мову</string>
+    <string name="translate_other">Це інша мова</string>
+    <string name="translate_copy">Копіювати переклад</string>
+    <string name="translate_other_app">Відкрити в застосунку для перекладу</string>
+    <string name="translate_hide">Сховати переклад</string>
+    <string name="translate_in_chat">Перекладати в чаті</string>
+    <string name="translate_in_chat_summary">Утримуйте повідомлення й торкніться «Перекласти»: переклад з\'явиться під ним. Він робиться на цьому телефоні; завантажуються лише мови, від Mozilla. Вимкнено: відкривається застосунок для перекладу.</string>
+    <string name="translate_to">Перекладати на</string>
+    <string name="translate_to_summary">Для повідомлень у чаті</string>
+    <string name="translate_to_app">Мова застосунку (%1$s)</string>
+    <string name="translate_downloaded">Завантажені мови</string>
+    <string name="translate_downloaded_summary">Торкніться мови, щоб видалити її. Переклад між двома мовами, крім англійської, іде через англійську й потребує обох завантажень.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Прибрати %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Вхід через ТБ</string>

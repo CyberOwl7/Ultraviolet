@@ -3467,6 +3467,29 @@
     <string name="translate_message">Çevir</string>
     <string name="translate_choose">Şununla çevir</string>
     <string name="translate_none">Bu telefonda çeviri uygulaması yok. Mesajları çevirmek için Google Çeviri veya DeepL yükle.</string>
+    <string name="translate_working">Çevriliyor…</string>
+    <string name="translate_needs">Bu dilin bir kez indirilmesi gerekiyor: %1$s. Sonrasında mesajlar bu telefonda çevrilir.</string>
+    <string name="translate_download">İndir (%1$s)</string>
+    <string name="translate_downloading">İndiriliyor: %1$s, %%%2$d</string>
+    <string name="translate_from">aslı: %1$s</string>
+    <string name="translate_same">Bu zaten şu dilde görünüyor: %1$s.</string>
+    <string name="translate_unknown">Dil anlaşılamadı.</string>
+    <string name="translate_failed">Bu mesaj çevrilemedi.</string>
+    <string name="translate_download_failed">İndirme başarısız oldu. Bağlantıyı ve telefondaki boş alanı kontrol et.</string>
+    <string name="translate_pick">Dili seç</string>
+    <string name="translate_other">Bu başka bir dil</string>
+    <string name="translate_copy">Çeviriyi kopyala</string>
+    <string name="translate_other_app">Bir çeviri uygulamasında aç</string>
+    <string name="translate_hide">Çeviriyi gizle</string>
+    <string name="translate_in_chat">Sohbette çevir</string>
+    <string name="translate_in_chat_summary">Bir mesajı basılı tutup “Çevir”e dokun: çeviri altında görünür. Çeviri bu telefonda yapılır; yalnızca diller Mozilla\'dan indirilir. Kapalıyken: bir çeviri uygulaması açar.</string>
+    <string name="translate_to">Hedef dil</string>
+    <string name="translate_to_summary">Sohbet mesajları için</string>
+    <string name="translate_to_app">Uygulamanın dili (%1$s)</string>
+    <string name="translate_downloaded">İndirilen diller</string>
+    <string name="translate_downloaded_summary">Kaldırmak için birine dokun. İngilizce dışındaki iki dil arasındaki çeviri İngilizce üzerinden yapılır ve iki indirme de gerekir.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Kaldır: %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">TV girişi</string>

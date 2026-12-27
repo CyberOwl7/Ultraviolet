@@ -3697,6 +3697,29 @@
     <string name="translate_message">Przetłumacz</string>
     <string name="translate_choose">Przetłumacz w</string>
     <string name="translate_none">Brak aplikacji do tłumaczenia na tym telefonie. Zainstaluj Tłumacza Google lub DeepL, aby tłumaczyć wiadomości.</string>
+    <string name="translate_working">Tłumaczenie…</string>
+    <string name="translate_needs">Ten język trzeba raz pobrać: %1$s. Potem wiadomości są tłumaczone na tym telefonie.</string>
+    <string name="translate_download">Pobierz (%1$s)</string>
+    <string name="translate_downloading">Pobieranie: %1$s, %2$d%%</string>
+    <string name="translate_from">oryginał: %1$s</string>
+    <string name="translate_same">Wygląda na to, że to już ten język: %1$s.</string>
+    <string name="translate_unknown">Nie udało się rozpoznać języka.</string>
+    <string name="translate_failed">Nie udało się przetłumaczyć tej wiadomości.</string>
+    <string name="translate_download_failed">Pobieranie nie powiodło się. Sprawdź połączenie i wolne miejsce na telefonie.</string>
+    <string name="translate_pick">Wybierz język</string>
+    <string name="translate_other">To inny język</string>
+    <string name="translate_copy">Kopiuj tłumaczenie</string>
+    <string name="translate_other_app">Otwórz w aplikacji do tłumaczenia</string>
+    <string name="translate_hide">Ukryj tłumaczenie</string>
+    <string name="translate_in_chat">Tłumacz na czacie</string>
+    <string name="translate_in_chat_summary">Przytrzymaj wiadomość i dotknij „Przetłumacz”: tłumaczenie pojawi się pod nią. Powstaje na tym telefonie; pobierane są tylko języki, z Mozilli. Wyłączone: otwiera aplikację do tłumaczenia.</string>
+    <string name="translate_to">Tłumacz na</string>
+    <string name="translate_to_summary">Dla wiadomości na czacie</string>
+    <string name="translate_to_app">Język aplikacji (%1$s)</string>
+    <string name="translate_downloaded">Pobrane języki</string>
+    <string name="translate_downloaded_summary">Dotknij języka, aby go usunąć. Tłumaczenie między dwoma językami innymi niż angielski przechodzi przez angielski i wymaga obu pobrań.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Usuń %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Logowanie TV</string>

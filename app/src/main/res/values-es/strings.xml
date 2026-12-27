@@ -3582,6 +3582,29 @@
     <string name="translate_message">Traducir</string>
     <string name="translate_choose">Traducir con</string>
     <string name="translate_none">No hay ninguna app de traducción en este teléfono. Instala el Traductor de Google o DeepL para traducir mensajes.</string>
+    <string name="translate_working">Traduciendo…</string>
+    <string name="translate_needs">Hay que descargar este idioma una vez: %1$s. Después, los mensajes se traducen en este teléfono.</string>
+    <string name="translate_download">Descargar (%1$s)</string>
+    <string name="translate_downloading">Descargando: %1$s, %2$d %%</string>
+    <string name="translate_from">original: %1$s</string>
+    <string name="translate_same">Parece que ya está en este idioma: %1$s.</string>
+    <string name="translate_unknown">No se ha podido reconocer el idioma.</string>
+    <string name="translate_failed">No se ha podido traducir este mensaje.</string>
+    <string name="translate_download_failed">La descarga no ha funcionado. Comprueba la conexión y el espacio libre del teléfono.</string>
+    <string name="translate_pick">Elegir el idioma</string>
+    <string name="translate_other">Es otro idioma</string>
+    <string name="translate_copy">Copiar traducción</string>
+    <string name="translate_other_app">Abrir en una app de traducción</string>
+    <string name="translate_hide">Ocultar traducción</string>
+    <string name="translate_in_chat">Traducir en el chat</string>
+    <string name="translate_in_chat_summary">Mantén pulsado un mensaje y toca «Traducir»: la traducción aparece debajo. Se hace en este teléfono; solo se descargan los idiomas, desde Mozilla. Desactivado: abre una app de traducción.</string>
+    <string name="translate_to">Traducir a</string>
+    <string name="translate_to_summary">Para los mensajes del chat</string>
+    <string name="translate_to_app">Idioma de la app (%1$s)</string>
+    <string name="translate_downloaded">Idiomas descargados</string>
+    <string name="translate_downloaded_summary">Toca uno para quitarlo. Una traducción entre dos idiomas que no sean el inglés pasa por el inglés y necesita las dos descargas.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Quitar %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Sesión de TV</string>

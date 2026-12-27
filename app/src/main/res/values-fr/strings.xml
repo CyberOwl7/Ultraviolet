@@ -3582,6 +3582,29 @@
     <string name="translate_message">Traduire</string>
     <string name="translate_choose">Traduire avec</string>
     <string name="translate_none">Aucune app de traduction sur ce téléphone. Installez Google Traduction ou DeepL pour traduire les messages.</string>
+    <string name="translate_working">Traduction en cours…</string>
+    <string name="translate_needs">Cette langue doit être téléchargée une fois : %1$s. Les messages sont ensuite traduits sur ce téléphone.</string>
+    <string name="translate_download">Télécharger (%1$s)</string>
+    <string name="translate_downloading">Téléchargement (%1$s) : %2$d %%</string>
+    <string name="translate_from">original : %1$s</string>
+    <string name="translate_same">Le message semble déjà être dans cette langue : %1$s.</string>
+    <string name="translate_unknown">Impossible de reconnaître la langue.</string>
+    <string name="translate_failed">Impossible de traduire ce message.</string>
+    <string name="translate_download_failed">Le téléchargement a échoué. Vérifiez la connexion et l\'espace libre sur le téléphone.</string>
+    <string name="translate_pick">Choisir la langue</string>
+    <string name="translate_other">C\'est une autre langue</string>
+    <string name="translate_copy">Copier la traduction</string>
+    <string name="translate_other_app">Ouvrir dans une app de traduction</string>
+    <string name="translate_hide">Masquer la traduction</string>
+    <string name="translate_in_chat">Traduire dans le chat</string>
+    <string name="translate_in_chat_summary">Maintenez le doigt sur un message et touchez « Traduire » : la traduction s\'affiche en dessous. Elle est faite sur ce téléphone ; seules les langues sont téléchargées, depuis Mozilla. Désactivé : ouvre une app de traduction.</string>
+    <string name="translate_to">Traduire en</string>
+    <string name="translate_to_summary">Pour les messages du chat</string>
+    <string name="translate_to_app">Langue de l\'app (%1$s)</string>
+    <string name="translate_downloaded">Langues téléchargées</string>
+    <string name="translate_downloaded_summary">Touchez-en une pour la supprimer. Une traduction entre deux langues autres que l\'anglais passe par l\'anglais et nécessite les deux téléchargements.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Retirer %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Connexion TV</string>

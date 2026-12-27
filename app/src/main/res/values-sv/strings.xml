@@ -3467,6 +3467,29 @@
     <string name="translate_message">Översätt</string>
     <string name="translate_choose">Översätt med</string>
     <string name="translate_none">Ingen översättningsapp på den här telefonen. Installera Google Översätt eller DeepL för att översätta meddelanden.</string>
+    <string name="translate_working">Översätter…</string>
+    <string name="translate_needs">Det här språket måste laddas ner en gång: %1$s. Sedan översätts meddelanden på den här telefonen.</string>
+    <string name="translate_download">Ladda ner (%1$s)</string>
+    <string name="translate_downloading">Laddar ner: %1$s, %2$d %%</string>
+    <string name="translate_from">original: %1$s</string>
+    <string name="translate_same">Det verkar redan vara på det här språket: %1$s.</string>
+    <string name="translate_unknown">Det gick inte att känna igen språket.</string>
+    <string name="translate_failed">Det gick inte att översätta meddelandet.</string>
+    <string name="translate_download_failed">Nedladdningen fungerade inte. Kontrollera anslutningen och det lediga utrymmet på telefonen.</string>
+    <string name="translate_pick">Välj språk</string>
+    <string name="translate_other">Det är ett annat språk</string>
+    <string name="translate_copy">Kopiera översättningen</string>
+    <string name="translate_other_app">Öppna i en översättningsapp</string>
+    <string name="translate_hide">Dölj översättningen</string>
+    <string name="translate_in_chat">Översätt i chatten</string>
+    <string name="translate_in_chat_summary">Håll på ett meddelande och tryck på ”Översätt”: översättningen visas under det. Den görs på den här telefonen; bara språken laddas ner, från Mozilla. Av: öppnar en översättningsapp.</string>
+    <string name="translate_to">Översätt till</string>
+    <string name="translate_to_summary">För chattmeddelanden</string>
+    <string name="translate_to_app">Appens språk (%1$s)</string>
+    <string name="translate_downloaded">Nedladdade språk</string>
+    <string name="translate_downloaded_summary">Tryck på ett för att ta bort det. En översättning mellan två andra språk än engelska går via engelska och behöver båda nedladdningarna.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Ta bort %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">TV-inloggning</string>

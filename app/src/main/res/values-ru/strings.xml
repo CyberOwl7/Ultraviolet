@@ -3697,6 +3697,29 @@
     <string name="translate_message">Перевести</string>
     <string name="translate_choose">Чем перевести</string>
     <string name="translate_none">На этом телефоне нет приложения для перевода. Чтобы переводить сообщения, установите Google Переводчик или DeepL.</string>
+    <string name="translate_working">Переводится…</string>
+    <string name="translate_needs">Этот язык нужно один раз скачать: %1$s. После этого сообщения переводятся на этом телефоне.</string>
+    <string name="translate_download">Скачать (%1$s)</string>
+    <string name="translate_downloading">Скачивается: %1$s, %2$d%%</string>
+    <string name="translate_from">оригинал: %1$s</string>
+    <string name="translate_same">Похоже, это уже нужный язык: %1$s.</string>
+    <string name="translate_unknown">Не удалось определить язык.</string>
+    <string name="translate_failed">Не удалось перевести это сообщение.</string>
+    <string name="translate_download_failed">Скачать не удалось. Проверьте подключение и свободное место на телефоне.</string>
+    <string name="translate_pick">Выбрать язык</string>
+    <string name="translate_other">Это другой язык</string>
+    <string name="translate_copy">Копировать перевод</string>
+    <string name="translate_other_app">Открыть в приложении-переводчике</string>
+    <string name="translate_hide">Скрыть перевод</string>
+    <string name="translate_in_chat">Переводить в чате</string>
+    <string name="translate_in_chat_summary">Удерживайте сообщение и нажмите «Перевести»: перевод появится под ним. Он делается на этом телефоне; скачиваются только языки, от Mozilla. Выключено: открывается приложение-переводчик.</string>
+    <string name="translate_to">Переводить на</string>
+    <string name="translate_to_summary">Для сообщений в чате</string>
+    <string name="translate_to_app">Язык приложения (%1$s)</string>
+    <string name="translate_downloaded">Скачанные языки</string>
+    <string name="translate_downloaded_summary">Нажмите на язык, чтобы удалить его. Перевод между двумя языками, кроме английского, идёт через английский и требует обеих загрузок.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Убрать %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Вход через ТВ</string>

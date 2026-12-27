@@ -3352,6 +3352,29 @@
     <string name="translate_message">翻译</string>
     <string name="translate_choose">翻译方式</string>
     <string name="translate_none">这部手机上没有翻译应用。请安装 Google 翻译或 DeepL 来翻译消息。</string>
+    <string name="translate_working">正在翻译…</string>
+    <string name="translate_needs">需要下载一次%1$s。之后消息会在这部手机上翻译。</string>
+    <string name="translate_download">下载（%1$s）</string>
+    <string name="translate_downloading">正在下载%1$s：%2$d%%</string>
+    <string name="translate_from">原文：%1$s</string>
+    <string name="translate_same">这看起来已经是%1$s了。</string>
+    <string name="translate_unknown">无法识别语言。</string>
+    <string name="translate_failed">无法翻译这条消息。</string>
+    <string name="translate_download_failed">下载失败。请检查网络连接和手机的可用空间。</string>
+    <string name="translate_pick">选择语言</string>
+    <string name="translate_other">这是其他语言</string>
+    <string name="translate_copy">复制翻译</string>
+    <string name="translate_other_app">在翻译应用中打开</string>
+    <string name="translate_hide">隐藏翻译</string>
+    <string name="translate_in_chat">在聊天中翻译</string>
+    <string name="translate_in_chat_summary">长按消息并点按“翻译”，翻译会显示在消息下方。翻译在这部手机上完成，只会从 Mozilla 下载语言。关闭时会打开翻译应用。</string>
+    <string name="translate_to">翻译成</string>
+    <string name="translate_to_summary">用于聊天消息</string>
+    <string name="translate_to_app">应用语言（%1$s）</string>
+    <string name="translate_downloaded">已下载的语言</string>
+    <string name="translate_downloaded_summary">点按即可移除。两种非英语语言之间的翻译会经过英语，需要下载这两种语言。</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">移除 %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">电视登录</string>

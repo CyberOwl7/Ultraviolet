@@ -3582,6 +3582,29 @@
     <string name="translate_message">Traduci</string>
     <string name="translate_choose">Traduci con</string>
     <string name="translate_none">Nessuna app di traduzione su questo telefono. Installa Google Traduttore o DeepL per tradurre i messaggi.</string>
+    <string name="translate_working">Traduzione in corso…</string>
+    <string name="translate_needs">Questa lingua va scaricata una volta: %1$s. Poi i messaggi vengono tradotti su questo telefono.</string>
+    <string name="translate_download">Scarica (%1$s)</string>
+    <string name="translate_downloading">Download di %1$s: %2$d%%</string>
+    <string name="translate_from">originale: %1$s</string>
+    <string name="translate_same">Sembra già in questa lingua: %1$s.</string>
+    <string name="translate_unknown">Impossibile riconoscere la lingua.</string>
+    <string name="translate_failed">Impossibile tradurre questo messaggio.</string>
+    <string name="translate_download_failed">Il download non è riuscito. Controlla la connessione e lo spazio libero sul telefono.</string>
+    <string name="translate_pick">Scegli la lingua</string>
+    <string name="translate_other">È un\'altra lingua</string>
+    <string name="translate_copy">Copia traduzione</string>
+    <string name="translate_other_app">Apri in un\'app di traduzione</string>
+    <string name="translate_hide">Nascondi traduzione</string>
+    <string name="translate_in_chat">Traduci in chat</string>
+    <string name="translate_in_chat_summary">Tieni premuto un messaggio e tocca “Traduci”: la traduzione appare sotto. Viene fatta su questo telefono; si scaricano solo le lingue, da Mozilla. Disattivato: apre un\'app di traduzione.</string>
+    <string name="translate_to">Traduci in</string>
+    <string name="translate_to_summary">Per i messaggi della chat</string>
+    <string name="translate_to_app">Lingua dell\'app (%1$s)</string>
+    <string name="translate_downloaded">Lingue scaricate</string>
+    <string name="translate_downloaded_summary">Toccane una per rimuoverla. Una traduzione tra due lingue diverse dall\'inglese passa per l\'inglese e richiede entrambi i download.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Rimuovi %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Accesso TV</string>
