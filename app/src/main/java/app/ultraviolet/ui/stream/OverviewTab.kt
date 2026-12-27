@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -35,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.ultraviolet.R
 import app.ultraviolet.twitch.obs.ObsClient
 import app.ultraviolet.ui.common.LiveBadge
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.common.uptime
@@ -60,7 +60,7 @@ internal fun OverviewTab(
     var runAdDialog by rememberSaveable { mutableStateOf(false) }
     var markerDialog by rememberSaveable { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ReadingList(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             SectionCard(stringResource(R.string.overview_status)) {
                 val stream = state.stream

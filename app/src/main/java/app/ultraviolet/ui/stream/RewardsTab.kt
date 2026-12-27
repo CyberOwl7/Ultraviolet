@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +38,7 @@ import app.ultraviolet.twitch.helix.CustomReward
 import app.ultraviolet.twitch.helix.Redemption
 import app.ultraviolet.twitch.helix.RewardDraft
 import app.ultraviolet.ui.common.ConfirmDialog
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.common.epochMillis
 
@@ -57,7 +57,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
     var deleteReward by remember { mutableStateOf<CustomReward?>(null) }
     var refund by remember { mutableStateOf<Redemption?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ReadingList(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         state.unavailable?.let { reason ->
             item {
@@ -66,7 +66,7 @@ internal fun RewardsTab(vm: StreamManagerViewModel) {
                     TextButton(onClick = { vm.loadRewards() }) { Text(stringResource(R.string.try_again)) }
                 }
             }
-            return@LazyColumn
+            return@ReadingList
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {

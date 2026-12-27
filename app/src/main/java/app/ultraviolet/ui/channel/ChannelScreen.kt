@@ -93,6 +93,8 @@ import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.ui.common.LocalPip
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.rememberCrossfadeImage
+import app.ultraviolet.ui.home.LocalHomeDrawer
+import app.ultraviolet.ui.home.homeDrawerSwipe
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.player.chatSwipe
 import app.ultraviolet.ui.common.compactCount
@@ -259,6 +261,8 @@ fun ChannelScreen(
         onMinimize = onMinimize,
     )
     val actions = LocalAppActions.current
+    // The start screen, pulled out over this one (HomeDrawer).
+    val drawer = LocalHomeDrawer.current
     val playerBoxContent = @Composable { modifier: Modifier ->
         PlayerBox(
             player = player,
@@ -297,7 +301,8 @@ fun ChannelScreen(
             onMinimize = if (canMinimize) ({ minimize.collapse(onMinimize) }) else null,
             viewers = state.stream?.let { compactCount(it.viewerCount) },
             modifier = modifier.playerSwipes(swipes, enabled = !inPip && videoSwipes && !switching, systemEdge = if (landscape) SYSTEM_EDGE else 0.dp)
-                .chatSwipe(enabled = landscape && !inPip && videoSwipes && !switching, chatShown = prefs.chatInLandscape, onChat = { vm.setChatInLandscape(it) }),
+                .chatSwipe(enabled = landscape && !inPip && videoSwipes && !switching, chatShown = prefs.chatInLandscape, onChat = { vm.setChatInLandscape(it) })
+                .homeDrawerSwipe(drawer, enabled = !inPip && videoSwipes && !switching, chatBeside = landscape && prefs.chatInLandscape, fromEdge = landscape),
             infoOverlay = if (landscape) {
                 { controlsVisible ->
                     StreamInfoOverlay(
@@ -327,6 +332,7 @@ fun ChannelScreen(
                 }
             },
             onSwitch = { switching = true },
+            onMenu = if (drawer?.available == true) drawer::open else null,
             panel = { StreamSwitcherPanel(switching && landscape && !inPip, state.login, state.stream, onDismiss = { switching = false }) },
             panelOpen = switching && landscape,
         )
@@ -431,7 +437,7 @@ fun ChannelScreen(
             }
             lurkCollapsed -> Column(Modifier.fillMaxSize()) {
                 Column(Modifier.splitCard(fromTop = true).fillMaxWidth().background(surface).statusBarsPadding()) {
-                    LurkBar(title, onStop = { vm.setLurking(false) })
+                    LurkBar(title, onStop = { vm.setLurking(false) }, Modifier.homeDrawerSwipe(drawer, enabled = videoSwipes, chatBeside = false, fromEdge = false))
                     if (!focus) DropPopupBar()
                 }
                 Column(Modifier.splitCard(fromTop = false).weight(1f).fillMaxWidth().background(surface).navigationBarsPadding().imePadding()) {

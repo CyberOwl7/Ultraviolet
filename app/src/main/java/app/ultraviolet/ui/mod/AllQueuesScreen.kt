@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -62,6 +61,7 @@ import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.ErrorNote
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -257,7 +257,7 @@ fun AllQueuesScreen(
                     EmptyState(Icons.Default.Shield, null, stringResource(R.string.mod_all_queues_empty))
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReadingList(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(items, key = { it.key }, contentType = { it.kind }) { item ->
                         val channel = state.channels[item.channelId]
                         if (channel != null) LaunchedEffect(channel.id) { follow.wantAvatar(channel.id, channel.login) }

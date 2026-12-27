@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -39,6 +38,7 @@ import app.ultraviolet.ui.common.ChannelRow
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.LiveBadge
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.ToTopEffect
 import app.ultraviolet.ui.follow.FollowActionsViewModel
 import app.ultraviolet.ui.home.HomeSection
@@ -100,7 +100,7 @@ fun ModerationScreen(
             }
             val list = rememberLazyListState()
             if (embedded) ToTopEffect(HomeSection.Mod, list)
-            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(8.dp)) {
+            ReadingList(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(8.dp)) {
                 // With one channel, its own page has the same.
                 if (state.channels.size > 1) item(key = "all") {
                     val openAll = LocalAppActions.current.openModQueues

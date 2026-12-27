@@ -203,7 +203,9 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                 // The title only where it fits on one line (landscape, tablets): in portrait the buttons leave it a
                 // sliver, and it wrapped into a column of single letters.
                 var titleFits by remember { mutableStateOf(false) } // hidden until measured: no clipped flash
-                Text(
+                // On the narrowest screens the layouts get smaller buttons instead, or the menu was off the screen.
+                val tight = LocalConfiguration.current.screenWidthDp < TIGHT_BAR_DP
+                if (!tight) Text(
                     stringResource(R.string.multi_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -212,7 +214,7 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
                     onTextLayout = { titleFits = !it.hasVisualOverflow },
                     modifier = Modifier.weight(1f).alpha(if (titleFits) 1f else 0f),
                 )
-                SingleChoiceSegmentedButtonRow {
+                SingleChoiceSegmentedButtonRow(if (tight) Modifier.weight(1f) else Modifier) {
                     val layouts = MultiLayout.entries
                     layouts.forEachIndexed { i, layout ->
                         SegmentedButton(
@@ -397,6 +399,8 @@ private fun MultiLayoutBox(
 private val TILE_GAP = 2.dp
 /** Under this the multi-view's bar can't hold all its buttons. */
 private const val NARROW_BAR_DP = 396
+/** Narrower than this, the bar has no room for the layouts' buttons at their usual size. */
+private const val TIGHT_BAR_DP = 360
 
 /** Why a tile doesn't play ([text]), with a [button] to go on. */
 @Composable

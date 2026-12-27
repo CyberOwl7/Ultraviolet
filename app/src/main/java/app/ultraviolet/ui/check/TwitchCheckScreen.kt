@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
@@ -57,6 +56,7 @@ import app.ultraviolet.check.CheckResult.State
 import app.ultraviolet.check.TwitchCheck
 import app.ultraviolet.debug.Redactor
 import app.ultraviolet.ui.common.BackTopBar
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.settings.Heading
 import app.ultraviolet.ui.settings.SettingsCard
@@ -86,9 +86,9 @@ fun TwitchCheckScreen(onBack: () -> Unit, vm: TwitchCheckViewModel = hiltViewMod
 fun TwitchCheckPage(results: Map<CheckItem, CheckResult>, onStart: () -> Unit, onBack: () -> Unit) {
     val finished = results.isNotEmpty() && results.values.all { it.state.done }
     Scaffold(topBar = { BackTopBar(stringResource(R.string.check_title), onBack = onBack) }) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        ReadingList(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "top") { Top(results, finished, onStart) }
-            if (results.isEmpty()) return@LazyColumn
+            if (results.isEmpty()) return@ReadingList
             val problems = if (finished) CheckItem.entries.filter { results[it]?.state?.problem == true }.sortedBy { results[it]?.state != State.Fails } else emptyList()
             if (problems.isNotEmpty()) {
                 item(key = "problems-title") { Heading(stringResource(R.string.check_problems)) }

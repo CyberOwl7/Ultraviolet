@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -67,6 +66,7 @@ import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.QuietNote
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.TextTab
 import java.time.Instant
 import java.time.ZoneId
@@ -300,7 +300,7 @@ private fun <T : Any> LiveList(list: ModList<T>?, key: (T) -> String, empty: Str
     val state = rememberLazyListState()
     val atTop = Snapshot.withoutReadObservation { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }
     if (atTop) SideEffect { state.requestScrollToItem(0) }
-    LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(vertical = 8.dp)) {
+    ReadingList(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(vertical = 8.dp)) {
         if (list.items.isEmpty()) item(key = "none") { QuietNote(empty) }
         items(list.items, key = key) { content(it) }
         if (list.more) item(key = "more") { TextButton(onClick = onMore, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.load_more)) } }

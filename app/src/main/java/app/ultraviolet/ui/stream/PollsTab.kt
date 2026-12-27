@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -34,6 +33,7 @@ import app.ultraviolet.ui.common.CheckLine
 import app.ultraviolet.ui.common.ChipChoices
 import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.ErrorNote
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.twitch.helix.Prediction
@@ -51,7 +51,7 @@ internal fun PollsTab(vm: StreamManagerViewModel) {
     val state = vm.polls.collected()
     var confirm by rememberSaveable { mutableStateOf<PendingConfirm?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ReadingList(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         state.problem?.let { problem -> item { ErrorNote(problem.resolve(), onRetry = { vm.loadPolls() }) } }
         item {
