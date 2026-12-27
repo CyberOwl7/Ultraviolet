@@ -3748,4 +3748,11 @@
     <string name="whispers_not_logged_in">Accedi per sussurrare</string>
     <string name="whispers_send_failed">Il sussurro non è stato inviato</string>
     <string name="whispers_card_action">Sussurro</string>
+    <string name="widget_title">Live adesso</string>
+    <string name="widget_description">Chi è live tra i canali che segui o hai salvato, dal più visto. Toccane uno per guardarlo.</string>
+    <string name="widget_refresh">Aggiorna</string>
+    <string name="widget_loading">Caricamento…</string>
+    <string name="widget_nobody_live">Nessun canale che segui o hai salvato è live.</string>
+    <string name="widget_failed">Impossibile controllare chi è live. Tocca ⟳ per riprovare.</string>
+    <string name="shortcut_watch">Guarda %1$s</string>
 </resources>

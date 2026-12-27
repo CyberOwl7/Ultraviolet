@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The "Live now" widget and the launcher icon's shortcuts (widget/). -->
+    <string name="widget_title">Live now</string>
+    <string name="widget_description">Who you follow or saved is live, most viewers first. Tap one to watch.</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_nobody_live">Nobody you follow or saved is live.</string>
+    <string name="widget_failed">Couldn\'t check who\'s live. Tap ⟳ to try again.</string>
+    <string name="shortcut_watch">Watch %1$s</string>
+</resources>

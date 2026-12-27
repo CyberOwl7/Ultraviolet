@@ -3631,4 +3631,11 @@
     <string name="whispers_not_logged_in">Fısıldamak için giriş yap</string>
     <string name="whispers_send_failed">Fısıltı gönderilemedi</string>
     <string name="whispers_card_action">Fısıltı</string>
+    <string name="widget_title">Şu an canlı</string>
+    <string name="widget_description">Takip ettiğin veya kaydettiğin kanallardan canlı olanlar, en çok izlenenden başlayarak. İzlemek için birine dokun.</string>
+    <string name="widget_refresh">Yenile</string>
+    <string name="widget_loading">Yükleniyor…</string>
+    <string name="widget_nobody_live">Takip ettiğin veya kaydettiğin kanallardan hiçbiri canlı değil.</string>
+    <string name="widget_failed">Kimlerin canlı olduğu kontrol edilemedi. Tekrar denemek için ⟳ simgesine dokun.</string>
+    <string name="shortcut_watch">%1$s kanalını izle</string>
 </resources>

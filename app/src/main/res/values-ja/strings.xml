@@ -3514,4 +3514,11 @@
     <string name="whispers_not_logged_in">ささやきを送るにはログインしてください</string>
     <string name="whispers_send_failed">ささやきを送信できませんでした</string>
     <string name="whispers_card_action">ささやき</string>
+    <string name="widget_title">ライブ中</string>
+    <string name="widget_description">フォロー中または保存したチャンネルのうちライブ中のものを、視聴者の多い順に表示します。タップすると視聴できます。</string>
+    <string name="widget_refresh">更新</string>
+    <string name="widget_loading">読み込み中…</string>
+    <string name="widget_nobody_live">フォロー中または保存したチャンネルにライブ中のものはありません。</string>
+    <string name="widget_failed">ライブ中のチャンネルを確認できませんでした。⟳をタップしてもう一度お試しください。</string>
+    <string name="shortcut_watch">%1$sを視聴</string>
 </resources>

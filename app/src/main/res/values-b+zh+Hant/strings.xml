@@ -3514,4 +3514,11 @@
     <string name="whispers_not_logged_in">登入後即可傳送悄悄話</string>
     <string name="whispers_send_failed">悄悄話未傳送</string>
     <string name="whispers_card_action">悄悄話</string>
+    <string name="widget_title">正在直播</string>
+    <string name="widget_description">你追隨或儲存的頻道中正在直播的，觀眾最多的在前。點按即可觀看。</string>
+    <string name="widget_refresh">重新整理</string>
+    <string name="widget_loading">正在載入…</string>
+    <string name="widget_nobody_live">你追隨或儲存的頻道都沒有直播。</string>
+    <string name="widget_failed">無法檢查誰在直播。點按 ⟳ 重試。</string>
+    <string name="shortcut_watch">觀看 %1$s</string>
 </resources>

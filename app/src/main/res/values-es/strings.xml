@@ -3748,4 +3748,11 @@
     <string name="whispers_not_logged_in">Inicia sesión para susurrar</string>
     <string name="whispers_send_failed">El susurro no se ha enviado</string>
     <string name="whispers_card_action">Susurro</string>
+    <string name="widget_title">En directo ahora</string>
+    <string name="widget_description">Quién está en directo de los canales que sigues o guardas, con los más vistos primero. Toca uno para verlo.</string>
+    <string name="widget_refresh">Actualizar</string>
+    <string name="widget_loading">Cargando…</string>
+    <string name="widget_nobody_live">Ningún canal que sigues o guardas está en directo.</string>
+    <string name="widget_failed">No se pudo comprobar quién está en directo. Toca ⟳ para volver a intentarlo.</string>
+    <string name="shortcut_watch">Ver a %1$s</string>
 </resources>

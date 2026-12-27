@@ -71,6 +71,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -225,6 +226,8 @@ class PlaybackService : MediaSessionService() {
         scope.launch { followChoices() }
         scope.launch { followDataSaver() }
         scope.launch { followNotificationPicture() }
+        // The buttons' names, in the new language.
+        scope.launch { AppLanguage.changes.drop(1).collect { buttonsShown = null; showMediaButtons() } }
         scope.launch {
             nowPlaying.commands.collect { command ->
                 when (command) {

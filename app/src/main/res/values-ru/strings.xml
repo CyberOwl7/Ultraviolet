@@ -3865,4 +3865,11 @@
     <string name="whispers_not_logged_in">Войдите, чтобы писать лично</string>
     <string name="whispers_send_failed">Личное сообщение не отправлено</string>
     <string name="whispers_card_action">Личное сообщение</string>
+    <string name="widget_title">Сейчас в эфире</string>
+    <string name="widget_description">Отслеживаемые и сохранённые каналы в эфире: сначала те, у которых больше зрителей. Нажмите на канал, чтобы смотреть.</string>
+    <string name="widget_refresh">Обновить</string>
+    <string name="widget_loading">Загрузка…</string>
+    <string name="widget_nobody_live">Ни один отслеживаемый или сохранённый канал сейчас не в эфире.</string>
+    <string name="widget_failed">Не удалось проверить, кто в эфире. Нажмите ⟳, чтобы повторить попытку.</string>
+    <string name="shortcut_watch">Смотреть %1$s</string>
 </resources>

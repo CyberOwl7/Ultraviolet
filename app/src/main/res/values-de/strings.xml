@@ -3631,4 +3631,11 @@
     <string name="whispers_not_logged_in">Zum Flüstern anmelden</string>
     <string name="whispers_send_failed">Die Flüsternachricht wurde nicht gesendet</string>
     <string name="whispers_card_action">Flüstern</string>
+    <string name="widget_title">Gerade live</string>
+    <string name="widget_description">Wer von deinen gefolgten und gespeicherten Kanälen live ist, die meisten Zuschauer zuerst. Zum Ansehen antippen.</string>
+    <string name="widget_refresh">Aktualisieren</string>
+    <string name="widget_loading">Wird geladen…</string>
+    <string name="widget_nobody_live">Keiner deiner gefolgten oder gespeicherten Kanäle ist live.</string>
+    <string name="widget_failed">Es konnte nicht geprüft werden, wer live ist. Tippe auf ⟳, um es erneut zu versuchen.</string>
+    <string name="shortcut_watch">%1$s ansehen</string>
 </resources>
