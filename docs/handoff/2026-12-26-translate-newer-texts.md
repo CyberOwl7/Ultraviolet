@@ -1,7 +1,7 @@
 # Translations of the texts added since 1.9.0 (2026-12-26)
 
-Every text of the app is translated again: 302 were missing in each of the 14 languages (changelog, event bars, extensions,
-moderation view, watch streak history, focus, chat notices).
+Every text of the app is translated again: 353 were missing in each of the 14 languages (changelog, event bars, extensions,
+moderation view, watch streak history, focus, chat notices, switching accounts, saving clips, translation in chat).
 
 - Same words and forms of address as the first translations, see `2026-12-25-app-languages.md`.
 - Kinds of hype trains keep Twitch's English names ("Golden Kappa Train") where "Hype Train" stays English too; Japanese and

@@ -185,6 +185,22 @@
     <string name="rewind_minutes">%1$d min en arrière</string>
     <string name="rewind_from_start">Depuis le début</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Changer de compte</string>
+    <string name="accounts_row_summary">Connecté en tant que %1$s</string>
+    <string name="accounts_in_use">Utilisé actuellement</string>
+    <string name="accounts_tap">Touchez pour changer</string>
+    <string name="accounts_login_over">Reconnectez-vous</string>
+    <string name="accounts_add">Ajouter un compte</string>
+    <string name="accounts_explained">Chaque compte garde ses propres connexions, séries de visionnage, statistiques de visionnage et chuchotements. Les réglages et les chaînes enregistrées sont communs. Changer de compte redémarre l\'application : un stream en cours de lecture s\'arrête donc. Seul le compte utilisé reçoit des notifications.</string>
+    <string name="accounts_remove">Se déconnecter de %1$s</string>
+    <string name="accounts_remove_title">Se déconnecter de %1$s ?</string>
+    <string name="accounts_remove_text">Ses séries de visionnage, ses statistiques de visionnage, sa liste d\'auto-lurk, ses préréglages d\'infos du stream et sa liste « Réseau » sont supprimés de cet appareil. Cette action est irréversible.</string>
+    <string name="accounts_go_on_as">Continuer en tant que</string>
+    <string name="accounts_not_switched">Impossible de changer de compte. Vérifiez que l\'appareil a de l\'espace libre, puis réessayez.</string>
+    <string name="accounts_relogin_other">C\'est un autre compte. Pour utiliser les deux, choisissez « Changer de compte » dans le menu, puis « Ajouter un compte ». Vous êtes toujours connecté en tant que %1$s.</string>
+    <string name="accounts_backup_other">Les séries de visionnage, les statistiques de visionnage et d\'autres données de cette sauvegarde appartiennent à un autre compte. Elles sont laissées de côté.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Alertes de catégorie et de titre</string>
     <string name="alerts_playing">%1$s joue à %2$s</string>
@@ -866,6 +882,20 @@
     <string name="check_channel_events">Événements de la chaîne et de modération</string>
     <string name="check_channel_events_needed">Follows, subs, AutoMod et actions de modération sur votre chaîne, en temps réel.</string>
     <string name="check_events_refused">Twitch refuse certains événements : %1$d sur %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Enregistrer sur le téléphone</string>
+    <string name="clip_save_waiting">En attente d\'une connexion</string>
+    <string name="clip_save_saving">Enregistrement…</string>
+    <string name="clip_save_percent">Enregistrement… %1$d %%</string>
+    <string name="clip_save_done">Clip enregistré dans Movies/Ultraviolet</string>
+    <string name="clip_save_open">Ouvrir</string>
+    <string name="clip_save_share">Partager la vidéo</string>
+    <string name="clip_save_failed">Clip non enregistré. Vérifiez votre connexion et réessayez.</string>
+    <string name="clip_save_gone">Clip non enregistré : Twitch ne l\'a pas (ou plus).</string>
+    <string name="clip_save_not_written">Clip non enregistré : le téléphone n\'a pas pu écrire le fichier. Reste-t-il de la place ?</string>
+    <string name="clip_save_no_permission">Pour enregistrer des clips, l\'autorisation de stockage est nécessaire.</string>
+    <string name="clip_save_no_player">Aucune application de cet appareil n\'ouvre les vidéos.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Reprendre</string>
@@ -3552,6 +3582,29 @@
     <string name="translate_message">Traduire</string>
     <string name="translate_choose">Traduire avec</string>
     <string name="translate_none">Aucune app de traduction sur ce téléphone. Installez Google Traduction ou DeepL pour traduire les messages.</string>
+    <string name="translate_working">Traduction en cours…</string>
+    <string name="translate_needs">Cette langue doit être téléchargée une fois : %1$s. Les messages sont ensuite traduits sur ce téléphone.</string>
+    <string name="translate_download">Télécharger (%1$s)</string>
+    <string name="translate_downloading">Téléchargement (%1$s) : %2$d %%</string>
+    <string name="translate_from">original : %1$s</string>
+    <string name="translate_same">Le message semble déjà être dans cette langue : %1$s.</string>
+    <string name="translate_unknown">Impossible de reconnaître la langue.</string>
+    <string name="translate_failed">Impossible de traduire ce message.</string>
+    <string name="translate_download_failed">Le téléchargement a échoué. Vérifiez la connexion et l\'espace libre sur le téléphone.</string>
+    <string name="translate_pick">Choisir la langue</string>
+    <string name="translate_other">C\'est une autre langue</string>
+    <string name="translate_copy">Copier la traduction</string>
+    <string name="translate_other_app">Ouvrir dans une app de traduction</string>
+    <string name="translate_hide">Masquer la traduction</string>
+    <string name="translate_in_chat">Traduire dans le chat</string>
+    <string name="translate_in_chat_summary">Maintenez le doigt sur un message et touchez « Traduire » : la traduction s\'affiche en dessous. Elle est faite sur ce téléphone ; seules les langues sont téléchargées, depuis Mozilla. Désactivé : ouvre une app de traduction.</string>
+    <string name="translate_to">Traduire en</string>
+    <string name="translate_to_summary">Pour les messages du chat</string>
+    <string name="translate_to_app">Langue de l\'app (%1$s)</string>
+    <string name="translate_downloaded">Langues téléchargées</string>
+    <string name="translate_downloaded_summary">Touchez-en une pour la supprimer. Une traduction entre deux langues autres que l\'anglais passe par l\'anglais et nécessite les deux téléchargements.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Retirer %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Connexion TV</string>

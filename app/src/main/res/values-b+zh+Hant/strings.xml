@@ -175,6 +175,22 @@
     <string name="rewind_minutes">%1$d 分鐘前</string>
     <string name="rewind_from_start">從頭開始</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">切換帳號</string>
+    <string name="accounts_row_summary">已登入為 %1$s</string>
+    <string name="accounts_in_use">使用中</string>
+    <string name="accounts_tap">點按即可切換</string>
+    <string name="accounts_login_over">登入已失效，請重新登入</string>
+    <string name="accounts_add">新增帳號</string>
+    <string name="accounts_explained">每個帳號各自保留登入狀態、連續觀看、觀看統計和悄悄話。設定和已儲存的頻道共用。切換會重新啟動應用程式，正在播放的實況會停止。只有使用中的帳號會收到通知。</string>
+    <string name="accounts_remove">登出 %1$s</string>
+    <string name="accounts_remove_title">要登出 %1$s 嗎？</string>
+    <string name="accounts_remove_text">該帳號的連續觀看紀錄、觀看統計、自動掛台清單、實況資訊預設組合以及「人脈」清單將從此裝置中刪除。此操作無法復原。</string>
+    <string name="accounts_go_on_as">繼續使用的帳號</string>
+    <string name="accounts_not_switched">無法切換帳號。請檢查裝置是否有可用空間，然後重試。</string>
+    <string name="accounts_relogin_other">這是另一個帳號。要同時使用兩個帳號，請在選單中選擇「切換帳號」，再選擇「新增帳號」。你目前仍以 %1$s 的身分登入。</string>
+    <string name="accounts_backup_other">此備份中的連續觀看、觀看統計和其他紀錄屬於另一個帳號，不會還原。</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">類別和標題提醒</string>
     <string name="alerts_playing">%1$s 正在玩 %2$s</string>
@@ -822,6 +838,20 @@
     <string name="check_channel_events">頻道和管理事件</string>
     <string name="check_channel_events_needed">即時顯示你頻道上的追隨、訂閱、AutoMod 和管理操作。</string>
     <string name="check_events_refused">Twitch 拒絕了部分事件：%2$d 個中的 %1$d 個</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">儲存到手機</string>
+    <string name="clip_save_waiting">正在等待網路連線</string>
+    <string name="clip_save_saving">正在儲存…</string>
+    <string name="clip_save_percent">正在儲存… %1$d%%</string>
+    <string name="clip_save_done">剪輯已儲存到 Movies/Ultraviolet</string>
+    <string name="clip_save_open">開啟</string>
+    <string name="clip_save_share">分享影片</string>
+    <string name="clip_save_failed">剪輯未儲存。請檢查網路連線，然後重試。</string>
+    <string name="clip_save_gone">剪輯未儲存：Twitch 上沒有（或已不再有）這個剪輯。</string>
+    <string name="clip_save_not_written">剪輯未儲存：手機無法寫入檔案。還有可用空間嗎？</string>
+    <string name="clip_save_no_permission">儲存剪輯需要儲存空間權限。</string>
+    <string name="clip_save_no_player">此裝置上沒有可開啟影片的應用程式。</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">繼續觀看</string>
@@ -3322,6 +3352,29 @@
     <string name="translate_message">翻譯</string>
     <string name="translate_choose">翻譯方式</string>
     <string name="translate_none">這支手機上沒有翻譯應用程式。請安裝 Google 翻譯或 DeepL 來翻譯訊息。</string>
+    <string name="translate_working">正在翻譯…</string>
+    <string name="translate_needs">需要下載一次%1$s。之後訊息會在這支手機上翻譯。</string>
+    <string name="translate_download">下載（%1$s）</string>
+    <string name="translate_downloading">正在下載%1$s：%2$d%%</string>
+    <string name="translate_from">原文：%1$s</string>
+    <string name="translate_same">這看起來已經是%1$s了。</string>
+    <string name="translate_unknown">無法識別語言。</string>
+    <string name="translate_failed">無法翻譯這則訊息。</string>
+    <string name="translate_download_failed">下載失敗。請檢查網路連線和手機的可用空間。</string>
+    <string name="translate_pick">選擇語言</string>
+    <string name="translate_other">這是其他語言</string>
+    <string name="translate_copy">複製翻譯</string>
+    <string name="translate_other_app">在翻譯應用程式中開啟</string>
+    <string name="translate_hide">隱藏翻譯</string>
+    <string name="translate_in_chat">在聊天室中翻譯</string>
+    <string name="translate_in_chat_summary">長按訊息並點按「翻譯」，翻譯會顯示在訊息下方。翻譯在這支手機上完成，只會從 Mozilla 下載語言。關閉時會開啟翻譯應用程式。</string>
+    <string name="translate_to">翻譯成</string>
+    <string name="translate_to_summary">用於聊天訊息</string>
+    <string name="translate_to_app">應用程式語言（%1$s）</string>
+    <string name="translate_downloaded">已下載的語言</string>
+    <string name="translate_downloaded_summary">點按即可移除。兩種非英語語言之間的翻譯會經過英語，需要下載這兩種語言。</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">移除 %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">電視登入</string>
