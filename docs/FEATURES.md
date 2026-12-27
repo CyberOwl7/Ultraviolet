@@ -145,6 +145,9 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   and subs, gifts, raids, announcements and watch streaks as dismissible cards. Send messages and replies
   (swipe a message right, or long-press it). Pinch the chat to change its text size. Tap a name for the user card, a badge for what it is. Shared Chat, channel points,
   reconnecting and the look of chat: see "Chat" below.
+- **Translate:** hold a message › *Translate* shows the translation under it, made on the phone with Firefox's engine and Mozilla's
+  language files (downloaded once each, after a tap). Tap the translation to correct the language, copy, or hide it. The language
+  to translate to and the downloaded ones are in Settings › Chat. See [translation.md](translation.md). `translate/`.
 - **Chat history:** a channel opens with its recent chat, from the app's own log on the phone and from
   recent-messages.robotty.de (see "Chat history" below).
 - **7TV, BTTV and FFZ emotes** in chat (animated, wide and zero-width ones too), an emote picker grouped into

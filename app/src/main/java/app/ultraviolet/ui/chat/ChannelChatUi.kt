@@ -119,7 +119,9 @@ fun rememberChatDecor(chatVm: ChannelChatViewModel, vm: ChannelViewModel): ChatD
         liveRewards + ownRewards.mapValues { (id, own) -> if (own.cost == null) own.copy(cost = liveRewards[id]?.cost) else own }
     }
     val clipCards = app.ultraviolet.ui.live.rememberClipPreviewSlot() // Settings › Chat › Clip previews
-    return remember(prefs, channels, badges, rewards, powerUpPrices, sharedChat, chatVm, vm, clipCards) {
+    val channel by vm.state.collectAsStateWithLifecycle()
+    val language = channel.stream?.language
+    return remember(prefs, channels, badges, rewards, powerUpPrices, sharedChat, chatVm, vm, clipCards, language) {
         ChatDecor(
             prefs = prefs,
             channelBadges = badges,
@@ -135,6 +137,7 @@ fun rememberChatDecor(chatVm: ChannelChatViewModel, vm: ChannelViewModel): ChatD
             onMention = if (chatVm.loggedIn) ({ m -> vm.inserts.insert("@${m.login} ") }) else null,
             messageExtra = clipCards,
             onTextScale = chatVm::setTextScale,
+            streamLanguage = language,
         )
     }
 }

@@ -398,7 +398,10 @@ private fun MessageRow(
                 ChatLabel("↪ @${r.parentUserLogin}: ${r.parentText}", fontSize, muted)
             }
             ChatLineBody(text, inline, fontSize, onTextLayout = { layout = it }, modifier = Modifier.onPlaced { textTop = it.positionInParent().y })
-            if (!line.deleted) decor.messageExtra?.invoke(m)
+            if (!line.deleted) {
+                app.ultraviolet.ui.chat.MessageTranslation(m, decor.streamLanguage, fontSize)
+                decor.messageExtra?.invoke(m)
+            }
         }
         MessageMenu(menu, { menu = false }, m, onReply, mod, canAct, canDelete, decor)
     }

@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Translation</title>
+<!--
+  Translates chat messages on the phone (translate/TranslateEngine.kt, docs/translation.md). The app sends
+  {id, detect: text} or {id, translate: text, steps: [{key, model, shortlist, vocabs}]} and gets {id, result} or {id, error}.
+  The work is done in a worker, so nothing here ever waits long. The page loads the files for it, as those come from the app.
+-->
+<script>
+'use strict';
+const load = async (url, as) => {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+  return answer[as]();
+};
+const script = (...texts) => URL.createObjectURL(new Blob(texts, { type: 'text/javascript' }));
+
+let worker = null;
+let calls = 0;
+const waiting = new Map();
+const ask = (what, buffers = []) => new Promise((resolve, reject) => {
+  const call = ++calls;
+  waiting.set(call, { resolve, reject });
+  worker.postMessage({ call, ...what }, buffers);
+});
+
+async function start() {
+  worker = new Worker(script(await load('eld.js', 'text'), '\n', await load('worker.js', 'text')));
+  worker.onmessage = ({ data }) => {
+    const { resolve, reject } = waiting.get(data.call);
+    waiting.delete(data.call);
+    if (data.error === undefined) resolve(data.result); else reject(new Error(data.error));
+  };
+  worker.onerror = (e) => {
+    for (const { reject } of waiting.values()) reject(new Error(e.message || 'worker'));
+    waiting.clear();
+  };
+}
+
+/** The engine, started with the first translation: telling the language does without it. */
+let engine = null;
+const startEngine = () => engine ??= (async () => {
+  const [glue, wasm] = await Promise.all([load('engine.js', 'text'), load('engine.wasm', 'arrayBuffer')]);
+  await ask({ op: 'start', glue: script(glue), wasm }, [wasm]);
+})();
+
+/** The keys of the models in memory, the one used last at the end: two at most, what a translation through English takes. */
+let models = [];
+const MODELS = 2;
+
+async function translate(text, steps) {
+  await startEngine();
+  const wanted = steps.map((s) => s.key);
+  for (const step of steps) {
+    if (models.includes(step.key)) continue;
+    const spare = models.filter((k) => !wanted.includes(k));
+    while (models.length >= MODELS && spare.length) {
+      const key = spare.shift();
+      await ask({ op: 'free', key });
+      models = models.filter((k) => k !== key);
+    }
+    const [model, shortlist, ...vocabs] = await Promise.all([step.model, step.shortlist, ...step.vocabs].map((f) => load(f, 'arrayBuffer')));
+    await ask({ op: 'load', key: step.key, model, shortlist, vocabs }, [model, shortlist, ...vocabs]);
+    models.push(step.key);
+  }
+  models = [...models.filter((k) => !wanted.includes(k)), ...wanted];
+  return ask({ op: 'translate', text, keys: wanted });
+}
+
+// One after the other: the next translation may take the models of this one out of memory.
+let last = start();
+last.catch(() => {});
+function heard({ data }) {
+  const { id, detect, translate: text, steps } = JSON.parse(data);
+  const job = last.catch(() => {}).then(() => {
+    if (!worker) throw new Error('no worker');
+    return detect !== undefined ? ask({ op: 'detect', text: detect }) : translate(text, steps);
+  });
+  last = job;
+  job.then((result) => ({ id, result }), (e) => ({ id, error: String(e?.message ?? e) }))
+    .then((answer) => uvTranslate.postMessage(JSON.stringify(answer)));
+}
+uvTranslate.onmessage = heard;
+uvTranslate.postMessage('{"ready":true}');
+</script>
