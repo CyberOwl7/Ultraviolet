@@ -180,6 +180,22 @@
     <string name="rewind_minutes">%1$d min zurück</string>
     <string name="rewind_from_start">Von Anfang an</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Konto wechseln</string>
+    <string name="accounts_row_summary">Angemeldet als %1$s</string>
+    <string name="accounts_in_use">Wird verwendet</string>
+    <string name="accounts_tap">Zum Wechseln tippen</string>
+    <string name="accounts_login_over">Bitte neu anmelden</string>
+    <string name="accounts_add">Konto hinzufügen</string>
+    <string name="accounts_explained">Jedes Konto behält seine eigenen Anmeldungen, Watch-Streaks, Zuschaustatistik und Flüsternachrichten. Einstellungen und gespeicherte Kanäle gelten für alle. Beim Wechseln startet die App neu, ein laufender Stream wird also beendet. Nur das verwendete Konto bekommt Benachrichtigungen.</string>
+    <string name="accounts_remove">%1$s abmelden</string>
+    <string name="accounts_remove_title">%1$s abmelden?</string>
+    <string name="accounts_remove_text">Die Watch-Streaks, die Zuschaustatistik, die Auto-Lurk-Liste, die Vorlagen für Stream-Infos und die Liste „Netzwerk“ dieses Kontos werden von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="accounts_go_on_as">Weiter als</string>
+    <string name="accounts_not_switched">Das Konto konnte nicht gewechselt werden. Prüfe, ob auf dem Gerät noch Speicherplatz frei ist, und versuche es dann noch einmal.</string>
+    <string name="accounts_relogin_other">Das ist ein anderes Konto. Um beide zu nutzen, wähle im Menü „Konto wechseln“ und dann „Konto hinzufügen“. Du bist weiterhin als %1$s angemeldet.</string>
+    <string name="accounts_backup_other">Watch-Streaks, Zuschaustatistik und andere Aufzeichnungen in dieser Sicherung gehören zu einem anderen Konto. Sie werden ausgelassen.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Kategorie- und Titelalarme</string>
     <string name="alerts_playing">%1$s spielt %2$s</string>
@@ -844,6 +860,20 @@
     <string name="check_channel_events">Kanal- und Mod-Ereignisse</string>
     <string name="check_channel_events_needed">Follows, Abos, AutoMod und Mod-Aktionen auf deinem Kanal in Echtzeit.</string>
     <string name="check_events_refused">Twitch lehnt einige Ereignisse ab: %1$d von %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Auf dem Handy speichern</string>
+    <string name="clip_save_waiting">Warten auf Verbindung</string>
+    <string name="clip_save_saving">Wird gespeichert…</string>
+    <string name="clip_save_percent">Wird gespeichert… %1$d %%</string>
+    <string name="clip_save_done">Clip in Movies/Ultraviolet gespeichert</string>
+    <string name="clip_save_open">Öffnen</string>
+    <string name="clip_save_share">Video teilen</string>
+    <string name="clip_save_failed">Clip nicht gespeichert. Prüfe deine Verbindung und versuche es noch einmal.</string>
+    <string name="clip_save_gone">Clip nicht gespeichert: Twitch hat ihn nicht (mehr).</string>
+    <string name="clip_save_not_written">Clip nicht gespeichert: Das Handy konnte die Datei nicht schreiben. Ist noch Platz frei?</string>
+    <string name="clip_save_no_permission">Zum Speichern von Clips ist die Speicherberechtigung nötig.</string>
+    <string name="clip_save_no_player">Keine App auf diesem Gerät öffnet Videos.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Weiterschauen</string>
@@ -3437,6 +3467,29 @@
     <string name="translate_message">Übersetzen</string>
     <string name="translate_choose">Übersetzen mit</string>
     <string name="translate_none">Keine Übersetzungs-App auf diesem Handy. Installiere Google Übersetzer oder DeepL, um Nachrichten zu übersetzen.</string>
+    <string name="translate_working">Wird übersetzt…</string>
+    <string name="translate_needs">Diese Sprache muss einmal heruntergeladen werden: %1$s. Danach werden Nachrichten auf diesem Handy übersetzt.</string>
+    <string name="translate_download">Herunterladen (%1$s)</string>
+    <string name="translate_downloading">%1$s wird heruntergeladen: %2$d %%</string>
+    <string name="translate_from">Original: %1$s</string>
+    <string name="translate_same">Das ist wohl schon %1$s.</string>
+    <string name="translate_unknown">Die Sprache ließ sich nicht erkennen.</string>
+    <string name="translate_failed">Diese Nachricht konnte nicht übersetzt werden.</string>
+    <string name="translate_download_failed">Der Download hat nicht geklappt. Prüfe die Verbindung und den freien Speicherplatz auf dem Handy.</string>
+    <string name="translate_pick">Sprache wählen</string>
+    <string name="translate_other">Es ist eine andere Sprache</string>
+    <string name="translate_copy">Übersetzung kopieren</string>
+    <string name="translate_other_app">In einer Übersetzungs-App öffnen</string>
+    <string name="translate_hide">Übersetzung ausblenden</string>
+    <string name="translate_in_chat">Im Chat übersetzen</string>
+    <string name="translate_in_chat_summary">Halte eine Nachricht gedrückt und tippe auf „Übersetzen“: Die Übersetzung erscheint darunter. Sie entsteht auf diesem Handy; nur die Sprachen werden heruntergeladen, von Mozilla. Aus: öffnet eine Übersetzungs-App.</string>
+    <string name="translate_to">Übersetzen in</string>
+    <string name="translate_to_summary">Für Chatnachrichten</string>
+    <string name="translate_to_app">App-Sprache (%1$s)</string>
+    <string name="translate_downloaded">Heruntergeladene Sprachen</string>
+    <string name="translate_downloaded_summary">Tippe auf eine, um sie zu entfernen. Eine Übersetzung zwischen zwei anderen Sprachen als Englisch läuft über Englisch und braucht beide Downloads.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">%1$s entfernen</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">TV-Anmeldung</string>

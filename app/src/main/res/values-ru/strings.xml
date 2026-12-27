@@ -190,6 +190,22 @@
     <string name="rewind_minutes">%1$d мин назад</string>
     <string name="rewind_from_start">С начала</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Сменить аккаунт</string>
+    <string name="accounts_row_summary">Вы вошли как %1$s</string>
+    <string name="accounts_in_use">Используется</string>
+    <string name="accounts_tap">Нажмите, чтобы выбрать</string>
+    <string name="accounts_login_over">Вход истёк, войдите снова</string>
+    <string name="accounts_add">Добавить аккаунт</string>
+    <string name="accounts_explained">У каждого аккаунта свои входы, серии просмотра, статистика просмотра и личные сообщения. Настройки и сохранённые каналы общие. При смене аккаунта приложение перезапускается, поэтому идущий стрим остановится. Уведомления получает только используемый аккаунт.</string>
+    <string name="accounts_remove">Выйти из аккаунта %1$s</string>
+    <string name="accounts_remove_title">Выйти из аккаунта %1$s?</string>
+    <string name="accounts_remove_text">Серии просмотра, статистика просмотра, список авто-lurk, шаблоны информации о стриме и список «Связи» этого аккаунта удалятся с этого устройства. Это нельзя отменить.</string>
+    <string name="accounts_go_on_as">Продолжить как</string>
+    <string name="accounts_not_switched">Не удалось сменить аккаунт. Проверьте, есть ли на устройстве свободное место, и попробуйте снова.</string>
+    <string name="accounts_relogin_other">Это другой аккаунт. Чтобы пользоваться обоими, выберите в меню «Сменить аккаунт», затем «Добавить аккаунт». Вы по-прежнему вошли как %1$s.</string>
+    <string name="accounts_backup_other">Серии просмотра, статистика просмотра и другие записи в этой резервной копии принадлежат другому аккаунту. Они будут пропущены.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Оповещения о категориях и названиях</string>
     <string name="alerts_playing">%1$s играет в %2$s</string>
@@ -888,6 +904,20 @@
     <string name="check_channel_events">События канала и модерации</string>
     <string name="check_channel_events_needed">Отслеживания, подписки, AutoMod и действия модераторов на вашем канале сразу же.</string>
     <string name="check_events_refused">Twitch отклоняет некоторые события: %1$d из %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Сохранить на телефон</string>
+    <string name="clip_save_waiting">Ожидание подключения</string>
+    <string name="clip_save_saving">Сохранение…</string>
+    <string name="clip_save_percent">Сохранение… %1$d%%</string>
+    <string name="clip_save_done">Клип сохранён в Movies/Ultraviolet</string>
+    <string name="clip_save_open">Открыть</string>
+    <string name="clip_save_share">Поделиться видео</string>
+    <string name="clip_save_failed">Клип не сохранён. Проверьте подключение и попробуйте снова.</string>
+    <string name="clip_save_gone">Клип не сохранён: на Twitch его нет (или уже нет).</string>
+    <string name="clip_save_not_written">Клип не сохранён: телефон не смог записать файл. Есть ли ещё место?</string>
+    <string name="clip_save_no_permission">Для сохранения клипов нужно разрешение на доступ к хранилищу.</string>
+    <string name="clip_save_no_player">На этом устройстве нет приложения, которое открывает видео.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Продолжить просмотр</string>
@@ -3667,6 +3697,29 @@
     <string name="translate_message">Перевести</string>
     <string name="translate_choose">Чем перевести</string>
     <string name="translate_none">На этом телефоне нет приложения для перевода. Чтобы переводить сообщения, установите Google Переводчик или DeepL.</string>
+    <string name="translate_working">Переводится…</string>
+    <string name="translate_needs">Этот язык нужно один раз скачать: %1$s. После этого сообщения переводятся на этом телефоне.</string>
+    <string name="translate_download">Скачать (%1$s)</string>
+    <string name="translate_downloading">Скачивается: %1$s, %2$d%%</string>
+    <string name="translate_from">оригинал: %1$s</string>
+    <string name="translate_same">Похоже, это уже нужный язык: %1$s.</string>
+    <string name="translate_unknown">Не удалось определить язык.</string>
+    <string name="translate_failed">Не удалось перевести это сообщение.</string>
+    <string name="translate_download_failed">Скачать не удалось. Проверьте подключение и свободное место на телефоне.</string>
+    <string name="translate_pick">Выбрать язык</string>
+    <string name="translate_other">Это другой язык</string>
+    <string name="translate_copy">Копировать перевод</string>
+    <string name="translate_other_app">Открыть в приложении-переводчике</string>
+    <string name="translate_hide">Скрыть перевод</string>
+    <string name="translate_in_chat">Переводить в чате</string>
+    <string name="translate_in_chat_summary">Удерживайте сообщение и нажмите «Перевести»: перевод появится под ним. Он делается на этом телефоне; скачиваются только языки, от Mozilla. Выключено: открывается приложение-переводчик.</string>
+    <string name="translate_to">Переводить на</string>
+    <string name="translate_to_summary">Для сообщений в чате</string>
+    <string name="translate_to_app">Язык приложения (%1$s)</string>
+    <string name="translate_downloaded">Скачанные языки</string>
+    <string name="translate_downloaded_summary">Нажмите на язык, чтобы удалить его. Перевод между двумя языками, кроме английского, идёт через английский и требует обеих загрузок.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Убрать %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Вход через ТВ</string>

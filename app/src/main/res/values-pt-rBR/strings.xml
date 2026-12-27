@@ -185,6 +185,22 @@
     <string name="rewind_minutes">%1$d min atrás</string>
     <string name="rewind_from_start">Desde o início</string>
 
+    <!-- strings_accounts.xml -->
+    <string name="accounts_title">Trocar de conta</string>
+    <string name="accounts_row_summary">Conectado como %1$s</string>
+    <string name="accounts_in_use">Em uso</string>
+    <string name="accounts_tap">Toque para trocar</string>
+    <string name="accounts_login_over">Entre de novo</string>
+    <string name="accounts_add">Adicionar conta</string>
+    <string name="accounts_explained">Cada conta mantém seus próprios logins, sequências de lives, estatísticas e sussurros. As configurações e os canais salvos são compartilhados. Trocar de conta reinicia o aplicativo, então a live que estiver passando é interrompida. Só a conta em uso recebe notificações.</string>
+    <string name="accounts_remove">Sair da conta %1$s</string>
+    <string name="accounts_remove_title">Sair da conta %1$s?</string>
+    <string name="accounts_remove_text">As sequências, as estatísticas, a lista de auto-lurk, as predefinições de informações da live e a lista “Rede” dessa conta são apagadas deste aparelho. Isso não pode ser desfeito.</string>
+    <string name="accounts_go_on_as">Continuar como</string>
+    <string name="accounts_not_switched">Não foi possível trocar de conta. Verifique se o aparelho tem espaço livre e tente de novo.</string>
+    <string name="accounts_relogin_other">Essa é outra conta. Para usar as duas, escolha “Trocar de conta” no menu e depois “Adicionar conta”. Você continua na conta %1$s.</string>
+    <string name="accounts_backup_other">As sequências, as estatísticas e outros registros deste backup são de outra conta. Eles ficam de fora.</string>
+
     <!-- strings_alerts.xml -->
     <string name="alerts_channel_name">Alertas de categoria e título</string>
     <string name="alerts_playing">%1$s está jogando %2$s</string>
@@ -866,6 +882,20 @@
     <string name="check_channel_events">Eventos do canal e da moderação</string>
     <string name="check_channel_events_needed">Follows, subs, AutoMod e ações dos mods no seu canal, na hora.</string>
     <string name="check_events_refused">A Twitch recusa alguns eventos: %1$d de %2$d</string>
+
+    <!-- strings_clip_save.xml -->
+    <string name="clip_save">Salvar no celular</string>
+    <string name="clip_save_waiting">Aguardando conexão</string>
+    <string name="clip_save_saving">Salvando…</string>
+    <string name="clip_save_percent">Salvando… %1$d%%</string>
+    <string name="clip_save_done">Clipe salvo em Movies/Ultraviolet</string>
+    <string name="clip_save_open">Abrir</string>
+    <string name="clip_save_share">Compartilhar vídeo</string>
+    <string name="clip_save_failed">Clipe não salvo. Verifique sua conexão e tente de novo.</string>
+    <string name="clip_save_gone">Clipe não salvo: a Twitch não tem esse clipe (ou não tem mais).</string>
+    <string name="clip_save_not_written">Clipe não salvo: o celular não conseguiu gravar o arquivo. Ainda há espaço?</string>
+    <string name="clip_save_no_permission">Para salvar clipes, é preciso a permissão de armazenamento.</string>
+    <string name="clip_save_no_player">Nenhum aplicativo deste aparelho abre vídeos.</string>
 
     <!-- strings_continue.xml -->
     <string name="continue_watching">Continuar assistindo</string>
@@ -3552,6 +3582,29 @@
     <string name="translate_message">Traduzir</string>
     <string name="translate_choose">Traduzir com</string>
     <string name="translate_none">Nenhum app de tradução neste celular. Instale o Google Tradutor ou o DeepL para traduzir mensagens.</string>
+    <string name="translate_working">Traduzindo…</string>
+    <string name="translate_needs">Este idioma precisa ser baixado uma vez: %1$s. Depois disso, as mensagens são traduzidas neste celular.</string>
+    <string name="translate_download">Baixar (%1$s)</string>
+    <string name="translate_downloading">Baixando: %1$s, %2$d%%</string>
+    <string name="translate_from">original: %1$s</string>
+    <string name="translate_same">Parece que já está neste idioma: %1$s.</string>
+    <string name="translate_unknown">Não foi possível reconhecer o idioma.</string>
+    <string name="translate_failed">Não foi possível traduzir esta mensagem.</string>
+    <string name="translate_download_failed">O download não funcionou. Verifique a conexão e o espaço livre no celular.</string>
+    <string name="translate_pick">Escolher o idioma</string>
+    <string name="translate_other">É outro idioma</string>
+    <string name="translate_copy">Copiar tradução</string>
+    <string name="translate_other_app">Abrir em um app de tradução</string>
+    <string name="translate_hide">Ocultar tradução</string>
+    <string name="translate_in_chat">Traduzir no chat</string>
+    <string name="translate_in_chat_summary">Mantenha uma mensagem pressionada e toque em “Traduzir”: a tradução aparece embaixo dela. Ela é feita neste celular; só os idiomas são baixados, da Mozilla. Desativado: abre um app de tradução.</string>
+    <string name="translate_to">Traduzir para</string>
+    <string name="translate_to_summary">Para as mensagens do chat</string>
+    <string name="translate_to_app">Idioma do app (%1$s)</string>
+    <string name="translate_downloaded">Idiomas baixados</string>
+    <string name="translate_downloaded_summary">Toque em um para remover. Uma tradução entre dois idiomas que não sejam o inglês passa pelo inglês e precisa dos dois downloads.</string>
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Remover %1$s</string>
 
     <!-- strings_tv_login.xml -->
     <string name="tv_login_section">Login da TV</string>
