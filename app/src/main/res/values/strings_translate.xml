@@ -3,4 +3,35 @@
     <string name="translate_message">Translate</string>
     <string name="translate_choose">Translate with</string>
     <string name="translate_none">No translation app on this phone. Install Google Translate or DeepL to translate messages.</string>
+    <!-- Under a message in chat -->
+    <string name="translate_working">Translating…</string>
+    <!-- %1$s: a language -->
+    <string name="translate_needs">%1$s has to be downloaded once. Messages are then translated on this phone.</string>
+    <!-- %1$s: a size, such as 26 MB -->
+    <string name="translate_download">Download (%1$s)</string>
+    <!-- %1$s: a language, %2$d: percent -->
+    <string name="translate_downloading">Downloading %1$s: %2$d%%</string>
+    <!-- After the translation. %1$s: the language it was in -->
+    <string name="translate_from">from %1$s</string>
+    <string name="translate_same">This looks like %1$s already.</string>
+    <string name="translate_unknown">Couldn\'t tell the language.</string>
+    <string name="translate_failed">Couldn\'t translate this message.</string>
+    <string name="translate_download_failed">The download didn\'t work. Check the connection and the free space on the phone.</string>
+    <string name="translate_pick">Choose the language</string>
+    <string name="translate_other">It\'s another language</string>
+    <string name="translate_copy">Copy translation</string>
+    <string name="translate_other_app">Open in a translation app</string>
+    <string name="translate_hide">Hide translation</string>
+    <!-- Settings › Chat -->
+    <string name="translate_in_chat">Translate in chat</string>
+    <string name="translate_in_chat_summary">Hold a message and tap Translate: the translation shows under it. It is made on this phone; only the languages are downloaded, from Mozilla. Off: opens a translation app.</string>
+    <string name="translate_to">Translate to</string>
+    <string name="translate_to_summary">For chat messages</string>
+    <!-- %1$s: a language -->
+    <string name="translate_to_app">App language (%1$s)</string>
+    <string name="translate_downloaded">Downloaded languages</string>
+    <string name="translate_downloaded_summary">Tap one to remove it. A translation between two languages other than English goes through English and needs both downloads.</string>
+    <!-- %1$s and %2$s: languages, %3$s: a size -->
+    <string name="translate_pair">%1$s → %2$s · %3$s</string>
+    <string name="translate_remove">Remove %1$s</string>
 </resources>

@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.Train
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.Icon
@@ -567,13 +566,7 @@ fun MessageMenuExtras(m: ChatMessage, onDismiss: () -> Unit, onReply: ((ChatMess
     decor.onMention?.let { mention -> MenuEntry(R.string.chat_mention, Icons.Default.AlternateEmail) { onDismiss(); mention(m) } }
     MenuEntry(R.string.chat_copy, Icons.Default.ContentCopy) { onDismiss(); copy(m.displayName, m.text) }
     MenuEntry(R.string.chat_copy_name, Icons.Default.Person) { onDismiss(); copy(m.login, m.login) }
-    if (m.text.isNotBlank()) {
-        val context = LocalContext.current
-        MenuEntry(R.string.translate_message, Icons.Default.Translate) {
-            onDismiss()
-            app.ultraviolet.ui.chat.TranslateText.open(context, m.text)
-        }
-    }
+    app.ultraviolet.ui.chat.TranslateEntry(m, decor.streamLanguage, onDismiss)
     if (showUserCard) {
         decor.onUser?.let { open ->
             MenuEntry(R.string.chat_user_card, Icons.Default.AccountBox) { onDismiss(); open(m) }

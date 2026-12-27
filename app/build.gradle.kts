@@ -216,6 +216,7 @@ dependencies {
     implementation(libs.coil.gif)
 
     testImplementation(testFixtures(project(":core:twitch")))
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
