@@ -8,6 +8,58 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.9.51] – 2026-12-27
+
+### Added
+- **The raid banner shows wherever you watch:** in multi-view, on the mini player, over the video in landscape with the chat hidden,
+  and as a line with the countdown in picture-in-picture. Go along at once or dismiss it; a dismissed raid isn't followed.
+  Picture-in-picture has no room for buttons: tap it to open the app and answer there.
+- **Event bars in multi-view:** gift sub levels, goals, leaderboards and the rest of all your channels share one strip over the
+  chat, each with its channel's name in its colour. Tap one for everything that is on in that channel. Swipe the strip and the live banners up
+  to fold them away, and down to bring them back.
+- **Focus in multi-view** (⋮ menu): only the videos and the chat. It is the same switch as the player's.
+- **Save clips to the phone:** the new download button in the clip player, and *Save to phone* after making a clip, put the clip in
+  *Movies/Ultraviolet* in the best quality, named after the channel and title. It shows in your gallery, can be shared as a video, and stays
+  if the app is uninstalled. With the data saver on, clips wait for Wi-Fi like other downloads.
+- **The main menu slides out over the stream**, on any screen size: swipe right on the video, or tap the new menu button in the player
+  where there is room for it. Pick another channel, browse or change a setting while the stream plays on at its full size. Tap beside it,
+  push its edge back or press back to close it; it opens again where you left it. With chat beside the video, start the swipe on the left
+  part of the video (further right it hides chat, as before).
+- **Several accounts:** *Switch account* in the start screen's menu (and on Settings' account card) adds another Twitch account and
+  switches between them without logging out. Each keeps its own logins, watch streaks, watch stats, auto-lurk list,
+  whispers, stream info presets and Network list; settings, saved channels and moderation notes are shared. The app restarts for a
+  moment to switch. The login screen offers the accounts already on the phone, too.
+- The logins of accounts you aren't using are renewed every week, as Twitch ends a login after 30 days without use.
+- **Translations in chat:** hold a message and tap *Translate*, and the translation shows under it. It is made on the phone, so the
+  message isn't sent anywhere. A language is downloaded once (15 to 40 MB, the app asks first). The app works out which language a message is
+  in; if it got that wrong, tap the translation and pick another. Works in multi-view and in the chat of past videos too.
+- *Settings › Chat* sets the language to translate to, lists the downloaded ones, and can go back to opening a translation app.
+- **The newer features in your language:** event bars, hype train details, extensions, the changelog, watch streak history, focus,
+  switching accounts, saving clips, translation in chat, the chat notice switches and the moderation view's questions and logs no longer show in English
+  in the app's 14 other languages.
+
+### Changed
+- On tablets and unfolded foldables the start screen no longer takes a fixed column beside the stream: the video gets that room.
+- On wide screens, settings, watch streaks, whispers, drops, downloads, the moderation lists and the stream manager keep to a readable
+  column in the middle instead of stretching from side to side.
+- A backup notes which account it was made with. Restoring it with another account in use leaves out that account's streaks,
+  watch stats and other records, so they don't replace your own.
+- The note about an expired login also shows after the app was closed in between.
+
+### Fixed
+- **Status bar after turning the phone:** the clock and icons stay readable when the app's light or dark theme differs from the phone's.
+  Before, they could end up dark on dark, for example after leaving fullscreen.
+- **Restoring a copy:** tapping one of the copies under *Settings › Backup & restore* did nothing when the page was scrolled down.
+- **Changing the language:** the player's notification, the launcher's "Watch …" shortcuts and the *Live now* widget switch at once.
+  The widget's and the shortcuts' texts are now translated; they were always in English.
+- **Following at a cold start:** no refresh spinner over the still empty page.
+- **Close in the media notification:** the channel on screen offers *Try again* afterwards. Before, neither play nor Reload started the stream again.
+- **Downloads waiting for a network** go on once it is there, also when Android has ended the app in the meantime.
+- **Back after a go-live notification** or a twitch.tv link goes to the page that was open, also when that was a settings page.
+- **Channel pages as a guest** say that planned streams need a login, instead of "No upcoming streams published".
+- Multi-view on very narrow screens: the ⋮ button no longer falls off the right side of the bar.
+- The button that changes the GitHub token (*Settings › Updates*) was named with a noun in the other languages.
+
 ## [1.9.5] – 2026-12-26
 
 ### Added
