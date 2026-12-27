@@ -3521,4 +3521,6 @@
     <string name="widget_nobody_live">フォロー中または保存したチャンネルにライブ中のものはありません。</string>
     <string name="widget_failed">ライブ中のチャンネルを確認できませんでした。⟳をタップしてもう一度お試しください。</string>
     <string name="shortcut_watch">%1$sを視聴</string>
+    <string name="player_closed">配信を閉じました。</string>
+    <string name="profile_schedule_guest">配信予定を見るにはログインしてください。</string>
 </resources>

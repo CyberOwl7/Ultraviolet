@@ -15,6 +15,6 @@ Small changes to the start screen, Settings and guest mode; nothing was run on a
 
 ## To check on a phone
 - [ ] Tab names with three and four tabs, at a large font size too (names give way: open tab only, then icons).
-- [ ] Following as a guest and with a login but no follows; the buttons.
+- [x] Following as a guest and with a login but no follows; the buttons.
 - [ ] Guest: Log in under chat and in multi-view, then the login itself.
-- [ ] Fresh install: names on the tab bar and no stats boxes from the first stream on.
+- [x] Fresh install: names on the tab bar and no stats boxes from the first stream on.

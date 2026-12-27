@@ -3521,4 +3521,6 @@
     <string name="widget_nobody_live">你关注或保存的频道都没有直播。</string>
     <string name="widget_failed">无法检查谁在直播。点按 ⟳ 重试。</string>
     <string name="shortcut_watch">观看 %1$s</string>
+    <string name="player_closed">你关闭了直播。</string>
+    <string name="profile_schedule_guest">登录后可查看计划中的直播。</string>
 </resources>

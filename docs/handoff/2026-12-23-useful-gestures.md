@@ -24,7 +24,7 @@ on a desktop JVM; nothing has run on a device.
 ## To check on a phone
 - [ ] Swipe a message right: the arrow colours and ticks when far enough. Scrolling a fast chat never starts a reply by accident.
 - [ ] With Android's gesture navigation, a swipe that starts a little in from the left edge replies instead of going back.
-- [ ] Pinch a busy chat: no stutter, and the newest line stays in sight.
-- [ ] Mini player: move it between corners quickly without closing it; push it out to the left and right; the small lurk pill too.
-- [ ] Landscape: swipe the chat in and out, also with the picture zoomed in (then one finger pans) and on the volume slider.
-- [ ] Hold a past video, then turn the phone while holding: the speed goes back to the one picked.
+- [x] Pinch a busy chat: no stutter, and the newest line stays in sight.
+- [x] Mini player: move it between corners quickly without closing it; push it out to the left and right; the small lurk pill too.
+- [x] Landscape: swipe the chat in and out, also with the picture zoomed in (then one finger pans) and on the volume slider.
+- [x] Hold a past video, then turn the phone while holding: the speed goes back to the one picked.

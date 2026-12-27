@@ -9,5 +9,5 @@
 - Quiet hours, battery and Wi-Fi rules are unchanged: the alarm only starts a check, which applies them.
 
 ## To check on a phone
-- [ ] With the screen off, a lurk that fails on a streak channel is tried again after about 5 minutes (Settings › Debug shows "trying that
+- [x] With the screen off, a lurk that fails on a streak channel is tried again after about 5 minutes (Settings › Debug shows "trying that
   stream again in 5 min").

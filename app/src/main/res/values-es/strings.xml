@@ -3755,4 +3755,6 @@
     <string name="widget_nobody_live">Ningún canal que sigues o guardas está en directo.</string>
     <string name="widget_failed">No se pudo comprobar quién está en directo. Toca ⟳ para volver a intentarlo.</string>
     <string name="shortcut_watch">Ver a %1$s</string>
+    <string name="player_closed">Has cerrado el directo.</string>
+    <string name="profile_schedule_guest">Inicia sesión para ver los directos programados.</string>
 </resources>

@@ -3638,4 +3638,6 @@
     <string name="widget_nobody_live">Keiner deiner gefolgten oder gespeicherten Kanäle ist live.</string>
     <string name="widget_failed">Es konnte nicht geprüft werden, wer live ist. Tippe auf ⟳, um es erneut zu versuchen.</string>
     <string name="shortcut_watch">%1$s ansehen</string>
+    <string name="player_closed">Du hast den Stream geschlossen.</string>
+    <string name="profile_schedule_guest">Melde dich an, um geplante Streams zu sehen.</string>
 </resources>

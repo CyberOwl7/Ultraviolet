@@ -28,9 +28,9 @@ and the real ExoPlayer played pretend broadcasts with ads (Robolectric, in real 
 ## To check on a phone (Block ads on)
 - [ ] Open a few big channels: they start without a wait, and in the same quality as before.
 - [ ] Sit through a mid-roll: no stop, no repeated or missing words, no pop; Latency in the info boxes stays about the same.
-- [ ] The controls during a break say "Ad break skipped" and from where.
+- [x] The controls during a break say "Ad break skipped" and from where.
 - [ ] A break that goes on from the recording: the picture jumps back about 20 s, plays, and is at live again soon after.
 - [ ] A break with nothing to play: one small line at the bottom edge, also in the mini player and a multi-view tile.
 - [ ] Watch streak, drops and channel points go on through a break as they do otherwise.
 - [ ] A subscribed channel still says "Ad-free: subscribed".
-- [ ] A past broadcast plays, seeks, and its chat replay is in step.
+- [x] A past broadcast plays, seeks, and its chat replay is in step.

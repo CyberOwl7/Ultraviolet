@@ -24,4 +24,4 @@ The two streak problems `2026-12-25-open-issues.md` had left open. Nothing ran o
 - [ ] Settings › Twitch check: "Save a streak with a past broadcast" passes.
 - [ ] Miss a stream with auto-lurk on. The debug log shows "Streak save: reported to Twitch as watched", and about 20 minutes after the
       save whether the streak is intact.
-- [ ] A missed stream with quiet hours or low battery holding the save back, then live again: the save starts at the next check.
+- [x] A missed stream with quiet hours or low battery holding the save back, then live again: the save starts at the next check.

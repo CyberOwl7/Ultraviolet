@@ -9,6 +9,6 @@
 - Checked with simulated gestures on Robolectric (let go, cancelled, from both edges; an ordinary page and a channel), not on a phone.
 
 ## To check on a phone (Android 14 or later, gesture navigation)
-- [ ] Catch up, Settings, a category, a channel page: swipe back slowly, quickly, and halfway and back again.
-- [ ] From the right edge the page also leaves to the right.
-- [ ] A channel that is offline: player and chat part with the finger.
+- [x] Catch up, Settings, a category, a channel page: swipe back slowly, quickly, and halfway and back again.
+- [x] From the right edge the page also leaves to the right.
+- [x] A channel that is offline: player and chat part with the finger.

@@ -39,8 +39,8 @@ Unit tests; all screens drawn with made-up channels, the notifications' texts an
 them deleted) on a simulated phone (Robolectric). **Nothing ran on a real phone or with a real account.**
 
 ## To check on a phone
-- [ ] Following: sort by "Just started", pick a category, search, make a group, put the page under group headers. Restart: the order is kept, the filter is gone.
+- [x] Following: sort by "Just started", pick a category, search, make a group, put the page under group headers. Restart: the order is kept, the filter is gone.
 - [ ] Catch up: clips play one after another, also in full screen; back in the list the played ones are marked.
 - [ ] A go-live notification: the picture, and each button with the app closed and the phone locked. Listen should start within a few seconds.
 - [ ] Lurk from a notification, then open the app; then Stop in the lurk's notification.
-- [ ] Multi-view from two notifications, then tap one: both streams are there.
+- [x] Multi-view from two notifications, then tap one: both streams are there.

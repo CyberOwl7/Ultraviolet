@@ -3872,4 +3872,6 @@
     <string name="widget_nobody_live">Żaden obserwowany ani zapisany kanał nie jest na żywo.</string>
     <string name="widget_failed">Nie udało się sprawdzić, kto jest na żywo. Dotknij ⟳, aby spróbować ponownie.</string>
     <string name="shortcut_watch">Oglądaj: %1$s</string>
+    <string name="player_closed">Zamknięto stream.</string>
+    <string name="profile_schedule_guest">Zaloguj się, aby zobaczyć zaplanowane streamy.</string>
 </resources>

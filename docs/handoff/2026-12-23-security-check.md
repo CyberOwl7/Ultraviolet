@@ -41,10 +41,10 @@ the app doesn't pin certificates.
 
 ## To check on a phone
 - [ ] Tap a live, a mention, a whisper, a drops and an update notification, with the app closed and open: the right screen.
-- [ ] Open a twitch.tv channel, clip and video link from another app, with the app closed and open.
+- [x] Open a twitch.tv channel, clip and video link from another app, with the app closed and open.
 - [ ] Play, pause, mute, lurk and close from the notification, lock screen, headphones, and a watch or car if at hand.
 - [ ] Get Bits, Subscribe and Gift subs up to the payment page, with PayPal too: it stays in the app and names the site.
 - [ ] Settings › TV login › Connect: the approval page still opens in the app.
 - [ ] A bonus claimed by itself, and a follow (integrity check).
 - [ ] OBS remote connects. An own chat log service with http://, if there is one.
-- [ ] Save a backup and restore it.
+- [x] Save a backup and restore it.

@@ -18,8 +18,8 @@ Tested on a simulated phone (Robolectric, Android 14) with a pretend folder app:
 folder, restoring the old file, the folder gone and back, turning off. Nothing ran on a real phone.
 
 ## To check on a phone
-- [ ] Choose a folder (a new one in Documents, say): a file appears in it and in the list.
+- [x] Choose a folder (a new one in Documents, say): a file appears in it and in the list.
 - [ ] The next day, after using the app: a second file. Also with the app closed.
-- [ ] Uninstall, install, choose the folder again: the old backup is listed. Tap it, restore, log in.
-- [ ] Delete or rename the folder, Back up now: it says the folder can't be reached.
+- [x] Uninstall, install, choose the folder again: the old backup is listed. Tap it, restore, log in.
+- [x] Delete or rename the folder, Back up now: it says the folder can't be reached.
 - [ ] A folder of a cloud app, if one is offered.

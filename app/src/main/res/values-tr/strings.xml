@@ -3638,4 +3638,6 @@
     <string name="widget_nobody_live">Takip ettiğin veya kaydettiğin kanallardan hiçbiri canlı değil.</string>
     <string name="widget_failed">Kimlerin canlı olduğu kontrol edilemedi. Tekrar denemek için ⟳ simgesine dokun.</string>
     <string name="shortcut_watch">%1$s kanalını izle</string>
+    <string name="player_closed">Yayını kapattın.</string>
+    <string name="profile_schedule_guest">Planlanan yayınları görmek için giriş yap.</string>
 </resources>

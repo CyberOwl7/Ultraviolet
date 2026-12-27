@@ -3872,4 +3872,6 @@
     <string name="widget_nobody_live">Ни один отслеживаемый или сохранённый канал сейчас не в эфире.</string>
     <string name="widget_failed">Не удалось проверить, кто в эфире. Нажмите ⟳, чтобы повторить попытку.</string>
     <string name="shortcut_watch">Смотреть %1$s</string>
+    <string name="player_closed">Вы закрыли стрим.</string>
+    <string name="profile_schedule_guest">Войдите, чтобы увидеть запланированные стримы.</string>
 </resources>

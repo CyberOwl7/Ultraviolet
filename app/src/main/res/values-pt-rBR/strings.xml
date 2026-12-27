@@ -3755,4 +3755,6 @@
     <string name="widget_nobody_live">Nenhum canal que você segue ou salvou está ao vivo.</string>
     <string name="widget_failed">Não foi possível verificar quem está ao vivo. Toque em ⟳ para tentar de novo.</string>
     <string name="shortcut_watch">Assistir %1$s</string>
+    <string name="player_closed">Você fechou a live.</string>
+    <string name="profile_schedule_guest">Entre na conta para ver as lives programadas.</string>
 </resources>

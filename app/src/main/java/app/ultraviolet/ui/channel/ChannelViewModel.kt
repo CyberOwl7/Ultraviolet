@@ -305,6 +305,17 @@ class ChannelViewModel @Inject constructor(
             }
         }
         loadJob = viewModelScope.launch { load() }
+        // Closed in the media notification with the channel on screen: the player is empty then, and neither its play
+        // button nor Reload could fill it again. Try again does.
+        viewModelScope.launch {
+            var mine = false
+            nowPlaying.channel.collect { playing ->
+                if (mine && playing == null && shown.value) {
+                    _state.update { if (it.video is VideoState.Ready) it.copy(video = VideoState.Failed(AppTexts.get(R.string.player_closed))) else it }
+                }
+                mine = playing?.login == login
+            }
+        }
         viewModelScope.launch {
             chatPrefs.collect(feed::show)
         }

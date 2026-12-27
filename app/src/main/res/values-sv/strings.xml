@@ -3638,4 +3638,6 @@
     <string name="widget_nobody_live">Ingen kanal du följer eller har sparat är live.</string>
     <string name="widget_failed">Det gick inte att kontrollera vilka som är live. Tryck på ⟳ för att försöka igen.</string>
     <string name="shortcut_watch">Titta på %1$s</string>
+    <string name="player_closed">Du stängde sändningen.</string>
+    <string name="profile_schedule_guest">Logga in för att se planerade sändningar.</string>
 </resources>

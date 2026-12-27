@@ -35,6 +35,6 @@ the queues of all moderated channels. Not run on a phone or against Twitch.
 - [ ] Playing normally, the note never shows. If it does with a stream that is only a little slow, the usual latency is set
       too low (`ChatDelay`).
 - [ ] Slow mode channel: send a message, the button counts down and Twitch accepts the next one at 0.
-- [ ] Empty box: the button lists what was sent, newest at the bottom; a tap puts it in the box.
+- [x] Empty box: the button lists what was sent, newest at the bottom; a tap puts it in the box.
 - [ ] Menu › Moderation › All queues with several channels: a held message shows up and Allow/Deny works.
 - [ ] User card › Suspicious… › Monitor: first "log in again", afterwards it works, and twitch.tv shows the mark.

@@ -3521,4 +3521,6 @@
     <string name="widget_nobody_live">팔로우하거나 저장한 채널 중 라이브 중인 채널이 없습니다.</string>
     <string name="widget_failed">라이브 중인 채널을 확인하지 못했습니다. ⟳를 탭해 다시 시도하세요.</string>
     <string name="shortcut_watch">%1$s 시청하기</string>
+    <string name="player_closed">방송을 닫았습니다.</string>
+    <string name="profile_schedule_guest">예정된 방송을 보려면 로그인하세요.</string>
 </resources>

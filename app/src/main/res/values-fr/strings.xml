@@ -3755,4 +3755,6 @@
     <string name="widget_nobody_live">Aucune chaîne suivie ou enregistrée n’est en live.</string>
     <string name="widget_failed">Impossible de vérifier qui est en live. Touchez ⟳ pour réessayer.</string>
     <string name="shortcut_watch">Regarder %1$s</string>
+    <string name="player_closed">Vous avez fermé le stream.</string>
+    <string name="profile_schedule_guest">Connectez-vous pour voir les streams prévus.</string>
 </resources>

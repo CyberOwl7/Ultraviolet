@@ -3755,4 +3755,6 @@
     <string name="widget_nobody_live">Nessun canale che segui o hai salvato è live.</string>
     <string name="widget_failed">Impossibile controllare chi è live. Tocca ⟳ per riprovare.</string>
     <string name="shortcut_watch">Guarda %1$s</string>
+    <string name="player_closed">Hai chiuso lo stream.</string>
+    <string name="profile_schedule_guest">Accedi per vedere gli stream in programma.</string>
 </resources>

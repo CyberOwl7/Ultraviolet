@@ -19,8 +19,8 @@ screens on a desktop JVM; nothing has run on a device or against Twitch.
 - A switch that brings the instant swipes back: easy to forget it is on.
 
 ## To check on a phone
-- [ ] Swipe right replies and swipe left opens the sheet, also with Android's gesture navigation (start a little in from the edge).
+- [x] Swipe right replies and swipe left opens the sheet, also with Android's gesture navigation (start a little in from the edge).
 - [ ] Delete, each timeout, Custom, Warn and Ban from the sheet and from the long-press menu.
-- [ ] Hold a message in a fast chat: the menu stays put, and chat catches up once it closes.
+- [x] Hold a message in a fast chat: the menu stays put, and chat catches up once it closes.
 - [ ] Time out two people, undo the first from the mod bar; one lifted by another moderator leaves the list.
 - [ ] Allow and Deny on a held message: the buttons go and chat says what was decided.

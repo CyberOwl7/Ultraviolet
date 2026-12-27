@@ -18,9 +18,9 @@ contain the word. Core and app tests ran, and the row was drawn, on a desktop JV
 - Speed: about 1 ms a key for 3,000 emotes on the desktop, as before.
 
 ## To check on a phone
-- [ ] Type "kek", pick KEKWait, send; type "kek" again: KEKWait is first.
-- [ ] In a busy chat, type the first letters of what everyone is sending: it is near the front.
-- [ ] `:laugh`, `:kapap`, "feels good", a lone `:`.
-- [ ] `:kekw:` with the keyboard's own suggestions on: the emote takes its place and typing goes on normally after it.
-- [ ] After picking an emote the row stays with it first; tap it twice more.
-- [ ] The same in the multi-view's chat box.
+- [x] Type "kek", pick KEKWait, send; type "kek" again: KEKWait is first.
+- [x] In a busy chat, type the first letters of what everyone is sending: it is near the front.
+- [x] `:laugh`, `:kapap`, "feels good", a lone `:`.
+- [x] `:kekw:` with the keyboard's own suggestions on: the emote takes its place and typing goes on normally after it.
+- [x] After picking an emote the row stays with it first; tap it twice more.
+- [x] The same in the multi-view's chat box.
