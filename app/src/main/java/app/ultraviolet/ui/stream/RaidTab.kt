@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.ConfirmDialog
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.compactCount
 import coil3.compose.AsyncImage
 
@@ -45,7 +45,7 @@ internal fun RaidTab(vm: StreamManagerViewModel) {
     val live = vm.overview.collected().stream != null
     var confirm by remember { mutableStateOf<RaidTarget?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ReadingList(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.pending?.let { target ->
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -50,6 +49,7 @@ import app.ultraviolet.twitch.obs.ObsClient
 import app.ultraviolet.twitch.obs.ObsConfig
 import app.ultraviolet.twitch.obs.StreamHealth
 import app.ultraviolet.ui.common.ConfirmDialog
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.theme.LiveRed
 
@@ -85,7 +85,7 @@ internal fun ObsTab(vm: ObsViewModel) {
     }
 
     val streaming = state.stream?.active == true
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ReadingList(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             SectionCard(stringResource(R.string.obs_connection)) {
                 Text(state.connection.describe())
@@ -107,7 +107,7 @@ internal fun ObsTab(vm: ObsViewModel) {
         }
         if (!state.connected) {
             item { Hint(stringResource(R.string.obs_setup_help)) }
-            return@LazyColumn
+            return@ReadingList
         }
 
         item {
@@ -374,7 +374,7 @@ private fun ObsSettingsForm(initial: ObsConfig?, onSave: (String, Int, String) -
     val (hostOnly, portFromHost) = ObsConfig.parseAddress(host)
     val portValue = (portFromHost ?: port.toIntOrNull())?.takeIf { it in 1..65535 }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ReadingList(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             SectionCard(stringResource(R.string.obs_settings)) {
                 Hint(stringResource(R.string.obs_setup_help))

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -40,6 +39,7 @@ import app.ultraviolet.R
 import app.ultraviolet.twitch.stream.StreamPreset
 import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.ErrorNote
+import app.ultraviolet.ui.common.ReadingList
 import coil3.compose.AsyncImage
 
 /** Title, category, tags and language, with saved presets. Nothing changes on Twitch until "Save". */
@@ -53,7 +53,7 @@ internal fun InfoTab(vm: StreamManagerViewModel) {
     var savePresetDialog by rememberSaveable { mutableStateOf(false) }
     var deletePreset by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ReadingList(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             SectionCard(stringResource(R.string.info_presets)) {
                 if (presets.isEmpty()) Hint(stringResource(R.string.info_presets_empty))

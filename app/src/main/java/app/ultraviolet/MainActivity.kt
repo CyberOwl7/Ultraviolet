@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import app.ultraviolet.language.AppLanguage
+import app.ultraviolet.ui.common.panelOverBlack
 import app.ultraviolet.ui.common.screensOverBlack
 import app.ultraviolet.ui.theme.isDark
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +118,7 @@ class MainActivity : ComponentActivity() {
                 // Status and navigation bar icons follow the app's light/dark, which may differ from the system's. Over a
                 // black strip the status bar's are light in both.
                 val dark = MaterialTheme.colorScheme.isDark
-                val lightStatusIcons = dark || screensOverBlack > 0
+                val lightStatusIcons = dark || (screensOverBlack > 0 && !panelOverBlack)
                 // Also after a turn: the activity library then sets the icons again for the phone's light or dark, not the app's.
                 val configuration = LocalConfiguration.current
                 LaunchedEffect(dark, lightStatusIcons, configuration) {

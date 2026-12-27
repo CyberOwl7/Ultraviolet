@@ -97,6 +97,7 @@ private class Tip(@StringRes val text: Int, val needsLogin: Boolean = false)
 /** The tips, in the order they come round. New ones go at the end (the saved counter keeps its place). */
 private val TIPS = listOf(
     Tip(R.string.tip_mini_player),
+    Tip(R.string.tip_menu),
     Tip(R.string.tip_multi_view),
     Tip(R.string.tip_pinch),
     Tip(R.string.tip_tags),

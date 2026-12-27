@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.ToTopEffect
 import app.ultraviolet.ui.home.HomeSection
 import app.ultraviolet.ui.onboarding.onboardingSettings
@@ -188,7 +188,7 @@ fun SettingsScreen(
         val changelog = if (page == SettingsPage.Changelog) changelogReleases() else null
         val list = rememberLazyListState()
         if (embedded) ToTopEffect(HomeSection.Settings, list)
-        LazyColumn(Modifier.padding(padding), list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding)) {
+        ReadingList(Modifier.padding(padding), list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding)) {
             when (page) {
                 null -> {
                     item(key = "search") {
@@ -226,7 +226,7 @@ fun SettingsScreen(
                                 modifier = Modifier.clickable { page = p; search = "" },
                             )
                         }
-                        return@LazyColumn
+                        return@ReadingList
                     }
                     item(key = "community") { CommunityNote() }
                     // First: several features (ad-free playback, redeeming, auto-claim, follows, presence) need it.
