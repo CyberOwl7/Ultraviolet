@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,6 +64,7 @@ import app.ultraviolet.twitch.events.GiftEvent
 import app.ultraviolet.twitch.events.Leaderboard
 import app.ultraviolet.twitch.events.LocalText
 import app.ultraviolet.twitch.events.Sponsor
+import app.ultraviolet.ui.channel.ChatChannelTag
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.ProgressBar
@@ -79,27 +81,57 @@ import kotlinx.coroutines.delay
  * puts the shown one away. [categoryId]: the stream's, for bars that only belong there.
  */
 @Composable
-fun EventStrip(categoryId: String?, vm: EventsViewModel = hiltViewModel()) {
-    LaunchedEffect(categoryId) { vm.category(categoryId) }
-    val ui by vm.ui.collectAsStateWithLifecycle()
-    Leaving(ui.strip.ifEmpty { null }) { items ->
-        EventStripContent(items, onOpen = vm::openSheet, onDismiss = vm::dismiss)
+fun EventStrip(categoryId: String?, room: EventsRoom = hiltViewModel<EventsViewModel>().room) {
+    LaunchedEffect(categoryId) { room.category(categoryId) }
+    val ui by room.ui.collectAsStateWithLifecycle()
+    Leaving(ui.strip.map { StripItem(it) }.ifEmpty { null }) { items ->
+        EventStripContent(items, onOpen = { room.openSheet(it.item) }, onDismiss = { room.dismiss(it.item) })
     }
 }
 
+/** One channel's part in a strip shared by several: its [room], [tag] and its stream's category. */
+internal data class StripChannel(val tag: ChatChannelTag, val room: EventsRoom, val categoryId: String?)
+
+/** The multi-view's strip: what runs in all of [channels], what is over soonest first, each page with its channel's name. */
 @Composable
-internal fun EventStripContent(items: List<EventItem>, onOpen: (EventItem) -> Unit, onDismiss: (EventItem) -> Unit) {
+internal fun SharedEventStrip(channels: List<StripChannel>) {
+    val items = sharedStrip(
+        channels.map { c ->
+            key(c.tag.id) {
+                LaunchedEffect(c.room, c.categoryId) { c.room.category(c.categoryId) }
+                c.tag to c.room.ui.collectAsStateWithLifecycle().value.strip
+            }
+        },
+    )
+    val room = { item: StripItem -> channels.firstOrNull { it.tag.id == item.channel?.id }?.room ?: channels.firstOrNull()?.room }
+    Leaving(items.ifEmpty { null }) { shown ->
+        EventStripContent(shown, onOpen = { room(it)?.openSheet(it.item) }, onDismiss = { room(it)?.dismiss(it.item) })
+    }
+}
+
+/** The pages of several channels in one strip; of a single one, without its name. */
+internal fun sharedStrip(channels: List<Pair<ChatChannelTag, List<EventItem>>>): List<StripItem> =
+    channels.flatMap { (tag, items) -> items.map { StripItem(it, tag.takeIf { channels.size > 1 }) } }.sortedBy { it.item.rank }
+
+/** A page of the strip. [channel]: whose it is, where several share the strip. */
+internal data class StripItem(val item: EventItem, val channel: ChatChannelTag? = null) {
+    /** (The same bar of the event list may run in several channels.) */
+    val key: String get() = channel?.id.orEmpty() + "/" + item.key
+}
+
+@Composable
+internal fun EventStripContent(items: List<StripItem>, onOpen: (StripItem) -> Unit, onDismiss: (StripItem) -> Unit) {
     val current by rememberUpdatedState(items)
     val pager = rememberPagerState { current.size }
     TurnPages(pager)
     // The page may be past the end for a moment after one went.
     val shown = items[pager.currentPage.coerceIn(items.indices)]
-    val extensions = items.lastOrNull() as? EventItem.Extensions
+    val extensions = items.lastOrNull { it.item is EventItem.Extensions && it.channel == shown.channel }
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh), verticalAlignment = Alignment.CenterVertically) {
         val place = stringResource(R.string.events_page, items.indexOf(shown) + 1, items.size)
         Box(Modifier.weight(1f).semantics { if (items.size > 1) stateDescription = place }) {
             HorizontalPager(pager, key = { current.getOrNull(it)?.key ?: it }) { i -> items.getOrNull(i)?.let { StripPage(it, onClick = { onOpen(it) }) } }
-            if (items.size > 1) Dots(items.size, items.indexOf(shown), Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+            if (items.size in 2..MAX_DOTS) Dots(items.size, items.indexOf(shown), Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
         }
         if (extensions != null && shown != extensions) {
             IconButton(onClick = { onOpen(extensions) }, modifier = Modifier.size(36.dp)) {
@@ -134,18 +166,31 @@ private const val TURN_MS = 12_000L
 @Composable
 private fun Dots(count: Int, at: Int, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        repeat(count.coerceAtMost(MAX_DOTS)) { i ->
+        repeat(count) { i ->
             Box(Modifier.size(3.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (i == at) 0.9f else 0.35f)))
         }
     }
 }
 
+/** With more pages than this (several channels) there are no dots. */
 private const val MAX_DOTS = 10
 
 @Composable
-private fun StripPage(item: EventItem, onClick: () -> Unit) {
+private fun StripPage(page: StripItem, onClick: () -> Unit) {
     val open = stringResource(R.string.events_open)
-    val base = Modifier.fillMaxWidth().clickable(onClickLabel = open, onClick = onClick)
+    val click = Modifier.fillMaxWidth().clickable(onClickLabel = open, onClick = onClick)
+    val channel = page.channel
+    if (channel == null) StripPage(page.item, click) else Column(click) {
+        Text(
+            channel.name, Modifier.padding(start = 12.dp, end = 8.dp, top = 2.dp), color = channel.color, style = MaterialTheme.typography.labelSmall,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        StripPage(page.item, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun StripPage(item: EventItem, base: Modifier) {
     when (item) {
         is EventItem.Gifts -> GiftsPage(item.gifts, item.look, base)
         is EventItem.Bar -> BarPage(item.bar, base)

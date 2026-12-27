@@ -1,6 +1,7 @@
 package app.ultraviolet.session
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -54,13 +55,15 @@ class SessionStore @Inject constructor(
     @AppScope private val scope: CoroutineScope,
 ) : TokenProvider {
     private val store = guardedDataStore(context, "session")
-    private val key = stringPreferencesKey("session")
-    private val guestKey = booleanPreferencesKey("guest")
+    private val key = sessionKey
+    private val guestKey = booleanPreferencesKey(ParkedAccounts.GUEST)
     /**
      * The account whose data (web login, streaks, follows…) is on the phone. Kept when Twitch ends the login by
      * itself ([expire]), so a login with another account afterwards can clear that data first; gone with [signOut].
      */
-    private val lastUserKey = stringPreferencesKey("last_user_id")
+    private val lastUserKey = stringPreferencesKey(ParkedAccounts.LAST_USER)
+    /** That account's name and picture, to show it by while its login is over or another account is in use. */
+    private val lastAccountKey = accountKey
     @Volatile private var guest = false
     private val mutex = Mutex()
     private var current: Stored? = null
@@ -90,7 +93,7 @@ class SessionStore @Inject constructor(
     fun setFinishingLogin(on: Boolean) { _finishingLogin.value = on }
 
     @Serializable
-    private data class Stored(val tokens: TokenSet, val account: Account)
+    internal data class Stored(val tokens: TokenSet, val account: Account)
 
     init {
         scope.launch {
@@ -105,7 +108,9 @@ class SessionStore @Inject constructor(
             mutex.withLock { current = stored }
             publish(stored)
             // Logins kept before lastUserKey existed: note the account now, so a later expiry still knows it.
-            if (stored != null && store.data.first()[lastUserKey] == null) store.edit { it[lastUserKey] = stored.account.userId }
+            if (stored != null && (prefs?.get(lastUserKey) == null || prefs[lastAccountKey] == null)) store.edit { it.noteAccount(stored.account) }
+            // Its login is over (it ended by itself, here or while another account was in use): said on the login screen.
+            if (stored == null) prefs?.get(lastAccountKey)?.let(::decodeAccount)?.let { _expired.value = it.displayName }
             if (stored != null) validateEveryHour()
         }
     }
@@ -115,7 +120,7 @@ class SessionStore @Inject constructor(
         DebugLog.log("auth", "Logged in (${tokens.scopes.size} scopes, ${Scopes.missingFrom(tokens.scopes).size} missing)")
         setGuest(false)
         mutex.withLock { save(Stored(tokens, account)) }
-        store.edit { it[lastUserKey] = account.userId }
+        store.edit { it.noteAccount(account) }
         validateEveryHour()
     }
 
@@ -149,7 +154,10 @@ class SessionStore @Inject constructor(
             save(null)
             t
         }
-        store.edit { it.remove(lastUserKey) }
+        store.edit {
+            it.remove(lastUserKey)
+            it.remove(lastAccountKey)
+        }
         token?.let { auth.revoke(it) }
     }
 
@@ -251,6 +259,17 @@ class SessionStore @Inject constructor(
         save(stored.copy(tokens = stored.tokens.copy(scopes = granted)))
     }
 
+    /**
+     * Runs [block] while no token is being exchanged, nor can be until it is done: a refresh token works once, so one
+     * spent by an app that then ends before it kept the new one would cost the login.
+     */
+    suspend fun <T> undisturbed(block: suspend () -> T): T = mutex.withLock { block() }
+
+    private fun MutablePreferences.noteAccount(account: Account) {
+        this[lastUserKey] = account.userId
+        this[lastAccountKey] = TwitchJson.encodeToString(Account.serializer(), account)
+    }
+
     /** Must hold [mutex]. */
     private suspend fun save(stored: Stored?) {
         current = stored
@@ -270,7 +289,13 @@ class SessionStore @Inject constructor(
 
     private fun nowSeconds() = System.currentTimeMillis() / 1000
 
-    private companion object {
-        const val REFRESH_AHEAD_SECONDS = 5 * 60
+    internal companion object {
+        private const val REFRESH_AHEAD_SECONDS = 5 * 60
+
+        // Also read and written in the stores of parked accounts (AccountSwitcher).
+        val sessionKey = stringPreferencesKey("session")
+        val accountKey = stringPreferencesKey("last_account")
+
+        fun decodeAccount(json: String): Account? = runCatching { TwitchJson.decodeFromString<Account>(json) }.getOrNull()
     }
 }

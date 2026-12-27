@@ -20,6 +20,10 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   from the Android Keystore, refreshed and validated (hourly) automatically; an expired or revoked login brings you
   to the login screen with a note, and when a newer version needs permissions the login doesn't have (checked
   against what Twitch reports for it), the start screen offers to log in again in one tap.
+- **Several accounts** (`session/AccountSwitcher`, `ui/accounts/`): *Switch account* in the start screen's menu and on Settings' account
+  card adds an account, switches or logs one out. Each has its own logins, streaks, watch stats, auto-lurk list, whispers, stream
+  info presets and Network list; settings, saved channels, stream reminders and moderation notes belong to the phone. A switch restarts the
+  app. Only the account in use gets notifications and is in backups; the logins of the others are renewed weekly.
 - **Password managers** fill in the twitch.tv login: it is typed on twitch.tv's own page (`LoginWebView`), which Android's
   autofill reports under that address, and the manifest's `asset_statements` name twitch.tv as the site the login is for.
   Managers that want the site to vouch for the app may ask first or suggest nothing: only Twitch could change that.
@@ -107,10 +111,11 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   down on the video while the info is shown still goes to the mini player. The same swipe carried on folds the **event bars** over the
   chat too; started on those, it takes them first. Remembered per orientation, or always shown or folded when a channel opens
   (Settings › Playback, Live events; `settings/PanelFolds.kt`, `ui/channel/StreamInfoSwipes.kt`, `StreamInfoPanel.kt`).
-  **Focus** (gear menu) leaves only the video, the chat and what they need. A paused stream resumes at live. The video keeps its own aspect
+  **Focus** (gear menu, and the multi-view's ⋮) leaves only the video, the chat and what they need; it is
+  one switch for both. A paused stream resumes at live. The video keeps its own aspect
   ratio everywhere (or fills / stretches, Settings › Player), with pinch-to-zoom in fullscreen; in landscape it
   stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
-  triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied and shared from the player. A **default
+  triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied, shared and saved from the player. A **default
   quality for Wi-Fi and for mobile data** applies when a stream starts and when the network changes.
   **Volume and quality stay with each channel** (`channels/ChannelPlayback.kt`; Settings › Playback switches it off), and the volume goes
   up to 300%: above 100% the app makes the sound louder itself and holds loud moments back (`playback/BoostLimiter.kt`).
@@ -140,6 +145,9 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   and subs, gifts, raids, announcements and watch streaks as dismissible cards. Send messages and replies
   (swipe a message right, or long-press it). Pinch the chat to change its text size. Tap a name for the user card, a badge for what it is. Shared Chat, channel points,
   reconnecting and the look of chat: see "Chat" below.
+- **Translate:** hold a message › *Translate* shows the translation under it, made on the phone with Firefox's engine and Mozilla's
+  language files (downloaded once each, after a tap). Tap the translation to correct the language, copy, or hide it. The language
+  to translate to and the downloaded ones are in Settings › Chat. See [translation.md](translation.md). `translate/`.
 - **Chat history:** a channel opens with its recent chat, from the app's own log on the phone and from
   recent-messages.robotty.de (see "Chat history" below).
 - **7TV, BTTV and FFZ emotes** in chat (animated, wide and zero-width ones too), an emote picker grouped into
@@ -307,7 +315,8 @@ of its usual 2,000 lines (up to 8,000 more).
 - **Event bars** (Settings › Live events, a switch per kind; `events/`, `ui/events/`, core `events/`): one strip over the chat with
   a page for each thing that is on: Twitch's gift sub event (level, gifts left), sponsors, charity drives, goals, leaderboards.
   It turns by itself every 12 seconds; × closes a page for two days, a tap opens **What's on** (also in the ⋮ menu) with
-  everything there is. Numbers come from the website's GraphQL and the topic `promo-train-events-v1`. Names, looks and whole new bars
+  everything there is. The multi-view has one strip for all its channels, each page with the channel's name in its colour; the
+  strip and the live banners fold away there with a swipe up too (`ui/events/EventsRoom.kt`, one per channel). Numbers come from the website's GraphQL and the topic `promo-train-events-v1`. Names, looks and whole new bars
   come from **`events/events.json`** in this repository, read every 30 minutes at most, so a new event needs no app update
   ([how to write it](../events/README.md)). It can also switch a built-in part off.
 - **Hype train kinds** (`ui/live/HypeTrainUi.kt`): Golden Kappa, Treasure, Mythic, Community, Treasure Chest and shared trains by
@@ -337,8 +346,11 @@ of its usual 2,000 lines (up to 8,000 more).
   and the LIVE pill.
   `stream-down`: the player plays out its buffer (until it stalls, at most 30 s), then stops instead of retrying,
   and a banner offers the channel page or to stay in chat; `stream-up` on an open channel that isn't playing offers
-  Play. `commercial` (the broadcaster's ad break, with its length) goes to the ad blocker (see playback). The banners
-  need the channel screen; following a raid and the stream's end also work in the mini player.
+  Play. `commercial` (the broadcaster's ad break, with its length) goes to the ad blocker (see playback). The
+  raid banner shows wherever a stream plays: over the video in landscape without chat, as a row on the mini player
+  and the lurk pill (Go now, ×), as a line in picture-in-picture (tap it to open the app and answer), and per raiding
+  channel in the multi-view (`ui/multi/TileRaids.kt`). The other banners need the channel screen; the stream's end also
+  works in the mini player.
 - **Clip previews** (Settings › Chat, on; `chat/ClipCards.kt`, `ui/live/ClipPreviews.kt`, core `gql/ClipCards.kt`):
   links to `clips.twitch.tv/<slug>` or `twitch.tv/<channel>/clip/<slug>` get a card under the message (thumbnail,
   title, length, channel, who clipped it, views; tap opens it in the browser). Details from Helix `GET /clips?id=`
@@ -687,6 +699,10 @@ stopped to save battery.
 every connection. With anything set there, or the day's mobile data used up, video downloads wait for Wi-Fi. A fully saved
 video always plays. Downloads that lost their network go on by themselves when it is back, also with the app closed
 (`downloads/DownloadResumeWorker.kt`).
+
+**Saving clips** (the button in the clip player, and in the window after making a clip; `downloads/ClipSaves.kt`, `ClipFiles.kt`): the best
+quality goes to Movies/Ultraviolet as an MP4 named after the channel and title. These are ordinary files: they show in the gallery and stay
+when the app is uninstalled. It goes on with the app closed, and waits for Wi-Fi under the same data saver rule as video downloads.
 
 Low-latency segments download only as fast as they're broadcast, which Media3's bandwidth meter takes for a slow
 connection (Auto quality would step down to the lowest). The app's meter (`LiveBandwidth`) counts a segment that

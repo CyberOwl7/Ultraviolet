@@ -270,6 +270,20 @@
     <string name="websession_page_gift">このページだけ%1$sとしてログイン中です。Twitchの決済ページでサブスクを贈ってください（特定の人かコミュニティへ）。支払い先はTwitchです。</string>
     <string name="websession_page_bits">このページだけ%1$sとしてログイン中です。Twitchのチャットの下にあるビッツボタン（ダイヤ）をタップし、Get Bits（ビッツを購入）を選んでください。支払い先はTwitchです。</string>
 
+    <!-- strings_changelog.xml -->
+    <string name="settings_page_changelog">更新履歴</string>
+    <string name="settings_page_changelog_summary">各バージョンの新機能</string>
+    <string name="changelog_installed">インストール済み</string>
+    <string name="changelog_since">%1$s以降</string>
+    <string name="changelog_no_notes">お使いのバージョンは%1$sです。このバージョン専用の説明はありません。</string>
+    <string name="changelog_show">変更点を表示</string>
+    <string name="changelog_hide">変更点を隠す</string>
+    <string name="changelog_added">追加</string>
+    <string name="changelog_changed">変更</string>
+    <string name="changelog_removed">削除</string>
+    <string name="changelog_fixed">修正</string>
+    <string name="changelog_security">セキュリティ</string>
+
     <!-- strings_chat.xml -->
     <string name="chat_shared_from">%1$sから</string>
     <plurals name="chat_gift_recipients">
@@ -425,6 +439,16 @@
     <string name="shared_marker_avatar">チャンネルの画像</string>
     <string name="shared_marker_name">チャンネル名</string>
     <string name="shared_marker_none">印なし</string>
+    <string name="settings_chat_notices">サブスク、ギフト、レイドをチャットに表示</string>
+    <string name="settings_chat_notices_summary">視聴ストリーク、バッジ、シャウトアウトも含みます。オフ：お知らせと、サブスクに添えられたメッセージのみ</string>
+    <string name="settings_redemption_lines">引き換えた報酬をチャットに表示</string>
+    <string name="settings_redemption_lines_summary">メッセージなしで引き換えられたチャンネルポイントの報酬とパワーアップ</string>
+    <string name="settings_join_notes">チャットを開いたときの案内</string>
+    <string name="settings_join_notes_summary">「チャットに参加中」「チャットに接続しました」と、配信が広告なしで再生されるかどうか。オフ：その後に変わったことのみ</string>
+    <string name="settings_connection_notes">チャット中の接続の案内</string>
+    <string name="settings_connection_notes_summary">チャットの切断、再接続、逃したメッセージの補完。接続が切れたことは、どちらの場合もチャットの上のバーに表示されます</string>
+    <string name="settings_room_notes">チャットモードの案内</string>
+    <string name="settings_room_notes_summary">低速モードやフォロワー限定など、共有チャット、モデレーターによるチャットの消去</string>
     <string name="settings_event_cards">イベントカード</string>
     <string name="settings_me_style">/me メッセージ</string>
     <string name="settings_me_style_summary">/me メッセージの文字の見た目</string>
@@ -791,6 +815,8 @@
     <string name="check_moderated_detail">モデレーター: %1$d</string>
     <string name="check_mod_tools">モデレーター用ツール</string>
     <string name="check_mod_tools_needed">チャットモード、BAN、禁止用語、BAN解除リクエスト、VIPとモデレーター。自分のチャンネルを読み込んで試しました。</string>
+    <string name="check_user_logs">モデレーター向けのユーザーログ</string>
+    <string name="check_user_logs_needed">ユーザーカードに表示される、その人の発言とモデレーターの対応。自分のチャンネルで自分自身を使って試します。</string>
     <string name="check_stream_tools">配信マネージャー</string>
     <string name="check_stream_tools_needed">配信情報、投票、予想、報酬、広告。自分のチャンネルを読み込んで試しました。</string>
     <string name="check_channel_events">チャンネルとモデレーションのイベント</string>
@@ -1218,6 +1244,159 @@
     <string name="suggest_plain_words_summary">入力した言葉すべてに、エモートとチャットした人の候補を出します。オフ: 「:」（エモート）か「@」（人）のあとだけ。</string>
     <string name="suggest_avatars">人の候補にアイコンを表示</string>
     <string name="suggest_avatars_summary">人の候補にアイコンを表示します。人には常に色付きの枠が付き、エモートには付きません。</string>
+
+    <!-- strings_events.xml -->
+    <string name="events_title">開催中</string>
+    <string name="events_open">このチャンネルで開催中</string>
+    <string name="events_none">今ここで行われているものはありません。Twitchのイベント、目標、ランキング、スポンサーがここに表示されます。</string>
+    <string name="events_page">%1$d / %2$d</string>
+    <string name="events_gift_event">サブスクギフトのイベント</string>
+    <string name="events_level">レベル%1$d</string>
+    <plurals name="events_gifts_left">
+        <item quantity="other">レベル%2$dまであとサブスクギフト%1$s個</item>
+    </plurals>
+    <string name="events_percent_left">レベル%2$dまでの%1$d%%を達成</string>
+    <string name="events_with_partner">協力：%1$s</string>
+    <string name="events_ends_in">あと%1$sで終了</string>
+    <string name="events_resets_in">あと%1$sでリセット</string>
+    <string name="events_next_reward">次の報酬はレベル%1$d</string>
+    <string name="events_all_unlocked">すべての報酬を解放済み</string>
+    <string name="events_rewards">ギフトを贈った人への報酬</string>
+    <string name="events_unlocked">解放済み</string>
+    <string name="events_top_gifters">このイベントのギフト上位</string>
+    <string name="events_gift_subs">サブスクギフト</string>
+    <string name="events_more">詳しく見る</string>
+    <string name="events_by_list">アプリのイベントリストの情報</string>
+    <string name="events_board_gifts">ギフト上位</string>
+    <string name="events_board_bits">ビッツ上位</string>
+    <string name="events_board_clips">人気のクリップ</string>
+    <string name="events_period_day">今日</string>
+    <string name="events_period_week">今週</string>
+    <string name="events_period_month">今月</string>
+    <string name="events_period_all">全期間</string>
+    <plurals name="events_subs">
+        <item quantity="other">サブスク%1$s件</item>
+    </plurals>
+    <plurals name="events_bits">
+        <item quantity="other">%1$sビッツ</item>
+    </plurals>
+    <plurals name="events_views">
+        <item quantity="other">%1$s回視聴</item>
+    </plurals>
+    <string name="events_your_place">あなたは%1$d位です（%2$s）</string>
+    <string name="events_cheer">Cheer</string>
+    <string name="events_goals">目標</string>
+    <string name="events_goal_followers">フォロワー目標</string>
+    <string name="events_goal_subs">サブスク目標</string>
+    <string name="events_goal_sub_points">サブスクポイント目標</string>
+    <string name="events_goal_new_subs">新規サブスク目標</string>
+    <string name="events_goal_bits">ビッツ目標</string>
+    <string name="events_goal_other">目標</string>
+    <string name="events_goal_progress">%1$s / %2$s</string>
+    <string name="events_goal_reached">達成：%1$s / %2$s</string>
+    <string name="events_sponsor">スポンサー：%1$s</string>
+    <string name="events_sponsor_ad">広告です。このスポンサーはTwitchがチャンネルに表示しているもので、Ultravioletとは関係ありません。</string>
+    <string name="events_sponsor_subs">ここでの新規サブスクの一部を%1$sが負担します</string>
+    <string name="events_sponsor_gifts">ここで贈られたギフトに、%1$sがサブスクギフトを上乗せします</string>
+    <string name="events_sponsor_visit">スポンサーのページを開く</string>
+    <string name="events_charity">チャリティー：%1$s</string>
+    <string name="events_charity_raised">%2$s中%1$sが集まりました</string>
+    <string name="train_kappa">ゴールデンKappaトレイン · レベル%1$d</string>
+    <string name="train_treasure">トレジャートレイン · レベル%1$d</string>
+    <string name="train_mythic">ミシックトレイン · レベル%1$d</string>
+    <string name="train_community">コミュニティトレイン · レベル%1$d</string>
+    <string name="train_chest">宝箱トレイン · レベル%1$d</string>
+    <string name="train_shared">共有ハイプトレイン · レベル%1$d</string>
+    <string name="train_soon">まもなくハイプトレインが始まります</string>
+    <string name="train_soon_kappa">まもなくゴールデンKappaトレインが始まります</string>
+    <string name="train_soon_treasure">まもなくトレジャートレインが始まります</string>
+    <string name="train_soon_mythic">まもなくミシックトレインが始まります</string>
+    <string name="train_soon_community">まもなくコミュニティトレインが始まります</string>
+    <string name="train_soon_chest">まもなく宝箱トレインが始まります</string>
+    <plurals name="train_soon_left">
+        <item quantity="other">あと%1$d人のサブスクギフトかCheerが必要です</item>
+    </plurals>
+    <plurals name="train_gifts_left">
+        <item quantity="other">レベル%2$dまでサブスクギフト%1$s個</item>
+    </plurals>
+    <string name="train_discount">レベル%2$dからサブスクギフトが%1$d%%オフ</string>
+    <string name="train_discount_now">今ならサブスクギフトが%1$d%%オフ</string>
+    <plurals name="train_community_now">
+        <item quantity="other">%1$d個のエモートがチャットの人に贈られます</item>
+    </plurals>
+    <string name="train_community_from">レベル%1$dから、チャットの人にエモートが贈られます</string>
+    <string name="train_record">このチャンネルの新記録</string>
+    <string name="train_record_near">このチャンネルの記録まであと少し</string>
+    <string name="train_best">ここでの記録：レベル%1$d</string>
+    <string name="train_kappa_note">参加するとゴールデンKappaのエモートがもらえます。</string>
+    <string name="train_mythic_note">参加するとレアなエモートが24時間使えるようになることがあります。</string>
+    <string name="train_chest_note">宝箱が開くと、全員がエモートをもらえます。</string>
+    <string name="train_fast">高速モード：時間と進み具合がアップ</string>
+    <string name="train_with">%1$sと一緒に開催</string>
+    <string name="train_details">ハイプトレインを表示</string>
+    <string name="train_conductors">車掌</string>
+    <string name="train_conductor_subs">サブスク最多</string>
+    <string name="train_conductor_bits">ビッツ最多</string>
+    <string name="train_rewards">このレベルでは次のどれかが解放されます</string>
+    <string name="train_total">現在%1$sポイント</string>
+    <string name="settings_events">Twitchのイベント</string>
+    <string name="settings_events_summary">サブスクギフトのレベルなど、Twitchの催しをチャットの上のバーに表示します。新しいイベントはアプリを更新しなくても自動で届きます</string>
+    <string name="events_unfold">イベントバーを表示</string>
+    <string name="settings_bars_start">チャンネルを開いたときのイベントバー</string>
+    <string name="settings_bars_start_summary">バーの上か、配信情報を越えて上にスワイプすると折りたたみ、下にスワイプすると戻ります</string>
+    <string name="settings_event_trains">ハイプトレイン</string>
+    <string name="settings_event_trains_summary">チャットの上にハイプトレインを表示。まもなく始まるものも含みます</string>
+    <string name="settings_event_polls">投票と予想</string>
+    <string name="settings_event_polls_summary">チャットの上に表示され、そこから参加できます</string>
+    <string name="settings_event_pins">ピン留めメッセージ</string>
+    <string name="settings_event_pins_summary">チャットの上に表示。モデレーターには常に表示されます</string>
+    <string name="settings_event_boards">ランキング</string>
+    <string name="settings_event_boards_summary">ギフトとCheerの上位、人気のクリップをチャットの上に表示</string>
+    <string name="settings_event_goals">目標とチャリティー</string>
+    <string name="settings_event_goals_summary">配信者のフォロワー、サブスク、ビッツの目標と、チャリティー募金</string>
+    <string name="settings_event_sponsors">スポンサー</string>
+    <string name="settings_event_sponsors_summary">Twitchがチャンネルに表示するスポンサー</string>
+    <string name="settings_extensions">拡張機能</string>
+    <string name="settings_extensions_summary">チャンネルのTwitch拡張機能をアプリ内で開きます（サウンドアラートや統計など、第三者が作った小さなページ）</string>
+    <string name="check_events">チャンネルのイベント</string>
+    <string name="check_events_needed">イベントバー、ランキング、目標、スポンサー</string>
+    <string name="check_events_charity">チャリティー</string>
+    <string name="check_hype_trains">ハイプトレインの詳細</string>
+    <string name="check_hype_trains_needed">ハイプトレインの種類、車掌、報酬</string>
+    <string name="check_event_list">イベントリスト</string>
+    <string name="check_event_list_needed">アプリの更新なしで届く新しいイベント（GitHubから）</string>
+    <string name="check_event_list_detail">件数：%1$d</string>
+    <string name="check_extensions">拡張機能</string>
+    <string name="check_extensions_needed">チャンネルの拡張機能を開く</string>
+    <string name="check_change_extension_bits">拡張機能でのビッツの使用</string>
+    <string name="check_change_extension_identity">拡張機能に自分が誰かを伝える</string>
+
+    <!-- strings_extensions.xml -->
+    <string name="ext_title">拡張機能</string>
+    <string name="ext_open">このチャンネルの拡張機能</string>
+    <plurals name="ext_count">
+        <item quantity="other">拡張機能%1$d個</item>
+    </plurals>
+    <string name="ext_note">配信者が追加した、ほかの制作者による小さなページです。あなたが伝えないかぎり、あなたが誰かは知られません。</string>
+    <string name="ext_by">制作：%1$s</string>
+    <string name="ext_overlay">パソコンで動画に重ねて使うものなので、ここでは表示が崩れることがあります</string>
+    <string name="ext_starting">%1$sを起動中…</string>
+    <string name="ext_silent">この拡張機能から応答がありません。スマートフォンでは動かないのかもしれません。</string>
+    <string name="ext_unsupported">お使いのスマートフォンのAndroid System WebViewは古いため、拡張機能を使えません。更新するか、Twitchのウェブサイトで拡張機能を開いてください。</string>
+    <string name="ext_on_twitch">Twitchのウェブサイトで開く</string>
+    <string name="ext_other">ほかの拡張機能</string>
+    <string name="ext_follow_title">%1$sをフォローしますか？</string>
+    <string name="ext_follow_text">拡張機能「%1$s」が、このチャンネルのフォローを求めています。</string>
+    <string name="ext_bits_title">%1$sビッツを使いますか？</string>
+    <string name="ext_bits_text">%1$sが「%3$s」に%2$sビッツを求めています。使ったビッツは戻せません。</string>
+    <string name="ext_bits_balance">所持ビッツ：%1$s</string>
+    <string name="ext_bits_button">%1$sビッツを使う</string>
+    <string name="ext_share_title">拡張機能に自分が誰かを伝えますか？</string>
+    <string name="ext_share_text">%1$sがTwitchのユーザーIDを求めています。伝えると、制作者があなたの公開プロフィールを見られるようになります。Twitchのウェブサイトの設定にある「リンク」でいつでも取り消せます。</string>
+    <string name="ext_share_button">伝える</string>
+    <string name="ext_need_login">ビッツを使うには、アプリでtwitch.tvにログインしている必要があります</string>
+    <string name="ext_failed">Twitch側でうまくいきませんでした</string>
+    <string name="ext_refused">Twitchに拒否されました：%1$s</string>
 
     <!-- strings_floating.xml -->
     <string name="floating_rewards">報酬</string>
@@ -1726,6 +1905,110 @@
     <string name="mod_suspicion_failed">変更できませんでした</string>
     <string name="mod_error_needs_login">現在のログインにはまだない権限が必要です。許可するには、もう一度ログインしてください</string>
 
+    <!-- strings_mod_view.xml -->
+    <string name="mod_turn_on">オンにする</string>
+    <string name="mod_turn_off">オフにする</string>
+    <string name="mod_change">変更</string>
+    <string name="mod_tap_again">もう一度タップ</string>
+    <string name="mod_ask_shield_on">%1$sのシールドモードをオンにしますか？</string>
+    <string name="mod_ask_shield_on_text">誰かがシールドモードをオフにするまで、チャンネルの最も厳しいチャット設定がすぐに全員に適用されます。</string>
+    <string name="mod_ask_shield_off">%1$sのシールドモードをオフにしますか？</string>
+    <string name="mod_ask_shield_off_text">チャットは通常の設定に戻ります。攻撃を受けている場合は、収まったことを確かめてください。</string>
+    <string name="mod_ask_subs_on">%1$sのチャットをサブスク限定にしますか？</string>
+    <string name="mod_ask_subs_on_text">誰かがオフにするまで、ほかの人は読むことしかできません。</string>
+    <string name="mod_ask_subs_off">%1$sのサブスク限定をオフにしますか？</string>
+    <string name="mod_ask_subs_off_text">ほかのモードで制限されていなければ、全員がまた書き込めます。</string>
+    <string name="mod_ask_emotes_on">%1$sのチャットをエモート限定にしますか？</string>
+    <string name="mod_ask_emotes_on_text">誰かがオフにするまで、文字を含むメッセージはTwitchに拒否されます。</string>
+    <string name="mod_ask_emotes_off">%1$sのエモート限定をオフにしますか？</string>
+    <string name="mod_ask_emotes_off_text">文字を含むメッセージがまた送れるようになります。</string>
+    <string name="mod_ask_unique_on">%1$sの重複禁止チャットをオンにしますか？</string>
+    <string name="mod_ask_unique_on_text">直前と同じ内容のメッセージはTwitchに拒否されます。</string>
+    <string name="mod_ask_unique_off">%1$sの重複禁止チャットをオフにしますか？</string>
+    <string name="mod_ask_unique_off_text">同じ内容のメッセージがまた送れるようになります。</string>
+    <string name="mod_ask_slow_on">%1$sの低速モードをオンにしますか？</string>
+    <string name="mod_ask_slow_on_text">全員、次のメッセージまで待つ必要があります：%1$s</string>
+    <string name="mod_ask_slow_off">%1$sの低速モードをオフにしますか？</string>
+    <string name="mod_ask_slow_off_text">全員がまた好きなだけ書き込めます。</string>
+    <string name="mod_ask_followers_on">%1$sのチャットをフォロワー限定にしますか？</string>
+    <string name="mod_ask_followers_on_text">必要なフォロー期間：%1$s以上</string>
+    <string name="mod_ask_followers_any_text">フォローしていれば、期間に関係なく書き込めます。</string>
+    <string name="mod_ask_followers_off">%1$sのフォロワー限定をオフにしますか？</string>
+    <string name="mod_ask_followers_off_text">フォローしていない人もまた書き込めます。</string>
+    <string name="mod_ask_lockdown">%1$sのチャットをロックダウンしますか？</string>
+    <string name="mod_ask_lockdown_text">フォロー期間が%1$s以上の人のエモートだけになります。いつでも終了できます。</string>
+    <string name="mod_ask_lift">%1$sのチャットのロックダウンを終了しますか？</string>
+    <string name="mod_ask_lift_text">チャットのモードがロックダウン前の状態に戻ります。</string>
+    <string name="mod_ask_clear">%1$sのチャットをすべて消去しますか？</string>
+    <string name="mod_ask_clear_text">視聴者全員の画面からすべてのメッセージが消えます。元に戻せません。</string>
+    <string name="mod_clear_chat">チャットを消去</string>
+    <string name="mod_ask_delete">このメッセージを削除しますか？</string>
+    <string name="mod_ask_delete_text">%1$s: 「%2$s」</string>
+    <string name="mod_ask_timeout">%1$sさんを%2$sタイムアウトしますか？</string>
+    <string name="mod_ask_timeout_text">終わるまで書き込めなくなり、最近のメッセージも消えます。</string>
+    <string name="mod_ask_unban_text">すぐにまた書き込めるようになります。タイムアウトも終了します。</string>
+    <string name="mod_ask_unpin">メッセージのピン留めを外しますか？</string>
+    <string name="mod_ask_unpin_text">チャットの全員の画面から消えます。</string>
+    <string name="mod_ask_warn">%1$sさんに警告しますか？</string>
+    <string name="mod_ask_monitor">%1$sさんを監視しますか？</string>
+    <string name="mod_ask_restrict">%1$sさんを制限しますか？</string>
+    <string name="mod_ask_unmark">%1$sさんを疑わしいユーザーとして扱うのをやめますか？</string>
+    <string name="mod_ask_vip_add">%1$sさんをVIPにしますか？</string>
+    <string name="mod_ask_vip_add_text">VIPは低速モード、サブスク限定、フォロワー限定でも書き込めます。</string>
+    <string name="mod_ask_vip_remove">%1$sさんのVIPを外しますか？</string>
+    <string name="mod_ask_vip_remove_text">バッジとその特典がなくなります。</string>
+    <string name="mod_ask_mod_add">%1$sさんをモデレーターにしますか？</string>
+    <string name="mod_ask_mod_add_text">モデレーターは、BAN、メッセージの削除、チャットの設定変更ができます。</string>
+    <string name="mod_ask_mod_remove">%1$sさんをモデレーターから外しますか？</string>
+    <string name="mod_ask_mod_remove_text">あなたのチャンネルでモデレーターの機能がすべて使えなくなります。</string>
+    <string name="mod_make_vip">VIPにする</string>
+    <string name="mod_make_mod">モデレーターにする</string>
+    <string name="mod_raid">レイド</string>
+    <string name="mod_ask_term_add">「%1$s」を禁止しますか？</string>
+    <string name="mod_ask_term_add_text">これを含むメッセージはチャットに表示されなくなります。</string>
+    <string name="mod_ask_term_remove">「%1$s」の禁止を解除しますか？</string>
+    <string name="mod_ask_term_remove_text">これを含むメッセージがまたチャットに表示されます。</string>
+    <string name="mod_block_term">ブロック</string>
+    <string name="mod_unblock_term">ブロック解除</string>
+    <string name="mod_slow_title">%1$sの低速モード</string>
+    <string name="mod_slow_text">次のメッセージまでの待ち時間：</string>
+    <string name="mod_followers_title">%1$sのフォロワー限定</string>
+    <string name="mod_followers_text">書き込みに必要なフォロー期間：</string>
+    <string name="mod_clear_failed">チャットを消去できませんでした</string>
+    <string name="mod_unban_chip">BAN解除リクエスト %1$d</string>
+    <string name="mod_tab_removed">削除されたメッセージ</string>
+    <string name="mod_tab_chat">チャットログ</string>
+    <string name="mod_requests_pending">待機中</string>
+    <string name="mod_requests_approved">承認済み</string>
+    <string name="mod_requests_denied">却下済み</string>
+    <string name="mod_requests_by">%1$s（%2$s）</string>
+    <string name="mod_requests_none">まだありません。</string>
+    <string name="mod_log_all">すべて</string>
+    <string name="mod_log_users">ユーザー</string>
+    <string name="mod_log_messages">メッセージ</string>
+    <string name="mod_log_automod">AutoMod</string>
+    <string name="mod_log_channel">チャンネル</string>
+    <string name="mod_log_none">まだ何もありません。アプリでこのチャンネルを開いている間のモデレーター、AutoMod、Twitchの操作が、ここに60日間保存されます。それ以前の履歴はTwitchからアプリに提供されません。</string>
+    <string name="mod_removed_none">削除されたメッセージはありません。アプリでこのチャンネルを開いている間に削除されたものが、ここに14日間保存されます。</string>
+    <string name="mod_removed">削除済み</string>
+    <string name="mod_removed_by">%1$sさんが削除</string>
+    <string name="mod_chat_search">メッセージと名前を検索</string>
+    <string name="mod_chat_search_clear">検索を消去</string>
+    <string name="mod_chat_none">まだメッセージがありません。アプリでこのチャンネルを開いている間のチャットが、ここに14日間保存されます。</string>
+    <string name="mod_chat_not_found">一致するメッセージや名前はありません。</string>
+    <string name="mod_card_log">モデログの記録</string>
+    <string name="mod_card_comments">Twitchでのモデレーターのコメント</string>
+    <string name="mod_card_twitch_logs">ここでのメッセージと操作（Twitchから）</string>
+    <string name="mod_card_twitch_logs_none">このチャンネルでのこの人の記録はTwitchにありません。</string>
+    <string name="mod_card_logs_failed">Twitchのログを取得できなかったため、このデバイスに保存されたメッセージを表示しています。</string>
+    <string name="mod_card_logs_login">この人のここでのメッセージをすべて見るには、設定でtwitch.tvにログインしてください。表示しているのはこのデバイスに保存されたものです。</string>
+    <string name="mod_held_waiting">AutoModが保留</string>
+    <string name="mod_held_allowed">AutoModが保留、その後許可</string>
+    <string name="mod_held_allowed_by">AutoModが保留、%1$sさんが許可</string>
+    <string name="mod_held_denied">AutoModが保留、その後拒否</string>
+    <string name="mod_held_denied_by">AutoModが保留、%1$sさんが拒否</string>
+    <string name="mod_held_expired">AutoModが保留し、期限切れ</string>
+
     <!-- strings_motion.xml -->
     <string name="motion_own_channel">自分のチャンネル</string>
     <string name="motion_info_show">配信情報を表示</string>
@@ -2042,6 +2325,13 @@
     <string name="player_menu">画質とプレーヤーのオプション</string>
     <string name="refresh_stream">配信を再読み込み</string>
     <string name="low_latency">低遅延</string>
+    <string name="focus_mode">集中モード</string>
+    <string name="focus_mode_summary">動画とチャット、それに必要なものだけを表示します。イベントバー、統計、ポップアップ、チャットの案内は表示されません。プレーヤーのメニューからも切り替えられます</string>
+    <string name="settings_info_start">チャンネルを開いたときの配信情報と統計</string>
+    <string name="settings_info_start_summary">動画の上で上にスワイプすると折りたたみます。さらにスワイプするとイベントバーも消えます</string>
+    <string name="fold_start_as_left">前回のまま</string>
+    <string name="fold_start_shown">表示</string>
+    <string name="fold_start_folded">折りたたむ</string>
     <string name="playback_stats">遅延と統計の表示</string>
     <string name="lurk_mode">Lurkモード</string>
     <string name="info_latency">遅延</string>
@@ -2378,7 +2668,6 @@
     <string name="relogin_note_action">もう一度ログイン</string>
     <string name="relogin_web_expired_banner">twitch.tvログインの期限が切れたため、Turbo、サブスク、ビッツ、フォローが使えません。タップしてもう一度ログインしてください。</string>
     <string name="streak_chip_kept_now">ストリーク継続！%1$s</string>
-    <string name="relogin_other_account">別のアカウントです。切り替えるには、先に%1$sからログアウトし（メニュー › ログアウト）、もう一方のアカウントでログインしてください。</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">報酬</string>
@@ -2626,6 +2915,60 @@
     <string name="stats_clear">視聴統計を消去</string>
     <string name="stats_clear_text">これまでに記録した視聴時間をすべて削除しますか？それに基づくおすすめも最初からになります。</string>
     <string name="stats_clear_confirm">消去</string>
+
+    <!-- strings_streaks.xml -->
+    <string name="streaks_title">視聴ストリーク</string>
+    <string name="streaks_tab_now">今</string>
+    <string name="streaks_tab_history">履歴</string>
+    <plurals name="streaks_active">
+        <item quantity="other">継続中のストリーク</item>
+    </plurals>
+    <string name="streaks_longest_now">現在の最長</string>
+    <string name="streaks_longest_ever">過去最長</string>
+    <string name="streaks_group_to_watch">視聴すれば続きます</string>
+    <string name="streaks_group_safe">最新の配信を視聴済み</string>
+    <string name="streaks_group_waiting">次の配信待ち</string>
+    <string name="streaks_group_none">現在ストリークなし</string>
+    <plurals name="streaks_best">
+        <item quantity="other">ここでの最長：%1$d配信</item>
+    </plurals>
+    <string name="streaks_best_now">ここでのこれまでの最長です</string>
+    <string name="streaks_none_yet">ここではまだストリークを確認していません</string>
+    <string name="streaks_unknown_channel">不明なチャンネル</string>
+    <string name="streaks_save">ストリークを救済</string>
+    <string name="streaks_watch">配信を見る</string>
+    <string name="streaks_open_channel">チャンネルを開く</string>
+    <plurals name="streaks_event_reached">
+        <item quantity="other">ストリークが%1$d配信に</item>
+    </plurals>
+    <plurals name="streaks_event_started">
+        <item quantity="other">新しいストリーク、%1$d配信</item>
+    </plurals>
+    <plurals name="streaks_event_missed">
+        <item quantity="other">配信を見逃し、%1$d配信のストリークは保留中</item>
+    </plurals>
+    <string name="streaks_event_missed_unknown">配信を見逃し、ストリークは保留中</string>
+    <plurals name="streaks_event_saved">
+        <item quantity="other">%1$d配信のストリークを救済</item>
+    </plurals>
+    <plurals name="streaks_event_ended">
+        <item quantity="other">ストリークが%1$d配信で終了</item>
+    </plurals>
+    <plurals name="streaks_points">
+        <item quantity="other">+%1$dポイント</item>
+    </plurals>
+    <string name="streaks_empty_title">視聴ストリークはまだありません</string>
+    <string name="streaks_empty">Twitchにはストリークの一覧がないため、アプリがストリークを確認したチャンネルだけがここに表示されます。配信を見るか、チャットの上の炎のアイコンで視聴ストリークのリストに追加してください。</string>
+    <string name="streaks_source">回数はTwitchのものです。Twitchにはすべてのストリークの一覧がないため、アプリがストリークを確認したチャンネルだけがここに表示されます。</string>
+    <string name="streaks_no_login">Twitchはtwitch.tvにログインしている場合だけストリークを教えます。ログインしていないと、アプリがチャットで確認したものが表示されます。</string>
+    <string name="streaks_history_empty">ストリークにはまだ動きがありません。ストリークが伸びたとき、見逃したとき、救済したとき、終わったときに記録されます。</string>
+    <string name="streaks_history_source">このスマートフォンに保存されます。Twitchは過去の配信について教えないため、履歴はアプリが各ストリークを最初に確認した時点から始まり、時刻はアプリが知った時点のものです。</string>
+    <string name="streaks_channel_empty">ここのストリークの記録はまだありません。</string>
+    <string name="streaks_clear">履歴を消去</string>
+    <string name="streaks_clear_text">これまでのストリークの記録と最長記録を削除しますか？ストリーク自体は続きます。</string>
+    <string name="streaks_clear_confirm">消去</string>
+    <string name="streaks_open">進み具合と履歴</string>
+    <string name="streaks_open_summary">すべてのストリークの現在の状態、最長記録、これまでの動き</string>
 
     <!-- strings_stream.xml -->
     <string name="stream_manager_title">配信マネージャー</string>
@@ -3028,7 +3371,7 @@
     <string name="update_token_summary">任意です。GitHubに確認の回数を制限された場合や、リポジトリが非公開の場合にのみ必要です。</string>
     <string name="update_token_set">保存済み。このスマートフォンで暗号化され、バックアップには含まれません。</string>
     <string name="update_token_add">追加</string>
-    <string name="update_token_change">変化</string>
+    <string name="update_token_change">変更</string>
     <string name="update_token_remove">削除</string>
     <string name="update_token_help">アップデートはトークンなしでも使えます。トークンがあると、お使いのネットワークからの確認回数の上限が上がります。必須なのはリポジトリが非公開の場合だけです。作り方：github.com › Settings › Developer settings › Fine-grained tokens、リポジトリCyberOwl7/Ultraviolet、権限「Contents: Read-only」。送信先はapi.github.comだけです。</string>
     <string name="update_fail_needs_token">GitHubでリリースが見つかりませんでした。リポジトリが非公開の場合は、下でGitHubトークンを追加してください。</string>

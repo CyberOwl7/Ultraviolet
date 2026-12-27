@@ -1,8 +1,6 @@
 package app.ultraviolet.ui.settings
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +44,7 @@ import app.ultraviolet.storage.SafetyCopies
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.ui.common.ConfirmDialog
+import app.ultraviolet.ui.common.restartApp
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +67,7 @@ class BackupViewModel @Inject constructor(
         /** The file doesn't hold what was written to it. */
         data object NotWhole : Status
         /** [damaged] more parts of it can't be used. */
-        data class Staged(val count: Int, val damaged: Int) : Status
+        data class Staged(val count: Int, val damaged: Int, val otherAccount: Boolean) : Status
         data object NotABackup : Status
         data class Failed(val message: String) : Status
     }
@@ -142,16 +141,16 @@ class BackupViewModel @Inject constructor(
         DebugLog.log("backup", "Backup: ${_status.value}")
     }
 
-    fun stage(uri: Uri) = stage { SettingsBackup.stage(context.contentResolver.openInputStream(uri)!!, backup.staging, current = backup.stores) }
+    fun stage(uri: Uri) = stage { SettingsBackup.stage(context.contentResolver.openInputStream(uri)!!, backup.staging, current = backup.stores, account = backup.account) }
 
     /** One of the phone's own copies. */
-    fun stage(copy: SafetyCopies.Copy) = stage { SettingsBackup.stage(copy.file.inputStream(), backup.staging, onPhone = true) }
+    fun stage(copy: SafetyCopies.Copy) = stage { SettingsBackup.stage(copy.file.inputStream(), backup.staging, onPhone = true, account = backup.account) }
 
     private fun stage(read: () -> SettingsBackup.StageResult) = viewModelScope.launch {
         _status.value = catching { withContext(Dispatchers.IO) { read() } }.fold(
             { r ->
                 when (r) {
-                    is SettingsBackup.StageResult.Ok -> Status.Staged(r.parts.size, r.damaged)
+                    is SettingsBackup.StageResult.Ok -> Status.Staged(r.parts.size, r.damaged, r.otherAccount)
                     SettingsBackup.StageResult.NotABackup, SettingsBackup.StageResult.Empty -> Status.NotABackup
                 }
             },
@@ -222,10 +221,11 @@ private fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
                     listOfNotNull(
                         pluralStringResource(R.plurals.backup_restore_text, s.count, s.count),
                         if (s.damaged > 0) pluralStringResource(R.plurals.backup_restore_damaged, s.damaged, s.damaged) else null,
+                        if (s.otherAccount) stringResource(R.string.accounts_backup_other) else null,
                     ).joinToString("\n\n"),
                 )
             },
-            confirmButton = { TextButton(onClick = { if (vm.confirmRestore()) restart(context) }) { Text(stringResource(R.string.backup_restart)) } },
+            confirmButton = { TextButton(onClick = { if (vm.confirmRestore()) restartApp(context) }) { Text(stringResource(R.string.backup_restart)) } },
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
@@ -311,13 +311,4 @@ private fun reasonLabel(reason: SafetyCopies.Reason): Int = when (reason) {
     SafetyCopies.Reason.Daily -> R.string.backup_copy_daily
     SafetyCopies.Reason.Restore -> R.string.backup_copy_restore
     SafetyCopies.Reason.Logout -> R.string.backup_copy_logout
-}
-
-/** Starts the app anew, so the staged restore goes in before any setting is read (UltravioletApp.onCreate). */
-private fun restart(context: Context) {
-    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-    val intent = Intent.makeRestartActivityTask(launch.component)
-    context.startActivity(intent)
-    (context as? Activity)?.finishAffinity()
-    Runtime.getRuntime().exit(0)
 }

@@ -275,6 +275,20 @@
     <string name="websession_page_gift">Inloggad som %1$s bara för den här sidan. Ge bort prenumerationer i Twitchs egen kassa (till någon eller till communityn); betalningen går till Twitch.</string>
     <string name="websession_page_bits">Inloggad som %1$s bara för den här sidan. Tryck på Bits-knappen (diamanten) under Twitchs chatt och sedan på Köp Bits; betalningen går till Twitch.</string>
 
+    <!-- strings_changelog.xml -->
+    <string name="settings_page_changelog">Ändringslogg</string>
+    <string name="settings_page_changelog_summary">Nyheterna i varje version</string>
+    <string name="changelog_installed">Installerad</string>
+    <string name="changelog_since">Sedan %1$s</string>
+    <string name="changelog_no_notes">Du har %1$s, som inte har några egna anteckningar.</string>
+    <string name="changelog_show">Visa ändringar</string>
+    <string name="changelog_hide">Dölj ändringar</string>
+    <string name="changelog_added">Tillagt</string>
+    <string name="changelog_changed">Ändrat</string>
+    <string name="changelog_removed">Borttaget</string>
+    <string name="changelog_fixed">Åtgärdat</string>
+    <string name="changelog_security">Säkerhet</string>
+
     <!-- strings_chat.xml -->
     <string name="chat_shared_from">Från %1$s</string>
     <plurals name="chat_gift_recipients">
@@ -441,6 +455,16 @@
     <string name="shared_marker_avatar">Kanalens bild</string>
     <string name="shared_marker_name">Kanalnamn</string>
     <string name="shared_marker_none">Ingen markering</string>
+    <string name="settings_chat_notices">Prenumerationer, gåvor och raider i chatten</string>
+    <string name="settings_chat_notices_summary">Även tittarsviter, märken och shoutouts. Av: bara utrop och det folk skrev med sin prenumeration</string>
+    <string name="settings_redemption_lines">Inlösta belöningar i chatten</string>
+    <string name="settings_redemption_lines_summary">Kanalpoängsbelöningar och power-ups som lösts in utan meddelande</string>
+    <string name="settings_join_notes">Notiser när du öppnar en chatt</string>
+    <string name="settings_join_notes_summary">”Ansluter till chatten”, ”Ansluten till chatten” och om sändningen visas utan reklam. Av: bara det som ändras senare</string>
+    <string name="settings_connection_notes">Anslutningsnotiser medan du är i en chatt</string>
+    <string name="settings_connection_notes_summary">Chatten kopplades från, återanslöts och missade meddelanden hämtades. Fältet ovanför chatten visar en bruten anslutning oavsett</string>
+    <string name="settings_room_notes">Notiser om chattlägen</string>
+    <string name="settings_room_notes_summary">Långsamt läge, bara följare och liknande, delad chatt och när en moderator har rensat chatten</string>
     <string name="settings_event_cards">Händelsekort</string>
     <string name="settings_me_style">/me-meddelanden</string>
     <string name="settings_me_style_summary">Hur texten i ett /me-meddelande ser ut</string>
@@ -813,6 +837,8 @@
     <string name="check_moderated_detail">Du modererar: %1$d</string>
     <string name="check_mod_tools">Modereringsverktyg</string>
     <string name="check_mod_tools_needed">Chattlägen, bannlysningar, blockerade ord, begäranden om att hävas, VIP och mods. Testas genom att läsa din egen kanal.</string>
+    <string name="check_user_logs">Användarloggar för moderatorer</string>
+    <string name="check_user_logs_needed">Vad någon skrev och vad moderatorerna gjorde, på användarkortet. Provas på dig själv i din egen kanal.</string>
     <string name="check_stream_tools">Sändningshanterare</string>
     <string name="check_stream_tools_needed">Sändningsinfo, omröstningar, förutsägelser, belöningar och reklam. Testas genom att läsa din egen kanal.</string>
     <string name="check_channel_events">Händelser på kanalen och i modereringen</string>
@@ -1271,6 +1297,167 @@
     <string name="suggest_plain_words_summary">Emotes och personer som har skrivit visas för alla ord du skriver. Av: bara efter ”:” (emotes) eller ”@” (personer).</string>
     <string name="suggest_avatars">Avatarer bland personförslag</string>
     <string name="suggest_avatars_summary">Personförslag visar sin avatar; de har alltid en färgad ram, det har inte emotes.</string>
+
+    <!-- strings_events.xml -->
+    <string name="events_title">Det här pågår</string>
+    <string name="events_open">Det här pågår i kanalen</string>
+    <string name="events_none">Inget pågår här just nu. Twitchs evenemang, mål, topplistor och sponsorer visas här.</string>
+    <string name="events_page">%1$d av %2$d</string>
+    <string name="events_gift_event">Evenemang för gåvoprenumerationer</string>
+    <string name="events_level">Nivå %1$d</string>
+    <plurals name="events_gifts_left">
+        <item quantity="one">%1$s gåva kvar till nivå %2$d</item>
+        <item quantity="other">%1$s gåvor kvar till nivå %2$d</item>
+    </plurals>
+    <string name="events_percent_left">%1$d %% av vägen till nivå %2$d</string>
+    <string name="events_with_partner">Med %1$s</string>
+    <string name="events_ends_in">Slutar om %1$s</string>
+    <string name="events_resets_in">Nollställs om %1$s</string>
+    <string name="events_next_reward">Nästa belöning på nivå %1$d</string>
+    <string name="events_all_unlocked">Alla belöningar upplåsta</string>
+    <string name="events_rewards">Belöningar till dem som ger</string>
+    <string name="events_unlocked">Upplåst</string>
+    <string name="events_top_gifters">De som gett mest under evenemanget</string>
+    <string name="events_gift_subs">Ge bort prenumerationer</string>
+    <string name="events_more">Mer om det</string>
+    <string name="events_by_list">Information från appens evenemangslista</string>
+    <string name="events_board_gifts">Flest gåvor</string>
+    <string name="events_board_bits">Flest Bits</string>
+    <string name="events_board_clips">Bästa klippen</string>
+    <string name="events_period_day">I dag</string>
+    <string name="events_period_week">Den här veckan</string>
+    <string name="events_period_month">Den här månaden</string>
+    <string name="events_period_all">Från början</string>
+    <plurals name="events_subs">
+        <item quantity="one">%1$s prenumeration</item>
+        <item quantity="other">%1$s prenumerationer</item>
+    </plurals>
+    <plurals name="events_bits">
+        <item quantity="one">%1$s Bit</item>
+        <item quantity="other">%1$s Bits</item>
+    </plurals>
+    <plurals name="events_views">
+        <item quantity="one">%1$s visning</item>
+        <item quantity="other">%1$s visningar</item>
+    </plurals>
+    <string name="events_your_place">Du är nummer %1$d med %2$s</string>
+    <string name="events_cheer">Heja</string>
+    <string name="events_goals">Mål</string>
+    <string name="events_goal_followers">Följarmål</string>
+    <string name="events_goal_subs">Prenumerationsmål</string>
+    <string name="events_goal_sub_points">Mål för prenumerationspoäng</string>
+    <string name="events_goal_new_subs">Mål för nya prenumerationer</string>
+    <string name="events_goal_bits">Bits-mål</string>
+    <string name="events_goal_other">Mål</string>
+    <string name="events_goal_progress">%1$s av %2$s</string>
+    <string name="events_goal_reached">Uppnått: %1$s av %2$s</string>
+    <string name="events_sponsor">Sponsor: %1$s</string>
+    <string name="events_sponsor_ad">Reklam. Twitch visar den här sponsorn i kanalen; Ultraviolet har inget med den att göra.</string>
+    <string name="events_sponsor_subs">%1$s betalar en del av nya prenumerationer här</string>
+    <string name="events_sponsor_gifts">%1$s lägger till gåvoprenumerationer till dem som ges här</string>
+    <string name="events_sponsor_visit">Öppna sponsorns sida</string>
+    <string name="events_charity">Insamling: %1$s</string>
+    <string name="events_charity_raised">%1$s av %2$s insamlat</string>
+    <string name="train_kappa">Golden Kappa Train · nivå %1$d</string>
+    <string name="train_treasure">Treasure Train · nivå %1$d</string>
+    <string name="train_mythic">Mythic Train · nivå %1$d</string>
+    <string name="train_community">Community Train · nivå %1$d</string>
+    <string name="train_chest">Treasure Chest Train · nivå %1$d</string>
+    <string name="train_shared">Delat Hype Train · nivå %1$d</string>
+    <string name="train_soon">Ett Hype Train startar strax</string>
+    <string name="train_soon_kappa">Ett Golden Kappa Train startar strax</string>
+    <string name="train_soon_treasure">Ett Treasure Train startar strax</string>
+    <string name="train_soon_mythic">Ett Mythic Train startar strax</string>
+    <string name="train_soon_community">Ett Community Train startar strax</string>
+    <string name="train_soon_chest">Ett Treasure Chest Train startar strax</string>
+    <plurals name="train_soon_left">
+        <item quantity="one">%1$d person till måste ge bort prenumerationer eller heja</item>
+        <item quantity="other">%1$d personer till måste ge bort prenumerationer eller heja</item>
+    </plurals>
+    <plurals name="train_gifts_left">
+        <item quantity="one">%1$s gåvoprenumeration till nivå %2$d</item>
+        <item quantity="other">%1$s gåvoprenumerationer till nivå %2$d</item>
+    </plurals>
+    <string name="train_discount">%1$d %% rabatt på gåvor från nivå %2$d</string>
+    <string name="train_discount_now">%1$d %% rabatt på gåvoprenumerationer nu</string>
+    <plurals name="train_community_now">
+        <item quantity="one">%1$d emote går till någon i chatten</item>
+        <item quantity="other">%1$d emotes går till folk i chatten</item>
+    </plurals>
+    <string name="train_community_from">Från nivå %1$d får folk i chatten emotes</string>
+    <string name="train_record">Nytt rekord för den här kanalen</string>
+    <string name="train_record_near">Nära kanalens rekord</string>
+    <string name="train_best">Rekord här: nivå %1$d</string>
+    <string name="train_kappa_note">De som deltar får emoten Golden Kappa.</string>
+    <string name="train_mythic_note">De som deltar kan vinna en sällsynt emote i 24 timmar.</string>
+    <string name="train_chest_note">När kistan öppnas får alla en emote.</string>
+    <string name="train_fast">Snabbläge: mer tid och större framsteg</string>
+    <string name="train_with">Tillsammans med %1$s</string>
+    <string name="train_details">Visa Hype Train</string>
+    <string name="train_conductors">Konduktörer</string>
+    <string name="train_conductor_subs">Flest prenumerationer</string>
+    <string name="train_conductor_bits">Flest Bits</string>
+    <string name="train_rewards">Den här nivån låser upp en av dessa</string>
+    <string name="train_total">%1$s poäng hittills</string>
+    <string name="settings_events">Twitch-evenemang</string>
+    <string name="settings_events_summary">Fält ovanför chatten för det Twitch ordnar, till exempel nivåer för gåvoprenumerationer. Nya evenemang kommer till appen av sig själva, utan uppdatering</string>
+    <string name="events_unfold">Visa evenemangsfälten</string>
+    <string name="settings_bars_start">Evenemangsfält när en kanal öppnas</string>
+    <string name="settings_bars_start_summary">Svep uppåt på dem, eller förbi sändningsinfon, för att fälla ihop dem, och nedåt för att få tillbaka dem</string>
+    <string name="settings_event_trains">Hype Trains</string>
+    <string name="settings_event_trains_summary">Hype Trains ovanför chatten, även ett som strax startar</string>
+    <string name="settings_event_polls">Omröstningar och förutsägelser</string>
+    <string name="settings_event_polls_summary">Ovanför chatten, där du deltar i dem</string>
+    <string name="settings_event_pins">Fäst meddelande</string>
+    <string name="settings_event_pins_summary">Ovanför chatten. Moderatorer ser det alltid</string>
+    <string name="settings_event_boards">Topplistor</string>
+    <string name="settings_event_boards_summary">De som gett bort mest och hejat mest och kanalens bästa klipp, ovanför chatten</string>
+    <string name="settings_event_goals">Mål och insamlingar</string>
+    <string name="settings_event_goals_summary">Streamerns mål för följare, prenumerationer och Bits, och välgörenhetsinsamlingar</string>
+    <string name="settings_event_sponsors">Sponsorer</string>
+    <string name="settings_event_sponsors_summary">Sponsorer som Twitch visar i kanalen</string>
+    <string name="settings_extensions">Tillägg</string>
+    <string name="settings_extensions_summary">Öppnar kanalens Twitch-tillägg i appen (små sidor av andra, till exempel ljudaviseringar och statistik)</string>
+    <string name="check_events">Evenemang i kanaler</string>
+    <string name="check_events_needed">Evenemangsfält, topplistor, mål, sponsorer</string>
+    <string name="check_events_charity">Insamling</string>
+    <string name="check_hype_trains">Detaljer om Hype Trains</string>
+    <string name="check_hype_trains_needed">Typer, konduktörer och belöningar för Hype Trains</string>
+    <string name="check_event_list">Evenemangslista</string>
+    <string name="check_event_list_needed">Nya evenemang utan appuppdatering (från GitHub)</string>
+    <string name="check_event_list_detail">Poster: %1$d</string>
+    <string name="check_extensions">Tillägg</string>
+    <string name="check_extensions_needed">Öppna en kanals tillägg</string>
+    <string name="check_change_extension_bits">Använd Bits i ett tillägg</string>
+    <string name="check_change_extension_identity">Tala om för ett tillägg vem du är</string>
+
+    <!-- strings_extensions.xml -->
+    <string name="ext_title">Tillägg</string>
+    <string name="ext_open">Kanalens tillägg</string>
+    <plurals name="ext_count">
+        <item quantity="one">%1$d tillägg</item>
+        <item quantity="other">%1$d tillägg</item>
+    </plurals>
+    <string name="ext_note">Små sidor av andra utvecklare som streamern har lagt till. De får inte veta vem du är om du inte berättar det.</string>
+    <string name="ext_by">Av %1$s</string>
+    <string name="ext_overlay">Gjort för att ligga över videon på en dator, så det kan se konstigt ut här</string>
+    <string name="ext_starting">Startar %1$s…</string>
+    <string name="ext_silent">Tillägget svarar inte. Det kanske inte fungerar på mobiler.</string>
+    <string name="ext_unsupported">Mobilens Android System WebView är för gammal för tillägg. Uppdatera den eller öppna tillägget på Twitchs webbplats.</string>
+    <string name="ext_on_twitch">Öppna på Twitchs webbplats</string>
+    <string name="ext_other">Andra tillägg</string>
+    <string name="ext_follow_title">Följa %1$s?</string>
+    <string name="ext_follow_text">Tillägget %1$s ber dig följa den här kanalen.</string>
+    <string name="ext_bits_title">Använda %1$s Bits?</string>
+    <string name="ext_bits_text">%1$s vill ha %2$s Bits för ”%3$s”. Bits du använder går inte att få tillbaka.</string>
+    <string name="ext_bits_balance">Du har %1$s Bits.</string>
+    <string name="ext_bits_button">Använd %1$s Bits</string>
+    <string name="ext_share_title">Tala om för tillägget vem du är?</string>
+    <string name="ext_share_text">%1$s ber om ditt användar-ID på Twitch. Utvecklaren kan då se din offentliga profil. Du kan ta tillbaka det på Twitchs webbplats, i inställningarna under Anslutningar.</string>
+    <string name="ext_share_button">Tala om</string>
+    <string name="ext_need_login">För Bits måste du vara inloggad på twitch.tv i appen</string>
+    <string name="ext_failed">Det fungerade inte hos Twitch</string>
+    <string name="ext_refused">Twitch nekade: %1$s</string>
 
     <!-- strings_floating.xml -->
     <string name="floating_rewards">Belöningar</string>
@@ -1798,6 +1985,110 @@
     <string name="mod_suspicion_failed">Det gick inte att ändra</string>
     <string name="mod_error_needs_login">det här kräver en behörighet som din inloggning inte har än; logga in en gång till för att ge den</string>
 
+    <!-- strings_mod_view.xml -->
+    <string name="mod_turn_on">Slå på</string>
+    <string name="mod_turn_off">Stäng av</string>
+    <string name="mod_change">Ändra</string>
+    <string name="mod_tap_again">Tryck igen</string>
+    <string name="mod_ask_shield_on">Slå på sköldläget för %1$s?</string>
+    <string name="mod_ask_shield_on_text">Kanalens strängaste chattinställningar gäller genast för alla, tills någon stänger av sköldläget.</string>
+    <string name="mod_ask_shield_off">Stänga av sköldläget för %1$s?</string>
+    <string name="mod_ask_shield_off_text">Chatten går tillbaka till sina vanliga inställningar. Om det här är ett angrepp, se till att det är över.</string>
+    <string name="mod_ask_subs_on">Låta bara prenumeranter chatta hos %1$s?</string>
+    <string name="mod_ask_subs_on_text">Alla andra kan bara läsa tills någon stänger av det.</string>
+    <string name="mod_ask_subs_off">Stänga av bara prenumeranter för %1$s?</string>
+    <string name="mod_ask_subs_off_text">Alla kan chatta igen, om inget annat läge hindrar dem.</string>
+    <string name="mod_ask_emotes_on">Tillåta bara emotes i chatten hos %1$s?</string>
+    <string name="mod_ask_emotes_on_text">Twitch nekar meddelanden med ord tills någon stänger av det.</string>
+    <string name="mod_ask_emotes_off">Stänga av bara emotes för %1$s?</string>
+    <string name="mod_ask_emotes_off_text">Meddelanden med ord är tillåtna igen.</string>
+    <string name="mod_ask_unique_on">Slå på unika meddelanden för %1$s?</string>
+    <string name="mod_ask_unique_on_text">Twitch nekar meddelanden som upprepar det som just skrevs.</string>
+    <string name="mod_ask_unique_off">Stänga av unika meddelanden för %1$s?</string>
+    <string name="mod_ask_unique_off_text">Upprepade meddelanden är tillåtna igen.</string>
+    <string name="mod_ask_slow_on">Slå på långsamt läge för %1$s?</string>
+    <string name="mod_ask_slow_on_text">Alla måste vänta mellan två meddelanden: %1$s.</string>
+    <string name="mod_ask_slow_off">Stänga av långsamt läge för %1$s?</string>
+    <string name="mod_ask_slow_off_text">Alla kan skriva så ofta de vill igen.</string>
+    <string name="mod_ask_followers_on">Låta bara följare chatta hos %1$s?</string>
+    <string name="mod_ask_followers_on_text">De måste ha följt i minst %1$s.</string>
+    <string name="mod_ask_followers_any_text">Alla som följer kan chatta, oavsett sedan när.</string>
+    <string name="mod_ask_followers_off">Stänga av bara följare för %1$s?</string>
+    <string name="mod_ask_followers_off_text">De som inte följer kan chatta igen.</string>
+    <string name="mod_ask_lockdown">Låsa chatten hos %1$s?</string>
+    <string name="mod_ask_lockdown_text">Bara emotes, och bara från dem som har följt i minst %1$s. Du kan låsa upp när som helst.</string>
+    <string name="mod_ask_lift">Låsa upp chatten hos %1$s?</string>
+    <string name="mod_ask_lift_text">Chattlägena blir som de var innan.</string>
+    <string name="mod_ask_clear">Rensa hela chatten hos %1$s?</string>
+    <string name="mod_ask_clear_text">Alla meddelanden försvinner för alla tittare. Det går inte att ångra.</string>
+    <string name="mod_clear_chat">Rensa chatten</string>
+    <string name="mod_ask_delete">Ta bort meddelandet?</string>
+    <string name="mod_ask_delete_text">%1$s: ”%2$s”</string>
+    <string name="mod_ask_timeout">Timeout för %1$s i %2$s?</string>
+    <string name="mod_ask_timeout_text">Personen kan inte chatta förrän det är över, och de senaste meddelandena försvinner.</string>
+    <string name="mod_ask_unban_text">Personen kan chatta igen direkt. Det avslutar även en timeout.</string>
+    <string name="mod_ask_unpin">Lossa meddelandet?</string>
+    <string name="mod_ask_unpin_text">Det försvinner för alla i chatten.</string>
+    <string name="mod_ask_warn">Varna %1$s?</string>
+    <string name="mod_ask_monitor">Övervaka %1$s?</string>
+    <string name="mod_ask_restrict">Begränsa %1$s?</string>
+    <string name="mod_ask_unmark">Sluta behandla %1$s som misstänkt?</string>
+    <string name="mod_ask_vip_add">Göra %1$s till VIP?</string>
+    <string name="mod_ask_vip_add_text">VIP kan skriva i långsamt läge och när chatten är bara för prenumeranter eller följare.</string>
+    <string name="mod_ask_vip_remove">Ta bort VIP från %1$s?</string>
+    <string name="mod_ask_vip_remove_text">Personen förlorar märket och det som följer med det.</string>
+    <string name="mod_ask_mod_add">Göra %1$s till moderator?</string>
+    <string name="mod_ask_mod_add_text">Moderatorer kan bannlysa folk, ta bort meddelanden och ändra hur din chatt fungerar.</string>
+    <string name="mod_ask_mod_remove">Ta bort %1$s som moderator?</string>
+    <string name="mod_ask_mod_remove_text">Personen förlorar alla moderatorsverktyg i din kanal.</string>
+    <string name="mod_make_vip">Gör till VIP</string>
+    <string name="mod_make_mod">Gör till moderator</string>
+    <string name="mod_raid">Raid</string>
+    <string name="mod_ask_term_add">Blockera ”%1$s”?</string>
+    <string name="mod_ask_term_add_text">Meddelanden som innehåller det kommer inte in i chatten.</string>
+    <string name="mod_ask_term_remove">Avblockera ”%1$s”?</string>
+    <string name="mod_ask_term_remove_text">Meddelanden som innehåller det kommer in i chatten igen.</string>
+    <string name="mod_block_term">Blockera</string>
+    <string name="mod_unblock_term">Avblockera</string>
+    <string name="mod_slow_title">Långsamt läge för %1$s</string>
+    <string name="mod_slow_text">Så länge måste alla vänta mellan två meddelanden:</string>
+    <string name="mod_followers_title">Bara följare för %1$s</string>
+    <string name="mod_followers_text">Så länge måste man ha följt för att chatta:</string>
+    <string name="mod_clear_failed">Det gick inte att rensa chatten</string>
+    <string name="mod_unban_chip">Begäranden om att hävas %1$d</string>
+    <string name="mod_tab_removed">Borttagna meddelanden</string>
+    <string name="mod_tab_chat">Chattlogg</string>
+    <string name="mod_requests_pending">Väntar</string>
+    <string name="mod_requests_approved">Godkänd</string>
+    <string name="mod_requests_denied">Nekad</string>
+    <string name="mod_requests_by">%1$s av %2$s</string>
+    <string name="mod_requests_none">Inga än.</string>
+    <string name="mod_log_all">Alla</string>
+    <string name="mod_log_users">Personer</string>
+    <string name="mod_log_messages">Meddelanden</string>
+    <string name="mod_log_automod">AutoMod</string>
+    <string name="mod_log_channel">Kanal</string>
+    <string name="mod_log_none">Inget än. Det som moderatorer, AutoMod och Twitch gör medan kanalen är öppen i appen sparas här i 60 dagar. Twitch ger inte appar någon lista över vad som hänt tidigare.</string>
+    <string name="mod_removed_none">Inga borttagna meddelanden. De som tas bort medan kanalen är öppen i appen sparas här i 14 dagar.</string>
+    <string name="mod_removed">Borttaget</string>
+    <string name="mod_removed_by">Borttaget av %1$s</string>
+    <string name="mod_chat_search">Sök meddelanden och namn</string>
+    <string name="mod_chat_search_clear">Rensa sökningen</string>
+    <string name="mod_chat_none">Inga meddelanden än. Chatten sparas här i 14 dagar medan kanalen är öppen i appen.</string>
+    <string name="mod_chat_not_found">Inget meddelande eller namn med det.</string>
+    <string name="mod_card_log">I modloggen</string>
+    <string name="mod_card_comments">Moderatorernas kommentarer på Twitch</string>
+    <string name="mod_card_twitch_logs">Meddelanden och åtgärder här, från Twitch</string>
+    <string name="mod_card_twitch_logs_none">Twitch har inget om personen i den här kanalen.</string>
+    <string name="mod_card_logs_failed">Twitch lämnade inte ut sin egen logg, så det här är meddelandena som sparats på den här enheten.</string>
+    <string name="mod_card_logs_login">Logga in på twitch.tv i Inställningar för att se alla personens meddelanden här. Det här är de som sparats på den här enheten.</string>
+    <string name="mod_held_waiting">Hölls kvar av AutoMod</string>
+    <string name="mod_held_allowed">Hölls kvar av AutoMod, tilläts sedan</string>
+    <string name="mod_held_allowed_by">Hölls kvar av AutoMod, tilläts av %1$s</string>
+    <string name="mod_held_denied">Hölls kvar av AutoMod, nekades sedan</string>
+    <string name="mod_held_denied_by">Hölls kvar av AutoMod, nekades av %1$s</string>
+    <string name="mod_held_expired">Hölls kvar av AutoMod tills det gick ut</string>
+
     <!-- strings_motion.xml -->
     <string name="motion_own_channel">Din kanal</string>
     <string name="motion_info_show">Visa sändningsinfo</string>
@@ -2118,6 +2409,13 @@
     <string name="player_menu">Kvalitet och spelaralternativ</string>
     <string name="refresh_stream">Läs in sändningen på nytt</string>
     <string name="low_latency">Låg latens</string>
+    <string name="focus_mode">Fokus</string>
+    <string name="focus_mode_summary">Bara videon, chatten och det de behöver: inga evenemangsfält, ingen statistik, inga popup-rutor eller notiser i chatten. Finns även i spelarens meny</string>
+    <string name="settings_info_start">Sändningsinfo och statistik när en kanal öppnas</string>
+    <string name="settings_info_start_summary">Svep uppåt på videon för att fälla ihop dem. Svep längre så försvinner även evenemangsfälten</string>
+    <string name="fold_start_as_left">Som du lämnade dem</string>
+    <string name="fold_start_shown">Visas</string>
+    <string name="fold_start_folded">Ihopfällda</string>
     <string name="playback_stats">Rutor för latens och statistik</string>
     <string name="lurk_mode">Lurkläge</string>
     <string name="info_latency">Latens</string>
@@ -2461,7 +2759,6 @@
     <string name="relogin_note_action">Logga in igen</string>
     <string name="relogin_web_expired_banner">Din inloggning på twitch.tv har gått ut, så Turbo, prenumerationer, Bits och följningar fungerar inte. Tryck för att logga in igen.</string>
     <string name="streak_chip_kept_now">Sviten är behållen! %1$s</string>
-    <string name="relogin_other_account">Det är ett annat konto. Logga först ut från %1$s (Meny › Logga ut) och logga sedan in med det andra för att byta.</string>
 
     <!-- strings_rewards.xml -->
     <string name="rewards_title">Belöningar</string>
@@ -2717,6 +3014,68 @@
     <string name="stats_clear">Rensa tittarstatistik</string>
     <string name="stats_clear_text">Ta bort all tittartid som sparats hittills? Rekommendationer som bygger på den börjar också om.</string>
     <string name="stats_clear_confirm">Rensa</string>
+
+    <!-- strings_streaks.xml -->
+    <string name="streaks_title">Tittarsviter</string>
+    <string name="streaks_tab_now">Nu</string>
+    <string name="streaks_tab_history">Historik</string>
+    <plurals name="streaks_active">
+        <item quantity="one">aktiv svit</item>
+        <item quantity="other">aktiva sviter</item>
+    </plurals>
+    <string name="streaks_longest_now">längsta just nu</string>
+    <string name="streaks_longest_ever">längsta någonsin</string>
+    <string name="streaks_group_to_watch">Titta för att behålla dem</string>
+    <string name="streaks_group_safe">Har sett senaste sändningen</string>
+    <string name="streaks_group_waiting">Väntar på nästa sändning</string>
+    <string name="streaks_group_none">Ingen svit just nu</string>
+    <plurals name="streaks_best">
+        <item quantity="one">Din längsta här: %1$d sändning</item>
+        <item quantity="other">Din längsta här: %1$d sändningar</item>
+    </plurals>
+    <string name="streaks_best_now">Din längsta här hittills</string>
+    <string name="streaks_none_yet">Ingen svit har synts här än</string>
+    <string name="streaks_unknown_channel">Okänd kanal</string>
+    <string name="streaks_save">Rädda sviten</string>
+    <string name="streaks_watch">Titta på sändningen</string>
+    <string name="streaks_open_channel">Öppna kanalen</string>
+    <plurals name="streaks_event_reached">
+        <item quantity="one">Sviten är på %1$d sändning</item>
+        <item quantity="other">Sviten är på %1$d sändningar</item>
+    </plurals>
+    <plurals name="streaks_event_started">
+        <item quantity="one">Ny svit, på %1$d sändning</item>
+        <item quantity="other">Ny svit, på %1$d sändningar</item>
+    </plurals>
+    <plurals name="streaks_event_missed">
+        <item quantity="one">Missade en sändning, sviten på %1$d är pausad</item>
+        <item quantity="other">Missade en sändning, sviten på %1$d är pausad</item>
+    </plurals>
+    <string name="streaks_event_missed_unknown">Missade en sändning, sviten är pausad</string>
+    <plurals name="streaks_event_saved">
+        <item quantity="one">Räddade sviten på %1$d sändning</item>
+        <item quantity="other">Räddade sviten på %1$d sändningar</item>
+    </plurals>
+    <plurals name="streaks_event_ended">
+        <item quantity="one">Sviten tog slut efter %1$d sändning</item>
+        <item quantity="other">Sviten tog slut efter %1$d sändningar</item>
+    </plurals>
+    <plurals name="streaks_points">
+        <item quantity="one">+%1$d poäng</item>
+        <item quantity="other">+%1$d poäng</item>
+    </plurals>
+    <string name="streaks_empty_title">Inga tittarsviter än</string>
+    <string name="streaks_empty">Twitch har ingen lista över dina sviter, så en kanal visas här först när appen har sett din svit där: titta på sändningen, eller sätt kanalen på listan för tittarsviter med flamman ovanför chatten.</string>
+    <string name="streaks_source">Siffrorna kommer från Twitch. Där finns ingen lista över alla dina sviter, så en kanal visas här först när appen har sett din svit där.</string>
+    <string name="streaks_no_login">Twitch visar dina sviter bara med en inloggning på twitch.tv. Utan den visas här det appen har sett i chatten.</string>
+    <string name="streaks_history_empty">Inget har hänt med dina sviter än. Appen antecknar när en svit växer, missas, räddas eller tar slut.</string>
+    <string name="streaks_history_source">Sparas på den här mobilen. Twitch berättar inget om tidigare sändningar, så historiken börjar när appen först såg varje svit, och tiderna är när appen fick veta det.</string>
+    <string name="streaks_channel_empty">Inget har antecknats om en svit här än.</string>
+    <string name="streaks_clear">Rensa historiken</string>
+    <string name="streaks_clear_text">Ta bort det som hänt med dina sviter hittills, och dina längsta? Själva sviterna fortsätter.</string>
+    <string name="streaks_clear_confirm">Rensa</string>
+    <string name="streaks_open">Framsteg och historik</string>
+    <string name="streaks_open_summary">Varje svit och hur den ligger till nu, dina längsta och vad som har hänt med dem</string>
 
     <!-- strings_stream.xml -->
     <string name="stream_manager_title">Sändningshanterare</string>
@@ -3127,7 +3486,7 @@
     <string name="update_token_summary">Valfritt. Behövs bara om GitHub begränsar kontrollerna eller om förrådet är privat.</string>
     <string name="update_token_set">Sparad, krypterad på den här telefonen. Tas aldrig med i säkerhetskopior.</string>
     <string name="update_token_add">Lägg till</string>
-    <string name="update_token_change">Ändring</string>
+    <string name="update_token_change">Ändra</string>
     <string name="update_token_remove">Ta bort</string>
     <string name="update_token_help">Uppdateringar fungerar utan token. En token höjer GitHubs gräns för kontroller från ditt nätverk och behövs bara om förrådet är privat. Så skapar du en: github.com › Settings › Developer settings › Fine-grained tokens, förrådet CyberOwl7/Ultraviolet, behörigheten ”Contents: Read-only”. Den skickas bara till api.github.com.</string>
     <string name="update_fail_needs_token">GitHub hittade inte utgåvorna. Om förrådet är privat lägger du till en GitHub-token nedan.</string>

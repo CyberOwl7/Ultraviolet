@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Delete
@@ -53,10 +54,12 @@ import app.ultraviolet.ui.common.MenuEntry
 internal fun MultiMenuButton(
     streams: Int,
     linedUp: Boolean,
+    focus: Boolean,
     hasGroups: Boolean,
     onSaveGroup: () -> Unit,
     onGroups: () -> Unit,
     onLineUp: () -> Unit,
+    onFocus: () -> Unit,
     onReset: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -69,6 +72,7 @@ internal fun MultiMenuButton(
             } else {
                 MenuEntry(R.string.multi_line_up, Icons.Default.Sync, enabled = false) {}
             }
+            ChoiceMenuItem(stringResource(R.string.focus_mode), focus, icon = Icons.Default.CenterFocusStrong, onClick = { open = false; onFocus() })
             MenuEntry(R.string.multi_group_save, Icons.Default.BookmarkAdd, enabled = streams > 0) { open = false; onSaveGroup() }
             MenuEntry(R.string.multi_groups, Icons.Default.Bookmarks, enabled = hasGroups) { open = false; onGroups() }
             if (onReset != null) MenuEntry(R.string.multi_reset, Icons.Default.RestartAlt, enabled = streams > 0) { open = false; onReset() }

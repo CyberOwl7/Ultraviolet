@@ -180,9 +180,10 @@ private val LOGO = 96.dp
 /** The buttons, one under the other, all as wide. */
 private val WIDE = Modifier.widthIn(max = 420.dp).fillMaxWidth()
 
-/** "Log in with Twitch" (in the app), going on as a guest ([allowGuest]), and last the browser way as a fallback. */
+/** The accounts logged in here already, "Log in with Twitch" (in the app), going on as a guest ([allowGuest]), and last the browser way as a fallback. */
 @Composable
 private fun StartButtons(vm: LoginViewModel, allowGuest: Boolean, retry: Boolean = false) {
+    if (allowGuest) app.ultraviolet.ui.accounts.SavedAccounts(WIDE)
     Button(onClick = { vm.start(inApp = true) }, modifier = WIDE.heightIn(min = 52.dp)) {
         Text(stringResource(if (retry) R.string.try_again else R.string.login_button), style = MaterialTheme.typography.titleMedium)
     }

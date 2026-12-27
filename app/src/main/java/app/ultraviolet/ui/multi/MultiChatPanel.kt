@@ -42,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,13 +67,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.chat.SlowMode
 import app.ultraviolet.emotes.EmotePickerSheet
+import app.ultraviolet.settings.FoldPart
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatList
 import app.ultraviolet.ui.channel.ChatStatus
+import app.ultraviolet.ui.channel.EventBarsPeek
+import app.ultraviolet.ui.channel.FoldDrag
+import app.ultraviolet.ui.channel.Foldable
 import app.ultraviolet.ui.channel.EmoteSuggestionRow
 import app.ultraviolet.ui.channel.SendButton
 import app.ultraviolet.ui.channel.inBox
 import app.ultraviolet.ui.channel.insertText
+import app.ultraviolet.ui.channel.rememberFoldState
 import app.ultraviolet.ui.channel.rememberSlowWait
 import app.ultraviolet.ui.channel.roomId
 import app.ultraviolet.ui.channel.sentMessageKeys
@@ -82,6 +88,10 @@ import app.ultraviolet.ui.channel.withWord
 import app.ultraviolet.ui.channel.withoutSent
 import app.ultraviolet.ui.chat.ChatInsertsEffect
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.events.EventsWindows
+import app.ultraviolet.ui.events.SharedEventStrip
+import app.ultraviolet.ui.events.StripChannel
+import app.ultraviolet.ui.nav.LocalAppActions
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -94,7 +104,7 @@ import app.ultraviolet.ui.common.AppMenuItem
  * sending to the channel picked (the one heard, unless changed).
  */
 @Composable
-fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: MultiChatViewModel = hiltViewModel()) {
+fun MultiChatPanel(tiles: List<TileUi>, modifier: Modifier = Modifier, compact: Boolean = false, vm: MultiChatViewModel = hiltViewModel()) {
     DisposableEffect(vm) {
         vm.setActive(true)
         onDispose { vm.setActive(false) }
@@ -136,6 +146,23 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
     val card by vm.card.collectAsStateWithLifecycle()
     card?.let { MultiUserCard(it, vm, decor, badges) }
     app.ultraviolet.ui.mod.CommandQuestionDialog(vm.commandQuestions)
+    // "What's on" and the open extension, of whichever channel's page in the strip was tapped.
+    val focus by vm.focus.collectAsStateWithLifecycle()
+    val events by vm.events.collectAsStateWithLifecycle()
+    val actions = LocalAppActions.current
+    rooms.forEach { room ->
+        val tag = room.tag ?: return@forEach
+        val eventsRoom = events[room.login] ?: return@forEach
+        val tile = tiles.firstOrNull { it.login == room.login }
+        key(eventsRoom) {
+            EventsWindows(
+                game = tile?.gameName, live = tile?.status == TileStatus.Playing,
+                onPage = if (vm.canSend) ({ purpose -> actions.openSignedInPage(tag.login, tag.id, purpose) }) else null,
+                onBits = null, // cheering is in the channel's own chat
+                room = eventsRoom,
+            )
+        }
+    }
 
     Column(modifier.background(MaterialTheme.colorScheme.surface)) {
         // Compact (typing in a short window): no channel chips, so the messages and the box keep the room.
@@ -181,19 +208,35 @@ fun MultiChatPanel(modifier: Modifier = Modifier, compact: Boolean = false, vm: 
         val shownBanners = rooms.mapNotNull { r -> r.tag?.takeIf { it.id in visibleIds }?.let { tag -> banners[tag.id]?.let { tag to it } } }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val bannersMax = minOf(BANNERS_MAX, maxHeight * BANNERS_MAX_FRACTION)
+            // Folded away by a swipe up and back by one down, as over a single stream's chat; in focus they stay away.
+            val bars = rememberFoldState(FoldPart.Bars, FOLDS_KEY, vm.folds, focus)
+            val drag = remember(bars) { FoldDrag(bars, null, 0f) }
+            val scroll = rememberScrollState()
+            val swipes by remember(scroll, bars) { derivedStateOf { scroll.maxValue == 0 || bars.fraction < 1f } }
+            val barsUsed by remember(bars, focus) { derivedStateOf { !focus || bars.fraction > 0f } }
             Column(Modifier.fillMaxSize()) {
-                if (!compact && shownBanners.isNotEmpty()) {
-                    Column(Modifier.fillMaxWidth().heightIn(max = bannersMax).verticalScroll(rememberScrollState())) {
-                        shownBanners.forEach { (tag, list) ->
-                            if (visibleIds.size > 1) {
-                                Text(
-                                    tag.name,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tag.color,
-                                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+                if (!compact && barsUsed) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = bannersMax).verticalScroll(scroll)) {
+                        Foldable(bars, drag, peek = { EventBarsPeek(onExpand = { bars.animateTo(true) }) }, swipes = swipes, peekShown = { if (focus) 0f else 1f }) {
+                            Column(Modifier.fillMaxWidth()) {
+                                SharedEventStrip(
+                                    rooms.mapNotNull { r ->
+                                        val tag = r.tag?.takeIf { it.id in visibleIds } ?: return@mapNotNull null
+                                        events[r.login]?.let { StripChannel(tag, it, tiles.firstOrNull { t -> t.login == r.login }?.gameId) }
+                                    },
                                 )
+                                shownBanners.forEach { (tag, list) ->
+                                    if (visibleIds.size > 1) {
+                                        Text(
+                                            tag.name,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = tag.color,
+                                            modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+                                        )
+                                    }
+                                    app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner, app.ultraviolet.ui.part.PartChannel(tag.id, tag.login))
+                                }
                             }
-                            app.ultraviolet.ui.live.LiveBannerList(list, vm::dismissBanner, app.ultraviolet.ui.part.PartChannel(tag.id, tag.login))
                         }
                     }
                 }
@@ -345,6 +388,8 @@ private const val MAX_LENGTH = 500
 /** The most room the live banners take over the chat, and of its height. */
 private val BANNERS_MAX = 180.dp
 private const val BANNERS_MAX_FRACTION = 0.4f
+/** What the event bars' fold is remembered by while the multi-view is open (no channel has a name like it). */
+private const val FOLDS_KEY = "multi-view"
 /** The channel picker's most of the input row's width (~144dp in portrait, ~112dp in the 320dp landscape chat). */
 private const val PICKER_SHARE = 0.35f
 
@@ -356,7 +401,7 @@ private const val PICKER_SHARE = 0.35f
  * a moment) and the chat slides in and out beside them.
  */
 @Composable
-fun MultiChatSplit(showChat: Boolean, landscape: Boolean, typing: Boolean = false, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun MultiChatSplit(tiles: List<TileUi>, showChat: Boolean, landscape: Boolean, typing: Boolean = false, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val open = animateFloatAsState(if (showChat) 1f else 0f, Motion.move(), label = "multiChat")
     val tilesShare = animateFloatAsState(if (typing) TYPING_TILES_WEIGHT else 1f, Motion.move(), label = "multiTiles")
     // Kept until it is all the way out.
@@ -364,7 +409,7 @@ fun MultiChatSplit(showChat: Boolean, landscape: Boolean, typing: Boolean = fals
     Layout(
         content = {
             Box(Modifier.clipToBounds(), content = content)
-            if (showChat || chatInSight) MultiChatPanel(compact = landscape && typing)
+            if (showChat || chatInSight) MultiChatPanel(tiles, compact = landscape && typing)
         },
         modifier = modifier.clipToBounds(),
     ) { measurables, constraints ->
@@ -373,11 +418,11 @@ fun MultiChatSplit(showChat: Boolean, landscape: Boolean, typing: Boolean = fals
         val chat = measurables.getOrNull(1)
         val chatSize = if (landscape) minOf(CHAT_WIDTH.roundToPx(), width) else (height / (1f + tilesShare.value)).roundToInt()
         val taken = if (chat == null) 0 else (chatSize * open.value).roundToInt()
-        val tiles = measurables[0].measure(if (landscape) Constraints.fixed(width - taken, height) else Constraints.fixed(width, height - taken))
+        val videos = measurables[0].measure(if (landscape) Constraints.fixed(width - taken, height) else Constraints.fixed(width, height - taken))
         // Its full size from the start: it slides in, its lines aren't broken anew on the way.
         val panel = chat?.measure(if (landscape) Constraints.fixed(chatSize, height) else Constraints.fixed(width, chatSize))
         layout(width, height) {
-            tiles.place(0, 0)
+            videos.place(0, 0)
             if (landscape) panel?.place(width - taken, 0) else panel?.place(0, height - taken)
         }
     }

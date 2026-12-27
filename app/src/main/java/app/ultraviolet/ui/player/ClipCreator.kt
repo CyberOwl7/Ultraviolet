@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
+import app.ultraviolet.downloads.ClipToSave
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
@@ -33,6 +34,7 @@ import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.createClip
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.rememberCopy
+import app.ultraviolet.ui.downloads.ClipSaveButton
 import app.ultraviolet.ui.stream.UiText
 import app.ultraviolet.ui.stream.uiText
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,7 +50,7 @@ sealed interface ClipState {
     data object Idle : ClipState
     data object Creating : ClipState
     /** Twitch accepted it; [url] works once Twitch has processed it (a few seconds). */
-    data class Created(val url: String, val editUrl: String) : ClipState
+    data class Created(val url: String, val editUrl: String, val id: String, val login: String) : ClipState
     data class Failed(val message: UiText) : ClipState
 }
 
@@ -83,7 +85,7 @@ class ClipViewModel @Inject constructor(
             _state.value = try {
                 val clip = directory.user(login)?.let { helix.createClip(it.id) }
                 if (clip == null) ClipState.Failed(uiText(R.string.no_channel_called, login))
-                else ClipState.Created(ClipLinks.url(clip.id), clip.editUrl)
+                else ClipState.Created(ClipLinks.url(clip.id), clip.editUrl, clip.id, login)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: TwitchApiException) {
@@ -113,7 +115,7 @@ class ClipViewModel @Inject constructor(
     }
 }
 
-/** The clip's progress and result: its link, to copy, share or open (to edit the title / length on Twitch). */
+/** The clip's progress and result: its link, to copy, share or open (to edit the title / length on Twitch), and its video to save. */
 @Composable
 fun ClipDialog(vm: ClipViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -149,6 +151,7 @@ fun ClipDialog(vm: ClipViewModel) {
                             Text(stringResource(R.string.clip_edit))
                         }
                     }
+                    ClipSaveButton(ClipToSave(s.id, channel = s.login, title = "", justMade = true))
                 }
             },
             confirmButton = {
