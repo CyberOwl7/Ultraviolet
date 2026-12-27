@@ -161,7 +161,12 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
     // again on a fresh stack: the stream playing would end. Without it, the screen opens on top of what's there.
     DisposableEffect(activity, nav) {
         val listener = Consumer<Intent> { intent ->
-            nav.handleDeepLink(Intent(intent).setFlags(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()))
+            // A channel opens on top of the page shown: handleDeepLink would take the open pages of another part
+            // (Settings) away. By its link, which the chat reads "lurk" from (ChannelChatViewModel.startLurking).
+            val link = intent.data?.takeIf { it.host in TWITCH_HOSTS && it.pathSegments.size == 1 && nav.graph.hasDeepLink(it) }
+            val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+            if (link != null && !(link.query == null && top.equals(link.lastPathSegment, ignoreCase = true))) nav.navigate(link)
+            else if (link == null) nav.handleDeepLink(Intent(intent).setFlags(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()))
         }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }

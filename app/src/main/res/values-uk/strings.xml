@@ -3918,4 +3918,13 @@
     <string name="whispers_not_logged_in">Увійдіть, щоб писати приватно</string>
     <string name="whispers_send_failed">Приватне повідомлення не надіслано</string>
     <string name="whispers_card_action">Приватне повідомлення</string>
+    <string name="widget_title">Зараз в ефірі</string>
+    <string name="widget_description">Відстежувані та збережені канали в ефірі: спочатку ті, у яких більше глядачів. Торкніться каналу, щоб дивитися.</string>
+    <string name="widget_refresh">Оновити</string>
+    <string name="widget_loading">Завантаження…</string>
+    <string name="widget_nobody_live">Жоден відстежуваний або збережений канал зараз не в ефірі.</string>
+    <string name="widget_failed">Не вдалося перевірити, хто в ефірі. Торкніться ⟳, щоб спробувати ще раз.</string>
+    <string name="shortcut_watch">Дивитися %1$s</string>
+    <string name="player_closed">Ви закрили стрим.</string>
+    <string name="profile_schedule_guest">Увійдіть, щоб побачити заплановані стрими.</string>
 </resources>

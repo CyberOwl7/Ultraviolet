@@ -3567,4 +3567,13 @@
     <string name="whispers_not_logged_in">귓속말을 보내려면 로그인하세요</string>
     <string name="whispers_send_failed">귓속말을 보내지 못했습니다</string>
     <string name="whispers_card_action">귓속말</string>
+    <string name="widget_title">현재 라이브</string>
+    <string name="widget_description">팔로우하거나 저장한 채널 중 라이브 중인 채널을 시청자가 많은 순으로 보여줍니다. 탭하면 시청할 수 있습니다.</string>
+    <string name="widget_refresh">새로고침</string>
+    <string name="widget_loading">불러오는 중…</string>
+    <string name="widget_nobody_live">팔로우하거나 저장한 채널 중 라이브 중인 채널이 없습니다.</string>
+    <string name="widget_failed">라이브 중인 채널을 확인하지 못했습니다. ⟳를 탭해 다시 시도하세요.</string>
+    <string name="shortcut_watch">%1$s 시청하기</string>
+    <string name="player_closed">방송을 닫았습니다.</string>
+    <string name="profile_schedule_guest">예정된 방송을 보려면 로그인하세요.</string>
 </resources>

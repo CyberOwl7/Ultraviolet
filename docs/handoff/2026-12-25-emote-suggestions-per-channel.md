@@ -21,8 +21,8 @@ suggestions ran on a desktop JVM; nothing has run on a device.
 - Speed: 1 to 4 ms a key for 3,000 emotes with full histories on the desktop.
 
 ## To check on a phone
-- [ ] Send one emote a few times in one channel and another in a second one; type their common first letters in both.
-- [ ] In a channel you often watch but never wrote in: a lone ":" starts with what its chat uses.
-- [ ] "4", "4 head", "five head", "head4" where 4Head and 5Head are (Twitch has 4Head, 7TV often 5Head).
-- [ ] A chat voting with "1" and "2": the row stays out of the way.
-- [ ] After updating, favorites, Recently used and Most used are as before.
+- [x] Send one emote a few times in one channel and another in a second one; type their common first letters in both.
+- [x] In a channel you often watch but never wrote in: a lone ":" starts with what its chat uses.
+- [x] "4", "4 head", "five head", "head4" where 4Head and 5Head are (Twitch has 4Head, 7TV often 5Head).
+- [x] A chat voting with "1" and "2": the row stays out of the way.
+- [x] After updating, favorites, Recently used and Most used are as before.

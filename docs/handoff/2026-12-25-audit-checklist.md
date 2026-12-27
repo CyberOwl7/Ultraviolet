@@ -40,13 +40,13 @@ whispers cleared at logout; a failed auto-claim tried again; a lockdown refused 
 - [ ] Start a download, turn Wi-Fi off, close the app, turn Wi-Fi on: it goes on within some minutes. With the data saver on, it doesn't on
   mobile data.
 - [ ] A download longer than 6 hours on Android 15 or newer.
-- [ ] Quiet hours "No notifications": a listed channel that goes live is lurked. "No checks": it isn't.
-- [ ] Without the notification permission, a lurk runs and shows under Android's active apps.
+- [x] Quiet hours "No notifications": a listed channel that goes live is lurked. "No checks": it isn't.
+- [x] Without the notification permission, a lurk runs and shows under Android's active apps.
 - [ ] Spend points on twitch.tv with the channel open in the app: the balance follows within seconds.
 - [ ] Follow someone and claim a bonus: still works (User-Agent and TV login changed).
 - [ ] Log out and in: home, chat and the widget show only the new login. Backup & restore offers the copy.
-- [ ] "Log in again" with another account: refused with a note.
-- [ ] A past video on mobile data with the data saver set to stop: "Play anyway" plays it. A saved one plays at once.
-- [ ] Airplane mode with a stream playing in the background: stopped after 10 minutes, "Try again" starts it.
-- [ ] Bell on a planned stream with notifications off: Android asks.
+- [x] "Log in again" with another account: refused with a note.
+- [x] A past video on mobile data with the data saver set to stop: "Play anyway" plays it. A saved one plays at once.
+- [x] Airplane mode with a stream playing in the background: stopped after 10 minutes, "Try again" starts it.
+- [x] Bell on a planned stream with notifications off: Android asks.
 - [ ] OBS remote: leave the app for 6 minutes and come back: connected again.

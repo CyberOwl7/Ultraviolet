@@ -63,7 +63,7 @@ read from the code: nothing here was built or run, so each fix is listed with wh
       on the multi-view the tile plays (it is no longer loaded while covered).
 - [ ] Multi-view on screen, Stop pressed in the notification shade, then Try again on a failed tile: it now stays
       stopped like the others until the app is left and opened again (before, that one tile started alone).
-- [ ] Multi-view: remove two tiles in quick succession, add one and tap another's speaker at once: every change
+- [x] Multi-view: remove two tiles in quick succession, add one and tap another's speaker at once: every change
       lands (`MultiStreams.edit`).
 - [ ] Multi-view, an ad break on a tile: its latency note after the break is where it was before it.
 

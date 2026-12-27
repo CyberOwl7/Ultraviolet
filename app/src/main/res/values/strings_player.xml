@@ -188,4 +188,6 @@
     <string name="data_saver_play_anyway">Play anyway</string>
     <string name="data_saver_stopped">Stopped on mobile data</string>
     <string name="playback_offline_stopped">No connection for 10 minutes, so the stream was stopped to save battery.</string>
+    <!-- On the player after Close in the media notification, above a Try again button. -->
+    <string name="player_closed">You closed the stream.</string>
 </resources>

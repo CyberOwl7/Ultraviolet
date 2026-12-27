@@ -16,6 +16,6 @@ Found by reading the code; nothing ran on a phone.
 - `ChatList` starts at the newest line instead of the first one, which showed for a frame.
 
 ## To check on a phone
-- [ ] Minimize and tap the mini player at once, and again after a while: the same chat, no new "Joining chat…".
-- [ ] Mini player, then the same channel from Following: the same chat.
-- [ ] Settings › Chat › keep connected 5 min; leave the app for longer: "Reconnected to chat" and the missed messages.
+- [x] Minimize and tap the mini player at once, and again after a while: the same chat, no new "Joining chat…".
+- [x] Mini player, then the same channel from Following: the same chat.
+- [x] Settings › Chat › keep connected 5 min; leave the app for longer: "Reconnected to chat" and the missed messages.

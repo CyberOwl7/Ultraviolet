@@ -20,13 +20,13 @@ Drawn with stand-in data in dark, light, large text, tablet, foldable and landsc
 
 ## To check on a phone
 - [ ] Start screen: open it cold on a slow connection; placeholders pulse, then the streams fade in.
-- [ ] Following › Activity: days, reminders; Offline: "Last live …" lines.
+- [x] Following › Activity: days, reminders; Offline: "Last live …" lines.
 - [ ] Browse: category tiles, pinch to more or fewer columns.
-- [ ] Channel with the bonus ready and a streak, with large text: nothing above chat is cut off.
-- [ ] A tablet held upright: video on top at full width; turn it, and back.
-- [ ] A viewer's card: Mention, Reply, Whisper, Channel; as a moderator too.
+- [x] Channel with the bonus ready and a streak, with large text: nothing above chat is cut off.
+- [x] A tablet held upright: video on top at full width; turn it, and back.
+- [x] A viewer's card: Mention, Reply, Whisper, Channel; as a moderator too.
 - [ ] Rewards: both chips, and the limit for redeeming without asking.
-- [ ] Whispers: a long conversation, a short one, the keyboard over the box.
+- [x] Whispers: a long conversation, a short one, the keyboard over the box.
 - [ ] Settings: search, each menu under Chat and Appearance, log in and out, connect the TV login.
 - [ ] Login: inside the app, in the browser (the code), as a guest; on its side the page scrolls.
 - [ ] 7TV gradient names on the light theme, with scrolling still smooth.

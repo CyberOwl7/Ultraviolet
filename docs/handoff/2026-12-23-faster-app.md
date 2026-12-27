@@ -26,9 +26,9 @@ before and 0.6 ms now; suggestions among 4,900 emotes took 2.0 ms per letter bef
 - `CardFrame` records each screen as it draws, for the picture behind the shrinking player.
 
 ## To check on a phone
-- [ ] Following and Browse: pull to refresh while scrolling.
+- [x] Following and Browse: pull to refresh while scrolling.
 - [ ] A channel with a large 7TV set, opened for the first time: emotes and badges in the first lines, cheers, zero-width emotes.
 - [ ] Typing `:` and a few letters in a large channel.
-- [ ] Open and leave channels quickly; chat of the last one connects.
-- [ ] Stop a stream, wait, start another: latency and stats show, and a stalled stream still recovers.
-- [ ] Settings › Data saver: today's use still counts up.
+- [x] Open and leave channels quickly; chat of the last one connects.
+- [x] Stop a stream, wait, start another: latency and stats show, and a stalled stream still recovers.
+- [x] Settings › Data saver: today's use still counts up.

@@ -49,6 +49,8 @@ import javax.inject.Inject
 data class FollowingPageState(
     val feed: FollowingFeed? = null,
     val refreshing: Boolean = false,
+    /** Nothing was read yet: the page's placeholders say that it loads, so the pull-down spinner stays away. */
+    val firstLoad: Boolean = false,
     val error: String? = null,
     val loadedAtMs: Long = 0,
     /** Following › Activity; null until first loaded. */
@@ -144,7 +146,7 @@ class FollowingPageViewModel @Inject constructor(
     /** [force]: also reload the followed-channel list (otherwise cached for 30 minutes). */
     fun refresh(force: Boolean = false) {
         job?.cancel()
-        _state.update { it.copy(refreshing = true, error = null) }
+        _state.update { it.copy(refreshing = true, firstLoad = it.feed == null, error = null) }
         job = viewModelScope.launch {
             try {
                 val loggedIn = session.account != null

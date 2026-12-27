@@ -36,13 +36,13 @@ leave the second out again.
 
 ## To check on a phone
 - [ ] Mod bar: Shield, Subs, Emotes, Unique, Slow, Followers, Clear chat each ask, Cancel changes nothing, and the button does what it says.
-- [ ] `/shield`, `/slow 10`, `/timeout name 60` in the chat box ask; after Cancel the command is still in the box.
-- [ ] Swipe left, *10m*: a question with a room for a reason; Undo in the snackbar works at once.
-- [ ] A held message in chat: Allow turns into *Tap again*, and allows with the second tap.
-- [ ] Menu › Moderation › a channel: all six tabs; chat arrives in *Chat log* while the page is open, the search finds words and names.
+- [x] `/shield`, `/slow 10`, `/timeout name 60` in the chat box ask; after Cancel the command is still in the box.
+- [x] Swipe left, *10m*: a question with a room for a reason; Undo in the snackbar works at once.
+- [x] A held message in chat: Allow turns into *Tap again*, and allows with the second tap.
+- [x] Menu › Moderation › a channel: all six tabs; chat arrives in *Chat log* while the page is open, the search finds words and names.
 - [ ] Delete a message, time someone out, block a word (also from twitch.tv with another moderator): *Mod log* and *Deleted messages* show it with
       the right name, and still do after the app was closed.
 - [ ] Unban requests › Approved and Denied show older ones.
 - [ ] A user card with the twitch.tv login: *Messages and actions here, from Twitch* fills, *Load more* goes on. The same without that login.
-- [ ] The private notes from before the update are still on the cards.
+- [x] The private notes from before the update are still on the cards.
 - [ ] A monitored user writes: the red line is over their message.
