@@ -44,5 +44,5 @@ sockets, chat, 7TV/BTTV/FFZ, earlier messages and the watch time address can't b
 - [ ] Settings › Twitch check › Check now: finishes in about half a minute, and nothing changed on the account
 - [ ] Rows that fail although the feature works in the app (the check is wrong then): share the results
 - [ ] "Twitch's security check" with the TV login connected
-- [ ] Leaving the page while it runs and coming back; Share and Copy: no account or channel name in the text
-- [ ] As a guest: rows that need a login say so
+- [x] Leaving the page while it runs and coming back; Share and Copy: no account or channel name in the text
+- [x] As a guest: rows that need a login say so

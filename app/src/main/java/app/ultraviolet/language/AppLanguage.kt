@@ -10,6 +10,10 @@ import android.os.Build
 import android.os.LocaleList
 import androidx.core.content.edit
 import app.ultraviolet.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.xmlpull.v1.XmlPullParser
 import java.util.Locale
 
@@ -23,6 +27,10 @@ import java.util.Locale
 object AppLanguage {
     /** Below Android 13 only: the chosen language's tag ("pt-BR"); null follows the phone. */
     @Volatile private var chosen: String? = null
+
+    private val _changes = MutableStateFlow(0)
+    /** Goes up when the app's language may have changed: for texts handed to Android (notification buttons, shortcuts). */
+    val changes: StateFlow<Int> = _changes.asStateFlow()
 
     private val androidKeepsIt = Build.VERSION.SDK_INT >= 33
 
@@ -63,6 +71,7 @@ object AppLanguage {
         prefs(context).edit { if (tag == null) remove(TAG) else putString(TAG, tag) }
         chosen = tag
         setFormats()
+        changed()
         return true
     }
 
@@ -97,6 +106,9 @@ object AppLanguage {
 
     /** What the activity overrides in its configuration (it is recreated when the choice changes); null: nothing. */
     fun overrides(): Configuration? = chosen?.let(::configurationOf)
+
+    /** The texts are in another language from now on. */
+    fun changed() = _changes.update { it + 1 }
 
     /** Also in the application's onConfigurationChanged: Android puts the phone's language back there. */
     fun setFormats() {

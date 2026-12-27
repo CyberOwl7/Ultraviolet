@@ -52,22 +52,22 @@ reading, so the fixes below still want one build and a look on a phone.
   keyed by ID; a stream on two pages of the followed list would crash the tab).
 
 ## Needs a device test
-- [ ] `AppNav.kt` `onNewIntent` listener (`handleDeepLink`): with a stream in the mini player and a few screens
+- [x] `AppNav.kt` `onNewIntent` listener (`handleDeepLink`): with a stream in the mini player and a few screens
   open, tap a go-live notification. The comment says the channel "opens on top of what's there"; Navigation's
   handling of an intent without `FLAG_ACTIVITY_NEW_TASK` may clear the back stack first. Check what back does
   afterwards and whether the mini player's stream survives.
-- [ ] `ChannelScreen.kt:153-163` with `ChannelViewModel.playbackStarted`: tap a stream card (the stream is
+- [x] `ChannelScreen.kt:153-163` with `ChannelViewModel.playbackStarted`: tap a stream card (the stream is
   fetched ahead on press), minimise at once. When the stream was ready before the channel lookup answered, the
   mini player and the media notification show the lowercase login without a picture or title, and nothing
   updates them later. If seen: in `load()` after the user is stored, call `nowPlaying.started(...)` again when
   `nowPlaying.channel.value?.login == login` (the chat view model's collector of `nowPlaying.channel` needs a
   `distinctUntilChanged()` first, see "Outside this area").
-- [ ] `ChannelViewModel.load`: switch the network off, open a channel from a stored card, switch it on again.
+- [x] `ChannelViewModel.load`: switch the network off, open a channel from a stored card, switch it on again.
   The lookup gives up after three tries; when the stream then plays there is no Retry button on screen, so chat
   and badges stay missing until the screen is reopened.
 - [ ] `ChannelExtrasRow.kt` `ChannelExtrasViewModel.bind`: a failed "do I follow" read leaves no Follow button
   for the screen's life (no second try).
-- [ ] Wide layouts (side pane from 840 dp, two columns from 600 dp): read, nothing proven wrong; not seen on a
+- [x] Wide layouts (side pane from 840 dp, two columns from 600 dp): read, nothing proven wrong; not seen on a
   tablet or a foldable.
 
 ## Needs a decision

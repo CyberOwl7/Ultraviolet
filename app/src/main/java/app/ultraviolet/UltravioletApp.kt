@@ -26,6 +26,7 @@ import okhttp3.OkHttpClient
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 
 @HiltAndroidApp
@@ -67,15 +68,23 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
     @Inject lateinit var downloads: app.ultraviolet.downloads.VideoDownloads
     @Inject @AppScope lateinit var scope: CoroutineScope
 
+    /** The languages of the last configuration: other changes (a turn, dark mode) leave the texts alone. */
+    private var locales: android.os.LocaleList? = null
+
     override fun attachBaseContext(base: Context) {
         AppLanguage.load(base)
         super.attachBaseContext(AppLanguage.wrap(base))
         AppTexts.install(this)
+        locales = resources.configuration.locales
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         AppLanguage.setFormats()
+        if (newConfig.locales != locales) {
+            locales = newConfig.locales
+            AppLanguage.changed()
+        }
     }
 
     override fun onCreate() {
@@ -110,6 +119,8 @@ class UltravioletApp : Application(), Configuration.Provider, SingletonImageLoad
             LiveWidget.refresh(this)
         }
         AppLanguage.handOver(this)
+        // Nothing else draws the "Live now" widget in the new language before the next go-live check.
+        scope.launch { AppLanguage.changes.drop(1).collect { LiveWidget.refresh(this@UltravioletApp) } }
         // Settings › Debug: log network changes (see debug/DebugLog).
         DebugLog.watchNetwork(this)
         // Bandwidth and latency learned in earlier launches: the first stream starts where the network left off.

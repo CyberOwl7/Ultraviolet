@@ -34,15 +34,15 @@ A pass over every screen: one look for the same kind of row, fewer copies of it 
 - Left alone on purpose: the points bar and its buttons above chat, the stats boxes, the category grid, the animations.
 
 ## To check on a phone
-- [ ] Settings › Playback and Player: the groups, and the delay settings now under Playback.
-- [ ] Settings with a large font: chips wrap, long choices in the menu pills keep two lines.
-- [ ] Following: Offline and Activity rows, a missed streak with Save, long press on a row.
+- [x] Settings › Playback and Player: the groups, and the delay settings now under Playback.
+- [x] Settings with a large font: chips wrap, long choices in the menu pills keep two lines.
+- [x] Following: Offline and Activity rows, a missed streak with Save, long press on a row.
 - [ ] Channel screen as a guest and logged in, with many tags: name, tags, bell, Follow on one line.
-- [ ] A whisper conversation: back, delete with its question, the keyboard over the message box.
-- [ ] Landscape on a phone: full-screen video with chat; on a tablet still the start screen beside the channel.
-- [ ] Light theme: open and leave a channel; the clock is light over the player and dark again after.
-- [ ] Light theme: names in a busy chat; a past video's top.
-- [ ] Browse: scroll down, tap search, type fast; come back from a channel (the keyboard stays closed).
-- [ ] Following with streams in the multi-view: scroll down and up, the button folds and unfolds.
-- [ ] Player menu: open it and wait ten seconds; it stays, and the buttons go a few seconds after it is closed.
-- [ ] Drops window while it reads: the spinner takes the refresh button's place.
+- [x] A whisper conversation: back, delete with its question, the keyboard over the message box.
+- [x] Landscape on a phone: full-screen video with chat; on a tablet still the start screen beside the channel.
+- [x] Light theme: open and leave a channel; the clock is light over the player and dark again after.
+- [x] Light theme: names in a busy chat; a past video's top.
+- [x] Browse: scroll down, tap search, type fast; come back from a channel (the keyboard stays closed).
+- [x] Following with streams in the multi-view: scroll down and up, the button folds and unfolds.
+- [x] Player menu: open it and wait ten seconds; it stays, and the buttons go a few seconds after it is closed.
+- [x] Drops window while it reads: the spinner takes the refresh button's place.

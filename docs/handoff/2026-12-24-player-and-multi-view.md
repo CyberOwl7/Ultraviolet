@@ -33,11 +33,11 @@
 
 ## To check on a phone
 - [ ] A quiet stream at 200 to 300%: louder, no crackling, also over Bluetooth. Mute and unmute from the player and the notification.
-- [ ] Set volume and quality on two channels, go back and forth, close the app: each keeps its own. Wi-Fi and mobile data apart.
-- [ ] Lurk and leave lurk on a channel with a boosted volume: the volume comes back.
-- [ ] Fullscreen: open the list, pick another stream. Fullscreen stays, and leaving it afterwards shows the bars again.
+- [x] Set volume and quality on two channels, go back and forth, close the app: each keeps its own. Wi-Fi and mobile data apart.
+- [x] Lurk and leave lurk on a channel with a boosted volume: the volume comes back.
+- [x] Fullscreen: open the list, pick another stream. Fullscreen stays, and leaving it afterwards shows the bars again.
 - [ ] Let a stream end in fullscreen: the list opens.
-- [ ] Multi-view: save a group, empty the multi-view, open the group. Delete one and undo.
+- [x] Multi-view: save a group, empty the multi-view, open the group. Delete one and undo.
 - [ ] Two streams of the same event: line up, then − and + until they match. It holds for ten minutes and after an ad break.
-- [ ] The ⋮ menus of the multi-view and of a tile, in portrait and landscape.
-- [ ] Settings › Playback › Volume: the slider, the switch, and forgetting what was saved.
+- [x] The ⋮ menus of the multi-view and of a tile, in portrait and landscape.
+- [x] Settings › Playback › Volume: the slider, the switch, and forgetting what was saved.

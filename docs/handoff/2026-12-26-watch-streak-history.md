@@ -13,6 +13,6 @@ Robolectric with made-up data; nothing ran on a phone or with a real login.
 
 ## To check on a phone (twitch.tv login)
 - [ ] The counts match twitch.tv, and a channel's first history line is the streak from before the update.
-- [ ] After a stream that counted: one new line with the count and the points, not two.
-- [ ] A missed stream: "Save the streak" opens its past broadcast; once Twitch confirms it, the history says "Saved".
-- [ ] Back in a channel's page of the window returns to the list; opened from a stream, it closes the window.
+- [x] After a stream that counted: one new line with the count and the points, not two.
+- [x] A missed stream: "Save the streak" opens its past broadcast; once Twitch confirms it, the history says "Saved".
+- [x] Back in a channel's page of the window returns to the list; opened from a stream, it closes the window.

@@ -143,7 +143,7 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
             when {
                 ui.notFound -> item(key = "notFound") { QuietNote(stringResource(R.string.profile_not_found, vm.login)) }
                 ui.failed -> item(key = "failed") { QuietNote(stringResource(R.string.profile_failed), onRetry = vm::refresh) }
-                tab == ProfileTab.About -> if (ui.loading && ui.profile == null) item(key = "loading") { Loading() } else about(ui)
+                tab == ProfileTab.About -> if (ui.loading && ui.profile == null) item(key = "loading") { Loading() } else about(ui, vm.loggedIn)
                 tab == ProfileTab.Suggestions -> suggestions(vm)
                 // Twitch lists these to accounts only.
                 !vm.loggedIn -> item(key = "logIn") { GuestLoginCard(stringResource(R.string.profile_media_guest), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
@@ -234,7 +234,7 @@ private fun LiveNow(viewers: Int, game: String?, title: String?) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-private fun LazyListScope.about(ui: ProfileUi) {
+private fun LazyListScope.about(ui: ProfileUi, loggedIn: Boolean) {
     val p = ui.profile
     item(key = "bio") {
         Section(stringResource(R.string.profile_about_title, ui.displayName)) {
@@ -256,12 +256,12 @@ private fun LazyListScope.about(ui: ProfileUi) {
             }
         }
     }
-    item(key = "schedule") { Schedule(ui.schedule) }
+    item(key = "schedule") { Schedule(ui.schedule, guest = !loggedIn) }
     items(p?.panels.orEmpty().withIndex().toList(), key = { "panel:" + it.index }) { (_, panel) -> Panel(panel) }
 }
 
 @Composable
-private fun Schedule(schedule: ChannelSchedule?) {
+private fun Schedule(schedule: ChannelSchedule?, guest: Boolean) {
     val context = LocalContext.current
     Section(stringResource(R.string.profile_schedule), stringResource(R.string.profile_schedule_tz)) {
         schedule?.vacation?.endTime?.let(::epochMillis)?.takeIf { it > System.currentTimeMillis() }?.let {
@@ -269,7 +269,7 @@ private fun Schedule(schedule: ChannelSchedule?) {
         }
         val segments = schedule?.segments.orEmpty()
         if (segments.isEmpty()) {
-            Text(stringResource(R.string.profile_schedule_none), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(if (guest) R.string.profile_schedule_guest else R.string.profile_schedule_none), style = MaterialTheme.typography.bodyMedium)
         }
         segments.forEach { s ->
             val start = epochMillis(s.startTime) ?: return@forEach

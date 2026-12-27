@@ -186,9 +186,14 @@ class BackupViewModel @Inject constructor(
 
 /** Settings › Backup & restore (backup/SettingsBackup.kt). */
 internal fun LazyListScope.backupSettings() {
-    item { BackupSection() }
-    item { FolderSection() }
-    item { CopiesSection() }
+    // One item: a list drops what is scrolled off, and with the first part went the question that a tap on a copy asks.
+    item {
+        Column {
+            BackupSection()
+            FolderSection()
+            CopiesSection()
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -33,7 +33,7 @@ Screens were drawn in Robolectric. Nothing ran on a phone or with a login.
 
 ## To check on a phone
 - [ ] The strip shows the same level and gifts left as Twitch's app, and moves when someone gifts.
-- [ ] × closes one page only; it stays closed after leaving the channel.
+- [x] × closes one page only; it stays closed after leaving the channel.
 - [ ] Extensions: a panel draws, scrolls and takes text with the keyboard open; "Reload" works; closing it stops its sound.
 - [ ] twitch.tv login: an extension's follow and "share who I am" ask first, and then work. A small Bits product, if you want to try one.
 - [ ] A hype train: kind, time and rewards match Twitch's.

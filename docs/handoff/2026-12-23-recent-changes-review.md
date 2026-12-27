@@ -16,7 +16,7 @@ A review of everything merged after the whole-app clean-up (#71, #72, #73). Five
   the page names the site.
 
 ## To check on a phone
-- [ ] Streak reminder › Lurk, with the app closed and open: the stream starts muted, as a lurk.
+- [x] Streak reminder › Lurk, with the app closed and open: the stream starts muted, as a lurk.
 - [ ] Subscribe up to the bank's check: it stays in the app.
 - [ ] Get Bits up to PayPal's page: it stays in the app.
 - [ ] Following › Activity in flight mode after the follows have loaded: an error with Try again.

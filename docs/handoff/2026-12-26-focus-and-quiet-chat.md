@@ -26,8 +26,8 @@ The swipes were simulated on the real screen parts in Robolectric. Nothing ran o
 - New texts are English only, as usual.
 
 ## To check on a phone
-- [ ] Swipe up on the video: a short swipe takes the info, a long one the event bars too. The first step is easy to hit.
-- [ ] Swipe up on an event bar; turning its pages sideways and × still work.
-- [ ] A tall poll scrolls in landscape.
-- [ ] Gear › Focus on and off, in portrait and landscape. Lurk, stream switcher and support mode come back.
-- [ ] Opening a channel writes nothing into chat; flight mode on and off does.
+- [x] Swipe up on the video: a short swipe takes the info, a long one the event bars too. The first step is easy to hit.
+- [x] Swipe up on an event bar; turning its pages sideways and × still work.
+- [x] A tall poll scrolls in landscape.
+- [x] Gear › Focus on and off, in portrait and landscape. Lurk, stream switcher and support mode come back.
+- [x] Opening a channel writes nothing into chat; flight mode on and off does.

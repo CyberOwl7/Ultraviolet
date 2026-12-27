@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.settings.AppearanceSettings
 import app.ultraviolet.chat.BackgroundChat
@@ -117,7 +118,9 @@ class MainActivity : ComponentActivity() {
                 // black strip the status bar's are light in both.
                 val dark = MaterialTheme.colorScheme.isDark
                 val lightStatusIcons = dark || screensOverBlack > 0
-                LaunchedEffect(dark, lightStatusIcons) {
+                // Also after a turn: the activity library then sets the icons again for the phone's light or dark, not the app's.
+                val configuration = LocalConfiguration.current
+                LaunchedEffect(dark, lightStatusIcons, configuration) {
                     enableEdgeToEdge(
                         statusBarStyle = if (lightStatusIcons) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
                         navigationBarStyle = if (dark) SystemBarStyle.dark(DARK_SCRIM) else SystemBarStyle.light(LIGHT_SCRIM, DARK_SCRIM),

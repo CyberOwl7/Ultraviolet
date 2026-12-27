@@ -3918,4 +3918,13 @@
     <string name="whispers_not_logged_in">Zaloguj się, aby szeptać</string>
     <string name="whispers_send_failed">Szept nie został wysłany</string>
     <string name="whispers_card_action">Szept</string>
+    <string name="widget_title">Teraz na żywo</string>
+    <string name="widget_description">Obserwowane i zapisane kanały, które są na żywo, od najchętniej oglądanych. Dotknij kanału, aby go obejrzeć.</string>
+    <string name="widget_refresh">Odśwież</string>
+    <string name="widget_loading">Wczytywanie…</string>
+    <string name="widget_nobody_live">Żaden obserwowany ani zapisany kanał nie jest na żywo.</string>
+    <string name="widget_failed">Nie udało się sprawdzić, kto jest na żywo. Dotknij ⟳, aby spróbować ponownie.</string>
+    <string name="shortcut_watch">Oglądaj: %1$s</string>
+    <string name="player_closed">Zamknięto stream.</string>
+    <string name="profile_schedule_guest">Zaloguj się, aby zobaczyć zaplanowane streamy.</string>
 </resources>

@@ -22,6 +22,7 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
+import androidx.work.ExistingWorkPolicy
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.playback.RestoredSound
@@ -114,6 +115,10 @@ class VideoDownloads @Inject constructor(
                     if (finalException != null) DebugLog.warn("downloads", "Download stopped (${finalException.javaClass.simpleName})")
                     refresh()
                     if (download.state == Download.STATE_COMPLETED) keepIndex()
+                }
+                // Planned now, not when the service stops: Android may end the app while a download waits.
+                override fun onWaitingForRequirementsChanged(manager: DownloadManager, waitingForRequirements: Boolean) {
+                    if (waitingForRequirements && !DownloadResumeWorker.running) DownloadResumeWorker.schedule(context, manager.requirements, ExistingWorkPolicy.REPLACE)
                 }
                 override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
                     refresh()

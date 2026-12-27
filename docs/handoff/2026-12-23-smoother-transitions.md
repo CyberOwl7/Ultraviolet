@@ -31,8 +31,8 @@ nothing has run on a device.
 - [ ] Home: scroll up and down quickly; the bars follow without a hitch. Taps where a hidden bar was reach the list.
 - [ ] A stream with polls or a pin on top: open and close the keyboard. The info folds with it, the chat doesn't jump.
 - [ ] Type a few words with emote suggestions on, and an "@name"; tap one while it shows.
-- [ ] Reply to a message and cancel it, in a stream's chat and in the multi-view's.
+- [x] Reply to a message and cancel it, in a stream's chat and in the multi-view's.
 - [ ] Open a stream: one spinner until the picture. An ad break with the controls going and coming; picture-in-picture in one.
 - [ ] Multi-view with four streams: open and close the chat, all three layouts, "Make main", both orientations. No black flash.
-- [ ] A channel you moderate: a timeout shows once, in the mod log's words. One you don't: with its length.
+- [x] A channel you moderate: a timeout shows once, in the mod log's words. One you don't: with its length.
 - [ ] Cold start: no spinner before Following.

@@ -37,6 +37,7 @@ class DownloadResumeWorker @AssistedInject constructor(
         if (VideoDownloadService.running || !downloads.unfinished()) return@withContext Result.success()
         DebugLog.log("downloads", "Going on with downloads in the background")
         val manager = downloads.manager
+        running = true
         manager.resumeDownloads()
         try {
             while (downloads.unfinished()) {
@@ -48,6 +49,7 @@ class DownloadResumeWorker @AssistedInject constructor(
                 delay(CHECK_MS)
             }
         } finally {
+            running = false
             // Out of time (the job comes again): the process may be frozen now, which would fail what is loading.
             if (!VideoDownloadService.running && !appOnScreen()) manager.pauseDownloads()
         }
@@ -57,6 +59,10 @@ class DownloadResumeWorker @AssistedInject constructor(
     companion object {
         private const val WORK = "resume_downloads"
         private const val CHECK_MS = 5_000L
+
+        /** The job is loading downloads: planning it anew would stop it, and it does so itself when the network goes. Main thread. */
+        internal var running = false
+            private set
 
         /** Once a network that meets [requirements] is there. */
         fun schedule(context: Context, requirements: Requirements, policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {

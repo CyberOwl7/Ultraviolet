@@ -158,7 +158,7 @@ fun FollowingPage(
         }
     }
     PullToRefreshBox(
-        isRefreshing = state.refreshing,
+        isRefreshing = state.refreshing && !state.firstLoad,
         onRefresh = { Thumbnails.refresh(); vm.refresh(force = true) },
         modifier = Modifier.fillMaxSize(),
     ) {

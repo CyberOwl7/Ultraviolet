@@ -3801,4 +3801,13 @@
     <string name="whispers_not_logged_in">Connectez-vous pour chuchoter</string>
     <string name="whispers_send_failed">Le chuchotement n\'a pas été envoyé</string>
     <string name="whispers_card_action">Chuchotement</string>
+    <string name="widget_title">En live maintenant</string>
+    <string name="widget_description">Les chaînes suivies ou enregistrées qui sont en live, les plus regardées d’abord. Touchez-en une pour la regarder.</string>
+    <string name="widget_refresh">Actualiser</string>
+    <string name="widget_loading">Chargement…</string>
+    <string name="widget_nobody_live">Aucune chaîne suivie ou enregistrée n’est en live.</string>
+    <string name="widget_failed">Impossible de vérifier qui est en live. Touchez ⟳ pour réessayer.</string>
+    <string name="shortcut_watch">Regarder %1$s</string>
+    <string name="player_closed">Vous avez fermé le stream.</string>
+    <string name="profile_schedule_guest">Connectez-vous pour voir les streams prévus.</string>
 </resources>

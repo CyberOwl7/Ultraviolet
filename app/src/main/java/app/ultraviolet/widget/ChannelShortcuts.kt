@@ -1,17 +1,20 @@
 package app.ultraviolet.widget
 
 import android.content.Context
+import android.os.PersistableBundle
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.notify.appLinkIntent
 import app.ultraviolet.playback.NowPlaying
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -34,19 +37,37 @@ class ChannelShortcuts @Inject constructor(
                 runCatching { push(c.login, c.displayName) }
             }
         }
+        // Android keeps the texts as they were when a shortcut was made.
+        scope.launch {
+            AppLanguage.changes.drop(1).collect { runCatching { rename() } }
+        }
+    }
+
+    private fun rename() {
+        val renamed = ShortcutManagerCompat.getDynamicShortcuts(context).mapNotNull { s ->
+            val login = s.id.removePrefix(ID).takeIf { it != s.id } ?: return@mapNotNull null
+            shortcut(login, s.extras?.getString(NAME) ?: return@mapNotNull null)
+        }
+        ShortcutManagerCompat.updateShortcuts(context, renamed)
     }
 
     private fun push(login: String, name: String) {
-        val shortcut = ShortcutInfoCompat.Builder(context, "channel:$login")
+        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut(login, name))
+    }
+
+    private fun shortcut(login: String, name: String): ShortcutInfoCompat =
+        ShortcutInfoCompat.Builder(context, ID + login)
             .setShortLabel(name.take(SHORT_LABEL))
             .setLongLabel(context.getString(R.string.shortcut_watch, name))
             .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
             .setIntent(appLinkIntent(context, twitchChannelUrl(login)))
+            .setExtras(PersistableBundle().apply { putString(NAME, name) })
             .build()
-        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
-    }
 
     private companion object {
         const val SHORT_LABEL = 10
+        const val ID = "channel:"
+        /** The channel's whole name, for [rename]. */
+        const val NAME = "name"
     }
 }

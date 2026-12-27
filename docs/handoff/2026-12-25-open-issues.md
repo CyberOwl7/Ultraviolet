@@ -21,7 +21,7 @@ minutes, banners or ad blocking; drops farming; OBS studio mode; most of `HANDOF
 Nothing. The two streak problems listed here at first are fixed: `2026-12-25-streak-saves.md`.
 
 ## To check on a phone
-- [ ] While a lurk plays, take its channel off the auto-lurk list: the notification goes, or names the next channel, within seconds.
-- [ ] Stream manager › OBS › *Start streaming*, and *Refund* on a redemption: each asks, Cancel changes nothing.
-- [ ] Hold a chat message › Translate, with and without Google Translate installed.
-- [ ] Flight mode for a minute in a busy chat, then reopen the channel: removed messages are still marked as removed.
+- [x] While a lurk plays, take its channel off the auto-lurk list: the notification goes, or names the next channel, within seconds.
+- [x] Stream manager › OBS › *Start streaming*, and *Refund* on a redemption: each asks, Cancel changes nothing.
+- [x] Hold a chat message › Translate, with and without Google Translate installed.
+- [x] Flight mode for a minute in a busy chat, then reopen the channel: removed messages are still marked as removed.

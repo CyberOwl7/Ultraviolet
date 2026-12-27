@@ -35,6 +35,6 @@ Italian, Japanese, Korean, Polish, Russian, Spanish, Swedish, Turkish and Ukrain
 
 ## To check on a phone
 
-- [ ] Settings › Appearance › Language: another language, then back to the phone's; the same in Android's settings (13+)
+- [x] Settings › Appearance › Language: another language, then back to the phone's; the same in Android's settings (13+)
 - [ ] The go-live notification, the widget and the launcher shortcuts after changing the language
 - [ ] A signed-in evening in your own language: anything odd, cut off or still English

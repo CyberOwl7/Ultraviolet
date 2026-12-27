@@ -23,8 +23,8 @@ Parts of past videos that Twitch muted play with their sound where Twitch still 
 ## To check on a phone
 - [ ] A past video with muted parts from a stream that ended a few hours ago (the seek bar on twitch.tv shows them in red):
       the parts have sound, and picture and sound stay in step at their edges.
-- [ ] One from two days ago: mostly silent there, with "Twitch muted this part" for a moment and along with the controls.
-- [ ] Seek into and out of such a part, and change the quality in one.
-- [ ] Save a video soon after the stream, turn the network off, play a muted part.
-- [ ] Settings › Playback › Past videos: switched off, muted parts are silent as before.
+- [x] One from two days ago: mostly silent there, with "Twitch muted this part" for a moment and along with the controls.
+- [x] Seek into and out of such a part, and change the quality in one.
+- [x] Save a video soon after the stream, turn the network off, play a muted part.
+- [x] Settings › Playback › Past videos: switched off, muted parts are silent as before.
 - [ ] Block ads on, logged out and logged in: breaks are still skipped.
