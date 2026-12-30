@@ -13,4 +13,10 @@
         <item quantity="other">Slow mode: you can write again in %1$d seconds</item>
     </plurals>
     <string name="sent_messages">Messages you sent</string>
+
+    <!-- Before the same message goes out twice -->
+    <string name="send_again_title">Send the same message again?</string>
+    <string name="send_again_text">You just sent this: “%1$s”</string>
+    <string name="send_again_unclear">This may already have been sent, but Twitch didn\'t confirm it: “%1$s”</string>
+    <string name="send_again">Send again</string>
 </resources>

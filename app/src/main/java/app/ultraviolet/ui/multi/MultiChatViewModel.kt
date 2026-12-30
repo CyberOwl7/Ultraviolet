@@ -10,6 +10,8 @@ import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
 import app.ultraviolet.chat.ChatSource
 import app.ultraviolet.chat.HeldChat
+import app.ultraviolet.chat.SendGuard
+import app.ultraviolet.chat.isSaid
 import app.ultraviolet.chat.waitsForVideo
 import app.ultraviolet.emotes.ChatEmotes
 import app.ultraviolet.language.AppTexts
@@ -101,6 +103,7 @@ class MultiChatViewModel @Inject constructor(
     private val modRoles: app.ultraviolet.mod.ModRoles,
     private val slowModes: app.ultraviolet.chat.SlowModes,
     private val sentMessages: app.ultraviolet.chat.SentMessages,
+    private val sendGuard: app.ultraviolet.chat.SendGuard,
     eventPrefs: app.ultraviolet.events.EventPrefs,
     playbackSettings: app.ultraviolet.settings.PlaybackSettings,
     private val eventRooms: app.ultraviolet.ui.events.EventsRooms,
@@ -355,7 +358,7 @@ class MultiChatViewModel @Inject constructor(
     /** The multi-view channel (login) [message] was written in, or null when it isn't one of them any more. */
     fun loginOf(message: ChatMessage): String? = _rooms.value.firstOrNull { it.tag?.id == message.channelId }?.login
 
-    /** Asked before a moderator command typed into the chat box does anything. */
+    /** Asked before a moderator command typed into the chat box does anything, and before a message goes out twice. */
     val commandQuestions = app.ultraviolet.ui.mod.CommandQuestions()
 
     /**
@@ -368,6 +371,11 @@ class MultiChatViewModel @Inject constructor(
         val user = connected[login]?.user ?: return false
         if (trimmed.isEmpty()) return false
         val parent = _replyTo.value?.takeIf { it.channelId == user.id }?.id
+        if (!isSaid(trimmed)) return deliver(trimmed, me.userId, user, parent, null)
+        return sendGuard.send(user.id, trimmed, parent, commandQuestions::ask) { deliver(trimmed, me.userId, user, parent, it) }
+    }
+
+    private suspend fun deliver(trimmed: String, myId: String, user: User, parent: String?, attempt: SendGuard.Attempt?): Boolean {
         app.ultraviolet.chat.MeCommand.body(trimmed)?.let { body ->
             val problem = if (body.isEmpty()) AppTexts.get(R.string.line_me_usage) else meCommand.send(user.login, body, parent)
             if (problem != null) {
@@ -388,7 +396,7 @@ class MultiChatViewModel @Inject constructor(
             return reply.ok
         }
         return catching {
-            val result = withContext(Dispatchers.IO) { repository.send(user.id, me.userId, trimmed, parent) }
+            val result = withContext(Dispatchers.IO) { repository.send(user.id, myId, trimmed, parent) }
             if (result.isSent) {
                 slowModes.sent(user.id)
                 sentMessages.add(trimmed)
@@ -399,6 +407,7 @@ class MultiChatViewModel @Inject constructor(
             }
             result.isSent
         }.orElse { e ->
+            attempt?.failed(e)
             note(AppTexts.get(R.string.line_not_sent_to, user.displayName, e.message.orEmpty()), important = true)
             false
         }

@@ -8,10 +8,15 @@ import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.twitch.auth.Scopes
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.IrcActionSender
+import app.ultraviolet.twitch.moderation.ChatCommands
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.text.CoreText
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** Whether [text] puts words into chat: a message, a /me or an announcement, not a command that does something else. */
+fun isSaid(text: String): Boolean =
+    MeCommand.body(text) != null || !ChatCommands.isCommand(text) || text.startsWith("/announce", ignoreCase = true)
 
 /**
  * Twitch's /me: the message is sent as an action over chat IRC (the API can't send one), as anyone (viewer or mod).
