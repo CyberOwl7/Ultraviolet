@@ -183,7 +183,7 @@ suspend fun HelixClient.sendAnnouncement(broadcasterId: String, moderatorId: Str
         put("message", message.take(500))
         color?.let { put("color", it) }
     }
-    sendRaw("POST", "chat/announcements", body.toBody()) { ids(broadcasterId, moderatorId) }
+    sendRaw("POST", "chat/announcements", body.toBody().once()) { ids(broadcasterId, moderatorId) }
 }
 
 // ---- People --------------------------------------------------------------------------------------------------

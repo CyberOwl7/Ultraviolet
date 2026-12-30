@@ -56,6 +56,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.ui.mod.CommandQuestionDialog
+import app.ultraviolet.ui.mod.CommandQuestions
 import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
@@ -75,6 +77,9 @@ import android.text.format.DateUtils
 
 @HiltViewModel
 class WhispersViewModel @Inject constructor(val whispers: Whispers, private val helix: HelixClient) : ViewModel() {
+    /** Asked before the same whisper goes out twice. */
+    val questions = CommandQuestions()
+
     /** A new conversation by login: the user, or null when there's no such user. */
     suspend fun find(login: String): User? =
         catching { helix.getUsers(logins = listOf(login.trim().removePrefix("@").lowercase())).firstOrNull() }.getOrNull()
@@ -244,6 +249,7 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String, 
             }
         }
     }
+    CommandQuestionDialog(vm.questions)
     problem?.let {
         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
     }
@@ -259,12 +265,21 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String, 
         IconButton(
             enabled = text.isNotBlank() && !sending,
             onClick = {
+                // Looked at here too: a second tap can come before the button is drawn as off.
                 val toSend = text.trim()
-                sending = true
-                scope.launch {
-                    val error = vm.whispers.send(userId, toSend)
-                    sending = false
-                    if (error == null) text = "" else problem = error
+                if (!sending && toSend.isNotEmpty()) {
+                    sending = true
+                    scope.launch {
+                        try {
+                            when (val result = vm.whispers.send(userId, toSend, vm.questions::ask)) {
+                                Whispers.SendResult.Sent -> text = ""
+                                Whispers.SendResult.Kept -> Unit
+                                is Whispers.SendResult.Failed -> problem = result.reason
+                            }
+                        } finally {
+                            sending = false
+                        }
+                    }
                 }
             },
         ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.whispers_send)) }

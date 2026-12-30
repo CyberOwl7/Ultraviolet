@@ -268,6 +268,8 @@ of its usual 2,000 lines (up to 8,000 more).
   much, with a note over it and *Show now*. Never where you moderate, and your own messages and notes aren't held.
 - **Slow mode and sent messages** (`ui/channel/SendButton.kt`): the send button counts down until you can write again;
   with nothing typed it brings back one of your last 20 messages (in memory only; up and down on a keyboard).
+- **No accidental doubles** (`chat/SendGuard.kt`): the same message twice in a row to the same chat within 30 s is only sent after
+  a question; also `/me`, announcements, multi-view and whispers, and when the first try may have arrived despite an error.
 - **Shared Chat:** messages from the other channels carry their source channel, message ID and badges
   (EventSub `source_*`, IRC `source-room-id`/`source-id`/`source-badges`); they are marked with that channel and
   use its badges; deletions naming the source message apply. The banner's channel list comes from Helix
