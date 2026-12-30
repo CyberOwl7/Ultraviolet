@@ -27,7 +27,7 @@
 
     <!-- Settings -->
     <string name="settings_follow_raids">Follow raids automatically</string>
-    <string name="settings_follow_raids_summary">When the channel you\'re watching raids another, open that channel by itself (the stream goes to the mini player or stops, as when you open any channel). Off: a banner offers \"Go now\"</string>
+    <string name="settings_follow_raids_summary">When the channel you\'re watching raids another, open that channel by itself (the stream goes to the mini player or stops, as when you open any channel). Lurks go along too, also in the background. Off: a banner offers \"Go now\"</string>
     <string name="settings_clip_previews">Clip previews</string>
     <string name="settings_clip_previews_summary">A small card with thumbnail, title and length under messages that link a Twitch clip (looked up on Twitch only while this is on)</string>
 

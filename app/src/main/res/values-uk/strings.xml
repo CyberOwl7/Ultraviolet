@@ -1854,7 +1854,7 @@
     <string name="live_extras_clip_views">Перегляди: %1$s</string>
     <string name="live_extras_clip_open">Відкрити кліп «%1$s»</string>
     <string name="settings_follow_raids">Автоматично йти за рейдами</string>
-    <string name="settings_follow_raids_summary">Коли канал, який ви дивитеся, проводить рейд, його ціль відкривається сама (стрим переходить у мініплеєр або зупиняється, як під час відкриття будь-якого каналу). Вимкнено: банер пропонує «Перейти»</string>
+    <string name="settings_follow_raids_summary">Коли канал, який ви дивитеся, проводить рейд, його ціль відкривається сама (стрим переходить у мініплеєр або зупиняється, як під час відкриття будь-якого каналу). Lurk теж переходить, навіть у фоні. Вимкнено: банер пропонує «Перейти»</string>
     <string name="settings_clip_previews">Попередній перегляд кліпів</string>
     <string name="settings_clip_previews_summary">Невелика картка з картинкою, назвою й тривалістю під повідомленнями з посиланням на кліп Twitch (запит до Twitch іде, лише поки це ввімкнено)</string>
     <string name="live_extras_gifted_here">Подаровано підписок тут: %1$s</string>

@@ -23,6 +23,18 @@ class LurkPlanTest {
         assertEquals("known", LurkPlan.pick(listOf(c("unknown", 0, true, streak = true), c("known", 900, true, streak = true)))?.candidate?.channelId)
     }
 
+    @Test fun `a raid gone along with`() {
+        assertEquals(LurkPurpose.Raid, LurkPlan.afterRaid(LurkPurpose.Streak))
+        assertEquals(LurkPurpose.Raid, LurkPlan.afterRaid(LurkPurpose.Raid))
+        assertEquals(LurkPurpose.User, LurkPlan.afterRaid(LurkPurpose.User))
+        assertNull(LurkPlan.afterRaid(LurkPurpose.Drops))
+        assertTrue(LurkPlan.replaces(LurkPick(c("a", 1, true, streak = true), LurkPurpose.Streak), "r", LurkPurpose.Raid))
+        assertFalse(LurkPlan.replaces(LurkPick(c("a", 1, false, lurk = true), LurkPurpose.Balance), "r", LurkPurpose.Raid))
+        // The user's own lurk may take its place.
+        val slot = LurkPlan.slotForUser("x", listOf(RunningLurk("s", LurkPurpose.Streak), RunningLurk("r", LurkPurpose.Raid)), 0)
+        assertEquals(LurkSlot.Replace(listOf("r")), slot)
+    }
+
     @Test fun `then the auto-lurk list by turns, never a channel only on the streak list`() {
         val pick = LurkPlan.pick(listOf(c("streakOnly", 1, false, streak = true), c("a", 100, false, lurk = true, lurked = 40), c("b", 200, false, lurk = true, lurked = 10)))
         assertEquals(LurkPick(c("b", 200, false, lurk = true, lurked = 10), LurkPurpose.Balance), pick)

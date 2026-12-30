@@ -2,9 +2,10 @@ package app.ultraviolet.streaks
 
 /**
  * Why the background lurk plays a stream: to keep its watch streak (until watched), for watch time by turns, to
- * earn a drops campaign's drops (DropFarm), or because the user asked for this stream (a go-live notification's Lurk).
+ * earn a drops campaign's drops (DropFarm), because the user asked for this stream (a go-live notification's Lurk), or
+ * because the channel lurked before raided this one (Settings › Live events › Follow raids).
  */
-enum class LurkPurpose { Streak, Balance, Drops, User }
+enum class LurkPurpose { Streak, Balance, Drops, User, Raid }
 
 /**
  * A live stream the background lurk could play: [channelId]'s [streamId], started at [startedAtMillis] (0: not
@@ -77,8 +78,8 @@ object LurkPlan {
         pick.candidate.channelId != activeChannelId && when (activePurpose) {
             // The user's own choice plays until they stop it.
             LurkPurpose.Streak, LurkPurpose.User -> false
-            // A drops lurk gives way to a streak only.
-            LurkPurpose.Drops -> pick.purpose == LurkPurpose.Streak
+            // A drops lurk and a raid gone along with give way to a streak only.
+            LurkPurpose.Drops, LurkPurpose.Raid -> pick.purpose == LurkPurpose.Streak
             LurkPurpose.Balance -> pick.purpose == LurkPurpose.Streak || pick.purpose == LurkPurpose.Drops ||
                 (pick.candidate.priority && !activePriority)
         }
@@ -91,8 +92,18 @@ object LurkPlan {
     fun stillPicked(purpose: LurkPurpose, streakListed: Boolean, lurkListed: Boolean, creator: Boolean, turns: Boolean = true): Boolean = when (purpose) {
         LurkPurpose.Streak -> streakListed || lurkListed || creator
         LurkPurpose.Balance -> (lurkListed || creator) && turns
-        // Not picked from the lists: Drops › Farm drops and the user's own Lurk have their own end.
-        LurkPurpose.Drops, LurkPurpose.User -> true
+        // Not picked from the lists: Drops › Farm drops, the user's own Lurk and a raid have their own end.
+        LurkPurpose.Drops, LurkPurpose.User, LurkPurpose.Raid -> true
+    }
+
+    /**
+     * What the lurk in a raided channel is for when the one raiding was lurked for [purpose]: the user's own goes on as
+     * theirs, any other plays for the time of a turn. Null: not followed, as a drops lurk is there for its campaign.
+     */
+    fun afterRaid(purpose: LurkPurpose): LurkPurpose? = when (purpose) {
+        LurkPurpose.User -> LurkPurpose.User
+        LurkPurpose.Drops -> null
+        LurkPurpose.Streak, LurkPurpose.Balance, LurkPurpose.Raid -> LurkPurpose.Raid
     }
 
     /**
@@ -123,7 +134,7 @@ object LurkPlan {
         return if (replace.isEmpty()) LurkSlot.Free else LurkSlot.Replace(replace.map { it.channelId })
     }
 
-    private val GIVES_WAY = listOf(LurkPurpose.Balance, LurkPurpose.Drops, LurkPurpose.Streak)
+    private val GIVES_WAY = listOf(LurkPurpose.Balance, LurkPurpose.Raid, LurkPurpose.Drops, LurkPurpose.Streak)
 
     /**
      * How many channels Twitch credits watch time to at once for one account: two (the limit that drop and channel

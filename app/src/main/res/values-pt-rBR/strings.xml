@@ -1788,7 +1788,7 @@
     <string name="live_extras_clip_views">%1$s visualizações</string>
     <string name="live_extras_clip_open">Abrir o clipe %1$s</string>
     <string name="settings_follow_raids">Seguir raids automaticamente</string>
-    <string name="settings_follow_raids_summary">Quando o canal que você vê faz raid em outro, abre esse canal sozinho (a live vai para o miniplayer ou para, como ao abrir qualquer canal). Desativado: um aviso oferece “Ir agora”</string>
+    <string name="settings_follow_raids_summary">Quando o canal que você vê faz raid em outro, abre esse canal sozinho (a live vai para o miniplayer ou para, como ao abrir qualquer canal). Os lurks também vão junto, até em segundo plano. Desativado: um aviso oferece “Ir agora”</string>
     <string name="settings_clip_previews">Prévia de clipes</string>
     <string name="settings_clip_previews_summary">Um pequeno cartão com miniatura, título e duração abaixo das mensagens com link para um clipe da Twitch (consultado na Twitch só enquanto isto estiver ativado)</string>
     <string name="live_extras_gifted_here">Deu %1$s subs de presente aqui</string>

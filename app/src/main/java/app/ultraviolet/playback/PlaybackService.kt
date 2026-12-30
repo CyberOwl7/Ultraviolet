@@ -96,6 +96,7 @@ class PlaybackService : MediaSessionService() {
     @Inject lateinit var adBlocker: AdBlocker
     @Inject lateinit var http: OkHttpClient
     @Inject lateinit var nowPlaying: NowPlaying
+    @Inject lateinit var awayRaids: AwayRaids
     @Inject lateinit var playbackSettings: PlaybackSettings
     @Inject lateinit var clock: ServerClock
     @Inject lateinit var network: NetworkMonitor
@@ -226,6 +227,7 @@ class PlaybackService : MediaSessionService() {
         scope.launch { followChoices() }
         scope.launch { followDataSaver() }
         scope.launch { followNotificationPicture() }
+        scope.launch { awayRaids.follow { host } }
         // The buttons' names, in the new language.
         scope.launch { AppLanguage.changes.drop(1).collect { buttonsShown = null; showMediaButtons() } }
         scope.launch {

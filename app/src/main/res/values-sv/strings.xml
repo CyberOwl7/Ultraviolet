@@ -1722,7 +1722,7 @@
     <string name="live_extras_clip_views">%1$s visningar</string>
     <string name="live_extras_clip_open">Öppna klippet %1$s</string>
     <string name="settings_follow_raids">Följ raider automatiskt</string>
-    <string name="settings_follow_raids_summary">När kanalen du tittar på raidar en annan öppnas den av sig själv (sändningen går till minispelaren eller stoppas, precis som när du öppnar en kanal). Av: en ruta erbjuder ”Gå dit nu”</string>
+    <string name="settings_follow_raids_summary">När kanalen du tittar på raidar en annan öppnas den av sig själv (sändningen går till minispelaren eller stoppas, precis som när du öppnar en kanal). Lurkar följer också med, även i bakgrunden. Av: en ruta erbjuder ”Gå dit nu”</string>
     <string name="settings_clip_previews">Förhandsvisning av klipp</string>
     <string name="settings_clip_previews_summary">Ett litet kort med miniatyrbild, titel och längd under meddelanden som länkar till ett Twitch-klipp (slås upp på Twitch bara när detta är på)</string>
     <string name="live_extras_gifted_here">Har gett bort %1$s prenumerationer här</string>
