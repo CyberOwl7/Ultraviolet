@@ -65,7 +65,12 @@ data class StreakPrefs(
     val autoSave: Boolean = false,
     /** The auto-lurk list: channels lurked in the background by turns while auto-lurk is on (see LurkPlan). */
     val lurkChannels: List<StreakChannel> = emptyList(),
+    /** Lurk priorities set by the user, in percent by channel ID (see [lurkPercent]). */
+    val lurkPercents: Map<String, Int> = emptyMap(),
 ) {
+    /** [channelId]'s share of the lurking time by turns, against the other channels' (LurkPlan). */
+    fun lurkPercent(channelId: String): Int = lurkPercents[channelId] ?: LurkPlan.DEFAULT_PERCENT
+
     /** Every channel the check looks at: the watch streak list and the auto-lurk list (once each). */
     val allChannels: List<StreakChannel> get() = (channels + lurkChannels).distinctBy { it.id }
 }
@@ -90,6 +95,7 @@ class WatchStreaks @Inject constructor(
 ) {
     private val channelsKey = stringSetPreferencesKey("channels") // "id:login"
     private val lurkChannelsKey = stringSetPreferencesKey("lurk_channels") // "id:login"
+    private val lurkPercentsKey = stringSetPreferencesKey("lurk_percents") // "id:percent", only those changed from the default
     /** Streams the user stopped a background lurk in (from its notification): not lurked again. Latest few. */
     private val lurkStoppedKey = stringSetPreferencesKey("lurk_stopped")
     /** Streams left alone for a while after the user stopped their lurk ([RestingStreams]). */
@@ -142,11 +148,15 @@ class WatchStreaks @Inject constructor(
             showOnFeed = p[showOnFeedKey] ?: true,
             autoSave = p[autoSaveKey] ?: false,
             lurkChannels = listed(p[lurkChannelsKey]),
+            lurkPercents = percents(p[lurkPercentsKey]),
         )
     }.distinctUntilChanged()
 
     private fun listed(stored: Set<String>?): List<StreakChannel> =
         stored.channelLogins().map { (id, login) -> StreakChannel(id, login) }.sortedBy { it.login }
+
+    private fun percents(stored: Set<String>?): Map<String, Int> =
+        stored.channelLogins().mapNotNull { (id, percent) -> percent.toIntOrNull()?.let { id to it.coerceIn(0, 100) } }.toMap()
 
     fun isMarked(channelId: String): Flow<Boolean> = prefs.map { p -> p.channels.any { it.id == channelId } }.distinctUntilChanged()
 
@@ -176,9 +186,25 @@ class WatchStreaks @Inject constructor(
     suspend fun setLurkListed(channelId: String, login: String, on: Boolean) {
         context.watchStreaks.edit { p ->
             p[lurkChannelsKey] = p[lurkChannelsKey].withChannel(channelId, login.lowercase(), on)
-            if (!on) p.remove(lurkedKey(channelId))
+            if (!on) {
+                p.remove(lurkedKey(channelId))
+                p[lurkPercentsKey] = p[lurkPercentsKey].withChannel(channelId, "", on = false)
+            }
         }
         scheduleWorker()
+    }
+
+    /** Sets the lurk priority of [channelId], on the auto-lurk list, to [percent]. It counts from the next turn on. */
+    suspend fun setLurkPercent(channelId: String, percent: Int) {
+        var before = 0
+        context.watchStreaks.edit { p ->
+            before = percents(p[lurkPercentsKey])[channelId] ?: LurkPlan.DEFAULT_PERCENT
+            // Taken off the list in the meantime: nothing to keep.
+            if (listed(p[lurkChannelsKey]).none { it.id == channelId }) return@edit
+            p[lurkPercentsKey] = p[lurkPercentsKey].withChannel(channelId, percent.coerceIn(0, 100).toString(), on = percent != LurkPlan.DEFAULT_PERCENT)
+        }
+        // It got no turns until now: a lane may be free for it already.
+        if (before == 0 && percent > 0) StreakWorker.runSoon(context)
     }
 
     /** What a record stored as "streamId:value" says about [streamId]; null when there's none or it is another stream's. */

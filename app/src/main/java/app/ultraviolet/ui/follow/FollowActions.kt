@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.HeadsetOff
+import androidx.compose.material.icons.filled.Percent
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Workspaces
@@ -92,9 +93,14 @@ class FollowActionsViewModel @Inject constructor(
     private val streaks: app.ultraviolet.streaks.WatchStreaks,
     private val autoLurk: app.ultraviolet.streaks.AutoLurk,
 ) : ViewModel() {
-    /** The channels on the auto-lurk list. */
-    val lurkIds: StateFlow<Set<String>> = streaks.prefs.map { p -> p.lurkChannels.map { it.id }.toSet() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    /** The lurk priorities (percent) of the channels on the auto-lurk list, by channel ID. */
+    val lurkPercents: StateFlow<Map<String, Int>> = streaks.prefs.map { p -> p.lurkChannels.associate { it.id to p.lurkPercent(it.id) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    fun setLurkPercent(channel: ChannelRef, percent: Int) {
+        viewModelScope.launch { streaks.setLurkPercent(channel.id, percent) }
+    }
+
     private val _lurkListed = MutableStateFlow<LurkListed?>(null)
     /** A channel just put on the auto-lurk list or taken off it. */
     val lurkListed: StateFlow<LurkListed?> = _lurkListed.asStateFlow()
@@ -208,6 +214,8 @@ fun ChannelMenuItems(
     /** On the auto-lurk list (offered with an account only, as lurking needs one). */
     lurked: Boolean = false,
     onLurked: (Boolean) -> Unit = {},
+    /** Opens the channel's lurk priority; offered while it is on the auto-lurk list. */
+    onLurkPriority: () -> Unit = {},
     /** Null: no Groups entry (channels that aren't on the Following page). */
     onGroups: (() -> Unit)? = null,
 ) {
@@ -227,6 +235,7 @@ fun ChannelMenuItems(
             if (following == true) onUnfollowRequest() else onFollow()
         }
         MenuEntry(if (lurked) R.string.lurk_list_turn_off else R.string.lurk_list_turn_on, if (lurked) Icons.Default.HeadsetOff else Icons.Default.Headphones) { onDismiss(); onLurked(!lurked) }
+        if (lurked) MenuEntry(R.string.lurk_priority, Icons.Default.Percent) { onDismiss(); onLurkPriority() }
     }
     MenuEntry(if (saved) R.string.channel_unsave else R.string.channel_save, if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder) { onDismiss(); onSaved(!saved) }
     if (onGroups != null) MenuEntry(R.string.channel_groups, Icons.Default.Workspaces) { onDismiss(); onGroups() }

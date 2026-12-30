@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Watch streak, under the auto-lurk list, and a listed channel's menu -->
+    <string name="lurk_priority">Lurk priority</string>
+    <string name="lurk_priority_summary" formatted="false">Shares out the lurking time when more channels are live than can be lurked at once: a channel at 100% gets up to twice the time of one at 50%. Streams your streaks still need come first, whatever the percentage. At 0% a channel is lurked only until its stream counts for your streak.</string>
+    <!-- For screen readers: whose slider this is. %1$s: the channel -->
+    <string name="lurk_priority_of">Lurk priority of %1$s</string>
+    <string name="lurk_priority_percent">%1$d%%</string>
+    <!-- Instead of 0% -->
+    <string name="lurk_priority_streak_only">Streak only</string>
+</resources>

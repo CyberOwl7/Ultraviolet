@@ -40,6 +40,7 @@ class WatchStreakViewModel @Inject constructor(private val streaks: WatchStreaks
     fun setAutoSave(on: Boolean) = viewModelScope.launch { streaks.setAutoSave(on) }
     fun removeChannel(id: String, login: String) = viewModelScope.launch { streaks.setMarked(id, login, false) }
     fun removeLurkChannel(id: String, login: String) = viewModelScope.launch { streaks.setLurkListed(id, login, false) }
+    fun setLurkPercent(id: String, percent: Int) = viewModelScope.launch { streaks.setLurkPercent(id, percent) }
 }
 
 /**
@@ -81,7 +82,7 @@ private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
         }
         AutoLurkSettings()
         Label(stringResource(R.string.settings_lurk_list), stringResource(R.string.settings_lurk_list_summary))
-        ChannelChips(streaks.lurkChannels, R.string.settings_lurk_list_none, R.string.settings_lurk_list_remove, vm::removeLurkChannel)
+        LurkPriorityList(streaks, vm::setLurkPercent, vm::removeLurkChannel)
     }
 }
 
