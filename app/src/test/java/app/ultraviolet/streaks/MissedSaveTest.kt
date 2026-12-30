@@ -38,5 +38,10 @@ class MissedSaveTest {
         lanes.release("other") // not held: no effect
         assertEquals(2, lanes.size)
         assertTrue(BackgroundPlayer.SAVE_KEY in lanes)
+        // A raid followed: the lane goes on under the raided channel, never free in between.
+        assertFalse(lanes.handOver("lurk:b", BackgroundPlayer.SAVE_KEY))
+        assertFalse(lanes.handOver("lurk:a", "lurk:c")) // not held
+        assertTrue(lanes.handOver("lurk:b", "lurk:c"))
+        assertTrue("lurk:c" in lanes && "lurk:b" !in lanes && lanes.size == 2)
     }
 }

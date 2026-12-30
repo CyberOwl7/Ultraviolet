@@ -252,7 +252,8 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   anonymous. Anonymous topics OK: polls, predictions, hype train, pins, community points channel, raid,
   video-playback-by-id, stream-chat-room, sub gifts; `community-points-user-v1` needs auth. Initial state from
   website GQL (max 15 root aliases, `streams(first:)` ≤ 30). `recoveryUrl` unused (undocumented).
-- Raids: only outgoing (incoming are chat cards); follow once, within 60 s, never own channel or dismissed.
+- Raids: only outgoing (incoming are chat cards); follow once, within 60 s, never own channel or dismissed. On by default;
+  background lurks and the player out of sight follow too (`handoff/2026-12-30-raids-while-lurking.md`).
   `raid_cancel_v2` never seen (else the banner goes after 60 s silence). Stream-down plays out the buffer (≤ 30 s)
   then stops. Hermes viewer count wins over Helix for 2 min. Clip cards from link recognition + Helix/GQL, not
   `chat_rich_embed` (rare, live only, no duration). Gifted-sub totals from chat notices (Hermes has none).

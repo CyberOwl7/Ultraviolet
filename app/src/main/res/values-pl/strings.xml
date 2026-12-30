@@ -1854,7 +1854,7 @@
     <string name="live_extras_clip_views">Wyświetlenia: %1$s</string>
     <string name="live_extras_clip_open">Otwórz klip %1$s</string>
     <string name="settings_follow_raids">Automatycznie podążaj za rajdami</string>
-    <string name="settings_follow_raids_summary">Gdy oglądany kanał rajduje inny, otwiera go samodzielnie (stream trafia do miniodtwarzacza lub się zatrzymuje, jak przy otwarciu dowolnego kanału). Wyłączone: baner proponuje „Przejdź teraz”</string>
+    <string name="settings_follow_raids_summary">Gdy oglądany kanał rajduje inny, otwiera go samodzielnie (stream trafia do miniodtwarzacza lub się zatrzymuje, jak przy otwarciu dowolnego kanału). Lurki też podążają, także w tle. Wyłączone: baner proponuje „Przejdź teraz”</string>
     <string name="settings_clip_previews">Podgląd klipów</string>
     <string name="settings_clip_previews_summary">Mała karta z miniaturą, tytułem i długością pod wiadomościami z linkiem do klipu Twitcha (sprawdzanego na Twitchu tylko przy włączonej opcji)</string>
     <string name="live_extras_gifted_here">Podarowane tu suby: %1$s</string>

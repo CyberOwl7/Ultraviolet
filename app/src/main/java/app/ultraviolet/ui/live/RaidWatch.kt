@@ -1,11 +1,8 @@
-package app.ultraviolet.ui.multi
+package app.ultraviolet.ui.live
 
 import app.ultraviolet.twitch.live.Raid
 import app.ultraviolet.twitch.live.RaidEvent
 import app.ultraviolet.ui.chat.DismissedBanners
-import app.ultraviolet.ui.live.RaidUi
-import app.ultraviolet.ui.live.StreamLive
-import app.ultraviolet.ui.live.StreamLiveUi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -18,16 +15,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The [raids] out of a multi-view tile's channel, by the single stream's rules (StreamLive), until cancelled: [onShown]
- * with the one to show (null: none, or waved off), and while Settings › Live events › Follow raids is on ([follow]),
- * [onGoAlong] before it goes, so Twitch counts the viewer in (not while the tiles are out of sight), and [onFollow] with
- * the raided channel once it went. The user's own channel is never left for its raid.
+ * The [raids] out of a channel that plays without its own screen (a multi-view tile, a background lurk, the player while
+ * the app is out of sight), by the single stream's rules (StreamLive), until cancelled: [onShown] with the one to show
+ * (null: none, or waved off), and while Settings › Live events › Follow raids is on ([follow]), [onGoAlong] before it goes,
+ * so Twitch counts the viewer in (only while [present]: seen, or playing), and [onFollow] once per raid with the raided
+ * channel when it went. The user's own channel is never left for its raid.
  */
-internal suspend fun followTileRaids(
+internal suspend fun watchRaids(
     channelId: String,
     raids: Flow<RaidEvent>,
     follow: Flow<Boolean>,
-    inSight: Flow<Boolean>,
+    present: Flow<Boolean>,
     dismissed: DismissedBanners,
     ownChannel: () -> Boolean,
     onShown: (RaidUi?) -> Unit,
@@ -47,12 +45,14 @@ internal suspend fun followTileRaids(
             }
         }
     }
-    combine(state, dismissed.version, follow, inSight) { s, _, following, seen ->
+    val followed = HashSet<String>()
+    combine(state, dismissed.version, follow, present) { s, _, following, seen ->
         Triple(s.raid?.takeIf { it.key !in dismissed && it.raid.targetLogin.isNotBlank() }, following, seen)
     }.collect { (raid, following, seen) ->
         onShown(raid)
         if (raid != null && !raid.gone && following && seen && !ownChannel()) onGoAlong(raid.raid)
-        StreamLive.follow(raid, following, ownChannel(), dismissed = false, alreadyFollowed = null, now = now())?.let { onFollow(it.login) }
+        StreamLive.follow(raid, following, ownChannel(), dismissed = false, alreadyFollowed = null, now = now())
+            ?.takeIf { followed.add(it.raidId) }?.let { onFollow(it.login) }
     }
 }
 

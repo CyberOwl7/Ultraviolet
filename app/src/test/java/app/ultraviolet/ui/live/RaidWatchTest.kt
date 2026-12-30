@@ -1,10 +1,8 @@
-package app.ultraviolet.ui.multi
+package app.ultraviolet.ui.live
 
 import app.ultraviolet.twitch.live.Raid
 import app.ultraviolet.twitch.live.RaidEvent
 import app.ultraviolet.ui.chat.DismissedBanners
-import app.ultraviolet.ui.live.RaidUi
-import app.ultraviolet.ui.live.StreamLive
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class TileRaidsTest {
+class RaidWatchTest {
     private val raid = Raid("r1", "42", "7", "target", "Target", "", 10, createdAtMillis = 0, forceAfterSeconds = 90)
 
     private inner class Tile(private val scope: TestScope, follow: Boolean = false, seen: Boolean = true, own: Boolean = false) {
@@ -33,7 +31,7 @@ class TileRaidsTest {
 
         init {
             scope.backgroundScope.launch {
-                followTileRaids(
+                watchRaids(
                     "42", raids, this@Tile.follow, MutableStateFlow(seen), dismissed, { own }, { shown = it }, { along += it.id }, { went += it },
                     now = { scope.testScheduler.currentTime },
                 )
@@ -64,7 +62,11 @@ class TileRaidsTest {
         val tile = Tile(this, follow = true)
         tile.hear(RaidEvent.Update(raid))
         assertTrue("r1" in tile.along && tile.went.isEmpty())
-        tile.hear(RaidEvent.Go(raid))
+        // Twitch sends the go a few times, with the last viewer counts.
+        repeat(3) {
+            tile.hear(RaidEvent.Go(raid.copy(viewers = 11 + it)))
+            advanceTimeBy(1_000)
+        }
         assertEquals(listOf("target"), tile.went)
     }
 
