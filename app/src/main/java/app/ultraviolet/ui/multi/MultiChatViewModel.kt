@@ -391,6 +391,7 @@ class MultiChatViewModel @Inject constructor(
         if (app.ultraviolet.twitch.moderation.ChatCommands.isCommand(trimmed)) {
             // Moderator commands are API calls, not chat messages, as in a single stream's chat (ChannelViewModel.send).
             val reply = commands.run(user.id, user.displayName, trimmed, commandQuestions::ask) ?: return false
+            reply.cause?.let { attempt?.failed(it) }
             note("${user.displayName}: ${reply.text}", important = !reply.ok)
             if (reply.ok) sentMessages.add(trimmed)
             return reply.ok

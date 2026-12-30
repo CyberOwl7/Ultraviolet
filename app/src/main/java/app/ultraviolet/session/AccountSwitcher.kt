@@ -104,8 +104,10 @@ class AccountSwitcher @Inject constructor(
     }
 
     private suspend fun restart(prepare: () -> Unit) = session.undisturbed {
-        withContext(Dispatchers.IO) { prepare() }
-        withContext(Dispatchers.Main) { restartApp(context) }
+        tvLogin.undisturbed {
+            withContext(Dispatchers.IO) { prepare() }
+            withContext(Dispatchers.Main) { restartApp(context) }
+        }
     }
 
     /** Logs a parked account out and deletes what is kept of it here. */

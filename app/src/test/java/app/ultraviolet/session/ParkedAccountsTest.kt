@@ -194,6 +194,45 @@ class ParkedAccountsTest {
         assertEquals(listOf("1"), File(files, "accounts").list()!!.toList())
     }
 
+    /** The first account logged in anew, but its records couldn't be brought back: they are still parked. */
+    private fun recordsStillParked() {
+        two()
+        store("session", login to "login-1", lastUser to "1")
+        store("web_session", token to "web-1")
+        store("watch_streaks", notifyKept to true)
+        File(files, "watch_time.json").delete()
+        redeems().delete()
+    }
+
+    @Test fun `records still parked come back before their account is left`() {
+        recordsStillParked()
+        assertEquals(ParkedAccounts.Outcome.Switched, switchTo(null))
+        assertNull(ParkedAccounts.active(files))
+        assertEquals("streak-1", readPreferences(File(files, "accounts/1/datastore/watch_streaks.preferences_pb").readBytes())!![streak])
+        assertEquals("time-1", File(files, "accounts/1/watch_time.json").readText())
+        switchTo("1")
+        assertInUse("1")
+    }
+
+    @Test fun `records still parked outlive a switch that fails`() {
+        recordsStillParked()
+        assertEquals(ParkedAccounts.Outcome.Failed, switchTo("3"))
+        assertInUse("1")
+        assertTrue(parked.ids().isEmpty())
+    }
+
+    @Test fun `cut short after the copy was made, the copy isn't taken for older records`() {
+        two()
+        parked.request("1")
+        File(files, "accounts/2/datastore").mkdirs()
+        File(files, "accounts/2/datastore/watch_streaks.preferences_pb").writeBytes(writePreferences(mutablePreferencesOf(streak to "from the copy")))
+        File(files, "accounts/switch.json").writeText("""{"to":"1","copied":true}""")
+        assertEquals(ParkedAccounts.Outcome.Switched, parked.atStart())
+        assertInUse("1")
+        switchTo("2")
+        assertInUse("2")
+    }
+
     @Test fun `a store that can't be read is parked as it is`() {
         two()
         file("network").writeText("damaged")

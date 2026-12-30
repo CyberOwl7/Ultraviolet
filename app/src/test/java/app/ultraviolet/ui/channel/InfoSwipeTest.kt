@@ -9,8 +9,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 class InfoSwipeTest {
     private val fling = 1000f
@@ -136,6 +141,35 @@ class InfoSwipeTest {
         second.dragBy(-140f)
         second.settle(3000f, fling)
         assertEquals(listOf("bars true", "info false"), settled)
+    }
+
+    /** Frames in the test's own time. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private class Frames(private val test: TestScope) : MonotonicFrameClock {
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+            delay(16)
+            return onFrame(test.testScheduler.currentTime * 1_000_000)
+        }
+    }
+
+    @Test fun `a second swipe while the other part still settles doesn't leave it halfway`() = runTest {
+        val scope = CoroutineScope(coroutineContext + Frames(this))
+        val info = FoldState(scope, true) {}.also { it.range = 100f }
+        val bars = FoldState(scope, true) {}.also { it.range = 50f }
+        val drag = FoldDrag(info, bars, notch = 20f)
+        drag.start()
+        drag.dragBy(-130f)
+        drag.settle(-3000f, fling)
+        delay(20)
+        assertTrue("still settling", bars.fraction > 0f && bars.fraction < 1f)
+        // Back down before that is over, by the info only.
+        drag.start()
+        delay(40)
+        drag.dragBy(20f)
+        drag.settle(3000f, fling)
+        delay(3_000)
+        assertEquals(1f, info.fraction, 0f)
+        assertEquals("on to where it was going", 0f, bars.fraction, 0f)
     }
 
     @Test fun `how a part is when a channel opens`() {
