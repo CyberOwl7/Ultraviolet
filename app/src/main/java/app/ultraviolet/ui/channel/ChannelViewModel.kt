@@ -729,6 +729,7 @@ class ChannelViewModel @Inject constructor(
         if (ChatCommands.isCommand(trimmed)) {
             // Moderator commands (/ban, /timeout, /slow, ...) are API calls, not chat messages: see mod/ChatCommandRouter.
             val reply = commands.run(channel.id, channel.displayName, trimmed, commandQuestions::ask) ?: return false
+            reply.cause?.let { attempt?.failed(it) }
             system(reply.text, important = !reply.ok, action = reply.action)
             if (reply.ok) sentMessages.add(trimmed)
             return reply.ok

@@ -59,6 +59,8 @@ class TvLoginStore @Inject constructor(
     @Volatile private var userId: String? = null
     /** Held while the login is replaced or removed: a refresh can't store its token behind a logout. */
     private val changing = Mutex()
+    /** Held while the refresh token is exchanged, until the new one is stored. Before [changing], never the other way round. */
+    private val exchanging = Mutex()
 
     private val _login = MutableStateFlow<String?>(null)
     /** The account the TV login belongs to, or null. */
@@ -137,11 +139,15 @@ class TvLoginStore @Inject constructor(
     private suspend fun keepFresh() {
         while (true) {
             // A write that failed (storage full, keystore) is tried again the next time round.
-            catching { refreshIfDue() }.orElse { e -> DebugLog.warn(TAG, "TV login not checked (${e.javaClass.simpleName})") }
+            catching { exchanging.withLock { refreshIfDue() } }.orElse { e -> DebugLog.warn(TAG, "TV login not checked (${e.javaClass.simpleName})") }
             delay(CHECK_EVERY_MS)
         }
     }
 
+    /** Runs [block] while the refresh token isn't being exchanged, nor can be until it is done (as SessionStore.undisturbed). */
+    suspend fun <T> undisturbed(block: suspend () -> T): T = exchanging.withLock { block() }
+
+    /** Under [exchanging]. */
     private suspend fun refreshIfDue() {
         val p = store.data.first()
         val before = token ?: return

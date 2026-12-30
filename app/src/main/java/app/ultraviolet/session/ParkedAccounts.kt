@@ -38,6 +38,8 @@ class ParkedAccounts(private val filesDir: File) {
     private data class Switch(
         val to: String?,
         val ready: Boolean = false,
+        /** The folder of the account in use, if there is one, is a copy made for this switch, not older records of its own. */
+        val copied: Boolean = false,
         /** Entries to put in place from [ParkedAccounts.ready], and ones the account wanted doesn't have. */
         val place: List<String> = emptyList(),
         val remove: List<String> = emptyList(),
@@ -101,16 +103,32 @@ class ParkedAccounts(private val filesDir: File) {
         } else {
             active?.takeIf(::has) ?: return Outcome.Nothing
         }
-        val switch = try {
-            prepare(active, to)
-        } catch (_: Exception) {
+        val leavingFor = active?.takeIf { it != to }
+        if (leavingFor != null && has(leavingFor)) {
+            if (asked?.copied == true) {
+                delete(leavingFor)
+            } else {
+                // Its records from before it logged in anew haven't come back yet (that failed): they do first, or the
+                // copy made below would take their place.
+                finish(tryToPrepare(leavingFor, leavingFor) ?: return Outcome.Failed)
+            }
+        }
+        val switch = tryToPrepare(active, to)
+        if (switch == null) {
             // The copy of the account in use may be made already: it must not count as a parked one.
-            if (active != null && active != to) delete(active)
-            listOf(leaving, ready).forEach { it.deleteRecursively() }
-            note.delete()
+            leavingFor?.let(::delete)
             return Outcome.Failed
         }
         return finish(switch)
+    }
+
+    /** [prepare]; null when it failed, with nothing left of it but maybe the copy of [active]. */
+    private fun tryToPrepare(active: String?, to: String?): Switch? = try {
+        prepare(active, to)
+    } catch (_: Exception) {
+        listOf(leaving, ready).forEach { it.deleteRecursively() }
+        note.delete()
+        null
     }
 
     private fun prepare(active: String?, to: String?): Switch {
@@ -157,12 +175,13 @@ class ParkedAccounts(private val filesDir: File) {
         if (active != null && !again) {
             check(ID.matches(active)) { "Not a user ID" }
             leaving.mkdirs()
+            writeNote(Switch(to, copied = true))
             delete(active)
             SafeFile.replace(leaving, File(dir, active))
         } else {
             leaving.deleteRecursively()
         }
-        return Switch(to, ready = true, place, remove).also(::writeNote)
+        return Switch(to, ready = true, place = place, remove = remove).also(::writeNote)
     }
 
     private fun finish(switch: Switch): Outcome {

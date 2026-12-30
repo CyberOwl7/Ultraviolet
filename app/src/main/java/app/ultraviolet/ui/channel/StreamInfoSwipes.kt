@@ -122,6 +122,8 @@ class FoldState internal constructor(
         }
 
     private var settling: Job? = null
+    /** Where it settles, or settled last. */
+    private var goal = shown
 
     internal fun moveTo(to: Float) {
         settling?.cancel()
@@ -131,7 +133,13 @@ class FoldState internal constructor(
     internal fun settle(velocityY: Float, flingThreshold: Float) =
         animateTo(InfoSwipe.settle(fraction, velocityY, flingThreshold), velocityY)
 
+    /** Goes on to where it was settling before it was held halfway. */
+    internal fun goOn() {
+        if (fraction > 0f && fraction < 1f) animateTo(goal)
+    }
+
     fun animateTo(show: Boolean, velocityY: Float = 0f) {
+        goal = show
         onSettle(show)
         settling?.cancel()
         settling = scope.launch {
@@ -156,7 +164,9 @@ class FoldDrag(private val near: FoldState, private val far: FoldState?, private
     internal val least: Float? get() = parts.minOfOrNull { it.fraction }
 
     fun start() {
-        near.moveTo(near.fraction) // held where it is
+        // Both held where they are: they may still be settling from the swipe before.
+        near.moveTo(near.fraction)
+        far?.moveTo(far.fraction)
         nearFrom = near.fraction
         farFrom = far?.fraction ?: 0f
         moved = 0f
@@ -172,7 +182,7 @@ class FoldDrag(private val near: FoldState, private val far: FoldState?, private
     /** Let go: each goes to its nearer end, the one the finger was on also by a flick. */
     fun settle(velocityY: Float, flingThreshold: Float) {
         val onFar = far != null && far.range > 0f && far.fraction != farFrom
-        if (onFar) far.settle(velocityY, flingThreshold)
+        if (onFar) far.settle(velocityY, flingThreshold) else far?.goOn()
         near.settle(if (onFar) 0f else velocityY, flingThreshold)
     }
 }
