@@ -1656,7 +1656,7 @@
     <string name="live_extras_clip_views">조회수 %1$s회</string>
     <string name="live_extras_clip_open">%1$s 클립 열기</string>
     <string name="settings_follow_raids">레이드 자동으로 따라가기</string>
-    <string name="settings_follow_raids_summary">보고 있는 채널이 다른 채널로 레이드하면 그 채널을 자동으로 엽니다(지금 방송은 다른 채널을 열 때처럼 미니 플레이어로 가거나 멈춤). 꺼짐: 배너에서 \"지금 이동\"을 제안합니다</string>
+    <string name="settings_follow_raids_summary">보고 있는 채널이 다른 채널로 레이드하면 그 채널을 자동으로 엽니다(지금 방송은 다른 채널을 열 때처럼 미니 플레이어로 가거나 멈춤). 눈팅도 백그라운드에서까지 함께 따라갑니다. 꺼짐: 배너에서 \"지금 이동\"을 제안합니다</string>
     <string name="settings_clip_previews">클립 미리보기</string>
     <string name="settings_clip_previews_summary">Twitch 클립 링크가 있는 메시지 아래에 썸네일, 제목, 길이가 있는 작은 카드를 표시(켜져 있을 때만 Twitch에서 조회)</string>
     <string name="live_extras_gifted_here">여기에서 선물한 구독: %1$s개</string>

@@ -102,7 +102,7 @@ class BackgroundListen @Inject constructor(
 
     companion object {
         /**
-         * The channel just started here, for a channel screen left open under it (AppNav): that one would show its own
+         * The channel just started here (or raided and followed, [AwayRaids]), for a channel screen left open under it (AppNav): that one would show its own
          * channel around this one's sound. Nobody is told later: a screen opened after this decides for itself.
          */
         val started = MutableSharedFlow<String>(extraBufferCapacity = 1)

@@ -18,7 +18,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class LiveExtrasSettingsViewModel @Inject constructor(private val prefs: LiveExtrasPrefs) : ViewModel() {
-    val followRaids = prefs.followRaids.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val followRaids = prefs.followRaids.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val clipPreviews = prefs.clipPreviews.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     fun setFollowRaids(on: Boolean) = viewModelScope.launch { prefs.setFollowRaids(on) }
     fun setClipPreviews(on: Boolean) = viewModelScope.launch { prefs.setClipPreviews(on) }

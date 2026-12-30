@@ -742,7 +742,7 @@ class MultiViewModel @Inject constructor(
     }
 
     /** Raids out of [login]'s channel: the banner over the tiles, and with Follow raids on the raided channel takes the tile. */
-    private suspend fun watchRaids(login: String, channelId: String) = followTileRaids(
+    private suspend fun watchRaids(login: String, channelId: String) = app.ultraviolet.ui.live.watchRaids(
         channelId, streamEvents.raids(channelId), liveExtras.followRaids, inSight, dismissed,
         ownChannel = { session.account?.userId == channelId },
         onShown = { raid -> setTile(login) { it.copy(raid = raid) } },

@@ -19,8 +19,8 @@ class LiveExtrasPrefs @Inject constructor(@ApplicationContext private val contex
     private val followRaidsKey = booleanPreferencesKey("follow_raids")
     private val clipPreviewsKey = booleanPreferencesKey("clip_previews")
 
-    /** Open the raided channel by itself when the channel being watched raids it. Off by default. */
-    val followRaids: Flow<Boolean> = context.liveExtrasStore.data.map { it[followRaidsKey] ?: false }.distinctUntilChanged()
+    /** Go along with a raid by itself, in the app and while lurking. On until the user turns it off. */
+    val followRaids: Flow<Boolean> = context.liveExtrasStore.data.map { it[followRaidsKey] ?: true }.distinctUntilChanged()
 
     /** A small card (thumbnail, title, length, who clipped it) under chat messages with a clip link. On by default. */
     val clipPreviews: Flow<Boolean> = context.liveExtrasStore.data.map { it[clipPreviewsKey] ?: true }.distinctUntilChanged()

@@ -1656,7 +1656,7 @@
     <string name="live_extras_clip_views">%1$s 次观看</string>
     <string name="live_extras_clip_open">打开剪辑 %1$s</string>
     <string name="settings_follow_raids">自动跟随突袭</string>
-    <string name="settings_follow_raids_summary">当你正在观看的频道突袭其他频道时，自动打开该频道（当前直播会转到迷你播放器或停止，与打开任何频道时相同）。关闭：横幅会提供“立即前往”</string>
+    <string name="settings_follow_raids_summary">当你正在观看的频道突袭其他频道时，自动打开该频道（当前直播会转到迷你播放器或停止，与打开任何频道时相同）。挂机也会跟随，在后台也一样。关闭：横幅会提供“立即前往”</string>
     <string name="settings_clip_previews">剪辑预览</string>
     <string name="settings_clip_previews_summary">在带有 Twitch 剪辑链接的消息下方显示含缩略图、标题和时长的小卡片（仅开启时才会在 Twitch 上查询）</string>
     <string name="live_extras_gifted_here">在这里赠送了 %1$s 份订阅</string>
