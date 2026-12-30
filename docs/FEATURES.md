@@ -456,8 +456,12 @@ of its usual 2,000 lines (up to 8,000 more).
   **auto-lurk list** is picked with the headphones above a channel's chat, or by holding a channel on
   Following (live or offline; the ⋮ menu and Browse's cards have it too). Order: streams not yet watched for the
   streak (watch streak list first, then the auto-lurk list; longest running first), each for 11 minutes; then the
-  auto-lurk list by turns, the stream lurked least first, for the chosen time each; a channel only on the watch
-  streak list isn't lurked once its streak is watched. A lurk for a streak cuts a turn short; when one ends by
+  auto-lurk list by turns, the stream furthest behind its share first, for the chosen time each; a channel only on the watch
+  streak list isn't lurked once its streak is watched. A channel's share is its **lurk priority** (0 to 100%, 50% unless
+  changed; a slider under the list, or *Lurk priority* in a listed channel's menu): time lurked in the stream divided by the percentage
+  is kept even, so 100% gets up to twice the time of 50% (a channel can't fill more than one of the two places). It only matters
+  while more channels are live than can be lurked. At 0% there are no turns, only the lurk for the streak; the streak order ignores
+  the percentage, and so does creator support's priority switch. A lurk for a streak cuts a turn short; when one ends by
   itself the check runs again at once. Stop in its notification leaves that stream alone; a stream of the watch streak list
   whose streak is still to keep only rests for an hour. Taking a channel off its list ends a lurk playing there. Android 12+ only lets an app
   start playback (a media foreground service) from the background with a documented exemption; the one that fits is

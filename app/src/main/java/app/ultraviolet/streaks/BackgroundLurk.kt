@@ -399,14 +399,16 @@ class BackgroundLurk @Inject constructor(
         }
     }
 
-    /** Returns once the channel of [s] was taken off the list it is lurked from ([LurkPlan.stillPicked]). */
+    /** Returns once the channel of [s] was taken off the list it is lurked from, or gets no more turns ([LurkPlan.stillPicked]). */
     private suspend fun awaitUnpicked(s: Session) {
         combine(streaks.prefs, creatorSupport.prefs) { lists, support ->
+            val creator = support.enabled && s.channelId == CreatorSupport.CREATOR_ID
             LurkPlan.stillPicked(
                 s.purpose,
                 streakListed = lists.channels.any { it.id == s.channelId },
                 lurkListed = lists.lurkChannels.any { it.id == s.channelId },
-                creator = support.enabled && s.channelId == CreatorSupport.CREATOR_ID,
+                creator = creator,
+                turns = LurkPlan.takesTurns(lists.lurkPercent(s.channelId), priority = creator && support.priority),
             )
         }.first { picked -> !picked }
     }
@@ -473,7 +475,7 @@ class BackgroundLurk @Inject constructor(
         val watch = reporter.track(s.login, { WatchReporter.RANK_LURK }, lane.stream) { lane.exo.isPlaying }
         val unpicked = scope.launch(Dispatchers.Main) {
             awaitUnpicked(s)
-            DebugLog.log(TAG, "Auto-lurk: the channel was taken off the list")
+            DebugLog.log(TAG, "Auto-lurk: the channel was taken off the list, or its priority set to 0%")
             lane.stop = true
             lane.restart = true // the lane goes to the next stream
         }
