@@ -8,6 +8,25 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.9.52] – 2026-12-30
+
+### Added
+- **A question before the same message goes out twice:** sending the message you just sent to the same chat again within 30 seconds asks
+  *Send the same message again?* first. In chat, multi-view and whispers, also for `/me` and announcements. The same reply to somebody
+  else goes out without a question.
+
+### Changed
+- **Raids are followed by default.** When a channel you watch raids another, you go along and are counted among the raiders. If you had
+  turned *Follow raids automatically* off, it stays off (Settings › Notifications and live events).
+
+### Fixed
+- One tap could post a message twice when the connection broke off before Twitch answered: the app's network layer quietly sent it again.
+  Chat messages, announcements and whispers are now sent only once. If it is unclear whether one arrived, the app says so before it is sent again.
+- **Raids work while you lurk**, also in the background and with the screen off. Auto-lurk goes along to the raided channel, still muted,
+  after first finishing a stream that your watch streak needs. Lurks for drops stay where they are.
+- **A sent message no longer stays in the chat box** when *Keep keyboard open after sending a message* is off and you tap the
+  app's own send button while the keyboard still underlines the last word (channel chat and multi-view chat).
+
 ## [1.9.51] – 2026-12-27
 
 ### Added
