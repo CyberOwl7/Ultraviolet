@@ -1,15 +1,20 @@
 package app.ultraviolet.twitch
 
 import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.sendAnnouncement
+import app.ultraviolet.twitch.helix.sendWhisper
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
+import java.net.InetAddress
 
 class HelixClientTest {
     private val server = MockWebServer()
@@ -61,5 +66,24 @@ class HelixClientTest {
         assertTrue(sent.isSent)
         val body = server.takeRequest().body!!.utf8()
         assertTrue(body, body.contains("\"broadcaster_id\":\"chan\"") && body.contains("\"reply_parent_message_id\":\"p\""))
+    }
+
+    @Test
+    fun `never sends a message twice by itself when the connection breaks off`() = runTest {
+        // Two addresses, as Twitch has: OkHttp goes on to the next one when a connection fails.
+        val home = InetAddress.getByName("127.0.0.1")
+        val http = OkHttpClient.Builder().dns { listOf(home, home) }.build()
+        val client = HelixClient(http, "client", tokens, "http://twitch.test:${server.port}/helix")
+        val sends = listOf<suspend () -> Unit>(
+            { client.sendChatMessage("chan", "me", "hello") },
+            { client.sendWhisper("me", "you", "hello") },
+            { client.sendAnnouncement("chan", "me", "hello") },
+        )
+        for (send in sends) {
+            val before = server.requestCount
+            repeat(2) { server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build()) }
+            assertTrue(runCatching { send() }.exceptionOrNull() is IOException)
+            assertEquals(1, server.requestCount - before)
+        }
     }
 }

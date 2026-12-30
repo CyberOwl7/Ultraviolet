@@ -14,7 +14,7 @@ import kotlinx.serialization.json.put
 /** Sends [message] (up to 500 characters for a new recipient, 10,000 otherwise) to [toUserId]. `POST /whispers`. */
 suspend fun HelixClient.sendWhisper(fromUserId: String, toUserId: String, message: String) {
     val body = buildJsonObject { put("message", message.take(10_000)) }
-    sendRaw("POST", "whispers", body.toBody()) {
+    sendRaw("POST", "whispers", body.toBody().once()) {
         addQueryParameter("from_user_id", fromUserId)
         addQueryParameter("to_user_id", toUserId)
     }

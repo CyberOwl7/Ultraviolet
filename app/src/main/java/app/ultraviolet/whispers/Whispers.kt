@@ -7,6 +7,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
+import app.ultraviolet.chat.SendGuard
+import app.ultraviolet.ui.mod.ModQuestion
 import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.chat.notifyMessages
 import app.ultraviolet.debug.DebugLog
@@ -61,6 +63,7 @@ class Whispers @Inject constructor(
     private val history: GqlWhispers,
     private val eventSub: EventSubClient,
     private val nowPlaying: NowPlaying,
+    private val sendGuard: SendGuard,
     @AppScope private val scope: CoroutineScope,
 ) {
     @Serializable
@@ -299,11 +302,30 @@ class Whispers @Inject constructor(
         }
     }
 
-    /** Sends [text] to [userId]; null when sent, else Twitch's reason. */
-    suspend fun send(userId: String, text: String): String? {
-        val me = session.account?.userId ?: return context.getString(R.string.whispers_not_logged_in)
+    /** How sending a whisper went. */
+    sealed interface SendResult {
+        data object Sent : SendResult
+        /** The user didn't want to send the same whisper again. */
+        data object Kept : SendResult
+        data class Failed(val reason: String) : SendResult
+    }
+
+    /** Sends [text] to [userId]; [ask] comes first when it is the same whisper again (SendGuard). */
+    suspend fun send(userId: String, text: String, ask: suspend (ModQuestion) -> Boolean): SendResult {
+        val me = session.account?.userId ?: return SendResult.Failed(context.getString(R.string.whispers_not_logged_in))
+        var problem: String? = null
+        val sent = sendGuard.send("whisper:$userId", text, null, ask) { attempt ->
+            problem = deliver(me, userId, text, attempt)
+            problem == null
+        }
+        return problem?.let { SendResult.Failed(it) } ?: if (sent) SendResult.Sent else SendResult.Kept
+    }
+
+    /** Null when sent, else Twitch's reason. */
+    private suspend fun deliver(me: String, userId: String, text: String, attempt: SendGuard.Attempt): String? {
         val result = catching { helix.sendWhisper(me, userId, text) }
         result.exceptionOrNull()?.let { e ->
+            attempt.failed(e)
             DebugLog.warn("whispers", "Whisper not sent (${e.javaClass.simpleName})")
             return e.message?.substringAfter(": ", "")?.ifBlank { null } ?: context.getString(R.string.whispers_send_failed)
         }
