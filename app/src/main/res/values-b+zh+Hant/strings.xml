@@ -1656,7 +1656,7 @@
     <string name="live_extras_clip_views">%1$s 次觀看</string>
     <string name="live_extras_clip_open">開啟剪輯 %1$s</string>
     <string name="settings_follow_raids">自動跟隨揪團</string>
-    <string name="settings_follow_raids_summary">當你正在觀看的頻道揪團其他頻道時，自動開啟該頻道（目前實況會轉到迷你播放器或停止，與開啟任何頻道時相同）。關閉：橫幅會提供「立即前往」</string>
+    <string name="settings_follow_raids_summary">當你正在觀看的頻道揪團其他頻道時，自動開啟該頻道（目前實況會轉到迷你播放器或停止，與開啟任何頻道時相同）。掛台也會跟隨，在背景也一樣。關閉：橫幅會提供「立即前往」</string>
     <string name="settings_clip_previews">剪輯預覽</string>
     <string name="settings_clip_previews_summary">在帶有 Twitch 剪輯連結的訊息下方顯示含縮圖、標題和時長的小卡片（僅開啟時才會在 Twitch 上尋找）</string>
     <string name="live_extras_gifted_here">在這裡贈送了 %1$s 份訂閱</string>

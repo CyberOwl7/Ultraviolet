@@ -80,6 +80,9 @@ class BackgroundPlayer @Inject constructor(
     /** Takes a lane for [who] under [key]; false when none is free (or [key] already has one). */
     fun claim(key: String, who: Owner): Boolean = held.claim(key, who, capacity())
 
+    /** The lane of [from] goes to [to] without being free in between; false when [to] already has one. */
+    fun handOver(from: String, to: String): Boolean = held.handOver(from, to)
+
     /** [key] is done playing. */
     fun release(key: String) = held.release(key)
 
@@ -126,6 +129,13 @@ class Lanes<T : Any> {
             held[key] = who
             true
         }
+    }
+
+    /** [from]'s lane is [to]'s now, whatever the capacity; false when [from] holds none or [to] has its own. */
+    fun handOver(from: String, to: String): Boolean = synchronized(held) {
+        if (to in held) return false
+        held[to] = held.remove(from) ?: return false
+        true
     }
 
     fun release(key: String) {

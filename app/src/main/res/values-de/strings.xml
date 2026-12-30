@@ -1722,7 +1722,7 @@
     <string name="live_extras_clip_views">%1$s Aufrufe</string>
     <string name="live_extras_clip_open">Clip „%1$s“ öffnen</string>
     <string name="settings_follow_raids">Raids automatisch folgen</string>
-    <string name="settings_follow_raids_summary">Wenn der Kanal, den du schaust, einen anderen raidet, öffnet sich dieser von selbst (der Stream geht in den Miniplayer oder stoppt, wie beim Öffnen jedes Kanals). Aus: Ein Hinweis bietet „Jetzt hin“ an</string>
+    <string name="settings_follow_raids_summary">Wenn der Kanal, den du schaust, einen anderen raidet, öffnet sich dieser von selbst (der Stream geht in den Miniplayer oder stoppt, wie beim Öffnen jedes Kanals). Lurks gehen auch mit, selbst im Hintergrund. Aus: Ein Hinweis bietet „Jetzt hin“ an</string>
     <string name="settings_clip_previews">Clip-Vorschau</string>
     <string name="settings_clip_previews_summary">Eine kleine Karte mit Bild, Titel und Länge unter Nachrichten, die einen Twitch-Clip verlinken (nur dann bei Twitch abgefragt, wenn dies an ist)</string>
     <string name="live_extras_gifted_here">Hat hier %1$s Abos verschenkt</string>

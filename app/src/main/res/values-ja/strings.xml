@@ -1656,7 +1656,7 @@
     <string name="live_extras_clip_views">%1$s回再生</string>
     <string name="live_extras_clip_open">クリップ「%1$s」を開く</string>
     <string name="settings_follow_raids">レイドに自動でついていく</string>
-    <string name="settings_follow_raids_summary">視聴中のチャンネルがほかのチャンネルにレイドすると、そのチャンネルを自動で開きます（今の配信は、ほかのチャンネルを開くときと同じくミニプレーヤーに移るか止まります）。オフ: バナーで「今すぐ移動」を提案します</string>
+    <string name="settings_follow_raids_summary">視聴中のチャンネルがほかのチャンネルにレイドすると、そのチャンネルを自動で開きます（今の配信は、ほかのチャンネルを開くときと同じくミニプレーヤーに移るか止まります）。Lurkも、バックグラウンドを含めて一緒についていきます。オフ: バナーで「今すぐ移動」を提案します</string>
     <string name="settings_clip_previews">クリップのプレビュー</string>
     <string name="settings_clip_previews_summary">Twitchのクリップへのリンクがあるメッセージの下に、画像、タイトル、長さの小さなカードを表示（オンのときだけTwitchで調べます）</string>
     <string name="live_extras_gifted_here">ここで贈ったサブスク: %1$s</string>

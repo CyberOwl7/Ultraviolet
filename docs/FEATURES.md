@@ -336,10 +336,12 @@ of its usual 2,000 lines (up to 8,000 more).
 - **Raids, viewers, stream up/down** (`ui/live/ChannelLiveViewModel.kt`, `StreamLiveUi.kt`, `live/LiveStreamEvents.kt`;
   Hermes `raid.<id>` and `video-playback-by-id.<id>`, both anonymous): a banner "Raiding X in 0:42 · N viewers going
   along", then "Raided X" with Go now (only raids *out of* the channel; incoming raids stay chat cards); Settings ›
-  Live events › **Follow raids automatically** (off) opens the target when the raid goes, through the normal
+  Live events › **Follow raids automatically** (on) opens the target when the raid goes, through the normal
   channel navigation (mini player or stop, as for any channel; not on your own channel, not more than a minute late;
   not over a twitch.tv purchase or login page, until it's closed). A lurking or audio-only stream goes on that way in
-  the raided channel. In the multi-view the raided channel takes the raider's tile. With the twitch.tv login, going along
+  the raided channel, also with the app out of sight (`playback/AwayRaids.kt`). Background lurks go along too: in the same
+  lane, for the time of a turn (your own Lurk: until the stream ends); a stream whose watch streak is still to keep is
+  watched first, and a drops lurk stays for its campaign. In the multi-view the raided channel takes the raider's tile. With the twitch.tv login, going along
   (Go now before the raid went, or Follow raids while the countdown runs) also tells Twitch, so it counts you among the
   raiders (`live/RaidJoiner.kt`); dismissing the banner takes that back. The stream manager shows a raid
   out of your own channel however it was started. The viewer count (`viewcount`, ~every 30 s) updates the stream info
@@ -349,7 +351,7 @@ of its usual 2,000 lines (up to 8,000 more).
   Play. `commercial` (the broadcaster's ad break, with its length) goes to the ad blocker (see playback). The
   raid banner shows wherever a stream plays: over the video in landscape without chat, as a row on the mini player
   and the lurk pill (Go now, ×), as a line in picture-in-picture (tap it to open the app and answer), and per raiding
-  channel in the multi-view (`ui/multi/TileRaids.kt`). The other banners need the channel screen; the stream's end also
+  channel in the multi-view (`ui/live/RaidWatch.kt`). The other banners need the channel screen; the stream's end also
   works in the mini player.
 - **Clip previews** (Settings › Chat, on; `chat/ClipCards.kt`, `ui/live/ClipPreviews.kt`, core `gql/ClipCards.kt`):
   links to `clips.twitch.tv/<slug>` or `twitch.tv/<channel>/clip/<slug>` get a card under the message (thumbnail,

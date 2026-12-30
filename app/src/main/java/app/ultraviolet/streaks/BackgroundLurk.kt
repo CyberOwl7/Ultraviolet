@@ -27,20 +27,27 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.R
+import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.drops.DropsPrefs
+import app.ultraviolet.live.LiveExtrasPrefs
+import app.ultraviolet.live.LiveStreamEvents
+import app.ultraviolet.live.RaidJoiner
 import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.playback.NetworkMonitor
 import app.ultraviolet.playback.ResilientLoadErrorPolicy
 import app.ultraviolet.playback.ResolvedStream
 import app.ultraviolet.playback.StreamSource
+import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.WebLoginStore
 import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.orElse
 import app.ultraviolet.twitch.playback.PlaybackResolver
+import app.ultraviolet.ui.chat.DismissedBanners
+import app.ultraviolet.ui.live.watchRaids
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,6 +101,12 @@ class BackgroundLurk @Inject constructor(
     private val network: NetworkMonitor,
     private val dropsPrefs: DropsPrefs,
     private val creatorSupport: CreatorSupport,
+    private val streamEvents: LiveStreamEvents,
+    private val liveExtras: LiveExtrasPrefs,
+    private val raidJoiner: RaidJoiner,
+    private val dismissed: DismissedBanners,
+    private val account: SessionStore,
+    private val directory: ChannelDirectory,
     @AppScope private val scope: CoroutineScope,
 ) {
     data class Session(
@@ -114,6 +128,10 @@ class BackgroundLurk @Inject constructor(
         @Volatile var stop = false
         /** Stopped by the app ([stop]), not the user: the next check runs at once. */
         @Volatile var restart = false
+        /** Going along with a raid whose countdown runs: the lurk stays until it goes. */
+        @Volatile var raidAhead = false
+        /** The channel raided from here, to go on in; null: none, or gone on already. */
+        @Volatile var raided: String? = null
     }
 
     /** Main thread only. */
@@ -157,8 +175,8 @@ class BackgroundLurk @Inject constructor(
     /** Whether the streak of [s]'s stream is still to keep when its lurk fails; [counted]: it was watched in this lurk. */
     private suspend fun streakToKeep(s: Session, counted: Boolean): Boolean = !counted && when (s.purpose) {
         LurkPurpose.Streak -> true
-        // The user's own lurk: the check goes on with it if it is on a list and not watched yet.
-        LurkPurpose.User -> streaks.prefs.first().allChannels.any { it.id == s.channelId } && streaks.watched(s.channelId)?.streamId != s.streamId
+        // The user's own lurk, or a raid's: the check goes on with it if it is on a list and not watched yet.
+        LurkPurpose.User, LurkPurpose.Raid -> streaks.prefs.first().allChannels.any { it.id == s.channelId } && streaks.watched(s.channelId)?.streamId != s.streamId
         LurkPurpose.Balance, LurkPurpose.Drops -> false
     }
 
@@ -192,6 +210,7 @@ class BackgroundLurk @Inject constructor(
                 LurkPurpose.Drops -> "a stream that earns drops"
                 LurkPurpose.Balance -> "a priority stream"
                 LurkPurpose.User -> "a stream the user picked"
+                LurkPurpose.Raid -> "a raided stream"
             }
             DebugLog.log(TAG, "Auto-lurk: making way for $why")
             if (!end(replace)) {
@@ -292,7 +311,7 @@ class BackgroundLurk @Inject constructor(
             LurkPurpose.Streak -> LurkPlan.STREAK_LURK_MAX_MS
             // Then the check runs again: the same channel goes on while it still earns (DropFarm).
             LurkPurpose.Drops -> FARM_LURK_MS
-            LurkPurpose.Balance -> prefs.minutes * 60_000L
+            LurkPurpose.Balance, LurkPurpose.Raid -> prefs.minutes * 60_000L
             LurkPurpose.User -> USER_LURK_MAX_MS
         }
         val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose, tag = tag, recheck = recheck)
@@ -392,7 +411,52 @@ class BackgroundLurk @Inject constructor(
         }.first { picked -> !picked }
     }
 
-    private enum class End { TimeUp, Watched, Stopped, TakenOver, Failed, StreamOver }
+    /**
+     * The raids out of [lane]'s channel, until cancelled: with Follow raids on, Twitch counts the user in during the
+     * countdown, and [Lane.raided] says where to go once the raid went.
+     */
+    private suspend fun hearRaids(lane: Lane) {
+        val id = lane.session.channelId
+        watchRaids(
+            id, streamEvents.raids(id), liveExtras.followRaids, present = flowOf(true), dismissed,
+            ownChannel = { account.account?.userId == id },
+            onShown = { if (it == null) lane.raidAhead = false },
+            onGoAlong = {
+                lane.raidAhead = true
+                raidJoiner.goAlong(it)
+            },
+            onFollow = {
+                lane.raided = it
+                lane.raidAhead = false
+            },
+        )
+    }
+
+    /** Main thread: goes on lurking in the channel [lane]'s raided, in its place. False when that can't be lurked now. */
+    private suspend fun followRaid(lane: Lane): Boolean {
+        val login = lane.raided?.lowercase() ?: return false
+        lane.raided = null
+        val purpose = LurkPlan.afterRaid(lane.session.purpose) ?: return false
+        val stream = catching { directory.user(login)?.let { directory.stream(it) } }.orElse { null }
+        if (stream == null) {
+            DebugLog.log(TAG, "Auto-lurk: raid not followed, the raided channel's stream wasn't found")
+            return false
+        }
+        if (stream.id in streaks.lurkStopped() || stream.id in failedStreams()) return false
+        val resolved = resolve(stream) ?: return false
+        val prefs = autoLurk.current()
+        // Meanwhile stopped, or the raided channel opened in the app.
+        if (lane.stop || player.userHas(login)) return false
+        // This lurk's lane, and the service it keeps in the foreground: Android may not allow a new start from here.
+        val from = BackgroundPlayer.lurkKey(lane.session.channelId)
+        val to = BackgroundPlayer.lurkKey(stream.userId)
+        if (!player.handOver(from, to)) return false // lurked already
+        val plays = play(stream, prefs, purpose, resolved, tag = null, recheck = false)
+        if (!plays) player.handOver(to, from)
+        return plays
+    }
+
+    private enum class End { TimeUp, Watched, Stopped, TakenOver, Failed, StreamOver, Raided }
 
     /** Main thread: plays [lane] until it is done, counting the time its picture moved. */
     private suspend fun run(lane: Lane) {
@@ -413,13 +477,24 @@ class BackgroundLurk @Inject constructor(
             lane.stop = true
             lane.restart = true // the lane goes to the next stream
         }
+        val raids = if (LurkPlan.afterRaid(s.purpose) == null) null else scope.launch(Dispatchers.Main) { hearRaids(lane) }
+        // Whether the raided channel waits until this stream counts for its streak; null: no raid went yet.
+        var streakFirst: Boolean? = null
+        var still = 0L // how long the picture has stood since then
         try {
-            while (System.currentTimeMillis() < s.endsAt) {
+            while (System.currentTimeMillis() < s.endsAt || lane.raidAhead) {
                 delay(TICK_MS)
                 if (lane.stop) { end = End.Stopped; break }
                 // The user opened this channel in the app: the stream is theirs now (the app's player has it).
                 if (player.userHas(s.login)) { end = End.TakenOver; break }
                 val exo = lane.exo
+                if (lane.raided != null) {
+                    val wait = streakFirst ?: streakToKeep(s, counted).also { streakFirst = it }
+                    still = if (exo.isPlaying) 0L else still + TICK_MS
+                    // A raid usually ends the stream: then nothing more counts here.
+                    val over = exo.playerError != null || exo.playbackState == Player.STATE_ENDED || still >= RAIDER_STILL_MS
+                    if ((!wait || counted || over) && followRaid(lane)) { end = End.Raided; break }
+                }
                 if (exo.playerError != null) {
                     if (!failing) {
                         failing = true
@@ -458,13 +533,15 @@ class BackgroundLurk @Inject constructor(
                     }
                     DebugLog.log(TAG, "Auto-lurk: stream counted as watched")
                 }
-                if (s.purpose == LurkPurpose.Streak && played >= LurkPlan.STREAK_LURK_MS) { end = End.Watched; break }
+                if (s.purpose == LurkPurpose.Streak && played >= LurkPlan.STREAK_LURK_MS && !lane.raidAhead) { end = End.Watched; break }
             }
+            // The time ran out while the raid waited for the streak.
+            if (end == End.TimeUp && lane.raided != null && followRaid(lane)) end = End.Raided
             DebugLog.log(TAG, "Auto-lurk ended: ${end.name.lowercase()} after ${played / 60_000} min played")
             // A stream that is over isn't tried again either: Twitch can list it as live for a few minutes more.
-            if (end == End.Failed) {
+            if (end == End.Failed || (end == End.Raided && !counted)) {
                 pause(s.streamId, streakToKeep(s, counted))
-            } else if (end == End.StreamOver ||
+            } else if (end == End.StreamOver || end == End.Raided ||
                 (end == End.TimeUp && s.purpose == LurkPurpose.Streak && !counted && !retry.wasOffline)
             ) {
                 pause(s.streamId)
@@ -472,6 +549,7 @@ class BackgroundLurk @Inject constructor(
         } finally {
             withContext(NonCancellable) {
                 unpicked.cancel()
+                raids?.cancel()
                 watch.close()
                 awake.release()
                 lane.exo.release()
@@ -558,6 +636,8 @@ class BackgroundLurk @Inject constructor(
         const val TICK_MS = 1_000L
         /** How long a lurk waits for a fresh stream link after an error before it counts as not to be had. */
         const val FRESH_STREAM_WAIT_MS = 20_000L
+        /** A stream whose picture stands this long after its raid went is over. */
+        const val RAIDER_STILL_MS = 20_000L
         /** A little after the pause, so the check finds it over. */
         const val RETRY_MARGIN_MS = 1_000L
         /** A lurk for a streak that the user stopped may start again after this. */

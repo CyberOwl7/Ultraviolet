@@ -1722,7 +1722,7 @@
     <string name="live_extras_clip_views">%1$s görüntüleme</string>
     <string name="live_extras_clip_open">Klibi aç: %1$s</string>
     <string name="settings_follow_raids">Raid\'leri otomatik izle</string>
-    <string name="settings_follow_raids_summary">İzlediğin kanal başka bir kanala raid yapınca o kanalı kendiliğinden açar (yayın, herhangi bir kanal açtığındaki gibi mini oynatıcıya geçer veya durur). Kapalı: bir şerit “Şimdi git” önerir</string>
+    <string name="settings_follow_raids_summary">İzlediğin kanal başka bir kanala raid yapınca o kanalı kendiliğinden açar (yayın, herhangi bir kanal açtığındaki gibi mini oynatıcıya geçer veya durur). Lurk\'ler de arka planda bile raid\'e katılır. Kapalı: bir şerit “Şimdi git” önerir</string>
     <string name="settings_clip_previews">Klip önizlemeleri</string>
     <string name="settings_clip_previews_summary">Twitch klibi bağlantısı içeren mesajların altında küçük resim, başlık ve süre içeren küçük bir kart (yalnızca bu açıkken Twitch\'te aranır)</string>
     <string name="live_extras_gifted_here">Burada hediye ettiği abonelikler: %1$s</string>
