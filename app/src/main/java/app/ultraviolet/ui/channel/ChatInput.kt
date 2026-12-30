@@ -147,11 +147,14 @@ internal fun ChatInput(
                 val text = value.text
                 try {
                     if (vm.send(text)) {
-                        value = value.withoutSent(text)
-                        vm.emotes.recordSent(text) // for the picker's Recently / Most used
+                        val rest = value.withoutSent(text)
                         // Settings › Chat › Keep keyboard open off: sent, so the keyboard closes (kept on a failed send,
                         // with the text still there to try again, and when the next message is being typed already).
-                        if (value.text.isEmpty() && !keepKeyboard) focusManager.clearFocus()
+                        // Before the box is emptied: losing focus with a word still underlined by the keyboard puts the
+                        // box's text back as it was last drawn.
+                        if (rest.text.isEmpty() && !keepKeyboard) focusManager.clearFocus()
+                        value = rest
+                        vm.emotes.recordSent(text) // for the picker's Recently / Most used
                     }
                 } finally {
                     sending = false
