@@ -305,9 +305,11 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
                 val text = value.text
                 try {
                     if (vm.send(to, text)) {
-                        value = value.withoutSent(text)
+                        val rest = value.withoutSent(text)
+                        // Settings › Chat › Keep keyboard open. Before the box is emptied, see ChatInput.
+                        if (rest.text.isEmpty() && !vm.prefs.value.keepKeyboardAfterSend) focusManager.clearFocus()
+                        value = rest
                         vm.inputEmotes.value[to]?.recordSent(text) // for the picker's Recently / Most used
-                        if (value.text.isEmpty() && !vm.prefs.value.keepKeyboardAfterSend) focusManager.clearFocus() // Settings › Chat › Keep keyboard open
                     }
                 } finally {
                     sending = false
