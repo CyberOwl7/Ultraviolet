@@ -31,6 +31,37 @@ class LurkPlanTest {
         assertEquals("a", LurkPlan.pick(listOf(c("b", 200, false, lurk = true), c("a", 100, false, lurk = true)))?.candidate?.channelId)
     }
 
+    /** Plays turns of 20 minutes in [lanes] lanes for [turns] rounds; how many each channel got. */
+    private fun share(percents: Map<String, Int>, lanes: Int, turns: Int): Map<String, Int> {
+        val got = percents.mapValues { 0 }.toMutableMap()
+        repeat(turns) {
+            val live = percents.map { (id, percent) -> c(id, 100, false, lurk = true, lurked = got.getValue(id) * 20 * 60_000L).copy(percent = percent) }
+            LurkPlan.order(live).take(lanes).forEach { got[it.candidate.channelId] = got.getValue(it.candidate.channelId) + 1 }
+        }
+        return got
+    }
+
+    @Test fun `the lurk priority shares out the turns`() {
+        assertEquals(mapOf("a" to 40, "b" to 20, "c" to 0), share(mapOf("a" to 100, "b" to 50, "c" to 0), lanes = 1, turns = 60))
+        assertEquals(mapOf("a" to 60, "b" to 30, "c" to 30), share(mapOf("a" to 100, "b" to 50, "c" to 50), lanes = 2, turns = 60))
+        // The same percentage, whichever it is: even turns.
+        assertEquals(mapOf("a" to 20, "b" to 20, "c" to 20), share(mapOf("a" to 10, "b" to 10, "c" to 10), lanes = 1, turns = 60))
+        // Nothing lurked yet: the highest first.
+        assertEquals("b", LurkPlan.pick(listOf(c("a", 100, false, lurk = true), c("b", 200, false, lurk = true).copy(percent = 60)))?.candidate?.channelId)
+    }
+
+    @Test fun `streaks come first whatever the priority, also at 0 percent`() {
+        val order = LurkPlan.order(listOf(c("full", 50, false, lurk = true).copy(percent = 100), c("none", 100, true, lurk = true).copy(percent = 0)))
+        assertEquals(listOf("none" to LurkPurpose.Streak, "full" to LurkPurpose.Balance), order.map { it.candidate.channelId to it.purpose })
+        // Set to 0% while it plays: a lurk by turns ends, one for the streak goes on.
+        assertFalse(LurkPlan.stillPicked(LurkPurpose.Balance, false, true, false, turns = LurkPlan.takesTurns(0, priority = false)))
+        assertTrue(LurkPlan.stillPicked(LurkPurpose.Streak, false, true, false, turns = false))
+        // Creator support's priority switch goes over the percentage, for picking and for playing on.
+        val creator = c("cr", 50, false, lurk = true).copy(percent = 0, priority = true)
+        assertEquals("cr", LurkPlan.pick(listOf(creator))?.candidate?.channelId)
+        assertTrue(LurkPlan.takesTurns(0, priority = true))
+    }
+
     @Test fun `every stream in turn, for when one can't be played`() {
         val order = LurkPlan.order(listOf(c("turn", 100, false, lurk = true), c("b", 300, true, streak = true), c("a", 200, true, streak = true)))
         assertEquals(listOf("a" to LurkPurpose.Streak, "b" to LurkPurpose.Streak, "turn" to LurkPurpose.Balance), order.map { it.candidate.channelId to it.purpose })

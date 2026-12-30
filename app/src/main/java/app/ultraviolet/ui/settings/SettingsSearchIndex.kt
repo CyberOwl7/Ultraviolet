@@ -207,6 +207,7 @@ internal object SettingsSearchIndex {
             SearchEntry(R.string.autolurk_explain_continue),
             SearchEntry(R.string.minutes_watched, R.string.minutes_watched_summary),
             SearchEntry(R.string.settings_lurk_list, R.string.settings_lurk_list_summary),
+            SearchEntry(R.string.lurk_priority, R.string.lurk_priority_summary),
         ),
         SettingsPage.Notifications to listOf(
             SearchEntry(R.string.go_live_notifications, R.string.go_live_summary),

@@ -10,7 +10,8 @@ enum class LurkPurpose { Streak, Balance, Drops, User }
  * A live stream the background lurk could play: [channelId]'s [streamId], started at [startedAtMillis] (0: not
  * known); [streakNeeded]: not watched (or not confirmed) for the streak yet; on the watch streak list
  * ([streakListed]) and/or the auto-lurk list ([lurkListed]); [lurkedMs]: how long it was lurked in this stream;
- * [priority]: creator support with priority (CreatorSupport), lurked by turns ahead of the rest of the list.
+ * [priority]: creator support with priority (CreatorSupport), lurked by turns ahead of the rest of the list;
+ * [percent]: the channel's lurk priority (0 to 100), its weight among the turns ([LurkPlan.takesTurns]).
  */
 data class LurkCandidate(
     val channelId: String,
@@ -21,6 +22,7 @@ data class LurkCandidate(
     val lurkListed: Boolean,
     val lurkedMs: Long = 0L,
     val priority: Boolean = false,
+    val percent: Int = LurkPlan.DEFAULT_PERCENT,
 )
 
 data class LurkPick(val candidate: LurkCandidate, val purpose: LurkPurpose)
@@ -37,8 +39,10 @@ sealed interface LurkSlot {
 /**
  * Which live streams the background lurk plays next, at most [MAX_CONCURRENT] at once. Streaks first: streams not yet watched for the streak, the
  * watch streak list's before the auto-lurk list's, and among them the longest running first (the likeliest to end
- * soon); each only until it counts as watched. Then the auto-lurk list by turns, the stream lurked least so far
- * first, to spread the watch time. A channel only on the watch streak list isn't lurked once its streak is watched.
+ * soon); each only until it counts as watched. Then the auto-lurk list by turns, the stream furthest behind its share
+ * first: a channel's lurk priority ([LurkCandidate.percent]) weighs its time, so one at 100% gets up to twice the time
+ * of one at 50%; at 0% it gets no turns. Streaks don't look at the percentage: each needs only minutes, and all are to
+ * be kept. A channel only on the watch streak list isn't lurked once its streak is watched.
  * A [LurkCandidate.priority] stream goes first among the turns, and may take over from another lurk by turns.
  * Streams the user stopped a lurk in ([stopped]) are left alone.
  */
@@ -49,11 +53,19 @@ object LurkPlan {
         val streaks = open.filter { it.streakNeeded }
             .sortedWith(compareByDescending<LurkCandidate> { it.streakListed }.thenBy { startOrLast(it) })
             .map { LurkPick(it, LurkPurpose.Streak) }
-        val turns = open.filter { it.lurkListed && !it.streakNeeded }
-            .sortedWith(compareByDescending<LurkCandidate> { it.priority }.thenBy { it.lurkedMs }.thenBy { startOrLast(it) })
+        val turns = open.filter { it.lurkListed && !it.streakNeeded && takesTurns(it.percent, it.priority) }
+            .sortedWith(
+                compareByDescending<LurkCandidate> { it.priority }
+                    .thenBy { it.lurkedMs.toDouble() / it.percent.coerceAtLeast(1) }
+                    .thenByDescending { it.percent }
+                    .thenBy { startOrLast(it) },
+            )
             .map { LurkPick(it, LurkPurpose.Balance) }
         return streaks + turns
     }
+
+    /** Whether a channel at lurk priority [percent] is lurked by turns; creator support's [priority] switch always is. */
+    fun takesTurns(percent: Int, priority: Boolean): Boolean = priority || percent > 0
 
     /**
      * Whether [pick] takes over from the lurk running now ([activeChannelId], for [activePurpose], [activePriority]):
@@ -73,11 +85,12 @@ object LurkPlan {
 
     /**
      * Whether a lurk playing for [purpose] goes on now that its channel is on the watch streak list ([streakListed]), on
-     * the auto-lurk list ([lurkListed]) or lurked for creator support ([creator]). Taken off what it was picked from, it ends.
+     * the auto-lurk list ([lurkListed]) or lurked for creator support ([creator]). Taken off what it was picked from, it ends;
+     * so does a lurk by turns once its channel gets none ([turns], see [takesTurns]).
      */
-    fun stillPicked(purpose: LurkPurpose, streakListed: Boolean, lurkListed: Boolean, creator: Boolean): Boolean = when (purpose) {
+    fun stillPicked(purpose: LurkPurpose, streakListed: Boolean, lurkListed: Boolean, creator: Boolean, turns: Boolean = true): Boolean = when (purpose) {
         LurkPurpose.Streak -> streakListed || lurkListed || creator
-        LurkPurpose.Balance -> lurkListed || creator
+        LurkPurpose.Balance -> (lurkListed || creator) && turns
         // Not picked from the lists: Drops › Farm drops and the user's own Lurk have their own end.
         LurkPurpose.Drops, LurkPurpose.User -> true
     }
@@ -118,6 +131,9 @@ object LurkPlan {
      * time"). The user's own stream in the app takes one of them.
      */
     const val MAX_CONCURRENT = 2
+
+    /** The lurk priority of a channel whose user set none: half, so that it can be raised as well as lowered. */
+    const val DEFAULT_PERCENT = 50
 
     /** How long a lurk for the streak plays (time the picture actually moved): until it counts as watched, with a margin. */
     const val STREAK_LURK_MS = WatchStreaks.WATCHED_AFTER_MS + 60_000L

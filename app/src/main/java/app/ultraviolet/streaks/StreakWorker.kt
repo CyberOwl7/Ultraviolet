@@ -132,7 +132,7 @@ class StreakWorker @AssistedInject constructor(
         // Then the live streams whose streak is still to keep: they can end any minute, and Android may stop the
         // check while it still goes through a long list of offline channels.
         val (atRisk, others) = plans.partition { it.need != StreakReminder.None }
-        if (mayLurk) lurkStep(atRisk, streakIds, lurkIds, priorityIds, lurkable)
+        if (mayLurk) lurkStep(atRisk, streakIds, lurkIds, priorityIds, lurkable, prefs)
 
         // Then the missed streams, ahead of the lurks by turns, which would take the lane their saves need. Saving one in
         // the background is muted, so quiet hours don't hold that back. Creator support only lurks live streams: its
@@ -148,7 +148,7 @@ class StreakWorker @AssistedInject constructor(
             missed(it, it.id, savesItself(it), quiet, told = it.id in streakIds, archives)
         }
 
-        if (mayLurk) lurkStep(others, streakIds, lurkIds, priorityIds, lurkable)
+        if (mayLurk) lurkStep(others, streakIds, lurkIds, priorityIds, lurkable, prefs)
         // After the streaks and the auto-lurk list: a free lane (or a lurk by turns) can earn drops. Turned off, a
         // running drops lurk ends here too.
         if (lurk.sessions.value.any { it.purpose == LurkPurpose.Drops } || (farm && mayLurk)) farmDrops(farm)
@@ -207,7 +207,7 @@ class StreakWorker @AssistedInject constructor(
      * Fills the background lurk's lanes (at most [LurkPlan.MAX_CONCURRENT], fewer while the user watches in the app)
      * in [LurkPlan]'s order: streams whose streak is still to keep first, taking over from a lurk by turns when no lane
      * is free. [priorityIds]: creator support with priority; [lurkable]: the only channels that may be lurked (null:
-     * any; auto-lurk off, only creator support's).
+     * any; auto-lurk off, only creator support's); [prefs]: the channels' lurk priorities.
      */
     private suspend fun lurkStep(
         livePlans: List<StreamPlan>,
@@ -215,6 +215,7 @@ class StreakWorker @AssistedInject constructor(
         lurkIds: Set<String>,
         priorityIds: Set<String>,
         lurkable: Set<String>?,
+        prefs: StreakPrefs,
     ) {
         // The user's own stream in the app isn't lurked as well: that lurk would end at once and the check run again, over and over.
         val plans = livePlans.filter { (lurkable == null || it.stream.userId in lurkable) && !player.userHas(it.stream.userLogin) }
@@ -230,6 +231,7 @@ class StreakWorker @AssistedInject constructor(
                 lurkListed = p.stream.userId in lurkIds,
                 lurkedMs = lurkedMs[p.stream.userId] ?: 0L,
                 priority = p.stream.userId in priorityIds,
+                percent = prefs.lurkPercent(p.stream.userId),
             )
         }
         // In LurkPlan's order: a stream that can't be played (sub-only, an error…) doesn't hold up the others.

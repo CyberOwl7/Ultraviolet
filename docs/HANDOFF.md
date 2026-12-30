@@ -205,7 +205,7 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
 - `StreakWorker` (~15 min, plus `runSoon` = unique one-time work appended after a running one, when a background
   lurk or save ends): live streams whose streak is still to keep first, then missed streams (unseen streams adopted by
   `ViewerGql.lastStreams` and their VOD, saves confirmed/retried, then save or notify), then the lurks by turns; `LurkPlan.order` (streak-needed streams, streak list first, longest running first, 11 min played
-  each; then the auto-lurk list by least `lurked_` time) into up to 2 lanes (`LurkPlan.slotFor`); a Streak pick
+  each; then the auto-lurk list by least `lurked_` time per percent of lurk priority, `lurk_percents`) into up to 2 lanes (`LurkPlan.slotFor`); a Streak pick
   replaces a Balance lurk when no lane is free. No lurks in quiet hours set to "No checks" (the consent dialog says so); saves go
   on. Reminders are posted before they are marked; held while auto-lurk is on and a background player is busy.
 - `BackgroundPlayer`: up to `LurkPlan.MAX_CONCURRENT` = 2 lanes (Twitch credits 2 channels at once), minus one while
