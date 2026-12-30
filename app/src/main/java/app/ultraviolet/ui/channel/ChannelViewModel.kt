@@ -13,6 +13,8 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.chat.ChatDelays
 import app.ultraviolet.chat.ChatHistory
 import app.ultraviolet.chat.HeldChat
+import app.ultraviolet.chat.SendGuard
+import app.ultraviolet.chat.isSaid
 import app.ultraviolet.chat.waitsForVideo
 import app.ultraviolet.chat.ChatLog
 import app.ultraviolet.chat.EarlierChat
@@ -162,6 +164,7 @@ class ChannelViewModel @Inject constructor(
     private val modHistory: app.ultraviolet.mod.ModHistory,
     private val slowModes: app.ultraviolet.chat.SlowModes,
     private val sentMessages: app.ultraviolet.chat.SentMessages,
+    private val sendGuard: app.ultraviolet.chat.SendGuard,
     /** Which parts between the video and the chat are folded away. */
     val folds: app.ultraviolet.settings.PanelFolds,
 ) : ViewModel() {
@@ -708,7 +711,7 @@ class ChannelViewModel @Inject constructor(
         return suggestMentions(query.prefix, chatters.all.filter { it.login != me }, loose = query.asked)
     }
 
-    /** Asked before a moderator command typed into the chat box does anything. */
+    /** Asked before a moderator command typed into the chat box does anything, and before a message goes out twice. */
     val commandQuestions = CommandQuestions()
 
     /** Sends [text]; returns false (and explains in chat) when it can't be sent, so the input keeps the text. */
@@ -717,7 +720,12 @@ class ChannelViewModel @Inject constructor(
         if (trimmed.isEmpty()) return false
         val me = session.account ?: return false
         val channel = _state.value.user ?: return false
-        app.ultraviolet.chat.MeCommand.body(trimmed)?.let { body -> return sendMe(channel.login, body, me.userId) }
+        if (!isSaid(trimmed)) return deliver(trimmed, me.userId, channel, null)
+        return sendGuard.send(channel.id, trimmed, _state.value.replyTo?.id, commandQuestions::ask) { deliver(trimmed, me.userId, channel, it) }
+    }
+
+    private suspend fun deliver(trimmed: String, myId: String, channel: User, attempt: SendGuard.Attempt?): Boolean {
+        app.ultraviolet.chat.MeCommand.body(trimmed)?.let { body -> return sendMe(channel.login, body, myId) }
         if (ChatCommands.isCommand(trimmed)) {
             // Moderator commands (/ban, /timeout, /slow, ...) are API calls, not chat messages: see mod/ChatCommandRouter.
             val reply = commands.run(channel.id, channel.displayName, trimmed, commandQuestions::ask) ?: return false
@@ -727,17 +735,18 @@ class ChannelViewModel @Inject constructor(
         }
         val parent = _state.value.replyTo
         return catching {
-            val result = withContext(Dispatchers.IO) { chat.send(channel.id, me.userId, trimmed, parent?.id) }
+            val result = withContext(Dispatchers.IO) { chat.send(channel.id, myId, trimmed, parent?.id) }
             if (result.isSent) {
                 slowModes.sent(channel.id)
                 sentMessages.add(trimmed)
-                sentReply(parent, me.userId)
+                sentReply(parent, myId)
             } else {
                 slowModes.refused(channel.id, "${result.dropReason?.code} ${result.dropText}")
                 system(AppTexts.get(R.string.line_not_sent, result.dropText), important = true)
             }
             result.isSent
         }.orElse { e ->
+            attempt?.failed(e)
             system(AppTexts.get(R.string.line_not_sent, e.message.orEmpty()), important = true)
             false
         }

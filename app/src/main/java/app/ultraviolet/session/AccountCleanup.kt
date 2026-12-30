@@ -56,6 +56,7 @@ class AccountCleanup @Inject constructor(
     private val backgroundPlayer: app.ultraviolet.streaks.BackgroundPlayer,
     private val whispers: app.ultraviolet.whispers.Whispers,
     private val sentMessages: app.ultraviolet.chat.SentMessages,
+    private val sendGuard: app.ultraviolet.chat.SendGuard,
     private val slowModes: app.ultraviolet.chat.SlowModes,
     private val redeems: app.ultraviolet.ui.chat.StreamRedeemStore,
     private val watchTime: app.ultraviolet.stats.WatchTime,
@@ -125,6 +126,7 @@ class AccountCleanup @Inject constructor(
         follows.clear()
         whispers.clearAccountData()
         sentMessages.clear()
+        sendGuard.clear()
         slowModes.clear()
         homePrefs.clearModTabCache()
         if (userId != null) runCatching { modDao.replaceModeratedChannels(userId, emptyList()) }

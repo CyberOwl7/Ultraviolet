@@ -17,6 +17,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 
 /**
  * The official Twitch API (Helix): https://dev.twitch.tv/docs/api/reference
@@ -92,7 +93,7 @@ class HelixClient(
             put("message", message)
             replyParentMessageId?.let { put("reply_parent_message_id", it) }
         }
-        return send<HelixData<SentChatMessage>>("POST", "chat/messages", body.toBody()).data.first()
+        return send<HelixData<SentChatMessage>>("POST", "chat/messages", body.toBody().once()).data.first()
     }
 
     // ---- EventSub ----------------------------------------------------------------------------------------------
@@ -172,6 +173,20 @@ class HelixClient(
             ?: json.take(200)
 
     internal fun JsonObject.toBody(): RequestBody = toString().toRequestBody(JSON)
+
+    /**
+     * This body for what people read, such as a chat message: OkHttp must not send it again by itself. It does so when a
+     * connection breaks off before the answer, though Twitch may have the message already, and it then shows up twice.
+     */
+    internal fun RequestBody.once(): RequestBody {
+        val body = this
+        return object : RequestBody() {
+            override fun contentType() = body.contentType()
+            override fun contentLength() = body.contentLength()
+            override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+            override fun isOneShot() = true
+        }
+    }
 
     @Serializable
     private data class HelixError(val message: String = "")
