@@ -21,7 +21,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** The answer to a chat command: a line for the chat, and whether the command went through (clears the input). */
-data class CommandReply(val ok: Boolean, val text: String, /** A button under it. */ val action: NoteAction? = null)
+data class CommandReply(
+    val ok: Boolean,
+    val text: String,
+    /** A button under it. */
+    val action: NoteAction? = null,
+    /** What the call to Twitch ended in, if it failed: whether the command arrived all the same may be unknown. */
+    val cause: Throwable? = null,
+)
 
 /**
  * Runs Twitch-style moderator commands (/ban, /timeout, /slow, ...) typed into the chat box. Helix has no
@@ -108,7 +115,7 @@ class ChatCommandRouter @Inject constructor(
 
     private fun ModResult<*>.reply(okText: Int, vararg args: Any): CommandReply = when (this) {
         is ModResult.Ok -> CommandReply(true, context.getString(okText, *args))
-        is ModResult.Failed -> CommandReply(false, describe(context, error), NoteAction.Relogin.takeIf { error is ModError.NeedsLogin })
+        is ModResult.Failed -> CommandReply(false, describe(context, error), NoteAction.Relogin.takeIf { error is ModError.NeedsLogin }, cause)
     }
 
     private fun fail(text: Int, vararg args: Any) = CommandReply(false, context.getString(text, *args))

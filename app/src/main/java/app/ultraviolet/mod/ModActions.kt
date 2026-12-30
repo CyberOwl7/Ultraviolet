@@ -55,7 +55,8 @@ import javax.inject.Singleton
 /** The outcome of a moderation call: the value, or a [ModError] the UI can explain. */
 sealed interface ModResult<out T> {
     data class Ok<T>(val value: T) : ModResult<T>
-    data class Failed(val error: ModError) : ModResult<Nothing>
+    /** [cause]: what the call ended in, when it got as far as Twitch. */
+    data class Failed(val error: ModError, val cause: Throwable? = null) : ModResult<Nothing>
 }
 
 /**
@@ -75,7 +76,7 @@ class ModActions @Inject constructor(
         return catching {
             ModResult.Ok(withContext(Dispatchers.IO) { block(me.userId) })
         }.orElse { e ->
-            ModResult.Failed(ModError.from(e))
+            ModResult.Failed(ModError.from(e), e)
         }
     }
 
