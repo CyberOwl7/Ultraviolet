@@ -121,8 +121,8 @@ data class PlayerUiPrefs(
     val pipWhileLurking: Boolean = false,
     /** Lurk with sound while in picture-in-picture (lowest quality in the small window). */
     val lurkInPip: Boolean = false,
-    /** The stream while the app is out of sight without a window. */
-    val away: AwayAction = AwayAction.KeepPlaying,
+    /** The stream while the app is out of sight without a window: heard, but nobody sees more than the lowest quality. */
+    val away: AwayAction = AwayAction.LurkWithSound,
     /** The same when the screen turns off while the app is shown; null = as [away]. */
     val screenOff: AwayAction? = null,
     /** Closing the picture-in-picture window. */
