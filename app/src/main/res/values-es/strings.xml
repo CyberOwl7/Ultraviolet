@@ -3813,4 +3813,5 @@
     <string name="shortcut_watch">Ver a %1$s</string>
     <string name="player_closed">Has cerrado el directo.</string>
     <string name="profile_schedule_guest">Inicia sesión para ver los directos programados.</string>
+    <string name="happy_new_year">¡Feliz Año Nuevo %1$s!</string>
 </resources>

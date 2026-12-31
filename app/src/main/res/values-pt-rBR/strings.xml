@@ -3813,4 +3813,5 @@
     <string name="shortcut_watch">Assistir %1$s</string>
     <string name="player_closed">Você fechou a live.</string>
     <string name="profile_schedule_guest">Entre na conta para ver as lives programadas.</string>
+    <string name="happy_new_year">Feliz Ano-Novo %1$s!</string>
 </resources>

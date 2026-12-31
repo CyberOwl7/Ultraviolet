@@ -196,6 +196,8 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   follows, claims, redeems, cheers and the like are only rehearsed, in a form Twitch checks but can't carry out
   (`check/TwitchRequests.kt`, `twitch/check/SafeRequests.kt`). It also tells whether Twitch's integrity check is passed.
   A feature with a new Twitch request gets a line in `check/CheckItem.kt`; a new mutation goes in `AccountChange`.
+- **Happy New Year** (`ui/newyear`): confetti, fireworks and a greeting for the first 12 seconds of a new year on the phone's
+  clock, while the app is open. Only drawn, so touches go through, and clipped out of every video picture.
 - **Links:** twitch.tv/<channel> links open in the app once allowed in *App info › Open by default*. Twitch pages
   that aren't channels (login, twitch.tv/activate, settings, …) go on to the browser.
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- %1$s: the year that has just begun -->
+    <string name="happy_new_year">Happy New Year %1$s!</string>
+</resources>

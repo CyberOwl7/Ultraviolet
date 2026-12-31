@@ -3696,4 +3696,5 @@
     <string name="shortcut_watch">%1$s kanalını izle</string>
     <string name="player_closed">Yayını kapattın.</string>
     <string name="profile_schedule_guest">Planlanan yayınları görmek için giriş yap.</string>
+    <string name="happy_new_year">Mutlu yıllar %1$s!</string>
 </resources>

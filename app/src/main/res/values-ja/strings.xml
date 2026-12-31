@@ -3579,4 +3579,5 @@
     <string name="shortcut_watch">%1$sを視聴</string>
     <string name="player_closed">配信を閉じました。</string>
     <string name="profile_schedule_guest">配信予定を見るにはログインしてください。</string>
+    <string name="happy_new_year">%1$s年 明けましておめでとうございます！</string>
 </resources>
