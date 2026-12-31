@@ -351,6 +351,9 @@ class MultiViewModel @Inject constructor(
         }
     }
 
+    /** Any of the streams plays, or loads to play. */
+    val plays: StateFlow<Boolean> = store.playingLogins.map { it.isNotEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     /** The player of [login]'s tile, while it has one. */
     fun player(login: String): Player? = players[login]?.player
 

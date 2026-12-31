@@ -80,6 +80,12 @@ class FrameDrops(private val now: () -> Long = System::currentTimeMillis) {
         trim()
     }
 
+    /** The picture isn't decoded while nobody sees it (UnseenPicture): its frames aren't missing, and what was counted is over. */
+    fun onUnseen() {
+        frames.clear()
+        lastCounters = null
+    }
+
     /** The verdict for the window, or null while nothing looks wrong (or too little is known). [announcedFps]: the quality's. */
     fun verdict(announcedFps: Float?, bandwidth: Long?, bitrate: Long?): FrameDropVerdict? {
         trim()
