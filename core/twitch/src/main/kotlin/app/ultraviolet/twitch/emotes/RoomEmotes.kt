@@ -84,10 +84,7 @@ class RoomEmotes(
         return globalsOrLoad()
     }
 
-    /** True when [roomId]'s own emotes are loaded (not just the global ones). */
-    fun isLoaded(roomId: String): Boolean = synchronized(lock) { rooms.containsKey(roomId) }
-
-    /** [roomId]'s loaded index, or null (no load is started). */
+    /** [roomId]'s own index, or null while only the global emotes are loaded (no load is started). */
     fun loadedIndex(roomId: String): EmoteIndex? = synchronized(lock) { rooms[roomId] }
 
     /**

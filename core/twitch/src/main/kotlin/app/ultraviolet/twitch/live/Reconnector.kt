@@ -55,7 +55,7 @@ internal class Reconnector(private val backoffMs: LongArray, private val clockMs
 
     /** Waits [ms], or until [wakeNow]; a wake from before this call (before the drop) doesn't count. */
     suspend fun pause(ms: Long) {
-        while (wake.tryReceive().isSuccess) Unit
+        while (wake.tryReceive().isSuccess) { /* dropped */ }
         if (ms > 0) withTimeoutOrNull(ms) { wake.receive() }
     }
 

@@ -206,7 +206,7 @@ fun FollowingPage(
                 }
                 HomeSection.Activity -> activityItems(state, activity, openProfile, onRetry = { vm.refresh(force = true) })
                 else -> {
-                    if (feed != null && feed.live.isEmpty() && feed.offline.isEmpty()) {
+                    if (nothing) {
                         wideItem("noChannels") { NoChannels(guest, onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }
                     } else if (feed != null && feed.live.isEmpty()) {
                         wideItem("nobodyLive") { NobodyLive(onBrowse, onAdd = { adding = true }, Modifier.animateItem()) }

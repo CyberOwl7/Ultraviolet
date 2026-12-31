@@ -1,6 +1,7 @@
 package app.ultraviolet.twitch.gql
 
 import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.epochMillis
 import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.obj
@@ -17,7 +18,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
-import java.time.Instant
 
 /** What Twitch says this account may do with Shouts (`creatorMessagesAvailable`). */
 data class ShoutAccess(
@@ -157,7 +157,7 @@ class GqlShouts(
                 type = c.str("cohortType")?.takeIf { it != "UNKNOWN" } ?: return@mapNotNull null,
                 viewers = c.int("viewerCount") ?: 0,
                 canSend = c.bool("canSend") == true,
-                lastSentAtMs = millis(c.str("lastSentAt")),
+                lastSentAtMs = epochMillis(c.str("lastSentAt")),
             )
         }
     }
@@ -292,7 +292,6 @@ class GqlShouts(
             if (cursor != null) put("after", cursor)
         }
 
-        private fun millis(rfc3339: String?): Long? = rfc3339?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
         private fun <T> parsePage(connection: JsonObject?, read: (JsonObject) -> T?): ShoutPage<T>? {
             connection ?: return null
@@ -313,7 +312,7 @@ class GqlShouts(
                 fromName = creator.str("displayName")?.ifBlank { null } ?: login,
                 fromAvatar = creator.str("profileImageURL"),
                 body = parseBody(m),
-                sentAtMs = millis(m.str("sentAt")) ?: return null,
+                sentAtMs = epochMillis(m.str("sentAt")) ?: return null,
                 group = m.str("cohortType").orEmpty(),
                 public = m.bool("isPublic") == true,
                 seen = m.str("lastSeenAt") != null,
@@ -326,7 +325,7 @@ class GqlShouts(
         private fun parseSent(m: JsonObject): SentShout? = SentShout(
             id = m.str("id") ?: return null,
             body = parseBody(m),
-            sentAtMs = millis(m.str("sentAt")) ?: return null,
+            sentAtMs = epochMillis(m.str("sentAt")) ?: return null,
             group = m.str("cohortType").orEmpty(),
             recipients = m.int("recipientCount") ?: 0,
             views = m.int("viewCount") ?: 0,

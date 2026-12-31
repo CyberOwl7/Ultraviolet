@@ -36,6 +36,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -242,9 +243,9 @@ class EmoteOverhaulTest {
         // Shared chat: sent in "other", shown in "watched". Not loaded yet: globals only, and a load starts.
         val shared = message("ONLYHERE OTHERS EZ", channel = "watched", source = "other")
         assertEquals(listOf("7TV:EZ"), names(rooms.resolve(shared)))
-        assertFalse(rooms.isLoaded("other"))
+        assertNull(rooms.loadedIndex("other"))
         scope.advanceUntilIdle()
-        assertTrue(rooms.isLoaded("other"))
+        assertNotNull(rooms.loadedIndex("other"))
         assertEquals(listOf("7TV:OTHERS", "7TV:EZ"), names(rooms.resolve(shared)))
 
         // The watched channel's own message.
@@ -278,7 +279,7 @@ class EmoteOverhaulTest {
         rooms.load("a")
         assertTrue(rooms.index("a")["X"] != null)
         rooms.setEnabled(emptySet())
-        assertFalse(rooms.isLoaded("a"))
+        assertNull(rooms.loadedIndex("a"))
         assertTrue(rooms.load("a").isEmpty)
     }
 

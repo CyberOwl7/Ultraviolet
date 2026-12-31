@@ -49,7 +49,7 @@ class DownloadDatabase private constructor(context: Context, private val file: F
         if (checked) return
         checked = true
         // Damage that stops it with an exception has been seen to by then, by the handler above.
-        val sound = runCatching { DatabaseUtils.stringForQuery(super.getWritableDatabase(), "PRAGMA quick_check(1)", null) == "ok" }.getOrDefault(true)
+        val sound = runCatching { isSound(super.getWritableDatabase()) }.getOrDefault(true)
         if (sound) return
         close()
         moveDatabaseAside(file)
@@ -72,7 +72,7 @@ class DownloadDatabase private constructor(context: Context, private val file: F
             val db = writableDatabase
             db.beginTransaction() // no one else writes meanwhile
             try {
-                check(DatabaseUtils.stringForQuery(db, "PRAGMA quick_check(1)", null) == "ok") { "damaged" }
+                check(isSound(db)) { "damaged" }
                 val fresh = File(copy.path + ".tmp")
                 SafeFile.writeWhole(fresh, file.readBytes())
                 SafeFile.replace(fresh, copy)
@@ -85,6 +85,8 @@ class DownloadDatabase private constructor(context: Context, private val file: F
     private companion object {
         const val NAME = StandaloneDatabaseProvider.DATABASE_NAME
         const val VERSION = 1
+
+        fun isSound(db: SQLiteDatabase): Boolean = DatabaseUtils.stringForQuery(db, "PRAGMA quick_check(1)", null) == "ok"
 
         /** The copy itself goes there (the next one is made soon): should it be damaged too, it isn't tried forever. */
         fun putBack(copy: File, file: File) {

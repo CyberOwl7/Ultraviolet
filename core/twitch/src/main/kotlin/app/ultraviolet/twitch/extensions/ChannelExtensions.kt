@@ -1,6 +1,5 @@
 package app.ultraviolet.twitch.extensions
 
-import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.gqlData
@@ -11,9 +10,10 @@ import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.parsing
 import app.ultraviolet.twitch.playback.PlaybackResolver
-import app.ultraviolet.twitch.postGql
+import app.ultraviolet.twitch.postGqlLoginOptional
 import app.ultraviolet.twitch.str
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import java.util.Base64
@@ -87,16 +87,8 @@ class ExtensionsGql(
     suspend fun products(extension: ChannelExtension): List<ExtensionProduct> =
         parsingData(PRODUCTS, { put("id", extension.clientId); put("version", extension.version) }, ::parseProducts)
 
-    private suspend fun <T> parsingData(query: String, variables: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit, read: (JsonObject) -> T): T {
-        val body = gqlQuery(query, variables = variables)
-        val auth = webToken()
-        val text = try {
-            http.postGql(gqlUrl, clientId, body, auth)
-        } catch (e: TwitchApiException) {
-            // A login Twitch no longer takes: extensions work without one too.
-            if (auth == null || e.status != 401) throw e
-            http.postGql(gqlUrl, clientId, body)
-        }
+    private suspend fun <T> parsingData(query: String, variables: JsonObjectBuilder.() -> Unit, read: (JsonObject) -> T): T {
+        val text = http.postGqlLoginOptional(gqlUrl, clientId, gqlQuery(query, variables = variables), webToken())
         return parsing { read(gqlData(text)) }
     }
 

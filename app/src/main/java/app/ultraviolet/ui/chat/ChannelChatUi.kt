@@ -23,9 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.filled.AccountBox
-import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.ExpandMore
@@ -35,7 +32,6 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.SyncProblem
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,15 +66,12 @@ import app.ultraviolet.twitch.publicapi.RedeemResult
 import app.ultraviolet.twitch.publicapi.ViewerBet
 import app.ultraviolet.R
 import app.ultraviolet.ui.common.Avatar
-import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.VoteRow
 import app.ultraviolet.ui.theme.Flame
 import app.ultraviolet.ui.theme.PredictionBlue
 import app.ultraviolet.ui.theme.PredictionPink
 import app.ultraviolet.ui.theme.twitchPurpleText
-import app.ultraviolet.ui.whispers.WhisperAction
 import app.ultraviolet.websession.WebSessionPurpose
-import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.twitch.helix.Poll
 import app.ultraviolet.twitch.helix.Prediction
 import app.ultraviolet.ui.channel.ChannelViewModel
@@ -86,11 +79,9 @@ import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatInserts
 import app.ultraviolet.ui.channel.ChatLine
 import app.ultraviolet.ui.channel.ChatStatus
-import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.SwipeAway
 import app.ultraviolet.ui.common.compactCount
-import app.ultraviolet.ui.common.rememberCopy
 import app.ultraviolet.ui.part.GoalsList
 import app.ultraviolet.ui.part.PartChannel
 import app.ultraviolet.ui.part.ResubPart
@@ -748,44 +739,15 @@ private fun ViewerActions(
     lines: List<ChatLine>,
     onDone: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val copy = rememberCopy()
+    // Derived, so a busy chat only recomposes this row when this user's last message changes.
+    val last = if (isMe || !chatVm.loggedIn) null else remember(lines, userId) {
+        derivedStateOf { lines.lastOrNull { it is ChatLine.Message && it.message.userId == userId && !it.deleted } as? ChatLine.Message }
+    }.value
     Column {
-    app.ultraviolet.ui.live.GiftedSubsLine(lines, userId) // "Gifted N subs here", when chat said so
-    CardActionRow {
-        if (!isMe && chatVm.loggedIn) {
-            CardAction(Icons.Default.AlternateEmail, stringResource(R.string.chat_mention), onClick = { vm.inserts.insert("@$login "); onDone() })
-            // Derived, so a busy chat only recomposes this row when this user's last message changes.
-            val last = remember(lines, userId) {
-                derivedStateOf { lines.lastOrNull { it is ChatLine.Message && it.message.userId == userId && !it.deleted } as? ChatLine.Message }
-            }.value
-            if (last != null) {
-                CardAction(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.card_reply), onClick = { vm.replyTo(last.message); onDone() }, description = stringResource(R.string.card_reply_last))
-            }
-            // A whisper to them (ui/whispers).
-            WhisperAction(userId, login, onDone)
-        }
-        // The channel's page (its stream is one tap from there).
-        val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
-        CardAction(Icons.Default.AccountBox, stringResource(R.string.card_channel), onClick = { openProfile(login); onDone() }, description = stringResource(R.string.card_open_channel))
-    }
-    ChipRow {
-        AssistChip(
-            onClick = { copy(login, login) },
-            label = { Text(stringResource(R.string.chat_copy_name)) },
+        app.ultraviolet.ui.live.GiftedSubsLine(lines, userId) // "Gifted N subs here", when chat said so
+        UserCardActions(
+            userId, login, blocked, isMe, canWrite = chatVm.loggedIn, last = last?.message,
+            onMention = { vm.inserts.insert("@$login ") }, onReply = vm::replyTo, onBlock = { chatVm.setBlocked(userId, it) }, onDone = onDone,
         )
-        if (!isMe && chatVm.loggedIn && blocked != null) {
-            AssistChip(
-                onClick = { chatVm.setBlocked(userId, !blocked) },
-                label = { Text(stringResource(if (blocked) R.string.card_unblock else R.string.card_block)) },
-            )
-        }
-        if (!isMe) {
-            AssistChip(
-                onClick = { Browser.open(context, twitchChannelUrl(login)) },
-                label = { Text(stringResource(R.string.card_report)) },
-            )
-        }
-    }
     }
 }

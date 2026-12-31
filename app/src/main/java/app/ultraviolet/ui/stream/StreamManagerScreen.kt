@@ -78,15 +78,15 @@ fun StreamManagerScreen(
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
             val result = snackbar.showSnackbar(
-                message = m.text.resolveWith(context),
-                actionLabel = m.actionLabel?.resolveWith(context),
+                message = m.text.resolve(context),
+                actionLabel = m.actionLabel?.resolve(context),
                 duration = if (m.url != null) SnackbarDuration.Long else SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed && m.url != null) runCatching { uri.openUri(m.url) }
         }
     }
     LaunchedEffect(obsVm) {
-        obsVm.messages.collect { snackbar.showSnackbar(it.resolveWith(context)) }
+        obsVm.messages.collect { snackbar.showSnackbar(it.resolve(context)) }
     }
 
     Scaffold(
@@ -115,12 +115,6 @@ fun StreamManagerScreen(
             }
         }
     }
-}
-
-/** [UiText.resolve] outside composition (snackbars are shown from a coroutine). */
-private fun UiText.resolveWith(context: android.content.Context): String = when (this) {
-    is UiText.Res -> context.getString(id, *args.toTypedArray())
-    is UiText.Raw -> text
 }
 
 /** This flow's value, collected with the lifecycle like everywhere else in the app. */

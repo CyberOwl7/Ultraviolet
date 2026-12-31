@@ -280,7 +280,6 @@ data class ShieldModeStatus(
     @SerialName("moderator_id") val moderatorId: String = "",
     @SerialName("moderator_login") val moderatorLogin: String = "",
     @SerialName("moderator_name") val moderatorName: String = "",
-    @SerialName("last_activated_at") val lastActivatedAt: String = "",
 )
 
 @Serializable

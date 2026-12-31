@@ -58,18 +58,19 @@ class ParkedAccounts(private val filesDir: File) {
 
     /** One of [id]'s stores as it is parked; null without one, or when it can't be read. */
     fun store(id: String, name: String): Preferences? =
-        File(File(dir, id), storeEntry(name)).takeIf { has(id) && it.isFile }?.let { readPreferences(it.readBytes()) }
+        storeFile(id, name).takeIf { has(id) && it.isFile }?.let { readPreferences(it.readBytes()) }
 
     /** When that store was last written (epoch ms). */
-    fun writtenAt(id: String, name: String): Long = File(File(dir, id), storeEntry(name)).lastModified()
+    fun writtenAt(id: String, name: String): Long = storeFile(id, name).lastModified()
 
     fun edit(id: String, name: String, change: (MutablePreferences) -> Unit) {
         val prefs = store(id, name) ?: return
-        val file = File(File(dir, id), storeEntry(name))
         val fresh = File(dir, "store.tmp")
         SafeFile.writeWhole(fresh, writePreferences(prefs.toMutablePreferences().also(change)))
-        SafeFile.replace(fresh, file)
+        SafeFile.replace(fresh, storeFile(id, name))
     }
+
+    private fun storeFile(id: String, name: String) = File(File(dir, id), storeEntry(name))
 
     fun delete(id: String) {
         if (has(id)) File(dir, id).deleteRecursively()

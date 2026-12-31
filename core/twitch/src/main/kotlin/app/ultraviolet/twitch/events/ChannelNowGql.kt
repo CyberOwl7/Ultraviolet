@@ -3,6 +3,7 @@ package app.ultraviolet.twitch.events
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.emotes.twitchEmoteUrl
 import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.live.LiveEventParser
@@ -11,8 +12,9 @@ import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import app.ultraviolet.twitch.parsing
 import app.ultraviolet.twitch.playback.PlaybackResolver
-import app.ultraviolet.twitch.postGql
+import app.ultraviolet.twitch.postGqlLoginOptional
 import app.ultraviolet.twitch.str
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
@@ -79,14 +81,7 @@ class ChannelNowGql(
     private suspend fun ask(channelId: String, parts: Set<Part>): Answer {
         val query = "query ChannelNow(\$id: ID!) { channel(id: \$id) { id ${parts.sorted().joinToString(" ") { it.fields }} } }"
         val body = gqlQuery(query) { put("id", channelId) }
-        val auth = token()
-        val text = try {
-            http.postGql(gqlUrl, clientId, body, auth)
-        } catch (e: TwitchApiException) {
-            // A login Twitch no longer takes: all of this can be read without one.
-            if (auth == null || e.status != 401) throw e
-            http.postGql(gqlUrl, clientId, body)
-        }
+        val text = http.postGqlLoginOptional(gqlUrl, clientId, body, token())
         val root = parsing { TwitchJson.parseToJsonElement(text) as? JsonObject } ?: throw TwitchApiException(200, "Unexpected answer")
         val data = root.obj("data")
         if (data != null) return Answer(data.obj("channel") ?: JsonObject(emptyMap()))
@@ -98,7 +93,7 @@ class ChannelNowGql(
         /** How the messages begin when a question doesn't fit Twitch's schema (tried on 2026-12-26: the first two). */
         private val UNKNOWN = Regex("^(Cannot query field|Unknown|Field|Argument|Fragment|Variable|Expected|Value|Enum) ")
 
-        private const val REWARD = "id type ... on HypeTrainEmoteReward { emote { id token } } ... on HypeTrainBadgeReward { badge { id title imageURL(size: DOUBLE) } }"
+        internal const val REWARD = "id type ... on HypeTrainEmoteReward { emote { id token } } ... on HypeTrainBadgeReward { badge { id title imageURL(size: DOUBLE) } }"
         private const val USER = "user { id login displayName }"
         private const val PROMO = "id expiresAt endedAt progress { level { value } goal progression total } " +
             "config { participationConversionRates { action value } potentialRewards { id level value { $REWARD } } } " +
@@ -114,7 +109,7 @@ class ChannelNowGql(
             "giftSubMatch { communityProgress { current target } $BRAND }"
 
         /** Both of [a]'s and [b]'s fields; where both have an object, that one merged too. */
-        private fun merge(a: Map<String, kotlinx.serialization.json.JsonElement>, b: Map<String, kotlinx.serialization.json.JsonElement>): Map<String, kotlinx.serialization.json.JsonElement> =
+        private fun merge(a: Map<String, JsonElement>, b: Map<String, JsonElement>): Map<String, JsonElement> =
             a + b.mapValues { (k, v) -> val old = a[k]; if (old is JsonObject && v is JsonObject) JsonObject(merge(old, v)) else v }
 
         /** The answer's `channel` object (separate for tests). */
@@ -139,7 +134,7 @@ class ChannelNowGql(
                 goal = progress.long("goal") ?: 0,
                 progress = progress.long("progression") ?: 0,
                 total = progress.long("total") ?: 0,
-                giftWorth = config?.objects("participationConversionRates")?.firstOrNull { it.str("action") == "TIER_1_GIFTED_SUB" }?.long("value") ?: 0,
+                giftWorth = giftWorth(config),
                 endsAtMillis = LiveEventParser.millis(e["expiresAt"]),
                 rewards = config?.objects("potentialRewards").orEmpty().mapNotNull { r -> r.obj("value")?.let { reward(r.int("level") ?: 0, it) } }.sortedBy { it.level },
                 topGifters = variant?.obj("topGifters")?.obj("items")?.nodes().orEmpty().mapNotNull(::ranked),
@@ -147,17 +142,21 @@ class ChannelNowGql(
             )
         }
 
+        /** What one gifted Tier 1 sub adds to a train with this [config]; 0 when it doesn't say. */
+        internal fun giftWorth(config: JsonObject?): Long =
+            config?.objects("participationConversionRates")?.firstOrNull { it.str("action") == "TIER_1_GIFTED_SUB" }?.long("value") ?: 0
+
         /** An emote or badge that a level unlocks. */
         internal fun reward(level: Int, r: JsonObject): LevelReward? {
-            r.obj("emote")?.let { e ->
-                val id = e.str("id") ?: return null
-                return LevelReward(level, id, e.str("token").orEmpty(), emoteUrl(id))
-            }
+            r.obj("emote")?.let { return emote(level, it) }
             val badge = r.obj("badge") ?: return null
             return LevelReward(level, r.str("id") ?: return null, badge.str("title").orEmpty(), badge.str("imageURL")?.let(::https), badge = true)
         }
 
-        internal fun emoteUrl(id: String) = "https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/2.0"
+        internal fun emote(level: Int, e: JsonObject): LevelReward? {
+            val id = e.str("id") ?: return null
+            return LevelReward(level, id, e.str("token").orEmpty(), twitchEmoteUrl(id, animated = true))
+        }
 
         private fun ranked(n: JsonObject): Ranked? {
             val user = n.obj("user") ?: return null

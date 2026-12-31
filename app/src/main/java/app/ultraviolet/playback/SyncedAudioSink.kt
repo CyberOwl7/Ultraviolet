@@ -159,26 +159,21 @@ class SyncedAudioSink(
         }
         val nightOn = NightMode.enabled
         night?.let { n ->
-            if ((nightOn || !n.idle) && buffer.hasRemaining()) {
-                val out = outgoing ?: scratchCopy(buffer)
-                n.process(out, nightOn)
-                outgoing = out
-            }
+            if ((nightOn || !n.idle) && buffer.hasRemaining()) rework(buffer) { n.process(it, nightOn) }
         }
         val boost = level?.boost ?: 1f
         limiter?.let { l ->
-            if ((boost > 1f || !l.idle) && buffer.hasRemaining()) {
-                val out = outgoing ?: scratchCopy(buffer)
-                l.process(out, boost)
-                outgoing = out
-            }
+            if ((boost > 1f || !l.idle) && buffer.hasRemaining()) rework(buffer) { l.process(it, boost) }
         }
         val ear = routing?.ear ?: Ear.Both
-        if (ear != Ear.Both && channels == 2 && buffer.hasRemaining()) {
-            val out = outgoing ?: scratchCopy(buffer)
-            EarMix.apply(out, ear)
-            outgoing = out
-        }
+        if (ear != Ear.Both && channels == 2 && buffer.hasRemaining()) rework(buffer) { EarMix.apply(it, ear) }
+    }
+
+    /** [change] rewrites what goes out for [buffer], in a copy (one made before is used again). */
+    private inline fun rework(buffer: ByteBuffer, change: (ByteBuffer) -> Unit) {
+        val out = outgoing ?: scratchCopy(buffer)
+        change(out)
+        outgoing = out
     }
 
     private fun scratchCopy(buffer: ByteBuffer): ByteBuffer {

@@ -13,6 +13,7 @@ import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.LiveSeen
 import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.di.AppScope
+import app.ultraviolet.notify.liveNow
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.settings.SettingsStore
@@ -26,7 +27,6 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
@@ -67,7 +67,7 @@ class EmoteCacheWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         if (!prefs.precache.first()) return Result.success()
         if (background.inActiveUse()) return Result.retry() // try again later, when nobody is watching
-        val state = session.state.filter { it !is SessionState.Loading }.first()
+        val state = session.state.first { it !is SessionState.Loading }
         val account = (state as? SessionState.LoggedIn)?.account
         if (account == null && state != SessionState.Guest) return Result.success()
 
@@ -110,9 +110,7 @@ class EmoteCacheWorker @AssistedInject constructor(
     /** Records which followed and saved channels are live now (also when the user hasn't opened the app). */
     private suspend fun learnWhoIsLive(userId: String?) {
         catching {
-            val followed = userId?.let { helix.getAllFollowedStreams(it) }.orEmpty()
-            val saved = directory.liveStreams(savedChannels.current().map { it.id })
-            liveSeen.record((followed + saved).distinctBy { it.userId })
+            liveSeen.record(liveNow(helix, directory, savedChannels, userId))
         }.orElse { _ ->
             // Offline or Twitch down: work with what is known.
         }

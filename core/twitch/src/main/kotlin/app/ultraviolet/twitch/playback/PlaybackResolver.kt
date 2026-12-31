@@ -5,9 +5,10 @@ import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.gql.IntegrityToken
 import app.ultraviolet.twitch.gqlRequest
+import app.ultraviolet.twitch.publicapi.ViewerGql.Companion.isIntegrity
+import app.ultraviolet.twitch.putPersistedQuery
 import app.ultraviolet.twitch.text
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -261,7 +262,7 @@ class PlaybackResolver(
         val url = template.trim().replace("\$channel", name)
         val response = try {
             proxyHttp.newCall(Request.Builder().url(url).build()).await()
-        } catch (e: java.io.IOException) {
+        } catch (e: IOException) {
             throw PlaybackException.ProxyFailed(e.message ?: "not reachable")
         }
         response.use {
@@ -482,9 +483,6 @@ class PlaybackResolver(
         /** Twitch web player's persisted PlaybackAccessToken query (as used by TwitchAdSolutions, 2026-03). */
         internal const val PERSISTED_QUERY_HASH = "ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9"
 
-        /** Twitch's "failed integrity check" / `IntegrityCheckFailed` refusal, in a response body. */
-        fun isIntegrity(text: String): Boolean = text.contains("integrity", ignoreCase = true)
-
         fun isValidProxyTemplate(template: String): Boolean {
             val t = template.trim()
             return t.startsWith("https://", ignoreCase = true) && "\$channel" in t && t.length > "https://\$channel".length
@@ -515,15 +513,6 @@ class PlaybackResolver(
                 put("platform", player.platform)
             }
             if (persisted) putPersistedQuery(PERSISTED_QUERY_HASH)
-        }
-
-        internal fun JsonObjectBuilder.putPersistedQuery(hash: String) {
-            putJsonObject("extensions") {
-                putJsonObject("persistedQuery") {
-                    put("version", 1)
-                    put("sha256Hash", hash)
-                }
-            }
         }
 
         private val QUERY = """

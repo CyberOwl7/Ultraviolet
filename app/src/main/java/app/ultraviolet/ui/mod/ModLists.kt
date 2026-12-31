@@ -265,9 +265,9 @@ private fun RoleTab(members: List<ChannelMember>?, vip: Boolean, vm: ModListsVie
         members.isEmpty() -> QuietNote(stringResource(if (vip) R.string.mod_vips_empty else R.string.mod_mods_empty))
         else -> ReadingList {
             items(members, key = { it.userId }) { m ->
+                val name = m.userName.ifBlank { m.userLogin }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(m.userName.ifBlank { m.userLogin }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    val name = m.userName.ifBlank { m.userLogin }
+                    Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = { onAsk(if (vip) ModQuestions.vip(name, add = false) else ModQuestions.moderator(name, add = false)) { vm.removeRole(m, vip) } }) {
                         Text(stringResource(if (vip) R.string.mod_vip_remove else R.string.mod_mod_remove))
                     }

@@ -1,6 +1,7 @@
 package app.ultraviolet.twitch.live
 
 import app.ultraviolet.twitch.bool
+import app.ultraviolet.twitch.epochMillis
 import app.ultraviolet.twitch.events.ApproachingTrain
 import app.ultraviolet.twitch.events.TrainDetails
 import app.ultraviolet.twitch.helix.Poll
@@ -14,7 +15,6 @@ import app.ultraviolet.twitch.stream.StreamEvent
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import java.time.Instant
 
 /** The Hermes (ex-PubSub) topics the app reads; see [HermesClient]. */
 object LiveTopics {
@@ -505,7 +505,7 @@ object LiveEventParser {
     /** A timestamp as ISO text, epoch seconds or epoch ms; null when missing, zero or unreadable. */
     internal fun millis(value: Any?): Long? {
         val p = value as? JsonPrimitive ?: return null
-        if (p.isString) return runCatching { Instant.parse(p.content).toEpochMilli() }.getOrNull()
+        if (p.isString) return epochMillis(p.content)
         val n = p.doubleOrNull ?: return null
         if (n <= 0) return null
         return if (n > 100_000_000_000.0) n.toLong() else (n * 1000).toLong()

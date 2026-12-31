@@ -189,8 +189,8 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
         // Folds as it fades: the streams move up with it instead of jumping when it is gone.
         AnimatedVisibility(
             (chrome || tiles.isEmpty()) && !typing,
-            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-            exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+            enter = FOLD_IN,
+            exit = FOLD_OUT,
         ) {
             // A narrow phone has no room for the reset button: it goes into the menu there.
             val narrow = LocalConfiguration.current.screenWidthDp < NARROW_BAR_DP
@@ -257,13 +257,13 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
         }
         AnimatedVisibility(
             setup.linedUp && tiles.size > 1 && chrome && !typing,
-            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-            exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+            enter = FOLD_IN,
+            exit = FOLD_OUT,
         ) { LinedUpBar(onOff = { vm.setLinedUp(false) }) }
         Leaving(
             undo,
-            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-            exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+            enter = FOLD_IN,
+            exit = FOLD_OUT,
         ) { done ->
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.inverseSurface).padding(start = 16.dp, end = 8.dp),
@@ -285,8 +285,8 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
             key(t.login) {
                 Leaving(
                     t.raid,
-                    enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-                    exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.move()),
+                    enter = FOLD_IN,
+                    exit = FOLD_OUT,
                 ) { r ->
                     RaidBanner(
                         r, onGo = { vm.goWithRaid(t) }, onDismiss = { vm.dismissRaid(t) },
@@ -396,6 +396,10 @@ private fun MultiLayoutBox(
     }
 }
 
+/** The bars above the streams (its own, the undo's, a raid's): they fold as they fade. */
+private val FOLD_IN = fadeIn(Motion.enter()) + expandVertically(Motion.enter())
+private val FOLD_OUT = fadeOut(Motion.exit()) + shrinkVertically(Motion.move())
+
 private val TILE_GAP = 2.dp
 /** Under this the multi-view's bar can't hold all its buttons. */
 private const val NARROW_BAR_DP = 396
@@ -486,8 +490,8 @@ private fun StreamTile(
         val connection = tile.connection
         val note = when {
             tile.status != TileStatus.Playing -> null
-            connection == app.ultraviolet.playback.ConnectionStatus.Offline -> stringResource(R.string.playback_offline_buffer)
-            connection is app.ultraviolet.playback.ConnectionStatus.Reconnecting -> stringResource(R.string.playback_reconnecting)
+            connection == ConnectionStatus.Offline -> stringResource(R.string.playback_offline_buffer)
+            connection is ConnectionStatus.Reconnecting -> stringResource(R.string.playback_reconnecting)
             else -> null
         }
         val latency = tile.latencyMs?.takeIf { tile.status == TileStatus.Playing && !tile.onBackup && !focus }

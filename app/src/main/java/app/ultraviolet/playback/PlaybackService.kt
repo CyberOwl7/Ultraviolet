@@ -534,7 +534,7 @@ class PlaybackService : MediaSessionService() {
 
     /** A stream through a proxy gets a little more room (its playlists take an extra hop). */
     private fun followProxy(item: MediaItem?) {
-        val url = item?.localConfiguration?.uri?.toString() ?: return
+        val url = item?.streamUrl ?: return
         speedControl.onProxied(StreamTiming.isProxied(url))
     }
 
@@ -560,9 +560,7 @@ class PlaybackService : MediaSessionService() {
         while (true) {
             delay(StallWatchdog.CHECK_MS)
             val player = player
-            val shouldPlay = player.playWhenReady && player.mediaItemCount > 0 &&
-                player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED &&
-                adBlocker.adBreak.value.let { it == null || (it.mode != AdBreakMode.Paused && !it.recording) }
+            val shouldPlay = playWanted && adBlocker.adBreak.value.let { it == null || (it.mode != AdBreakMode.Paused && !it.recording) }
             val position = player.currentPosition
             val buffered = player.bufferedPosition
             val action = watchdog.check(shouldPlay, player.isPlaying, position, buffered, android.os.SystemClock.elapsedRealtime())
@@ -1052,6 +1050,5 @@ class PlaybackService : MediaSessionService() {
                 Player.COMMAND_SET_VIDEO_SURFACE,
             )
             .build()
-        /** The least an unmute brings back (as the player screen's mute button). */
     }
 }

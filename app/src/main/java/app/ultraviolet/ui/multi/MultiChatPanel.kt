@@ -75,6 +75,7 @@ import app.ultraviolet.ui.channel.EventBarsPeek
 import app.ultraviolet.ui.channel.FoldDrag
 import app.ultraviolet.ui.channel.Foldable
 import app.ultraviolet.ui.channel.EmoteSuggestionRow
+import app.ultraviolet.ui.channel.GuestChatNotice
 import app.ultraviolet.ui.channel.SendButton
 import app.ultraviolet.ui.channel.inBox
 import app.ultraviolet.ui.channel.insertText
@@ -248,10 +249,7 @@ fun MultiChatPanel(tiles: List<TileUi>, modifier: Modifier = Modifier, compact: 
         if (vm.canSend) {
             MultiChatInput(vm, rooms, default = current)
         } else {
-            app.ultraviolet.ui.login.GuestLoginRow(
-                stringResource(R.string.guest_chat_read_only),
-                Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 12.dp, end = 4.dp),
-            )
+            GuestChatNotice()
         }
     }
 }

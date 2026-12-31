@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.emotes.Emote
+import app.ultraviolet.twitch.emotes.twitchEmoteUrl
 import app.ultraviolet.twitch.publicapi.ChannelPoints
 import app.ultraviolet.twitch.publicapi.EmoteVariant
 import app.ultraviolet.twitch.publicapi.RedeemResult
@@ -507,7 +508,7 @@ private fun RedeemStatus(state: RedeemState, onPage: (() -> Unit)?) {
     val result = (state as? RedeemState.Done)?.result
     OutcomeLine(
         text, isError,
-        picture = { (result as? RedeemResult.Unlocked)?.let { AsyncImage(emoteUrl(it.emoteId), it.token, Modifier.padding(end = 8.dp).size(28.dp)) } },
+        picture = { (result as? RedeemResult.Unlocked)?.let { AsyncImage(twitchEmoteUrl(it.emoteId, animated = true), it.token, Modifier.padding(end = 8.dp).size(28.dp)) } },
         action = R.string.rewards_on_page,
         onAction = onPage.takeIf { result == RedeemResult.IntegrityRequired },
     )
@@ -722,7 +723,7 @@ private fun EmoteChoice(id: String, token: String, label: String?, selected: Boo
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AsyncImage(emoteUrl(id), token, Modifier.size(40.dp))
+        AsyncImage(twitchEmoteUrl(id, animated = true), token, Modifier.size(40.dp))
         if (label != null) {
             Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
         }
@@ -741,8 +742,6 @@ private fun modifierLabel(modifierId: String): String = when (modifierId.upperca
 }
 
 /** Twitch's picture of emote [id] (animated when it is). */
-private fun emoteUrl(id: String) = "https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/2.0"
-
 /**
  * Gigantify an emote: one of the user's own Twitch emotes (not animated: Twitch enlarges still ones) and an optional
  * message before it, then the Bits price on the button.

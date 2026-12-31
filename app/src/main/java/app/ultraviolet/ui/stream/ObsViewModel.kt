@@ -249,28 +249,26 @@ class ObsViewModel @Inject constructor(
     }
 
     private suspend fun loadOnce() {
-        run {
-            // One websocket takes requests side by side: ask everything at once.
-            coroutineScope {
-                val scenes = async { obs.getSceneList() }
-                val stream = async { obs.getStreamStatus() }
-                val record = async { obs.getRecordStatus() }
-                val inputs = async { obs.getAudioInputs() }
-                val studio = async { obs.getStudioModeEnabled() }
-                val transitions = async { catching { obs.getTransitions() }.getOrNull() }
-                val replay = async { obs.getReplayBufferActive() }
-                val preview = if (studio.await()) obs.getCurrentPreviewScene() else null
-                awaitAll(scenes, stream, record, inputs, transitions, replay)
-                _state.update { // every answer is here: these don't wait
-                    it.copy(
-                        scenes = scenes.await().scenes, currentScene = scenes.await().current, stream = stream.await(), record = record.await(),
-                        inputs = inputs.await(), studioMode = studio.await(), previewScene = preview, transitions = transitions.await(),
-                        replayBuffer = replay.await(),
-                    )
-                }
+        // One websocket takes requests side by side: ask everything at once.
+        coroutineScope {
+            val scenes = async { obs.getSceneList() }
+            val stream = async { obs.getStreamStatus() }
+            val record = async { obs.getRecordStatus() }
+            val inputs = async { obs.getAudioInputs() }
+            val studio = async { obs.getStudioModeEnabled() }
+            val transitions = async { catching { obs.getTransitions() }.getOrNull() }
+            val replay = async { obs.getReplayBufferActive() }
+            val preview = if (studio.await()) obs.getCurrentPreviewScene() else null
+            awaitAll(scenes, stream, record, inputs, transitions, replay)
+            _state.update { // every answer is here: these don't wait
+                it.copy(
+                    scenes = scenes.await().scenes, currentScene = scenes.await().current, stream = stream.await(), record = record.await(),
+                    inputs = inputs.await(), studioMode = studio.await(), previewScene = preview, transitions = transitions.await(),
+                    replayBuffer = replay.await(),
+                )
             }
-            loadItems()
         }
+        loadItems()
     }
 
     /** The sources of the scene being worked on: the preview in studio mode, else the one on air. */

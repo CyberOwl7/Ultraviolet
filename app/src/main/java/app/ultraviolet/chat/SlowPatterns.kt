@@ -16,11 +16,13 @@ internal object SlowPatterns {
     private enum class Times { Fixed, Some, Many }
 
     private sealed interface Token {
+        val times: Times get() = Times.Fixed
+
         data object Open : Token
         data object Bar : Token
-        data class Close(val times: Times) : Token
+        data class Close(override val times: Times) : Token
         /** One character or one of a kind: [text] as written; [literal]: that very character. */
-        data class Part(val text: String, val literal: Boolean, val times: Times) : Token
+        data class Part(val text: String, val literal: Boolean, override val times: Times) : Token
     }
 
     /** [loose]: how many loose repeats are let through. */
@@ -35,7 +37,7 @@ internal object SlowPatterns {
                 is Token.Close -> {
                     val body = tokens.subList((groups.removeLastOrNull() ?: return@forEachIndexed) + 1, i)
                     if (t.times == Times.Many) {
-                        if (body.any { it is Token.Part && it.times == Times.Many || it is Token.Close && it.times == Times.Many } || !oneWay(body)) return true
+                        if (body.any { it.times == Times.Many } || !oneWay(body)) return true
                         if (i < tokens.lastIndex) found++
                     }
                 }
@@ -52,7 +54,7 @@ internal object SlowPatterns {
 
     /** Whether text made of repeats of the group [body] can be taken apart in one way only (a "no" may be wrong). */
     private fun oneWay(body: List<Token>): Boolean {
-        val varying = body.count { it is Token.Part && it.times != Times.Fixed || it is Token.Close && it.times != Times.Fixed }
+        val varying = body.count { it.times != Times.Fixed }
         val choices = body.any { it is Token.Bar }
         if (!choices && varying == 0) return true // always as long
         if (body.any { it is Token.Open }) return false

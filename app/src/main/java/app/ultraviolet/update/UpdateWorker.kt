@@ -1,7 +1,5 @@
 package app.ultraviolet.update
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -24,6 +22,7 @@ import app.ultraviolet.R
 import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.notify.canPostNotifications
+import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.ui.common.ForegroundActivity
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -102,9 +101,7 @@ class UpdateWorker @AssistedInject constructor(
         /** The one update notification, now saying this; a tap starts [open]. Nothing where notifications are off. */
         private fun post(context: Context, title: String, @StringRes text: Int, open: Intent, requestCode: Int = NOTIFICATION_ID) {
             if (!canPostNotifications(context)) return
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, context.getString(R.string.update_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
-            )
+            ensureNotificationChannel(context, CHANNEL_ID, R.string.update_channel_name)
             @Suppress("MissingPermission")
             NotificationManagerCompat.from(context).notify(
                 NOTIFICATION_ID,

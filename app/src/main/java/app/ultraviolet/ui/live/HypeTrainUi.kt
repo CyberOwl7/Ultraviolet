@@ -47,6 +47,7 @@ import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
+import app.ultraviolet.ui.common.parseHexColor
 import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.events.RewardRow
 import app.ultraviolet.ui.events.readable
@@ -146,8 +147,7 @@ private fun soonOf(kind: TrainKind): Int = when (kind) {
 @Composable
 private fun trainColor(d: TrainDetails?): Color = when {
     d?.kind == TrainKind.GoldenKappa || d?.kind == TrainKind.Treasure -> GOLD.readable()
-    d?.color != null -> app.ultraviolet.ui.common.parseHexColor(d.color!!)?.readable() ?: Flame
-    else -> Flame
+    else -> d?.color?.let(::parseHexColor)?.readable() ?: Flame
 }
 
 private val GOLD = Color(0xFFFFC83D)
@@ -155,8 +155,7 @@ private val GOLD = Color(0xFFFFC83D)
 /** The one line that matters most about it. */
 @Composable
 private fun highlight(d: TrainDetails): String? = when {
-    d.discount?.mark == TrainDetails.Mark.Reached -> stringResource(R.string.train_discount_now, d.discount!!.percent)
-    d.discount != null -> stringResource(R.string.train_discount, d.discount!!.percent, d.discount!!.level)
+    d.discount != null -> discountText(d.discount!!)
     d.record == TrainDetails.Mark.Reached -> stringResource(R.string.train_record)
     d.community != null -> communityText(d.community!!)
     d.record == TrainDetails.Mark.Near -> stringResource(R.string.train_record_near)
@@ -164,6 +163,10 @@ private fun highlight(d: TrainDetails): String? = when {
     d.fast -> stringResource(R.string.train_fast)
     else -> null
 }
+
+@Composable
+private fun discountText(d: TrainDetails.Discount): String =
+    if (d.mark == TrainDetails.Mark.Reached) stringResource(R.string.train_discount_now, d.percent) else stringResource(R.string.train_discount, d.percent, d.level)
 
 @Composable
 private fun communityText(c: TrainDetails.Community): String =
@@ -193,7 +196,7 @@ internal fun TrainSheetContent(train: HypeTrain, onDismiss: () -> Unit) {
                 TrainKind.Chest -> stringResource(R.string.train_chest_note)
                 else -> null
             },
-            d.discount?.let { if (it.mark == TrainDetails.Mark.Reached) stringResource(R.string.train_discount_now, it.percent) else stringResource(R.string.train_discount, it.percent, it.level) },
+            d.discount?.let { discountText(it) },
             d.community?.let { communityText(it) },
             d.sharedWith.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.train_with, it.joinToString(", ")) },
             stringResource(R.string.train_fast).takeIf { d.fast },

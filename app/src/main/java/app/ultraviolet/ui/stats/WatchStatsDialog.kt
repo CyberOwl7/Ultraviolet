@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.stats
 
-import android.content.Intent
 import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +57,7 @@ import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.FullScreenDialog
 import app.ultraviolet.ui.common.MenuEntry
+import app.ultraviolet.ui.common.shareText
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.settings.Heading
 import app.ultraviolet.ui.settings.SwitchRow
@@ -129,8 +129,7 @@ fun WatchStatsDialog(onDismiss: () -> Unit, vm: WatchStatsViewModel = hiltViewMo
         actions = {
             if (summary != null && summary.totalSeconds > 0) {
                 IconButton(onClick = {
-                    val text = recapText(resources, recapTitle, summary)
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+                    shareText(context, recapText(resources, recapTitle, summary))
                 }) { Icon(Icons.Default.Share, stringResource(R.string.stats_share)) }
             }
         },

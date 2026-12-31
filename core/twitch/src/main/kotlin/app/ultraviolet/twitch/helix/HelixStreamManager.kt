@@ -285,7 +285,6 @@ suspend fun HelixClient.endPrediction(
 @Serializable
 data class AdSchedule(
     @SerialName("next_ad_at") val nextAdAt: Long = 0,
-    @SerialName("last_ad_at") val lastAdAt: Long = 0,
     val duration: Int = 0,
     @SerialName("preroll_free_time") val prerollFreeTime: Int = 0,
     @SerialName("snooze_count") val snoozeCount: Int = 0,

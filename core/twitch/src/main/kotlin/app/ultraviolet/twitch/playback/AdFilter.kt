@@ -15,7 +15,10 @@ data class AdScan(
     val rollType: String?,
     /** Twitch announced stitched ads (also just before the first ad segment shows up). */
     val adSignalled: Boolean = false,
-    /** An ad is still to come, or playing, at the end of the playlist (see [AdFilter.adUpcomingOrOngoing]). */
+    /**
+     * An ad is still to come, or playing, at the end of the playlist: an ad-titled segment, or an ad DATERANGE that ends
+     * after the last segment does. A DATERANGE of a break that is over (it stays in the playlist for a while) doesn't count.
+     */
     val adAhead: Boolean = false,
     /** How many live segments follow the last ad (all of them when there is none). */
     val liveTail: Int = 0,
@@ -91,13 +94,6 @@ object AdFilter {
             liveTail = parsed.ads.size - 1 - parsed.ads.lastIndexOf(true),
         )
     }
-
-    /**
-     * Whether a stitched ad is still coming or playing at the end of [playlist]: an ad-titled segment, or an ad
-     * DATERANGE that ends after the last segment does. A DATERANGE of a break that is over (it stays in the
-     * playlist for a while) doesn't count.
-     */
-    fun adUpcomingOrOngoing(playlist: String): Boolean = AD_SIGNIFIER in playlist && parse(playlist).adAhead
 
     /** The live segments of a media playlist and the ones being made after them (relative URIs resolved against [baseUrl]). */
     fun liveWindow(playlist: String, baseUrl: String): CopyWindow {
@@ -190,7 +186,7 @@ object AdFilter {
         /** There is an ad marker whose times can't be read: then the worst is assumed. */
         private val unreadable: Boolean = dateRanges.count { AD_SIGNIFIER in it } > adRanges.size
 
-        /** See [adUpcomingOrOngoing]. */
+        /** See [AdScan.adAhead]. */
         val adAhead: Boolean = run {
             val last = segments.lastOrNull()
             when {

@@ -1,5 +1,6 @@
 package app.ultraviolet.twitch.playback
 
+import app.ultraviolet.twitch.LruMap
 import java.time.Instant
 import java.util.Locale
 import java.util.TreeMap
@@ -95,9 +96,7 @@ class AdSplicer {
      * By URL. They outlive a reload: two players may read the same playlist for a moment (a second one taking over),
      * and both have to be told the same. A new session at Twitch has URLs of its own.
      */
-    private val tracks = object : LinkedHashMap<String, Track>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Track>?) = size > MAX_TRACKS
-    }
+    private val tracks = LruMap<String, Track>(MAX_TRACKS)
 
     /** Live number → the time given for it: see the class comment. */
     private val clock = TreeMap<Long, Long>()

@@ -1,11 +1,9 @@
 package app.ultraviolet.playback
 
-import android.content.ComponentName
 import android.content.Context
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.multi.MultiStreams
@@ -95,7 +93,7 @@ class BackgroundListen @Inject constructor(
 
     /** Main thread. */
     private suspend fun connect(): MediaController? = suspendCancellableCoroutine { c: CancellableContinuation<MediaController?> ->
-        val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
+        val future = connectToPlayback(context)
         c.invokeOnCancellation { MediaController.releaseFuture(future) }
         future.addListener({ if (c.isActive) c.resume(runCatching { future.get() }.getOrNull()) }, ContextCompat.getMainExecutor(context))
     }

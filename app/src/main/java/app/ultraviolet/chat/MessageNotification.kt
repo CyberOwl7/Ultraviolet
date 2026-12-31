@@ -1,6 +1,5 @@
 package app.ultraviolet.chat
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -9,6 +8,7 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.ultraviolet.R
+import app.ultraviolet.notify.ensureNotificationChannel
 
 /**
  * Messages to the user as one notification ([tag] and [id]): [lines] newest last, [count] of them unread, a tap starts
@@ -26,9 +26,7 @@ internal fun notifyMessages(
     count: Int,
     open: Intent,
 ) {
-    context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-        NotificationChannel(channelId, context.getString(channelName), NotificationManager.IMPORTANCE_HIGH),
-    )
+    ensureNotificationChannel(context, channelId, channelName, NotificationManager.IMPORTANCE_HIGH)
     val style = NotificationCompat.InboxStyle()
     lines.forEach { style.addLine(it) }
     @Suppress("MissingPermission")

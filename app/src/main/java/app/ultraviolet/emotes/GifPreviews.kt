@@ -70,12 +70,7 @@ fun AnnotatedString.Builder.appendOnOwnLine(key: String, alt: String, height: Te
 fun AnnotatedString.Builder.appendGifPreview(text: String, fontSize: TextUnit, inline: MutableMap<String, InlineTextContent>) {
     if (!GifPreviews.enabled) return
     val link = GifLinks.find(text).firstOrNull() ?: return
-    val key = "gif:${link.link}"
-    val height = (fontSize.value * PREVIEW_LINES).sp
-    appendOnOwnLine(key, link.link, height)
-    inline.getOrPut(key) {
-        InlineTextContent(Placeholder((height.value * 1.6f).sp, height, PlaceholderVerticalAlign.TextBottom)) { GifPreview(link) }
-    }
+    appendGif("gif:${link.link}", link.link, (fontSize.value * PREVIEW_LINES).sp, inline) { GifPreview(link) }
 }
 
 /**
@@ -83,13 +78,15 @@ fun AnnotatedString.Builder.appendGifPreview(text: String, fontSize: TextUnit, i
  */
 fun AnnotatedString.Builder.appendChatGif(gif: Fragment.Gif, fontSize: TextUnit, inline: MutableMap<String, InlineTextContent>): Boolean {
     if (!GifPreviews.chatGifs) return false
-    val key = "chatgif:${gif.url}"
-    val height = (fontSize.value * CHAT_GIF_LINES).sp
-    appendOnOwnLine(key, gif.text.ifEmpty { "GIF" }, height)
-    inline.getOrPut(key) {
-        InlineTextContent(Placeholder((height.value * 1.6f).sp, height, PlaceholderVerticalAlign.TextBottom)) { ChatGif(gif) }
-    }
+    appendGif("chatgif:${gif.url}", gif.text.ifEmpty { "GIF" }, (fontSize.value * CHAT_GIF_LINES).sp, inline) { ChatGif(gif) }
     return true
+}
+
+private fun AnnotatedString.Builder.appendGif(key: String, alt: String, height: TextUnit, inline: MutableMap<String, InlineTextContent>, picture: @Composable () -> Unit) {
+    appendOnOwnLine(key, alt, height)
+    inline.getOrPut(key) {
+        InlineTextContent(Placeholder((height.value * 1.6f).sp, height, PlaceholderVerticalAlign.TextBottom)) { picture() }
+    }
 }
 
 private const val PREVIEW_LINES = 5f
