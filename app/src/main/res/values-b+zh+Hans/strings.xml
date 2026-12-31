@@ -3579,4 +3579,5 @@
     <string name="shortcut_watch">观看 %1$s</string>
     <string name="player_closed">你关闭了直播。</string>
     <string name="profile_schedule_guest">登录后可查看计划中的直播。</string>
+    <string name="happy_new_year">%1$s 新年快乐！</string>
 </resources>

@@ -136,6 +136,7 @@ import app.ultraviolet.ui.player.adReplacedLine
 import app.ultraviolet.ui.player.adStall
 import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.common.AppDropdownMenu
+import app.ultraviolet.ui.newyear.videoPicture
 import kotlin.math.roundToInt
 
 /**
@@ -461,7 +462,7 @@ private fun StreamTile(
             ),
     ) {
         if (player != null && tile.status == TileStatus.Playing) {
-            ContentFrame(player, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            ContentFrame(player, Modifier.fillMaxSize().videoPicture(), contentScale = ContentScale.Fit)
         }
         when (tile.status) {
             // A pre-roll being cut out keeps a new tile loading: say so rather than spin.

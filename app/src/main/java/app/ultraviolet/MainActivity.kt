@@ -135,6 +135,8 @@ class MainActivity : ComponentActivity() {
                     val intro by app.ultraviolet.ui.onboarding.Intro.showing.collectAsStateWithLifecycle()
                     // A newer release on GitHub: a small chip at the top right, once a day at most (AppUpdates), after that question.
                     app.ultraviolet.ui.settings.UpdatePrompt(hold = asking || intro)
+                    // Last, so it is drawn over everything; it takes no touches and leaves the video free.
+                    app.ultraviolet.ui.newyear.NewYearEffect()
                 }
             }
         }
