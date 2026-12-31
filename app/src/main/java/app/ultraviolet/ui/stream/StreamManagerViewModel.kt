@@ -506,15 +506,11 @@ class StreamManagerViewModel @Inject constructor(
         raidQuery.value = query
     }
 
-    fun startRaid(target: RaidTarget) {
-        if (_raid.value.busy) return
-        _raid.update { it.copy(busy = true) }
-        act(done = { _raid.update { it.copy(busy = false) } }) {
-            helix.startRaid(me, target.id)
-            // Twitch counts down 90 s; if no channel.raid event came by then, assume it was cancelled elsewhere.
-            raidPending(target, RAID_KEEP_MS)
-            say(uiText(R.string.raid_started, target.name))
-        }
+    fun startRaid(target: RaidTarget) = raidAction {
+        helix.startRaid(me, target.id)
+        // Twitch counts down 90 s; if no channel.raid event came by then, assume it was cancelled elsewhere.
+        raidPending(target, RAID_KEEP_MS)
+        say(uiText(R.string.raid_started, target.name))
     }
 
     /** The raid to [target] counts down; forgotten after [keepMs] without news of it. */
@@ -534,18 +530,20 @@ class StreamManagerViewModel @Inject constructor(
         _raid.update { it.copy(pending = null) }
     }
 
-    fun cancelRaid() {
+    fun cancelRaid() = raidAction {
+        catching { helix.cancelRaid(me) }.orElse { e ->
+            // 404: nothing to cancel any more (it went, or was called off elsewhere). Twitch's words say so.
+            if (e is TwitchApiException && e.status == 404) raidOver()
+            throw e
+        }
+        raidOver()
+        say(uiText(R.string.raid_cancelled))
+    }
+
+    private fun raidAction(block: suspend () -> Unit) {
         if (_raid.value.busy) return
         _raid.update { it.copy(busy = true) }
-        act(done = { _raid.update { it.copy(busy = false) } }) {
-            catching { helix.cancelRaid(me) }.orElse { e ->
-                // 404: nothing to cancel any more (it went, or was called off elsewhere). Twitch's words say so.
-                if (e is TwitchApiException && e.status == 404) raidOver()
-                throw e
-            }
-            raidOver()
-            say(uiText(R.string.raid_cancelled))
-        }
+        act(done = { _raid.update { it.copy(busy = false) } }, block = block)
     }
 
     // ---- EventSub ----------------------------------------------------------------------------------------------

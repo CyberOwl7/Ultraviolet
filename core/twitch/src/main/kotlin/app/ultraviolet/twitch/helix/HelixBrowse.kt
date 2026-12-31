@@ -25,7 +25,6 @@ data class Video(
     val id: String,
     @SerialName("user_id") val userId: String = "",
     @SerialName("created_at") val createdAt: String = "",
-    @SerialName("published_at") val publishedAt: String = "",
     val type: String = "",
     val title: String = "",
     val url: String = "",

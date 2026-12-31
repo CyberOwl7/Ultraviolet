@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.eventsub
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.catching
+import app.ultraviolet.twitch.epochMillis
 import app.ultraviolet.twitch.helix.EventSubSubscription
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.live.LiveConnection
@@ -411,7 +412,7 @@ class EventSubClient(
         orphansCheckedAt = now
         val subs = runCatching { helix.getEventSubSubscriptions(status = "enabled") }.getOrNull() ?: return
         val old = subs.filter { s ->
-            val opened = s.transport.str("connected_at")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+            val opened = epochMillis(s.transport.str("connected_at"))
             s.transport.str("method") == "websocket" && s.transport.str("session_id") != current &&
                 opened != null && opened < now - ORPHAN_AGE_MS
         }

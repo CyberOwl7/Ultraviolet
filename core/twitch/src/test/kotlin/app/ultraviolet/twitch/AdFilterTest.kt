@@ -120,15 +120,15 @@ class AdFilterTest {
 
     @Test
     fun `an ad still coming is told from a break that is over`() {
-        assertTrue(AdFilter.adUpcomingOrOngoing(playlist(0, "L1", "|A1", "A2")))
+        assertTrue(AdFilter.scan(playlist(0, "L1", "|A1", "A2")).adAhead)
         // The DATERANGE of a break that ended stays for a while: not an ad to come.
-        assertFalse(AdFilter.adUpcomingOrOngoing(playlist(0, "|A1", "|L2", "L3")))
-        assertFalse(AdFilter.adUpcomingOrOngoing(playlist(0, "L1", "L2", adRange = false)))
+        assertFalse(AdFilter.scan(playlist(0, "|A1", "|L2", "L3")).adAhead)
+        assertFalse(AdFilter.scan(playlist(0, "L1", "L2", adRange = false)).adAhead)
         val early = playlist(10, "L1", "L2", adRange = false).replace(
             "#EXT-X-TWITCH-ELAPSED-SECS:100.0\n",
             "#EXT-X-TWITCH-ELAPSED-SECS:100.0\n#EXT-X-DATERANGE:ID=\"stitched-ad-9\",CLASS=\"twitch-stitched-ad\",START-DATE=\"2026-11-23T10:01:00Z\",DURATION=30\n",
         )
-        assertTrue(AdFilter.adUpcomingOrOngoing(early))
+        assertTrue(AdFilter.scan(early).adAhead)
     }
 
     @Test
@@ -180,7 +180,7 @@ class AdFilterEdgeCasesTest {
         // The titles still decide.
         assertEquals(listOf("s0"), uris(playlist(listOf("live", "Amazon|1", "Amazon|2"), open)))
         // And low latency stays careful while it's there.
-        assertTrue(AdFilter.adUpcomingOrOngoing(playlist(listOf("live", "live"), open)))
+        assertTrue(AdFilter.scan(playlist(listOf("live", "live"), open)).adAhead)
     }
 
     @Test

@@ -1,24 +1,22 @@
 package app.ultraviolet.multi
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.language.AppLanguage
+import app.ultraviolet.notify.ensureNotificationChannel
+import app.ultraviolet.notify.startMediaForeground
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,9 +48,7 @@ class MultiViewService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Foreground first: Android wants it within seconds of the start, also when the service ends right away.
-        val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
-        val started = runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(this, MultiViewSetup()), type) }
+        val started = startMediaForeground(NOTIFICATION_ID) { notification(this, MultiViewSetup()) }
         // A stop asked for while this start was on its way (see stop()) ends the service here, now that it may.
         val stopNow = stopWhenStarted
         starting = false
@@ -112,9 +108,7 @@ class MultiViewService : Service() {
         }
 
         private fun notification(context: Context, s: MultiViewSetup): Notification {
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, context.getString(R.string.multi_notify_channel), NotificationManager.IMPORTANCE_LOW),
-            )
+            ensureNotificationChannel(context, CHANNEL_ID, R.string.multi_notify_channel, NotificationManager.IMPORTANCE_LOW)
             val open = PendingIntent.getActivity(
                 context, 0,
                 Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),

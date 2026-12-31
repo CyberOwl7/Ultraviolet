@@ -54,7 +54,6 @@ data class Stream(
     val language: String = "",
     @SerialName("thumbnail_url") val thumbnailUrl: String = "",
     val tags: List<String> = emptyList(),
-    @SerialName("is_mature") val isMature: Boolean = false,
 ) {
     /** The preview image at a given size (Twitch's URL has {width}x{height} placeholders). */
     fun thumbnail(width: Int, height: Int): String =
@@ -85,7 +84,6 @@ data class BadgeSet(@SerialName("set_id") val setId: String, val versions: List<
     @Serializable
     data class BadgeVersion(
         val id: String,
-        @SerialName("image_url_1x") val imageUrl1x: String = "",
         @SerialName("image_url_2x") val imageUrl2x: String = "",
         @SerialName("image_url_4x") val imageUrl4x: String = "",
         val title: String = "",

@@ -1,7 +1,5 @@
 package app.ultraviolet.ui.profile
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,6 +100,7 @@ import app.ultraviolet.ui.theme.LiveRed
 import app.ultraviolet.ui.video.VideoRoute
 import coil3.compose.AsyncImage
 import app.ultraviolet.ui.common.epochMillis
+import app.ultraviolet.ui.common.shareText
 
 private enum class ProfileTab(val label: Int) {
     About(R.string.profile_tab_about),
@@ -125,7 +124,7 @@ fun ChannelProfileScreen(onBack: () -> Unit, vm: ChannelProfileViewModel = hiltV
         topBar = {
             BackTopBar(ui.displayName, onBack = onBack) {
                 IconButton(onClick = vm::refresh, enabled = !ui.loading) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
-                IconButton(onClick = { share(context, vm.login) }) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
+                IconButton(onClick = { shareText(context, twitchChannelUrl(vm.login)) }) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
                 ui.user?.let { ChannelMenuButton(it, showProfile = false) } // mute, favorite, twitch.tv page...
             }
         },
@@ -535,11 +534,6 @@ private val HEADING = Regex("^#{1,6}\\s+")
 private val BULLET = Regex("^\\s*[-*+]\\s+")
 /** [label](url), or **bold** / __bold__. */
 private val INLINE = Regex("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)|\\*\\*(.+?)\\*\\*|__(.+?)__")
-
-private fun share(context: Context, login: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, twitchChannelUrl(login))
-    runCatching { context.startActivity(Intent.createChooser(send, null)) }
-}
 
 /** Twitch's "3h8m33s" as "3:08:33". */
 internal fun videoDuration(twitch: String): String? {

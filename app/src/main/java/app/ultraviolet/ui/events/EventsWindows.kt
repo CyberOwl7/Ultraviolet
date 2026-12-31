@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.twitch.extensions.ChannelExtension
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.extensions.ExtensionSheet
 import app.ultraviolet.ui.theme.isDark
@@ -25,13 +26,14 @@ fun EventsWindows(game: String?, live: Boolean, onPage: ((WebSessionPurpose) -> 
     val dark = MaterialTheme.colorScheme.isDark
     if (sheet == null && open == null) return
     val ui by room.ui.collectAsStateWithLifecycle()
+    val openExtension = { e: ChannelExtension -> room.openExtension(e, language, locale, dark) }
     sheet?.let {
-        EventsSheet(ui, it.item, EventsActions(onPage, onBits, onExtension = { e -> room.openExtension(e, language, locale, dark) }, onDismiss = room::closeSheet))
+        EventsSheet(ui, it.item, EventsActions(onPage, onBits, onExtension = openExtension, onDismiss = room::closeSheet))
     }
     open?.let { session ->
         ExtensionSheet(
             session, ui.extensions, ui.login, game, live,
-            onOther = { e -> room.openExtension(e, language, locale, dark) },
+            onOther = openExtension,
             onSubscribe = onPage?.let { { room.closeExtension(); it(WebSessionPurpose.Subscribe) } },
             onDismiss = room::closeExtension,
         )

@@ -26,6 +26,7 @@ import app.ultraviolet.twitch.publicapi.TakePartResult
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
+import app.ultraviolet.ui.events.part
 
 /** The channel's community goals (a tab of the rewards sheet): how far each is, and giving points to one. */
 @Composable
@@ -72,7 +73,7 @@ private fun GoalRow(g: CommunityGoal, onClick: (() -> Unit)?) {
             Text(g.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         ProgressBar(
-            { if (g.needed <= 0) 0f else (g.given.toFloat() / g.needed).coerceIn(0f, 1f) },
+            { part(g.given, g.needed) },
             Modifier.padding(vertical = 6.dp),
             color = parseHexColor(g.color) ?: MaterialTheme.colorScheme.primary,
             height = 6.dp,

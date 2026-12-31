@@ -101,14 +101,13 @@ class HypeTrainGql(
     }
 
     companion object {
-        private const val REWARD = "id type ... on HypeTrainEmoteReward { emote { id token } } ... on HypeTrainBadgeReward { badge { id title imageURL(size: DOUBLE) } }"
         private const val DISCOUNT = "discountPercentage discountLevelThreshold"
         private val QUERY = """
             query HypeTrainNow(${'$'}id: ID!) { channel(id: ${'$'}id) { id hypeTrain {
               approaching { id expiresAt isGoldenKappaTrain isTreasureTrain hypeTrainType treasureTrainDetails { $DISCOUNT } eventsRemaining { events secondsRemaining } }
               execution {
                 id expiresAt endedAt isGoldenKappaTrain isTreasureTrain isFastMode
-                progress { level { value rewards { $REWARD } } goal progression total allTimeHighState }
+                progress { level { value rewards { ${ChannelNowGql.REWARD} } } goal progression total allTimeHighState }
                 conductors { source participation { source action quantity } user { id login displayName profileImageURL(width: 50) } }
                 config { primaryHexColor willUseCreatorColor participationConversionRates { action value } }
                 allTimeHigh { level { value } }
@@ -160,11 +159,6 @@ class HypeTrainGql(
             mark = TrainDetails.Mark.of(d.str("status")),
         )
 
-        private fun emote(level: Int, e: JsonObject?): LevelReward? {
-            val id = e?.str("id") ?: return null
-            return LevelReward(level, id, e.str("token").orEmpty(), ChannelNowGql.emoteUrl(id))
-        }
-
         private fun details(channelId: String, t: JsonObject): TrainDetails {
             val progress = t.obj("progress")
             val level = progress?.obj("level")
@@ -182,12 +176,12 @@ class HypeTrainGql(
                 // Past the last level Twitch lists the same one many times.
                 rewards = level?.objects("rewards").orEmpty().mapNotNull { ChannelNowGql.reward(number, it) }.distinctBy { it.id },
                 color = if (config?.bool("willUseCreatorColor") == true) color(config.str("primaryHexColor")) else null,
-                giftWorth = config?.objects("participationConversionRates")?.firstOrNull { it.str("action") == "TIER_1_GIFTED_SUB" }?.long("value") ?: 0,
+                giftWorth = ChannelNowGql.giftWorth(config),
                 discount = t.obj("treasureTrainDetails")?.let(::discount),
                 community = variant?.takeIf { it.int("rewardLevelThreshold") != null }?.let { v ->
                     TrainDetails.Community(v.int("currentRewardAmount") ?: 0, v.int("nextRewardAmount") ?: 0, v.int("rewardLevelThreshold") ?: 0, v.str("status") == "REACHED")
                 },
-                prize = emote(number, variant?.obj("selectedEmote") ?: variant?.obj("breakRewardEmote")),
+                prize = (variant?.obj("selectedEmote") ?: variant?.obj("breakRewardEmote"))?.let { ChannelNowGql.emote(number, it) },
             )
         }
 

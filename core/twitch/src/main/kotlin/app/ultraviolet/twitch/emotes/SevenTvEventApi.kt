@@ -1,10 +1,14 @@
 package app.ultraviolet.twitch.emotes
 
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.live.LiveConnection
 import app.ultraviolet.twitch.live.Reconnector
 import app.ultraviolet.twitch.live.TextSocket
 import app.ultraviolet.twitch.live.str
+import app.ultraviolet.twitch.long
+import app.ultraviolet.twitch.obj
+import app.ultraviolet.twitch.objects
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -19,13 +23,9 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
@@ -186,8 +186,8 @@ class SevenTvEventApi(
             val text = withTimeout(heartbeatMs * 3) { s.incoming.receiveCatching() }.getOrNull()
                 ?: return s.closeReason ?: "Connection closed"
             val message = runCatching { TwitchJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: continue
-            val d = message["d"] as? JsonObject
-            when ((message["op"] as? JsonPrimitive)?.intOrNull) {
+            val d = message.obj("d")
+            when (message.int("op")) {
                 HELLO -> {
                     heartbeatMs = d?.long("heartbeat_interval")?.takeIf { it in 5_000..300_000 } ?: DEFAULT_HEARTBEAT_MS
                     onHello()
@@ -227,16 +227,16 @@ class SevenTvEventApi(
 
         /** One dispatch's `d` (`{type, body}`) as events; empty for what the app doesn't use. */
         fun parseDispatch(d: JsonObject): List<SevenTvEvent> {
-            val body = d["body"] as? JsonObject ?: return emptyList()
+            val body = d.obj("body") ?: return emptyList()
             return when (d.str("type")) {
                 "emote_set.update" -> listOfNotNull(emoteSetUpdate(body))
                 "emote_set.create" -> {
-                    val obj = body["object"] as? JsonObject
+                    val obj = body.obj("object")
                     val id = body.str("id") ?: obj?.str("id")
                     if (id == null) emptyList() else listOf(SevenTvEvent.EmoteSetCreated(id, obj?.str("name").orEmpty()))
                 }
                 "entitlement.create", "entitlement.delete" -> listOfNotNull(entitlement(body, d.str("type") == "entitlement.create"))
-                "cosmetic.create" -> listOfNotNull((body["object"] as? JsonObject)?.let(SevenTvCosmetics::parse)?.let(SevenTvEvent::CosmeticCreated))
+                "cosmetic.create" -> listOfNotNull(body.obj("object")?.let(SevenTvCosmetics::parse)?.let(SevenTvEvent::CosmeticCreated))
                 "user.update" -> userUpdate(body)
                 else -> emptyList()
             }
@@ -244,42 +244,40 @@ class SevenTvEventApi(
 
         private fun emoteSetUpdate(body: JsonObject): SevenTvEvent? {
             val setId = body.str("id") ?: return null
-            fun changes(key: String) = (body[key] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.filter { it.str("key") == "emotes" }
+            fun changes(key: String) = body.objects(key).filter { it.str("key") == "emotes" }
             val added = changes("pushed").mapNotNull { it["value"]?.let(SevenTvEmotes::activeEmote) }
-            val removed = changes("pulled").mapNotNull { (it["old_value"] as? JsonObject)?.str("id") }
+            val removed = changes("pulled").mapNotNull { it.obj("old_value")?.str("id") }
             // A rename keeps the emote's ID; only an entry whose name actually changed counts.
             val renamed = changes("updated").mapNotNull { u ->
-                val old = (u["old_value"] as? JsonObject)?.str("name")
+                val old = u.obj("old_value")?.str("name")
                 val new = u["value"]?.let(SevenTvEmotes::activeEmote) ?: return@mapNotNull null
                 new.takeIf { old != null && old != it.name }
             }
             if (added.isEmpty() && removed.isEmpty() && renamed.isEmpty()) return null
-            val actor = (body["actor"] as? JsonObject)?.str("display_name")
+            val actor = body.obj("actor")?.str("display_name")
             return SevenTvEvent.EmoteSetChanged(setId, added, removed, renamed, actor)
         }
 
         private fun entitlement(body: JsonObject, granted: Boolean): SevenTvEvent? {
-            val obj = body["object"] as? JsonObject ?: return null
+            val obj = body.obj("object") ?: return null
             val kind = obj.str("kind") ?: return null
             val ref = obj.str("ref_id") ?: return null
-            val connections = ((obj["user"] as? JsonObject)?.get("connections") as? JsonArray).orEmpty()
-            val twitch = connections.mapNotNull { it as? JsonObject }.firstOrNull { it.str("platform") == "TWITCH" }?.str("id") ?: return null
+            val connections = obj.obj("user")?.objects("connections").orEmpty()
+            val twitch = connections.firstOrNull { it.str("platform") == "TWITCH" }?.str("id") ?: return null
             return SevenTvEvent.Entitlement(granted, kind, ref, twitch)
         }
 
         /** `updated: [{key: "connections", value: [{key: "emote_set", old_value: {id}, value: {id}}]}]` (Chatterino, FFZ). */
         private fun userUpdate(body: JsonObject): List<SevenTvEvent> {
             val userId = body.str("id") ?: return emptyList()
-            return (body["updated"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+            return body.objects("updated")
                 .filter { it.str("key") == "connections" }
-                .flatMap { (it["value"] as? JsonArray).orEmpty().mapNotNull { v -> v as? JsonObject } }
+                .flatMap { it.objects("value") }
                 .filter { it.str("key") == "emote_set" }
                 .mapNotNull { v ->
-                    val newId = (v["value"] as? JsonObject)?.str("id") ?: return@mapNotNull null
-                    SevenTvEvent.ActiveSetSwitched(userId, (v["old_value"] as? JsonObject)?.str("id"), newId)
+                    val newId = v.obj("value")?.str("id") ?: return@mapNotNull null
+                    SevenTvEvent.ActiveSetSwitched(userId, v.obj("old_value")?.str("id"), newId)
                 }
         }
-
-        private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
     }
 }

@@ -2,6 +2,7 @@ package app.ultraviolet.twitch.publicapi
 
 import app.ultraviolet.twitch.TwitchApiException
 import app.ultraviolet.twitch.TwitchJson
+import app.ultraviolet.twitch.epochMillis
 import app.ultraviolet.twitch.extensions.BitsOffer
 import app.ultraviolet.twitch.extensions.ExtensionBits
 import app.ultraviolet.twitch.gql.IntegrityToken
@@ -978,7 +979,7 @@ class ViewerGql(
                         inStock = r.bool("isInStock") ?: true,
                         subOnly = r.bool("isSubOnly") ?: false,
                         inputRequired = r.bool("isUserInputRequired") ?: false,
-                        cooldownEndsAtMs = r.str("cooldownExpiresAt")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() },
+                        cooldownEndsAtMs = epochMillis(r.str("cooldownExpiresAt")),
                         cooldownSeconds = r.setting("globalCooldownSetting", "globalCooldownSeconds"),
                         maxPerStream = r.setting("maxPerStreamSetting", "maxPerStream"),
                         maxPerUserPerStream = r.setting("maxPerUserPerStreamSetting", "maxPerUserPerStream"),

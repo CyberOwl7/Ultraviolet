@@ -118,9 +118,10 @@ class MentionAlerts @Inject constructor(
         private const val MAX_LINES = 5
 
         /** [m] @mentions [me] (a login, lowercase) or replies to them, and isn't their own. */
-        fun mentions(m: ChatMessage, me: String): Boolean = !m.login.equals(me, ignoreCase = true) && (
-            m.fragments.any { it is Fragment.Mention && it.login.equals(me, ignoreCase = true) } ||
-                m.reply?.parentUserLogin.equals(me, ignoreCase = true)
-            )
+        fun mentions(m: ChatMessage, me: String): Boolean = !m.login.equals(me, ignoreCase = true) && m.addresses(me)
     }
 }
+
+/** The message @mentions [login] or replies to them. */
+internal fun ChatMessage.addresses(login: String): Boolean =
+    fragments.any { it is Fragment.Mention && it.login.equals(login, ignoreCase = true) } || reply?.parentUserLogin.equals(login, ignoreCase = true)

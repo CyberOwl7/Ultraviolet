@@ -52,6 +52,7 @@ import app.ultraviolet.R
 import app.ultraviolet.clips.CatchUpChannel
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.BackTopBar
+import app.ultraviolet.ui.common.BadgeShade
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.LabelBadge
@@ -194,7 +195,7 @@ internal fun ClipRow(title: String, thumbnailUrl: String, seconds: Int, line: St
     ) {
         Box(Modifier.width(120.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             AsyncImage(rememberCrossfadeImage(thumbnailUrl.ifBlank { null }), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            LabelBadge(clock(seconds.toLong()), Color.Black.copy(alpha = 0.7f), Modifier.align(Alignment.BottomEnd).padding(4.dp))
+            LabelBadge(clock(seconds.toLong()), BadgeShade, Modifier.align(Alignment.BottomEnd).padding(4.dp))
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -8,8 +8,6 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
@@ -17,15 +15,12 @@ import android.text.format.DateFormat
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.R
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
@@ -35,6 +30,7 @@ import app.ultraviolet.live.LiveExtrasPrefs
 import app.ultraviolet.live.LiveStreamEvents
 import app.ultraviolet.live.RaidJoiner
 import app.ultraviolet.notify.ensureNotificationChannel
+import app.ultraviolet.notify.startMediaForeground
 import app.ultraviolet.playback.NetworkMonitor
 import app.ultraviolet.playback.ResilientLoadErrorPolicy
 import app.ultraviolet.playback.ResolvedStream
@@ -316,8 +312,7 @@ class BackgroundLurk @Inject constructor(
         }
         val session = Session(stream.userId, login, stream.userName, stream.id, System.currentTimeMillis() + wall, purpose, tag = tag, recheck = recheck)
         val exo = catching {
-            // A lost connection is waited out instead of ending the lurk (see LurkRetry for real errors).
-            mutedPlayer(context, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)).setLoadErrorHandlingPolicy(ResilientLoadErrorPolicy())).apply {
+            mutedPlayer(context, http).apply {
                 setMediaItem(mediaItem(resolved))
                 prepare()
                 playWhenReady = true
@@ -673,9 +668,7 @@ class LurkService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Foreground first: Android wants it within seconds of the start, also when the service ends right away.
-        val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
-        val started = runCatching { ServiceCompat.startForeground(this, BackgroundLurk.NOTIFICATION_ID, lurk.notification(), type) }
+        val started = startMediaForeground(BackgroundLurk.NOTIFICATION_ID) { lurk.notification() }
         if (started.isFailure) {
             lurk.foregroundRefused()
             stopSelf()

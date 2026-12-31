@@ -84,11 +84,11 @@ object NightCurve {
  * and a soft ceiling rounds off whatever slips past before the gain comes down. Switching it on or off fades over
  * [MIX_MS] instead of jumping. Stateful: one per audio sink, fed buffers in order on the audio thread.
  */
-class NightCompressor(private val sampleRate: Int, private val channels: Int, on: Boolean) {
-    private val envAttack = coefficient(ENV_ATTACK_MS)
-    private val envRelease = coefficient(ENV_RELEASE_MS)
-    private val gainDown = coefficient(GAIN_ATTACK_MS)
-    private val gainUp = coefficient(GAIN_RELEASE_MS)
+class NightCompressor(sampleRate: Int, private val channels: Int, on: Boolean) {
+    private val envAttack = coefficient(ENV_ATTACK_MS, sampleRate)
+    private val envRelease = coefficient(ENV_RELEASE_MS, sampleRate)
+    private val gainDown = coefficient(GAIN_ATTACK_MS, sampleRate)
+    private val gainUp = coefficient(GAIN_RELEASE_MS, sampleRate)
     private val mixStep = 1f / max(1f, MIX_MS * sampleRate / 1000f)
 
     private var envelope = 0f
@@ -137,8 +137,6 @@ class NightCompressor(private val sampleRate: Int, private val channels: Int, on
         }
     }
 
-    private fun coefficient(ms: Float): Float = 1f - exp(-1f / (ms * sampleRate / 1000f))
-
     companion object {
         const val ENV_ATTACK_MS = 3f
         const val ENV_RELEASE_MS = 150f
@@ -147,7 +145,7 @@ class NightCompressor(private val sampleRate: Int, private val channels: Int, on
         const val MIX_MS = 150f
         /** The gain is worked out again every this many frames (a log and an exp), smoothed in between. */
         private const val GAIN_EVERY = 16
-        private const val FULL_SCALE = 32768f
+        internal const val FULL_SCALE = 32768f
         /** Over this the soft ceiling bends the waveform toward [CEILING] instead of clipping it. */
         const val KNEE = 0.89f
         const val CEILING = 0.98f
@@ -163,7 +161,9 @@ class NightCompressor(private val sampleRate: Int, private val channels: Int, on
             return if (x < 0) -bent else bent
         }
 
-        private fun toPcm(x: Float): Short = (x * FULL_SCALE).toInt().coerceIn(-32768, 32767).toShort()
+        internal fun toPcm(x: Float): Short = (x * FULL_SCALE).toInt().coerceIn(-32768, 32767).toShort()
 
+        /** How far a level smoothed over [ms] moves toward the sound's with each frame. */
+        internal fun coefficient(ms: Float, sampleRate: Int): Float = 1f - exp(-1f / (ms * sampleRate / 1000f))
     }
 }

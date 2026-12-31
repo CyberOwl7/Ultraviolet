@@ -28,8 +28,13 @@ class PhoneBackup(
     val staging = File(filesDir, "restore_pending")
     /** What the next start puts in place: only a restore the user confirmed. */
     private val confirmed = File(filesDir, "restore")
-    /** While a restore has yet to prove itself: the number of the copy made before it, and how often the app crashed since. */
+    /** While a restore has yet to prove itself ([Trial]). */
     private val trial = File(filesDir, "restore_trial")
+
+    /** The number of the copy made before a restore, and how often the app crashed since; written as "number crashes". */
+    private data class Trial(val before: Int, val crashes: Int) {
+        override fun toString() = "$before $crashes"
+    }
 
     /** Writes a backup to [out]; [notes]: the moderation notes (ModNotesCopy). Returns what is in it. */
     fun write(out: OutputStream, now: Long, notes: ByteArray?, onPhone: Boolean): List<String> {
@@ -80,10 +85,10 @@ class PhoneBackup(
      * way to do so by hand is a screen that may never come up.
      */
     fun atStart(now: Long): Outcome {
-        val (before, crashes) = runCatching { trial.readText().split(' ').map { it.toInt() } }.getOrNull()?.takeIf { it.size == 2 } ?: listOf(null, 0)
-        if (before != null && crashes!! >= CRASHES) {
+        val tried = readTrial()
+        if (tried != null && tried.crashes >= CRASHES) {
             val undo = File(filesDir, "restore_undo")
-            val copy = copies.list().firstOrNull { it.number == before }
+            val copy = copies.list().firstOrNull { it.number == tried.before }
             val staged = runCatching { copy?.file?.inputStream()?.use { SettingsBackup.stage(it, undo, onPhone = true) } }.getOrNull()
             confirmed.deleteRecursively()
             if (staged is SettingsBackup.StageResult.Ok) SettingsBackup.applyStaged(undo, filesDir, exact = true, writePrefs)
@@ -93,10 +98,10 @@ class PhoneBackup(
         if (!confirmed.isDirectory) return Outcome.Nothing
         // With a trial already: this restore was cut short halfway. Its copy from before is there; one made now would
         // hold half of it.
-        if (before == null) {
+        if (tried == null) {
             try {
                 val copy = keepCopy(SafetyCopies.Reason.Restore, now, notes = null) // notes are only added to
-                SafeFile.writeWhole(trial, "${copy.number} 0".toByteArray())
+                SafeFile.writeWhole(trial, Trial(copy.number, 0).toString().toByteArray())
             } catch (_: Exception) {
                 confirmed.deleteRecursively()
                 return Outcome.NotRestored
@@ -110,11 +115,11 @@ class PhoneBackup(
 
     /** The app is crashing. */
     fun crashed() {
-        runCatching {
-            val (before, crashes) = trial.readText().split(' ').map { it.toInt() }
-            trial.writeText("$before ${crashes + 1}")
-        }
+        runCatching { readTrial()?.let { trial.writeText(it.copy(crashes = it.crashes + 1).toString()) } }
     }
+
+    private fun readTrial(): Trial? =
+        runCatching { trial.readText().split(' ').map { it.toInt() } }.getOrNull()?.takeIf { it.size == 2 }?.let { (before, crashes) -> Trial(before, crashes) }
 
     /** The app has been on screen for a moment: a restore stays. */
     fun worked() {

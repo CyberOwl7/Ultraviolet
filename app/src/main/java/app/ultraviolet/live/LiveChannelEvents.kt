@@ -72,7 +72,7 @@ class LiveChannelEvents @Inject constructor(
         val cards = LiveEventCards(channelId)
         emitAll(
             merge(
-                whileOn(channelId, LiveTopics.polls(channelId), LiveTopics.predictions(channelId), LiveTopics.hypeTrain(channelId), LiveTopics.hypeTrainV2(channelId), LiveTopics.pins(channelId)).mapNotNull(cards::of),
+                banners(channelId).mapNotNull(cards::of),
                 stream.raids(channelId).mapNotNull(cards::of),
                 stream.shoutouts(channelId).map(cards::of),
                 stream.playback(channelId).mapNotNull(own::of),

@@ -199,7 +199,7 @@ private fun GiftsCard(g: GiftEvent, look: EventLook?, actions: EventsActions) {
             g.topGifters.forEach { RankedRow(it, boardScore(Leaderboard.Kind.Gifts, it.score), actions) }
         }
         Buttons {
-            actions.onPage?.let { open -> Action(stringResource(R.string.events_gift_subs), Icons.Default.CardGiftcard) { actions.onDismiss(); open(WebSessionPurpose.GiftSubs) } }
+            PageAction(WebSessionPurpose.GiftSubs, actions)
             look?.link?.let { link -> OutlinedAction(stringResource(R.string.events_more)) { Browser.openOrTell(context, link) } }
         }
     }
@@ -214,6 +214,13 @@ private fun Buttons(content: @Composable RowScope.() -> Unit) = Row(horizontalAr
 private fun Action(text: String, icon: ImageVector, onClick: () -> Unit) = Button(onClick = onClick) {
     Icon(icon, null, Modifier.size(18.dp))
     Text(text, Modifier.padding(start = 8.dp))
+}
+
+/** Opens Twitch's page to subscribe or to gift subs, where there is a login for it. */
+@Composable
+private fun PageAction(purpose: WebSessionPurpose, actions: EventsActions) {
+    val open = actions.onPage ?: return
+    Action(stringResource(if (purpose == WebSessionPurpose.Subscribe) R.string.bits_subscribe else R.string.events_gift_subs), Icons.Default.CardGiftcard) { actions.onDismiss(); open(purpose) }
 }
 
 /** A button that leads out of the app. */
@@ -265,15 +272,10 @@ private fun SponsorCard(s: Sponsor, actions: EventsActions) {
         Quiet(stringResource(R.string.events_sponsor_ad))
         Buttons {
             s.url?.let { url -> OutlinedAction(stringResource(R.string.events_sponsor_visit)) { Browser.openOrTell(context, url) } }
-            val purpose = when (s.kind) {
-                Sponsor.Kind.Banner -> null
-                Sponsor.Kind.SubDiscount -> WebSessionPurpose.Subscribe
-                Sponsor.Kind.GiftMatch -> WebSessionPurpose.GiftSubs
-            }
-            if (purpose != null) {
-                actions.onPage?.let { open ->
-                    Action(stringResource(if (purpose == WebSessionPurpose.Subscribe) R.string.bits_subscribe else R.string.events_gift_subs), Icons.Default.CardGiftcard) { actions.onDismiss(); open(purpose) }
-                }
+            when (s.kind) {
+                Sponsor.Kind.Banner -> Unit
+                Sponsor.Kind.SubDiscount -> PageAction(WebSessionPurpose.Subscribe, actions)
+                Sponsor.Kind.GiftMatch -> PageAction(WebSessionPurpose.GiftSubs, actions)
             }
         }
     }
@@ -305,7 +307,7 @@ private fun BoardsCard(boards: List<Leaderboard>, first: Leaderboard.Kind?, acti
     b.rows.forEach { RankedRow(it, boardScore(b.kind, it.score), actions) }
     b.own?.takeIf { it.rank > 0 }?.let { Text(stringResource(R.string.events_your_place, it.rank, boardScore(b.kind, it.score)), style = MaterialTheme.typography.bodyMedium) }
     when (b.kind) {
-        Leaderboard.Kind.Gifts -> actions.onPage?.let { open -> Action(stringResource(R.string.events_gift_subs), Icons.Default.CardGiftcard) { actions.onDismiss(); open(WebSessionPurpose.GiftSubs) } }
+        Leaderboard.Kind.Gifts -> PageAction(WebSessionPurpose.GiftSubs, actions)
         Leaderboard.Kind.Bits -> actions.onBits?.let { open -> Action(stringResource(R.string.events_cheer), Icons.Default.Diamond) { actions.onDismiss(); open() } }
         Leaderboard.Kind.Clips -> Unit
     }

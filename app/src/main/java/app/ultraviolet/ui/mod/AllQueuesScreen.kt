@@ -49,6 +49,7 @@ import app.ultraviolet.mod.ModResult
 import app.ultraviolet.mod.ModRoles
 import app.ultraviolet.mod.QueueItem
 import app.ultraviolet.mod.QueueKind
+import app.ultraviolet.mod.db.ModeratedChannelRow
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.helix.HelixClient
@@ -142,7 +143,7 @@ class AllQueuesViewModel @Inject constructor(
     init {
         // What the phone knows first, then Twitch's list and who is live.
         viewModelScope.launch {
-            follow(roles.channelsNow().map { it.channelId to it.login to it.name }, live = emptyMap(), loading = true)
+            follow(roles.channelsNow(), live = emptyMap(), loading = true)
             load()
         }
     }
@@ -162,12 +163,12 @@ class AllQueuesViewModel @Inject constructor(
         val live = catching {
             rows.map { it.channelId }.chunked(100).flatMap { helix.getStreams(userIds = it) }.associate { it.userId to it.viewerCount }
         }.orElse { emptyMap() }
-        follow(rows.map { it.channelId to it.login to it.name }, live, loading = false, error)
+        follow(rows, live, loading = false, error)
     }
 
-    private fun follow(others: List<Pair<Pair<String, String>, String>>, live: Map<String, Int>, loading: Boolean, error: String? = null) {
+    private fun follow(others: List<ModeratedChannelRow>, live: Map<String, Int>, loading: Boolean, error: String? = null) {
         val own = session.account?.let { ModChannelItem(it.userId, it.login, it.displayName, own = true, stream = null) }
-        val rest = others.map { (who, name) -> ModChannelItem(who.first, who.second, name, own = false, stream = null) }
+        val rest = others.map { ModChannelItem(it.channelId, it.login, it.name, own = false, stream = null) }
             .filter { it.id != own?.id }
             .sortedWith(compareByDescending<ModChannelItem> { live[it.id] ?: -1 }.thenBy { it.login })
         val all = listOfNotNull(own) + rest

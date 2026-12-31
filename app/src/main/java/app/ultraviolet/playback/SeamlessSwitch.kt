@@ -48,7 +48,7 @@ class SeamlessSwitchOps(
     /** The old switch: load [url] into the playing player. */
     private val inPlaceSwitch: (url: String) -> Unit,
 ) : StreamSwitcher.Ops<PlayerEngine> {
-    override fun plays(url: String): Boolean = current().player.currentMediaItem?.localConfiguration?.uri?.toString() == url
+    override fun plays(url: String): Boolean = current().player.currentMediaItem?.streamUrl == url
 
     override fun canSwitchSeamlessly(): Boolean {
         if (lowRam) return false

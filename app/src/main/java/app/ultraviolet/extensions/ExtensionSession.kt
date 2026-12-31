@@ -223,14 +223,14 @@ class ExtensionSession(
         val product = products.firstOrNull { it.sku == sku }
         if (!extension.bits || product == null || actions.viewerId == null) {
             if (extension.bits && product != null) refusals.tryEmit(BitsResult.Refused(NO_LOGIN))
-            return send(host.bitsUsed(agreed = false, used = false, balance = null))
+            return bitsNotUsed()
         }
-        if (asking?.isActive == true || _question.value != null) return send(host.bitsUsed(agreed = false, used = false, balance = null))
+        if (asking?.isActive == true || _question.value != null) return bitsNotUsed()
         asking = scope.launch {
             val offer = runCatching { actions.offer(extension, sku) }.getOrNull()
             if (offer == null) {
                 refusals.tryEmit(BitsResult.Failed("No offer"))
-                send(host.bitsUsed(agreed = false, used = false, balance = null))
+                bitsNotUsed()
             } else {
                 put(ExtensionQuestion.UseBits(offer, product))
             }
@@ -259,10 +259,13 @@ class ExtensionSession(
         }
     }
 
+    /** The answer to a panel whose Bits product wasn't bought. */
+    private fun bitsNotUsed(balance: Long? = null) = send(host.bitsUsed(agreed = false, used = false, balance = balance))
+
     private fun refuse(q: ExtensionQuestion) {
         when (q) {
             is ExtensionQuestion.Follow -> send(host.followed(q.login, false))
-            is ExtensionQuestion.UseBits -> send(host.bitsUsed(agreed = false, used = false, balance = q.offer.balance))
+            is ExtensionQuestion.UseBits -> bitsNotUsed(q.offer.balance)
             ExtensionQuestion.ShareIdentity -> Unit
         }
     }

@@ -1,12 +1,12 @@
 package app.ultraviolet.twitch.emotes
 
 import app.ultraviolet.twitch.LruMap
+import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.live.str
 import app.ultraviolet.twitch.obj
 import app.ultraviolet.twitch.objects
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlin.math.abs
@@ -119,7 +119,7 @@ object SevenTvCosmetics {
             name = data.str("name").orEmpty(),
             function = function,
             angle = layer.num("angle")?.toFloat() ?: 0f,
-            repeat = (layer["repeat"] as? JsonPrimitive)?.booleanOrNull ?: false,
+            repeat = layer.bool("repeat") ?: false,
             shape = layer.str("shape") ?: "circle",
             imageUrl = image,
             stops = stops,
@@ -174,8 +174,6 @@ class SevenTvCosmeticStore(maxUsers: Int = 3_000, maxCosmetics: Int = 1_500) {
     }
 
     fun badge(id: String): StvBadge? = synchronized(lock) { cosmetics[id] as? StvBadge }
-
-    val userCount: Int get() = synchronized(lock) { users.size }
 
     fun clear() = synchronized(lock) {
         cosmetics.clear()

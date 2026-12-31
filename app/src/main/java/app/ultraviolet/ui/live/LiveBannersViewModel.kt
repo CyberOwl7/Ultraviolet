@@ -173,8 +173,8 @@ class LiveBannerState(private val scope: CoroutineScope) {
                 train = merged(train, t)
                 approaching = null
                 timers.remove("approaching")?.cancel()
-                if (t.ended) endedTrain = t.id
                 if (t.ended) {
+                    endedTrain = t.id
                     expireWhen("hype", true, HYPE_END_MS) { if (train?.id == t.id) train = null }
                 } else {
                     // No end message (missed): gone a little after it would have run out.
