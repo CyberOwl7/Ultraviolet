@@ -10,22 +10,30 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.settings.AwayAction
+import app.ultraviolet.settings.NotificationArtwork
 import app.ultraviolet.settings.PlayerBackAction
 
 /**
- * Settings › Picture-in-picture & background: back on the player, leaving the app (with or without a PiP window),
+ * Settings › Picture-in-picture & background: the mini player, back on the player, leaving the app (with or without a PiP window),
  * lurking on the way out, and what the stream does while the app is out of sight (AwayBehaviour, MainActivity).
  */
-internal fun LazyListScope.pipSettings() {
-    item { PipSettingsSection() }
+internal fun LazyListScope.pipSettings(miniPlayer: Boolean, setMiniPlayer: (Boolean) -> Unit) {
+    item { PipSettingsSection(miniPlayer, setMiniPlayer) }
 }
 
 @Composable
-private fun PipSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel()) {
+private fun PipSettingsSection(miniPlayer: Boolean, setMiniPlayer: (Boolean) -> Unit, vm: PlayerSettingsViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     Column {
         Heading(stringResource(R.string.settings_pip_back))
-        ChoiceRow(R.string.player_back, prefs.playerBack, PlayerBackAction.entries, ::playerBackLabel, vm::setPlayerBack, R.string.player_back_summary)
+        SwitchRow(stringResource(R.string.mini_player), stringResource(R.string.mini_player_summary), miniPlayer, setMiniPlayer)
+        // With the mini player off, back closes the stream where it would have gone there: the choice says so.
+        ChoiceRow(
+            R.string.player_back,
+            if (prefs.playerBack == PlayerBackAction.MiniPlayer && !miniPlayer) PlayerBackAction.Close else prefs.playerBack,
+            PlayerBackAction.entries.filter { miniPlayer || it != PlayerBackAction.MiniPlayer },
+            ::playerBackLabel, vm::setPlayerBack, R.string.player_back_summary,
+        )
         SwitchRow(stringResource(R.string.back_to_pip), stringResource(R.string.back_to_pip_summary), prefs.backToPip, vm::setBackToPip)
 
         Heading(stringResource(R.string.settings_pip_leaving))
@@ -38,6 +46,10 @@ private fun PipSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel()) {
         Heading(stringResource(R.string.settings_pip_away))
         ChoiceRow(R.string.away_action, prefs.away, AwayAction.entries, ::awayLabel, vm::setAway, R.string.away_action_summary)
         ChoiceRow(R.string.screen_off_action, prefs.screenOff, listOf<AwayAction?>(null) + AwayAction.entries, { a -> a?.let(::awayLabel) ?: R.string.away_same }, vm::setScreenOff)
+        ChoiceRow(
+            R.string.notification_artwork, prefs.notificationArtwork, NotificationArtwork.entries, ::artworkLabel, vm::setNotificationArtwork,
+            R.string.notification_artwork_summary,
+        )
         SwitchRow(stringResource(R.string.end_auto_lurk), stringResource(R.string.end_auto_lurk_summary), prefs.endAutoLurk, vm::setEndAutoLurk)
     }
 }

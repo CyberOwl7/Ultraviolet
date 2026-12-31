@@ -4,7 +4,6 @@
     <string name="stream_manager_title">Stream manager</string>
     <string name="stream_tab_overview">Overview</string>
     <string name="stream_tab_info">Stream info</string>
-    <string name="stream_tab_polls">Polls</string>
     <string name="stream_tab_rewards">Rewards</string>
     <string name="stream_tab_raid">Raid</string>
     <string name="stream_tab_activity">Activity</string>

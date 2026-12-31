@@ -26,6 +26,7 @@ import app.ultraviolet.streaks.WatchStreaks
 import app.ultraviolet.ui.streaks.WatchStreaksDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -33,6 +34,7 @@ import javax.inject.Inject
 @HiltViewModel
 class WatchStreakViewModel @Inject constructor(private val streaks: WatchStreaks, private val autoLurk: AutoLurk) : ViewModel() {
     val prefs = streaks.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, StreakPrefs())
+    val lurkOn = autoLurk.prefs.map { it.enabled }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     fun exempt() = autoLurk.exempt()
     fun setShowOnFeed(on: Boolean) = viewModelScope.launch { streaks.setShowOnFeed(on) }
     fun setOfferLurk(on: Boolean) = viewModelScope.launch { streaks.setOfferLurk(on) }
@@ -64,11 +66,13 @@ internal fun LazyListScope.watchStreakSettings(playback: PlaybackPrefs, vm: Sett
 @Composable
 private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
     val streaks by vm.prefs.collectAsStateWithLifecycle()
+    val lurkOn by vm.lurkOn.collectAsStateWithLifecycle()
     val exempt = rememberOnResume(vm::exempt)
     val setNotifyKept = rememberNotificationSwitch(vm::setNotifyKept)
     var showStreaks by rememberSaveable { mutableStateOf(false) }
     if (showStreaks) WatchStreaksDialog(onDismiss = { showStreaks = false })
     Column {
+        Heading(stringResource(R.string.streaks_title))
         LinkRow(stringResource(R.string.streaks_open), stringResource(R.string.streaks_open_summary)) { showStreaks = true }
         SwitchRow(stringResource(R.string.settings_streak_feed), stringResource(R.string.settings_streak_feed_summary), streaks.showOnFeed, vm::setShowOnFeed)
 
@@ -76,10 +80,16 @@ private fun WatchStreakSection(vm: WatchStreakViewModel = hiltViewModel()) {
         ChannelChips(streaks.channels, R.string.settings_streaks_none, R.string.settings_streak_remove, vm::removeChannel)
         SwitchRow(stringResource(R.string.settings_streak_lurk), stringResource(R.string.settings_streak_lurk_summary), streaks.offerLurk, vm::setOfferLurk)
         SwitchRow(stringResource(R.string.settings_streak_kept), stringResource(R.string.settings_streak_kept_summary), streaks.notifyKept, setNotifyKept)
-        SwitchRow(stringResource(R.string.settings_streak_auto_save), stringResource(R.string.settings_streak_auto_save_summary), streaks.autoSave, vm::setAutoSave)
-        if (streaks.autoSave && !exempt) {
+        // Auto-lurk saves them whatever this says: it shows as on then, and the choice comes back once auto-lurk is off.
+        SwitchRow(
+            stringResource(R.string.settings_streak_auto_save), stringResource(R.string.settings_streak_auto_save_summary),
+            streaks.autoSave || lurkOn, enabled = !lurkOn, onChange = vm::setAutoSave,
+        )
+        if (streaks.autoSave && !lurkOn && !exempt) {
             Hint(stringResource(R.string.settings_streak_auto_save_needs_exemption), error = true)
         }
+
+        Heading(stringResource(R.string.settings_heading_lurking))
         AutoLurkSettings()
         Label(stringResource(R.string.settings_lurk_list), stringResource(R.string.settings_lurk_list_summary))
         LurkPriorityList(streaks, vm::setLurkPercent, vm::removeLurkChannel)

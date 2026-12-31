@@ -3,6 +3,7 @@ package app.ultraviolet.ui.settings
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.material.icons.filled.DataSaverOn
@@ -38,6 +39,7 @@ enum class SettingsPage(val icon: ImageVector, @StringRes val title: Int, @Strin
     Pip(Icons.Default.PictureInPictureAlt, R.string.settings_page_pip, R.string.settings_page_pip_summary, SettingsGroup.Watching),
     DataSaver(Icons.Default.DataSaverOn, R.string.settings_page_data_saver, R.string.settings_page_data_saver_summary, SettingsGroup.Watching),
     Chat(Icons.AutoMirrored.Filled.Chat, R.string.settings_page_chat, R.string.settings_page_chat_summary, SettingsGroup.Chat),
+    LiveEvents(Icons.Default.Celebration, R.string.settings_live_events, R.string.settings_page_live_events_summary, SettingsGroup.Chat),
     Notifications(Icons.Default.Notifications, R.string.settings_page_notifications, R.string.settings_page_notifications_summary, SettingsGroup.Chat),
     WatchStreak(Icons.Default.LocalFireDepartment, R.string.settings_page_watch_streak, R.string.settings_page_watch_streak_summary, SettingsGroup.Streamers),
     Support(Icons.Default.Favorite, R.string.settings_page_support, R.string.settings_page_support_summary, SettingsGroup.Streamers),

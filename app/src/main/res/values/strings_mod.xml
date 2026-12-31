@@ -164,7 +164,6 @@
     <!-- Moderation screen -->
     <string name="mod_no_channels">You don\'t moderate any other channel. Channels where you are a moderator appear here.</string>
     <string name="mod_list_failed">Couldn\'t refresh: %1$s</string>
-    <string name="mod_channel_live">Live · %1$s viewers · %2$s</string>
     <string name="mod_channel_own">Your channel</string>
     <string name="mod_channel_offline">Offline</string>
     <string name="mod_open_chat">Open chat</string>

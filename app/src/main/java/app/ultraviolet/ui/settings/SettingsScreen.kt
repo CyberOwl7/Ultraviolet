@@ -262,7 +262,7 @@ fun SettingsScreen(
                     }
                 }
                 SettingsPage.Playback -> {
-                    playbackSettings(playback, vm) // delay behind live, then what goes on around the picture
+                    item { QualitySettings() } // PlayerSettingsSection.kt
                     item {
                         Heading(stringResource(R.string.settings_heading_ads))
                         SwitchRow(stringResource(R.string.block_ads), stringResource(R.string.block_ads_summary), blockAds) {
@@ -285,27 +285,27 @@ fun SettingsScreen(
                             onSave = vm::setProxyTemplate,
                         )
                     }
+                    playbackSettings(playback, vm) // delay behind live, then what goes on around the picture
                     item {
                         Heading(stringResource(R.string.settings_heading_past_videos))
                         SwitchRow(stringResource(R.string.restore_sound), stringResource(R.string.restore_sound_summary), restoreMutedSound) {
                             vm.setRestoreMutedSound(it)
                         }
                     }
-                    streamTokenSettings(playback, vm) // ExperimentalSection.kt
                 }
                 SettingsPage.Player -> playerSettings()
-                SettingsPage.Pip -> pipSettings() // PiP, back and leaving the app (PipSettingsSection.kt)
+                SettingsPage.Pip -> pipSettings(playback.miniPlayer, vm::setMiniPlayer) // mini player, PiP, back and leaving the app (PipSettingsSection.kt)
                 SettingsPage.DataSaver -> dataSaverSettings() // mobile data / metered networks (DataSaverSection.kt)
                 SettingsPage.Chat -> {
                     chatDisplaySettings()
                     chatFilterSettings() // highlights and filters (ChatFiltersSection.kt)
-                    mentionAlertSettings() // mention alerts while away (MentionAlertsSection.kt)
                     if (shoutsRow) shoutsSettings() // ShoutsSection.kt
                     emoteSettings(emoteProviders, vm::setEmoteProvider)
                     chatHistorySettings()
                 }
                 SettingsPage.WatchStreak -> watchStreakSettings(playback, vm, webLogin) // WatchStreakSection.kt
                 SettingsPage.Notifications -> {
+                    mentionAlertSettings() // mention alerts while away (MentionAlertsSection.kt)
                     item {
                         SwitchRow(stringResource(R.string.go_live_notifications), stringResource(R.string.go_live_summary), notifications, setNotifications)
                     }
@@ -314,8 +314,8 @@ fun SettingsScreen(
                         notificationRuleSettings() // favorites, skipped categories, cooldown (NotificationRulesSection.kt)
                         streamAlertSettings() // category and title alerts (StreamAlertsSection.kt)
                     }
-                    liveEventsSettings()
                 }
+                SettingsPage.LiveEvents -> liveEventsSettings() // raids and the bars over the chat (LiveEventsSection.kt)
                 SettingsPage.Support -> {
                     item {
                         Heading(stringResource(R.string.support_mode))
