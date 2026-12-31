@@ -3813,4 +3813,5 @@
     <string name="shortcut_watch">Regarder %1$s</string>
     <string name="player_closed">Vous avez fermé le stream.</string>
     <string name="profile_schedule_guest">Connectez-vous pour voir les streams prévus.</string>
+    <string name="happy_new_year">Bonne année %1$s !</string>
 </resources>

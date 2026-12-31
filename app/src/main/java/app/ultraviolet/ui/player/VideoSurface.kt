@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -36,6 +37,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import app.ultraviolet.settings.ResizeMode
 import app.ultraviolet.ui.common.PipController
+import app.ultraviolet.ui.newyear.videoPicture
 import kotlin.math.roundToInt
 
 /**
@@ -74,11 +76,7 @@ fun VideoSurface(
     val fitted = resizeMode == ResizeMode.Fit && zoom.scale == 1f
     LaunchedEffect(pip, frame, videoSize, fitted) {
         val b = frame ?: return@LaunchedEffect
-        val shown = if (fitted) {
-            VideoGeometry.fit(b.left, b.top, b.right - b.left, b.bottom - b.top, videoSize.width * videoSize.pixelWidthHeightRatio, videoSize.height.toFloat())
-        } else {
-            b
-        }
+        val shown = if (fitted) VideoGeometry.fit(b, videoSize) else b
         val rect = Rect(shown.left.roundToInt(), shown.top.roundToInt(), shown.right.roundToInt(), shown.bottom.roundToInt())
         pip?.setSourceRect(rect.takeUnless { it.isEmpty })
     }
@@ -97,6 +95,11 @@ fun VideoSurface(
     Box(
         modifier
             .clipToBounds()
+            .videoPicture { f ->
+                if (!fitted) return@videoPicture f
+                val p = VideoGeometry.fit(VideoGeometry.Bounds(f.left, f.top, f.right, f.bottom), videoSize)
+                ComposeRect(p.left, p.top, p.right, p.bottom)
+            }
             .then(if (zoomable) Modifier.pinchToZoom(zoom) else Modifier)
             .then(
                 if (pip == null) {
@@ -183,6 +186,11 @@ private fun Modifier.pinchToZoom(state: ZoomState): Modifier = pointerInput(stat
 /** Where a video of a given size is drawn inside a frame when fitted (letterboxed). Pure, for PiP's source rect. */
 object VideoGeometry {
     data class Bounds(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    fun fit(frame: Bounds, video: VideoSize): Bounds = fit(
+        frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
+        video.width * video.pixelWidthHeightRatio, video.height.toFloat(),
+    )
 
     /** The fitted picture of [videoWidth]x[videoHeight] in the frame at ([left], [top]) of [width]x[height]. */
     fun fit(left: Float, top: Float, width: Float, height: Float, videoWidth: Float, videoHeight: Float): Bounds {

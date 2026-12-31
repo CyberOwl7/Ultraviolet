@@ -3579,4 +3579,5 @@
     <string name="shortcut_watch">%1$s 시청하기</string>
     <string name="player_closed">방송을 닫았습니다.</string>
     <string name="profile_schedule_guest">예정된 방송을 보려면 로그인하세요.</string>
+    <string name="happy_new_year">%1$s년 새해 복 많이 받으세요!</string>
 </resources>

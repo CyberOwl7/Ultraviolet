@@ -3930,4 +3930,5 @@
     <string name="shortcut_watch">Дивитися %1$s</string>
     <string name="player_closed">Ви закрили стрим.</string>
     <string name="profile_schedule_guest">Увійдіть, щоб побачити заплановані стрими.</string>
+    <string name="happy_new_year">З Новим %1$s роком!</string>
 </resources>
