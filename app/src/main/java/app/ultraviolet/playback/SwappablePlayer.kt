@@ -31,6 +31,9 @@ class SwappablePlayer(initial: ExoPlayer) : ForwardingSimpleBasePlayer(initial) 
     /** The surface (or view) the screen gave the player, if any; moved along on a swap. */
     private var output: Any? = null
 
+    /** Something shows the picture now. */
+    val pictureShown: Boolean get() = output != null
+
     /**
      * Rewrites what the media session's controllers (the notification, the lock screen) see of the playing item's
      * metadata (NotificationPicture), given the item; null shows it as it is. Main thread.

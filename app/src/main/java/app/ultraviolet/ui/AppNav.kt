@@ -188,17 +188,12 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
     val streamActive = playing != null
     // PiP whenever a stream plays, on the channel screen or in the mini player, but not while lurking (nobody's
     // watching then: leaving the app keeps it playing without a window). The screen stays on meanwhile (not while
-    // lurking either).
+    // lurking either, nor with the sound only and its channel closed: there's no picture and no chat to follow then).
     val uiPrefs by host.uiPrefs.collectAsStateWithLifecycle()
     val pipAllowed = uiPrefs.pipAllowed(choices.lurking, choices.lurkSound)
     DisposableEffect(ui.playing, streamActive, pipAllowed) {
         pip?.setEnabled(ui.playing && streamActive && pipAllowed)
         onDispose { pip?.setEnabled(false) }
-    }
-    val view = LocalView.current
-    DisposableEffect(ui.playing, choices.lurking) {
-        view.keepScreenOn = ui.playing && !choices.lurking
-        onDispose { view.keepScreenOn = false }
     }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -211,6 +206,12 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
     }
     val entry by nav.currentBackStackEntryAsState()
     val onChannelScreen = entry?.destination?.hasRoute<ChannelRoute>() == true
+    val view = LocalView.current
+    val keepOn = ui.playing && !choices.lurking && (!choices.audioOnly || onChannelScreen)
+    DisposableEffect(keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
+    }
     // Leaving the app goes into PiP by itself per screen (Settings › Picture-in-picture & background).
     // The video player counts as a player screen.
     val onVideoScreen = entry?.destination?.hasRoute<VideoRoute>() == true

@@ -177,8 +177,10 @@ fun MultiViewScreen(onBack: () -> Unit, openChannel: (String) -> Unit, vm: Multi
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onBack() }
     val view = LocalView.current
-    DisposableEffect(Unit) {
-        view.keepScreenOn = true
+    // Not once every stream is over or stopped: the screen would stay on all night.
+    val plays by vm.plays.collectAsStateWithLifecycle()
+    DisposableEffect(plays) {
+        view.keepScreenOn = plays
         onDispose { view.keepScreenOn = false }
     }
 

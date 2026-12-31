@@ -374,7 +374,7 @@ class PlaybackService : MediaSessionService() {
         exo.addListener(EngineListener(exo))
         exo.addAnalyticsListener(object : AnalyticsListener {
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
-                if (exo === player) this@PlaybackService.droppedFrames += droppedFrames
+                if (exo === player && pictureSettled) this@PlaybackService.droppedFrames += droppedFrames
             }
 
             override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
@@ -813,6 +813,11 @@ class PlaybackService : MediaSessionService() {
         playerChanges.first { playWanted }
     }
 
+    /** The seconds something has shown the picture for (counted up to [PICTURE_SETTLES_LOOKS]). */
+    private var pictureLooks = 0
+    /** Just back on screen it catches up on the frames since the last keyframe: those aren't dropped for being late. */
+    private val pictureSettled: Boolean get() = pictureLooks >= PICTURE_SETTLES_LOOKS
+
     private suspend fun publishStats() {
         while (scope.isActive) {
             delay(STATS_MS)
@@ -839,7 +844,10 @@ class PlaybackService : MediaSessionService() {
             if (player.isPlaying) speedControl.onThroughput(bandwidth.bitrateEstimate, bitrate)
             if (speedControl.stalls > stallsSeen) frameDrops.onStall()
             stallsSeen = speedControl.stalls
-            if (player.isPlaying) {
+            pictureLooks = if (host.pictureShown) (pictureLooks + 1).coerceAtMost(PICTURE_SETTLES_LOOKS) else 0
+            if (!pictureSettled) {
+                frameDrops.onUnseen()
+            } else if (player.isPlaying) {
                 player.videoDecoderCounters?.let { c ->
                     c.ensureUpdated()
                     val inStream = c.renderedOutputBufferCount.toLong() + c.droppedBufferCount + c.skippedOutputBufferCount
@@ -1031,6 +1039,7 @@ class PlaybackService : MediaSessionService() {
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
         const val RESUME_AT_LIVE_AFTER_MS = 3_000L
         const val STATS_MS = 1_000L
+        const val PICTURE_SETTLES_LOOKS = 3
         const val PURPOSE_COPY = "Stream copies"
         const val PURPOSE_RELOAD = "Reload"
         const val ACTION_LURK = "app.ultraviolet.LURK"

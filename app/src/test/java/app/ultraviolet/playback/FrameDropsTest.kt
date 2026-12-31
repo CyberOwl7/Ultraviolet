@@ -60,4 +60,13 @@ class FrameDropsTest {
         t += FrameDrops.WINDOW_MS
         assertNull(d.verdict(60f, null, null))
     }
+
+    @Test fun `time out of sight counts no missing frames`() {
+        var t = 0L
+        val d = FrameDrops(now = { t })
+        repeat(10) { t += 1_000; d.onCounters(0, 0, t) } // no frames while the picture isn't decoded
+        d.onUnseen()
+        repeat(6) { t += 1_000; d.onCounters(it * 60L, 0, t) }
+        assertNull(d.verdict(60f, null, null))
+    }
 }
