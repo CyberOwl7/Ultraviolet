@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.chat.BackgroundChatPolicy
 import app.ultraviolet.chat.BadgeCategory
 import app.ultraviolet.chat.ChatDisplayPrefs
@@ -47,7 +48,7 @@ class ChatDisplayViewModel @Inject constructor(
     private val settings: ChatDisplaySettings,
     webLogin: WebLoginStore,
     appSettings: app.ultraviolet.settings.SettingsStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, ChatDisplayPrefs())
     /** 7TV is on (Settings › Emotes): its paints and badges can be shown. */
     val sevenTv = appSettings.emoteProviders.map { EmoteProvider.SevenTv in it }.stateIn(viewModelScope, SharingStarted.Eagerly, true)

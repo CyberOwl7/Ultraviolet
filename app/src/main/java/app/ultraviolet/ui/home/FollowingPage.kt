@@ -16,6 +16,7 @@ import app.ultraviolet.streaks.StreakStatus
 import app.ultraviolet.ui.common.ChannelRow
 import app.ultraviolet.ui.common.ErrorNote
 import app.ultraviolet.ui.common.listRow
+import app.ultraviolet.ui.common.rememberSafeScope
 import app.ultraviolet.ui.continuewatching.ContinueWatchingRow
 import app.ultraviolet.ui.continuewatching.ContinueWatchingViewModel
 import app.ultraviolet.ui.nav.LocalAppActions
@@ -24,7 +25,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.foundation.layout.Arrangement
@@ -385,7 +385,7 @@ internal fun ScheduleReminderBell(channelId: String, login: String, name: String
     val reminders = rememberScheduleReminders()
     val keys by reminders.keys.collectAsStateWithLifecycle(emptySet())
     val on = ScheduleReminders.key(channelId, at) in keys
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val context = LocalContext.current
     // Asked for on Android 13+: without notifications a reminder would show as set and never come.
     val toggle = rememberNotificationSwitch { set ->

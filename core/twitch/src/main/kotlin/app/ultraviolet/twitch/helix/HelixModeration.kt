@@ -200,7 +200,7 @@ suspend fun HelixClient.getFollow(broadcasterId: String, userId: String): Channe
     }.data.firstOrNull()
 
 /** Every channel [userId] moderates. `GET /moderation/channels`. */
-suspend fun HelixClient.getAllModeratedChannels(userId: String): List<ModeratedChannel> = allPages(2000) { cursor ->
+suspend fun HelixClient.getAllModeratedChannels(userId: String): List<ModeratedChannel> = allPages(2000, ModeratedChannel::broadcasterId) { cursor ->
     get("moderation/channels") {
         addQueryParameter("user_id", userId)
         page(cursor)

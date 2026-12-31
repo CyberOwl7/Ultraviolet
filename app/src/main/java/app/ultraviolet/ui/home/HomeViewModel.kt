@@ -2,6 +2,7 @@ package app.ultraviolet.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.session.AccountCleanup
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.session.SessionStore
@@ -25,7 +26,7 @@ class HomeViewModel @Inject constructor(
     private val gate: ModerationTabGate,
     private val cleanup: AccountCleanup,
     prefs: HomePrefs,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val sessionState: StateFlow<SessionState> = session.state
     val navBarAtTop: StateFlow<Boolean> = prefs.navBarAtTop.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val navBarLabels: StateFlow<Boolean> = prefs.navBarLabels.stateIn(viewModelScope, SharingStarted.Eagerly, false)

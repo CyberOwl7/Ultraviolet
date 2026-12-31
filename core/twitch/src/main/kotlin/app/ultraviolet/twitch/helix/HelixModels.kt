@@ -14,16 +14,22 @@ data class HelixPage<T>(val data: List<T> = emptyList(), val pagination: Paginat
     val nextCursor: String? get() = pagination?.cursor?.takeIf { it.isNotEmpty() && data.isNotEmpty() }
 }
 
-/** Every item of a paged Helix list, asking [page] for one page after another until the last or [max] items. */
-internal suspend fun <T> allPages(max: Int, page: suspend (cursor: String?) -> HelixPage<T>): List<T> {
-    val out = mutableListOf<T>()
+/**
+ * Every item of a paged Helix list, asking [page] for one page after another until the last or [max] items. Each
+ * [key] once: the list goes on changing while it is read (streams change places as viewers come and go), so a page can
+ * repeat items of the one before, and a list on screen with the same item twice crashes.
+ */
+internal suspend fun <T> allPages(max: Int, key: (T) -> String, page: suspend (cursor: String?) -> HelixPage<T>): List<T> {
+    val out = LinkedHashMap<String, T>()
+    var read = 0 // not out.size: pages that only repeat must come to an end too
     var cursor: String? = null
     do {
         val p = page(cursor)
-        out += p.data
+        p.data.forEach { out.putIfAbsent(key(it), it) }
+        read += p.data.size
         cursor = p.nextCursor
-    } while (cursor != null && out.size < max)
-    return out
+    } while (cursor != null && read < max)
+    return out.values.toList()
 }
 
 @Serializable

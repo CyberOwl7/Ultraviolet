@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.ultraviolet.R
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.notify.ensureNotificationChannel
@@ -22,8 +23,8 @@ import app.ultraviolet.notify.startMediaForeground
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -108,7 +109,7 @@ class StreakSaveService : Service() {
     @Inject lateinit var saver: StreakSaver
     @Inject lateinit var reporter: ReplayReporter
 
-    private val scope = MainScope()
+    private val scope = safeScope(Dispatchers.Main)
     private var player: ExoPlayer? = null
     private var job: Job? = null
 

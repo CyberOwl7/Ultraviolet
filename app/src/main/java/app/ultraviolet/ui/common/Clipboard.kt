@@ -3,7 +3,6 @@ package app.ultraviolet.ui.common
 import android.content.ClipData
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import kotlinx.coroutines.launch
@@ -12,7 +11,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun rememberCopy(): (label: String, text: String) -> Unit {
     val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     return remember(clipboard, scope) {
         { label, text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }
     }

@@ -3,6 +3,7 @@ package app.ultraviolet.ui.stream
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.language.AppTexts
 import app.ultraviolet.live.LiveStreamEvents
 import app.ultraviolet.session.SessionStore
@@ -159,7 +160,7 @@ class StreamManagerViewModel @Inject constructor(
     private val presetStore: StreamPresetStore,
     private val network: app.ultraviolet.channels.NetworkContacts,
     private val liveStream: LiveStreamEvents,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val me: String = session.account?.userId.orEmpty()
     val login: String = session.account?.login.orEmpty()
 

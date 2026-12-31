@@ -33,6 +33,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.SavedChannels
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.follows.Follows
@@ -92,7 +93,7 @@ class FollowActionsViewModel @Inject constructor(
     private val mutedChannels: app.ultraviolet.channels.MutedChannels,
     private val streaks: app.ultraviolet.streaks.WatchStreaks,
     private val autoLurk: app.ultraviolet.streaks.AutoLurk,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** The lurk priorities (percent) of the channels on the auto-lurk list, by channel ID. */
     val lurkPercents: StateFlow<Map<String, Int>> = streaks.prefs.map { p -> p.lurkChannels.associate { it.id to p.lurkPercent(it.id) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())

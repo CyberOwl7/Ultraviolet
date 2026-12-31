@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.player
 
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ class ClipViewModel @Inject constructor(
     private val session: SessionStore,
     private val nowPlaying: NowPlaying,
     private val directory: ChannelDirectory,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _state = MutableStateFlow<ClipState>(ClipState.Idle)
     val state: StateFlow<ClipState> = _state.asStateFlow()
 

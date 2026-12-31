@@ -1,6 +1,7 @@
 package app.ultraviolet.playback
 
 import android.content.Context
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.debug.DebugLog
 import android.app.ActivityManager
 import android.os.Bundle
@@ -63,9 +64,7 @@ import app.ultraviolet.twitch.playback.VariantRestriction
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,7 +109,7 @@ class PlaybackService : MediaSessionService() {
     @Inject lateinit var chatDelays: app.ultraviolet.chat.ChatDelays
 
     private var session: MediaSession? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = safeScope(Dispatchers.Main)
     private lateinit var speedControl: LiveSpeedControl
     /** So the chat can wait while the video is further behind than usual. */
     private val lateness by lazy { VideoLateness(chatDelays, adBlocker, speedControl) }

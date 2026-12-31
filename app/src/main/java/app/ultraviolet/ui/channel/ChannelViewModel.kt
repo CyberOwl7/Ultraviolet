@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.channel
 
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.playback.notesToTell
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.Lifecycle
@@ -103,8 +104,9 @@ sealed interface ChatLine {
         /** The messages of the [count] stacked ones after [message], newest last. */
         val stacked: List<ChatMessage> = emptyList(),
     ) : ChatLine {
-        // Kept: the list asks every line for its key with each batch of new ones.
-        override val key = "m:" + message.id
+        // Kept: the list asks every line for its key with each batch of new ones. A message Twitch sent without an ID
+        // gets one of its own: two lines with one key crash the list.
+        override val key = if (message.id.isEmpty()) "m?" + java.lang.System.identityHashCode(message) else "m:" + message.id
     }
 
     data class System(
@@ -167,7 +169,7 @@ class ChannelViewModel @Inject constructor(
     private val sendGuard: app.ultraviolet.chat.SendGuard,
     /** Which parts between the video and the chat are folded away. */
     val folds: app.ultraviolet.settings.PanelFolds,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** Settings › Chat: the keyboard stays open after sending (off: the chat box lets go of it). */
     val keepKeyboardAfterSend: StateFlow<Boolean> =
         chatDisplay.prefs.map { it.keepKeyboardAfterSend }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, true)

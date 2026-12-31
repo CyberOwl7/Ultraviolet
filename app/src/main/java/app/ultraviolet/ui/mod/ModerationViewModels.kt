@@ -2,6 +2,7 @@ package app.ultraviolet.ui.mod
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.mod.ModRoles
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
@@ -32,7 +33,7 @@ class ModerationViewModel @Inject constructor(
     private val roles: ModRoles,
     private val helix: HelixClient,
     private val session: SessionStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val streams = MutableStateFlow<Map<String, Stream>>(emptyMap())
     private val status = MutableStateFlow(false to (null as String?))
 

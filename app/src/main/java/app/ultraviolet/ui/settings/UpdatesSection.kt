@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.rememberIsInPip
 import app.ultraviolet.update.AppUpdates
@@ -78,7 +79,7 @@ import javax.inject.Inject
 class UpdatesViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val updates: AppUpdates,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val prefs = updates.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, UpdatePrefs())
     val state = updates.state
     val promptRequested = updates.promptRequested

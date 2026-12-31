@@ -33,6 +33,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.backup.CopyKeeper
 import app.ultraviolet.backup.FolderBackups
 import app.ultraviolet.backup.FolderCopies
@@ -61,7 +62,7 @@ class BackupViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val keeper: CopyKeeper,
     private val folderBackups: FolderBackups,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     sealed interface Status {
         data class Saved(val count: Int) : Status
         /** The file doesn't hold what was written to it. */

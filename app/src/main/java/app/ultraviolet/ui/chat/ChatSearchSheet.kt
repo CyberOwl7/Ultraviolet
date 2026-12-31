@@ -31,6 +31,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.chat.ChatHistory
 import app.ultraviolet.chat.ChatLog
 import app.ultraviolet.chat.ChatQuery
@@ -51,7 +52,7 @@ import javax.inject.Inject
 data class ChatSearchState(val results: List<ChatMessage>? = null, val keepsLog: Boolean = true, val searched: Int = 0)
 
 @HiltViewModel
-class ChatSearchViewModel @Inject constructor(private val log: ChatLog, private val history: ChatHistory) : ViewModel() {
+class ChatSearchViewModel @Inject constructor(private val log: ChatLog, private val history: ChatHistory) : ViewModel(screenScope()) {
     private val _state = MutableStateFlow(ChatSearchState())
     val state: StateFlow<ChatSearchState> = _state.asStateFlow()
     private var channelId: String? = null

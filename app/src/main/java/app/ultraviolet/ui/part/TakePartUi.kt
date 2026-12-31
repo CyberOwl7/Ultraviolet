@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,6 +39,7 @@ import app.ultraviolet.twitch.publicapi.ViewerPart
 import app.ultraviolet.twitch.publicapi.ViewerPoll
 import app.ultraviolet.ui.chat.OutcomeLine
 import app.ultraviolet.ui.common.ChipRow
+import app.ultraviolet.ui.common.rememberSafeScope
 import kotlinx.coroutines.launch
 
 // Dialogs for taking part. Points only go after one of these named the amount and the user pressed its button.
@@ -215,7 +215,7 @@ internal fun ActDialog(
     content: @Composable (sending: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     // Not saved: after a turn of the phone nothing waits for the answer here any more (the view model still does).
     var sending by remember { mutableStateOf(false) }
     var problem by remember(resetError) { mutableStateOf<TakePartResult?>(null) }

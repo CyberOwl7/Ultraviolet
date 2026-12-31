@@ -45,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +88,7 @@ import app.ultraviolet.ui.channel.withWord
 import app.ultraviolet.ui.channel.withoutSent
 import app.ultraviolet.ui.chat.ChatInsertsEffect
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.rememberSafeScope
 import app.ultraviolet.ui.events.EventsWindows
 import app.ultraviolet.ui.events.SharedEventStrip
 import app.ultraviolet.ui.events.StripChannel
@@ -264,7 +264,7 @@ private fun MultiChatInput(vm: MultiChatViewModel, rooms: List<MultiChatRoom>, d
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val focusManager = LocalFocusManager.current
     ChatInsertsEffect(vm.inserts) { value = insertText(value, it, MAX_LENGTH) }
     val replyTo by vm.replyTo.collectAsStateWithLifecycle()

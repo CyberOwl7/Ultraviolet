@@ -32,6 +32,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.web.UserScripts
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,7 +41,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ScriptsSettingsViewModel @Inject constructor(private val scripts: UserScripts) : ViewModel() {
+class ScriptsSettingsViewModel @Inject constructor(private val scripts: UserScripts) : ViewModel(screenScope()) {
     val rules = scripts.rules.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val sources = scripts.sources.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val status = scripts.status

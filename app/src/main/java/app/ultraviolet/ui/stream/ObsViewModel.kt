@@ -5,6 +5,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.stream.ObsSettingsStore
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.obs.ObsClient
@@ -77,7 +78,7 @@ data class ObsUiState(
 class ObsViewModel @Inject constructor(
     http: OkHttpClient,
     private val settings: ObsSettingsStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     // Off the main thread: parsing OBS's JSON and the reconnect loop don't belong there.
     private val obs = ObsClient(http, CoroutineScope(viewModelScope.coroutineContext + Dispatchers.Default))
 

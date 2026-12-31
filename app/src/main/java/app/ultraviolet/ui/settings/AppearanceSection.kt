@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.AppFont
 import app.ultraviolet.settings.AppearancePrefs
 import app.ultraviolet.settings.AppearanceSettings
@@ -58,7 +59,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class AppearanceViewModel @Inject constructor(private val settings: AppearanceSettings) : ViewModel() {
+class AppearanceViewModel @Inject constructor(private val settings: AppearanceSettings) : ViewModel(screenScope()) {
     val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, AppearancePrefs())
 
     fun setMode(m: ThemeMode) = viewModelScope.launch { settings.setMode(m) }

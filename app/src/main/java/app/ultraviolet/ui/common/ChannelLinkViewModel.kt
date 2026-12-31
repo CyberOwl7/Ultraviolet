@@ -2,6 +2,7 @@ package app.ultraviolet.ui.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.twitch.catching
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,7 +15,7 @@ import kotlinx.coroutines.launch
  * live, the channel page when not). When that can't be found out it goes to the stream screen, as links did before.
  */
 @HiltViewModel
-class ChannelLinkViewModel @Inject constructor(private val directory: ChannelDirectory) : ViewModel() {
+class ChannelLinkViewModel @Inject constructor(private val directory: ChannelDirectory) : ViewModel(screenScope()) {
     private var asking: Job? = null
 
     fun open(login: String, go: (login: String, live: Boolean) -> Unit) {

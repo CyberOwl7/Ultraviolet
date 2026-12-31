@@ -59,6 +59,14 @@ class ChatReducerTest {
         assertEquals(1, lines.size)
     }
 
+    @Test fun `messages without an ID all show, each with a key of its own`() {
+        repeat(3) { reducer.apply(ChatEvent.Message(msg("", text = "hi $it"))) }
+        assertEquals(3, lines.size)
+        assertEquals(3, lines.map { it.key }.toSet().size)
+        val first = messages().first()
+        assertEquals(first.key, first.copy(deleted = true).key) // the row stays the same one
+    }
+
     @Test fun `repeated redemptions of one viewer stack, others don't`() {
         reducer.apply(ChatEvent.Message(msg("1", reward = "r", at = "2026-11-25T10:00:00Z")))
         reducer.apply(ChatEvent.Message(msg("2", reward = "r", at = "2026-11-25T10:00:10Z")))

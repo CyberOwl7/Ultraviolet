@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.getStreamsByGames
@@ -75,7 +76,7 @@ class CategoryViewModel @Inject constructor(
     private val helix: HelixClient,
     @ApplicationContext private val context: Context,
     mutedChannels: app.ultraviolet.channels.MutedChannels,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val route = savedState.toRoute<CategoryRoute>()
     private val _state = MutableStateFlow(CategoryState())
     /** Without muted channels (MutedChannels). */

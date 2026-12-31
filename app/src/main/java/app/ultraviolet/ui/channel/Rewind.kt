@@ -19,6 +19,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.playback.PlayerCommand
@@ -59,7 +60,7 @@ object Rewind {
 class RewindViewModel @Inject constructor(
     private val helix: HelixClient,
     private val nowPlaying: NowPlaying,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     sealed interface Lookup {
         data object Searching : Lookup
         data class Found(val vod: Video, val createdMillis: Long) : Lookup

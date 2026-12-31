@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import android.content.Context
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
@@ -87,7 +88,7 @@ class LoginViewModel @Inject constructor(
     private val accounts: AccountSwitcher,
     private val http: OkHttpClient,
     @ApplicationContext private val context: Context,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _state = MutableStateFlow(
         if (BuildConfig.TWITCH_CLIENT_ID.isBlank()) LoginUiState.MissingClientId else LoginUiState.Idle,
     )

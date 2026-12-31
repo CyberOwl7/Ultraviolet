@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.chat.ChatHistory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.mod.RemovedMessage
@@ -176,7 +177,7 @@ class ChannelModViewModel @Inject constructor(
     private val gql: app.ultraviolet.twitch.publicapi.ViewerGql,
     private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
     private val chatHistory: ChatHistory,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** From [app.ultraviolet.ui.ChannelRoute] or [ModChannelRoute]: both name it so. */
     val login = savedState.get<String>("login").orEmpty().lowercase()
     /** The channel's ID on the moderation page, which shows no chat: what was said before isn't loaded by anyone else there. */

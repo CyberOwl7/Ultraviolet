@@ -48,6 +48,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.check.CheckGroup
 import app.ultraviolet.check.CheckItem
 import app.ultraviolet.check.CheckResult
@@ -68,7 +69,7 @@ import javax.inject.Inject
 @Serializable data object TwitchCheckRoute
 
 @HiltViewModel
-class TwitchCheckViewModel @Inject constructor(private val check: TwitchCheck) : ViewModel() {
+class TwitchCheckViewModel @Inject constructor(private val check: TwitchCheck) : ViewModel(screenScope()) {
     val results: StateFlow<Map<CheckItem, CheckResult>> = check.results
     fun start() = check.start()
 }

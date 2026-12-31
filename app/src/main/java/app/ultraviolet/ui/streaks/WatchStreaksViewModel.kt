@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelAvatars
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.streaks.MissedStreamFinder
@@ -49,7 +50,7 @@ class WatchStreaksViewModel @Inject constructor(
     private val pictures: ChannelAvatars,
     private val missedStreams: MissedStreamFinder,
     @ApplicationContext private val context: Context,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** The channels live now; null until Twitch said so. */
     private val live = MutableStateFlow<Set<String>?>(null)
 

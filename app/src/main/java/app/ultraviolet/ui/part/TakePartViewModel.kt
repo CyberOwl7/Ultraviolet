@@ -3,6 +3,7 @@ package app.ultraviolet.ui.part
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.language.AppTexts
 import app.ultraviolet.session.SessionStore
@@ -76,7 +77,7 @@ class TakePartViewModel @Inject constructor(
     private val session: SessionStore,
     private val dismissed: DismissedBanners,
     private val unanswered: UnansweredRequests,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val known = MutableStateFlow<Map<String, ViewerPart>>(emptyMap())
     private val sharedResubs = MutableStateFlow<Set<String>>(emptySet())
 

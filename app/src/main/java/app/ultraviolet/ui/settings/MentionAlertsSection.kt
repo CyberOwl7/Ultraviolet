@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.chat.MentionAlerts
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,7 +21,7 @@ import javax.inject.Inject
 class MentionAlertsViewModel @Inject constructor(
     private val alerts: MentionAlerts,
     session: app.ultraviolet.session.SessionStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val loggedIn = session.account != null
     val enabled = alerts.enabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     fun set(on: Boolean) = viewModelScope.launch { alerts.setEnabled(on) }

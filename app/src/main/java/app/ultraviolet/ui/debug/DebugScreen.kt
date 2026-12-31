@@ -26,7 +26,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,9 +37,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.debug.DebugReport
 import app.ultraviolet.ui.common.BackTopBar
+import app.ultraviolet.ui.common.rememberSafeScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +57,7 @@ import javax.inject.Inject
 class DebugViewModel @Inject constructor(
     val report: DebugReport,
     @ApplicationContext private val context: android.content.Context,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _text = MutableStateFlow<String?>(null)
     val text: StateFlow<String?> = _text.asStateFlow()
 
@@ -81,7 +82,7 @@ class DebugViewModel @Inject constructor(
 fun DebugScreen(onBack: () -> Unit, vm: DebugViewModel = hiltViewModel()) {
     val text by vm.text.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     Scaffold(
         topBar = {
             BackTopBar(stringResource(R.string.nav_debug), onBack = onBack) { IconButton(onClick = vm::clear) { Icon(Icons.Default.Delete, stringResource(R.string.nav_debug_clear)) } }

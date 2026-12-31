@@ -1,10 +1,10 @@
 package app.ultraviolet.ui.chat
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import app.ultraviolet.R
 import app.ultraviolet.chat.rememberPronouns
+import app.ultraviolet.ui.common.rememberSafeScope
 import app.ultraviolet.ui.settings.SwitchRow
 import kotlinx.coroutines.launch
 
@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PronounsSetting() {
     val pronouns = rememberPronouns()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     SwitchRow(stringResource(R.string.pronouns_setting), stringResource(R.string.pronouns_setting_summary), pronouns.enabled) {
         scope.launch { pronouns.setEnabled(it) }
     }

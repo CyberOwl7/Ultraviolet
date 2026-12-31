@@ -15,6 +15,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.navigation.toRoute
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.playback.PlaylistFilteringDataSource
 import app.ultraviolet.playback.VideoPositions
@@ -113,7 +114,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val channelPlayback: app.ultraviolet.channels.ChannelPlayback,
     private val clipQueue: ClipQueue,
     private val dataSaver: DataSaver,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** What plays: what the screen was opened with, or with a [queue] the clip that is on. */
     var route = savedState.toRoute<VideoRoute>()
         private set

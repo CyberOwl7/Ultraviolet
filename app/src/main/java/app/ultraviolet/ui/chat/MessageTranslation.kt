@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +50,7 @@ import app.ultraviolet.ui.channel.LINE_HEIGHT
 import app.ultraviolet.ui.common.AppDropdownMenu
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.rememberCopy
+import app.ultraviolet.ui.common.rememberSafeScope
 import app.ultraviolet.ui.settings.Label
 import app.ultraviolet.ui.settings.PickRow
 import app.ultraviolet.ui.settings.RemovableChips
@@ -178,7 +178,7 @@ private fun rememberLanguages(translator: ChatTranslator) = produceState<Languag
 @Composable
 fun TranslateSettings() {
     val translator = rememberChatTranslator()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     SwitchRow(stringResource(R.string.translate_in_chat), stringResource(R.string.translate_in_chat_summary), translator.inChat) {
         scope.launch { translator.setInChat(it) }
     }

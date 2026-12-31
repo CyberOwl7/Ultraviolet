@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.live.LiveExtrasPrefs
@@ -126,7 +127,7 @@ class ChannelLiveViewModel @Inject constructor(
     private val adBlocker: AdBlocker,
     private val dismissed: DismissedBanners,
     private val raidJoiner: RaidJoiner,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val _state = MutableStateFlow(StreamLiveUi())
     private var channelId: String? = null

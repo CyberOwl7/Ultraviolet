@@ -54,6 +54,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.ui.common.Avatar
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -103,7 +104,7 @@ class PlayerHostViewModel @Inject constructor(
     private val prefetch: app.ultraviolet.playback.StreamPrefetch,
     uiSettings: app.ultraviolet.settings.PlayerUiSettings,
     adBlocker: app.ultraviolet.playback.AdBlocker,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val channel = nowPlaying.channel
     /** The playing stream's ad break (the service runs its playlists through the ad blocker on any screen). */
     val adBreak = adBlocker.adBreak

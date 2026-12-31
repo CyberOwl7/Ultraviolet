@@ -30,6 +30,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.CreatorSupport
 import app.ultraviolet.streaks.CreatorSupportPrefs
@@ -55,7 +56,7 @@ class CreatorSupportViewModel @Inject constructor(
     private val autoLurk: AutoLurk,
     private val follows: Follows,
     private val session: SessionStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val prefs = support.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, CreatorSupportPrefs())
     val login = support.login.stateIn(viewModelScope, SharingStarted.Eagerly, CreatorSupport.CREATOR_LOGIN)
 

@@ -58,6 +58,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.follows.Follows
 import app.ultraviolet.notify.NotificationPrefs
@@ -98,7 +99,7 @@ class ChannelExtrasViewModel @Inject constructor(
     settings: SettingsStore,
     session: SessionStore,
     private val mutedChannels: app.ultraviolet.channels.MutedChannels,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val loggedIn = session.account != null
     /** Muted with "Mute" (no feeds, no notifications; still followed). */
     val hidden: StateFlow<Set<String>> = mutedChannels.ids.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())

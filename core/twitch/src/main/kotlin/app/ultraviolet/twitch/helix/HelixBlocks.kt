@@ -15,7 +15,7 @@ data class BlockedUser(
 
 /** The users [userId] blocked (every page, up to [max]). `GET /users/blocks`. */
 suspend fun HelixClient.getBlockedUsers(userId: String, max: Int = 2_000): List<BlockedUser> =
-    allPages(max) { cursor ->
+    allPages(max, BlockedUser::userId) { cursor ->
         get("users/blocks") {
             addQueryParameter("broadcaster_id", userId)
             page(cursor)

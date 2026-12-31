@@ -28,6 +28,14 @@ data class ReplayUi(
     val badges: Map<String, String> = emptyMap(),
 )
 
+/** Pages can overlap: those of [page] that aren't in [ahead] or [shown] yet (two lines with one key crash the list). */
+internal fun newComments(page: List<ReplayComment>, ahead: Collection<ReplayComment>, shown: Collection<ChatLine>): List<ReplayComment> {
+    val known = HashSet<String>()
+    ahead.mapTo(known) { it.message.id }
+    shown.forEach { line -> (line as? ChatLine.Message)?.let { known += it.message.id } }
+    return page.filter { it.message.id.isEmpty() || known.add(it.message.id) }
+}
+
 /**
  * A video's chat replay, kept in step with the video: messages are read a page ahead from where it is (from the
  * point it jumped to after a seek) and shown once the video reaches them. 7TV/BTTV/FFZ emotes and badges are the
@@ -112,7 +120,7 @@ class ChatReplayController(
         fetching = scope.launch {
             catching { gql.videoComments(videoId, id, offsetSeconds = (at / 1000).toInt()) }
                 .onSuccess { page ->
-                    ahead.addAll(page.comments)
+                    ahead += newComments(page.comments, ahead, shown)
                     cursor = page.cursor
                     hasNext = page.hasNext
                     _ui.update { it.copy(status = if (page.comments.isEmpty() && !page.hasNext) ReplayStatus.Empty else ReplayStatus.Ready) }
@@ -145,8 +153,7 @@ class ChatReplayController(
                 catching { gql.videoComments(videoId, id, cursor = from) }.onSuccess { page ->
                     // A seek may have started over meanwhile (its own read replaces this one's cursor).
                     if (cursor != from) return@onSuccess
-                    val newest = ahead.lastOrNull()?.message?.id
-                    ahead.addAll(if (newest == null) page.comments else page.comments.dropWhile { it.message.id == newest })
+                    ahead += newComments(page.comments, ahead, shown)
                     cursor = page.cursor
                     hasNext = page.hasNext
                     pageFailures = 0

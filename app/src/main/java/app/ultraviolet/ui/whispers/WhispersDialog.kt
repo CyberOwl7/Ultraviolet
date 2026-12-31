@@ -41,7 +41,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +55,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
+import app.ultraviolet.ui.common.rememberSafeScope
 import app.ultraviolet.ui.mod.CommandQuestionDialog
 import app.ultraviolet.ui.mod.CommandQuestions
 import app.ultraviolet.settings.AppDateTime
@@ -76,7 +77,7 @@ import javax.inject.Inject
 import android.text.format.DateUtils
 
 @HiltViewModel
-class WhispersViewModel @Inject constructor(val whispers: Whispers, private val helix: HelixClient) : ViewModel() {
+class WhispersViewModel @Inject constructor(val whispers: Whispers, private val helix: HelixClient) : ViewModel(screenScope()) {
     /** Asked before the same whisper goes out twice. */
     val questions = CommandQuestions()
 
@@ -119,7 +120,7 @@ fun WhispersHost(vm: WhispersViewModel = hiltViewModel()) {
 
 @Composable
 private fun ColumnScope.ConversationList(vm: WhispersViewModel, conversations: List<Whispers.Conversation>, follow: FollowActionsViewModel = hiltViewModel()) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var login by rememberSaveable { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     val notFound = stringResource(R.string.whispers_no_such_user)
@@ -197,7 +198,7 @@ private fun ColumnScope.ConversationView(vm: WhispersViewModel, userId: String, 
         onDispose { if (vm.whispers.openConversation == userId) vm.whispers.openConversation = null }
     }
     LaunchedEffect(userId, c?.unread) { vm.whispers.markRead(userId) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var text by rememberSaveable(userId) { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
