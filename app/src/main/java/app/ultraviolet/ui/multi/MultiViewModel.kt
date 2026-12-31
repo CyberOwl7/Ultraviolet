@@ -483,7 +483,10 @@ class MultiViewModel @Inject constructor(
     private fun lineUp(s: MultiViewSetup = setup.value) {
         val now = android.os.SystemClock.elapsedRealtime()
         // One that is offline or failed keeps nobody waiting.
-        val playing = players.values.filter { t -> !t.ended && t.login in s.logins && tileUi(t.login)?.status != TileStatus.Offline && tileUi(t.login)?.status != TileStatus.Failed }
+        val playing = players.values.filter { t ->
+            val status = tileUi(t.login)?.status
+            !t.ended && t.login in s.logins && status != TileStatus.Offline && status != TileStatus.Failed
+        }
         if (!s.linedUp || playing.size < 2) {
             players.values.forEach { t ->
                 if (t.speed.lineUpMs == null) return@forEach

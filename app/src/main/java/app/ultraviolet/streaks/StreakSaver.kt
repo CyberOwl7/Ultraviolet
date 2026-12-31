@@ -5,25 +5,20 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.notify.ensureNotificationChannel
-import app.ultraviolet.playback.ResilientLoadErrorPolicy
+import app.ultraviolet.notify.startMediaForeground
 import app.ultraviolet.twitch.playback.VideoPlaybackResolver
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -141,14 +136,12 @@ class StreakSaveService : Service() {
             job?.cancel() ?: stopSelf()
             return START_NOT_STICKY
         }
-        // Foreground first: Android wants it within seconds of the start, also when the service ends right away.
-        val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
         val target = encoded?.let(SaveTarget::decode)
         if (job == null) {
             shownName = name
             shownClip = target is SaveTarget.Clips
         }
-        val started = runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(shownName, shownClip), type) }
+        val started = startMediaForeground(NOTIFICATION_ID) { notification(shownName, shownClip) }
         if (job != null) return START_NOT_STICKY // one at a time: the running save goes on
         if (started.isFailure || encoded == null || target == null) {
             scope.launch(NonCancellable) {
@@ -164,7 +157,7 @@ class StreakSaveService : Service() {
                 // crash), the next check still finds it and tries again or tells the user, instead of taking the
                 // save as under way for good. The mark goes once it played through (WatchStreaks.vodWatched).
                 markFailed(channelId, streamId)
-                val p = mutedPlayer(this@StreakSaveService, DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)).setLoadErrorHandlingPolicy(ResilientLoadErrorPolicy()))
+                val p = mutedPlayer(this@StreakSaveService, http)
                 player = p
                 val watched = when (target) {
                     is SaveTarget.Vod -> reporter.during(login, target.videoId, null, p) { playVod(p, target.videoId) }

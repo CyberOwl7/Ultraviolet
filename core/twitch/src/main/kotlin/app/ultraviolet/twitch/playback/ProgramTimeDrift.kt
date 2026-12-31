@@ -1,6 +1,6 @@
 package app.ultraviolet.twitch.playback
 
-import java.time.Instant
+import app.ultraviolet.twitch.epochMillis
 import java.util.TreeMap
 
 /**
@@ -141,7 +141,7 @@ class ProgramTimeDrift(private val keep: Int = 300) {
                     line.startsWith("#EXT-X-MEDIA-SEQUENCE:") -> sequence = line.substringAfter(':').trim().toLongOrNull() ?: 0L
                     line == "#EXT-X-DISCONTINUITY" -> discontinuity = true
                     line.startsWith("#EXT-X-PROGRAM-DATE-TIME:") ->
-                        programMs = runCatching { Instant.parse(line.substringAfter(':').trim()).toEpochMilli() }.getOrNull()
+                        programMs = epochMillis(line.substringAfter(':').trim())
                     line.startsWith("#EXTINF:") ->
                         durationMs = line.substringAfter(':').substringBefore(',').trim().toDoubleOrNull()?.let { (it * 1000).toLong() }
                     line.isNotEmpty() && !line.startsWith("#") -> {

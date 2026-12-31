@@ -23,11 +23,18 @@ import app.ultraviolet.session.SessionStore
 import app.ultraviolet.session.SessionState
 import app.ultraviolet.settings.SettingsStore
 import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.Stream
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.filter
 import java.util.concurrent.TimeUnit
+
+/** The live streams of the channels [userId] follows (null: a guest) and of the saved ones, each once. */
+internal suspend fun liveNow(helix: HelixClient, directory: ChannelDirectory, savedChannels: SavedChannels, userId: String?): List<Stream> {
+    val followed = userId?.let { helix.getAllFollowedStreams(it) }.orEmpty()
+    val saved = directory.liveStreams(savedChannels.current().map { it.id })
+    return (followed + saved).distinctBy { it.userId }
+}
 
 /**
  * Checks every 15-120 minutes (Settings; 15 is Android's minimum) which followed or saved channels went live and posts
@@ -65,14 +72,10 @@ class LiveCheckWorker @AssistedInject constructor(
             DebugLog.log("live-check", "Skipped: quiet hours")
             return Result.success()
         }
-        val state = session.state.filter { it !is SessionState.Loading }.first()
+        val state = session.state.first { it !is SessionState.Loading }
         val account = (state as? SessionState.LoggedIn)?.account
         if (account == null && state != SessionState.Guest) return Result.success()
-        val streams = catching {
-            val followed = account?.let { helix.getAllFollowedStreams(it.userId) }.orEmpty()
-            val saved = directory.liveStreams(savedChannels.current().map { it.id })
-            (followed + saved).distinctBy { it.userId }
-        }.orElse { e ->
+        val streams = catching { liveNow(helix, directory, savedChannels, account?.userId) }.orElse { e ->
             // A few tries close together, then the next regular check. WorkManager waits longer after every retry
             // (up to 5 hours) and a periodic job in retry doesn't run on its interval: retried without end, the
             // first check after a long outage (Twitch down, no DNS, the data saver cutting mobile data) could

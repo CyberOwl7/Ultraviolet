@@ -2,12 +2,9 @@ package app.ultraviolet.ui.mod
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.twitch.chat.ChatMessage
@@ -139,12 +135,7 @@ fun ModQuestionDialog(question: ModQuestion, onDismiss: () -> Unit, withReason: 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(question.text.resolve(context))
-                if (withReason) OutlinedTextField(
-                    value = reason,
-                    onValueChange = { reason = it.take(500) },
-                    label = { Text(stringResource(R.string.mod_reason_optional)) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
+                if (withReason) ReasonField(reason, { reason = it })
             }
         },
         confirmButton = {

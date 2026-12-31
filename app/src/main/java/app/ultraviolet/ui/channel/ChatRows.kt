@@ -315,23 +315,17 @@ private fun eventAccent(line: ChatEventLine): Color {
     val info = line.info
     return when (info.category) {
         NoticeCategory.ANNOUNCEMENT -> NoticeKinds.announcementColor(info.params["color"])?.let { Color(it) } ?: scheme.primary
-        NoticeCategory.SUB, NoticeCategory.RESUB, NoticeCategory.UPGRADE -> TwitchPurple
-        NoticeCategory.GIFT, NoticeCategory.COMMUNITY_GIFT, NoticeCategory.PAY_IT_FORWARD -> Color(0xFFFF75E6)
-        NoticeCategory.RAID, NoticeCategory.UNRAID -> Color(0xFFFFB31A)
+        NoticeCategory.SUB, NoticeCategory.RESUB, NoticeCategory.UPGRADE,
+        NoticeCategory.SHOUTOUT, NoticeCategory.HYPE_TRAIN, NoticeCategory.STREAM, NoticeCategory.EMOTES -> TwitchPurple
+        NoticeCategory.GIFT, NoticeCategory.COMMUNITY_GIFT, NoticeCategory.PAY_IT_FORWARD, NoticeCategory.GIFTED_DROPS, NoticeCategory.FOLLOW -> Color(0xFFFF75E6)
+        NoticeCategory.RAID, NoticeCategory.UNRAID, NoticeCategory.RAID_OUT -> Color(0xFFFFB31A)
         NoticeCategory.BITS_BADGE -> Color(0xFFB98CFF)
         NoticeCategory.CHARITY -> Color(0xFF00DB84)
         NoticeCategory.WATCH_STREAK -> Flame
-        NoticeCategory.SHOUTOUT, NoticeCategory.HYPE_TRAIN -> TwitchPurple
-        NoticeCategory.MODIVERSARY -> Color(0xFF00AD03) // the moderator badge's green
-        NoticeCategory.GIFTED_DROPS -> Color(0xFFFF75E6)
-        NoticeCategory.POLL, NoticeCategory.PREDICTION -> scheme.primary
-        NoticeCategory.RAID_OUT -> Color(0xFFFFB31A)
-        NoticeCategory.PIN, NoticeCategory.POINTS -> scheme.primary
+        NoticeCategory.MODIVERSARY, NoticeCategory.MODERATION -> Color(0xFF00AD03) // the moderator badge's green
+        NoticeCategory.POLL, NoticeCategory.PREDICTION, NoticeCategory.PIN, NoticeCategory.POINTS -> scheme.primary
         NoticeCategory.GOAL, NoticeCategory.REWARD -> scheme.tertiary
-        NoticeCategory.FOLLOW -> Color(0xFFFF75E6)
-        NoticeCategory.STREAM, NoticeCategory.EMOTES -> TwitchPurple
         NoticeCategory.AD_BREAK -> scheme.outline
-        NoticeCategory.MODERATION -> Color(0xFF00AD03)
         NoticeCategory.OTHER -> runCatching { Color(info.color.toColorInt()) }.getOrDefault(scheme.tertiary)
     }
 }

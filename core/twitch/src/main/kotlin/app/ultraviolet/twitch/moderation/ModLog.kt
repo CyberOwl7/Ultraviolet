@@ -1,7 +1,7 @@
 package app.ultraviolet.twitch.moderation
 
+import app.ultraviolet.twitch.epochMillis
 import kotlinx.serialization.json.Json
-import java.time.Instant
 
 /** What a mod log entry is about, to show only some of them. */
 enum class ModLogKind {
@@ -28,7 +28,7 @@ object ModLog {
     /** [e] as an entry; null for what isn't one or comes as another event too. */
     fun entry(e: ModEvent, now: Long = System.currentTimeMillis()): ModLogEntry? {
         fun made(id: String, at: String, kind: ModLogKind, target: UserRef?) =
-            ModLogEntry(e.channelId + ":" + id, millis(at) ?: now, kind, target?.id?.ifEmpty { null }, e)
+            ModLogEntry(e.channelId + ":" + id, epochMillis(at) ?: now, kind, target?.id?.ifEmpty { null }, e)
         return when (e) {
             is ModEvent.Action ->
                 if (e.action in ModEventCards.TOLD_ELSEWHERE) null
@@ -47,8 +47,6 @@ object ModLog {
                 else made("suspect-${e.user.id}-${e.lowTrustStatus}-${e.banEvasion}-${e.sharedBanChannelIds.isNotEmpty()}", e.timestamp, ModLogKind.Users, e.user)
         }
     }
-
-    private fun millis(at: String): Long? = runCatching { Instant.parse(at).toEpochMilli() }.getOrNull()
 
     private fun kindOf(action: String): ModLogKind = when (action.removePrefix("shared_chat_")) {
         "ban", "timeout", "unban", "untimeout", "warn", "vip", "unvip", "mod", "unmod" -> ModLogKind.Users

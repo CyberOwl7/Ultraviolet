@@ -138,16 +138,19 @@ class LiveEmotes @Inject constructor(
 
     /** [emotes] in place of all of [roomId]'s own 7TV emotes. */
     private fun showSet(roomId: String, emotes: List<Emote>) {
-        val old = rooms.loadedIndex(roomId)?.sets?.firstOrNull { it.channel && it.provider == EmoteProvider.SevenTv }?.emotes.orEmpty()
-        rooms.applyLive(roomId, EmoteProvider.SevenTv, emotes, old.map { it.id })
+        rooms.applyLive(roomId, EmoteProvider.SevenTv, emotes, channelSet(roomId).map { it.id })
     }
+
+    /** [roomId]'s own 7TV emotes, as loaded. */
+    private fun channelSet(roomId: String): List<Emote> =
+        rooms.loadedIndex(roomId)?.sets?.firstOrNull { it.channel && it.provider == EmoteProvider.SevenTv }?.emotes.orEmpty()
 
     /** Any event but a switch of the channel's active set ([setId]); a change of that set as a line for chat. */
     private fun handle(roomId: String, setId: String?, event: SevenTvEvent): ChatEvent? {
         when (event) {
             is SevenTvEvent.EmoteSetChanged ->
                 if (event.setId == setId) {
-                    val before = rooms.loadedIndex(roomId)?.sets?.firstOrNull { it.channel && it.provider == EmoteProvider.SevenTv }?.emotes.orEmpty()
+                    val before = channelSet(roomId)
                     if (rooms.applyLive(roomId, EmoteProvider.SevenTv, event.added, event.removed, event.renamed)) {
                         DebugLog.log(TAG, "Channel set changed live: +${event.added.size} −${event.removed.size} renamed ${event.renamed.size}")
                         return changeText(event, before)?.let { notice(roomId, it) }

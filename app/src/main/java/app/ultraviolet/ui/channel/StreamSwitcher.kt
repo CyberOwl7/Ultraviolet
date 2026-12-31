@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,6 +73,7 @@ import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.Stream
 import app.ultraviolet.twitch.helix.getStreamsByGames
 import app.ultraviolet.ui.common.LabelBadge
+import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.Motion
 import app.ultraviolet.ui.common.Thumbnails
 import app.ultraviolet.ui.common.compactCount
@@ -226,17 +226,18 @@ private fun Title(modifier: Modifier) =
 @Composable
 private fun SwitcherList(vm: StreamSwitcherViewModel, login: String, playing: Stream?, onPick: (Stream) -> Unit, padding: PaddingValues, modifier: Modifier) {
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(login, playing?.gameId) { vm.load(login, playing?.gameId.orEmpty(), playing?.gameName.orEmpty()) }
+    fun load() = vm.load(login, playing?.gameId.orEmpty(), playing?.gameName.orEmpty())
+    LaunchedEffect(login, playing?.gameId) { load() }
     LazyColumn(modifier, contentPadding = padding) {
         state.previous?.let { section("before", { stringResource(R.string.switcher_before) }, listOf(it), onPick) }
         val channels = state.channels
         when {
             channels == null && state.failed -> item {
                 Note(stringResource(R.string.switcher_failed)) {
-                    TextButton(onClick = { vm.load(login, playing?.gameId.orEmpty(), playing?.gameName.orEmpty()) }) { Text(stringResource(R.string.try_again)) }
+                    TextButton(onClick = { load() }) { Text(stringResource(R.string.try_again)) }
                 }
             }
-            channels == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            channels == null -> item { Loading() }
             channels.isEmpty() -> item { Note(stringResource(if (state.guest) R.string.switcher_none_saved else R.string.switcher_none_followed)) }
             else -> section("own", { stringResource(if (state.guest) R.string.switcher_saved else R.string.switcher_followed) }, channels, onPick)
         }

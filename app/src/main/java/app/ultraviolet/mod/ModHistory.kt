@@ -11,13 +11,13 @@ import app.ultraviolet.twitch.moderation.ModEvent
 import app.ultraviolet.twitch.moderation.ModLog
 import app.ultraviolet.twitch.moderation.ModLogEntry
 import app.ultraviolet.twitch.moderation.ModLogKind
+import app.ultraviolet.ui.common.epochMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
-import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -107,7 +107,7 @@ class ModHistory @Inject constructor(
     fun recordEvent(e: ModEvent) {
         // A restricted user's message never gets to chat, so this is the only place it can be kept from.
         if (e is ModEvent.SuspiciousMessage && e.messageId.isNotEmpty()) {
-            val at = runCatching { Instant.parse(e.timestamp).toEpochMilli() }.getOrElse { System.currentTimeMillis() }
+            val at = epochMillis(e.timestamp) ?: System.currentTimeMillis()
             writes.trySend { dao.insertMessages(listOf(StoredMessage(e.messageId, e.channelId, e.user.id, e.user.login, e.user.display, e.text, at))) }
         }
         val entry = ModLog.entry(e) ?: return
@@ -181,6 +181,6 @@ class ModHistory @Inject constructor(
 
         /** When the message was sent; EventSub's message timestamp, or now if it can't be read. */
         fun sentAt(m: ChatMessage): Long =
-            runCatching { Instant.parse(m.timestamp).toEpochMilli() }.getOrElse { System.currentTimeMillis() }
+            epochMillis(m.timestamp) ?: System.currentTimeMillis()
     }
 }

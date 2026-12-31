@@ -2,7 +2,6 @@ package app.ultraviolet.twitch.events
 
 import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.arr
-import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.int
 import app.ultraviolet.twitch.live.LiveEventParser
 import app.ultraviolet.twitch.obj
@@ -49,7 +48,7 @@ data class EventBook(
         fun parse(text: String): EventBook {
             val root = TwitchJson.parseToJsonElement(text) as? JsonObject ?: throw IllegalArgumentException("Not an event book")
             return EventBook(
-                off = root.arr("off").mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet(),
+                off = root.strings("off"),
                 giftEvents = root.objects("giftEvents").mapNotNull { runCatching { look(it) }.getOrNull() },
                 bars = root.objects("bars").filter { (it.int("version") ?: 1) <= VERSION }.take(MAX_BARS).mapNotNull { runCatching { bar(it) }.getOrNull() },
             )

@@ -4,14 +4,17 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.ultraviolet.background.BackgroundDownloads
 import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.playback.NowPlaying
+import app.ultraviolet.playback.ResilientLoadErrorPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -100,10 +103,13 @@ class BackgroundPlayer @Inject constructor(
     }
 }
 
-/** An ExoPlayer that plays [sources] unseen: muted, in the lowest quality. */
+/**
+ * An ExoPlayer that plays unseen: muted, in the lowest quality, loading through [http]. A lost connection is waited out
+ * (see LurkRetry for real errors).
+ */
 @OptIn(UnstableApi::class)
-internal fun mutedPlayer(context: Context, sources: MediaSource.Factory): ExoPlayer = ExoPlayer.Builder(context)
-    .setMediaSourceFactory(sources)
+internal fun mutedPlayer(context: Context, http: OkHttpClient): ExoPlayer = ExoPlayer.Builder(context)
+    .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)).setLoadErrorHandlingPolicy(ResilientLoadErrorPolicy()))
     .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays
     .build()
     .apply {

@@ -3,7 +3,6 @@ package app.ultraviolet.ui.check
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,10 +56,10 @@ import app.ultraviolet.check.TwitchCheck
 import app.ultraviolet.debug.Redactor
 import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.ReadingList
+import app.ultraviolet.ui.common.shareText
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.settings.Heading
 import app.ultraviolet.ui.settings.SettingsCard
-import app.ultraviolet.ui.stream.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -125,9 +124,10 @@ private fun Top(results: Map<CheckItem, CheckResult>, finished: Boolean, onStart
             Note(counts(results))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onStart) { Text(stringResource(R.string.check_again)) }
-                OutlinedButton(onClick = { share(context, report(context, results)) }) {
+                val share = stringResource(R.string.check_share)
+                OutlinedButton(onClick = { shareText(context, report(context, results), share) }) {
                     Icon(Icons.Default.Share, null, Modifier.padding(end = 6.dp).size(18.dp))
-                    Text(stringResource(R.string.check_share))
+                    Text(share)
                 }
                 OutlinedButton(onClick = {
                     copy(context, report(context, results))
@@ -211,20 +211,10 @@ private fun name(state: State): Int = when (state) {
 private fun report(context: Context, results: Map<CheckItem, CheckResult>): String {
     val lines = CheckItem.entries.mapNotNull { item ->
         val result = results[item] ?: return@mapNotNull null
-        val detail = when (val d = result.detail) {
-            is UiText.Res -> context.getString(d.id, *d.args.toTypedArray())
-            is UiText.Raw -> d.text
-            null -> null
-        }
-        listOfNotNull("${context.getString(item.title)}: ${context.getString(name(result.state))}", detail, result.words).joinToString(" | ")
+        listOfNotNull("${context.getString(item.title)}: ${context.getString(name(result.state))}", result.detail?.resolve(context), result.words).joinToString(" | ")
     }
     val title = "Ultraviolet ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_ID}), ${context.getString(R.string.check_title)}"
     return Redactor.redact((listOf(title, "") + lines).joinToString("\n"))
-}
-
-private fun share(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, context.getString(R.string.check_share)))
 }
 
 private fun copy(context: Context, text: String) {

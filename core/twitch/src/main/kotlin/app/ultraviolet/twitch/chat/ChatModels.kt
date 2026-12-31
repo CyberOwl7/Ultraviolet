@@ -1,5 +1,7 @@
 package app.ultraviolet.twitch.chat
 
+import app.ultraviolet.twitch.epochMillis
+
 /** A chat message, ready for display. */
 data class ChatMessage(
     val id: String,
@@ -35,9 +37,7 @@ data class ChatMessage(
     val action: Boolean = false,
 ) {
     /** [timestamp] in epoch milliseconds, or null when it isn't an ISO time; parsed once (chat sorts by it a lot). */
-    val timestampMillis: Long? by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        runCatching { java.time.Instant.parse(timestamp).toEpochMilli() }.getOrNull()
-    }
+    val timestampMillis: Long? by lazy(LazyThreadSafetyMode.PUBLICATION) { epochMillis(timestamp) }
 
     data class Badge(val setId: String, val id: String)
 

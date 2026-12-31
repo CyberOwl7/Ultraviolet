@@ -456,12 +456,12 @@ class ChannelChatViewModel @Inject constructor(
         val id = rewardsChannelId()
         viewModelScope.launch { favoriteRewards.setOnly(id, only) }
     }
-    /** Rewards and Bits & subs as floating buttons over the chat (true) or only in the points bar (false). */
     /** The chat's text pinched to another size (Settings › Chat has it too). */
     fun setTextScale(scale: Float) {
         viewModelScope.launch { display.setTextScale(scale) }
     }
 
+    /** Rewards and Bits & subs as floating buttons over the chat (true) or only in the points bar (false). */
     fun setFloatingChatButtons(on: Boolean) = viewModelScope.launch { display.setFloatingChatButtons(on) }
 
     /** The reward state a redemption's message carries, applied; it rests from the redemption's time (now if unreadable). */

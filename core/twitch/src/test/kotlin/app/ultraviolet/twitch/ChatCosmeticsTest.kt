@@ -102,7 +102,7 @@ class ChatCosmeticsTest {
         listOf("a", "b", "c").forEach { store.apply(SevenTvEvent.Entitlement(true, "BADGE", badge.id, it)) }
         assertNull(store.badgeOf("a"))
         assertEquals(badge, store.badgeOf("c"))
-        assertEquals(2, store.userCount)
+        assertEquals(badge, store.badgeOf("b"))
         store.clear()
         assertNull(store.badgeOf("c"))
     }

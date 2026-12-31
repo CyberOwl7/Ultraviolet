@@ -1,6 +1,7 @@
 package app.ultraviolet.twitch.gql
 
 import app.ultraviolet.twitch.TwitchApiException
+import app.ultraviolet.twitch.epochMillis
 import app.ultraviolet.twitch.gqlPersisted
 import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.long
@@ -21,7 +22,6 @@ import kotlinx.serialization.json.putJsonObject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import okhttp3.OkHttpClient
-import java.time.Instant
 
 /** One time-based drop of a campaign: watch [requiredMinutes] of the campaign's game, then claim [rewards]. */
 data class TimedDrop(
@@ -204,7 +204,7 @@ class DropsGql(
             val campaigns = inventory.objects("dropCampaignsInProgress").mapNotNull { campaign(it) }.distinctBy { it.id }
             val earned = inventory.objects("gameEventDrops").mapNotNull { e ->
                 val id = e.str("id") ?: return@mapNotNull null
-                EarnedReward(id, e.str("name").orEmpty(), e.str("imageURL"), millis(e.str("lastAwardedAt")))
+                EarnedReward(id, e.str("name").orEmpty(), e.str("imageURL"), epochMillis(e.str("lastAwardedAt")))
             }.sortedByDescending { it.awardedAtMillis ?: 0L }.distinctBy { it.id }
             return DropsInventory(campaigns, earned = earned)
         }
@@ -252,8 +252,8 @@ class DropsGql(
                     claimed = claimed,
                     instanceId = self?.str("dropInstanceID"),
                     preconditionsMet = self?.bool("hasPreconditionsMet"),
-                    startAtMillis = millis(d.str("startAt")),
-                    endAtMillis = millis(d.str("endAt")),
+                    startAtMillis = epochMillis(d.str("startAt")),
+                    endAtMillis = epochMillis(d.str("endAt")),
                     rewards = d.objects("benefitEdges").mapNotNull { edge ->
                         val b = edge.obj("benefit") ?: return@mapNotNull null
                         DropReward(b.str("id").orEmpty(), b.str("name").orEmpty(), b.str("imageAssetURL"))
@@ -267,15 +267,13 @@ class DropsGql(
                 gameName = game?.str("displayName") ?: game?.str("name").orEmpty(),
                 gameBoxArtUrl = game?.str("boxArtURL"),
                 status = c.str("status").orEmpty(),
-                startAtMillis = millis(c.str("startAt")),
-                endAtMillis = millis(c.str("endAt")),
+                startAtMillis = epochMillis(c.str("startAt")),
+                endAtMillis = epochMillis(c.str("endAt")),
                 accountLinked = c.obj("self")?.bool("isAccountConnected"),
                 linkUrl = c.str("accountLinkURL")?.takeIf { it.isNotBlank() },
                 drops = drops,
             )
         }
-
-        private fun millis(text: String?): Long? = text?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
         private fun JsonObject.int(key: String): Int? = long(key)?.toInt()
     }

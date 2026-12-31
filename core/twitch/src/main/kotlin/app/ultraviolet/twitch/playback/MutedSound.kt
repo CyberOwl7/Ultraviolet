@@ -1,5 +1,6 @@
 package app.ultraviolet.twitch.playback
 
+import app.ultraviolet.twitch.LruMap
 import java.net.URI
 
 /**
@@ -109,9 +110,7 @@ class MutedSound {
         var slow = false
     }
 
-    private val videos = object : LinkedHashMap<String, Video>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Video>) = size > VIDEOS_KEPT
-    }
+    private val videos = LruMap<String, Video>(VIDEOS_KEPT)
 
     /**
      * Where to ask for the sound of [part], likeliest and smallest first. Without what is known to be gone, and what this

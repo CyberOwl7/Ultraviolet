@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,6 +30,7 @@ import app.ultraviolet.channels.ChannelPlayback
 import app.ultraviolet.playback.StreamLevel
 import app.ultraviolet.playback.VolumeScale
 import app.ultraviolet.settings.PlaybackSettings
+import app.ultraviolet.ui.common.ConfirmDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -82,17 +81,12 @@ internal fun ChannelMemorySettings(vm: ChannelMemoryViewModel = hiltViewModel())
             Modifier.fillMaxWidth().clickable { asking = true }.padding(horizontal = 16.dp, vertical = 12.dp),
         )
         if (asking) {
-            AlertDialog(
-                onDismissRequest = { asking = false },
-                title = { Text(stringResource(R.string.channel_memory_forget)) },
-                text = { Text(stringResource(R.string.channel_memory_forget_question)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        vm.forgetAll()
-                        asking = false
-                    }) { Text(stringResource(R.string.channel_memory_forget_confirm)) }
-                },
-                dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+            ConfirmDialog(
+                title = stringResource(R.string.channel_memory_forget),
+                text = stringResource(R.string.channel_memory_forget_question),
+                confirmLabel = stringResource(R.string.channel_memory_forget_confirm),
+                onConfirm = { vm.forgetAll() },
+                onDismiss = { asking = false },
             )
         }
     }

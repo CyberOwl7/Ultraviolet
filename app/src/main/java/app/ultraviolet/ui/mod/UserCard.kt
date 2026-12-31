@@ -303,12 +303,7 @@ fun ReasonDialog(
         text = {
             Column {
                 Text(text)
-                OutlinedTextField(
-                    value = reason,
-                    onValueChange = { reason = it.take(500) },
-                    label = { Text(stringResource(if (reasonRequired) R.string.mod_reason_required else R.string.mod_reason_optional)) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
+                ReasonField(reason, { reason = it }, required = reasonRequired)
             }
         },
         confirmButton = {
@@ -319,6 +314,15 @@ fun ReasonDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/** Where a moderator types why, under what a dialog asks. */
+@Composable
+internal fun ReasonField(reason: String, onChange: (String) -> Unit, required: Boolean = false) = OutlinedTextField(
+    value = reason,
+    onValueChange = { onChange(it.take(500)) },
+    label = { Text(stringResource(if (required) R.string.mod_reason_required else R.string.mod_reason_optional)) },
+    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+)
 
 @Composable
 internal fun CustomTimeoutDialog(name: String, onDismiss: () -> Unit, onConfirm: (Int, String?) -> Unit) {
@@ -343,12 +347,7 @@ internal fun CustomTimeoutDialog(name: String, onDismiss: () -> Unit, onConfirm:
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = reason,
-                    onValueChange = { reason = it.take(500) },
-                    label = { Text(stringResource(R.string.mod_reason_optional)) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
+                ReasonField(reason, { reason = it })
             }
         },
         confirmButton = {

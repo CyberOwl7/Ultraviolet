@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.stream
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -21,6 +22,12 @@ sealed interface UiText {
     @Composable
     fun resolve(): String = when (this) {
         is Res -> stringResource(id, *args.toTypedArray())
+        is Raw -> text
+    }
+
+    /** The same outside composition (snackbars are shown from a coroutine). */
+    fun resolve(context: Context): String = when (this) {
+        is Res -> context.getString(id, *args.toTypedArray())
         is Raw -> text
     }
 }

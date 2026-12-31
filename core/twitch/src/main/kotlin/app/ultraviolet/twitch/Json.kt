@@ -9,6 +9,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import java.time.Instant
 
 // Lenient readers for JSON answers: a key that is missing, null or of another kind reads as null (as an empty list).
 // The `live` package has a `str` of its own, which takes only strings.
@@ -32,3 +33,6 @@ internal fun JsonObject.arr(key: String): List<JsonElement> = (this[key] as? Jso
 
 /** The objects in the list at [key]. */
 internal fun JsonObject.objects(key: String): List<JsonObject> = arr(key).filterIsInstance<JsonObject>()
+
+/** A time as Twitch writes it (RFC 3339) in epoch milliseconds; null when missing or unreadable. */
+internal fun epochMillis(rfc3339: String?): Long? = rfc3339?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }

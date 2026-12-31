@@ -1,9 +1,9 @@
 package app.ultraviolet.ui.channel
 
 import app.ultraviolet.chat.ChatLog
+import app.ultraviolet.chat.addresses
 import app.ultraviolet.twitch.chat.ChatEvent
 import app.ultraviolet.twitch.chat.ChatMessage
-import app.ultraviolet.twitch.chat.Fragment
 import app.ultraviolet.twitch.chat.NoticeCategory
 import app.ultraviolet.twitch.chat.NoticeInfo
 import app.ultraviolet.twitch.chat.NoticeStacks
@@ -209,7 +209,7 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
         val at = epochMillis(r.redeemedAt.ifEmpty { e.at }) ?: System.currentTimeMillis()
         if (e.kind == CUSTOM_POWER_UP && r.userInput.isNotBlank() && hasMessage(r, at)) return
         if (stackRedemptions) {
-            for (i in lines.lastIndex downTo maxOf(0, lines.size - STACK_LOOKBACK)) {
+            for (i in recentLines()) {
                 val line = lines[i] as? ChatRedemptionLine ?: continue
                 if (at - line.atMillis > STACK_WINDOW_MS) break
                 if (line.userId == r.userId && line.rewardId == r.reward.id && line.input.trim() == r.userInput.trim() &&
@@ -443,10 +443,7 @@ class ChatReducer(private val lines: MutableList<ChatLine>) {
     fun mentions(m: ChatMessage): Boolean {
         if (filters.highlights(m)) return true
         val me = me ?: return false
-        return m.login != me && (
-            m.fragments.any { it is Fragment.Mention && it.login.equals(me, ignoreCase = true) } ||
-                m.reply?.parentUserLogin.equals(me, ignoreCase = true)
-            )
+        return m.login != me && m.addresses(me)
     }
 
     companion object {

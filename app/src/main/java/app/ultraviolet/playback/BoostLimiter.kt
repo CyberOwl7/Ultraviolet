@@ -1,8 +1,10 @@
 package app.ultraviolet.playback
 
+import app.ultraviolet.playback.NightCompressor.Companion.FULL_SCALE
+import app.ultraviolet.playback.NightCompressor.Companion.coefficient
+import app.ultraviolet.playback.NightCompressor.Companion.toPcm
 import java.nio.ByteBuffer
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.max
 
 /**
@@ -46,21 +48,17 @@ class BoostLimiter(sampleRate: Int, private val channels: Int) {
                 for (ch in 0 until channels) {
                     val i = at + 2 * ch
                     // What slips past before the gain comes down is rounded off.
-                    val y = NightCompressor.softClip(buffer.getShort(i) / FULL_SCALE * g)
-                    buffer.putShort(i, (y * FULL_SCALE).toInt().coerceIn(-32768, 32767).toShort())
+                    buffer.putShort(i, toPcm(NightCompressor.softClip(buffer.getShort(i) / FULL_SCALE * g)))
                 }
             }
             at += bytesPerFrame
         }
     }
 
-    private fun coefficient(ms: Float, sampleRate: Int): Float = 1f - exp(-1f / (ms * sampleRate / 1000f))
-
     private companion object {
         const val ATTACK_MS = 1f
         const val RELEASE_MS = 250f
         const val RAMP_MS = 30f
         const val SNAP = 0.002f
-        const val FULL_SCALE = 32768f
     }
 }

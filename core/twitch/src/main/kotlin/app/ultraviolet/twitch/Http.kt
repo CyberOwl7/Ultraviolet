@@ -103,6 +103,11 @@ internal fun gqlQuery(query: String, operation: String? = null, variables: JsonO
 internal fun gqlPersisted(operation: String, hash: String, variables: JsonObjectBuilder.() -> Unit): JsonObject = buildJsonObject {
     put("operationName", operation)
     putJsonObject("variables", variables)
+    putPersistedQuery(hash)
+}
+
+/** Names the stored query to run by its [hash]. */
+internal fun JsonObjectBuilder.putPersistedQuery(hash: String) {
     putJsonObject("extensions") {
         putJsonObject("persistedQuery") {
             put("version", 1)
@@ -146,6 +151,14 @@ internal suspend fun OkHttpClient.postGql(
     val (code, text) = answer(gqlRequest(url, clientId, body, auth, headers))
     if (code !in 200..299) throw TwitchApiException(code, error(code, text))
     return text
+}
+
+/** [postGql] for what can be read without a login too: asked again without [auth] when Twitch no longer takes that. */
+internal suspend fun OkHttpClient.postGqlLoginOptional(url: String, clientId: String, body: JsonObject, auth: String?): String = try {
+    postGql(url, clientId, body, auth)
+} catch (e: TwitchApiException) {
+    if (auth == null || e.status != 401) throw e
+    postGql(url, clientId, body)
 }
 
 /** The `data` object of a GQL answer [text]; throws [TwitchApiException] (200) when the answer has none. */

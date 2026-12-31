@@ -112,7 +112,10 @@ object SettingsBackup {
         account: String? = null,
     ): List<String> {
         val stores = dataStoreDir.listFiles().orEmpty().filter { it.isFile && included(it.name, onPhone) }.sortedBy { it.name }
-            .mapNotNull { f -> readPreferences(f.readBytes())?.let { f.name to f.readBytes().without(it, MOMENTARY[f.name.removeSuffix(SUFFIX)].orEmpty()) } }
+            .mapNotNull { f ->
+                val bytes = f.readBytes()
+                readPreferences(bytes)?.let { f.name to bytes.without(it, MOMENTARY[f.name.removeSuffix(SUFFIX)].orEmpty()) }
+            }
         val others = extras.filter { (entry, bytes) -> EXTRAS[entry]?.invoke(bytes) == true }
         val zip = ZipOutputStream(out)
         fun put(entry: String, bytes: ByteArray) {

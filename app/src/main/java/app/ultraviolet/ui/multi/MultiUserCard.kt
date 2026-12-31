@@ -10,11 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.filled.AccountBox
-import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -26,22 +21,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
-import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.ui.channel.ChatDecor
 import app.ultraviolet.ui.channel.ChatLine
-import app.ultraviolet.ui.chat.CardAction
-import app.ultraviolet.ui.chat.CardActionRow
 import app.ultraviolet.ui.chat.CardHistoryText
+import app.ultraviolet.ui.chat.UserCardActions
 import app.ultraviolet.ui.chat.ViewerCardFacts
 import app.ultraviolet.ui.chat.ViewerCardHeader
 import app.ultraviolet.ui.chat.ViewerCardHistoryRow
 import app.ultraviolet.ui.chat.ViewerCardHistoryTitle
 import app.ultraviolet.ui.chat.ViewerCardUi
 import app.ultraviolet.ui.chat.rememberCardHistory
-import app.ultraviolet.ui.common.Browser
-import app.ultraviolet.ui.common.ChipRow
-import app.ultraviolet.ui.common.rememberCopy
-import app.ultraviolet.ui.whispers.WhisperAction
 
 /**
  * The multi-view chat's user card (tap a name): who they are, how long they have followed the channel the message
@@ -53,7 +42,6 @@ import app.ultraviolet.ui.whispers.WhisperAction
 @Composable
 internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: ChatDecor, badges: Map<String, Map<String, String>>) {
     val context = LocalContext.current
-    val copy = rememberCopy()
     val m = card.message
     val lines = vm.lines
     val history = rememberCardHistory(card, lines)
@@ -76,36 +64,13 @@ internal fun MultiUserCard(card: ViewerCardUi, vm: MultiChatViewModel, decor: Ch
             }
             item { ViewerCardFacts(card) }
             item {
-                val login = m.login
-                val openProfile = app.ultraviolet.ui.nav.LocalAppActions.current.openProfile
+                val last = if (card.isMe || !vm.canSend) null
+                else lines.lastOrNull { it is ChatLine.Message && it.message.userId == m.userId && it.message.channelId == m.channelId && !it.deleted } as? ChatLine.Message
                 Column {
-                CardActionRow {
-                    if (!card.isMe && vm.canSend) {
-                        CardAction(Icons.Default.AlternateEmail, stringResource(R.string.chat_mention), onClick = { vm.inserts.insert("@$login "); done() })
-                        val last = lines.lastOrNull { it is ChatLine.Message && it.message.userId == m.userId && it.message.channelId == m.channelId && !it.deleted } as? ChatLine.Message
-                        if (last != null) {
-                            CardAction(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.card_reply), onClick = { vm.replyTo(last.message); done() }, description = stringResource(R.string.card_reply_last))
-                        }
-                        WhisperAction(m.userId, login, done)
-                    }
-                    CardAction(Icons.Default.AccountBox, stringResource(R.string.card_channel), onClick = { openProfile(login); done() }, description = stringResource(R.string.card_open_channel))
-                }
-                ChipRow {
-                    AssistChip(
-                        onClick = { copy(login, login) },
-                        label = { Text(stringResource(R.string.chat_copy_name)) },
+                    UserCardActions(
+                        m.userId, m.login, card.blocked, card.isMe, canWrite = vm.canSend, last = last?.message,
+                        onMention = { vm.inserts.insert("@${m.login} ") }, onReply = vm::replyTo, onBlock = { vm.setBlocked(m.userId, it) }, onDone = done,
                     )
-                    val blocked = card.blocked
-                    if (!card.isMe && vm.canSend && blocked != null) {
-                        AssistChip(
-                            onClick = { vm.setBlocked(m.userId, !blocked) },
-                            label = { Text(stringResource(if (blocked) R.string.card_unblock else R.string.card_block)) },
-                        )
-                    }
-                    if (!card.isMe) {
-                        AssistChip(onClick = { Browser.open(context, twitchChannelUrl(login)) }, label = { Text(stringResource(R.string.card_report)) })
-                    }
-                }
                 }
             }
             item { ViewerCardHistoryTitle(card, history.size) }

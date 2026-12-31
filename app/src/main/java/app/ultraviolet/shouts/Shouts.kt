@@ -265,13 +265,11 @@ class Shouts @Inject constructor(
         scope.launch { gql.markBadgeSeen() }
     }
 
-    private suspend fun loadReceived() = load(_received, older = false) { gql.received(it) }
-    private suspend fun loadSent() = load(_sent, older = false) { gql.sent(it) }
+    private suspend fun loadReceived(older: Boolean = false) = load(_received, older) { gql.received(it) }
+    private suspend fun loadSent(older: Boolean = false) = load(_sent, older) { gql.sent(it) }
 
     fun loadOlder(page: Page) {
-        scope.launch {
-            if (page == Page.Received) load(_received, older = true) { gql.received(it) } else load(_sent, older = true) { gql.sent(it) }
-        }
+        scope.launch { if (page == Page.Received) loadReceived(older = true) else loadSent(older = true) }
     }
 
     private suspend fun <T> load(feed: MutableStateFlow<Feed<T>>, older: Boolean, read: suspend (cursor: String?) -> ShoutResult<ShoutPage<T>>) {

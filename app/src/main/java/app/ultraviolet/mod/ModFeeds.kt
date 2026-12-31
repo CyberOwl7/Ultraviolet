@@ -72,6 +72,12 @@ class ModFeeds @Inject constructor(
         var refs = 0
         var job: Job? = null
         var connected = false
+
+        fun stop() {
+            job?.cancel()
+            job = null
+            connected = false
+        }
     }
 
     private class Feed {
@@ -79,6 +85,7 @@ class ModFeeds @Inject constructor(
         val events = MutableSharedFlow<ModEvent>(extraBufferCapacity = 64)
         val queues = Part(ModTypes.queues)
         val rest = Part(ModTypes.all - ModTypes.queues.keys + ModTypes.chatOnly)
+        val parts = listOf(queues, rest)
     }
 
     private val feeds = HashMap<String, Feed>()
@@ -96,7 +103,7 @@ class ModFeeds @Inject constructor(
      */
     suspend fun follow(channelId: String, queuesOnly: Boolean = false): Nothing {
         val feed = feed(channelId)
-        val parts = if (queuesOnly) listOf(feed.queues) else listOf(feed.queues, feed.rest)
+        val parts = if (queuesOnly) listOf(feed.queues) else feed.parts
         synchronized(feeds) {
             for (part in parts) {
                 part.refs++
@@ -110,10 +117,7 @@ class ModFeeds @Inject constructor(
             synchronized(feeds) {
                 for (part in parts) {
                     part.refs--
-                    if (part.refs > 0) continue
-                    part.job?.cancel()
-                    part.job = null
-                    part.connected = false
+                    if (part.refs <= 0) part.stop()
                 }
                 showConnected(feed)
             }
@@ -122,7 +126,7 @@ class ModFeeds @Inject constructor(
 
     /** Connected once all that is being followed is. Call with [feeds] locked. */
     private fun showConnected(feed: Feed) {
-        val wanted = listOf(feed.queues, feed.rest).filter { it.refs > 0 }
+        val wanted = feed.parts.filter { it.refs > 0 }
         val connected = wanted.isNotEmpty() && wanted.all { it.connected }
         feed.state.update { it.copy(connected = connected) }
     }
@@ -133,11 +137,7 @@ class ModFeeds @Inject constructor(
      */
     fun clear() = synchronized(feeds) {
         for (feed in feeds.values) {
-            for (part in listOf(feed.queues, feed.rest)) {
-                part.job?.cancel()
-                part.job = null
-                part.connected = false
-            }
+            feed.parts.forEach { it.stop() }
             feed.state.value = ChannelModFeed()
         }
     }

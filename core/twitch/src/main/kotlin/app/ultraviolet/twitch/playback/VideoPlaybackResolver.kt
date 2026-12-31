@@ -5,11 +5,12 @@ import app.ultraviolet.twitch.TwitchJson
 import app.ultraviolet.twitch.answer
 import app.ultraviolet.twitch.await
 import app.ultraviolet.twitch.gqlData
+import app.ultraviolet.twitch.gqlPersisted
 import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.gqlRequest
 import app.ultraviolet.twitch.obj
-import app.ultraviolet.twitch.playback.PlaybackResolver.Companion.putPersistedQuery
 import app.ultraviolet.twitch.postGql
+import app.ultraviolet.twitch.publicapi.ViewerGql.Companion.isIntegrity
 import app.ultraviolet.twitch.str
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,12 +18,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -77,9 +75,9 @@ class VideoPlaybackResolver(
     /** Video [id]'s master playlist URL (checked: usher answers it). [path]: usher's, "vod" for a stream still being recorded. */
     suspend fun video(id: String, path: String = "vod/v2"): VideoPlayback {
         val data = askWithLoginThenWithout(id) { auth, persisted -> videoTokenRequest(id, auth, persisted) }
-        val token = data["videoPlaybackAccessToken"] as? JsonObject ?: throw VideoPlaybackException.NotFound(id)
-        val value = token.string("value") ?: throw VideoPlaybackException.NotFound(id)
-        val signature = token.string("signature") ?: throw VideoPlaybackException.NotFound(id)
+        val token = data.obj("videoPlaybackAccessToken") ?: throw VideoPlaybackException.NotFound(id)
+        val value = token.str("value") ?: throw VideoPlaybackException.NotFound(id)
+        val signature = token.str("signature") ?: throw VideoPlaybackException.NotFound(id)
         val url = "$usherUrl/$path/$id.m3u8".toHttpUrl().newBuilder()
             .addQueryParameter("allow_source", "true")
             .addQueryParameter("allow_audio_only", "true")
@@ -147,17 +145,17 @@ class VideoPlaybackResolver(
     /** Clip [slug]'s files, best quality first. */
     suspend fun clip(slug: String): ClipPlayback {
         val data = askWithLoginThenWithout(slug) { auth, persisted -> if (persisted) clipTokenRequest(slug, auth) else null }
-        val clip = data["clip"] as? JsonObject ?: throw VideoPlaybackException.NotFound(slug)
-        val token = clip["playbackAccessToken"] as? JsonObject
-        val value = token?.string("value")
-        val signature = token?.string("signature")
+        val clip = data.obj("clip") ?: throw VideoPlaybackException.NotFound(slug)
+        val token = clip.obj("playbackAccessToken")
+        val value = token?.str("value")
+        val signature = token?.str("signature")
         // Newer answers group the files by aspect ratio ("assets"); older ones list them on the clip.
         val qualities = ((clip["assets"] as? JsonArray)?.firstOrNull() as? JsonObject)?.get("videoQualities") as? JsonArray
             ?: clip["videoQualities"] as? JsonArray
         val list = qualities.orEmpty().mapNotNull { q ->
             val o = q as? JsonObject ?: return@mapNotNull null
-            val source = o.string("sourceURL")?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null
-            val height = o.string("quality")?.toIntOrNull() ?: 0
+            val source = o.str("sourceURL")?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+            val height = o.str("quality")?.toIntOrNull() ?: 0
             val fps = (o["frameRate"] as? JsonPrimitive)?.floatOrNull ?: 0f
             val url = if (value != null && signature != null) {
                 source.toHttpUrl().newBuilder().addQueryParameter("sig", signature).addQueryParameter("token", value).build().toString()
@@ -165,7 +163,7 @@ class VideoPlaybackResolver(
             ClipPlayback.Quality(if (height > 0) "${height}p" + (if (fps > 50) "60" else "") else "?", height, url)
         }.sortedByDescending { it.height }
         if (list.isEmpty()) throw VideoPlaybackException.NotFound(slug)
-        return ClipPlayback(list, clip.string("id"))
+        return ClipPlayback(list, clip.str("id"))
     }
 
     /**
@@ -191,13 +189,13 @@ class VideoPlaybackResolver(
         for (persisted in listOf(true, false)) {
             val call = request(auth, persisted) ?: break
             val (code, text) = http.answer(call)
-            val integrity = PlaybackResolver.isIntegrity(text)
+            val integrity = isIntegrity(text)
             if (auth != null && (code == 401 || code == 403 || integrity)) throw LoginRefused()
             if (integrity) throw VideoPlaybackException.IntegrityRequired(id)
             if (code !in 200..299) throw TwitchApiException(code, "Playback token request failed")
             if (persisted && "PersistedQueryNotFound" in text) continue
             val root = TwitchJson.parseToJsonElement(text) as? JsonObject ?: break
-            return root["data"] as? JsonObject ?: throw TwitchApiException(code, "Unexpected playback token response")
+            return root.obj("data") ?: throw TwitchApiException(code, "Unexpected playback token response")
         }
         throw TwitchApiException(200, "Twitch no longer answers this request")
     }
@@ -211,20 +209,14 @@ class VideoPlaybackResolver(
 
     private fun clipTokenRequest(slug: String, auth: String?): Request = gqlRequest(
         gqlUrl, PlaybackResolver.WEB_PLAYER_CLIENT_ID,
-        buildJsonObject {
-            put("operationName", "VideoAccessToken_Clip")
-            putJsonObject("variables") {
-                put("slug", slug)
-                put("platform", "web")
-                putJsonArray("supportedCodecs") { add(JsonPrimitive("AVC")) }
-            }
-            putPersistedQuery(CLIP_TOKEN_HASH)
+        gqlPersisted("VideoAccessToken_Clip", CLIP_TOKEN_HASH) {
+            put("slug", slug)
+            put("platform", "web")
+            putJsonArray("supportedCodecs") { add(JsonPrimitive("AVC")) }
         },
         auth = auth,
         headers = mapOf("X-Device-Id" to deviceId),
     )
-
-    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
     companion object {
         private const val PICTURES_QUERY = "query(\$id: ID!) { video(id: \$id) { seekPreviewsURL } }"

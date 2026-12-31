@@ -165,7 +165,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
             // A channel opens on top of the page shown: handleDeepLink would take the open pages of another part
             // (Settings) away. By its link, which the chat reads "lurk" from (ChannelChatViewModel.startLurking).
             val link = intent.data?.takeIf { it.host in TWITCH_HOSTS && it.pathSegments.size == 1 && nav.graph.hasDeepLink(it) }
-            val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+            val top = channelOnTop(nav)
             if (link != null && !(link.query == null && top.equals(link.lastPathSegment, ignoreCase = true))) nav.navigate(link)
             else if (link == null) nav.handleDeepLink(Intent(intent).setFlags(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()))
         }
@@ -333,7 +333,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
     // A notification's Listen started another channel than the one whose screen is open: its screen goes there too.
     LaunchedEffect(actions) {
         app.ultraviolet.playback.BackgroundListen.started.collect { login ->
-            val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+            val top = channelOnTop(nav)
             if (top != null) actions.followRaid(login, top)
         }
     }
@@ -425,16 +425,13 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                         // Its view models outlive the screen while its stream plays on in the mini player or PiP, so
                         // chat stays connected and picks up where it was when the screen opens again (ChannelScreenStores).
                         val owner = remember(screen) { host.channelScreens.owner(screen, screen.toRoute<ChannelRoute>().login, host.channel.value?.login) }
-                        val channelScreen = @Composable {
-                            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                                ChannelScreen(
-                                    guest = guest,
-                                    onBack = { if (!nav.popBackStack()) nav.navigate(FollowingRoute) },
-                                    openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
-                                )
-                            }
+                        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                            ChannelScreen(
+                                guest = guest,
+                                onBack = { if (!nav.popBackStack()) nav.navigate(FollowingRoute) },
+                                openMultiView = { nav.navigate(MultiViewRoute) { launchSingleTop = true } },
+                            )
                         }
-                        channelScreen()
                     }
                 }
             }
@@ -443,7 +440,7 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                 val pick = remember(nav, actions, drawer) {
                     { login: String ->
                         drawer.close()
-                        val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+                        val top = channelOnTop(nav)
                         if (!top.equals(login, ignoreCase = true)) {
                             host.warm(login)
                             nav.navigate(ChannelRoute(login)) { popUpTo<ChannelRoute> { inclusive = true } }
@@ -465,15 +462,15 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
                 lastChannel[0] = channel
                 lastChoices[0] = choices
             }
+            val miniShown = player != null && channel != null && !channelOnScreen
             // Raids and stream end keep being heard for the channel in the mini player (its screen's view models).
-            val liveOwner = if (player != null && channel != null && !channelOnScreen) remember(channel.login, backStack) { host.channelScreens.existing(channel.login) } else null
+            val liveOwner = if (miniShown) remember(channel.login, backStack) { host.channelScreens.existing(channel.login) } else null
             if (liveOwner != null) {
                 // A raid doesn't take the user off a purchase or a login half way (the page's state would be lost).
                 val busy = entry?.destination?.let { it.hasRoute<ChannelPageRoute>() || it.hasRoute<WebLoginRoute>() || it.hasRoute<ReloginRoute>() } == true
                 androidx.compose.runtime.key(liveOwner) { app.ultraviolet.ui.live.MiniPlayerLiveEffects(liveOwner, mayFollow = !busy) }
             }
             val miniRaid = if (liveOwner != null && channel != null) androidx.compose.runtime.key(liveOwner) { app.ultraviolet.ui.live.rememberMiniRaid(liveOwner, channel.login) } else null
-            val miniShown = player != null && channel != null && !channelOnScreen
             // Picked as it comes or goes and kept until it has: what they depend on changes on the way.
             val miniEnter = remember(miniShown) {
                 // Handed over by the channel screen that shrank into its place and size: only a quick fade.
@@ -534,6 +531,10 @@ private fun MainNav(guest: Boolean, logIn: () -> Unit) {
     }
 }
 
+/** The channel whose screen is on top, if one is. */
+private fun channelOnTop(nav: NavHostController): String? =
+    nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+
 /** Back to [login]'s channel screen if it's still in the back stack, else a new one. */
 private fun openChannel(nav: NavHostController, login: String) {
     // (No warm-up here: this is the stream that already plays, or a link whose stream the screen finds at once.)
@@ -548,7 +549,7 @@ private fun openChannel(nav: NavHostController, login: String) {
  * so back goes to whatever was before it (the Following page, say).
  */
 private fun navigateToChannel(nav: NavHostController, login: String, replacing: String? = null) {
-    val top = nav.currentBackStackEntry?.takeIf { it.destination.hasRoute<ChannelRoute>() }?.toRoute<ChannelRoute>()?.login
+    val top = channelOnTop(nav)
     if (top.equals(login, ignoreCase = true)) return
     nav.navigate(ChannelRoute(login)) {
         if (replacing != null && top.equals(replacing, ignoreCase = true)) popUpTo<ChannelRoute> { inclusive = true }

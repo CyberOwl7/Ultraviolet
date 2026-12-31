@@ -13,17 +13,12 @@ import okhttp3.HttpUrl
 data class PinnedChatMessage(
     @SerialName("message_id") val messageId: String,
     @SerialName("broadcaster_id") val broadcasterId: String = "",
-    @SerialName("sender_user_id") val senderUserId: String = "",
     @SerialName("sender_user_login") val senderLogin: String = "",
     @SerialName("sender_user_name") val senderName: String = "",
-    @SerialName("pinned_by_user_id") val pinnedById: String = "",
-    @SerialName("pinned_by_user_login") val pinnedByLogin: String = "",
     @SerialName("pinned_by_user_name") val pinnedByName: String = "",
     val message: PinnedText? = null,
-    @SerialName("starts_at") val startsAt: String = "",
     /** Null: pinned until the stream ends. */
     @SerialName("ends_at") val endsAt: String? = null,
-    @SerialName("updated_at") val updatedAt: String = "",
 ) {
     @Serializable
     data class PinnedText(val text: String = "")

@@ -1,5 +1,6 @@
 package app.ultraviolet.twitch.gql
 
+import app.ultraviolet.twitch.epochMillis
 import app.ultraviolet.twitch.gqlQuery
 import app.ultraviolet.twitch.bool
 import app.ultraviolet.twitch.obj
@@ -13,7 +14,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
-import java.time.Instant
 
 /** A whisper from Twitch's history. */
 data class HistoryWhisper(val id: String, val fromId: String, val text: String, val sentAtMs: Long)
@@ -155,7 +155,7 @@ class GqlWhispers(
             val edges = connection?.objects("edges").orEmpty()
             val whispers = edges.mapNotNull { it.obj("node") }.mapNotNull { m ->
                 if (m.str("deletedAt") != null) return@mapNotNull null
-                val at = m.str("sentAt")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return@mapNotNull null
+                val at = epochMillis(m.str("sentAt")) ?: return@mapNotNull null
                 HistoryWhisper(
                     id = m.str("id").orEmpty(),
                     fromId = m.obj("from")?.str("id") ?: return@mapNotNull null,

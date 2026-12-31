@@ -1,6 +1,5 @@
 package app.ultraviolet.chat
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -18,6 +17,7 @@ import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.di.AppScope
 import app.ultraviolet.language.AppLanguage
+import app.ultraviolet.notify.ensureNotificationChannel
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -250,8 +250,7 @@ class ChatKeepAliveService : Service() {
     }
 
     private fun notification(until: Long?, pip: Boolean): android.app.Notification {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, getString(R.string.chat_background_channel), NotificationManager.IMPORTANCE_MIN))
+        ensureNotificationChannel(this, CHANNEL_ID, R.string.chat_background_channel, NotificationManager.IMPORTANCE_MIN)
         val open = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

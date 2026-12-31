@@ -1,6 +1,5 @@
 package app.ultraviolet.ui.shouts
 
-import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.shouts.Shouts
+import app.ultraviolet.twitch.emotes.twitchEmoteUrl
 import app.ultraviolet.twitch.gql.ReceivedShout
 import app.ultraviolet.twitch.gql.SentShout
 import app.ultraviolet.twitch.gql.ShoutClip
@@ -81,6 +81,7 @@ import app.ultraviolet.ui.common.FullScreenDialog
 import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.TextTab
 import app.ultraviolet.ui.common.relativeTime
+import app.ultraviolet.ui.common.shareText
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.video.VideoRoute
 import coil3.compose.AsyncImage
@@ -254,7 +255,7 @@ private fun ReceivedCard(s: ReceivedShout, reactions: ShoutReactions?, shouts: S
                         About(s.sentAtMs, s.group, s.public)
                     }
                 }
-                ShoutMenu(onDelete = { deleting = true }, onShare = if (s.public) ({ share(context, "${twitchChannelUrl(s.fromLogin)}/shouts/${s.id}") }) else null)
+                ShoutMenu(onDelete = { deleting = true }, onShare = if (s.public) ({ shareText(context, "${twitchChannelUrl(s.fromLogin)}/shouts/${s.id}") }) else null)
             }
             Body(s.body)
             s.clip?.let { ClipRow(it, s.fromLogin, s.fromName, s.fromAvatar, shouts) }
@@ -272,7 +273,7 @@ private fun ReceivedCard(s: ReceivedShout, reactions: ShoutReactions?, shouts: S
                             label = { Text((reactions.counts[r.type] ?: 0).toString()) },
                             leadingIcon = {
                                 if (r.emoteId == null) Icon(Icons.Default.ThumbUp, null, Modifier.size(18.dp))
-                                else AsyncImage(emoteUrl(r.emoteId!!), null, Modifier.size(20.dp))
+                                else AsyncImage(twitchEmoteUrl(r.emoteId!!, animated = true), null, Modifier.size(20.dp))
                             },
                             modifier = Modifier.semantics { contentDescription = name },
                         )
@@ -347,7 +348,7 @@ private fun Body(body: List<ShoutPart>) {
         }
     }
     val emotes = body.filterIsInstance<ShoutPart.Emote>().distinctBy { it.id }.associate { e ->
-        e.id to InlineTextContent(Placeholder(1.6.em, 1.6.em, PlaceholderVerticalAlign.TextCenter)) { AsyncImage(emoteUrl(e.id), e.code, Modifier.fillMaxSize()) }
+        e.id to InlineTextContent(Placeholder(1.6.em, 1.6.em, PlaceholderVerticalAlign.TextCenter)) { AsyncImage(twitchEmoteUrl(e.id, animated = true), e.code, Modifier.fillMaxSize()) }
     }
     Text(text, inlineContent = emotes, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 16.dp))
 }
@@ -368,13 +369,6 @@ private fun ClipRow(clip: ShoutClip, login: String, name: String, avatar: String
         Text(clip.title.ifBlank { stringResource(R.string.shouts_clip) }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
-
-private fun share(context: android.content.Context, link: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-    runCatching { context.startActivity(Intent.createChooser(send, null)) }
-}
-
-private fun emoteUrl(id: String) = "https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/2.0"
 
 @Composable
 private fun reactionName(type: String): String = when (type) {

@@ -89,7 +89,10 @@ data class DataSaverDecision(
          * quality picked for it, or with the day's limit used up. "Play anyway" is for what plays, not for these.
          */
         fun holdsDownloads(prefs: DataSaverPrefs, mobileBytesToday: Long): Boolean =
-            prefs.action != MeteredAction.Off || prefs.dailyCapMb > 0 && mobileBytesToday >= prefs.dailyCapMb * 1_000_000L
+            prefs.action != MeteredAction.Off || capUsedUp(prefs, mobileBytesToday)
+
+        private fun capUsedUp(prefs: DataSaverPrefs, mobileBytesToday: Long): Boolean =
+            prefs.dailyCapMb > 0 && mobileBytesToday >= prefs.dailyCapMb * 1_000_000L
 
         /**
          * [allowed]: "Play anyway" was tapped on this metered network. [mobileBytesToday]: what the app used on
@@ -103,7 +106,7 @@ data class DataSaverDecision(
                 MeteredAction.StopStreams -> NONE.copy(stopStreams = true)
                 MeteredAction.CutConnection -> NONE.copy(stopStreams = true, blockAll = true)
             }
-            if (prefs.dailyCapMb <= 0 || mobileBytesToday < prefs.dailyCapMb * 1_000_000L) return base
+            if (!capUsedUp(prefs, mobileBytesToday)) return base
             return when (prefs.capAction) {
                 CapAction.LowestQuality -> base.copy(maxVideoBitrate = minOf(base.maxVideoBitrate ?: Int.MAX_VALUE, LOWEST_BITRATE), capReached = true)
                 CapAction.AudioOnly -> base.copy(audioOnly = true, capReached = true)

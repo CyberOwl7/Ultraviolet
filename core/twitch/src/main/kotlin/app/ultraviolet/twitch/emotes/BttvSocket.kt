@@ -5,6 +5,7 @@ import app.ultraviolet.twitch.live.LiveConnection
 import app.ultraviolet.twitch.live.Reconnector
 import app.ultraviolet.twitch.live.TextSocket
 import app.ultraviolet.twitch.live.str
+import app.ultraviolet.twitch.obj
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -139,7 +139,7 @@ class BttvSocket(
         fun parseMessage(text: String, parse: (JsonArray) -> List<Emote>): BttvPersonal? {
             val root = runCatching { TwitchJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
             if (root.str("name") != "lookup_user") return null
-            val data = root["data"] as? JsonObject ?: return null
+            val data = root.obj("data") ?: return null
             val channel = data.str("channel")?.takeIf { it.startsWith("twitch:") }?.removePrefix("twitch:") ?: return null
             val user = data.str("providerId")?.takeIf { it.isNotBlank() } ?: return null
             val emotes = (data["emotes"] as? JsonArray)?.let { runCatching { parse(it) }.getOrNull() }.orEmpty()
