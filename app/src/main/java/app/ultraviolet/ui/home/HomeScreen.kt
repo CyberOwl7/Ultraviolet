@@ -304,6 +304,8 @@ fun HomeScreen(
     val hideOnScroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // Only the finger: a fling can start with a small step back, which brought the bars in again.
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
                 if (available.y < -SCROLL_SLOP) barVisible = false else if (available.y > SCROLL_SLOP) barVisible = true
                 return Offset.Zero
             }
@@ -466,7 +468,8 @@ fun HomeScreen(
                     ) {
                         if (showName) {
                             Text(
-                                stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
+                                // A page without categories has nothing else that says which one it is.
+                                stringResource(if (sections.size > 1) R.string.app_name else current.title()), style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = nameMax),
                             )
                         }
@@ -524,7 +527,8 @@ fun HomeScreen(
                                         // Moderating and running a channel need an account.
                                         if (!guest) {
                                             MenuDivider()
-                                            MenuEntry(R.string.moderation_title, Icons.Default.Shield) { menu = false; openModeration() }
+                                            // It is the Mod tab, where that shows.
+                                            if (HomePage.Moderation !in pages) MenuEntry(R.string.moderation_title, Icons.Default.Shield) { menu = false; openModeration() }
                                             MenuEntry(R.string.stream_manager_title, Icons.Default.Videocam) { menu = false; openStreamManager() }
                                             MenuDivider()
                                             app.ultraviolet.ui.accounts.AccountsMenuItem(close = { menu = false }, onOpen = { showAccounts = true })
@@ -751,6 +755,9 @@ internal fun tabLabelMode(available: Dp, labelWidths: List<Dp>, compact: Boolean
     if (base + widest + TAB_GAP <= available) return TabLabels.SelectedOnly
     return TabLabels.IconsOnly
 }
+
+/** What the header row calls a page that has no categories. */
+private fun HomePage.title(): Int = if (this == HomePage.Moderation) R.string.moderation_title else look().second
 
 private fun HomePage.look(): Pair<ImageVector, Int> = when (this) {
     HomePage.Following -> Icons.Default.Favorite to R.string.tab_following

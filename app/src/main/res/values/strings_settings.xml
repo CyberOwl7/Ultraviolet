@@ -9,6 +9,10 @@
     <string name="settings_heading_quality">Quality</string>
     <string name="settings_heading_picture">Picture</string>
     <string name="settings_heading_messages">Messages</string>
+    <string name="settings_heading_lurking">Lurking in the background</string>
+    <string name="settings_heading_points">Channel points and Bits</string>
+    <string name="settings_heading_chat_behavior">How chat behaves</string>
+    <string name="settings_heading_chat_events">Events and notes in chat</string>
     <string name="settings_heading_theme">Theme</string>
     <string name="settings_heading_text">Text and size</string>
     <string name="settings_heading_date_time">Date and time</string>

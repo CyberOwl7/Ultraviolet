@@ -56,13 +56,9 @@ class PlayerSettingsViewModel @Inject constructor(private val settings: PlayerUi
     fun setNotificationArtwork(art: NotificationArtwork) = viewModelScope.launch { settings.setNotificationArtwork(art) }
 }
 
-/** Settings › Player: default quality per network, video size, the camera cutout, gestures on the video. */
-internal fun LazyListScope.playerSettings() {
-    item { PlayerSettingsSection() }
-}
-
+/** Settings › Playback: default quality per network, and the volume and quality kept per channel. */
 @Composable
-private fun PlayerSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel()) {
+internal fun QualitySettings(vm: PlayerSettingsViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     Column {
         Heading(stringResource(R.string.settings_heading_quality))
@@ -71,14 +67,21 @@ private fun PlayerSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel())
         ChoiceRow(R.string.quality_mobile, prefs.mobileQuality, QualityPreference.entries, ::qualityLabel, vm::setMobileQuality)
 
         ChannelMemorySettings() // ChannelMemorySection.kt
+    }
+}
 
+/** Settings › Player controls: video size, the camera cutout, gestures on the video. */
+internal fun LazyListScope.playerSettings() {
+    item { PlayerSettingsSection() }
+}
+
+@Composable
+private fun PlayerSettingsSection(vm: PlayerSettingsViewModel = hiltViewModel()) {
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    Column {
         Heading(stringResource(R.string.settings_heading_picture))
         ChoiceRow(R.string.resize_mode, prefs.resizeMode, ResizeMode.entries, ::resizeLabel, vm::setResizeMode, R.string.resize_summary)
         ChoiceRow(R.string.cutout_mode, prefs.cutout, CutoutMode.entries, ::cutoutLabel, vm::setCutout, R.string.cutout_summary)
-        ChoiceRow(
-            R.string.notification_artwork, prefs.notificationArtwork, NotificationArtwork.entries, ::artworkLabel, vm::setNotificationArtwork,
-            R.string.notification_artwork_summary,
-        )
 
         Heading(stringResource(R.string.gestures_title))
         Hint(stringResource(R.string.gestures_summary))
@@ -130,7 +133,7 @@ private fun qualityLabel(q: QualityPreference): Int = when (q) {
 }
 
 @StringRes
-private fun artworkLabel(art: NotificationArtwork): Int = when (art) {
+internal fun artworkLabel(art: NotificationArtwork): Int = when (art) {
     NotificationArtwork.VideoFrame -> R.string.notification_artwork_frame
     NotificationArtwork.Avatar -> R.string.notification_artwork_avatar
     NotificationArtwork.Category -> R.string.notification_artwork_category

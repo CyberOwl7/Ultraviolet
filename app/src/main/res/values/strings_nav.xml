@@ -95,19 +95,20 @@
     <string name="nav_debug_clear">Clear log</string>
     <!-- Settings pages -->
     <string name="settings_page_playback">Playback</string>
-    <string name="settings_page_playback_summary">Ad blocking, delay behind live (latency), mini player, proxy</string>
+    <string name="settings_page_playback_summary">Video quality, volume, ad blocking, delay behind live (latency)</string>
     <string name="settings_page_player">Player controls</string>
-    <string name="settings_page_player_summary">Video quality, gestures and swipes on the video</string>
+    <string name="settings_page_player_summary">Video size, gestures and swipes on the video</string>
     <string name="settings_page_pip">Picture-in-picture &amp; background</string>
-    <string name="settings_page_pip_summary">What the stream does when you go back or leave the app</string>
+    <string name="settings_page_pip_summary">The mini player, and what the stream does when you go back or leave the app</string>
     <string name="settings_page_data_saver">Data saver</string>
     <string name="settings_page_data_saver_summary">Limit or cut the app on mobile data</string>
     <string name="settings_page_chat">Chat</string>
-    <string name="settings_page_chat_summary">Look, emotes, history</string>
+    <string name="settings_page_chat_summary">Look, events in chat, filters, emotes, history</string>
+    <string name="settings_page_live_events_summary">Raids, polls, hype trains and the other bars over the chat</string>
     <string name="settings_page_watch_streak">Watch streak</string>
     <string name="settings_page_watch_streak_summary">Reminders, auto-lurk, saving missed streaks</string>
-    <string name="settings_page_notifications">Notifications and live events</string>
-    <string name="settings_page_notifications_summary">Go-live alerts, quiet hours, raids and stream updates</string>
+    <string name="settings_page_notifications">Notifications</string>
+    <string name="settings_page_notifications_summary">Go-live alerts, mentions, quiet hours, categories and words</string>
     <string name="settings_page_support">Supporting streamers</string>
     <string name="settings_page_support_summary">Channels whose ads you let play, Twitch presence</string>
     <string name="settings_page_appearance">Appearance and start screen</string>

@@ -22,7 +22,7 @@ import app.ultraviolet.settings.PlaybackPrefs
 import app.ultraviolet.twitch.playback.CatchUp
 import app.ultraviolet.ui.channel.LiveInfoText
 
-/** Settings › Playback: latency, catching up, the info boxes, the mini player and lurk mode. */
+/** Settings › Playback: latency, catching up, the info boxes and lurk mode. */
 internal fun LazyListScope.playbackSettings(prefs: PlaybackPrefs, vm: SettingsViewModel) {
     item {
         Heading(stringResource(R.string.settings_heading_latency))
@@ -58,9 +58,6 @@ internal fun LazyListScope.playbackSettings(prefs: PlaybackPrefs, vm: SettingsVi
     }
     item {
         SwitchRow(stringResource(R.string.focus_mode), stringResource(R.string.focus_mode_summary), prefs.focus, vm::setFocus)
-    }
-    item {
-        SwitchRow(stringResource(R.string.mini_player), stringResource(R.string.mini_player_summary), prefs.miniPlayer, vm::setMiniPlayer)
     }
     item {
         SwitchRow(stringResource(R.string.pause_for_other_audio), stringResource(R.string.pause_for_other_audio_summary), prefs.pauseForOtherAudio, vm::setPauseForOtherAudio)

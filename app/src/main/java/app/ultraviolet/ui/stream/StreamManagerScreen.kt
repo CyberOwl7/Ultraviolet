@@ -45,7 +45,7 @@ fun NavGraphBuilder.streamManagerGraph(nav: NavController) {
 private enum class StreamTab(val label: Int) {
     Overview(R.string.stream_tab_overview),
     Info(R.string.stream_tab_info),
-    Polls(R.string.stream_tab_polls),
+    Polls(R.string.settings_event_polls),
     Rewards(R.string.stream_tab_rewards),
     Raid(R.string.stream_tab_raid),
     Activity(R.string.stream_tab_activity),

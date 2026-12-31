@@ -113,7 +113,7 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   (Settings › Playback, Live events; `settings/PanelFolds.kt`, `ui/channel/StreamInfoSwipes.kt`, `StreamInfoPanel.kt`).
   **Focus** (gear menu, and the multi-view's ⋮) leaves only the video, the chat and what they need; it is
   one switch for both. A paused stream resumes at live. The video keeps its own aspect
-  ratio everywhere (or fills / stretches, Settings › Player), with pinch-to-zoom in fullscreen; in landscape it
+  ratio everywhere (or fills / stretches, Settings › Player controls), with pinch-to-zoom in fullscreen; in landscape it
   stays clear of the camera cutout. **Gestures** on the video are configurable (tap = controls, double tap = chat,
   triple tap = clip by default); in landscape a swipe left on it shows the chat and one right hides it; and **clips** can be made, copied, shared and saved from the player. A **default
   quality for Wi-Fi and for mobile data** applies when a stream starts and when the network changes.
@@ -163,7 +163,7 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   usually send after it, and overlay emotes (`emotes/EmoteAutocomplete.kt`). Tap an emote in chat
   for its details. Only emotes you can use in the
   channel are offered; see "Emotes" below. Each service can be turned off in Settings.
-- **Ad blocking (optional) with Support mode:** Settings › Block ads takes Twitch's stitched-in ads out of the
+- **Ad blocking (optional) with Support mode:** Settings › Playback › Block ads takes Twitch's stitched-in ads out of the
   stream. An ad break plays on from an ad-free copy of the stream, or from the stream's own recording (about 20 s
   behind live), whichever Twitch has; only with neither does the player wait, with a countdown. Past broadcasts with ads
   built in play without them. Tap the heart on a channel's player to put it in
@@ -551,7 +551,7 @@ for the stream, as Streamlink and other third-party players do (`core/twitch/...
 Twitch can change or block that at any time. The player is anonymous to Twitch unless you add your twitch.tv
 login (below); only then do Turbo and subscriber ad-free viewing apply.
 
-**Ad blocking** is off by default. Turned on (Settings › Block ads), every HLS media playlist passes through
+**Ad blocking** is off by default. Turned on (Settings › Playback › Block ads), every HLS media playlist passes through
 `AdFilter` (`core/twitch/.../playback/AdFilter.kt`) before the player reads it. The filter removes the segments
 Twitch marks as ads (an `#EXTINF` title other than `live`, or a `twitch-stitched-ad` date range), the way
 Streamlink's `--twitch-disable-ads` does. Blocking ads is against Twitch's terms of service.
