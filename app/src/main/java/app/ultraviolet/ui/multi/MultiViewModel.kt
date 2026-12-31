@@ -503,7 +503,7 @@ class MultiViewModel @Inject constructor(
             // A stream waiting out an ad break, or in its recording, is where it is on purpose.
             val off = t.latencyMs?.takeIf { t.ads.adBreak.value == null }?.let { it - aim }
             if (jumps.check(t.login, off, now)) {
-                DebugLog.log("multi", "Lining up: ${t.login} jumps from ${off!! + aim} to $aim ms behind live")
+                DebugLog.log("multi", "Lining up: a stream jumps from ${off!! + aim} to $aim ms behind live")
                 t.jumpToTarget()
             }
         }
