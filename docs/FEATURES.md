@@ -141,6 +141,8 @@ Twitch endpoints it relies on. For an overview, see the [README](../README.md); 
   video (above chat in landscape) show latency, how far behind, catch-up speed, buffer and quality. A refresh
   button and a low-latency switch are in the player; see "Latency" below.
 - **Lurk mode:** muted, lowest quality, video folded away so chat gets the room; in the mini player a small pill.
+  Leaving the app without a window, or turning the screen off, goes on in the lowest quality with sound until you are back; audio only
+  stays audio only (*Settings › Picture-in-picture & background › Leaving the app without a window*).
 - **Chat:** live chat over Twitch EventSub with badges, Twitch emotes (animated too), mentions highlighted, replies,
   and subs, gifts, raids, announcements and watch streaks as dismissible cards. Send messages and replies
   (swipe a message right, or long-press it). Pinch the chat to change its text size. Tap a name for the user card, a badge for what it is. Shared Chat, channel points,

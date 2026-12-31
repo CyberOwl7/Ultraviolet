@@ -33,8 +33,7 @@ doesn't advance.
 
 ## Looked at and left
 - Chat, stream info, statistics, events and the workers already stop or slow down out of sight.
-- *Keep playing* out of sight still loads the quality you watch in. Changing it on the spot empties the buffer. *Lurk with sound*
-  (Settings › Picture-in-picture & background) already plays the lowest quality with sound; making that the default is a choice about behavior.
+- *Keep playing* out of sight still loads the quality you watch in; it is no longer the default, see `2026-12-31-lurk-with-sound-default.md`.
 - Media3's experimental video scheduling, the wake and Wi-Fi locks.
 
 ## To check on a phone
