@@ -8,6 +8,56 @@ version is released (`node scripts/changelog.js release`).
 
 ## [Unreleased]
 
+## [1.9.53] – 2026-12-31
+
+### Added
+- **Lurk priority per channel:** each channel on the auto-lurk list has a percentage (50% unless you change it), under
+  *Settings › Watch streak › Lurk priority* or by holding the channel and picking *Lurk priority*. When more channels are live
+  than can be lurked at once, one at 100% gets up to twice the time of one at 50%. Streams your streaks still need come first,
+  whatever the percentage; at 0% a channel is lurked only until its stream counts for your streak.
+
+### Changed
+- **Settings are sorted by what they are about:** *Chat*, one long list until now, has headings and starts with the text size.
+  Video quality and volume are on *Playback*, with ad blocking right after them. The mini player and the notification picture are
+  with *Picture-in-picture & background*. Mention alerts are on *Notifications*, and raids and the bars over the chat have a
+  page of their own, *Live events*. The stream token options are on *Experimental*. Every setting keeps what you chose.
+- *Settings › Watch streak* has a heading for streaks and one for lurking.
+- The Mod tab is headed "Moderation" instead of the app's name, and the ⋮ menu no longer lists Moderation while that tab shows.
+- The stream manager's *Polls* tab is called *Polls and predictions*.
+- **Less battery with the screen off, while lurking and for background lurks:** a picture nobody sees is no longer decoded.
+  The stream keeps loading and playing as before, and the picture is back right away when you return to it.
+- **Background lurks** and missed-stream saves, always muted, no longer decode or play their sound either.
+- **The player wakes the processor less often** whenever no picture is shown.
+- **Leaving the app without a window, or turning the screen off, now lurks with sound:** the stream goes on in the lowest quality,
+  which saves data and battery, and is back in your quality when you return. Audio only stays audio only. If you had chosen something
+  yourself under *Settings › Picture-in-picture & background › Leaving the app without a window*, it stays; *Keep playing* there is as before.
+- Busy chats scroll with less work: a new message is laid out in one go, and its menu is only built once you open it.
+- More of the app is compiled ahead after an update (event bars, moderation, multi-view), so they have less to do when first opened.
+
+### Fixed
+- "Save missed streaks by themselves" showed as off while auto-lurk had it on. It now shows as on and can't be changed until auto-lurk
+  is off.
+- With the mini player off, "Back on the player" still said "Mini player", though back closed the stream. It says so now.
+- The tab bar could come back by itself right after scrolling down.
+- The screen stayed on in the multi-view after every stream had ended or was stopped, and with *Audio only* in the mini player.
+- The dropped frames figure no longer counts the time the picture was out of sight.
+- Switching accounts could delete an account's streaks, watch stats and auto-lurk list when they hadn't come back yet after logging in
+  again, for example with the phone's storage full.
+- Switching accounts at the wrong moment could end the Android TV login.
+- The event bars or the stream info could stay half folded after two quick swipes.
+- An `/announce` whose connection broke off could be sent twice without *Send again?* being asked.
+- When something in the background fails, such as saving a setting on a full phone, only that fails: the app no longer closes.
+- Lists read in several pages (followed channels, moderators, VIPs, blocked terms, Shouts, a past video's chat) no longer close the app when Twitch
+  sends the same entry twice.
+- Chat messages that Twitch sends without an ID no longer close the app.
+
+### Developer
+- Another clean-up of the whole app, mostly of what was added since the last one: repeated code now has one place
+  (sharing a text, the user card's actions, starting a playback service, reading Twitch's times),
+  and fields and functions nothing used are gone. Nothing works or looks different.
+- View models take `ViewModel(screenScope())`, other scopes `safeScope(…)`, and composables that save or send `rememberSafeScope()`.
+- `allPages` needs a key and lists each item once.
+
 ## [1.9.52] – 2026-12-30
 
 ### Added
