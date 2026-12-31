@@ -93,6 +93,12 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
     val sevenTv by vm.sevenTv.collectAsStateWithLifecycle()
     val openWebLogin = app.ultraviolet.ui.nav.LocalAppActions.current.openWebLogin
     Column {
+        Heading(stringResource(R.string.settings_heading_text))
+        Label(stringResource(R.string.settings_chat_text_size_title))
+        ScaleChoices(CHAT_TEXT_SCALES, prefs.textScale, vm::setTextScale)
+        Label(stringResource(R.string.settings_badge_size_title))
+        ScaleChoices(BADGE_SCALES, prefs.badgeScale, vm::setBadgeScale)
+
         Heading(stringResource(R.string.settings_heading_messages))
         ChoiceMenuRow(
             R.string.settings_timestamps, prefs.timestamps, TimestampStyle.entries,
@@ -143,23 +149,6 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
             onChoose = vm::setMeStyle,
             summary = R.string.settings_me_style_summary,
         )
-        SwitchRow(stringResource(R.string.settings_chat_notices), stringResource(R.string.settings_chat_notices_summary), prefs.chatNotices, vm::setChatNotices)
-        SwitchRow(stringResource(R.string.settings_event_cards), stringResource(R.string.settings_event_cards_summary), prefs.eventCards, vm::setCards)
-        SwitchRow(stringResource(R.string.settings_live_cards), stringResource(R.string.settings_live_cards_summary), prefs.liveEventCards, vm::setLiveCards)
-        SwitchRow(stringResource(R.string.settings_channel_events), stringResource(R.string.settings_channel_events_summary), prefs.channelEvents, vm::setChannelEvents)
-        SwitchRow(stringResource(R.string.settings_mod_events), stringResource(R.string.settings_mod_events_summary), prefs.modEvents, vm::setModEvents)
-        SwitchRow(stringResource(R.string.settings_points_events), stringResource(R.string.settings_points_events_summary), prefs.pointsEvents, vm::setPointsEvents)
-        SwitchRow(stringResource(R.string.settings_redemption_lines), stringResource(R.string.settings_redemption_lines_summary), prefs.redemptionLines, vm::setRedemptionLines)
-        SwitchRow(stringResource(R.string.settings_stack), stringResource(R.string.settings_stack_summary), prefs.stackRedemptions, vm::setStack)
-        SwitchRow(stringResource(R.string.settings_join_notes), stringResource(R.string.settings_join_notes_summary), prefs.joinNotes, vm::setJoinNotes)
-        SwitchRow(stringResource(R.string.settings_connection_notes), stringResource(R.string.settings_connection_notes_summary), prefs.connectionNotes, vm::setConnectionNotes)
-        SwitchRow(stringResource(R.string.settings_room_notes), stringResource(R.string.settings_room_notes_summary), prefs.roomNotes, vm::setRoomNotes)
-        SwitchRow(stringResource(R.string.settings_keep_keyboard), stringResource(R.string.settings_keep_keyboard_summary), prefs.keepKeyboardAfterSend, vm::setKeepKeyboard)
-        SwitchRow(stringResource(R.string.settings_chat_in_step), stringResource(R.string.settings_chat_in_step_summary), prefs.keepInStep, vm::setKeepInStep)
-        app.ultraviolet.ui.live.ClipPreviewSetting()
-        app.ultraviolet.ui.chat.PronounsSetting()
-        app.ultraviolet.ui.chat.TranslateSettings()
-
         Label(stringResource(R.string.settings_badges), stringResource(R.string.settings_badges_summary))
         ChipRow(Modifier.padding(horizontal = 16.dp)) {
             BadgeCategory.entries.forEach { c ->
@@ -171,17 +160,32 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
             Hint(stringResource(R.string.settings_hidden_badges))
             RemovableChips(prefs.hiddenBadgeSets.sorted(), { it }, R.string.settings_show_badge_again) { vm.showSet(it) }
         }
-        Label(stringResource(R.string.settings_chat_text_size_title))
-        ScaleChoices(CHAT_TEXT_SCALES, prefs.textScale, vm::setTextScale)
-        Label(stringResource(R.string.settings_badge_size_title))
-        ScaleChoices(BADGE_SCALES, prefs.badgeScale, vm::setBadgeScale)
         // Shown off while 7TV itself is off, and then does nothing.
         SwitchRow(
             stringResource(R.string.settings_stv_paints),
             stringResource(if (sevenTv) R.string.settings_stv_paints_summary else R.string.settings_stv_paints_needs_7tv),
             prefs.stvPaints && sevenTv,
         ) { on -> if (sevenTv) vm.setStvPaints(on) }
+        app.ultraviolet.ui.live.ClipPreviewSetting()
+        app.ultraviolet.ui.chat.PronounsSetting()
+        app.ultraviolet.ui.chat.TranslateSettings()
 
+        Heading(stringResource(R.string.settings_heading_chat_events))
+        SwitchRow(stringResource(R.string.settings_chat_notices), stringResource(R.string.settings_chat_notices_summary), prefs.chatNotices, vm::setChatNotices)
+        SwitchRow(stringResource(R.string.settings_event_cards), stringResource(R.string.settings_event_cards_summary), prefs.eventCards, vm::setCards)
+        SwitchRow(stringResource(R.string.settings_live_cards), stringResource(R.string.settings_live_cards_summary), prefs.liveEventCards, vm::setLiveCards)
+        SwitchRow(stringResource(R.string.settings_channel_events), stringResource(R.string.settings_channel_events_summary), prefs.channelEvents, vm::setChannelEvents)
+        SwitchRow(stringResource(R.string.settings_mod_events), stringResource(R.string.settings_mod_events_summary), prefs.modEvents, vm::setModEvents)
+        SwitchRow(stringResource(R.string.settings_points_events), stringResource(R.string.settings_points_events_summary), prefs.pointsEvents, vm::setPointsEvents)
+        SwitchRow(stringResource(R.string.settings_redemption_lines), stringResource(R.string.settings_redemption_lines_summary), prefs.redemptionLines, vm::setRedemptionLines)
+        SwitchRow(stringResource(R.string.settings_stack), stringResource(R.string.settings_stack_summary), prefs.stackRedemptions, vm::setStack)
+        SwitchRow(stringResource(R.string.settings_join_notes), stringResource(R.string.settings_join_notes_summary), prefs.joinNotes, vm::setJoinNotes)
+        SwitchRow(stringResource(R.string.settings_connection_notes), stringResource(R.string.settings_connection_notes_summary), prefs.connectionNotes, vm::setConnectionNotes)
+        SwitchRow(stringResource(R.string.settings_room_notes), stringResource(R.string.settings_room_notes_summary), prefs.roomNotes, vm::setRoomNotes)
+
+        Heading(stringResource(R.string.settings_heading_chat_behavior))
+        SwitchRow(stringResource(R.string.settings_keep_keyboard), stringResource(R.string.settings_keep_keyboard_summary), prefs.keepKeyboardAfterSend, vm::setKeepKeyboard)
+        SwitchRow(stringResource(R.string.settings_chat_in_step), stringResource(R.string.settings_chat_in_step_summary), prefs.keepInStep, vm::setKeepInStep)
         // How long chat stays connected with the app in the background (BackgroundChat).
         Label(stringResource(R.string.settings_chat_background), stringResource(R.string.settings_chat_background_summary))
         ChipChoices(BackgroundChatPolicy.CHOICES + BackgroundChatPolicy.ALWAYS, prefs.backgroundMinutes, vm::setBackgroundMinutes) { m ->
@@ -189,6 +193,7 @@ private fun ChatDisplaySection(vm: ChatDisplayViewModel = hiltViewModel()) {
             else stringResource(R.string.settings_chat_background_minutes, m)
         }
 
+        Heading(stringResource(R.string.settings_heading_points))
         // Off: a dialog says where the buttons went (the bar above chat) and what they do there.
         var buttonsMoved by rememberSaveable { mutableStateOf(false) }
         SwitchRow(stringResource(R.string.settings_floating_buttons), stringResource(R.string.settings_floating_buttons_summary), prefs.floatingChatButtons) {

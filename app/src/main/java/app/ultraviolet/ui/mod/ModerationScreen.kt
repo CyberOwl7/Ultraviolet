@@ -117,7 +117,10 @@ fun ModerationScreen(
                     ChannelRow(
                         c.name,
                         when {
-                            c.stream != null -> stringResource(R.string.mod_channel_live, compactCount(c.stream.viewerCount), c.stream.gameName)
+                            // (The badge says that it is live.)
+                            c.stream != null -> listOfNotNull(
+                                stringResource(R.string.profile_viewers, compactCount(c.stream.viewerCount)), c.stream.gameName.ifBlank { null },
+                            ).joinToString(" · ")
                             c.own -> stringResource(R.string.mod_channel_own)
                             else -> stringResource(R.string.mod_channel_offline)
                         },

@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -96,16 +97,26 @@ internal fun Hint(text: String, error: Boolean = false) {
 
 /** A setting that is on or off; a tap anywhere on the row switches it. */
 @Composable
-internal fun SwitchRow(title: String, summary: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, summary: String?, checked: Boolean, onChange: (Boolean) -> Unit) =
+    SwitchRow(title, summary, checked, enabled = true, onChange)
+
+/** [SwitchRow] that is grayed out while not [enabled]: another setting decides it then. */
+@Composable
+internal fun SwitchRow(title: String, summary: String?, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingText(title, summary, Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null)
+        // Grayed out but on still has to look on: Material's own colours for it are those of a switch that is off.
+        val colors = MaterialTheme.colorScheme
+        Switch(
+            checked = checked, onCheckedChange = null, enabled = enabled,
+            colors = SwitchDefaults.colors(disabledCheckedTrackColor = colors.primary.copy(alpha = 0.5f), disabledCheckedThumbColor = colors.onPrimary),
+        )
     }
 }
 

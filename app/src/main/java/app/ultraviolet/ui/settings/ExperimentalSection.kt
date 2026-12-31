@@ -30,7 +30,7 @@ import app.ultraviolet.twitch.playback.HttpProxy
 
 /**
  * Settings › Experimental: everything that is there to test what Twitch accepts: the automatic integrity grab and,
- * with the twitch.tv login, the integrity token test.
+ * with the twitch.tv login, the integrity token test, then how streams are requested.
  */
 internal fun LazyListScope.experimentalSettings(prefs: PlaybackPrefs, vm: SettingsViewModel, webLogin: String?) {
     item {
@@ -43,10 +43,11 @@ internal fun LazyListScope.experimentalSettings(prefs: PlaybackPrefs, vm: Settin
         item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
         item(key = "integrity-test") { IntegrityTestSection() }
     }
+    streamTokenSettings(prefs, vm)
 }
 
-/** Settings › Playback: the stream token (with AV1 and the token proxy) and minute-watched reports, both on by default. */
-internal fun LazyListScope.streamTokenSettings(prefs: PlaybackPrefs, vm: SettingsViewModel) {
+/** The stream token (on by default), with AV1 and the token proxy. */
+private fun LazyListScope.streamTokenSettings(prefs: PlaybackPrefs, vm: SettingsViewModel) {
     item {
         Heading(stringResource(R.string.settings_heading_token))
         SwitchRow(stringResource(R.string.experimental_token), stringResource(R.string.experimental_token_summary), prefs.experimentalToken, vm::setExperimentalToken)
