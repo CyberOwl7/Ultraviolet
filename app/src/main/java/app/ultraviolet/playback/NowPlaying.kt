@@ -40,13 +40,19 @@ data class StreamChoices(
     /** Only Twitch's audio rendition (saves most of the data). */
     val audioOnly: Boolean = false,
 ) {
-    /** Which qualities the player may load: lurking wins over audio only (it is meant to look like a viewer). */
-    val restriction: VariantRestriction
-        get() = when {
-            lurking -> VariantRestriction.LowestVideo
-            audioOnly -> VariantRestriction.AudioOnly
+    /**
+     * Which qualities the player may load; [soundOnly]: the network's quality or the data saver asks for audio only.
+     * Lurking wins over audio only (it is meant to look like a viewer), but not the lurk with sound the app switches on
+     * out of sight: that is there to save, and the lowest video is more data than the sound alone.
+     */
+    fun restriction(soundOnly: Boolean = false): VariantRestriction {
+        val onlySound = audioOnly || soundOnly
+        return when {
+            lurking && !(onlySound && lurkAuto && lurkSound) -> VariantRestriction.LowestVideo
+            onlySound -> VariantRestriction.AudioOnly
             else -> VariantRestriction.None
         }
+    }
 }
 
 /**

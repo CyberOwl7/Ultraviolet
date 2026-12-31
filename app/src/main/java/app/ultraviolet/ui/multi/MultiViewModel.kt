@@ -602,9 +602,9 @@ class MultiViewModel @Inject constructor(
 
     /**
      * The app went out of sight ([screenOff]: the screen turned off) with the multi-view open: the streams do as
-     * Settings › Picture-in-picture & background says. Keep playing (the default): the heard ones go on as they
-     * are and the muted ones drop to the lowest quality (nobody sees them); Lurk: all muted, lowest quality; Lurk
-     * with sound: lowest quality, heard as before; Pause / Stop: as before this setting, until back.
+     * Settings › Picture-in-picture & background says. Lurk with sound (the default): lowest quality, heard as
+     * before; Keep playing: the heard ones go on as they are and the muted ones drop to the lowest quality (nobody
+     * sees them); Lurk: all muted, lowest quality; Pause / Stop: as before this setting, until back.
      */
     fun onLeft(screenOff: Boolean) {
         val action = uiPrefs.value.awayAction(screenOff)

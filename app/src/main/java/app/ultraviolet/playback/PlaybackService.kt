@@ -732,11 +732,7 @@ class PlaybackService : MediaSessionService() {
             }
             // The day's mobile data limit can ask for sound only (Settings › Data saver).
             val limits = base.copy(maxBitrate = maxBitrate).let { if (saver.audioOnly) it.copy(audioOnly = true) else it }
-            val wanted = when {
-                choices.restriction != VariantRestriction.None -> choices.restriction
-                limits.audioOnly -> VariantRestriction.AudioOnly
-                else -> VariantRestriction.None
-            }
+            val wanted = choices.restriction(soundOnly = limits.audioOnly)
             val changed = wanted != restriction
             if (limits != lastLimits) {
                 DebugLog.log("playback", "Quality for this network: $quality" + (maxBitrate?.let { ", data saver cap ${it / 1000} kbit/s" } ?: ""))

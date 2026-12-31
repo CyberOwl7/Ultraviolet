@@ -1,8 +1,10 @@
 package app.ultraviolet.settings
 
 import androidx.media3.common.TrackSelectionParameters
+import app.ultraviolet.playback.StreamChoices
 import app.ultraviolet.playback.withLimits
 import app.ultraviolet.twitch.playback.QualityLimits
+import app.ultraviolet.twitch.playback.VariantRestriction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -76,6 +78,23 @@ class DataSaverAndAwayTest {
         assertFalse(prefs.pipAllowed(lurking = true, lurkSound = false))
         assertTrue(prefs.pipAllowed(lurking = true, lurkSound = true))
         assertTrue(prefs.copy(pipWhileLurking = true).pipAllowed(lurking = true, lurkSound = false))
+    }
+
+    @Test fun `out of sight it plays the lowest quality with sound unless set`() {
+        assertEquals(AwayAction.LurkWithSound, PlayerUiPrefs().awayAction(screenOff = false))
+        assertEquals(AwayAction.LurkWithSound, PlayerUiPrefs().awayAction(screenOff = true))
+    }
+
+    @Test fun `lurk with sound by the app itself keeps to the sound where only that is wanted`() {
+        val away = StreamChoices(lurking = true, lurkSound = true, lurkAuto = true)
+        assertEquals(VariantRestriction.LowestVideo, away.restriction())
+        assertEquals(VariantRestriction.AudioOnly, away.restriction(soundOnly = true))
+        assertEquals(VariantRestriction.AudioOnly, away.copy(audioOnly = true).restriction())
+        // A lurk of the viewer's own, or a muted one, still counts as a viewer of the picture.
+        assertEquals(VariantRestriction.LowestVideo, away.copy(lurkAuto = false, audioOnly = true).restriction())
+        assertEquals(VariantRestriction.LowestVideo, away.copy(lurkSound = false).restriction(soundOnly = true))
+        assertEquals(VariantRestriction.AudioOnly, StreamChoices().restriction(soundOnly = true))
+        assertEquals(VariantRestriction.None, StreamChoices().restriction())
     }
 
     @Test fun `screen off follows leaving the app unless set`() {
