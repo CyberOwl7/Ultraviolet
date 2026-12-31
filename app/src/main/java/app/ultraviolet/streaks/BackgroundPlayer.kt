@@ -12,6 +12,8 @@ import app.ultraviolet.background.appOnScreen
 import app.ultraviolet.multi.MultiStreams
 import app.ultraviolet.playback.NowPlaying
 import app.ultraviolet.playback.ResilientLoadErrorPolicy
+import app.ultraviolet.playback.RestingRenderersFactory
+import app.ultraviolet.playback.SilentTrackSelector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -104,11 +106,13 @@ class BackgroundPlayer @Inject constructor(
 }
 
 /**
- * An ExoPlayer that plays unseen: muted, in the lowest quality, loading through [http]. A lost connection is waited out
- * (see LurkRetry for real errors).
+ * An ExoPlayer that plays unseen: muted, in the lowest quality, loading through [http]. Neither picture nor sound is
+ * decoded: it loads and follows the stream like any viewer, for a fraction of the battery. A lost connection is waited
+ * out (see LurkRetry for real errors).
  */
 @OptIn(UnstableApi::class)
-internal fun mutedPlayer(context: Context, http: OkHttpClient): ExoPlayer = ExoPlayer.Builder(context)
+internal fun mutedPlayer(context: Context, http: OkHttpClient): ExoPlayer = ExoPlayer.Builder(context, RestingRenderersFactory(context, restAfterMs = 0))
+    .setTrackSelector(SilentTrackSelector(context))
     .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)).setLoadErrorHandlingPolicy(ResilientLoadErrorPolicy()))
     .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays
     .build()

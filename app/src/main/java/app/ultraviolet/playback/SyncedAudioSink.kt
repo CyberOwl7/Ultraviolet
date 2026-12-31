@@ -5,7 +5,6 @@ import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import app.ultraviolet.debug.DebugLog
@@ -240,7 +239,7 @@ object AudioSplice {
 }
 
 /**
- * ExoPlayer's renderers, with the audio going through [SyncedAudioSink].
+ * ExoPlayer's renderers, with the audio going through [SyncedAudioSink] and the video resting while unseen.
  *
  * The catch-up speed goes to the AudioTrack (AudioTrack.setPlaybackParams, API 23+, always here) instead of Media3's
  * Sonic processor. With Sonic, every speed change (CatchUp changes it up to every 500 ms) makes DefaultAudioSink
@@ -255,7 +254,7 @@ class SyncedRenderersFactory(
     private val level: StreamLevel? = null,
     /** False for past videos and clips: their speed is the viewer's choice (up to 2x), Night mode is live only. */
     live: Boolean = true,
-) : DefaultRenderersFactory(context) {
+) : RestingRenderersFactory(context) {
     private val nightMode = live
 
     init {
