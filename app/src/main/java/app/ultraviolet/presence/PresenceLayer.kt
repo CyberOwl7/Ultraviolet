@@ -1,5 +1,6 @@
 package app.ultraviolet.presence
 
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.common.fillParent
 import android.view.View
@@ -77,7 +78,7 @@ import javax.inject.Inject
 import app.ultraviolet.ui.common.AppMenuItem
 
 @HiltViewModel
-class PresenceViewModel @Inject constructor(val controller: PresenceController, private val prefs: PresencePrefs) : ViewModel() {
+class PresenceViewModel @Inject constructor(val controller: PresenceController, private val prefs: PresencePrefs) : ViewModel(screenScope()) {
     val settings = prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, PresenceSettings())
 
     fun setPicked(login: String, on: Boolean) {

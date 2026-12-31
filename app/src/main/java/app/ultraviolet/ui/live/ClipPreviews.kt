@@ -30,6 +30,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.chat.ClipCard
 import app.ultraviolet.chat.ClipCards
 import app.ultraviolet.twitch.chat.ChatMessage
@@ -46,7 +47,7 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 
 @HiltViewModel
-class ClipPreviewsViewModel @Inject constructor(val cards: ClipCards) : ViewModel() {
+class ClipPreviewsViewModel @Inject constructor(val cards: ClipCards) : ViewModel(screenScope()) {
     val enabled: StateFlow<Boolean> = cards.enabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 }
 

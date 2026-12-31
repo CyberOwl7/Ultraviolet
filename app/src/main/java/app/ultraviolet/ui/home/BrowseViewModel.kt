@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.Contact
 import app.ultraviolet.channels.NetworkContacts
@@ -129,7 +130,7 @@ class BrowseViewModel @Inject constructor(
     mutedChannels: app.ultraviolet.channels.MutedChannels,
     private val watchTime: app.ultraviolet.stats.WatchTime,
     private val creatorSupport: CreatorSupport,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _state = MutableStateFlow(BrowseState())
     /** The app creator's channel for the top of the search; null until the search box first opens. */
     private val creator = MutableStateFlow<ChannelSearchResult?>(null)

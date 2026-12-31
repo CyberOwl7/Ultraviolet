@@ -1,6 +1,8 @@
 package app.ultraviolet.twitch
 
 import app.ultraviolet.twitch.helix.HelixClient
+import app.ultraviolet.twitch.helix.HelixPage
+import app.ultraviolet.twitch.helix.allPages
 import app.ultraviolet.twitch.helix.sendAnnouncement
 import app.ultraviolet.twitch.helix.sendWhisper
 import kotlinx.coroutines.test.runTest
@@ -57,6 +59,25 @@ class HelixClientTest {
         assertEquals(listOf("one", "two"), streams.map { it.userLogin })
         server.takeRequest()
         assertTrue(server.takeRequest().url.toString().contains("after=c1"))
+    }
+
+    @Test
+    fun `a stream two pages have in common is listed once`() = runTest {
+        fun stream(id: String) = """{"id":"$id","user_id":"$id","user_login":"$id","user_name":"$id"}"""
+        server.enqueue(MockResponse.Builder().body("""{"data":[${stream("a")},${stream("b")}],"pagination":{"cursor":"c1"}}""").build())
+        server.enqueue(MockResponse.Builder().body("""{"data":[${stream("b")},${stream("c")}],"pagination":{}}""").build())
+        assertEquals(listOf("a", "b", "c"), helix.getAllFollowedStreams("me").map { it.id })
+    }
+
+    @Test
+    fun `pages that only repeat come to an end`() = runTest {
+        var asked = 0
+        val all = allPages(max = 10, key = { it: String -> it }) {
+            asked++
+            HelixPage(listOf("a", "b"), HelixPage.Pagination("again"))
+        }
+        assertEquals(listOf("a", "b"), all)
+        assertEquals(5, asked)
     }
 
     @Test

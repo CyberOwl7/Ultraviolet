@@ -31,6 +31,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.notify.LiveCheckWorker
 import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.notify.NotifyPrefs
@@ -61,7 +62,7 @@ class NavSettingsViewModel @Inject constructor(
     private val home: HomePrefs,
     @ApplicationContext private val context: Context,
     private val mutedChannels: app.ultraviolet.channels.MutedChannels,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** Channels muted with "Mute" (hidden from feeds and notifications): id -> login. */
     val hidden = mutedChannels.muted.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     fun unhide(id: String, login: String) = viewModelScope.launch { mutedChannels.setMuted(id, login, false) }

@@ -48,6 +48,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.stats.WatchLog
 import app.ultraviolet.stats.WatchSummary
 import app.ultraviolet.stats.WatchTime
@@ -72,7 +73,7 @@ import javax.inject.Inject
 class WatchStatsViewModel @Inject constructor(
     val watchTime: WatchTime,
     private val catchUp: app.ultraviolet.clips.CatchUpStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     fun setEnabled(on: Boolean) = viewModelScope.launch { watchTime.setEnabled(on) }
     fun clear() = viewModelScope.launch {
         watchTime.clear()

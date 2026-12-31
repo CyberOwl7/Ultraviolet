@@ -23,6 +23,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.presence.IdleReason
 import app.ultraviolet.presence.PresenceBudget
 import app.ultraviolet.presence.PresenceChannels
@@ -46,7 +47,7 @@ class PresenceSettingsViewModel @Inject constructor(
     private val prefs: PresencePrefs,
     webLogin: WebLoginStore,
     controller: PresenceController,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val settings = prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, PresenceSettings())
     val webLogin = webLogin.login
     val state = controller.state

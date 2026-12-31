@@ -1,10 +1,9 @@
 package app.ultraviolet.playback
 
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.debug.DebugLog
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +21,7 @@ object SleepTimer {
     /** The choices offered, in minutes. */
     val CHOICES = listOf(15, 30, 45, 60, 90, 120)
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = safeScope(Dispatchers.Main.immediate)
     private var job: Job? = null
 
     private val _endsAt = MutableStateFlow<Long?>(null)

@@ -65,7 +65,7 @@ suspend fun HelixClient.getFollowedChannels(
 
 /** Every channel [userId] follows (all pages, at most [max]). */
 suspend fun HelixClient.getAllFollowedChannels(userId: String, max: Int = 3000): List<FollowedChannel> =
-    allPages(max) { getFollowedChannels(userId, it) }
+    allPages(max, FollowedChannel::broadcasterId) { getFollowedChannels(userId, it) }
 
 /** Whether [userId] follows [broadcasterId]. */
 suspend fun HelixClient.isFollowing(userId: String, broadcasterId: String): Boolean =

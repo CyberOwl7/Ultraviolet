@@ -53,6 +53,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.drops.DropNote
 import app.ultraviolet.drops.Drops
 import app.ultraviolet.drops.DropsSettings
@@ -90,7 +91,7 @@ class DropsViewModel @Inject constructor(
     autoLurk: app.ultraviolet.streaks.AutoLurk,
     private val lurk: app.ultraviolet.streaks.BackgroundLurk,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val settings: StateFlow<DropsSettings> = drops.prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, DropsSettings())
     /** Minutes watched are reported to Twitch (that's what makes drops progress in the app). */
     val reporting: StateFlow<Boolean> = playback.prefs.map { it.reportMinutesWatched }.stateIn(viewModelScope, SharingStarted.Eagerly, true)

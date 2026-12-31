@@ -20,6 +20,7 @@ import androidx.work.WorkerParameters
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
 import app.ultraviolet.background.appOnScreen
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.notify.canPostNotifications
 import app.ultraviolet.notify.ensureNotificationChannel
@@ -27,7 +28,6 @@ import app.ultraviolet.ui.common.ForegroundActivity
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
@@ -158,7 +158,7 @@ class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        safeScope(Dispatchers.IO).launch {
             try {
                 if (updates.consumeInstalled()) UpdateWorker.notifyInstalled(context.applicationContext)
             } finally {

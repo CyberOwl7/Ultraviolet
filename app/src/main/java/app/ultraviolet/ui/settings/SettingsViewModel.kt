@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.settings
 
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.FoldStart
 import app.ultraviolet.settings.PanelFolds
 import kotlinx.coroutines.flow.map
@@ -33,7 +34,7 @@ class SettingsViewModel @Inject constructor(
     private val notificationPrefs: NotificationPrefs,
     private val folds: PanelFolds,
     @ApplicationContext private val context: Context,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val webLoginName: StateFlow<String?> = webLogin.login
     /** Twitch called the twitch.tv login expired the last time a stream was asked for with it. */
     val webLoginExpired: StateFlow<Boolean> = app.ultraviolet.session.WebLoginHealth.expired

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.playback.ContinueWatching
 import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.EdgeRow
@@ -37,7 +38,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class ContinueWatchingViewModel @Inject constructor(private val store: ContinueWatching) : ViewModel() {
+class ContinueWatchingViewModel @Inject constructor(private val store: ContinueWatching) : ViewModel(screenScope()) {
     val entries = store.entries
     fun remove(id: String) = store.remove(id)
 }

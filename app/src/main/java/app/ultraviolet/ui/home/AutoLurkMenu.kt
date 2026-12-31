@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.streaks.BackgroundLurk
 import app.ultraviolet.ui.common.MenuEntry
 import app.ultraviolet.ui.settings.LurkSetup
@@ -32,7 +33,7 @@ import javax.inject.Inject
  * at once), or, while it lurks, stops it (the setting goes off, so the next check doesn't start it again).
  */
 @HiltViewModel
-class AutoLurkMenuViewModel @Inject constructor(private val lurk: BackgroundLurk) : ViewModel() {
+class AutoLurkMenuViewModel @Inject constructor(private val lurk: BackgroundLurk) : ViewModel(screenScope()) {
     /** Something is being lurked now: the entry offers Stop (otherwise Start, which also checks at once when it's on). */
     val engaged = lurk.sessions.map { it.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)

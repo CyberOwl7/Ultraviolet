@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +51,7 @@ import app.ultraviolet.ui.common.Avatar
 import app.ultraviolet.ui.common.CheckLine
 import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.FullScreenDialog
+import app.ultraviolet.ui.common.rememberSafeScope
 import kotlinx.coroutines.launch
 
 /** From a channel's menu: the groups it is in, to tick, and a new one for it. */
@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 fun GroupsOfChannelDialog(channel: ChannelRef, onDismiss: () -> Unit) {
     val store = rememberChannelGroups()
     val groups by store.groups.collectAsStateWithLifecycle(null)
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val list = groups ?: return
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -86,7 +86,7 @@ fun GroupsOfChannelDialog(channel: ChannelRef, onDismiss: () -> Unit) {
 fun ChannelGroupsDialog(channels: List<ChannelRef>, onDismiss: () -> Unit) {
     val store = rememberChannelGroups()
     val groups by store.groups.collectAsStateWithLifecycle(null)
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val list = groups ?: return
     val group = list.firstOrNull { it.id == editing }

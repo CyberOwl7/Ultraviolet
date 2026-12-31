@@ -37,7 +37,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +78,7 @@ import app.ultraviolet.emotes.offerEmotes
 import app.ultraviolet.emotes.rememberListFromStart
 import app.ultraviolet.ui.common.Leaving
 import app.ultraviolet.ui.common.Motion
+import app.ultraviolet.ui.common.rememberSafeScope
 import kotlinx.coroutines.launch
 
 private const val MAX_LENGTH = 500
@@ -128,7 +128,7 @@ internal fun ChatInput(
     SideEffect { vm.chatDraft = value }
     var sending by remember { mutableStateOf(false) } // not saved: a send ends with the screen
     var picker by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     // Back while typing closes the keyboard and leaves the box as before it was tapped, instead of leaving the stream
     // (minimizing): composed after ChannelScreen's own back handler, so it goes first while it's on.
     val focusManager = LocalFocusManager.current

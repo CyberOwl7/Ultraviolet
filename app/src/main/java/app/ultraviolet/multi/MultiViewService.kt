@@ -13,15 +13,14 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.ultraviolet.MainActivity
 import app.ultraviolet.R
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.notify.ensureNotificationChannel
 import app.ultraviolet.notify.startMediaForeground
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -40,7 +39,7 @@ import javax.inject.Inject
 class MultiViewService : Service() {
     @Inject lateinit var store: MultiStreams
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = safeScope(Dispatchers.Main)
     private var follow: Job? = null
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))

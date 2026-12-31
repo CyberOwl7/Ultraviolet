@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.mod.AllQueues
 import app.ultraviolet.mod.ChannelModFeed
 import app.ultraviolet.mod.ModActions
@@ -111,7 +112,7 @@ class AllQueuesViewModel @Inject constructor(
     private val session: SessionStore,
     private val feeds: ModFeeds,
     private val actions: ModActions,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private data class Followed(val channels: List<ModChannelItem> = emptyList(), val leftOut: Int = 0, val loading: Boolean = true, val error: String? = null)
 
     private val followed = MutableStateFlow(Followed())

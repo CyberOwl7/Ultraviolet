@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.LatencyPrefs
 import app.ultraviolet.settings.LatencySettings
 import app.ultraviolet.twitch.playback.LatencyFloor
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class LatencySettingsViewModel @Inject constructor(private val settings: LatencySettings) : ViewModel() {
+class LatencySettingsViewModel @Inject constructor(private val settings: LatencySettings) : ViewModel(screenScope()) {
     val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, LatencyPrefs())
     fun setAdapt(on: Boolean) = viewModelScope.launch { settings.setAdapt(on) }
     fun setFloor(floor: LatencyFloor) = viewModelScope.launch { settings.setFloor(floor) }

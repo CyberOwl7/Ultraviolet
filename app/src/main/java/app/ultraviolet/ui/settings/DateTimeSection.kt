@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.settings.DateOrder
 import app.ultraviolet.settings.DateTimePrefs
@@ -23,7 +24,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class DateTimeSettingsViewModel @Inject constructor(private val settings: DateTimeSettings) : ViewModel() {
+class DateTimeSettingsViewModel @Inject constructor(private val settings: DateTimeSettings) : ViewModel(screenScope()) {
     val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, DateTimePrefs())
     fun setTime(f: TimeFormat) = viewModelScope.launch { settings.setTime(f) }
     fun setDate(d: DateOrder) = viewModelScope.launch { settings.setDate(d) }

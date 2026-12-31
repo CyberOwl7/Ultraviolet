@@ -26,6 +26,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelPlayback
 import app.ultraviolet.playback.StreamLevel
 import app.ultraviolet.playback.VolumeScale
@@ -40,7 +41,7 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 
 @HiltViewModel
-class ChannelMemoryViewModel @Inject constructor(private val channels: ChannelPlayback, private val playback: PlaybackSettings) : ViewModel() {
+class ChannelMemoryViewModel @Inject constructor(private val channels: ChannelPlayback, private val playback: PlaybackSettings) : ViewModel(screenScope()) {
     val memory = channels.memory
     val volume = playback.prefs.map { it.volume }.stateIn(viewModelScope, SharingStarted.Eagerly, 1f)
     fun setOn(on: Boolean) = viewModelScope.launch { channels.setOn(on) }

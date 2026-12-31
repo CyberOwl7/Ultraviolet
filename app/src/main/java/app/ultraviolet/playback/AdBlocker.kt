@@ -1,5 +1,6 @@
 package app.ultraviolet.playback
 
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.orElse
@@ -16,11 +17,9 @@ import app.ultraviolet.twitch.playback.RecordingStreams
 import app.ultraviolet.twitch.playback.Splice
 import app.ultraviolet.twitch.playback.Variant
 import app.ultraviolet.twitch.text
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,7 +129,7 @@ class AdBlocker @Inject constructor(
     @Volatile private var adFreeDecidedFor: String? = null
     @Volatile private var preparedFor: String? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = safeScope(Dispatchers.IO)
     private val splicer = AdSplicer()
     private val variants = ConcurrentHashMap<String, Variant>()          // media playlist URL -> its quality
     @Volatile private var currentVariant: Variant? = null

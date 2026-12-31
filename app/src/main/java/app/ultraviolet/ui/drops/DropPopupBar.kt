@@ -42,6 +42,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.drops.ChannelDrop
 import app.ultraviolet.drops.DropNote
@@ -77,7 +78,7 @@ class DropPopupViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val directory: ChannelDirectory,
     val drops: Drops,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val channelId = MutableStateFlow<String?>(null)
     private val steps = DropSteps()

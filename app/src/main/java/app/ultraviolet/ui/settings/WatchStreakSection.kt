@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.PlaybackPrefs
 import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.StreakChannel
@@ -32,7 +33,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class WatchStreakViewModel @Inject constructor(private val streaks: WatchStreaks, private val autoLurk: AutoLurk) : ViewModel() {
+class WatchStreakViewModel @Inject constructor(private val streaks: WatchStreaks, private val autoLurk: AutoLurk) : ViewModel(screenScope()) {
     val prefs = streaks.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, StreakPrefs())
     val lurkOn = autoLurk.prefs.map { it.enabled }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     fun exempt() = autoLurk.exempt()

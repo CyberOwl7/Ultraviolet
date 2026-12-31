@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.notify.StreamAlerts
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +24,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class StreamAlertsViewModel @Inject constructor(private val store: StreamAlerts) : ViewModel() {
+class StreamAlertsViewModel @Inject constructor(private val store: StreamAlerts) : ViewModel(screenScope()) {
     val rules = store.rules.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     // Not cancelled with the screen: the last text typed is still saved when Settings closes right after.
     fun save(r: StreamAlerts.Rules) = viewModelScope.launch(kotlinx.coroutines.NonCancellable) { store.save(r) }

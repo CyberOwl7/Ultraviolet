@@ -35,6 +35,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.playback.AdBlocker
 import app.ultraviolet.playback.ConnectionStatus
 import app.ultraviolet.playback.NowPlaying
@@ -61,7 +62,7 @@ class PlayerUiViewModel @Inject constructor(
     adBlocker: AdBlocker,
     webLogin: app.ultraviolet.session.WebLoginStore,
     private val dataSaver: app.ultraviolet.settings.DataSaver,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val prefs: StateFlow<PlayerUiPrefs> = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiPrefs())
     val connection: StateFlow<ConnectionStatus> = nowPlaying.connection
     /** How loud the stream plays when not muted, over 100% too. */

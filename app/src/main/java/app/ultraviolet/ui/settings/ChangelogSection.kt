@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.BuildConfig
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.AppDateTime
 import app.ultraviolet.update.Changelog
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -55,7 +56,7 @@ import java.time.ZoneId
 import javax.inject.Inject
 
 @HiltViewModel
-class ChangelogViewModel @Inject constructor(@ApplicationContext context: Context) : ViewModel() {
+class ChangelogViewModel @Inject constructor(@ApplicationContext context: Context) : ViewModel(screenScope()) {
     /** Read once the page is opened; null until then. */
     val releases = flow {
         emit(context.assets.open(Changelog.ASSET).bufferedReader().use { Changelog.parse(it.readText()) })

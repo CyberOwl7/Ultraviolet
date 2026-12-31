@@ -17,6 +17,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.session.IntegrityTokenStore
 import app.ultraviolet.settings.AppDateTime
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,7 +25,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class IntegrityTestViewModel @Inject constructor(private val store: IntegrityTokenStore) : ViewModel() {
+class IntegrityTestViewModel @Inject constructor(private val store: IntegrityTokenStore) : ViewModel(screenScope()) {
     val enabled = store.enabled
     val copied = store.copied
     fun setEnabled(on: Boolean) = viewModelScope.launch { store.setEnabled(on) }

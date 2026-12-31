@@ -42,6 +42,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.downloads.ClipFiles
 import app.ultraviolet.downloads.ClipSave
 import app.ultraviolet.downloads.ClipSaves
@@ -54,7 +55,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class ClipSavingViewModel @Inject constructor(val saves: ClipSaves) : ViewModel()
+class ClipSavingViewModel @Inject constructor(val saves: ClipSaves) : ViewModel(screenScope())
 
 /** The clip player's button: saves [clip] with a tap, then shows how far it is, with a menu to open, share or cancel it. */
 @Composable

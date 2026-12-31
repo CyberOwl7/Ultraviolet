@@ -1,5 +1,6 @@
 package app.ultraviolet.chat
 
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.live.LiveExtrasPrefs
 import app.ultraviolet.session.SessionStore
@@ -9,9 +10,7 @@ import app.ultraviolet.twitch.gql.ClipInfo
 import app.ultraviolet.twitch.helix.HelixClient
 import app.ultraviolet.twitch.helix.getClips
 import app.ultraviolet.twitch.orElse
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +45,7 @@ class ClipCards @Inject constructor(
     prefs: LiveExtrasPrefs,
 ) {
     private val gql = ClipGql(http)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = safeScope(Dispatchers.IO)
     private val _cards = MutableStateFlow<Map<String, ClipCard>>(emptyMap())
     /** Slug -> card, the most recently asked last (at most [MAX] kept). */
     val cards: StateFlow<Map<String, ClipCard>> = _cards.asStateFlow()

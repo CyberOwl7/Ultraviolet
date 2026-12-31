@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.live
 
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.events.EventPrefs
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -82,7 +83,7 @@ class LiveBannersViewModel @Inject constructor(
     private val modRoles: ModRoles,
     private val dismissed: DismissedBanners,
     eventPrefs: EventPrefs,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val state = LiveBannerState(viewModelScope)
 

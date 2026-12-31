@@ -58,6 +58,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.onboarding.OnboardingPrefs
 import app.ultraviolet.onboarding.Tips
 import app.ultraviolet.ui.settings.LinkRow
@@ -130,7 +131,7 @@ class OnboardingViewModel @Inject constructor(
     private val prefs: OnboardingPrefs,
     private val home: app.ultraviolet.ui.home.HomePrefs,
     private val playback: app.ultraviolet.settings.PlaybackSettings,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _intro = MutableStateFlow(false)
     val intro: StateFlow<Boolean> = _intro.asStateFlow()
 
@@ -162,7 +163,7 @@ class OnboardingViewModel @Inject constructor(
 
 /** The tip of this app run, shared by every list that shows one. */
 @HiltViewModel
-class TipViewModel @Inject constructor(private val prefs: OnboardingPrefs) : ViewModel() {
+class TipViewModel @Inject constructor(private val prefs: OnboardingPrefs) : ViewModel(screenScope()) {
     val tipsOn: StateFlow<Boolean> = prefs.tipsOn.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val counter: StateFlow<Int?> = current
 

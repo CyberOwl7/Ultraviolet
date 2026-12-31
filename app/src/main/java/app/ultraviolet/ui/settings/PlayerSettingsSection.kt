@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.AwayAction
 import app.ultraviolet.settings.CutoutMode
 import app.ultraviolet.settings.PlayerBackAction
@@ -31,7 +32,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class PlayerSettingsViewModel @Inject constructor(private val settings: PlayerUiSettings) : ViewModel() {
+class PlayerSettingsViewModel @Inject constructor(private val settings: PlayerUiSettings) : ViewModel(screenScope()) {
     val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerUiPrefs())
     fun setWifiQuality(q: QualityPreference) = viewModelScope.launch { settings.setWifiQuality(q) }
     fun setMobileQuality(q: QualityPreference) = viewModelScope.launch { settings.setMobileQuality(q) }

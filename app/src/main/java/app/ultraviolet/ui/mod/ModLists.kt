@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.mod.ModActions
 import app.ultraviolet.mod.ModResult
 import app.ultraviolet.session.SessionStore
@@ -83,7 +84,7 @@ class ModListsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val actions: ModActions,
     private val session: SessionStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _state = MutableStateFlow(ModListsState())
     val state: StateFlow<ModListsState> = _state.asStateFlow()
     private var channelId: String? = null

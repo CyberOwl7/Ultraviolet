@@ -63,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.twitchChannelUrl
 import app.ultraviolet.shouts.Shouts
 import app.ultraviolet.twitch.emotes.twitchEmoteUrl
@@ -89,7 +90,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class ShoutsViewModel @Inject constructor(val shouts: Shouts) : ViewModel()
+class ShoutsViewModel @Inject constructor(val shouts: Shouts) : ViewModel(screenScope())
 
 /** The home menu's Shouts entry, with the unread count: only for accounts Twitch gave Shouts ([Shouts.shown]). */
 @Composable

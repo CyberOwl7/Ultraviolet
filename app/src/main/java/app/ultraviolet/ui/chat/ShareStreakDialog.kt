@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.twitch.publicapi.ShareResult
+import app.ultraviolet.ui.common.rememberSafeScope
 import kotlinx.coroutines.launch
 
 private const val MESSAGE_MAX = 500
@@ -50,7 +50,7 @@ fun ShareStreakDialog(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var message by rememberSaveable { mutableStateOf("") }
     // Not saved across a rotation: the send itself doesn't survive one, so a saved "sending" would stick.
     var sending by remember { mutableStateOf(false) }
