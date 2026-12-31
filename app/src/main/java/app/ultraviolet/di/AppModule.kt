@@ -2,6 +2,7 @@ package app.ultraviolet.di
 
 import android.os.SystemClock
 import app.ultraviolet.BuildConfig
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.playback.ClockSampling
 import app.ultraviolet.playback.IntegrityGrabber
 import app.ultraviolet.session.SessionStore
@@ -26,10 +27,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import okhttp3.ConnectionSpec
@@ -46,17 +45,8 @@ annotation class AppScope
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
-    /**
-     * Lives as long as the app. An exception nothing caught in one of its jobs (a background loop, a socket reader)
-     * ends only that job and goes to the debug log: without the handler it would reach the thread and close the app.
-     */
     @Provides @Singleton @AppScope
-    fun appScope(): CoroutineScope = CoroutineScope(
-        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
-            if (e !is Exception) throw e // out of memory and the like: still a crash, with its report
-            app.ultraviolet.debug.DebugLog.error("app", "Background task failed", e)
-        },
-    )
+    fun appScope(): CoroutineScope = safeScope(Dispatchers.Default)
 
     /** How far the phone's clock is off from Twitch's (for latency figures and catching up). */
     @Provides @Singleton
@@ -146,7 +136,7 @@ object AppModule {
 
     /** Read-only chat without a login (guest mode). */
     @Provides @Singleton
-    fun anonymousChat(http: OkHttpClient) = AnonymousChat(http)
+    fun anonymousChat(http: OkHttpClient) = AnonymousChat(http, scope = safeScope(Dispatchers.IO))
 
     @Provides @Singleton
     fun backupStreams(resolver: PlaybackResolver, http: OkHttpClient) = BackupStreams(resolver, http)

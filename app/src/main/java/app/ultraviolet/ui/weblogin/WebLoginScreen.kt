@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.weblogin
 
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.ui.common.BackTopBar
 import app.ultraviolet.ui.common.UnofficialLine
 import android.webkit.CookieManager
@@ -25,7 +26,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +36,7 @@ import androidx.lifecycle.ViewModel
 import app.ultraviolet.R
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.session.WebLoginStore
+import app.ultraviolet.ui.common.rememberSafeScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -44,7 +45,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class WebLoginViewModel @Inject constructor(val store: WebLoginStore) : ViewModel()
+class WebLoginViewModel @Inject constructor(val store: WebLoginStore) : ViewModel(screenScope())
 
 /** Removes everything the login page left in the app's WebView (cookies, storage). */
 object WebLoginCleanup {
@@ -82,7 +83,7 @@ object WebLoginCleanup {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebLoginScreen(onDone: (String?) -> Unit, vm: WebLoginViewModel = hiltViewModel()) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var saving by remember { mutableStateOf(false) }
     // The login was kept and the web view's store wiped behind it: nothing is left to wipe when the screen goes.
     var kept by remember { mutableStateOf(false) }

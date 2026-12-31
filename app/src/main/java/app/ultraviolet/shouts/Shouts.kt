@@ -265,14 +265,14 @@ class Shouts @Inject constructor(
         scope.launch { gql.markBadgeSeen() }
     }
 
-    private suspend fun loadReceived(older: Boolean = false) = load(_received, older) { gql.received(it) }
-    private suspend fun loadSent(older: Boolean = false) = load(_sent, older) { gql.sent(it) }
+    private suspend fun loadReceived(older: Boolean = false) = load(_received, older, ReceivedShout::id) { gql.received(it) }
+    private suspend fun loadSent(older: Boolean = false) = load(_sent, older, SentShout::id) { gql.sent(it) }
 
     fun loadOlder(page: Page) {
         scope.launch { if (page == Page.Received) loadReceived(older = true) else loadSent(older = true) }
     }
 
-    private suspend fun <T> load(feed: MutableStateFlow<Feed<T>>, older: Boolean, read: suspend (cursor: String?) -> ShoutResult<ShoutPage<T>>) {
+    private suspend fun <T> load(feed: MutableStateFlow<Feed<T>>, older: Boolean, id: (T) -> String, read: suspend (cursor: String?) -> ShoutResult<ShoutPage<T>>) {
         val me = ownerId ?: return
         val now = feed.value
         if (now.loading || (older && now.olderCursor == null)) return
@@ -281,7 +281,7 @@ class Shouts @Inject constructor(
         if (ownerId != me) return
         feed.update {
             if (result !is ShoutResult.Ok) it.copy(loading = false, failed = true)
-            else Feed(if (older) it.shouts + result.value.shouts else result.value.shouts, result.value.olderCursor, loaded = true)
+            else Feed(((if (older) it.shouts else emptyList()) + result.value.shouts).distinctBy(id), result.value.olderCursor, loaded = true)
         }
     }
 

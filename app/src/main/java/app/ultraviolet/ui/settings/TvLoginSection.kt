@@ -19,6 +19,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.session.TvLoginStore
 import app.ultraviolet.session.WebLoginStore
@@ -43,7 +44,7 @@ sealed interface TvLoginState {
 }
 
 @HiltViewModel
-class TvLoginViewModel @Inject constructor(private val tv: TvLoginStore, web: WebLoginStore) : ViewModel() {
+class TvLoginViewModel @Inject constructor(private val tv: TvLoginStore, web: WebLoginStore) : ViewModel(screenScope()) {
     val login: StateFlow<String?> = tv.login
     val webLogin: StateFlow<String?> = web.login
     private val _state = MutableStateFlow<TvLoginState>(TvLoginState.Idle)

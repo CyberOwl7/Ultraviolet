@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.live.LiveEventsPrefs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,7 +19,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class LiveEventsSettingsViewModel @Inject constructor(private val prefs: LiveEventsPrefs) : ViewModel() {
+class LiveEventsSettingsViewModel @Inject constructor(private val prefs: LiveEventsPrefs) : ViewModel(screenScope()) {
     val enabled = prefs.enabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     fun setEnabled(on: Boolean) = viewModelScope.launch { prefs.setEnabled(on) }
 }

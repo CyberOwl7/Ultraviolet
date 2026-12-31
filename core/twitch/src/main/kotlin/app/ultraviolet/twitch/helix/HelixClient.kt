@@ -51,7 +51,7 @@ class HelixClient(
     // ---- Streams -----------------------------------------------------------------------------------------------
 
     /** Every live stream of the channels [userId] follows, most viewers first. */
-    suspend fun getAllFollowedStreams(userId: String): List<Stream> = allPages(1000) { cursor ->
+    suspend fun getAllFollowedStreams(userId: String): List<Stream> = allPages(1000, Stream::id) { cursor ->
         get("streams/followed") {
             addQueryParameter("user_id", userId)
             page(cursor)

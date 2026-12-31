@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import androidx.navigation.toRoute
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.ChannelFavoriteRewards
 import app.ultraviolet.channels.FavoriteRewards
@@ -232,7 +233,7 @@ class ChannelChatViewModel @Inject constructor(
     private val redeemStore: StreamRedeemStore,
     private val favoriteRewards: FavoriteRewards,
     eventPrefs: app.ultraviolet.events.EventPrefs,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val startLurking = savedState.get<Intent>(NavController.KEY_DEEP_LINK_INTENT)
         ?.data?.getQueryParameter(StreakWorker.LURK_PARAM) == "1"

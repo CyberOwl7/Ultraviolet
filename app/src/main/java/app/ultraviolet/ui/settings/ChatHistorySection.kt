@@ -28,6 +28,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.chat.ChatHistoryPrefs
 import app.ultraviolet.chat.ChatHistorySettings
 import app.ultraviolet.chat.ChatLog
@@ -45,7 +46,7 @@ import javax.inject.Inject
 class ChatHistorySettingsViewModel @Inject constructor(
     private val settings: ChatHistorySettings,
     private val log: ChatLog,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, ChatHistoryPrefs())
     private val _stored = MutableStateFlow<Int?>(null)
     /** Messages kept on the phone right now. */

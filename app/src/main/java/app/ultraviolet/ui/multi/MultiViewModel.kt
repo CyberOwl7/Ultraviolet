@@ -3,6 +3,7 @@ package app.ultraviolet.ui.multi
 import androidx.annotation.StringRes
 import androidx.media3.common.Timeline
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelMemory
 import app.ultraviolet.multi.MultiGroup
 import app.ultraviolet.playback.StreamLevel
@@ -171,7 +172,7 @@ class MultiViewModel @Inject constructor(
     /** So each channel's chat can wait while its tile is further behind than usual. */
     private val chatDelays: app.ultraviolet.chat.ChatDelays,
     private val dismissed: app.ultraviolet.ui.chat.DismissedBanners,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _suggestions = MutableStateFlow<List<app.ultraviolet.twitch.helix.Stream>?>(null)
     /** Live channels to add: followed ones when logged in, saved ones as a guest (null while loading). */
     val suggestions: StateFlow<List<app.ultraviolet.twitch.helix.Stream>?> = _suggestions.asStateFlow()

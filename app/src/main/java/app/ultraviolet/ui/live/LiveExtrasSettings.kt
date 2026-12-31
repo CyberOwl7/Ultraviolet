@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.live.LiveExtrasPrefs
 import app.ultraviolet.ui.settings.SwitchRow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,7 +18,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class LiveExtrasSettingsViewModel @Inject constructor(private val prefs: LiveExtrasPrefs) : ViewModel() {
+class LiveExtrasSettingsViewModel @Inject constructor(private val prefs: LiveExtrasPrefs) : ViewModel(screenScope()) {
     val followRaids = prefs.followRaids.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val clipPreviews = prefs.clipPreviews.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     fun setFollowRaids(on: Boolean) = viewModelScope.launch { prefs.setFollowRaids(on) }

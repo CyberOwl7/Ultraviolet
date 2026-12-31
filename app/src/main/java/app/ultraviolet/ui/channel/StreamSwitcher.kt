@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.MutedChannels
 import app.ultraviolet.channels.SavedChannels
@@ -125,7 +126,7 @@ class StreamSwitcherViewModel @Inject constructor(
     private val helix: HelixClient,
     private val session: SessionStore,
     private val nowPlaying: NowPlaying,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _state = MutableStateFlow(SwitcherState())
     val state: StateFlow<SwitcherState> = _state.asStateFlow()
     private var job: Job? = null

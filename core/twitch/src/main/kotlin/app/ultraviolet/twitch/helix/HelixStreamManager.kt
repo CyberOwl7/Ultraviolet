@@ -479,7 +479,7 @@ suspend fun HelixClient.getRedemptions(
 
 /** All of a reward's open redemptions, oldest first (at most [max]). */
 suspend fun HelixClient.getOpenRedemptions(broadcasterId: String, rewardId: String, max: Int = 1_000): List<Redemption> =
-    allPages(max) { getRedemptions(broadcasterId, rewardId, after = it) }
+    allPages(max, Redemption::id) { getRedemptions(broadcasterId, rewardId, after = it) }
 
 /** Marks open redemptions FULFILLED, or CANCELED ([refund] = true, which gives the viewer their points back). */
 suspend fun HelixClient.updateRedemptionStatus(

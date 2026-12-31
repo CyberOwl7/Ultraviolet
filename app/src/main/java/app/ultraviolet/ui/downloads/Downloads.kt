@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.downloads.VideoDownloads
 import app.ultraviolet.ui.common.AppMenuItem
 import app.ultraviolet.ui.common.ConfirmDialog
@@ -52,7 +53,7 @@ import kotlinx.coroutines.delay
 import javax.inject.Inject
 
 @HiltViewModel
-class DownloadsViewModel @Inject constructor(val downloads: VideoDownloads) : ViewModel()
+class DownloadsViewModel @Inject constructor(val downloads: VideoDownloads) : ViewModel(screenScope())
 
 /** The video gear menu's part: download in a quality, or the download's state and Delete. */
 @Composable

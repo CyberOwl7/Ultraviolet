@@ -354,6 +354,12 @@ private fun MessageRow(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var textTop by remember { mutableFloatStateOf(0f) }
     var menu by remember { mutableStateOf(false) }
+    // Composed from its first opening on (then kept, so it can fade out): most rows never need it.
+    var menuUsed by remember { mutableStateOf(false) }
+    fun openMenu() {
+        menuUsed = true
+        menu = true
+    }
     val canAct = mod != null && !line.deleted && mod.canAct(m)
     val canDelete = canAct || mod != null && !line.deleted && mod.isMine(m)
 
@@ -368,7 +374,7 @@ private fun MessageRow(
         Column(
             Modifier.fillMaxWidth()
                 // Read as one item; a long press (screen readers) opens the menu, which has the reply and the user card.
-                .semantics(mergeDescendants = true) { onLongClick(menuLabel) { menu = true; true } }
+                .semantics(mergeDescendants = true) { onLongClick(menuLabel) { openMenu(); true } }
                 .pointerInput(m.id, mod != null, decor.onUser, line.deleted, text) {
                     detectTapGestures(
                         onTap = { pos ->
@@ -382,7 +388,7 @@ private fun MessageRow(
                                 line.deleted -> revealed = !revealed
                             }
                         },
-                        onLongPress = { menu = true },
+                        onLongPress = { openMenu() },
                     )
                 }
                 .highlightCard(highlight)
@@ -403,7 +409,7 @@ private fun MessageRow(
                 decor.messageExtra?.invoke(m)
             }
         }
-        MessageMenu(menu, { menu = false }, m, onReply, mod, canAct, canDelete, decor)
+        if (menuUsed) MessageMenu(menu, { menu = false }, m, onReply, mod, canAct, canDelete, decor)
     }
 }
 
@@ -457,8 +463,11 @@ private fun SwipeActions(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content:
     var width by remember { mutableIntStateOf(1) }
     val haptics = LocalHapticFeedback.current
     // (Narrow windows: never more than this share of the width.)
-    val limit = minOf(with(LocalDensity.current) { SWIPE_AT.toPx() }, width * THRESHOLD)
+    // A function: the width read here would compose every new row a second time, once it is measured.
+    val swipeAt = with(LocalDensity.current) { SWIPE_AT.toPx() }
+    fun limit() = minOf(swipeAt, width * THRESHOLD)
     val state = rememberDraggableState { delta ->
+        val limit = limit()
         val before = abs(offset) >= limit
         val room = limit * SWIPE_ROOM
         offset = (offset + delta).coerceIn(if (onLeft != null) -room else 0f, if (onRight != null) room else 0f)
@@ -471,6 +480,7 @@ private fun SwipeActions(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content:
                 state = state,
                 orientation = Orientation.Horizontal,
                 onDragStopped = {
+                    val limit = limit()
                     when {
                         offset >= limit -> onRight?.invoke()
                         offset <= -limit -> onLeft?.invoke()
@@ -481,7 +491,7 @@ private fun SwipeActions(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content:
     ) {
         // Whether it moved, and whether far enough: only that is read here, so a step of the finger only moves the row.
         val moved by remember { derivedStateOf { offset != 0f } }
-        if (moved) SwipeHint(right = { offset > 0 }, armed = { abs(offset) >= limit }, Modifier.matchParentSize())
+        if (moved) SwipeHint(right = { offset > 0 }, armed = { abs(offset) >= limit() }, Modifier.matchParentSize())
         Box(
             Modifier.offset { IntOffset(offset.roundToInt(), 0) }
                 .background(if (moved) MaterialTheme.colorScheme.surface else Color.Transparent),

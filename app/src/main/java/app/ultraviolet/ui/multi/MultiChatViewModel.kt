@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.chat.ChatDisplayPrefs
 import app.ultraviolet.chat.ChatDisplaySettings
@@ -109,7 +110,7 @@ class MultiChatViewModel @Inject constructor(
     private val eventRooms: app.ultraviolet.ui.events.EventsRooms,
     /** How the event bars were left folded, as over a single stream's chat. */
     val folds: app.ultraviolet.settings.PanelFolds,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** All channels' lines, oldest first; changed on the main thread only. */
     val lines = mutableStateListOf<ChatLine>()
     private val incoming = BatchQueue<Pair<String?, Any>>()

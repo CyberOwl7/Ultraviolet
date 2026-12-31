@@ -25,6 +25,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.notify.LiveCheckWorker
 import app.ultraviolet.notify.NotificationPrefs
 import app.ultraviolet.notify.NotifyPrefs
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class NotificationRulesViewModel @Inject constructor(private val prefs: NotificationPrefs) : ViewModel() {
+class NotificationRulesViewModel @Inject constructor(private val prefs: NotificationPrefs) : ViewModel(screenScope()) {
     val notify = prefs.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     fun setScope(scope: NotifyScope) = viewModelScope.launch { prefs.setScope(scope) }
     fun removeFavorite(id: String, login: String) = viewModelScope.launch { prefs.setFavorite(id, login, false) }

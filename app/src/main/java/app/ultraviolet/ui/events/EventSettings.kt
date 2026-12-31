@@ -1,5 +1,6 @@
 package app.ultraviolet.ui.events
 
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.FoldStart
 import app.ultraviolet.settings.PanelFolds
 import app.ultraviolet.ui.settings.ChoiceRow
@@ -23,7 +24,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class EventSettingsViewModel @Inject constructor(private val prefs: EventPrefs, private val folds: PanelFolds) : ViewModel() {
+class EventSettingsViewModel @Inject constructor(private val prefs: EventPrefs, private val folds: PanelFolds) : ViewModel(screenScope()) {
     val shown = prefs.shown.stateIn(viewModelScope, SharingStarted.Eagerly, EventPrefs.Kind.entries.toSet())
     fun set(kind: EventPrefs.Kind, on: Boolean) = viewModelScope.launch { prefs.set(kind, on) }
     val start = folds.stored.map { it?.bars ?: FoldStart.AsLeft }.stateIn(viewModelScope, SharingStarted.Eagerly, FoldStart.AsLeft)

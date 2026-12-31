@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,6 +23,7 @@ import app.ultraviolet.channels.rememberFollowedCategories
 import app.ultraviolet.notify.StreamAlerts
 import app.ultraviolet.ui.common.EdgeRow
 import app.ultraviolet.ui.common.SectionTitle
+import app.ultraviolet.ui.common.rememberSafeScope
 import app.ultraviolet.ui.nav.LocalAppActions
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -46,7 +46,7 @@ internal fun FollowedCategoriesRow(list: List<FollowedCategory>, modifier: Modif
 @Composable
 fun FollowCategoryActions(id: String, name: String) {
     val deps = rememberFollowedCategories()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val list by deps.followedCategories().list.collectAsStateWithLifecycle(emptyList())
     val rules by deps.streamAlerts().rules.collectAsStateWithLifecycle(StreamAlerts.Rules())
     val followed = list.any { it.id == id }

@@ -74,11 +74,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.layout
 import app.ultraviolet.ui.common.LocalToTop
 import app.ultraviolet.ui.common.ToTop
+import app.ultraviolet.ui.common.rememberSafeScope
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material3.SnackbarResult
@@ -181,7 +181,7 @@ fun HomeScreen(
     val multi by follow.multi.collectAsStateWithLifecycle()
     val message by following.message.collectAsStateWithLifecycle()
     val actions = LocalAppActions.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val snackbar = remember { SnackbarHostState() }
     val autoLurkMenu = rememberAutoLurkMenu()
     val unfollow = rememberUnfollowConfirmation()

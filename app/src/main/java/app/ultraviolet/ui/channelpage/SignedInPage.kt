@@ -27,6 +27,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.chat.ChatDisplaySettings
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.session.IntegrityTokenStore
@@ -48,7 +49,7 @@ class WebSessionPageViewModel @Inject constructor(
     private val pages: WebSessionPages,
     display: ChatDisplaySettings,
     private val integrity: IntegrityTokenStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val account: StateFlow<String?> = webLogin.login
     val pressBonus: StateFlow<Boolean> =
         display.prefs.map { it.autoClaim && it.claimOnPage }.stateIn(viewModelScope, SharingStarted.Eagerly, false)

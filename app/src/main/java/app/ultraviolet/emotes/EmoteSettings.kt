@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
 import app.ultraviolet.background.BackgroundDownloads
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.twitch.emotes.EmoteProvider
 import app.ultraviolet.ui.settings.Heading
 import app.ultraviolet.ui.settings.Hint
@@ -50,7 +51,7 @@ class EmoteSettingsViewModel @Inject constructor(
     private val prefs: EmotePrefs,
     private val background: BackgroundDownloads,
     scheduler: EmoteCacheScheduler,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val precache = prefs.precache.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val wifiOnly = background.wifiOnly.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val gifPreviews = prefs.gifPreviews.stateIn(viewModelScope, SharingStarted.Eagerly, false)

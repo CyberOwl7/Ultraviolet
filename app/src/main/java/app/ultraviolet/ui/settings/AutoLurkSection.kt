@@ -31,6 +31,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.notify.canPostNotifications
 import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.AutoLurkPrefs
@@ -51,7 +52,7 @@ class AutoLurkViewModel @Inject constructor(
     private val autoLurk: AutoLurk,
     private val lurk: BackgroundLurk,
     private val streaks: WatchStreaks,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val prefs = autoLurk.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, AutoLurkPrefs())
     fun exempt() = autoLurk.exempt()
     /** On checks the channels right away, off also ends the lurks playing now: as the home screen menu does. */

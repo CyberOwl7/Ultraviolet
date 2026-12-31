@@ -36,6 +36,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.session.Account
 import app.ultraviolet.session.AccountSwitcher
 import app.ultraviolet.session.OtherAccount
@@ -50,7 +51,7 @@ import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
 @HiltViewModel
-class AccountsViewModel @Inject constructor(session: SessionStore, private val switcher: AccountSwitcher) : ViewModel() {
+class AccountsViewModel @Inject constructor(session: SessionStore, private val switcher: AccountSwitcher) : ViewModel(screenScope()) {
     val session: StateFlow<SessionState> = session.state
     val others: StateFlow<List<OtherAccount>> = switcher.others
     val switching: StateFlow<Boolean> = switcher.switching

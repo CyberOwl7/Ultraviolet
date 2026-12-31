@@ -9,14 +9,13 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
 import app.ultraviolet.R
+import app.ultraviolet.background.safeScope
 import app.ultraviolet.language.AppLanguage
 import app.ultraviolet.streaks.AutoLurk
 import app.ultraviolet.streaks.BackgroundLurk
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -33,7 +32,7 @@ class AutoLurkTile : TileService() {
     @Inject lateinit var autoLurk: AutoLurk
     @Inject lateinit var lurk: BackgroundLurk
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = safeScope(Dispatchers.Main.immediate)
     private var listening: Job? = null
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))

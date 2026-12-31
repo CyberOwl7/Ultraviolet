@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.shouts.Shouts
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ShoutsSettingsViewModel @Inject constructor(private val shouts: Shouts) : ViewModel() {
+class ShoutsSettingsViewModel @Inject constructor(private val shouts: Shouts) : ViewModel(screenScope()) {
     val enabled = shouts.enabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     private val turnedOn = MutableStateFlow(false)

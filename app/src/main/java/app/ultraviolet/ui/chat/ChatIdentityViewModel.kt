@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.language.AppTexts
 import app.ultraviolet.session.SessionStore
@@ -64,7 +65,7 @@ class ChatIdentityViewModel @Inject constructor(
     private val helix: HelixClient,
     private val session: SessionStore,
     webLogin: WebLoginStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val login = savedState.toRoute<ChannelRoute>().login.lowercase()
     private val _ui = MutableStateFlow(IdentityUi())
     val ui: StateFlow<IdentityUi> = _ui.asStateFlow()

@@ -41,7 +41,7 @@ data class BannedUser(
 
 /** The channel's blocked terms (every page, up to [max]). `GET /moderation/blocked_terms`. */
 suspend fun HelixClient.getAllBlockedTerms(broadcasterId: String, moderatorId: String, max: Int = 1_000): List<BlockedTerm> =
-    allPages(max) { cursor ->
+    allPages(max, BlockedTerm::id) { cursor ->
         get("moderation/blocked_terms") {
             ids(broadcasterId, moderatorId)
             page(cursor)
@@ -106,7 +106,7 @@ suspend fun HelixClient.getAllVips(broadcasterId: String, max: Int = 1_000): Lis
 suspend fun HelixClient.getAllModerators(broadcasterId: String, max: Int = 1_000): List<ChannelMember> =
     members("moderation/moderators", broadcasterId, max)
 
-private suspend fun HelixClient.members(path: String, broadcasterId: String, max: Int): List<ChannelMember> = allPages(max) { cursor ->
+private suspend fun HelixClient.members(path: String, broadcasterId: String, max: Int): List<ChannelMember> = allPages(max, ChannelMember::userId) { cursor ->
     get(path) {
         addQueryParameter("broadcaster_id", broadcasterId)
         page(cursor)

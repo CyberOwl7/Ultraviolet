@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.settings.CapAction
 import app.ultraviolet.settings.DataSaverDecision
 import app.ultraviolet.settings.DataSaverPrefs
@@ -40,7 +41,7 @@ import javax.inject.Inject
 class DataSaverViewModel @Inject constructor(
     private val settings: DataSaverSettings,
     val usage: DataUsage,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     val prefs = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, DataSaverPrefs())
     fun setDailyCapMb(mb: Int) = viewModelScope.launch { settings.setDailyCapMb(mb) }
     fun setCapAction(a: CapAction) = viewModelScope.launch { settings.setCapAction(a) }

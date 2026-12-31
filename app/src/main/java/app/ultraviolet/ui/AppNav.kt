@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.ultraviolet.settings.pipAllowed
+import app.ultraviolet.ui.common.rememberSafeScope
 import app.ultraviolet.ui.player.AwayBehaviour
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,7 +127,7 @@ fun AppNav(session: SessionStore) {
     // app that handles them (ChatLinks).
     val context = LocalContext.current
     val links = remember(context) { ChatLinks.Handler(context) }
-    val scope = rememberCoroutineScope() // outlives MainNav, which goes when the guest session ends
+    val scope = rememberSafeScope() // outlives MainNav, which goes when the guest session ends
     CompositionLocalProvider(LocalUriHandler provides links) {
         Surface(Modifier.fillMaxSize()) {
             when {

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.ChannelAvatars
 import app.ultraviolet.channels.ChannelDirectory
 import app.ultraviolet.channels.ChannelGroup
@@ -84,7 +85,7 @@ class FollowingPageViewModel @Inject constructor(
     channelGroups: ChannelGroups,
     private val watchTime: WatchTime,
     private val missedStreams: MissedStreamFinder,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _state = MutableStateFlow(FollowingPageState())
     /** The page without muted channels (they stay followed on Twitch; MutedChannels). */
     val state: StateFlow<FollowingPageState> = kotlinx.coroutines.flow.combine(_state, mutedChannels.ids) { s, muted ->

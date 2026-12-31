@@ -3,6 +3,7 @@ package app.ultraviolet.ui.catchup
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.channels.LiveSeen
 import app.ultraviolet.channels.MutedChannels
 import app.ultraviolet.channels.SavedChannels
@@ -74,7 +75,7 @@ class CatchUpViewModel @Inject constructor(
     private val store: CatchUpStore,
     private val helix: HelixClient,
     private val queue: ClipQueue,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     private val _state = MutableStateFlow(CatchUpState())
     val state: StateFlow<CatchUpState> = _state.asStateFlow()
 

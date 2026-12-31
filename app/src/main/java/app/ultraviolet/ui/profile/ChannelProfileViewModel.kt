@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.ultraviolet.background.screenScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.session.SessionStore
 import app.ultraviolet.twitch.catching
@@ -84,7 +85,7 @@ class ChannelProfileViewModel @Inject constructor(
     private val helix: HelixClient,
     private val gql: ViewerGql,
     session: SessionStore,
-) : ViewModel() {
+) : ViewModel(screenScope()) {
     /** Videos and clips come from Twitch's API, which guests can't use. */
     val loggedIn = session.account != null
     val login = savedState.toRoute<ChannelProfileRoute>().login.lowercase()
@@ -94,12 +95,12 @@ class ChannelProfileViewModel @Inject constructor(
 
     private val _videoFilter = MutableStateFlow(VideoFilter.All)
     val videoFilter: StateFlow<VideoFilter> = _videoFilter.asStateFlow()
-    private val videoPages = Pages<Video> { id, after -> helix.getVideos(id, _videoFilter.value.type, PAGE, after) }
+    private val videoPages = Pages(Video::id) { id, after -> helix.getVideos(id, _videoFilter.value.type, PAGE, after) }
     val videos: StateFlow<Paged<Video>> = videoPages.list
 
     private val _clipPeriod = MutableStateFlow(ClipPeriod.Week)
     val clipPeriod: StateFlow<ClipPeriod> = _clipPeriod.asStateFlow()
-    private val clipPages = Pages<Clip> { id, after ->
+    private val clipPages = Pages(Clip::id) { id, after ->
         val since = _clipPeriod.value.days?.let { Instant.now().minus(it, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString() }
         helix.getChannelClips(id, since, PAGE, after)
     }
@@ -183,7 +184,7 @@ class ChannelProfileViewModel @Inject constructor(
     fun loadClips(reset: Boolean = false) = clipPages.load(reset)
 
     /** A [Paged] list of the channel's; [read] gets the channel's ID and the cursor to go on from. */
-    private inner class Pages<T>(private val read: suspend (channelId: String, after: String?) -> HelixPage<T>) {
+    private inner class Pages<T>(private val id: (T) -> String, private val read: suspend (channelId: String, after: String?) -> HelixPage<T>) {
         val list = MutableStateFlow(Paged<T>())
         private var job: Job? = null
 
@@ -196,7 +197,7 @@ class ChannelProfileViewModel @Inject constructor(
             job = viewModelScope.launch {
                 catching { read(id, if (reset) null else now.cursor) }
                     .onSuccess { page ->
-                        list.update { Paged(it.items + page.data, page.nextCursor, loaded = true) }
+                        list.update { Paged((it.items + page.data).distinctBy(this@Pages.id), page.nextCursor, loaded = true) }
                     }
                     .onFailure { list.update { it.copy(loading = false, loaded = true, failed = true) } }
             }
