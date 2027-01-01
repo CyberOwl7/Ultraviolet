@@ -51,6 +51,8 @@ data class QualityLimits(
     val audioOnly: Boolean = false,
     /** The data saver's cap on the video's bitrate (bit/s; null = none); wins over [highest]. */
     val maxBitrate: Int? = null,
+    /** Only the lowest video quality (lurking); wins over everything, a quality picked by hand too. */
+    val lowest: Boolean = false,
 ) {
     /** The tighter of this and another height cap (e.g. multi-view's 720p for small tiles). */
     fun cappedAt(otherMaxHeight: Int?): QualityLimits = when {

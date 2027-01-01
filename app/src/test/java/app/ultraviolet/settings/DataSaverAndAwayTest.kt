@@ -68,6 +68,10 @@ class DataSaverAndAwayTest {
         assertEquals(1_500_000, capped.maxVideoBitrate)
         assertFalse(capped.forceHighestSupportedBitrate)
         assertEquals(Int.MAX_VALUE, base.withLimits(QualityLimits()).maxVideoBitrate)
+        // Lurking: the lowest one, whatever else is asked for, and only while it lasts.
+        val lurking = base.withLimits(QualityLimits(highest = true, lowest = true))
+        assertTrue(lurking.forceLowestBitrate && !lurking.forceHighestSupportedBitrate)
+        assertFalse(lurking.withLimits(QualityLimits(highest = true)).forceLowestBitrate)
         // The cap survives multi-view's height cap.
         assertEquals(1_000, QualityLimits(maxBitrate = 1_000).cappedAt(720).maxBitrate)
     }

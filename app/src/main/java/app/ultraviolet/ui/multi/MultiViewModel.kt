@@ -52,6 +52,7 @@ import app.ultraviolet.playback.EarRouting
 import app.ultraviolet.settings.PlaybackPrefs
 import app.ultraviolet.settings.PlaybackSettings
 import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.playback.SteadyTrackSelector
 import app.ultraviolet.playback.applyQualityLimits
 import app.ultraviolet.playback.AdBlocker
 import app.ultraviolet.playback.StreamSource
@@ -862,6 +863,7 @@ class MultiViewModel @Inject constructor(
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSources).setLoadErrorHandlingPolicy(errorPolicy))
             .setLivePlaybackSpeedControl(speed)
             .setBandwidthMeter(bandwidth)
+            .setTrackSelector(SteadyTrackSelector(context))
             .setWakeMode(C.WAKE_MODE_NETWORK) // screen off: keeps the CPU and Wi-Fi up while it plays
             .setLoadControl(GovernedLoadControl(BufferPolicy.TILE) { after -> speed.startThresholdMs(BufferPolicy.TILE, after) })
             .build()
@@ -925,7 +927,7 @@ class MultiViewModel @Inject constructor(
         val main = !ads.isBackupCopy(url)
         if ("#EXT-X-STREAM-INF" in text) {
             if (main) programTimes.reset() // a new timeline for Media3: its program times start over
-            return filtered
+            return LowLatencyPlaylist.markIndependentSegments(filtered)
         }
         val out = LowLatencyPlaylist.tightenTargetDuration(
             tail.hold("${ads.numbering} $url", if (prefs.lowLatency) LowLatencyPlaylist.addPrefetchSegments(filtered) else filtered),

@@ -694,7 +694,11 @@ and segment skip DNS/TCP/TLS. The first quality comes from what this kind of net
 data mid-stream moves the estimate to the new network's (unknown mobile data: at most 2.5 Mbit/s until segments
 measure more), so a handover doesn't stall on the old network's quality.
 
-**Seamless reloads:** a refresh (fresh stream link) and switching audio only or lurk mode on or off use the same
+**Changing quality:** lurk mode on or off, a quality picked by hand, a limit for the network and the sizes of multi-view tiles
+change what the running player loads next (`SteadyTrackSelector`), without a reload: the sound never stops. What is buffered
+still plays in the old quality, so the picture follows a few seconds later.
+
+**Seamless reloads:** a refresh (fresh stream link) and switching audio only on or off use the same
 second-player hand-over as the ad-break switch (see docs/ad-blocking.md): the new player loads in the background
 and takes over in step, so nothing rebuffers or flashes black. If that can't be done (low-RAM phone, the player
 in an error) or doesn't work out within 12 s, the stream is reloaded as before. Turning Low latency on or off still
