@@ -366,6 +366,7 @@ class PlaybackService : MediaSessionService() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSources).setLoadErrorHandlingPolicy(errorPolicy))
             .setLivePlaybackSpeedControl(gate)
             .setBandwidthMeter(bandwidth)
+            .setTrackSelector(SteadyTrackSelector(this))
             .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ active && prefs.pauseForOtherAudio)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -598,7 +599,7 @@ class PlaybackService : MediaSessionService() {
         return if ("#EXT-X-STREAM-INF" in filtered) {
             // A new timeline for Media3 (start, reload, switch): its program times start over.
             if (main) programTimes.reset()
-            VariantFilter.restrict(filtered, restriction, url)
+            LowLatencyPlaylist.markIndependentSegments(VariantFilter.restrict(filtered, restriction, url))
         } else {
             // How close to live this stream can be played (segment length, Twitch's prefetch, LL-HLS tags): the
             // latency governor's floor. During an ad break the break's own playlists don't count.
@@ -703,8 +704,8 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * Lurk / audio only (the stream's choices) and the quality for the network in use (Wi-Fi or mobile data): the one
-     * picked on this channel before (ChannelPlayback), else the default (PlayerUiSettings). Height caps apply without a
-     * reload; audio only needs one (master playlist).
+     * picked on this channel before (ChannelPlayback), else the default (PlayerUiSettings). Height caps and lurk apply
+     * without a reload (SteadyTrackSelector); audio only needs one (master playlist).
      * A moment without a network doesn't count as a change of network.
      */
     private suspend fun followChoices() {
@@ -733,14 +734,16 @@ class PlaybackService : MediaSessionService() {
             // The day's mobile data limit can ask for sound only (Settings › Data saver).
             val limits = base.copy(maxBitrate = maxBitrate).let { if (saver.audioOnly) it.copy(audioOnly = true) else it }
             val wanted = choices.restriction(soundOnly = limits.audioOnly)
-            val changed = wanted != restriction
+            // Lurk is a limit like any other: the player goes on with its next segment, and the sound with it.
+            val lurks = wanted == VariantRestriction.LowestVideo
+            val changed = (wanted == VariantRestriction.AudioOnly) != (restriction == VariantRestriction.AudioOnly)
             if (limits != lastLimits) {
                 DebugLog.log("playback", "Quality for this network: $quality" + (maxBitrate?.let { ", data saver cap ${it / 1000} kbit/s" } ?: ""))
                 lastLimits = limits
             }
             restriction = wanted
             // On the player that plays; a second one of a switch under way gets the same when it takes over.
-            player.applyQualityLimits(if (limits.audioOnly) QualityLimits() else limits)
+            player.applyQualityLimits((if (limits.audioOnly) QualityLimits() else limits).copy(lowest = lurks))
             // Only on a change of lurk: sound brought back with Unmute while lurking stays.
             val muteForLurk = choices.lurking && !choices.lurkSound
             if (muteForLurk != lurkApplied) {
@@ -754,7 +757,7 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             showMediaButtons()
-            // The master playlist has to be loaded again for the player to see the other qualities.
+            // Audio only, or no longer: the master playlist has to be loaded again for the player to see the others.
             if (changed && player.mediaItemCount > 0 && !player.stoppedOnPurpose) resilience.reload(fresh = false)
         }
     }

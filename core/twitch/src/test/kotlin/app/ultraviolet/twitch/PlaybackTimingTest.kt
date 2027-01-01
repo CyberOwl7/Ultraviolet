@@ -305,16 +305,19 @@ class PlaybackTimingTest {
         assertTrue("SERVER-TIME" in out)
     }
 
-    @Test fun `lowest video keeps the smallest video quality`() {
-        val out = VariantFilter.restrict(master, VariantRestriction.LowestVideo)
-        val variants = MasterPlaylist.parse(out)
-        assertEquals(listOf("160p"), variants.map { it.name })
-        assertEquals("https://edge.example/160p30.m3u8", variants.single().uri)
-    }
-
     @Test fun `no restriction or nothing matching leaves the playlist alone`() {
         assertEquals(master, VariantFilter.restrict(master, VariantRestriction.None))
+        // Lurking keeps every quality listed, so its end needs no reload.
+        assertEquals(master, VariantFilter.restrict(master, VariantRestriction.LowestVideo))
         val noAudio = master.substringBefore("#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"audio_only\"").trimEnd()
         assertEquals(noAudio, VariantFilter.restrict(noAudio, VariantRestriction.AudioOnly))
+    }
+
+    @Test fun `a master playlist says once that segments start with a keyframe`() {
+        val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://a/b.m3u8\n"
+        val marked = LowLatencyPlaylist.markIndependentSegments(master)
+        assertEquals("#EXTM3U\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://a/b.m3u8\n", marked)
+        assertEquals(marked, LowLatencyPlaylist.markIndependentSegments(marked))
+        assertEquals("not a playlist", LowLatencyPlaylist.markIndependentSegments("not a playlist"))
     }
 }

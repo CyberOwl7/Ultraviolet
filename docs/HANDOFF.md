@@ -110,7 +110,7 @@ did goes into its own note in `docs/handoff/` (see the README there); read those
   to 160p at the live edge). Quality per network (Wi-Fi Auto, mobile 480p) via `setMaxVideoSize` (no reload);
   audio only needs the master restriction → reload. Buffer: min 20 / max 30 s, back buffer 0, 48 MB; tiles 10/15 s.
 - Resilience: network errors retry forever (1-5 s); 403/410/expired → fresh URL; offline → wait for network;
-  `Failed` after 5. Reloads (refresh, audio only, lurk) use the seamless second-player hand-over; the Low-latency
+  `Failed` after 5. Reloads (refresh, audio only; not lurk, see `handoff/2027-01-01-seamless-lurk-switch.md`) use the seamless second-player hand-over; the Low-latency
   toggle reloads plainly (prefetch rewrite is global in `rewritePlaylist`).
 - `ProgramTimeDrift` corrects latency after streamer reconnects. Assumption (Media3 source not checked): Media3 keeps
   only a playlist's first PDT, so `currentLiveOffset` keeps an outage until reload. `arrivalLagMs` relies on

@@ -681,7 +681,7 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
         AppDropdownMenu(open, onDismissRequest = { open = false }, fromEdge = 4.dp) {
             val params = player.trackSelectionParameters
             val picked = params.overrides.values.any { it.type == C.TRACK_TYPE_VIDEO }
-            val auto = !menu.audioOnly && !picked && menu.savedQuality == null
+            val auto = !menu.audioOnly && !menu.lurking && !picked && menu.savedQuality == null
             ChoiceMenuItem(stringResource(R.string.quality_auto), auto, indent = true, onClick = {
                 player.trackSelectionParameters = params.buildUpon().clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
                 menu.onAudioOnly(false)
@@ -689,7 +689,8 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
                 open = false
             })
             // A quality offered in two codecs (H.264 and H.265) is told apart.
-            val tracks = player.videoQualities()
+            // Lurking plays the lowest one and nothing else.
+            val tracks = player.videoQualities().let { if (menu.lurking) it.takeLast(1) else it }
             // Remembered from last time: that quality, or the best under it when the stream doesn't have it now.
             val saved = menu.savedQuality?.takeIf { !picked }?.let { q ->
                 tracks.firstOrNull { q == ChannelChoices.SOURCE || it.height <= q }
@@ -699,14 +700,15 @@ private fun PlayerMenuButton(player: Player, menu: PlayerMenu, onOpen: (Boolean)
                 val (group, i, name) = track
                 val codec = VideoCodec.of(group.getTrackFormat(i).codecs)
                 val label = if (name in repeated && codec != VideoCodec.Unknown) "$name · ${codec.label}" else name
-                val selected = !menu.audioOnly && (track === saved || params.overrides[group.mediaTrackGroup]?.trackIndices?.contains(i) == true)
+                val selected = !menu.audioOnly && (menu.lurking || track === saved || params.overrides[group.mediaTrackGroup]?.trackIndices?.contains(i) == true)
                 ChoiceMenuItem(label, selected, indent = true, onClick = {
+                    open = false
+                    if (menu.lurking) return@ChoiceMenuItem
                     player.trackSelectionParameters = params.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
                         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
                         .build()
                     menu.onQuality(if (track === tracks.first()) ChannelChoices.SOURCE else track.height)
-                    open = false
                 })
             }
             // Only Twitch's audio rendition is loaded (not just the picture hidden), so it really saves data.

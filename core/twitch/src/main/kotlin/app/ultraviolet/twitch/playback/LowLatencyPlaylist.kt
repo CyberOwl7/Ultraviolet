@@ -54,6 +54,14 @@ object LowLatencyPlaylist {
         return playlist.replaceRange(declared.range, "#EXT-X-TARGETDURATION:$actual")
     }
 
+    /**
+     * Says in a [master] playlist what Twitch's leave out: every segment starts with a keyframe. Without it a player that
+     * changes quality loads the segment before the change once more in the new one, and can't change at all once that plays.
+     */
+    fun markIndependentSegments(master: String): String =
+        if (INDEPENDENT in master || !master.startsWith("#EXTM3U")) master else master.replaceFirst("#EXTM3U", "#EXTM3U\n$INDEPENDENT")
+
+    private const val INDEPENDENT = "#EXT-X-INDEPENDENT-SEGMENTS"
     private val TARGET_DURATION = Regex("""(?m)^#EXT-X-TARGETDURATION:(\d+)[ \t]*$""")
     private const val MAX_GUESS_SECONDS = 6.0
 }
@@ -71,20 +79,15 @@ enum class VariantRestriction {
 /**
  * Removes qualities from a master playlist. Turning off video in the player isn't enough to save data: an HLS
  * player without a video selection keeps loading the first variant listed, which on Twitch is the best quality.
- * Restricting the master playlist is what makes the player load only the small one.
+ * Restricting the master playlist is what makes the player load only the sound. The lowest quality for lurking needs no such
+ * thing: the player's track selection keeps to it, and can change back without a reload.
  */
 object VariantFilter {
 
     fun restrict(master: String, restriction: VariantRestriction, baseUrl: String? = null): String {
-        if (restriction == VariantRestriction.None || "#EXT-X-STREAM-INF" !in master) return master
+        if (restriction != VariantRestriction.AudioOnly || "#EXT-X-STREAM-INF" !in master) return master
         val variants = MasterPlaylist.parse(master, baseUrl)
-        val keep = when (restriction) {
-            VariantRestriction.AudioOnly -> variants.firstOrNull { it.audioOnly }
-            // H.264 first at the same height: the only quality left must play on any phone.
-            VariantRestriction.LowestVideo -> variants.filterNot { it.audioOnly }
-                .minWithOrNull(compareBy({ it.height }, { it.videoCodec == VideoCodec.H265 || it.videoCodec == VideoCodec.AV1 }, { it.bandwidth }))
-            VariantRestriction.None -> null
-        } ?: return master
+        val keep = variants.firstOrNull { it.audioOnly } ?: return master
         val keepIndex = variants.indexOf(keep)
 
         // Pass 1: which variant line belongs to which entry, and which video group the kept one uses.
