@@ -15,6 +15,7 @@ import app.ultraviolet.chat.ChatDelays
 import app.ultraviolet.chat.ChatHistory
 import app.ultraviolet.chat.HeldChat
 import app.ultraviolet.chat.SendGuard
+import app.ultraviolet.chat.SharedChatPresence
 import app.ultraviolet.chat.isSaid
 import app.ultraviolet.chat.waitsForVideo
 import app.ultraviolet.chat.ChatLog
@@ -65,6 +66,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -225,6 +229,9 @@ class ChannelViewModel @Inject constructor(
     private val feed = ChatFeed(lines) { text, important -> lines += ChatLine.System("s:" + counter++, text, important) }
     /** Connected / reconnecting / reconnected, for the indicator over the chat. */
     val chatStatus: StateFlow<ChatStatus> = feed.status
+    private val _sharedSources = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** The other channel (ID) of each Shared Chat message as it arrives; not of those in the history. */
+    val sharedSources: SharedFlow<String> = _sharedSources
     /** Mentions for the chat box. */
     val inserts = ChatInserts()
 
@@ -539,6 +546,7 @@ class ChannelViewModel @Inject constructor(
         val events = chatSource.events(channelId, login, resumed)
         chatJob = viewModelScope.launch(Dispatchers.Default) {
             events.collect {
+                SharedChatPresence.sourceOf(it)?.let(_sharedSources::tryEmit)
                 incoming.add(it.resolveEach(emotes::resolve))
                 if (it == ChatEvent.Connected) launch { slowModes.observe(channelId, it) } else slowModes.observe(channelId, it)
             }

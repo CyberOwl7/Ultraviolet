@@ -28,6 +28,7 @@ import app.ultraviolet.streaks.KnownStreak
 import app.ultraviolet.streaks.StreakStatus
 import app.ultraviolet.streaks.StreakWorker
 import app.ultraviolet.streaks.WatchStreaks
+import app.ultraviolet.chat.SharedChatPresence
 import app.ultraviolet.twitch.catching
 import app.ultraviolet.twitch.chat.ChatMessage
 import app.ultraviolet.twitch.chat.ChatRepository
@@ -90,7 +91,7 @@ import app.ultraviolet.live.LiveChannelEvents
 import app.ultraviolet.live.PointsLive
 import app.ultraviolet.live.PointsSignal
 
-/** The Shared Chat banner: the channels in the session ([confirmed] by Twitch, or only seen in messages as a guest). */
+/** The Shared Chat banner: the channels in the session ([confirmed] by Twitch, or only seen in live messages as a guest). */
 data class SharedChatUi(val key: String, val channels: List<ChatChannelTag>, val confirmed: Boolean)
 
 /** Channel points and watch streak under the chat. */
@@ -652,14 +653,15 @@ class ChannelChatViewModel @Inject constructor(
         }
     }
 
-    private val session_ = MutableStateFlow<SharedChatSession?>(null)
-    /** Channels seen as message sources without a known session (guests learn of Shared Chat only this way). */
-    private val seenSources = MutableStateFlow<Set<String>>(emptySet())
+    private val presence = SharedChatPresence(
+        viewModelScope,
+        ask = if (session.account == null) null else ({ _channel.value?.let { helix.getSharedChatSession(it.id) } }),
+    )
 
-    val shared: StateFlow<SharedChatUi?> = combine(session_, seenSources, _channels, dismissed.version) { s, seen, tags, _ ->
+    val shared: StateFlow<SharedChatUi?> = combine(presence.state, _channels, dismissed.version) { (s, seen), tags, _ ->
         val me = _channel.value?.id
         val (key, ids, confirmed) = when {
-            s != null && s.participants.size > 1 -> Triple("shared:" + s.sessionId, s.participantIds, true)
+            s != null -> Triple("shared:" + s.sessionId, s.participantIds, true)
             seen.isNotEmpty() -> Triple("shared:seen:" + seen.sorted().joinToString(","), listOfNotNull(me) + seen.toList(), false)
             else -> return@combine null
         }
@@ -735,21 +737,29 @@ class ChannelChatViewModel @Inject constructor(
     // ---- Shared Chat ------------------------------------------------------------------------------------------
 
     private suspend fun followSharedChat(user: User) {
-        if (session.account == null) return // guests: only what messages say (see channelSeen)
-        runCatching { helix.getSharedChatSession(user.id) }.getOrNull()?.let { setSession(it) }
+        viewModelScope.launch {
+            presence.state.collect { (shared, sources) ->
+                shared?.let(::nameChannels)
+                sources.forEach(::channelSeen)
+            }
+        }
+        if (session.account == null) return // guests: only what messages say (see sharedMessageFrom)
+        presence.check()
         eventSub.subscribe(SharedChatEvents.specs(user.id)).collect { e ->
-            if (e is EventSubEvent.Notification) {
-                runCatching { SharedChatEvents.parse(e.message.subscriptionType, e.message.event) }.onSuccess { setSession(it) }
+            when (e) {
+                is EventSubEvent.Notification ->
+                    runCatching { SharedChatEvents.parse(e.message.subscriptionType, e.message.event) }.onSuccess(presence::told)
+                // Also after a reconnect: what changed in between was never told.
+                EventSubEvent.Subscribed -> presence.check()
+                is EventSubEvent.Failed -> Unit
             }
         }
     }
 
-    private fun setSession(s: SharedChatSession?) {
-        session_.value = s
-        if (s == null) {
-            seenSources.value = emptySet()
-            return
-        }
+    /** A message from [channelId], another channel of a Shared Chat, has just arrived. */
+    fun sharedMessageFrom(channelId: String) = presence.arrivedFrom(channelId)
+
+    private fun nameChannels(s: SharedChatSession) {
         // EventSub gives names; Helix only IDs.
         _channels.update { tags ->
             tags + s.participants.filter { it.login.isNotEmpty() && it.id !in tags }.associate { it.id to ChatChannelTag(it.id, it.login, it.name) }
@@ -757,10 +767,9 @@ class ChannelChatViewModel @Inject constructor(
         s.participantIds.forEach(::channelSeen)
     }
 
-    /** A message came from [channelId] (Shared Chat): look the channel up once, with its badges. */
+    /** A message in the chat, also an old one, names [channelId] (Shared Chat): look the channel up once, with its badges. */
     fun channelSeen(channelId: String) {
         if (channelId == _channel.value?.id || channelId.isBlank()) return
-        if (session_.value == null) seenSources.update { it + channelId }
         if (!requested.add(channelId)) return
         viewModelScope.launch {
             val user = runCatching {

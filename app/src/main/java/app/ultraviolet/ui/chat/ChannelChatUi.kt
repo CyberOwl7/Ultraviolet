@@ -102,6 +102,7 @@ fun rememberChatDecor(chatVm: ChannelChatViewModel, vm: ChannelViewModel): ChatD
     val badges by chatVm.channelBadges.collectAsStateWithLifecycle()
     val ownRewards by chatVm.rewardLabels.collectAsStateWithLifecycle()
     val powerUpPrices by chatVm.powerUpPrices.collectAsStateWithLifecycle()
+    LaunchedEffect(chatVm, vm) { vm.sharedSources.collect(chatVm::sharedMessageFrom) }
     val sharedChat = chatVm.shared.collectAsStateWithLifecycle().value != null
     // Reward names seen in redemptions (Hermes) fill in for viewers without the twitch.tv web login.
     val liveRewards by androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel<app.ultraviolet.ui.live.LiveBannersViewModel>().rewardLabels.collectAsStateWithLifecycle()

@@ -278,7 +278,8 @@ of its usual 2,000 lines (up to 8,000 more).
   (EventSub `source_*`, IRC `source-room-id`/`source-id`/`source-badges`); they are marked with that channel and
   use its badges; deletions naming the source message apply. The banner's channel list comes from Helix
   `GET /shared_chat/session` and EventSub `channel.shared_chat.begin/update/end`; without a login, from the
-  channels messages come from.
+  channels messages arrive from live, until those are quiet for 5 to 10 minutes. Messages from the history never
+  count, so an earlier Shared Chat brings up no banner (`chat/SharedChatPresence.kt`).
 - **Events:** `channel.chat.notification` (and IRC USERNOTICE for guests and history) become cards; watch streak
   milestones are IRC `viewermilestone` (Twitch shows them when a viewer shares one). A notice Twitch sends without a
   sentence gets one from `NoticeKinds.fallbackText`. The recent-messages service's notices show as cards among the
