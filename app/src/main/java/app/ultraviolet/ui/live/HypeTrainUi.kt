@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +47,7 @@ import app.ultraviolet.ui.common.ProgressBar
 import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.parseHexColor
+import app.ultraviolet.ui.common.rememberFullSheetState
 import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.events.RewardRow
 import app.ultraviolet.ui.events.readable
@@ -177,7 +177,7 @@ private fun communityText(c: TrainDetails.Community): String =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TrainSheet(train: HypeTrain, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { TrainSheetContent(train, onDismiss) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState()) { TrainSheetContent(train, onDismiss) }
 }
 
 @Composable

@@ -185,13 +185,14 @@ private val LANDSCAPE_CHAT_WIDTH = 340.dp
 @Composable
 private fun Details(route: VideoRoute, onProfile: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Text(route.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        // (Opened from a link, it is nameless until Twitch says what it is.)
+        if (route.title.isNotBlank()) Text(route.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
         val line = listOfNotNull(
             route.views.takeIf { it > 0 }?.let { stringResource(R.string.video_views, compactCount(it)) },
             epochMillis(route.createdAt)?.let(AppDateTime::date),
         ).joinToString(" · ")
         if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(
+        if (route.channelName.isNotBlank()) Row(
             Modifier.padding(top = 12.dp).clip(CircleShape).then(if (onProfile != null) Modifier.clickable(onClick = onProfile) else Modifier).padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

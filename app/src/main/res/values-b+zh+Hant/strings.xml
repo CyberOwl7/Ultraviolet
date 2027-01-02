@@ -3580,4 +3580,15 @@
     <string name="player_closed">你關閉了直播。</string>
     <string name="profile_schedule_guest">登入後可查看預定的直播。</string>
     <string name="happy_new_year">%1$s 新年快樂！</string>
+    <string name="player_picture">影片</string>
+    <string name="video_seek">影片播放位置</string>
+    <string name="send_again_title">再次傳送相同的訊息？</string>
+    <string name="send_again_text">你剛剛傳送了：「%1$s」</string>
+    <string name="send_again_unclear">這則訊息可能已經傳送，但 Twitch 沒有確認：「%1$s」</string>
+    <string name="send_again">再次傳送</string>
+    <string name="lurk_priority">掛台優先順序</string>
+    <string name="lurk_priority_summary" formatted="false">當直播中的頻道多於可同時掛台的數量時，用來分配掛台時間：100% 的頻道最多可獲得 50% 頻道兩倍的時間。連續觀看仍需要的直播一律優先，與百分比無關。設為 0% 時，只掛台到該直播計入連續觀看為止。</string>
+    <string name="lurk_priority_of">%1$s 的掛台優先順序</string>
+    <string name="lurk_priority_streak_only">僅連續觀看</string>
+    <string name="tip_menu">在影片上向右滑動，可將主選單拉到直播畫面上方，並從中選擇其他頻道。</string>
 </resources>

@@ -13,7 +13,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,13 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.ultraviolet.R
 import app.ultraviolet.streaks.StreakPrefs
+import app.ultraviolet.ui.common.ValueSlider
 import kotlin.math.roundToInt
 
 /** Settings › Watch streak: the auto-lurk list, each channel with its lurk priority and a button to take it off. */
@@ -72,20 +69,20 @@ private fun LurkPrioritySlider(name: String, percent: Int, onPercent: (Int) -> U
     // A local value while dragging, saved when let go.
     var value by remember(percent) { mutableIntStateOf(percent) }
     val shown = if (value == 0) stringResource(R.string.lurk_priority_streak_only) else stringResource(R.string.lurk_priority_percent, value)
-    val label = stringResource(R.string.lurk_priority_of, name)
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(shown, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp).widthIn(min = 40.dp))
             end()
         }
-        Slider(
+        ValueSlider(
+            stringResource(R.string.lurk_priority_of, name), shown,
             value = value.toFloat(),
             onValueChange = { value = (it / STEP).roundToInt() * STEP },
-            onValueChangeFinished = { onPercent(value) },
-            valueRange = 0f..100f,
+            onDone = { onPercent(value) },
+            range = 0f..100f,
             steps = 100 / STEP - 1,
-            modifier = Modifier.padding(end = 12.dp).semantics { contentDescription = label; stateDescription = shown },
+            modifier = Modifier.padding(end = 12.dp),
         )
     }
 }

@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +50,7 @@ import app.ultraviolet.twitch.obs.StreamHealth
 import app.ultraviolet.ui.common.ConfirmDialog
 import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.SwitchLine
+import app.ultraviolet.ui.common.ValueSlider
 import app.ultraviolet.ui.theme.LiveRed
 
 /** Something in OBS that needs a "Sure?" first. */
@@ -221,12 +221,15 @@ internal fun ObsTab(vm: ObsViewModel) {
                     if (!t.fixed && duration != null) {
                         // Set when the finger lifts: one request, not one per step.
                         var dragged by remember(duration) { mutableFloatStateOf(duration.toFloat()) }
-                        LabeledValue(stringResource(R.string.obs_transition_duration), stringResource(R.string.obs_ms, dragged.toInt()))
-                        Slider(
+                        val name = stringResource(R.string.obs_transition_duration)
+                        val shown = stringResource(R.string.obs_ms, dragged.toInt())
+                        LabeledValue(name, shown)
+                        ValueSlider(
+                            name, shown,
                             value = dragged,
                             onValueChange = { dragged = (it / 50).toInt() * 50f },
-                            onValueChangeFinished = { vm.setTransitionDuration(dragged.toInt()) },
-                            valueRange = ObsClient.MIN_TRANSITION_MS.toFloat()..MAX_SLIDER_TRANSITION_MS,
+                            onDone = { vm.setTransitionDuration(dragged.toInt()) },
+                            range = ObsClient.MIN_TRANSITION_MS.toFloat()..MAX_SLIDER_TRANSITION_MS,
                         )
                     }
                 }
@@ -258,7 +261,7 @@ internal fun ObsTab(vm: ObsViewModel) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(input.name)
-                            input.volumeDb?.let { db -> VolumeSlider(db) { vm.setVolume(input.name, it) } }
+                            input.volumeDb?.let { db -> VolumeSlider(input.name, db) { vm.setVolume(input.name, it) } }
                         }
                         IconButton(onClick = { vm.toggleMute(input.name) }, enabled = "input:${input.name}" !in state.busy) {
                             if (input.muted) {
@@ -327,19 +330,21 @@ private const val MAX_SLIDER_TRANSITION_MS = 5_000f
  * mixer; set when the finger lifts.
  */
 @Composable
-private fun VolumeSlider(db: Double, onSet: (Double) -> Unit) {
+private fun VolumeSlider(input: String, db: Double, onSet: (Double) -> Unit) {
     var dragged by remember(db) { mutableFloatStateOf(db.toFloat().coerceIn(MIN_SLIDER_DB, 0f)) }
     val locale = LocalLocale.current.platformLocale
+    val shown = stringResource(R.string.obs_db, String.format(locale, "%.1f", dragged))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Slider(
+        ValueSlider(
+            input + ", " + stringResource(R.string.volume), shown,
             value = dragged,
             onValueChange = { dragged = Math.round(it * 2) / 2f },
-            onValueChangeFinished = { onSet(dragged.toDouble()) },
-            valueRange = MIN_SLIDER_DB..0f,
+            onDone = { onSet(dragged.toDouble()) },
+            range = MIN_SLIDER_DB..0f,
             modifier = Modifier.weight(1f),
         )
         Text(
-            stringResource(R.string.obs_db, String.format(locale, "%.1f", dragged)),
+            shown,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(start = 8.dp),
         )

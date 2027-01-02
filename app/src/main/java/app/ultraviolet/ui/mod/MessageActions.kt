@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +41,7 @@ import app.ultraviolet.twitch.chat.durationText
 import app.ultraviolet.twitch.moderation.Punishment
 import app.ultraviolet.ui.channel.ChatModHooks
 import app.ultraviolet.ui.common.relativeTime
+import app.ultraviolet.ui.common.rememberFullSheetState
 
 // What a moderator does about one chat message: the buttons, the sheet a swipe to the left opens with them, and the
 // list to take timeouts and bans back from.
@@ -109,7 +109,7 @@ private fun ActionTile(label: String, icon: ImageVector?, modifier: Modifier, ti
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageActionsSheet(m: ChatMessage, mod: ChatModHooks, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Text(m.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(

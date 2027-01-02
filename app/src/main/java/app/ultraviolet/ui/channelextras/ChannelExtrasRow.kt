@@ -188,7 +188,7 @@ fun ChannelExtrasRow(
     val rowModifier = when {
         overVideo -> Modifier.fillMaxWidth().height(40.dp)
         showProfile -> Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 12.dp).height(44.dp)
-        else -> Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp).height(44.dp)
+        else -> Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp)
     }
     val offTint = if (overVideo) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
     CompositionLocalProvider(LocalContentColor provides if (overVideo) Color.White else LocalContentColor.current) {

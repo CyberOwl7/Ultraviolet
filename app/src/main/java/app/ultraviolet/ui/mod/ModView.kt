@@ -28,7 +28,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -68,6 +67,7 @@ import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.QuietNote
 import app.ultraviolet.ui.common.ReadingList
 import app.ultraviolet.ui.common.TextTab
+import app.ultraviolet.ui.common.rememberFullSheetState
 import java.time.Instant
 import java.time.ZoneId
 
@@ -109,7 +109,7 @@ fun ModChannelScreen(onBack: () -> Unit, openChat: (String) -> Unit, vm: Channel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModViewSheet(vm: ChannelModViewModel, tab: ModTab, onTab: (ModTab) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState()) {
         ModView(vm, tab, onTab, Modifier.fillMaxHeight(SHEET_HEIGHT))
     }
 }

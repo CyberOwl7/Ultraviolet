@@ -1,14 +1,20 @@
 package app.ultraviolet.ui.player
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import app.ultraviolet.R
 import app.ultraviolet.settings.Gesture
 import app.ultraviolet.settings.GestureAction
 import app.ultraviolet.settings.GestureTiming
@@ -49,19 +55,51 @@ object TapCounting {
     }
 }
 
+/** What a screen reader says of the video, and of what a tap and a long press on it do. */
+class VideoLabel(val name: String, val tap: String, val longPress: String)
+
+@Composable
+fun videoLabel(prefs: PlayerUiPrefs): VideoLabel =
+    VideoLabel(stringResource(R.string.player_picture), stringResource(actionLabel(prefs.singleTap)), stringResource(actionLabel(prefs.longPress)))
+
+/**
+ * How long controls stay up by themselves: [usual], or as long as the phone's "Time to take action" setting asks for;
+ * with a screen reader they stay, as finding a button takes longer than that.
+ */
+@Composable
+fun controlsTimeout(usual: Long): Long =
+    LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(usual, containsIcons = true, containsControls = true) ?: usual
+
+/** The name of a gesture's [action], in Settings and for screen readers. */
+@StringRes
+internal fun actionLabel(action: GestureAction): Int = when (action) {
+    GestureAction.None -> R.string.action_none
+    GestureAction.ToggleControls -> R.string.action_controls
+    GestureAction.ToggleChat -> R.string.action_chat
+    GestureAction.ToggleFullscreen -> R.string.action_fullscreen
+    GestureAction.PlayPause -> R.string.action_play_pause
+    GestureAction.Mute -> R.string.action_mute
+    GestureAction.ToggleZoom -> R.string.action_zoom
+    GestureAction.JumpToLive -> R.string.action_live
+    GestureAction.PictureInPicture -> R.string.action_pip
+    GestureAction.Clip -> R.string.action_clip
+    GestureAction.SwitchStream -> R.string.switch_stream
+}
+
 /**
  * The gesture layer of the video: single / double / triple tap and long press, each running the action chosen in
  * Settings (see [TapCounting] for how taps are counted), with the tap window, long-press time and tap area chosen
  * there ([PlayerUiPrefs.tapWindowMs], [PlayerUiPrefs.longPressMs], [PlayerUiPrefs.tapArea]). Only taps and presses are taken: drags go on to
  * swipe-down-to-minimize and pinch-to-zoom, and a tap that turns into a drag is no tap.
  */
-fun Modifier.playerGestures(prefs: PlayerUiPrefs, onAction: (GestureAction) -> Unit): Modifier {
+fun Modifier.playerGestures(prefs: PlayerUiPrefs, label: VideoLabel, onAction: (GestureAction) -> Unit): Modifier {
     val actionable = TapCounting.actionable(prefs)
     val longPress = prefs.longPress
     return semantics {
         // Accessibility: a tap does what a single tap does; a long press what a long press does.
-        onClick { onAction(prefs.singleTap); true }
-        if (longPress != GestureAction.None) onLongClick { onAction(longPress); true }
+        contentDescription = label.name
+        if (prefs.singleTap != GestureAction.None) onClick(label.tap) { onAction(prefs.singleTap); true }
+        if (longPress != GestureAction.None) onLongClick(label.longPress) { onAction(longPress); true }
     }.pointerInput(prefs) {
         val doubleTapTimeout = GestureTiming.resolve(prefs.tapWindowMs, viewConfiguration.doubleTapTimeoutMillis)
         val longPressTimeout = GestureTiming.resolve(prefs.longPressMs, viewConfiguration.longPressTimeoutMillis)

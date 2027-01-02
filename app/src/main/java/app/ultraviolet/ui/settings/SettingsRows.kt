@@ -59,14 +59,14 @@ internal fun Heading(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).searchTarget(text).semantics { heading() },
     )
 }
 
 /** A setting's name and what it does. */
 @Composable
 internal fun SettingText(title: String, summary: String?, modifier: Modifier = Modifier) {
-    Column(modifier) {
+    Column(modifier.searchTarget(title)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         if (summary != null) {
             Text(
@@ -125,7 +125,7 @@ internal fun SwitchRow(title: String, summary: String?, checked: Boolean, enable
 internal fun <T> PickRow(title: String, summary: String?, current: T, options: List<Pair<T, String>>, onChoose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.DropdownList) { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingText(title, summary, Modifier.weight(1f))
@@ -180,7 +180,7 @@ internal fun LinesBox(label: String, value: String, max: Int = 2_000, onChange: 
         label = { Text(label) },
         minLines = 2,
         maxLines = 6,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).searchTarget(label),
     )
 }
 
@@ -211,7 +211,7 @@ internal fun SettingsCard(modifier: Modifier = Modifier, color: Color = Material
 @Composable
 internal fun LinkRow(title: String, summary: String, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {

@@ -34,7 +34,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +56,7 @@ import app.ultraviolet.twitch.publicapi.NamedChatColor
 import app.ultraviolet.ui.common.Loading
 import app.ultraviolet.ui.common.SwitchLine
 import app.ultraviolet.ui.common.parseHexColor
+import app.ultraviolet.ui.common.rememberFullSheetState
 import coil3.compose.AsyncImage
 
 /**
@@ -101,7 +101,7 @@ fun ChatIdentitySheet(vm: ChatIdentityViewModel, channelName: String, onPage: ((
         vm.clearLast()
         vm.load()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text(stringResource(R.string.identity_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
             val identity = ui.identity

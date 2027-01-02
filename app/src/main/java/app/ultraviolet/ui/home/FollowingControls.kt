@@ -31,7 +31,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +58,7 @@ import app.ultraviolet.ui.common.ChipRow
 import app.ultraviolet.ui.common.EdgeRow
 import app.ultraviolet.ui.common.EmptyState
 import app.ultraviolet.ui.common.SectionTitle
+import app.ultraviolet.ui.common.rememberFullSheetState
 import java.util.Locale
 
 /** The buttons on top of the Following page: catching up, sorting and filtering, finding, and the user's groups. */
@@ -192,7 +192,7 @@ fun FollowingSheet(
     onDismiss: () -> Unit,
 ) {
     val live = section == HomeSection.Live
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(stringResource(R.string.following_sheet_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp))
             SheetTitle(if (live) R.string.following_sort_live else R.string.following_sort_offline)

@@ -3697,4 +3697,15 @@
     <string name="player_closed">Yayını kapattın.</string>
     <string name="profile_schedule_guest">Planlanan yayınları görmek için giriş yap.</string>
     <string name="happy_new_year">Mutlu yıllar %1$s!</string>
+    <string name="player_picture">Video</string>
+    <string name="video_seek">Videodaki konum</string>
+    <string name="send_again_title">Aynı mesaj tekrar gönderilsin mi?</string>
+    <string name="send_again_text">Az önce şunu gönderdin: “%1$s”</string>
+    <string name="send_again_unclear">Bu zaten gönderilmiş olabilir, ancak Twitch onaylamadı: “%1$s”</string>
+    <string name="send_again">Tekrar gönder</string>
+    <string name="lurk_priority">Lurk önceliği</string>
+    <string name="lurk_priority_summary" formatted="false">Aynı anda lurk yapılabilenden fazla kanal yayındayken lurk süresini paylaştırır: %100 olan bir kanal, %50 olanın iki katına kadar süre alır. Serilerinin hâlâ ihtiyaç duyduğu yayınlar yüzde ne olursa olsun önce gelir. %0 olan bir kanalda yalnızca yayını serine sayılana kadar lurk yapılır.</string>
+    <string name="lurk_priority_of">%1$s için lurk önceliği</string>
+    <string name="lurk_priority_streak_only">Yalnızca seri</string>
+    <string name="tip_menu">Ana menüyü yayının üzerine çekmek ve oradan başka bir kanal seçmek için videoda sağa kaydır.</string>
 </resources>

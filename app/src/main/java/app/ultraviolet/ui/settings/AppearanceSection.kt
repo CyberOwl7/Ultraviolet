@@ -144,7 +144,7 @@ private fun SwatchGroup(title: String, colours: List<ColourTheme>, picked: Colou
         title,
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp).searchTarget(title),
     )
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         // As many as fit, sharing the row's whole width (less a rounding pixel, so the last one stays on it).

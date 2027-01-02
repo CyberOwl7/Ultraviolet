@@ -44,8 +44,13 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,7 +72,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -86,6 +94,7 @@ import app.ultraviolet.ui.common.clock
 import app.ultraviolet.ui.downloads.ClipSaveIcon
 import app.ultraviolet.ui.player.VideoNote
 import app.ultraviolet.ui.player.chatSwipe
+import app.ultraviolet.ui.player.controlsTimeout
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
 import app.ultraviolet.ui.player.videoQualities
 import kotlinx.coroutines.delay
@@ -121,20 +130,25 @@ fun BoxScope.VideoHud(
     fun poke() { tick++ }
     val ended = player.playbackState == Player.STATE_ENDED
     var menuOpen by remember { mutableStateOf(false) } // the gear's menu: it would close with the controls
-    LaunchedEffect(shown, tick, ui.playing, menuOpen) {
+    val hideAfter = controlsTimeout(HIDE_AFTER_MS)
+    LaunchedEffect(shown, tick, ui.playing, menuOpen, hideAfter) {
         if (shown && ui.playing && !menuOpen) {
-            delay(HIDE_AFTER_MS)
+            delay(hideAfter)
             shown = false
         }
     }
     // Where it is, read a few times a second while it plays (the seek bar and the time).
     var position by remember { mutableLongStateOf(player.currentPosition) }
     var duration by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(player) {
-        while (true) {
-            position = player.currentPosition
-            duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
-            delay(POSITION_EVERY_MS)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(player, lifecycle) {
+        // Not while the app is out of sight: the sound may go on for hours there.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                position = player.currentPosition
+                duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+                delay(POSITION_EVERY_MS)
+            }
         }
     }
     var skipped by remember { mutableIntStateOf(0) } // −1 / +1: the "10 s" hint on that side, briefly
@@ -144,8 +158,15 @@ fun BoxScope.VideoHud(
     var fast by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val videoSwipes = rememberPlayerUiViewModel().prefs.collectAsStateWithLifecycle().value.videoSwipes
+    val picture = stringResource(R.string.player_picture)
+    val showOrHide = stringResource(R.string.action_controls)
     Box(
         Modifier.fillMaxSize()
+            // The taps below say nothing to a screen reader, which would have no way to bring the controls back.
+            .semantics {
+                contentDescription = picture
+                onClick(showOrHide) { shown = !shown; true }
+            }
             // Landscape, as on a live stream: the chat replay comes and goes with a swipe sideways.
             .chatSwipe(enabled = landscape && onToggleChat != null && videoSwipes, chatShown = chatShown, onChat = { onToggleChat?.invoke() })
             .pointerInput(player) {
@@ -202,7 +223,8 @@ fun BoxScope.VideoHud(
         )
     }
     // A part Twitch muted, with nothing left of its sound: said as it starts, and along with the controls.
-    val muted = state.problem == null && vm.isMutedAt(position)
+    // (Derived: the position moves four times a second, and only this line of the controls' outer part needs it.)
+    val muted by remember(vm) { derivedStateOf { vm.state.value.problem == null && vm.isMutedAt(position) } }
     var justMuted by remember { mutableStateOf(false) }
     LaunchedEffect(muted) {
         justMuted = muted
@@ -312,6 +334,7 @@ private fun ClipStep(icon: androidx.compose.ui.graphics.vector.ImageVector, @and
 private fun SeekBar(player: Player, position: Long, duration: Long, onUse: () -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val name = stringResource(R.string.video_seek)
     val buffered = if (duration > 0) (player.bufferedPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
     Box(Modifier.fillMaxWidth()) {
         SlimSlider(
@@ -330,7 +353,10 @@ private fun SeekBar(player: Player, position: Long, duration: Long, onUse: () ->
                 activeTrackColor = MaterialTheme.colorScheme.primary,
                 inactiveTrackColor = Color.White.copy(alpha = if (buffered > 0f) 0.45f else 0.3f),
             ),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics {
+                contentDescription = name
+                stateDescription = clockMs(((dragging ?: fraction) * duration).toLong()) + " / " + clockMs(duration)
+            },
         )
         dragging?.let {
             Text(

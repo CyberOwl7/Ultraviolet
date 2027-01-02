@@ -3814,4 +3814,15 @@
     <string name="player_closed">Has cerrado el directo.</string>
     <string name="profile_schedule_guest">Inicia sesión para ver los directos programados.</string>
     <string name="happy_new_year">¡Feliz Año Nuevo %1$s!</string>
+    <string name="player_picture">Vídeo</string>
+    <string name="video_seek">Posición en el vídeo</string>
+    <string name="send_again_title">¿Enviar el mismo mensaje otra vez?</string>
+    <string name="send_again_text">Acabas de enviar esto: «%1$s»</string>
+    <string name="send_again_unclear">Puede que esto ya se haya enviado, pero Twitch no lo confirmó: «%1$s»</string>
+    <string name="send_again">Enviar otra vez</string>
+    <string name="lurk_priority">Prioridad de lurk</string>
+    <string name="lurk_priority_summary" formatted="false">Reparte el tiempo de lurk cuando hay más canales en directo de los que se pueden ver a la vez: un canal al 100 % recibe hasta el doble de tiempo que uno al 50 %. Los directos que aún necesitan tus rachas van primero, sea cual sea el porcentaje. Al 0 %, el lurk en un canal dura solo hasta que su directo cuenta para tu racha.</string>
+    <string name="lurk_priority_of">Prioridad de lurk de %1$s</string>
+    <string name="lurk_priority_streak_only">Solo racha</string>
+    <string name="tip_menu">Desliza hacia la derecha sobre el video para sacar el menú principal encima del directo y elegir otro canal desde ahí.</string>
 </resources>

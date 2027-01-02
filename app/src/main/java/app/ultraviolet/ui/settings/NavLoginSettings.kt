@@ -38,10 +38,10 @@ import app.ultraviolet.notify.NotifyPrefs
 import app.ultraviolet.notify.QuietHours
 import app.ultraviolet.notify.QuietMode
 import app.ultraviolet.settings.SettingsStore
+import app.ultraviolet.ui.common.ValueSlider
 import app.ultraviolet.ui.home.AvatarCorner
 import app.ultraviolet.ui.home.HomePrefs
 import app.ultraviolet.ui.home.SwipeZones
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.mutableFloatStateOf
 import app.ultraviolet.ui.common.ChipChoices
 import kotlin.math.roundToInt
@@ -177,11 +177,12 @@ internal fun LazyListScope.startScreenSettings() {
             stringResource(R.string.nav_swipe_zones),
             stringResource(if (zones.pagesOnTop(barTop)) R.string.nav_swipe_pages_top else R.string.nav_swipe_categories_top, percent),
         )
-        Slider(
+        ValueSlider(
+            stringResource(R.string.nav_swipe_zones), "$percent%",
             value = split,
             onValueChange = { split = it },
-            onValueChangeFinished = { vm.setSwipeSplit(split) },
-            valueRange = SwipeZones.MIN_SPLIT..SwipeZones.MAX_SPLIT,
+            onDone = { vm.setSwipeSplit(split) },
+            range = SwipeZones.MIN_SPLIT..SwipeZones.MAX_SPLIT,
             steps = 11,
             modifier = Modifier.padding(horizontal = 16.dp),
         )

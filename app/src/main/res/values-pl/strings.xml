@@ -3931,4 +3931,15 @@
     <string name="player_closed">Zamknięto stream.</string>
     <string name="profile_schedule_guest">Zaloguj się, aby zobaczyć zaplanowane streamy.</string>
     <string name="happy_new_year">Szczęśliwego Nowego Roku %1$s!</string>
+    <string name="player_picture">Wideo</string>
+    <string name="video_seek">Pozycja w filmie</string>
+    <string name="send_again_title">Wysłać tę samą wiadomość jeszcze raz?</string>
+    <string name="send_again_text">Przed chwilą wysłano: „%1$s”</string>
+    <string name="send_again_unclear">Ta wiadomość mogła już zostać wysłana, ale Twitch tego nie potwierdził: „%1$s”</string>
+    <string name="send_again">Wyślij jeszcze raz</string>
+    <string name="lurk_priority">Priorytet lurku</string>
+    <string name="lurk_priority_summary" formatted="false">Dzieli czas lurku, gdy na żywo jest więcej kanałów, niż można lurkować naraz: kanał ze 100% dostaje do dwóch razy więcej czasu niż kanał z 50%. Streamy, których potrzebują jeszcze twoje serie, są pierwsze bez względu na procent. Przy 0% kanał jest lurkowany tylko do chwili, gdy jego stream zaliczy się do twojej serii.</string>
+    <string name="lurk_priority_of">Priorytet lurku kanału %1$s</string>
+    <string name="lurk_priority_streak_only">Tylko seria</string>
+    <string name="tip_menu">Przesuń w prawo po wideo, aby wysunąć menu główne nad stream i wybrać z niego inny kanał.</string>
 </resources>
