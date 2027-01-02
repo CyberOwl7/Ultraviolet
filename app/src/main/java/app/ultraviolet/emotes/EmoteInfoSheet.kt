@@ -3,7 +3,6 @@ package app.ultraviolet.emotes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.ColumnScope
@@ -46,6 +45,7 @@ import app.ultraviolet.twitch.emotes.Emote
 import app.ultraviolet.twitch.emotes.EmoteProvider
 import app.ultraviolet.ui.common.Browser
 import app.ultraviolet.ui.common.rememberCopy
+import app.ultraviolet.ui.common.rememberFullSheetState
 import coil3.compose.AsyncImage
 
 /**
@@ -78,7 +78,7 @@ fun EmoteInfoSheet(tap: EmoteTap, emotes: ChatEmotes, onDismiss: () -> Unit) {
     val config = LocalConfiguration.current
     val short = config.screenHeightDp < SHORT_SCREEN_DP
     val beside = short && config.screenWidthDp >= BESIDE_MIN_WIDTH_DP
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = short)
+    val sheetState = rememberFullSheetState(halfFirst = !short)
     // Turned to landscape with the sheet half-open (rotation doesn't recreate the activity, so the state above keeps
     // its half-open stop): open it the rest of the way.
     LaunchedEffect(short) { if (short && sheetState.currentValue == SheetValue.PartiallyExpanded) sheetState.expand() }

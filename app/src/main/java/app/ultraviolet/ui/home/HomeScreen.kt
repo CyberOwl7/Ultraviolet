@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -76,6 +77,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import app.ultraviolet.ui.common.BarTitle
 import app.ultraviolet.ui.common.LocalToTop
 import app.ultraviolet.ui.common.ToTop
 import app.ultraviolet.ui.common.rememberSafeScope
@@ -467,15 +470,15 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (showName) {
-                            Text(
-                                // A page without categories has nothing else that says which one it is.
-                                stringResource(if (sections.size > 1) R.string.app_name else current.title()), style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = nameMax),
+                            // A page without categories has nothing else that says which one it is, nor anything else in the row.
+                            BarTitle(
+                                stringResource(if (sections.size > 1) R.string.app_name else current.title()),
+                                if (sections.size > 1) Modifier.widthIn(max = nameMax) else Modifier.weight(1f),
                             )
                         }
                         // The pills drop labels to fit the room they get (PillTabBar).
-                        Box(Modifier.weight(1f), contentAlignment = if (showName) Alignment.Center else Alignment.CenterStart) {
-                            if (sections.size > 1) {
+                        if (sections.size > 1) {
+                            Box(Modifier.weight(1f), contentAlignment = if (showName) Alignment.Center else Alignment.CenterStart) {
                                 PillTabBar(
                                     items = sections.map { it.look() },
                                     selected = inner.currentPage,
@@ -691,7 +694,7 @@ fun PillTabBar(
                 Row(
                     Modifier.onPlaced { bounds[index] = it.positionInParent().x to it.size.width.toFloat() }
                         .clip(CircleShape)
-                        .clickable { onSelect(index) }
+                        .selectable(isSelected, role = Role.Tab) { onSelect(index) }
                         .animateContentSize(Motion.move(Motion.SHORT))
                         .padding(horizontal = if (compact) COMPACT_TAB_PADDING else TAB_PADDING, vertical = if (compact) 8.dp else 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -728,7 +731,7 @@ private fun BarSurface(content: @Composable () -> Unit) {
 @Composable
 private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(COMPACT_ITEM).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(COMPACT_ITEM).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(TAB_ICON + 4.dp))

@@ -3814,4 +3814,15 @@
     <string name="player_closed">Vous avez fermé le stream.</string>
     <string name="profile_schedule_guest">Connectez-vous pour voir les streams prévus.</string>
     <string name="happy_new_year">Bonne année %1$s !</string>
+    <string name="player_picture">Vidéo</string>
+    <string name="video_seek">Position dans la vidéo</string>
+    <string name="send_again_title">Envoyer à nouveau le même message ?</string>
+    <string name="send_again_text">Vous venez d\'envoyer ceci : « %1$s »</string>
+    <string name="send_again_unclear">Ce message a peut-être déjà été envoyé, mais Twitch ne l\'a pas confirmé : « %1$s »</string>
+    <string name="send_again">Envoyer à nouveau</string>
+    <string name="lurk_priority">Priorité de lurk</string>
+    <string name="lurk_priority_summary" formatted="false">Répartit le temps de lurk quand il y a plus de chaînes en direct que de lurks possibles à la fois : une chaîne à 100 % reçoit jusqu\'à deux fois plus de temps qu\'une chaîne à 50 %. Les streams dont vos séries ont encore besoin passent en premier, quel que soit le pourcentage. À 0 %, le lurk d\'une chaîne s\'arrête dès que son stream compte pour votre série.</string>
+    <string name="lurk_priority_of">Priorité de lurk de %1$s</string>
+    <string name="lurk_priority_streak_only">Série seulement</string>
+    <string name="tip_menu">Balayez la vidéo vers la droite pour faire glisser le menu principal par-dessus le stream et y choisir une autre chaîne.</string>
 </resources>

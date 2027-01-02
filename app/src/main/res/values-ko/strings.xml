@@ -3580,4 +3580,15 @@
     <string name="player_closed">방송을 닫았습니다.</string>
     <string name="profile_schedule_guest">예정된 방송을 보려면 로그인하세요.</string>
     <string name="happy_new_year">%1$s년 새해 복 많이 받으세요!</string>
+    <string name="player_picture">동영상</string>
+    <string name="video_seek">동영상 재생 위치</string>
+    <string name="send_again_title">같은 메시지를 다시 보낼까요?</string>
+    <string name="send_again_text">방금 보낸 메시지: “%1$s”</string>
+    <string name="send_again_unclear">이미 전송되었을 수 있지만 Twitch에서 확인되지 않았습니다: “%1$s”</string>
+    <string name="send_again">다시 보내기</string>
+    <string name="lurk_priority">눈팅 우선순위</string>
+    <string name="lurk_priority_summary" formatted="false">동시에 눈팅할 수 있는 수보다 많은 채널이 방송 중일 때 눈팅 시간을 나눕니다. 100%인 채널은 50%인 채널보다 최대 두 배의 시간을 받습니다. 연속 시청에 아직 필요한 방송은 비율과 관계없이 먼저입니다. 0%인 채널은 방송이 연속 시청에 반영될 때까지만 눈팅합니다.</string>
+    <string name="lurk_priority_of">%1$s의 눈팅 우선순위</string>
+    <string name="lurk_priority_streak_only">연속 시청만</string>
+    <string name="tip_menu">영상을 오른쪽으로 스와이프하면 방송 위로 기본 메뉴가 나오고, 거기서 다른 채널을 고를 수 있습니다.</string>
 </resources>

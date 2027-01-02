@@ -31,6 +31,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -114,7 +118,10 @@ fun ChoiceMenuItem(label: String, selected: Boolean, onClick: () -> Unit, icon: 
             )
         },
         onClick = onClick,
-        modifier = if (selected) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), MaterialTheme.shapes.small) else Modifier,
+        modifier = Modifier.semantics {
+            role = Role.RadioButton
+            this.selected = selected
+        }.then(if (selected) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), MaterialTheme.shapes.small) else Modifier),
         leadingIcon = when {
             icon != null -> ({ Icon(icon, null) })
             indent -> ({ Spacer(Modifier.size(24.dp)) })

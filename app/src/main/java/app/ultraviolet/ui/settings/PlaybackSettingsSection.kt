@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -21,6 +20,7 @@ import app.ultraviolet.R
 import app.ultraviolet.settings.PlaybackPrefs
 import app.ultraviolet.twitch.playback.CatchUp
 import app.ultraviolet.ui.channel.LiveInfoText
+import app.ultraviolet.ui.common.ValueSlider
 
 /** Settings › Playback: latency, catching up, the info boxes and lurk mode. */
 internal fun LazyListScope.playbackSettings(prefs: PlaybackPrefs, vm: SettingsViewModel) {
@@ -34,15 +34,17 @@ internal fun LazyListScope.playbackSettings(prefs: PlaybackPrefs, vm: SettingsVi
         // Stepless: a local value while dragging, saved when let go.
         var speed by remember(prefs.catchUpSpeed) { mutableFloatStateOf(prefs.catchUpSpeed) }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
-            Slider(
+            val shown = if (speed <= 1f) stringResource(R.string.catch_up_off) else LiveInfoText.speed(speed)
+            ValueSlider(
+                stringResource(R.string.catch_up_speed), shown,
                 value = speed,
                 onValueChange = { speed = CatchUp.quantize(it) },
-                onValueChangeFinished = { vm.setCatchUpSpeed(speed) },
-                valueRange = 1f..CatchUp.MAX_SPEED_LIMIT,
+                onDone = { vm.setCatchUpSpeed(speed) },
+                range = 1f..CatchUp.MAX_SPEED_LIMIT,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                if (speed <= 1f) stringResource(R.string.catch_up_off) else LiveInfoText.speed(speed),
+                shown,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = 12.dp).widthIn(min = 52.dp),
             )

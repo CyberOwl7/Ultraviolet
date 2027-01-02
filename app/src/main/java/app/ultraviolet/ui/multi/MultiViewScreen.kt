@@ -99,6 +99,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -456,7 +458,11 @@ private fun StreamTile(
             .background(Color.Black)
             // Each channel has its colour (the chat marks its messages with it); the one heard has a thicker frame.
             .border(if (heard && count > 1) 3.dp else 1.dp, if (count > 1) multiColor(index) else Color.Transparent)
+            // Which one it is: on the picture only while the controls show.
+            .semantics { if (!chrome) contentDescription = tile.displayName }
             .combinedClickable(
+                onClickLabel = stringResource(if (heard) R.string.action_controls else R.string.multi_listen),
+                onLongClickLabel = stringResource(R.string.multi_tile_menu),
                 onClick = { if (heard) onToggleChrome() else vm.listenTo(tile.login) },
                 onLongClick = { menu = true },
             ),

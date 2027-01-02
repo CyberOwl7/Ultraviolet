@@ -3580,4 +3580,15 @@
     <string name="player_closed">配信を閉じました。</string>
     <string name="profile_schedule_guest">配信予定を見るにはログインしてください。</string>
     <string name="happy_new_year">%1$s年 明けましておめでとうございます！</string>
+    <string name="player_picture">動画</string>
+    <string name="video_seek">動画の再生位置</string>
+    <string name="send_again_title">同じメッセージをもう一度送信しますか？</string>
+    <string name="send_again_text">今送信したメッセージ：「%1$s」</string>
+    <string name="send_again_unclear">すでに送信された可能性がありますが、Twitchの確認が取れませんでした：「%1$s」</string>
+    <string name="send_again">もう一度送信</string>
+    <string name="lurk_priority">Lurkの優先度</string>
+    <string name="lurk_priority_summary" formatted="false">同時にLurkできる数より多くのチャンネルがライブ中のとき、Lurkの時間を配分します。100%のチャンネルは50%のチャンネルの最大2倍の時間になります。ストリークにまだ必要な配信は、割合に関係なく先になります。0%のチャンネルは、配信がストリークに数えられるまでだけLurkします。</string>
+    <string name="lurk_priority_of">%1$sのLurkの優先度</string>
+    <string name="lurk_priority_streak_only">ストリークのみ</string>
+    <string name="tip_menu">動画を右にスワイプすると、配信の上にメインメニューが出てきます。そこから別のチャンネルを選べます。</string>
 </resources>

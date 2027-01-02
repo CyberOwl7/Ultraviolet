@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -163,6 +165,10 @@ fun SettingsScreen(
         val hidden = if (shoutsRow) emptySet() else setOf(R.string.shouts_setting)
         lazy { SettingsSearch.texts(hidden) { id -> runCatching { resources.getString(id) }.getOrDefault("") } }
     }
+    // Back on the list, it is where it was left; from a search result, back leads to the results.
+    val mainList = rememberLazyListState()
+    var target by remember { mutableStateOf<SettingTarget?>(null) }
+    BackHandler(enabled = page == null && search.isNotEmpty()) { search = "" }
     BackHandler(enabled = page != null) { page = null }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -182,12 +188,15 @@ fun SettingsScreen(
             )
         },
     ) { padding ->
-        // A fresh list per page, so each opens at its top.
+        // A fresh list per page, so each opens at its top (or at the setting that was searched for).
         key(page) {
         val hits = remember(search, searchTexts) { if (search.isBlank()) emptyList() else SettingsSearch.find(search, searchTexts.value) }
         val changelog = if (page == SettingsPage.Changelog) changelogReleases() else null
-        val list = rememberLazyListState()
+        val list = if (page == null) mainList else rememberLazyListState()
+        val wanted = target.takeIf { page != null }
+        if (wanted != null) LaunchedEffect(wanted) { list.look(wanted) }
         if (embedded) ToTopEffect(HomeSection.Settings, list)
+        CompositionLocalProvider(LocalSettingTarget provides wanted) {
         ReadingList(Modifier.padding(padding), list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomPadding)) {
             when (page) {
                 null -> {
@@ -223,7 +232,10 @@ fun SettingsScreen(
                                 headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = text.summary?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                                 leadingContent = { Icon(p.icon, null, tint = MaterialTheme.colorScheme.primary) },
-                                modifier = Modifier.clickable { page = p; search = "" },
+                                modifier = Modifier.clickable(role = Role.Button) {
+                                    target = SettingTarget(text.of ?: name).takeIf { pageName != name }
+                                    page = p
+                                },
                             )
                         }
                         return@ReadingList
@@ -243,7 +255,7 @@ fun SettingsScreen(
                         }
                         item(key = "pages:" + group.name) {
                             SettingsCard {
-                                SettingsPage.entries.filter { it.group == group }.forEach { p -> SettingsPageRow(p) { page = p } }
+                                SettingsPage.entries.filter { it.group == group }.forEach { p -> SettingsPageRow(p) { target = null; page = p } }
                                 if (group == SettingsGroup.Advanced) {
                                     TwitchCheckRow()
                                     DebugRow()
@@ -343,6 +355,7 @@ fun SettingsScreen(
                 SettingsPage.Scripts -> scriptsSettings() // scriptlet rules for Twitch's pages (ScriptsSection.kt)
                 SettingsPage.Experimental -> experimentalSettings(playback, vm, webLogin) // ExperimentalSection.kt
             }
+        }
         }
         }
     }

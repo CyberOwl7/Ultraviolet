@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -98,6 +99,7 @@ class StreamPrefetch @Inject constructor(
         return e
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class) // getCompletionExceptionOrNull
     private fun Deferred<*>.isFailed(): Boolean = isCompleted && getCompletionExceptionOrNull() != null
 
     private suspend fun find(name: String, prefetched: Boolean): ResolvedStream {

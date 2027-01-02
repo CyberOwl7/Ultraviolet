@@ -94,8 +94,10 @@ import app.ultraviolet.ui.player.adBlockedLine
 import app.ultraviolet.ui.player.adReplacedLine
 import app.ultraviolet.ui.player.adStall
 import app.ultraviolet.ui.player.beforeStream
+import app.ultraviolet.ui.player.controlsTimeout
 import app.ultraviolet.ui.player.playerGestures
 import app.ultraviolet.ui.player.rememberPlayerUiViewModel
+import app.ultraviolet.ui.player.videoLabel
 import app.ultraviolet.ui.player.videoQualities
 import app.ultraviolet.ui.common.secondsLeft
 import androidx.compose.foundation.layout.WindowInsets
@@ -207,9 +209,10 @@ fun PlayerBox(
     fun poke() { tick++ } // restarts the controls' hide timer
     // The player's menu belongs to the controls and would close with them: they stay while it's open.
     var menuOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(controls, tick, menuOpen, panelOpen) {
+    val hideAfter = controlsTimeout(3500)
+    LaunchedEffect(controls, tick, menuOpen, panelOpen, hideAfter) {
         if (controls && !menuOpen && !panelOpen) {
-            delay(3500)
+            delay(hideAfter)
             controls = false
         }
     }
@@ -242,11 +245,12 @@ fun PlayerBox(
     // Landscape: the video (Avoid) or at least the controls (Extend) stay clear of a camera cutout on the screen's
     // edge(s) this box touches.
     val cutout = WindowInsets.displayCutout.only(if (chatVisible) WindowInsetsSides.Start else WindowInsetsSides.Horizontal)
+    val videoLabel = videoLabel(uiPrefs)
     val avoidCutout = landscape && !inPip && uiPrefs.cutout == CutoutMode.Avoid
 
     Box(
         modifier.background(Color.Black)
-            .then(if (inPip || panelOpen) Modifier else Modifier.playerGestures(uiPrefs, gestureHandler))
+            .then(if (inPip || panelOpen) Modifier else Modifier.playerGestures(uiPrefs, videoLabel, gestureHandler))
             .then(if (avoidCutout) Modifier.windowInsetsPadding(cutout) else Modifier),
         contentAlignment = Alignment.Center,
     ) {

@@ -11,7 +11,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import app.ultraviolet.R
@@ -27,8 +30,10 @@ fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.
 
 /** A title bar's name on one line: a long one (some languages need twice the English room) gets smaller before it is cut off. */
 @Composable
-fun BarTitle(text: String) = Text(
+fun BarTitle(text: String, modifier: Modifier = Modifier) = Text(
     text,
+    modifier = modifier.semantics { heading() },
+    style = MaterialTheme.typography.titleLarge,
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
     autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize),

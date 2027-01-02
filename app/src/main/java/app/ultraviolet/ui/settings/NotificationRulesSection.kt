@@ -25,6 +25,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.launchToEnd
 import app.ultraviolet.background.screenScope
 import app.ultraviolet.notify.LiveCheckWorker
 import app.ultraviolet.notify.NotificationPrefs
@@ -33,7 +34,6 @@ import app.ultraviolet.notify.NotifyScope
 import app.ultraviolet.notify.QuietMode
 import app.ultraviolet.ui.common.ChipChoices
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -47,7 +47,7 @@ class NotificationRulesViewModel @Inject constructor(private val prefs: Notifica
     fun setFavoritesBreakQuiet(on: Boolean) = viewModelScope.launch { prefs.setFavoritesBreakQuiet(on) }
     fun setCooldown(minutes: Int) = viewModelScope.launch { prefs.setCooldown(minutes) }
     // Not cancelled with the screen: the last text typed is still saved when Settings closes right after.
-    fun setSkipCategories(text: String) = viewModelScope.launch(NonCancellable) { prefs.setSkipCategories(text) }
+    fun setSkipCategories(text: String) = launchToEnd { prefs.setSkipCategories(text) }
 }
 
 /**

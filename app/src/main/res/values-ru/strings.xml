@@ -3931,4 +3931,15 @@
     <string name="player_closed">Вы закрыли стрим.</string>
     <string name="profile_schedule_guest">Войдите, чтобы увидеть запланированные стримы.</string>
     <string name="happy_new_year">С Новым %1$s годом!</string>
+    <string name="player_picture">Видео</string>
+    <string name="video_seek">Позиция в видео</string>
+    <string name="send_again_title">Отправить то же сообщение ещё раз?</string>
+    <string name="send_again_text">Вы только что отправили: «%1$s»</string>
+    <string name="send_again_unclear">Возможно, это уже отправлено, но Twitch не подтвердил: «%1$s»</string>
+    <string name="send_again">Отправить ещё раз</string>
+    <string name="lurk_priority">Приоритет lurk</string>
+    <string name="lurk_priority_summary" formatted="false">Делит время lurk, когда в эфире больше каналов, чем можно смотреть одновременно: канал со 100 % получает до двух раз больше времени, чем канал с 50 %. Стримы, которые ещё нужны вашим сериям, идут первыми при любом проценте. При 0 % lurk на канале идёт только до тех пор, пока стрим не засчитается в серию.</string>
+    <string name="lurk_priority_of">Приоритет lurk для %1$s</string>
+    <string name="lurk_priority_streak_only">Только серия</string>
+    <string name="tip_menu">Смахните вправо по видео, чтобы вытянуть главное меню поверх стрима и выбрать в нём другой канал.</string>
 </resources>

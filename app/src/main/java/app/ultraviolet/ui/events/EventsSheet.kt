@@ -34,7 +34,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +68,7 @@ import app.ultraviolet.ui.common.compactCount
 import app.ultraviolet.ui.common.epochMillis
 import app.ultraviolet.ui.common.parseHexColor
 import app.ultraviolet.ui.common.rememberCrossfadeImage
+import app.ultraviolet.ui.common.rememberFullSheetState
 import app.ultraviolet.ui.common.rememberNow
 import app.ultraviolet.ui.nav.LocalAppActions
 import app.ultraviolet.ui.video.VideoRoute
@@ -87,7 +87,7 @@ data class EventsActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventsSheet(ui: EventsUi, at: String?, actions: EventsActions) {
-    ModalBottomSheet(onDismissRequest = actions.onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { EventsSheetContent(ui, at, actions) }
+    ModalBottomSheet(onDismissRequest = actions.onDismiss, sheetState = rememberFullSheetState()) { EventsSheetContent(ui, at, actions) }
 }
 
 @Composable

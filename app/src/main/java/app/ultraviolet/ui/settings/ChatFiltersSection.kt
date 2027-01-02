@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.launchToEnd
 import app.ultraviolet.background.screenScope
 import app.ultraviolet.chat.ChatFilterRules
 import app.ultraviolet.chat.ChatFilterSettings
@@ -27,7 +28,7 @@ import javax.inject.Inject
 class ChatFiltersViewModel @Inject constructor(private val store: ChatFilterSettings) : ViewModel(screenScope()) {
     val texts = store.texts.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     // Not cancelled with the screen: the last text typed is still saved when Settings closes right after.
-    fun save(t: ChatFilterSettings.Texts) = viewModelScope.launch(kotlinx.coroutines.NonCancellable) { store.save(t) }
+    fun save(t: ChatFilterSettings.Texts) = launchToEnd { store.save(t) }
 }
 
 /** Settings › Chat › Highlights and filters (chat/ChatFilters.kt). */

@@ -3697,4 +3697,15 @@
     <string name="player_closed">Du hast den Stream geschlossen.</string>
     <string name="profile_schedule_guest">Melde dich an, um geplante Streams zu sehen.</string>
     <string name="happy_new_year">Frohes neues Jahr %1$s!</string>
+    <string name="player_picture">Video</string>
+    <string name="video_seek">Stelle im Video</string>
+    <string name="send_again_title">Dieselbe Nachricht noch einmal senden?</string>
+    <string name="send_again_text">Das hast du gerade gesendet: „%1$s“</string>
+    <string name="send_again_unclear">Das wurde vielleicht schon gesendet, aber Twitch hat es nicht bestätigt: „%1$s“</string>
+    <string name="send_again">Noch einmal senden</string>
+    <string name="lurk_priority">Lurk-Priorität</string>
+    <string name="lurk_priority_summary" formatted="false">Verteilt die Lurk-Zeit, wenn mehr Kanäle live sind, als gleichzeitig gelurkt werden können: Ein Kanal mit 100 % bekommt bis zu doppelt so viel Zeit wie einer mit 50 %. Streams, die deine Streaks noch brauchen, kommen unabhängig vom Prozentwert zuerst. Bei 0 % wird ein Kanal nur gelurkt, bis sein Stream für deine Streak zählt.</string>
+    <string name="lurk_priority_of">Lurk-Priorität von %1$s</string>
+    <string name="lurk_priority_streak_only">Nur Streak</string>
+    <string name="tip_menu">Wische auf dem Video nach rechts, um das Hauptmenü über den Stream zu ziehen und dort einen anderen Kanal auszuwählen.</string>
 </resources>

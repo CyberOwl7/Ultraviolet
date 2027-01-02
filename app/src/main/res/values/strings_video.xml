@@ -19,4 +19,7 @@
     <string name="restore_sound">Restore muted sound</string>
     <string name="restore_sound_summary">Twitch mutes parts of past videos for the music in them. While it still has the original, usually for about a day after the stream, those parts play and download with their sound.</string>
     <string name="video_part_muted">Twitch muted this part</string>
+    <!-- What a screen reader calls the picture, and the bar under it. -->
+    <string name="player_picture">Video</string>
+    <string name="video_seek">Position in the video</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.ultraviolet.R
+import app.ultraviolet.background.launchToEnd
 import app.ultraviolet.background.safeScope
 import app.ultraviolet.debug.DebugLog
 import app.ultraviolet.language.AppLanguage
@@ -145,7 +146,7 @@ class StreakSaveService : Service() {
         val started = startMediaForeground(NOTIFICATION_ID) { notification(shownName, shownClip) }
         if (job != null) return START_NOT_STICKY // one at a time: the running save goes on
         if (started.isFailure || encoded == null || target == null) {
-            scope.launch(NonCancellable) {
+            launchToEnd {
                 markFailed(channelId, streamId)
                 stopSelf()
             }

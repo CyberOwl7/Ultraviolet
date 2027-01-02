@@ -3580,4 +3580,15 @@
     <string name="player_closed">你关闭了直播。</string>
     <string name="profile_schedule_guest">登录后可查看计划中的直播。</string>
     <string name="happy_new_year">%1$s 新年快乐！</string>
+    <string name="player_picture">视频</string>
+    <string name="video_seek">视频播放位置</string>
+    <string name="send_again_title">再次发送相同的消息？</string>
+    <string name="send_again_text">你刚刚发送了：“%1$s”</string>
+    <string name="send_again_unclear">这条消息可能已经发送，但 Twitch 没有确认：“%1$s”</string>
+    <string name="send_again">再次发送</string>
+    <string name="lurk_priority">挂机优先级</string>
+    <string name="lurk_priority_summary" formatted="false">当直播中的频道多于可同时挂机的数量时，用来分配挂机时间：100% 的频道最多可获得 50% 频道两倍的时间。连续观看仍需要的直播始终优先，与百分比无关。设为 0% 时，只挂机到该直播计入连续观看为止。</string>
+    <string name="lurk_priority_of">%1$s 的挂机优先级</string>
+    <string name="lurk_priority_streak_only">仅连续观看</string>
+    <string name="tip_menu">在视频上向右滑动，可将主菜单拉到直播画面上方，并从中选择其他频道。</string>
 </resources>

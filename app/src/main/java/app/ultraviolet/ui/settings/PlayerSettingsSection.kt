@@ -25,6 +25,7 @@ import app.ultraviolet.settings.ResizeMode
 import app.ultraviolet.settings.TapArea
 import app.ultraviolet.settings.actionFor
 import app.ultraviolet.twitch.playback.QualityPreference
+import app.ultraviolet.ui.player.actionLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -160,19 +161,4 @@ private fun gestureLabel(gesture: Gesture): Int = when (gesture) {
     Gesture.DoubleTap -> R.string.gesture_double
     Gesture.TripleTap -> R.string.gesture_triple
     Gesture.LongPress -> R.string.gesture_long
-}
-
-@StringRes
-private fun actionLabel(action: GestureAction): Int = when (action) {
-    GestureAction.None -> R.string.action_none
-    GestureAction.ToggleControls -> R.string.action_controls
-    GestureAction.ToggleChat -> R.string.action_chat
-    GestureAction.ToggleFullscreen -> R.string.action_fullscreen
-    GestureAction.PlayPause -> R.string.action_play_pause
-    GestureAction.Mute -> R.string.action_mute
-    GestureAction.ToggleZoom -> R.string.action_zoom
-    GestureAction.JumpToLive -> R.string.action_live
-    GestureAction.PictureInPicture -> R.string.action_pip
-    GestureAction.Clip -> R.string.action_clip
-    GestureAction.SwitchStream -> R.string.switch_stream
 }

@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,8 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +34,7 @@ import app.ultraviolet.R
 import app.ultraviolet.playback.StreamLevel
 import app.ultraviolet.playback.VolumeScale
 import app.ultraviolet.twitch.playback.StreamLineUp
+import app.ultraviolet.ui.common.ValueSlider
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -91,16 +89,17 @@ internal fun TileVolume(vm: MultiViewModel, login: String) {
     val level = vm.level(login) ?: return
     val player = vm.player(login) ?: return
     val now by level.level.collectAsStateWithLifecycle()
-    val label = stringResource(R.string.volume)
     Row(Modifier.width(TILE_VOLUME_WIDTH).padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(
+        val shown = "${(now * 100).roundToInt()}%"
+        ValueSlider(
+            stringResource(R.string.volume), shown,
             value = VolumeScale.position(now),
             onValueChange = { level.hear(player, VolumeScale.level(it).coerceAtLeast(StreamLevel.MIN)) },
-            onValueChangeFinished = { vm.saveVolume(login, level.level.value) },
-            modifier = Modifier.weight(1f).padding(horizontal = 10.dp).semantics { contentDescription = label },
+            onDone = { vm.saveVolume(login, level.level.value) },
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
         )
-        Text("${(now * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
+        Text(shown, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
     }
 }
 

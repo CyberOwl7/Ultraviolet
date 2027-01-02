@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,8 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -32,6 +29,7 @@ import app.ultraviolet.playback.StreamLevel
 import app.ultraviolet.playback.VolumeScale
 import app.ultraviolet.settings.PlaybackSettings
 import app.ultraviolet.ui.common.ConfirmDialog
+import app.ultraviolet.ui.common.ValueSlider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -61,14 +59,16 @@ internal fun ChannelMemorySettings(vm: ChannelMemoryViewModel = hiltViewModel())
     // The player's scale: 100% at two thirds, the boost after it. A local value while dragging, saved when let go.
     var level by remember(volume) { mutableFloatStateOf(volume) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
-        Slider(
+        val shown = "${(level * 100).roundToInt()}%"
+        ValueSlider(
+            name, shown,
             value = VolumeScale.position(level),
             onValueChange = { level = VolumeScale.level(it).coerceAtLeast(StreamLevel.MIN) },
-            onValueChangeFinished = { vm.setVolume(level) },
-            modifier = Modifier.weight(1f).semantics { contentDescription = name },
+            onDone = { vm.setVolume(level) },
+            modifier = Modifier.weight(1f),
         )
         Text(
-            "${(level * 100).roundToInt()}%",
+            shown,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 12.dp).widthIn(min = 52.dp),
         )

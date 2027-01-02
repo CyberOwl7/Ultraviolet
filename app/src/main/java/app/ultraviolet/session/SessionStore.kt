@@ -108,7 +108,7 @@ class SessionStore @Inject constructor(
             mutex.withLock { current = stored }
             publish(stored)
             // Logins kept before lastUserKey existed: note the account now, so a later expiry still knows it.
-            if (stored != null && (prefs?.get(lastUserKey) == null || prefs[lastAccountKey] == null)) store.edit { it.noteAccount(stored.account) }
+            if (stored != null && (prefs[lastUserKey] == null || prefs[lastAccountKey] == null)) store.edit { it.noteAccount(stored.account) }
             // Its login is over (it ended by itself, here or while another account was in use): said on the login screen.
             if (stored == null) prefs?.get(lastAccountKey)?.let(::decodeAccount)?.let { _expired.value = it.displayName }
             if (stored != null) validateEveryHour()

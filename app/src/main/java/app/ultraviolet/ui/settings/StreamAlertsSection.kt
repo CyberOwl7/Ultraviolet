@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ultraviolet.R
+import app.ultraviolet.background.launchToEnd
 import app.ultraviolet.background.screenScope
 import app.ultraviolet.notify.StreamAlerts
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,7 +28,7 @@ import javax.inject.Inject
 class StreamAlertsViewModel @Inject constructor(private val store: StreamAlerts) : ViewModel(screenScope()) {
     val rules = store.rules.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     // Not cancelled with the screen: the last text typed is still saved when Settings closes right after.
-    fun save(r: StreamAlerts.Rules) = viewModelScope.launch(kotlinx.coroutines.NonCancellable) { store.save(r) }
+    fun save(r: StreamAlerts.Rules) = launchToEnd { store.save(r) }
 }
 
 /** Settings › Notifications, under the go-live timing: category and title alerts (notify/StreamAlerts.kt). */

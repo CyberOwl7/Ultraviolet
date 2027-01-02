@@ -3697,4 +3697,15 @@
     <string name="player_closed">Du stängde sändningen.</string>
     <string name="profile_schedule_guest">Logga in för att se planerade sändningar.</string>
     <string name="happy_new_year">Gott nytt år %1$s!</string>
+    <string name="player_picture">Video</string>
+    <string name="video_seek">Plats i videon</string>
+    <string name="send_again_title">Skicka samma meddelande igen?</string>
+    <string name="send_again_text">Du skickade nyss detta: ”%1$s”</string>
+    <string name="send_again_unclear">Detta kan redan ha skickats, men Twitch bekräftade det inte: ”%1$s”</string>
+    <string name="send_again">Skicka igen</string>
+    <string name="lurk_priority">Lurkprioritet</string>
+    <string name="lurk_priority_summary" formatted="false">Fördelar lurktiden när fler kanaler är live än vad som kan lurkas samtidigt: en kanal på 100 % får upp till dubbelt så mycket tid som en på 50 %. Streamar som dina sviter fortfarande behöver kommer först, oavsett procent. På 0 % lurkas en kanal bara tills dess stream räknas för din svit.</string>
+    <string name="lurk_priority_of">Lurkprioritet för %1$s</string>
+    <string name="lurk_priority_streak_only">Bara svit</string>
+    <string name="tip_menu">Svep åt höger på videon för att dra ut huvudmenyn över streamen och välja en annan kanal där.</string>
 </resources>
